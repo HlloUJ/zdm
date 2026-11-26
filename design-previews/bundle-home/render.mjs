@@ -42,12 +42,8 @@ try {
       await Promise.all(Array.from(document.images, image => image.decode()));
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
-    if (variant.id === '01') {
-      assert.equal(await main.locator('.bh-source-status').filter({ hasText: /^删除$/ }).count() > 0, true);
-    } else {
-      assert.equal(await main.getByText('已删除', { exact: true }).count() > 0, true);
-      assert.equal(await main.getByText('已停用', { exact: true }).count() >= 2, true);
-    }
+    assert.equal(await main.getByText('已删除', { exact: true }).count() > 0, true);
+    assert.equal(await main.getByText('已停用', { exact: true }).count() >= 2, true);
     const range = variant.id === '01' ? '¥3,540～3,940' : '¥3,540–3,940';
     assert.equal(await main.getByText(range, { exact: true }).count() > 0, true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -58,7 +54,7 @@ try {
     }
     console.log(variant.id, variant.title, '已渲染');
   }
-  if (!requested || requested === '01') await checkSelectedPreview(page, address, path.join(out, '01-tooltip.png'), path.join(out, '01-recycle.png'));
+  if (!requested || requested === '01') await checkSelectedPreview(page, address, path.join(out, '01-tooltip.png'));
   if (!requested) await checkInteractions(page, address);
   const gallery = await readFile(path.join(here, 'gallery.html'), 'utf8');
   await writeFile(path.join(out, 'index.html'), gallery.replace('/* variants */', () => JSON.stringify(variants)));
@@ -68,9 +64,9 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 4, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 3, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
-    selected: { id: '01', revision: 4, baseline: '6f51b6e', tooltip: '01-tooltip.png', recycle: '01-recycle.png' },
+    selected: { id: '01', revision: 3, baseline: '6f51b6e', tooltip: '01-tooltip.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {

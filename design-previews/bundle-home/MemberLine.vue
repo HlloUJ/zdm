@@ -13,20 +13,18 @@
         <ProductTitle v-if="priced" :name="product.name" />
         <span v-else>{{ product.name }}</span>
         <span v-if="showQuantity" class="bh-quantity">×{{ member.quantity }}</span>
+        <t-tag v-if="priced" size="small" variant="light" :theme="kindTags[product.kind].theme"
+          :title="product.kind" :aria-label="product.kind">{{ kindTags[product.kind].text }}</t-tag>
       </div>
       <div v-if="priced || meta !== 'none' || product.unavailable" class="bh-member-meta">
         <template v-if="priced">
           <span class="bh-unit-price" :class="{ 'bh-missing': !product.price }">{{ product.price ? money(product.price) : '缺价' }}</span>
-          <t-tag class="bh-source-status" size="small" variant="light"
-            :title="(product.kind === '服务' ? '服务状态：' : '商品来源页签：') + product.sourceStatus"
-            :theme="product.sourceStatus === '删除' || product.sourceStatus === '回收站' ? 'danger' : 'default'">{{ product.sourceStatus }}</t-tag>
-          <span v-if="meta === 'both'">{{ product.kind }} · ID {{ product.id }}</span>
-          <span v-else-if="meta === 'id'">ID {{ product.id }}</span>
+          <span v-if="meta === 'both' || meta === 'id'">ID {{ product.id }}</span>
         </template>
         <span v-else-if="meta === 'both'">{{ product.kind }} · {{ product.id }}</span>
         <span v-else-if="meta === 'kind'">{{ product.kind }}</span>
         <span v-else-if="meta === 'id'">ID {{ product.id }}</span>
-        <t-tag v-if="!priced && product.unavailable" size="small" variant="light"
+        <t-tag v-if="product.unavailable" size="small" variant="light"
           :theme="product.unavailable === '已删除' ? 'danger' : 'warning'">{{ product.unavailable }}</t-tag>
       </div>
     </div>
@@ -36,6 +34,11 @@
 import { computed } from 'vue';
 import { money, type Member } from './fixtures';
 import ProductTitle from './ProductTitle.vue';
+const kindTags = {
+  成品现货: { text: '成', theme: 'primary' },
+  配件: { text: '配', theme: 'warning' },
+  服务: { text: '服', theme: 'success' },
+} as const;
 const props = withDefaults(defineProps<{
   member: Member; mode?: 'line' | 'tile' | 'small' | 'text';
   meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean;
