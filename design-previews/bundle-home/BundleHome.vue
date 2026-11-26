@@ -23,8 +23,19 @@
     <BundleEditor v-if="editing" :original="editing.bundle" :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
       @cancel="editing = null" @save="save" />
     <AdminConfirmDialog v-if="pending" :visible="true" :action="registeredLabel" object-type="套装"
-      :function="pendingFunction" :title="'是否' + pendingLabel" :batch="pending.batch" :description="description"
-      @confirm="applyAction" @update:visible="value => { if (!value) pending = null }" />
+      :function="pendingFunction" :title="singleConfirmation?.title ?? '是否' + pendingLabel" :batch="pending.batch"
+      @confirm="applyAction" @update:visible="value => { if (!value) pending = null }">
+      <template v-if="singleConfirmation">
+        <p class="bh-confirm-message">{{ singleConfirmation.message }}</p>
+        <ul class="bh-confirm-members" aria-label="套装商品清单">
+          <li v-for="{ product, quantity, state } in singleConfirmation.members" :key="product.id">
+            <span :class="{ 'bh-inactive-name': !!state }" :title="state ? '该商品' + state : undefined">{{ product.name }}</span>
+            <span class="bh-quantity">×{{ quantity }}</span>
+          </li>
+        </ul>
+      </template>
+      <template v-else>{{ description }}</template>
+    </AdminConfirmDialog>
   </AdminPageFrame>
 </template>
 <script setup lang="ts">
@@ -102,6 +113,22 @@ const pendingFunction = computed(() => {
 });
 const registeredLabel = computed(() => buttonRegistry.functions[pendingFunction.value].label);
 const pendingLabel = computed(() => (pending.value?.batch ? '批量' : '') + registeredLabel.value);
+const bundlePrompts: Partial<Record<Change, string>> = {
+  shelf: '上架后，该组合套装将移至「已上架」。',
+  'off-shelf': '下架后，该组合套装将移至「仓库中」，可再次上架。',
+  delete: '删除后，该组合套装将移至「回收站」，可从回收站放回仓库。',
+};
+const singleConfirmation = computed(() => {
+  const selection = pending.value;
+  if (!selectedLayout || !selection || selection.batch) return null;
+  const message = bundlePrompts[selection.kind];
+  if (!message) return null;
+  return {
+    title: '是否' + registeredLabel.value + '该组合套装？',
+    message,
+    members: selection.targets[0].members.map(({ product, quantity }) => ({ product, quantity, state: unavailableState(product) })),
+  };
+});
 const description = computed(() => {
   if (!pending.value) return '';
   const { kind, targets, batch } = pending.value;
@@ -109,7 +136,6 @@ const description = computed(() => {
   const subject = batch ? '选中的 ' + targets.length + ' 套' : '这套搭配（' + summary(targets[0].members) + '）';
   if (kind === 'purge') return subject + '将被彻底删除，无法恢复。';
   if (kind === 'restore-stock') return '将' + subject + '放回仓库。';
-  if (kind === 'delete' && selectedLayout) return subject + '将移入回收站。';
   return '是否' + pendingLabel.value + subject + '？';
 });
 watch([page, status, applied], () => { selectedKeys.value = []; }, { flush: 'sync' });

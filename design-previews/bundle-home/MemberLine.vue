@@ -21,8 +21,9 @@
           <ProductTitle v-if="priced" :name="product.name" :plain="!!reason" @truncated="truncated = $event" />
           <span v-else>{{ product.name }}</span>
           <span v-if="showQuantity" class="bh-quantity">×{{ member.quantity }}</span>
-          <t-tag v-if="priced" size="small" variant="light" :theme="reason ? 'default' : kindTags[product.kind].theme"
-            :title="reason ? undefined : product.kind" :aria-label="product.kind">{{ kindTags[product.kind].text }}</t-tag>
+          <t-tag v-if="priced" class="bh-kind-tag" size="small" variant="light" theme="default"
+            :data-kind="reason ? undefined : product.kind" :title="reason ? undefined : product.kind"
+            :aria-label="product.kind">{{ kindLabels[product.kind] }}</t-tag>
         </div>
         <div v-if="priced || meta !== 'none' || productState" class="bh-member-meta">
           <template v-if="priced">
@@ -43,11 +44,7 @@
 import { computed, ref } from 'vue';
 import { money, unavailableState, type Member } from './fixtures';
 import ProductTitle from './ProductTitle.vue';
-const kindTags = {
-  成品现货: { text: '成', theme: 'primary' },
-  配件: { text: '配', theme: 'warning' },
-  服务: { text: '服', theme: 'success' },
-} as const;
+const kindLabels = { 成品现货: '成', 配件: '配', 服务: '服' } as const;
 const props = withDefaults(defineProps<{
   member: Member; mode?: 'line' | 'tile' | 'small' | 'text';
   meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean;

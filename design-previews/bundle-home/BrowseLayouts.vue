@@ -147,9 +147,9 @@ const tableProps = computed<TableProps | undefined>(() => {
   return {
     rowKey: 'key', data, selectedRowKeys: props.selectedKeys,
     columns: [...(recycle.value ? [{ colKey: 'row-select', type: 'multiple' as const, width: 48 }] : []), ...leading, ...(selectedLayout.value ? [
-      { colKey: 'price', title: '组合参考价', width: 192 },
+      { colKey: 'price', title: '组合参考价', width: showShelf.value ? 160 : 192 },
       ...(showShelf.value ? [{ colKey: 'shelf', title: '状态', width: 80 }] : []),
-      { colKey: 'actions', title: '操作', width: recycle.value ? 164 : showShelf.value ? 132 : 140 },
+      { colKey: 'actions', title: '操作', width: 164 },
     ] : commonColumns)], hover: true, verticalAlign: 'middle',
     size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
     rowspanAndColspan: ledger ? ({ row, col }) => {

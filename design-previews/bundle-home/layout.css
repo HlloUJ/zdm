@@ -72,11 +72,12 @@
 .bh-dash, .bh-muted, .bh-field, .bh-section-heading > span { color: var(--td-text-color-secondary); }
 .bh-actions { white-space: nowrap; }
 .bh-shelf-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--td-comp-margin-s);
 }
+.bh-shelf-actions > .t-link { flex: none; }
 .bh-priced-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
@@ -91,6 +92,9 @@
   gap: var(--td-comp-margin-xs);
 }
 .bh-member--priced .bh-member-title > .t-tag { flex: none; }
+.bh-kind-tag[data-kind="成品现货"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-brand-color)); }
+.bh-kind-tag[data-kind="配件"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-warning-color)); }
+.bh-kind-tag[data-kind="服务"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-success-color)); }
 .bh-product-name {
   display: inline-block;
   flex: none;
@@ -105,6 +109,21 @@
   color: var(--td-text-color-placeholder);
 }
 .bh-member--unavailable .bh-thumb img { filter: grayscale(1); opacity: .55; }
+.bh-member--unavailable .bh-product-name, .bh-confirm-members .bh-inactive-name { text-decoration: line-through; }
+.bh-confirm-members .bh-inactive-name { color: var(--td-text-color-placeholder); }
+.bh-confirm-message { margin: 0; }
+.bh-confirm-members {
+  display: grid;
+  gap: var(--td-comp-margin-xs);
+  margin: var(--td-comp-margin-m) 0 0;
+  padding: var(--td-comp-paddingTB-s) 0 0;
+  max-block-size: min(36vh, 20rem);
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--td-component-stroke);
+}
+.bh-confirm-members li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: var(--td-comp-margin-m); }
+.bh-confirm-members .bh-quantity { text-align: end; }
 .bh-matrix-cell, .bh-search-results, .bh-edit-list { display: grid; gap: var(--td-comp-margin-s); }
 .bh-matrix-cell .bh-member { min-height: 36px; }
 .bh-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--td-comp-margin-l); }

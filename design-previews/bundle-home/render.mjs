@@ -36,7 +36,7 @@ try {
     const main = page.locator('main[data-layout="' + variant.id + '"]');
     await main.waitFor({ timeout: 12000 });
     await main.getByText('云白岩板餐桌', { exact: true }).first().waitFor();
-    await main.getByText('部分商品缺价，无组合价', { exact: true }).first().waitFor();
+    await main.getByText(variant.id === '01' ? '无组合价' : '部分商品缺价，无组合价', { exact: true }).first().waitFor();
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all(Array.from(document.images, image => image.decode()));
@@ -61,7 +61,8 @@ try {
   }
   if (!requested || requested === '01') await checkSelectedPreview(page, address, {
     hoverImage: path.join(out, '01-tooltip.png'), unavailableImage: path.join(out, '01-unavailable.png'),
-    recycleImage: path.join(out, '01-recycle.png'),
+    missingPriceImage: path.join(out, '01-missing-price.png'),
+    recycleImage: path.join(out, '01-recycle.png'), confirmationImage: path.join(out, '01-confirm.png'),
   });
   if (!requested) await checkInteractions(page, address);
   const gallery = await readFile(path.join(here, 'gallery.html'), 'utf8');
@@ -72,10 +73,10 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 7, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 9, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
-    selected: { id: '01', revision: 7, baseline: '64ee88d', tooltip: '01-tooltip.png',
-      unavailable: '01-unavailable.png', recycle: '01-recycle.png' },
+    selected: { id: '01', revision: 9, baseline: '7bffeaf', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
+      unavailable: '01-unavailable.png', recycle: '01-recycle.png', confirmation: '01-confirm.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {
