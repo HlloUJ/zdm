@@ -63,7 +63,7 @@ try {
     hoverImage: path.join(out, '01-tooltip.png'), unavailableImage: path.join(out, '01-unavailable.png'),
     missingPriceImage: path.join(out, '01-missing-price.png'),
     recycleImage: path.join(out, '01-recycle.png'), confirmationImage: path.join(out, '01-confirm.png'),
-    productDetailImage: path.join(out, '01-product-detail.png'),
+    productDetailImage: path.join(out, '01-product-detail.png'), emptySearchImage: path.join(out, '01-search-empty.png'),
   });
   if (!requested) await checkInteractions(page, address);
   const gallery = await readFile(path.join(here, 'gallery.html'), 'utf8');
@@ -74,11 +74,11 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 12, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 13, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
-    selected: { id: '01', revision: 12, baseline: '0f00220', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
+    selected: { id: '01', revision: 13, baseline: 'f45d185', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
       unavailable: '01-unavailable.png', recycle: '01-recycle.png', confirmation: '01-confirm.png',
-      productDetail: '01-product-detail.png' },
+      productDetail: '01-product-detail.png', emptySearch: '01-search-empty.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {

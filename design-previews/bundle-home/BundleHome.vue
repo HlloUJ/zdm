@@ -7,11 +7,11 @@
         <main class="page" :data-layout="variant" aria-label="组合套装">
           <div class="bh-panel">
             <BrowseLayouts v-model:keyword="keyword" :variant="variant" :active-tab="status"
-              :tabs="searchingCatalog ? [] : tabs" :search-active="searchingCatalog"
-              :hits="pageHits" :search-bundles="searchBundles" :bundles="pageBundles"
+              :tabs="tabs" :search-active="searchingCatalog"
+              :hits="pageHits" :search-bundles="searchBundles" :bundles="searchingCatalog ? [] : pageBundles"
               :recycle-count="recycled.length" :selected-keys="selectedKeys" @select="keys => selectedKeys = keys"
               @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" @bulk="handleBulk" @detail="openDetail" />
-            <footer v-if="count" class="bh-pagination">
+            <footer v-if="selectedLayout || count" class="bh-pagination">
               <t-pagination v-model:current="page" :page-size="pageSize" :total="count"
                 :total-content="'共 ' + count + (searchingCatalog ? ' 款商品' : ' 套')"
                 :show-page-size="false" :show-jumper="false" />
@@ -64,8 +64,9 @@ const bundles = ref<Bundle[]>(sampleBundles(selectedLayout));
 const availableBundles = computed(() => bundles.value.filter(bundle => isAllProductStatus(bundle.shelf)));
 const recycled = computed(() => bundles.value.filter(bundle => bundle.shelf === 'recycle'));
 const selectedKeys = ref<number[]>([]);
-const keyword = ref('');
-const applied = ref('');
+const previewParams = new URLSearchParams(location.search);
+const keyword = ref(selectedLayout ? previewParams.get('q') ?? '' : '');
+const applied = ref(keyword.value.trim());
 const page = ref(1);
 const pageSize = 10;
 const editing = ref<{ bundle?: Bundle } | null>(null);
@@ -88,7 +89,7 @@ const tabOptions = selectedLayout ? [
   { value: 'all', label: '全部套装' }, { value: 'selling', label: '已启用' },
   { value: 'warehouse', label: '已停用' },
 ];
-const initialTab = new URLSearchParams(location.search).get('tab');
+const initialTab = previewParams.get('tab');
 const status = ref(selectedLayout ? tabOptions.find(tab => tab.value === initialTab)?.value ?? 'all' : 'all');
 const allShelves = computed(() => selectedLayout && status.value === 'all');
 const searchBundles = computed(() => allShelves.value

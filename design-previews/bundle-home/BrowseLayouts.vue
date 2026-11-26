@@ -1,5 +1,5 @@
 <template>
-  <ListFrame :keyword="keyword" :active-tab="activeTab" :tabs="tabs" :table-props="tableProps"
+  <ListFrame :keyword="keyword" :active-tab="activeTab" :tabs="showSearchResults ? [] : tabs" :table-props="tableProps"
     :recycle="recycle" :recycle-count="recycleCount" :selected-count="selectedKeys.length"
     @select="keys => $emit('select', keys)" @bulk="kind => $emit('bulk', kind)"
     @update:keyword="value => $emit('update:keyword', value)" @tab="value => $emit('tab', value)"
@@ -113,6 +113,7 @@ const emit = defineEmits<{
 }>();
 const act = (value: BundleAction, bundle: Bundle) => emit('action', value, bundle);
 const selectedLayout = computed(() => props.variant === '01');
+const showSearchResults = computed(() => props.searchActive && (!selectedLayout.value || props.hits.length > 0));
 const showShelf = computed(() => selectedLayout.value && props.activeTab === 'all');
 const groupedHits = computed(() => props.hits.map(product => ({
   product, matches: props.searchBundles.filter(bundle => bundle.members.some(member => member.product.id === product.id)),
@@ -138,7 +139,7 @@ const itemColumns = [
   { colKey: 'unit', title: '参考单价', minWidth: 130 },
 ];
 const tableProps = computed<TableProps | undefined>(() => {
-  if (props.searchActive || !['01', '03', '05'].includes(props.variant)) return undefined;
+  if (showSearchResults.value || !['01', '03', '05'].includes(props.variant)) return undefined;
   const ledger = props.variant === '05';
   const leading = ledger ? itemColumns : props.variant === '03'
     ? kinds.map(kind => ({ colKey: kindKeys[kind], title: kind, minWidth: 150 }))
@@ -155,7 +156,7 @@ const tableProps = computed<TableProps | undefined>(() => {
       ...(showShelf.value ? [{ colKey: 'shelf', title: '状态', width: 80 }] : []),
       { colKey: 'actions', title: '操作', width: 164 },
     ] : commonColumns)], hover: true, verticalAlign: 'middle',
-    size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
+    size: ledger ? 'small' : 'medium', empty: props.searchActive ? '暂无商品' : '暂无组合套装', tableLayout: 'fixed',
     rowspanAndColspan: ledger ? ({ row, col }) => {
       if (row.position === 0 && ['price', 'status', 'actions'].includes(String(col.colKey))) {
         return { rowspan: row.bundle.members.length, colspan: 1 };

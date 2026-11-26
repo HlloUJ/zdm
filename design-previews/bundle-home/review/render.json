@@ -1,6 +1,6 @@
 {
   "title": "组合套装管理首页",
-  "version": 12,
+  "version": 13,
   "viewport": {
     "width": 1536,
     "height": 960
@@ -12,14 +12,15 @@
   "state": "空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。",
   "selected": {
     "id": "01",
-    "revision": 12,
-    "baseline": "0f00220",
+    "revision": 13,
+    "baseline": "f45d185",
     "tooltip": "01-tooltip.png",
     "missingPrice": "01-missing-price.png",
     "unavailable": "01-unavailable.png",
     "recycle": "01-recycle.png",
     "confirmation": "01-confirm.png",
-    "productDetail": "01-product-detail.png"
+    "productDetail": "01-product-detail.png",
+    "emptySearch": "01-search-empty.png"
   },
   "files": [
     {

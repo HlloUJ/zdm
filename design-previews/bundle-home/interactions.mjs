@@ -60,7 +60,7 @@ export async function checkInteractions(page, address) {
   console.log('已核对状态筛选、按商品搜索、无关联、成员失效、查重、调整数量、停用以及明细布局');
 }
 
-export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycleImage, confirmationImage, productDetailImage }) {
+export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycleImage, confirmationImage, productDetailImage, emptySearchImage }) {
   await page.goto(address + '?v=01');
   const main = page.locator('main[data-layout="01"]');
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
@@ -307,8 +307,35 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await searchFor('同城配送');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
   await searchFor('720045');
-  await expect(main.getByText('未找到匹配商品', { exact: true })).toBeVisible();
+  const tableEmpty = main.locator('tbody .t-table__empty');
+  await expect(tableEmpty).toHaveText('暂无商品');
+  await searchFor('史蒂夫');
+  await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '状态', '操作']);
+  await expect(main.locator('tr[data-bundle]')).toHaveCount(0);
+  await expect(main.locator('.bh-pagination')).toContainText('共 0 款商品');
+  await expect(toolbar('新增组合套装')).toBeVisible();
+  await expect(query).toHaveValue('史蒂夫');
+  await expect(tableEmpty).toBeVisible();
+  for (const tab of ['仓库中（2）', '已上架（5）']) {
+    await switchTab(tab);
+    await expect(tableEmpty).toHaveText('暂无商品');
+    await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '操作']);
+  }
+  await switchTab('回收站（1）');
+  await expect(tableEmpty).toHaveText('暂无组合套装');
+  await expect(main.locator('.bh-pagination')).toContainText('共 0 套');
+  await expect(toolbar('批量放回仓库')).toBeDisabled();
+  await page.goto(address + '?v=01&tab=all&q=' + encodeURIComponent('史蒂夫'));
+  await expect(tableEmpty).toHaveText('暂无商品');
+  await expect(query).toHaveValue('史蒂夫');
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: emptySearchImage, animations: 'disabled' });
+  await searchFor('黄铜拉手');
+  await expect(main.locator('.bh-hit header')).toContainText('黄铜拉手');
+  await expect(main.getByText('暂无关联套装', { exact: true })).toBeVisible();
   await toolbar('重置').click();
+  await expect(query).toHaveValue('');
+  await expect(main.locator('tr[data-bundle]')).toHaveCount(7);
   await action(1, '编辑').click();
   const chairLine = dialog.locator('.bh-edit-line').filter({ hasText: '米白软包餐椅' });
   await chairLine.locator('input').fill('5');
@@ -396,5 +423,5 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await confirm(clear, '确认清空回收站');
   await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
   await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
-  console.log('方案 01 预览核对通过，已移除商品类型标签，并核对商品详情与原有模拟交互。首条 10 款商品换行：' + lines.join(' + ') + '。');
+  console.log('方案 01 预览核对通过，已核对查询空态、重置和原有模拟交互。首条 10 款商品换行：' + lines.join(' + ') + '。');
 }
