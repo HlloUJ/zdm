@@ -2,7 +2,7 @@
   <div v-if="direct" class="bh-actions bh-shelf-actions">
     <t-link v-for="action in shelfActions[bundle.shelf]" :key="action" :theme="buttonTheme(action)" hover="color"
       role="button" tabindex="0" @click="act(action)" @keydown.enter.prevent="act(action)" @keydown.space.prevent="act(action)">
-      {{ action === 'restore-stock' ? '返回仓库' : registry.functions[action].label }}
+      {{ registry.functions[action].label }}
     </t-link>
   </div>
   <t-space v-else size="small" align="center" class="bh-actions">

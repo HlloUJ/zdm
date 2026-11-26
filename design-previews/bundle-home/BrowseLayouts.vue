@@ -20,24 +20,26 @@
     <template #quantity="{ row }"><span class="bh-figure">{{ row.member.quantity }}</span></template>
     <template #unit="{ row }">{{ row.member.product.price ? money(row.member.product.price) : '缺价' }}</template>
     <template #price="{ row }"><BundlePrice :members="row.bundle.members" /></template>
+    <template #shelf="{ row }"><ProductListStatusTag :status="row.bundle.shelf" /></template>
     <template #status="{ row }"><BundleStatus :shelf="row.bundle.shelf" /></template>
     <template #actions="{ row }"><RowActions :bundle="row.bundle" :direct="selectedLayout" @action="act" /></template>
     <template #body>
       <template v-if="searchActive">
         <div v-if="hits.length" class="bh-search-results">
-          <article v-for="product in hits" :key="product.id" class="bh-hit">
+          <article v-for="{ product, matches } in groupedHits" :key="product.id" class="bh-hit">
             <header>
               <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" :priced="selectedLayout" meta="both" />
-              <span class="bh-muted">{{ related(product, allBundles).length }} 套关联</span>
+              <span class="bh-muted">{{ matches.length }} 套关联</span>
             </header>
-            <div v-for="bundle in related(product, allBundles)" :key="bundle.id" class="bh-hit-row">
+            <div v-for="bundle in matches" :key="bundle.id" class="bh-hit-row" :class="{ 'bh-hit-row--shelf': showShelf }">
               <div class="bh-members-row">
                 <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout" />
               </div>
               <BundlePrice :members="bundle.members" />
+              <ProductListStatusTag v-if="showShelf" :status="bundle.shelf" />
               <RowActions :bundle="bundle" :direct="selectedLayout" @action="act" />
             </div>
-            <div v-if="!related(product, allBundles).length" class="bh-no-relation">暂无关联套装</div>
+            <div v-if="!matches.length" class="bh-no-relation">暂无关联套装</div>
           </article>
         </div>
         <t-empty v-else title="未找到匹配商品" description="可更换商品名称或 ID 再查询。" />
@@ -89,7 +91,8 @@
 import { computed, ref } from 'vue';
 import type { TableProps } from 'tdesign-vue-next';
 import type { ListTab } from '../../src/components/foundation/official/types';
-import { kinds, money, related, summary, type Bundle, type BundleAction, type Kind, type Member, type Price, type Product, type RecycleAction } from './fixtures';
+import ProductListStatusTag from '../../src/components/ProductListStatusTag.vue';
+import { kinds, money, summary, type Bundle, type BundleAction, type Kind, type Member, type Price, type Product, type RecycleAction } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import BundleStatus from './BundleStatus.vue';
 import ListFrame from './ListFrame.vue';
@@ -98,7 +101,7 @@ import RowActions from './RowActions.vue';
 
 const props = defineProps<{
   variant: string; keyword: string; activeTab: string; tabs: ListTab[]; searchActive: boolean;
-  hits: Product[]; allBundles: Bundle[]; bundles: Bundle[]; selectedKeys: number[]; recycleCount: number;
+  hits: Product[]; searchBundles: Bundle[]; bundles: Bundle[]; selectedKeys: number[]; recycleCount: number;
 }>();
 const emit = defineEmits<{
   'update:keyword': [value: string]; tab: [value: string]; search: []; reset: []; create: [];
@@ -106,6 +109,10 @@ const emit = defineEmits<{
 }>();
 const act = (value: BundleAction, bundle: Bundle) => emit('action', value, bundle);
 const selectedLayout = computed(() => props.variant === '01');
+const showShelf = computed(() => selectedLayout.value && props.activeTab === 'all');
+const groupedHits = computed(() => props.hits.map(product => ({
+  product, matches: props.searchBundles.filter(bundle => bundle.members.some(member => member.product.id === product.id)),
+})));
 const recycle = computed(() => selectedLayout.value && props.activeTab === 'recycle');
 const byKind = (bundle: Bundle, kind: Kind) => bundle.members.filter(member => member.product.kind === kind);
 const kindKeys: Record<Kind, string> = { 成品现货: 'finished', 配件: 'parts', 服务: 'services' };
@@ -141,7 +148,8 @@ const tableProps = computed<TableProps | undefined>(() => {
     rowKey: 'key', data, selectedRowKeys: props.selectedKeys,
     columns: [...(recycle.value ? [{ colKey: 'row-select', type: 'multiple' as const, width: 48 }] : []), ...leading, ...(selectedLayout.value ? [
       { colKey: 'price', title: '组合参考价', width: 192 },
-      { colKey: 'actions', title: '操作', width: recycle.value ? 164 : 140 },
+      ...(showShelf.value ? [{ colKey: 'shelf', title: '状态', width: 80 }] : []),
+      { colKey: 'actions', title: '操作', width: recycle.value ? 164 : showShelf.value ? 132 : 140 },
     ] : commonColumns)], hover: true, verticalAlign: 'middle',
     size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
     rowspanAndColspan: ledger ? ({ row, col }) => {

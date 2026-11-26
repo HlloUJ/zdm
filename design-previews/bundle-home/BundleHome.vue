@@ -8,7 +8,7 @@
           <div class="bh-panel">
             <BrowseLayouts v-model:keyword="keyword" :variant="variant" :active-tab="status"
               :tabs="searchingCatalog ? [] : tabs" :search-active="searchingCatalog"
-              :hits="pageHits" :all-bundles="availableBundles" :bundles="pageBundles"
+              :hits="pageHits" :search-bundles="searchBundles" :bundles="pageBundles"
               :recycle-count="recycled.length" :selected-keys="selectedKeys" @select="keys => selectedKeys = keys"
               @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" @bulk="handleBulk" />
             <footer v-if="count" class="bh-pagination">
@@ -35,6 +35,7 @@ import AdminSideMenu from '../../src/components/AdminSideMenu.vue';
 import AdminPageFrame from '../../src/components/foundation/AdminPageFrame.vue';
 import AdminConfirmDialog from '../../src/components/foundation/AdminConfirmDialog.vue';
 import buttonRegistry from '../../src/components/foundation/actions/button-functions.json';
+import { isAllProductStatus } from '../../src/services/productAllView';
 import BrowseLayouts from './BrowseLayouts.vue';
 import BundleEditor from './BundleEditor.vue';
 import { variant } from './preview-context';
@@ -43,7 +44,7 @@ import { products, selectedProducts, sampleBundles, summary, unavailableState, t
 const selectedLayout = variant === '01';
 const catalog = selectedLayout ? selectedProducts : products;
 const bundles = ref<Bundle[]>(sampleBundles(selectedLayout));
-const availableBundles = computed(() => bundles.value.filter(bundle => bundle.shelf !== 'recycle'));
+const availableBundles = computed(() => bundles.value.filter(bundle => isAllProductStatus(bundle.shelf)));
 const recycled = computed(() => bundles.value.filter(bundle => bundle.shelf === 'recycle'));
 const selectedKeys = ref<number[]>([]);
 const keyword = ref('');
@@ -62,6 +63,9 @@ const tabOptions = selectedLayout ? [
 ];
 const initialTab = new URLSearchParams(location.search).get('tab');
 const status = ref(selectedLayout ? tabOptions.find(tab => tab.value === initialTab)?.value ?? 'all' : 'all');
+const allShelves = computed(() => selectedLayout && status.value === 'all');
+const searchBundles = computed(() => allShelves.value
+  ? availableBundles.value : availableBundles.value.filter(bundle => bundle.shelf === 'selling'));
 const searchingCatalog = computed(() => Boolean(applied.value) && status.value !== 'recycle');
 function bundlesForTab(value: string) {
   if (value === 'all') return availableBundles.value;
@@ -78,7 +82,14 @@ const filtered = computed(() => {
 });
 // This fixture models the store's currently searchable catalog. Historical member records stay in bundle details.
 const searchable = catalog.filter(product => !unavailableState(product));
-const hits = computed(() => searchable.filter(product => product.name.includes(applied.value) || product.id.includes(applied.value)));
+const hits = computed(() => searchable.filter(product => {
+  if (!product.name.includes(applied.value) && !product.id.includes(applied.value)) return false;
+  if (!allShelves.value) return true;
+  if (product.kind === '服务') {
+    return searchBundles.value.some(bundle => bundle.members.some(member => member.product.id === product.id));
+  }
+  return product.sourceStatus === '仓库中' || product.sourceStatus === '已上架';
+}));
 const count = computed(() => searchingCatalog.value ? hits.value.length : filtered.value.length);
 const pageStart = computed(() => (page.value - 1) * pageSize);
 const pageBundles = computed(() => filtered.value.slice(pageStart.value, pageStart.value + pageSize));
@@ -90,15 +101,14 @@ const pendingFunction = computed(() => {
   return kind;
 });
 const registeredLabel = computed(() => buttonRegistry.functions[pendingFunction.value].label);
-const pendingLabel = computed(() => (pending.value?.batch ? '批量' : '') +
-  (pending.value?.kind === 'restore-stock' && !pending.value.batch ? '返回仓库' : registeredLabel.value));
+const pendingLabel = computed(() => (pending.value?.batch ? '批量' : '') + registeredLabel.value);
 const description = computed(() => {
   if (!pending.value) return '';
   const { kind, targets, batch } = pending.value;
   if (kind === 'clear-recycle') return '回收站内全部 ' + targets.length + ' 套将被彻底删除，无法恢复。';
   const subject = batch ? '选中的 ' + targets.length + ' 套' : '这套搭配（' + summary(targets[0].members) + '）';
   if (kind === 'purge') return subject + '将被彻底删除，无法恢复。';
-  if (kind === 'restore-stock') return subject + '将返回仓库。';
+  if (kind === 'restore-stock') return '将' + subject + '放回仓库。';
   if (kind === 'delete' && selectedLayout) return subject + '将移入回收站。';
   return '是否' + pendingLabel.value + subject + '？';
 });

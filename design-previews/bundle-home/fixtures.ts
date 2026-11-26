@@ -103,6 +103,3 @@ export function summary(members: Member[]) {
 export function membership(members: Member[]) {
   return members.map(member => member.product.id).sort().join(',');
 }
-export function related(product: Product, bundles: Bundle[]) {
-  return bundles.filter(bundle => bundle.shelf === 'selling' && bundle.members.some(member => member.product.id === product.id));
-}

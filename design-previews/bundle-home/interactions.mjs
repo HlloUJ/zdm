@@ -66,7 +66,14 @@ export async function checkSelectedPreview(page, address, { hoverImage, unavaila
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
   const switchTab = name => main.getByText(name, { exact: true }).click();
   await expect(page.getByText('组合套装管理', { exact: true })).toBeVisible();
-  await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '操作']);
+  await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '状态', '操作']);
+  const shelfTag = id => row(id).getByRole('cell').nth(2).locator('.t-tag');
+  await expect(main.locator('tr[data-bundle] td:nth-child(3) .t-tag')).toHaveText([
+    '已上架', '已上架', '已上架', '仓库中', '已上架', '已上架', '仓库中',
+  ]);
+  await expect(shelfTag(8)).toHaveClass(/t-tag--success/);
+  await expect(shelfTag(3)).toHaveClass(/t-tag--default/);
+  await expect(row(9)).toHaveCount(0);
   await expect(main.getByRole('button', { name: '新增组合套装', exact: true })).toBeVisible();
   await expect(main.getByRole('checkbox')).toHaveCount(0);
   await expect(main.getByText(/^(已删除|已停用|已启用)$/)).toHaveCount(0);
@@ -110,7 +117,12 @@ export async function checkSelectedPreview(page, address, { hoverImage, unavaila
     return [style.fontSize, style.lineHeight, style.fontWeight];
   });
   expect(dimensions).toEqual(['14px', '22px', '400']);
-  for (const price of [first.locator('.bh-unit-price'), row(8).locator('.bh-money'), row(4).locator('.bh-money')]) {
+  for (const item of [first, products.nth(1)]) {
+    await expect(item.locator('.bh-unit-price')).toHaveCSS('font-size', '12px');
+    await expect(item.locator('.bh-unit-price')).toHaveCSS('line-height', '20px');
+    await expect(item.locator('.bh-unit-price')).toHaveCSS('font-weight', '400');
+  }
+  for (const price of [row(8).locator('.bh-money'), row(4).locator('.bh-money')]) {
     await expect(price).toHaveCSS('font-size', dimensions[0]);
     await expect(price).toHaveCSS('font-weight', dimensions[2]);
   }
@@ -167,21 +179,41 @@ export async function checkSelectedPreview(page, address, { hoverImage, unavaila
     await dialog.getByRole('button', { name: caption, exact: true }).click();
     await expect(dialog).not.toBeVisible();
   }
+  const query = main.getByPlaceholder('请输入商品名称/ID');
+  async function searchFor(value) {
+    await query.fill(value);
+    await toolbar('查询').click();
+  }
+  await searchFor('云白岩板餐桌');
+  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
+  await searchFor('812019');
+  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '已上架', '已上架']);
+  await searchFor('同城配送');
+  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
+  await searchFor('720045');
+  await expect(main.getByText('未找到匹配商品', { exact: true })).toBeVisible();
+  await toolbar('重置').click();
   await toolbar('新增组合套装').click();
   await expect(dialog).toContainText('新增组合套装');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await switchTab('仓库中（2）');
+  const shelfColumn = main.getByRole('columnheader', { name: '状态', exact: true });
+  await expect(shelfColumn).toHaveCount(0);
   await expect(row(6).getByRole('button')).toHaveText(['上架', '编辑', '删除']);
   await confirm(action(6, '上架'), '确认上架');
   await expect(row(6)).toHaveCount(0);
+  await switchTab('全部（7）');
+  await expect(shelfTag(6)).toHaveText('已上架');
   await switchTab('已上架（6）');
+  await expect(shelfColumn).toHaveCount(0);
   await confirm(action(6, '下架'), '确认下架');
   await expect(row(6)).toHaveCount(0);
   await switchTab('仓库中（2）');
 
   await page.goto(address + '?v=01&tab=recycle');
-  await expect(row(9).getByRole('button')).toHaveText(['返回仓库', '彻底删除']);
+  await expect(shelfColumn).toHaveCount(0);
+  await expect(row(9).getByRole('button')).toHaveText(['放回仓库', '彻底删除']);
   await expect(toolbar('新增组合套装')).toHaveCount(0);
   await expect(main.locator('.toolbar-buttons button')).toHaveText(['批量放回仓库', '批量彻底删除', '清空回收站']);
   const bulkRestore = toolbar('批量放回仓库');
@@ -200,7 +232,11 @@ export async function checkSelectedPreview(page, address, { hoverImage, unavaila
   await expect(main.getByText('已选 1 项', { exact: true })).toBeVisible();
   await page.mouse.move(0, 0);
   await page.screenshot({ path: recycleImage, animations: 'disabled' });
-  await confirm(action(9, '返回仓库'), '确认放回仓库');
+  await action(9, '放回仓库').click();
+  await expect(dialog.getByText('是否放回仓库', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.zdm-admin-confirm-dialog__content')).toContainText('放回仓库。');
+  await dialog.getByRole('button', { name: '确认放回仓库', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   await expect(clear).toBeDisabled();
 
   await switchTab('仓库中（3）');

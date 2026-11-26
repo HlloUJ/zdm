@@ -72,9 +72,9 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 5, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 7, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
-    selected: { id: '01', revision: 5, baseline: '6d2c9f4', tooltip: '01-tooltip.png',
+    selected: { id: '01', revision: 7, baseline: '64ee88d', tooltip: '01-tooltip.png',
       unavailable: '01-unavailable.png', recycle: '01-recycle.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
