@@ -5,9 +5,9 @@ import {
   Option, Pagination, Row, Select, Space, Submenu, TabPanel, Table, Tabs, Tag, Tooltip, Loading, Popconfirm,
 } from 'tdesign-vue-next';
 import {
-  AddIcon, AddressBookIcon, AssignmentIcon, ChevronDownIcon, ChevronRightIcon, City8Icon,
+  AddIcon, AddressBookIcon, AssignmentIcon, ChevronDownIcon, ChevronRightIcon, City8Icon, ClearIcon, DeleteIcon,
   ComponentGridIcon, DashboardIcon, FolderIcon, LayersIcon, LogoutIcon, MoneyIcon, NotificationIcon,
-  SecuredIcon, ShopIcon, ToolsIcon, UsergroupIcon, VehicleIcon,
+  RollbackIcon, SecuredIcon, ShopIcon, ToolsIcon, UsergroupIcon, VehicleIcon,
 } from 'tdesign-icons-vue-next';
 import BundleHome from './BundleHome.vue';
 import { homePath } from './preview-context';
@@ -18,6 +18,7 @@ import './layout.css';
 const icons: Record<string, Component> = {
   add: AddIcon, 'address-book': AddressBookIcon, assignment: AssignmentIcon, 'chevron-down': ChevronDownIcon,
   'chevron-right': ChevronRightIcon, 'city-8': City8Icon, 'component-grid': ComponentGridIcon,
+  clear: ClearIcon, delete: DeleteIcon, rollback: RollbackIcon,
   dashboard: DashboardIcon, folder: FolderIcon, layers: LayersIcon, logout: LogoutIcon,
   money: MoneyIcon, notification: NotificationIcon, secured: SecuredIcon,
   shop: ShopIcon, tools: ToolsIcon, usergroup: UsergroupIcon, vehicle: VehicleIcon,

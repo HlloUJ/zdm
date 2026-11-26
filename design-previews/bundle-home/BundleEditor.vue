@@ -1,5 +1,5 @@
 <template>
-  <AdminFormDialog :visible="true" :data="{ members }" :header="original ? '编辑套装' : '新增套装'"
+  <AdminFormDialog :visible="true" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save" width="650px"
     @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
     <t-form-item label="成员商品" name="members" required-mark>
@@ -23,22 +23,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminFormDialog from '../../src/components/foundation/official/AdminFormDialog.vue';
-import { membership, type Bundle, type Member, type Product } from './fixtures';
+import { membership, unavailableState, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
 const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]] }>();
 const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
 const error = ref('');
-const options = computed(() => props.catalog.filter(product => !product.unavailable || members.value.some(item => item.product.id === product.id))
-  .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(product.unavailable) })));
+const options = computed(() => props.catalog.filter(product => !unavailableState(product) || members.value.some(item => item.product.id === product.id))
+  .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(unavailableState(product)) })));
 function changeProducts(ids: unknown) {
   if (!Array.isArray(ids)) return;
   const source = new Map(props.catalog.map(product => [product.id, product]));
   members.value = ids.flatMap(id => {
     const existing = members.value.find(item => item.product.id === id);
     const product = source.get(String(id));
-    return existing ? [existing] : product && !product.unavailable ? [{ product, quantity: 1 }] : [];
+    return existing ? [existing] : product && !unavailableState(product) ? [{ product, quantity: 1 }] : [];
   });
   error.value = '';
 }

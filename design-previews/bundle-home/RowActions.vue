@@ -1,9 +1,10 @@
 <template>
-  <t-space v-if="direct" :size="2" align="center" class="bh-actions">
-    <t-button theme="primary" variant="text" size="small" :disabled="recycled" @click="$emit('action', 'edit', bundle)">编辑</t-button>
-    <t-button theme="primary" variant="text" size="small" :disabled="recycled" @click="$emit('action', 'toggle', bundle)">{{ bundle.enabled ? '停用' : '启用' }}</t-button>
-    <t-button theme="danger" variant="text" size="small" :disabled="recycled" @click="$emit('action', 'delete', bundle)">删除</t-button>
-  </t-space>
+  <div v-if="direct" class="bh-actions bh-shelf-actions">
+    <t-link v-for="action in shelfActions[bundle.shelf]" :key="action" :theme="buttonTheme(action)" hover="color"
+      role="button" tabindex="0" @click="act(action)" @keydown.enter.prevent="act(action)" @keydown.space.prevent="act(action)">
+      {{ action === 'restore-stock' ? '返回仓库' : registry.functions[action].label }}
+    </t-link>
+  </div>
   <t-space v-else size="small" align="center" class="bh-actions">
     <t-link theme="primary" hover="color" @click="$emit('action', 'edit', bundle)">编辑</t-link>
     <t-dropdown :options="options" trigger="click" placement="bottom-right" @click="select">
@@ -15,15 +16,22 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue';
-import { summary, type Bundle } from './fixtures';
+import { buttonTheme } from '../../src/components/foundation/actions/buttonFunctions';
+import registry from '../../src/components/foundation/actions/button-functions.json';
+import { summary, type Bundle, type BundleAction, type Shelf } from './fixtures';
 const props = defineProps<{ bundle: Bundle; direct?: boolean }>();
-const recycled = computed(() => props.bundle.shelf === 'recycle');
-const emit = defineEmits<{ action: [type: 'edit' | 'toggle' | 'delete', bundle: Bundle] }>();
+const emit = defineEmits<{ action: [type: BundleAction, bundle: Bundle] }>();
+const shelfActions: Record<Shelf, BundleAction[]> = {
+  warehouse: ['shelf', 'edit', 'delete'],
+  selling: ['off-shelf', 'edit', 'delete'],
+  recycle: ['restore-stock', 'purge'],
+};
+const act = (action: BundleAction) => emit('action', action, props.bundle);
 const options = computed(() => [
-  { content: props.bundle.enabled ? '停用' : '启用', value: 'toggle' },
+  props.bundle.shelf === 'selling' ? { content: '停用', value: 'off-shelf' } : { content: '启用', value: 'shelf' },
   { content: '删除', value: 'delete', theme: 'error' },
 ]);
 function select(option: { value?: string | number | Record<string, unknown> }) {
-  if (option.value === 'toggle' || option.value === 'delete') emit('action', option.value, props.bundle);
+  if (option.value === 'shelf' || option.value === 'off-shelf' || option.value === 'delete') act(option.value);
 }
 </script>
