@@ -8,12 +8,15 @@
     </t-form-item>
     <template #after>
       <div class="bh-edit-list">
-        <div v-for="member in members" :key="member.product.id" class="bh-edit-line">
-          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" :priced="priced" />
-          <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
-            :aria-label="member.product.name + '默认数量'" />
-          <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
-        </div>
+        <template v-for="group in groups" :key="group.kind">
+          <h3 v-if="priced" class="bh-edit-kind">{{ group.kind }}</h3>
+          <div v-for="member in group.members" :key="member.product.id" class="bh-edit-line">
+            <MemberLine :member="member" mode="small" :meta="priced ? 'id' : 'both'" :show-quantity="false" :priced="priced" />
+            <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
+              :aria-label="member.product.name + '默认数量'" />
+            <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
+          </div>
+        </template>
       </div>
       <p v-if="error" role="alert" class="bh-error">{{ error }}</p>
       <div v-if="members.length" class="bh-edit-sum"><span>组合参考价</span><BundlePrice :members="members" /></div>
@@ -23,12 +26,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminFormDialog from '../../src/components/foundation/official/AdminFormDialog.vue';
-import { membership, type Bundle, type Member, type Product } from './fixtures';
+import { groupMembers, membership, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
 const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]] }>();
 const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
+const groups = computed(() => props.priced ? groupMembers(members.value) : [{ kind: '', members: members.value }]);
 const error = ref('');
 const options = computed(() => props.catalog.filter(product => !product.unavailable || members.value.some(item => item.product.id === product.id))
   .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(product.unavailable) })));

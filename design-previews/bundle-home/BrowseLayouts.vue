@@ -1,11 +1,11 @@
 <template>
   <ListFrame :keyword="keyword" :active-tab="activeTab" :tabs="tabs" :table-props="tableProps"
+    :recycle="recycle" :recycle-count="recycleCount" :selected-count="selectedKeys.length"
+    @select="keys => $emit('select', keys)" @bulk="kind => $emit('bulk', kind)"
     @update:keyword="value => $emit('update:keyword', value)" @tab="value => $emit('tab', value)"
     @search="$emit('search')" @reset="$emit('reset')" @create="$emit('create')">
     <template #members="{ row }">
-      <div class="bh-members-row" :class="{ 'bh-priced-grid': selectedLayout }">
-        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" :priced="selectedLayout" />
-      </div>
+      <GroupedMembers :members="row.bundle.members" />
     </template>
     <template v-for="kind in kinds" #[columnKey(kind)]="{ row }">
       <div v-if="byKind(row.bundle, kind).length" class="bh-matrix-cell">
@@ -18,7 +18,7 @@
     <template #quantity="{ row }"><span class="bh-figure">{{ row.member.quantity }}</span></template>
     <template #unit="{ row }">{{ row.member.product.price ? money(row.member.product.price) : '缺价' }}</template>
     <template #price="{ row }"><BundlePrice :members="row.bundle.members" /></template>
-    <template #status="{ row }"><BundleStatus :enabled="row.bundle.enabled" /></template>
+    <template #status="{ row }"><BundleStatus :shelf="row.bundle.shelf" /></template>
     <template #actions="{ row }"><RowActions :bundle="row.bundle" :direct="selectedLayout" @action="act" /></template>
     <template #body>
       <template v-if="searchActive">
@@ -29,7 +29,8 @@
               <span class="bh-muted">{{ related(product, allBundles).length }} 套关联</span>
             </header>
             <div v-for="bundle in related(product, allBundles)" :key="bundle.id" class="bh-hit-row">
-              <div class="bh-members-row">
+              <GroupedMembers v-if="selectedLayout" :members="bundle.members" compact />
+              <div v-else class="bh-members-row">
                 <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout" />
               </div>
               <BundlePrice :members="bundle.members" />
@@ -43,7 +44,7 @@
       <t-empty v-else-if="!bundles.length" title="暂无组合套装" />
       <div v-else-if="variant === '02'" class="bh-card-grid">
         <article v-for="bundle in bundles" :key="bundle.id" class="bh-card">
-          <header class="bh-card-top"><span>{{ bundle.members.length }} 款成员</span><BundleStatus :enabled="bundle.enabled" /></header>
+          <header class="bh-card-top"><span>{{ bundle.members.length }} 款成员</span><BundleStatus :shelf="bundle.shelf" /></header>
           <div class="bh-card-members">
             <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="tile" />
           </div>
@@ -61,7 +62,7 @@
               <div class="bh-master-names">
                 <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" />
               </div>
-              <div class="bh-master-meta"><BundleStatus :enabled="bundle.enabled" /><BundlePrice :members="bundle.members" /></div>
+              <div class="bh-master-meta"><BundleStatus :shelf="bundle.shelf" /><BundlePrice :members="bundle.members" /></div>
             </div>
             <t-button variant="text" shape="square" :theme="selected.id === bundle.id ? 'primary' : 'default'"
               :aria-label="'查看明细，' + summary(bundle.members)" :aria-pressed="selected.id === bundle.id"
@@ -69,7 +70,7 @@
           </div>
         </section>
         <section class="bh-detail">
-          <header class="bh-section-heading"><h2>成员明细</h2><BundleStatus :enabled="selected.enabled" /></header>
+          <header class="bh-section-heading"><h2>成员明细</h2><BundleStatus :shelf="selected.shelf" /></header>
           <div v-for="member in selected.members" :key="member.product.id" class="bh-detail-line">
             <MemberLine :member="member" meta="both" />
             <div class="bh-detail-amount"><span>{{ member.product.price ? money(multiply(member)) : '缺价' }}</span>
@@ -87,7 +88,8 @@
 import { computed, ref } from 'vue';
 import type { TableProps } from 'tdesign-vue-next';
 import type { ListTab } from '../../src/components/foundation/official/types';
-import { kinds, money, related, summary, type Bundle, type Kind, type Member, type Price, type Product } from './fixtures';
+import { kinds, money, related, summary, type Bundle, type BundleAction, type Kind, type Member, type Price, type Product, type RecycleAction } from './fixtures';
+import GroupedMembers from './GroupedMembers.vue';
 import BundlePrice from './BundlePrice.vue';
 import BundleStatus from './BundleStatus.vue';
 import ListFrame from './ListFrame.vue';
@@ -96,14 +98,15 @@ import RowActions from './RowActions.vue';
 
 const props = defineProps<{
   variant: string; keyword: string; activeTab: string; tabs: ListTab[]; searchActive: boolean;
-  hits: Product[]; allBundles: Bundle[]; bundles: Bundle[];
+  hits: Product[]; allBundles: Bundle[]; bundles: Bundle[]; selectedKeys: number[]; recycleCount: number;
 }>();
 const emit = defineEmits<{
   'update:keyword': [value: string]; tab: [value: string]; search: []; reset: []; create: [];
-  action: [value: 'edit' | 'toggle' | 'delete', bundle: Bundle];
+  action: [value: BundleAction, bundle: Bundle]; select: [keys: number[]]; bulk: [action: RecycleAction];
 }>();
-const act = (value: 'edit' | 'toggle' | 'delete', bundle: Bundle) => emit('action', value, bundle);
+const act = (value: BundleAction, bundle: Bundle) => emit('action', value, bundle);
 const selectedLayout = computed(() => props.variant === '01');
+const recycle = computed(() => selectedLayout.value && props.activeTab === 'recycle');
 const byKind = (bundle: Bundle, kind: Kind) => bundle.members.filter(member => member.product.kind === kind);
 const kindKeys: Record<Kind, string> = { 成品现货: 'finished', 配件: 'parts', 服务: 'services' };
 const columnKey = (kind: Kind) => kindKeys[kind];
@@ -133,12 +136,12 @@ const tableProps = computed<TableProps | undefined>(() => {
     ? props.bundles.flatMap(bundle => bundle.members.map((member, position) => ({
       key: bundle.id + '-' + member.product.id, bundle, member, position,
     })))
-    : props.bundles.map(bundle => ({ key: String(bundle.id), bundle }));
+    : props.bundles.map(bundle => ({ key: bundle.id, bundle }));
   return {
-    rowKey: 'key', data, columns: [...leading, ...(selectedLayout.value ? [
+    rowKey: 'key', data, selectedRowKeys: props.selectedKeys,
+    columns: [...(recycle.value ? [{ colKey: 'row-select', type: 'multiple' as const, width: 48 }] : []), ...leading, ...(selectedLayout.value ? [
       { colKey: 'price', title: '组合参考价', width: 172 },
-      { colKey: 'status', title: '状态', width: 90 },
-      { colKey: 'actions', title: '操作', width: 146 },
+      { colKey: 'actions', title: '操作', width: recycle.value ? 170 : 152 },
     ] : commonColumns)], hover: true, verticalAlign: 'middle',
     size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
     rowspanAndColspan: ledger ? ({ row, col }) => {
