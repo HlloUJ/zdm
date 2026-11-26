@@ -1,0 +1,44 @@
+{
+  "title": "组合套装管理首页",
+  "version": 1,
+  "viewport": {
+    "width": 1536,
+    "height": 960
+  },
+  "deviceScaleFactor": 1.5,
+  "zoom": "100%",
+  "browser": "Chrome 158.0.8127.37",
+  "locale": "zh-CN",
+  "state": "全部套装，模拟门店有 6 套，空查询",
+  "files": [
+    {
+      "id": "01",
+      "title": "横向成员清单",
+      "png": "01.png"
+    },
+    {
+      "id": "02",
+      "title": "双列套装卡",
+      "png": "02.png",
+      "full": "02-full.png"
+    },
+    {
+      "id": "03",
+      "title": "分类对照表",
+      "png": "03.png",
+      "full": "03-full.png"
+    },
+    {
+      "id": "04",
+      "title": "左右联动明细",
+      "png": "04.png",
+      "full": "04-full.png"
+    },
+    {
+      "id": "05",
+      "title": "逐项明细表",
+      "png": "05.png",
+      "full": "05-full.png"
+    }
+  ]
+}

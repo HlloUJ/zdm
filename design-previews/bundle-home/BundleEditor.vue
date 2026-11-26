@@ -1,0 +1,51 @@
+<template>
+  <AdminFormDialog :visible="true" :data="{ members }" :header="original ? '编辑套装' : '新增套装'"
+    :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save" width="650px"
+    @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
+    <t-form-item label="成员商品" name="members" required-mark>
+      <t-select :value="members.map(item => item.product.id)" :options="options" multiple filterable
+        :min-collapsed-num="1" placeholder="请选择成员商品" @change="changeProducts" />
+    </t-form-item>
+    <template #after>
+      <div class="bh-edit-list">
+        <div v-for="member in members" :key="member.product.id" class="bh-edit-line">
+          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" />
+          <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
+            :aria-label="member.product.name + '默认数量'" />
+          <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
+        </div>
+      </div>
+      <p v-if="error" role="alert" class="bh-error">{{ error }}</p>
+      <div v-if="members.length" class="bh-edit-sum"><span>组合参考价</span><BundlePrice :members="members" /></div>
+    </template>
+  </AdminFormDialog>
+</template>
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import AdminFormDialog from '../../src/components/foundation/official/AdminFormDialog.vue';
+import { membership, products, type Bundle, type Member } from './fixtures';
+import BundlePrice from './BundlePrice.vue';
+import MemberLine from './MemberLine.vue';
+const props = defineProps<{ original?: Bundle; bundles: Bundle[] }>();
+const emit = defineEmits<{ cancel: []; save: [members: Member[]] }>();
+const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
+const error = ref('');
+const options = computed(() => products.filter(product => !product.unavailable || members.value.some(item => item.product.id === product.id))
+  .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(product.unavailable) })));
+function changeProducts(ids: unknown) {
+  if (!Array.isArray(ids)) return;
+  const source = new Map(products.map(product => [product.id, product]));
+  members.value = ids.flatMap(id => {
+    const existing = members.value.find(item => item.product.id === id);
+    const product = source.get(String(id));
+    return existing ? [existing] : product && !product.unavailable ? [{ product, quantity: 1 }] : [];
+  });
+  error.value = '';
+}
+function save() {
+  if (members.value.length < 2) error.value = '每套至少包含两款不同商品';
+  else if (members.value.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)) error.value = '默认数量须为正整数';
+  else if (props.bundles.some(bundle => bundle.id !== props.original?.id && membership(bundle.members) === membership(members.value))) error.value = '组合已存在';
+  else { emit('save', members.value); return; }
+}
+</script>

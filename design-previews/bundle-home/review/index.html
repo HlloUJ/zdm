@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>组合套装管理首页 · 效果图对照</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f5f7; color: #20242a; font: 15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+main { max-width: 1660px; margin: 0 auto; padding: 32px clamp(16px, 3.6vw, 68px) 42px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: clamp(23px,2.4vw,36px); font-weight: 600; letter-spacing: -.025em; }
+header p, .notes { margin: 0; color: #545d66; }
+nav { margin: 23px 0 18px; display: flex; gap: 7px; flex-wrap: wrap; }
+nav a, .links a { text-decoration: none; border-radius: 5px; padding: 8px 13px; color: #344153; background: white; border: 1px solid #d2d7de; font-weight: 500; }
+nav a[aria-current="true"] { background: #e9f0ff; border-color: #0052d9; color: #0045b8; }
+nav a span { font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 7px; }
+a:focus-visible { outline: 3px solid #0052d9; outline-offset: 3px; }
+.sheet { padding: 0; display: block; color: inherit; line-height: 0; background: white; border: 1px solid #d5d9df; border-radius: 7px; overflow: hidden; }
+.sheet img { display: block; width: 100%; height: auto; }
+footer { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin: 18px 0 0; flex-wrap: wrap; }
+h2 { margin: 0 0 4px; font-size: 18px; }
+.notes { max-width: 76ch; }
+.links { display: flex; gap: 8px; }
+.links .primary { color: white; background: #0052d9; border-color: #0052d9; }
+</style>
+</head>
+<body><main>
+<header><h1>组合套装管理首页</h1><p>门店端 · 6 套模拟搭配 · 1536 × 960</p></header>
+<nav id="variants" aria-label="选择布局"></nav>
+<a class="sheet" id="picture" target="_blank" rel="noopener"><img id="shot" width="1536" height="960" alt=""></a>
+<footer>
+<div><h2 id="name"></h2><p class="notes" id="description"></p></div>
+<div class="links"><a id="png" target="_blank" rel="noopener">查看原图</a><a id="live" class="primary" target="_blank" rel="noopener">打开交互预览</a></div>
+</footer>
+</main>
+<script>
+const variants = [{"id":"01","title":"横向成员清单","description":"成员与数量从左到右并列，组合参考价和状态各自对齐。适合店员日常浏览与维护。","tradeoff":"成员特别多时，一行会换行。"},{"id":"02","title":"双列套装卡","description":"每套占一张卡，成员图片和数量并排，方便凭外观找搭配。","tradeoff":"相邻套装的价格跨列比较。","full":"02-full.png"},{"id":"03","title":"分类对照表","description":"按成品现货、配件、服务分列，适合核对跨品类搭配和纯服务组合。","tradeoff":"只含一种类型的套装会留空列。","full":"03-full.png"},{"id":"04","title":"左右联动明细","description":"左侧连续浏览，右侧查看当前一套的成员、单价和小计。","tradeoff":"逐套核对价格明细时需要切换选择。","full":"04-full.png"},{"id":"05","title":"逐项明细表","description":"每个成员独占一行，同一套共享参考价、状态和操作，适合核对数量与价格。","tradeoff":"同屏能完整看到的套装较少。","full":"05-full.png"}];
+const nav = document.getElementById('variants');
+for (const variant of variants) {
+  const item = document.createElement('a');
+  item.href = '#' + variant.id;
+  item.dataset.id = variant.id;
+  const number = document.createElement('span');
+  number.textContent = variant.id;
+  item.append(number, variant.title);
+  nav.append(item);
+}
+function select() {
+  const choice = variants.find(item => item.id === location.hash.slice(1)) || variants[0];
+  for (const item of nav.children) item.setAttribute('aria-current', String(item.dataset.id === choice.id));
+  const picture = choice.id + '.png';
+  document.getElementById('shot').src = picture;
+  document.getElementById('shot').alt = '装点猫门店端组合套装管理首页，方案 ' + choice.id + '，' + choice.title;
+  document.getElementById('picture').href = picture;
+  document.getElementById('png').href = choice.full || picture;
+  document.getElementById('png').textContent = choice.full ? '查看完整长图' : '查看原图';
+  document.getElementById('live').href = 'preview.html?v=' + choice.id;
+  document.getElementById('name').textContent = choice.title + (choice.id === '01' ? '（推荐）' : '');
+  document.getElementById('description').textContent = choice.description + choice.tradeoff;
+}
+addEventListener('hashchange', select);
+select();
+</script></body></html>

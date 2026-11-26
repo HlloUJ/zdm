@@ -1,0 +1,148 @@
+<template>
+  <ListFrame :keyword="keyword" :active-tab="activeTab" :tabs="tabs" :table-props="tableProps"
+    @update:keyword="value => $emit('update:keyword', value)" @tab="value => $emit('tab', value)"
+    @search="$emit('search')" @reset="$emit('reset')" @create="$emit('create')">
+    <template #members="{ row }">
+      <div class="bh-members-row">
+        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" />
+      </div>
+    </template>
+    <template v-for="kind in kinds" #[columnKey(kind)]="{ row }">
+      <div v-if="byKind(row.bundle, kind).length" class="bh-matrix-cell">
+        <MemberLine v-for="member in byKind(row.bundle, kind)" :key="member.product.id" :member="member" mode="small" meta="none" />
+      </div>
+      <span v-else class="bh-dash" :aria-label="'无' + kind">—</span>
+    </template>
+    <template #product="{ row }"><MemberLine :member="row.member" mode="small" meta="id" :show-quantity="false" /></template>
+    <template #kind="{ row }">{{ row.member.product.kind }}</template>
+    <template #quantity="{ row }"><span class="bh-figure">{{ row.member.quantity }}</span></template>
+    <template #unit="{ row }">{{ row.member.product.price ? money(row.member.product.price) : '缺价' }}</template>
+    <template #price="{ row }"><BundlePrice :members="row.bundle.members" /></template>
+    <template #status="{ row }"><BundleStatus :enabled="row.bundle.enabled" /></template>
+    <template #actions="{ row }"><RowActions :bundle="row.bundle" @action="act" /></template>
+    <template #body>
+      <template v-if="searchActive">
+        <div v-if="hits.length" class="bh-search-results">
+          <article v-for="product in hits" :key="product.id" class="bh-hit">
+            <header>
+              <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" meta="both" />
+              <span class="bh-muted">{{ related(product, allBundles).length }} 套关联</span>
+            </header>
+            <div v-for="bundle in related(product, allBundles)" :key="bundle.id" class="bh-hit-row">
+              <div class="bh-members-row">
+                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" />
+              </div>
+              <BundlePrice :members="bundle.members" />
+              <RowActions :bundle="bundle" @action="act" />
+            </div>
+            <div v-if="!related(product, allBundles).length" class="bh-no-relation">暂无关联套装</div>
+          </article>
+        </div>
+        <t-empty v-else title="未找到匹配商品" description="可更换商品名称或 ID 再查询。" />
+      </template>
+      <t-empty v-else-if="!bundles.length" title="暂无组合套装" />
+      <div v-else-if="variant === '02'" class="bh-card-grid">
+        <article v-for="bundle in bundles" :key="bundle.id" class="bh-card">
+          <header class="bh-card-top"><span>{{ bundle.members.length }} 款成员</span><BundleStatus :enabled="bundle.enabled" /></header>
+          <div class="bh-card-members">
+            <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="tile" />
+          </div>
+          <footer class="bh-card-bottom">
+            <div><span class="bh-field">组合参考价</span><BundlePrice :members="bundle.members" /></div>
+            <RowActions :bundle="bundle" @action="act" />
+          </footer>
+        </article>
+      </div>
+      <div v-else-if="selected" class="bh-split">
+        <section class="bh-master">
+          <header class="bh-section-heading"><h2>套装列表</h2><span>{{ bundles.length }} 套</span></header>
+          <div v-for="bundle in bundles" :key="bundle.id" class="bh-master-row" :class="{ 'bh-current': selected.id === bundle.id }">
+            <div>
+              <div class="bh-master-names">
+                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" />
+              </div>
+              <div class="bh-master-meta"><BundleStatus :enabled="bundle.enabled" /><BundlePrice :members="bundle.members" /></div>
+            </div>
+            <t-button variant="text" shape="square" :theme="selected.id === bundle.id ? 'primary' : 'default'"
+              :aria-label="'查看明细，' + summary(bundle.members)" :aria-pressed="selected.id === bundle.id"
+              @click="selectedId = bundle.id"><t-icon name="chevron-right" /></t-button>
+          </div>
+        </section>
+        <section class="bh-detail">
+          <header class="bh-section-heading"><h2>成员明细</h2><BundleStatus :enabled="selected.enabled" /></header>
+          <div v-for="member in selected.members" :key="member.product.id" class="bh-detail-line">
+            <MemberLine :member="member" meta="both" />
+            <div class="bh-detail-amount"><span>{{ member.product.price ? money(multiply(member)) : '缺价' }}</span>
+              <small>单价 {{ member.product.price ? money(member.product.price) : '缺价' }}</small>
+            </div>
+          </div>
+          <div class="bh-detail-total"><span>组合参考价</span><BundlePrice :members="selected.members" /></div>
+          <RowActions :bundle="selected" @action="act" />
+        </section>
+      </div>
+    </template>
+  </ListFrame>
+</template>
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import type { TableProps } from 'tdesign-vue-next';
+import type { ListTab } from '../../src/components/foundation/official/types';
+import { kinds, money, related, summary, type Bundle, type Kind, type Member, type Price, type Product } from './fixtures';
+import BundlePrice from './BundlePrice.vue';
+import BundleStatus from './BundleStatus.vue';
+import ListFrame from './ListFrame.vue';
+import MemberLine from './MemberLine.vue';
+import RowActions from './RowActions.vue';
+
+const props = defineProps<{
+  variant: string; keyword: string; activeTab: string; tabs: ListTab[]; searchActive: boolean;
+  hits: Product[]; allBundles: Bundle[]; bundles: Bundle[];
+}>();
+const emit = defineEmits<{
+  'update:keyword': [value: string]; tab: [value: string]; search: []; reset: []; create: [];
+  action: [value: 'edit' | 'toggle' | 'delete', bundle: Bundle];
+}>();
+const act = (value: 'edit' | 'toggle' | 'delete', bundle: Bundle) => emit('action', value, bundle);
+const byKind = (bundle: Bundle, kind: Kind) => bundle.members.filter(member => member.product.kind === kind);
+const kindKeys: Record<Kind, string> = { 成品现货: 'finished', 配件: 'parts', 服务: 'services' };
+const columnKey = (kind: Kind) => kindKeys[kind];
+const multiply = ({ product, quantity }: Member): Price => [
+  product.price![0] * quantity, product.price![1] * quantity,
+];
+const selectedId = ref(1);
+const selected = computed(() => props.bundles.find(bundle => bundle.id === selectedId.value) || props.bundles[0]);
+const commonColumns = [
+  { colKey: 'price', title: '组合参考价', width: 178 },
+  { colKey: 'status', title: '套装状态', width: 100 },
+  { colKey: 'actions', title: '操作', width: 124 },
+];
+const itemColumns = [
+  { colKey: 'product', title: '成员商品', minWidth: 170 },
+  { colKey: 'kind', title: '类型', width: 105 },
+  { colKey: 'quantity', title: '默认数量', width: 100 },
+  { colKey: 'unit', title: '参考单价', minWidth: 130 },
+];
+const tableProps = computed<TableProps | undefined>(() => {
+  if (props.searchActive || !['01', '03', '05'].includes(props.variant)) return undefined;
+  const ledger = props.variant === '05';
+  const leading = ledger ? itemColumns : props.variant === '03'
+    ? kinds.map(kind => ({ colKey: kindKeys[kind], title: kind, minWidth: 150 }))
+    : [{ colKey: 'members', title: '套装成员 / 默认数量', minWidth: 345 }];
+  const data = ledger
+    ? props.bundles.flatMap(bundle => bundle.members.map((member, position) => ({
+      key: bundle.id + '-' + member.product.id, bundle, member, position,
+    })))
+    : props.bundles.map(bundle => ({ key: String(bundle.id), bundle }));
+  return {
+    rowKey: 'key', data, columns: [...leading, ...commonColumns], hover: true, verticalAlign: 'middle',
+    size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
+    rowspanAndColspan: ledger ? ({ row, col }) => {
+      if (row.position === 0 && ['price', 'status', 'actions'].includes(String(col.colKey))) {
+        return { rowspan: row.bundle.members.length, colspan: 1 };
+      }
+      return {};
+    } : undefined,
+    rowAttributes: ({ row }) => ({ 'data-bundle': row.bundle.id }),
+  };
+});
+</script>
