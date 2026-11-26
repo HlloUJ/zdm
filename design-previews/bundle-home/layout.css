@@ -12,6 +12,9 @@
 }
 .bh-frame > *, .bh-card, .bh-master, .bh-detail { min-width: 0; }
 .bh-panel .t-table td { vertical-align: middle; }
+/* 选品中心的抽屉挂在 body 下。套装成员的只读详情保留商品状态，省略选品归属与操作。 */
+body:has(main[data-layout="01"]) .detail-product-summary > :is(.t-tag--primary, .t-tag--success),
+body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-button { display: none; }
 .bh-pagination {
   padding: 0 var(--td-comp-paddingLR-xxl) var(--td-comp-paddingTB-xxl);
 }

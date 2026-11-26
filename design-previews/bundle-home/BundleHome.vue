@@ -21,8 +21,8 @@
       </div>
     </div>
     <BundleEditor v-if="editing" :original="editing.bundle" :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
-      :visible="!detailVisible" @cancel="editing = null" @save="save" @detail="openDetail" />
-    <AdminConfirmDialog v-if="pending" :visible="!detailVisible" :action="registeredLabel" object-type="套装"
+      :visible="!stockDetail" @cancel="editing = null" @save="save" @detail="openDetail" />
+    <AdminConfirmDialog v-if="pending" :visible="!stockDetail" :action="registeredLabel" object-type="套装"
       :function="pendingFunction" :title="singleConfirmation?.title ?? '是否' + pendingLabel" :batch="pending.batch"
       @confirm="applyAction" @update:visible="value => { if (!value) pending = null }">
       <template v-if="singleConfirmation">
@@ -38,10 +38,7 @@
       </template>
       <template v-else>{{ description }}</template>
     </AdminConfirmDialog>
-    <t-drawer v-if="stockDetail" :visible="detailVisible" header="商品详情" size="min(1200px, 100%)" :footer="false"
-      @close="detailVisible = false">
-      <StoreProductDetail :key="stockDetail.id" :product="stockDetail" />
-    </t-drawer>
+    <SelectionDetail v-if="selectedLayout" :detail="stockDetail" @close="stockDetail = null" />
   </AdminPageFrame>
 </template>
 <script setup lang="ts">
@@ -52,8 +49,8 @@ import AdminSideMenu from '../../src/components/AdminSideMenu.vue';
 import AdminPageFrame from '../../src/components/foundation/AdminPageFrame.vue';
 import AdminConfirmDialog from '../../src/components/foundation/AdminConfirmDialog.vue';
 import buttonRegistry from '../../src/components/foundation/actions/button-functions.json';
-import StoreProductDetail from '../../src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue';
-import type { StoreFinishedProduct } from '../../src/services/storeFinishedStock';
+import SelectionDetail from '../../src/pages/selection-center/components/SelectionDetail.vue';
+import type { CenterDetail } from '../../src/services/storeSelectionCenter';
 import { isAllProductStatus } from '../../src/services/productAllView';
 import BrowseLayouts from './BrowseLayouts.vue';
 import BundleEditor from './BundleEditor.vue';
@@ -72,8 +69,7 @@ const applied = ref('');
 const page = ref(1);
 const pageSize = 10;
 const editing = ref<{ bundle?: Bundle } | null>(null);
-const stockDetail = shallowRef<StoreFinishedProduct | null>(null);
-const detailVisible = ref(false);
+const stockDetail = shallowRef<CenterDetail | null>(null);
 function openDetail(product: Product) {
   if (!isStockProduct(product)) return;
   const record = stockDetailFixture(product);
@@ -82,7 +78,6 @@ function openDetail(product: Product) {
     return;
   }
   stockDetail.value = record;
-  detailVisible.value = true;
 }
 type Change = Exclude<BundleAction, 'edit'> | 'clear-recycle';
 const pending = ref<{ kind: Change; targets: Bundle[]; batch: boolean } | null>(null);

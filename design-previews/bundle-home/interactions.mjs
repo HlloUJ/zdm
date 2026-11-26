@@ -197,28 +197,54 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   const action = (id, name) => row(id).getByRole('button', { name, exact: true });
   const dialog = page.locator('.t-dialog:visible');
   const drawer = page.locator('.t-drawer__content-wrapper:visible');
-  async function checkStockDetail(expectedName, expectedId) {
+  async function checkStockDetail(expectedName, expectedKind) {
     await expect(drawer.locator('.t-drawer__header')).toContainText('商品详情');
-    const basic = drawer.locator('[data-product-section="base"]');
-    await expect(basic).toContainText(expectedName);
-    await expect(basic).toContainText(expectedId);
-    await expect(drawer.getByText('销售信息', { exact: true })).toBeVisible();
+    await expect(drawer.locator('.detail-product-summary .product-name')).toHaveText(expectedName);
+    await expect(drawer.locator('.detail-media-layout')).toHaveCSS('display', 'grid');
+    await expect(drawer.getByText('基础信息', { exact: true })).toBeVisible();
+    await expect(drawer.getByText(expectedKind, { exact: true })).toBeVisible();
+    await expect(drawer.locator('.selection-sales-table').getByRole('columnheader')).toHaveText(['商品规格', '价格', '可供库存']);
+    await expect(drawer.getByText('已加入门店', { exact: true })).toBeHidden();
+    await expect(drawer.getByText(/已加入选品清单/)).toBeHidden();
+    await expect(drawer.getByRole('button', { name: '加入清单' })).toHaveCount(0);
   }
   async function closeDrawer() {
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
   }
   await first.locator('.bh-thumb').click();
-  await checkStockDetail('云白岩板伸缩餐桌', '812041');
-  await expect(drawer.getByRole('cell', { name: /2380/ })).toBeVisible();
-  await expect(drawer.getByRole('cell', { name: /2980/ })).toBeVisible();
+  await checkStockDetail('云白岩板伸缩餐桌', '成品现货');
+  await expect(drawer.locator('.detail-price-row .price')).toHaveText('¥ 2,380 – 2,980');
+  await expect(drawer.getByRole('cell', { name: '¥ 2,380', exact: true })).toBeVisible();
+  await expect(drawer.getByRole('cell', { name: '¥ 2,980', exact: true })).toBeVisible();
+  const gallery = drawer.getByLabel('商品媒体缩略图');
+  const stageImage = drawer.locator('.media-stage img');
+  const secondSource = await gallery.getByLabel('查看商品图片2').locator('img').getAttribute('src');
+  await gallery.getByLabel('查看商品图片2').click();
+  await expect.poll(async () => (await stageImage.getAttribute('src')) === secondSource).toBe(true);
+  await gallery.getByLabel('查看商品图片1').click();
+  await expect.poll(async () => (await stageImage.getAttribute('src')) !== secondSource).toBe(true);
+  await expect(stageImage).toHaveAttribute('alt', '云白岩板伸缩餐桌');
+  await expect(drawer.getByText('图文描述', { exact: true })).toBeVisible();
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: productDetailImage, animations: 'disabled' });
+  await drawer.locator('.selection-description').getByRole('button').click();
+  await expect(dialog.getByText('商品媒体', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: '商品图片' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(drawer).toBeVisible();
   await closeDrawer();
   await products.nth(3).getByRole('button', { name: '亚麻编织隔热餐垫' }).press('Enter');
-  await checkStockDetail('亚麻编织隔热餐垫', '720042');
+  await checkStockDetail('亚麻编织隔热餐垫', '配件');
+  await expect(drawer.getByText('暂无商品媒体', { exact: true })).toBeVisible();
   await closeDrawer();
   await member(5, '羊毛毡脚垫').locator('.bh-product-name').click();
-  await checkStockDetail('羊毛毡脚垫', '720028');
+  await checkStockDetail('羊毛毡脚垫', '配件');
+  await closeDrawer();
+  await products.getByRole('button', { name: '透明防撞护角', exact: true }).click();
+  await checkStockDetail('透明防撞护角', '配件');
+  await expect(drawer.getByText('已售完', { exact: true })).toBeVisible();
   await closeDrawer();
   await member(3, '胡桃色').locator('.bh-product-name').click();
   await expect(page.getByText('该商品已删除，无法查看详情', { exact: true })).toBeVisible();
@@ -255,7 +281,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     if (capture) {
       await dialog.screenshot({ path: confirmationImage, animations: 'disabled' });
       await list.getByRole('button', { name: '云白岩板伸缩餐桌', exact: true }).click();
-      await checkStockDetail('云白岩板伸缩餐桌', '812041');
+      await checkStockDetail('云白岩板伸缩餐桌', '成品现货');
       await expect(dialog).toBeHidden();
       await closeDrawer();
       await expect(message).toHaveText(prompt);
@@ -273,7 +299,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await searchFor('云白岩板餐桌');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
   await main.locator('.bh-hit header').getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
-  await checkStockDetail('云白岩板餐桌', '812003');
+  await checkStockDetail('云白岩板餐桌', '成品现货');
   await closeDrawer();
   await expect(query).toHaveValue('云白岩板餐桌');
   await searchFor('812019');
@@ -287,7 +313,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   const chairLine = dialog.locator('.bh-edit-line').filter({ hasText: '米白软包餐椅' });
   await chairLine.locator('input').fill('5');
   await chairLine.getByRole('button', { name: '米白软包餐椅', exact: true }).click();
-  await checkStockDetail('米白软包餐椅', '812019');
+  await checkStockDetail('米白软包餐椅', '成品现货');
   await expect(dialog).toBeHidden();
   await closeDrawer();
   await expect(chairLine.locator('input')).toHaveValue('5');

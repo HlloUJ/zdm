@@ -1,12 +1,18 @@
-import type { StoreFinishedProduct } from '../../src/services/storeFinishedStock';
+import type { CenterDetail } from '../../src/services/storeSelectionCenter';
 import type { StockProduct } from './fixtures';
+import diningTable from './assets/dining-table.jpg';
+import diningChair from './assets/dining-chair.jpg';
+import tableEdge from './assets/table-edge.jpg';
 
-type Sample = { category: string; material?: string; specs?: [string, string]; detail?: string };
+type Sample = { category: string; material?: string; specs?: [string, string]; images?: string[]; detail?: string };
 
 const samples: Record<string, Sample> = {
-  '812003': { category: '餐桌', material: '岩板', specs: ['1.4 米', '1.6 米'] },
-  '812041': { category: '餐桌', material: '岩板', specs: ['1.6 米', '1.8 米'], detail: '云白色岩板桌面，提供 1.6 米和 1.8 米两种规格。' },
-  '812019': { category: '餐椅' },
+  '812003': { category: '餐桌', material: '岩板', specs: ['1.4 米', '1.6 米'], images: [diningTable] },
+  '812041': {
+    category: '餐桌', material: '岩板', specs: ['1.6 米', '1.8 米'], images: [diningTable, tableEdge],
+    detail: '<p>云白色岩板桌面，提供 1.6 米和 1.8 米两种规格。</p><p><img src="' + tableEdge + '" alt="岩板桌沿细节"></p>',
+  },
+  '812019': { category: '餐椅', images: [diningChair] },
   '720016': { category: '桌腿', material: '金属' },
   '720041': { category: '桌腿', material: '金属' },
   '720042': { category: '餐垫', material: '亚麻', specs: ['小号', '大号'], detail: '亚麻编织隔热餐垫，有小号和大号可选。' },
@@ -18,25 +24,33 @@ const samples: Record<string, Sample> = {
   '810032': { category: '拉手', material: '黄铜' },
 };
 
-export function stockDetailFixture(product: StockProduct): StoreFinishedProduct | null {
+export function stockDetailFixture(product: StockProduct): CenterDetail | null {
   if (product.sourceStatus === '彻底删除') return null;
   const sample = samples[product.id];
+  const images = sample?.images ?? (product.image ? [product.image] : []);
   const id = Number(product.id);
-  const status = { 仓库中: 'warehouse', 已上架: 'selling', 已售完: 'soldOut', 回收站: 'recycle' } as const;
-  const effectiveStatus = status[product.sourceStatus];
+  const soldOut = product.sourceStatus === '已售完';
   const prices = product.price ? [...new Set(product.price)] : [null];
-  const skus = prices.map((salePrice, index) => ({
+  const skus = prices.map((partnerPrice, index) => ({
     skuId: id * 10 + index + 1,
     label: sample?.specs?.[index] ?? '默认规格',
-    stock: effectiveStatus === 'soldOut' ? 0 : 12,
-    costPrice: null, guidePrice: null, salePrice, priceMode: 'manual' as const, saleCoefficient: null,
+    stock: soldOut ? 0 : 12,
+    partnerPrice,
+    displayMode: 'single' as const,
   }));
   return {
-    id, productId: id, name: product.name, merchantCode: '', status: effectiveStatus === 'soldOut' ? 'selling' : effectiveStatus,
-    effectiveStatus, sourceUnavailable: false, storeCategoryId: null, storeCategoryName: '', categoryCoefficient: null,
-    categoryName: sample?.category, storeLevelName: '合伙人', imageUrl: product.image,
-    imageUrls: product.image ? [product.image] : [], detail: sample?.detail,
-    attributes: sample?.material ? [{ attributeId: 1, attributeName: '材质', value: sample.material }] : [],
-    specDimensions: [], skus, totalStock: skus.reduce((sum, sku) => sum + sku.stock, 0),
+    product: {
+      id, name: product.name, type: product.kind === '成品现货' ? 'finished' : 'accessory',
+      categoryId: null, sourceCreatedAt: '', imageUrl: images[0] ?? null,
+      priceMin: product.price?.[0] ?? null, priceMax: product.price?.[1] ?? null,
+      soldOut, addedToStore: true, inSelection: false, canAdd: false, reasons: [],
+      selectionId: null, selectedByName: null, addedAt: null,
+    },
+    information: {
+      name: product.name, categoryName: sample?.category ?? '',
+      imageUrls: images, videoUrl: null, detail: sample?.detail ?? '',
+      attributes: sample?.material ? [{ attributeId: 1, attributeName: '材质', value: sample.material }] : [],
+      attributeNames: {}, specDimensions: [], skus, totalStock: skus.reduce((sum, sku) => sum + sku.stock, 0),
+    },
   };
 }
