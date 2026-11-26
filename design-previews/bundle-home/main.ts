@@ -2,7 +2,7 @@ import { createApp, defineComponent, h, type Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import {
   Avatar, Button, Dialog, Dropdown, Empty, Form, FormItem, Input, InputNumber, Link, Menu, MenuItem,
-  Option, Pagination, Row, Select, Space, Submenu, TabPanel, Table, Tabs, Tag, Loading, Popconfirm,
+  Option, Pagination, Row, Select, Space, Submenu, TabPanel, Table, Tabs, Tag, Tooltip, Loading, Popconfirm,
 } from 'tdesign-vue-next';
 import {
   AddIcon, AddressBookIcon, AssignmentIcon, ChevronDownIcon, ChevronRightIcon, City8Icon,
@@ -28,7 +28,7 @@ const router = createRouter({
 });
 const app = createApp(BundleHome);
 for (const component of [Avatar, Button, Dialog, Dropdown, Empty, Form, FormItem, Input, InputNumber,
-  Link, Menu, MenuItem, Option, Pagination, Row, Select, Space, Submenu, TabPanel, Table, Tabs, Tag,
+  Link, Menu, MenuItem, Option, Pagination, Row, Select, Space, Submenu, TabPanel, Table, Tabs, Tag, Tooltip,
   Loading, Popconfirm]) app.use(component);
 app.component('TIcon', defineComponent({
   inheritAttrs: false,

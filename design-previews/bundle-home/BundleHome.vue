@@ -8,7 +8,7 @@
           <div class="bh-panel">
             <BrowseLayouts v-model:keyword="keyword" :variant="variant" :active-tab="status"
               :tabs="applied ? [] : tabs" :search-active="Boolean(applied)"
-              :hits="pageHits" :all-bundles="bundles" :bundles="pageBundles"
+              :hits="pageHits" :all-bundles="availableBundles" :bundles="pageBundles"
               @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" />
             <footer v-if="count" class="bh-pagination">
               <t-pagination v-model:current="page" :page-size="pageSize" :total="count"
@@ -19,7 +19,7 @@
         </main>
       </div>
     </div>
-    <BundleEditor v-if="editing" :original="editing.bundle" :bundles="bundles"
+    <BundleEditor v-if="editing" :original="editing.bundle" :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
       @cancel="editing = null" @save="save" />
     <AdminConfirmDialog v-if="pending" :visible="true" :action="pendingLabel" object-type="套装"
       :object-name="summary(pending.bundle.members)" :function="pendingFunction"
@@ -36,12 +36,13 @@ import AdminPageFrame from '../../src/components/foundation/AdminPageFrame.vue';
 import AdminConfirmDialog from '../../src/components/foundation/AdminConfirmDialog.vue';
 import BrowseLayouts from './BrowseLayouts.vue';
 import BundleEditor from './BundleEditor.vue';
-import variants from './variants.json';
-import { products, sampleBundles, summary, type Bundle, type Member } from './fixtures';
+import { variant } from './preview-context';
+import { products, selectedProducts, sampleBundles, summary, type Bundle, type Member } from './fixtures';
 
-const requested = new URLSearchParams(location.search).get('v') || '01';
-const variant = variants.find(item => item.id === requested)?.id || '01';
-const bundles = ref<Bundle[]>(sampleBundles());
+const selectedLayout = variant === '01';
+const catalog = selectedLayout ? selectedProducts : products;
+const bundles = ref<Bundle[]>(sampleBundles(selectedLayout));
+const availableBundles = computed(() => bundles.value.filter(bundle => bundle.shelf !== 'recycle'));
 const keyword = ref('');
 const applied = ref('');
 const status = ref('all');
@@ -50,6 +51,10 @@ const pageSize = 10;
 const editing = ref<{ bundle?: Bundle } | null>(null);
 const pending = ref<{ kind: 'toggle' | 'delete'; bundle: Bundle } | null>(null);
 const tabs = computed(() => {
+  if (selectedLayout) return [
+    { value: 'all', label: '全部' }, { value: 'warehouse', label: '仓库中' },
+    { value: 'selling', label: '已上架' }, { value: 'recycle', label: '回收站' },
+  ];
   const enabled = bundles.value.filter(bundle => bundle.enabled).length;
   return [
     { value: 'all', label: '全部套装（' + bundles.value.length + '）' },
@@ -57,9 +62,13 @@ const tabs = computed(() => {
     { value: 'disabled', label: '已停用（' + (bundles.value.length - enabled) + '）' },
   ];
 });
-const filtered = computed(() => bundles.value.filter(bundle => status.value === 'all' || (status.value === 'enabled') === bundle.enabled));
+const filtered = computed(() => {
+  if (status.value === 'all') return availableBundles.value;
+  if (selectedLayout) return bundles.value.filter(bundle => bundle.shelf === status.value);
+  return bundles.value.filter(bundle => (status.value === 'enabled') === bundle.enabled);
+});
 // This fixture models the store's currently searchable catalog. Historical member records stay in bundle details.
-const searchable = products.filter(product => ['812003', '812019', '720016', '810032', '630001', '630012'].includes(product.id));
+const searchable = catalog.filter(product => !product.unavailable);
 const hits = computed(() => searchable.filter(product => product.name.includes(applied.value) || product.id.includes(applied.value)));
 const count = computed(() => applied.value ? hits.value.length : filtered.value.length);
 const pageStart = computed(() => (page.value - 1) * pageSize);
@@ -81,7 +90,7 @@ function save(members: Member[]) {
   if (original) original.members = members;
   else {
     const id = Math.max(0, ...bundles.value.map(bundle => bundle.id)) + 1;
-    bundles.value.unshift({ id, enabled: true, members });
+    bundles.value.unshift({ id, enabled: true, members, shelf: selectedLayout ? 'warehouse' : undefined });
     status.value = 'all';
     reset();
   }
@@ -91,7 +100,8 @@ function save(members: Member[]) {
 function applyAction() {
   if (!pending.value) return;
   const { kind, bundle } = pending.value;
-  if (kind === 'delete') bundles.value = bundles.value.filter(item => item.id !== bundle.id);
+  if (kind === 'delete' && selectedLayout) bundle.shelf = 'recycle';
+  else if (kind === 'delete') bundles.value = bundles.value.filter(item => item.id !== bundle.id);
   else bundle.enabled = !bundle.enabled;
   page.value = Math.min(page.value, Math.max(1, Math.ceil(count.value / pageSize)));
   pending.value = null;

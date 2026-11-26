@@ -1,6 +1,6 @@
 {
   "title": "组合套装管理首页",
-  "version": 1,
+  "version": 2,
   "viewport": {
     "width": 1536,
     "height": 960
@@ -9,12 +9,19 @@
   "zoom": "100%",
   "browser": "Chrome 158.0.8127.37",
   "locale": "zh-CN",
-  "state": "全部套装，模拟门店有 6 套，空查询",
+  "state": "空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。",
+  "selected": {
+    "id": "01",
+    "revision": 2,
+    "baseline": "6f51b6e",
+    "tooltip": "01-tooltip.png"
+  },
   "files": [
     {
       "id": "01",
       "title": "横向成员清单",
-      "png": "01.png"
+      "png": "01.png",
+      "full": "01-full.png"
     },
     {
       "id": "02",

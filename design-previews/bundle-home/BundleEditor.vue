@@ -9,7 +9,7 @@
     <template #after>
       <div class="bh-edit-list">
         <div v-for="member in members" :key="member.product.id" class="bh-edit-line">
-          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" />
+          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" :priced="priced" />
           <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
             :aria-label="member.product.name + '默认数量'" />
           <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
@@ -23,18 +23,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminFormDialog from '../../src/components/foundation/official/AdminFormDialog.vue';
-import { membership, products, type Bundle, type Member } from './fixtures';
+import { membership, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
-const props = defineProps<{ original?: Bundle; bundles: Bundle[] }>();
+const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]] }>();
 const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
 const error = ref('');
-const options = computed(() => products.filter(product => !product.unavailable || members.value.some(item => item.product.id === product.id))
+const options = computed(() => props.catalog.filter(product => !product.unavailable || members.value.some(item => item.product.id === product.id))
   .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(product.unavailable) })));
 function changeProducts(ids: unknown) {
   if (!Array.isArray(ids)) return;
-  const source = new Map(products.map(product => [product.id, product]));
+  const source = new Map(props.catalog.map(product => [product.id, product]));
   members.value = ids.flatMap(id => {
     const existing = members.value.find(item => item.product.id === id);
     const product = source.get(String(id));

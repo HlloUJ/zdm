@@ -3,11 +3,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { checkInteractions } from './interactions.mjs';
+import { checkInteractions, checkSelectedPreview } from './interactions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'review');
 const variants = JSON.parse(await readFile(path.join(here, 'variants.json'), 'utf8'));
+const requested = process.argv[2];
+const targets = requested ? variants.filter(item => item.id === requested) : variants;
+if (!targets.length) throw Error('未找到指定的效果图方案');
+if (requested) {
+  const previous = JSON.parse(await readFile(path.join(out, 'render.json'), 'utf8'));
+  for (const variant of variants.filter(item => item.id !== requested))
+    variant.full = previous.files.find(item => item.id === variant.id)?.full;
+}
 const viewport = { width: 1536, height: 960 };
 const scale = 1.5;
 const address = pathToFileURL(path.join(out, 'preview.html')).href;
@@ -23,7 +31,7 @@ try {
     if (message.type() === 'error') { errors.push(message.text()); console.error(message.text()); }
   });
   page.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()); });
-  for (const variant of variants) {
+  for (const variant of targets) {
     await page.goto(address + '?v=' + variant.id);
     const main = page.locator('main[data-layout="' + variant.id + '"]');
     await main.waitFor({ timeout: 12000 });
@@ -45,17 +53,19 @@ try {
     }
     console.log(variant.id, variant.title, '已渲染');
   }
-  await checkInteractions(page, address);
+  if (!requested || requested === '01') await checkSelectedPreview(page, address, path.join(out, '01-tooltip.png'));
+  if (!requested) await checkInteractions(page, address);
   const gallery = await readFile(path.join(here, 'gallery.html'), 'utf8');
   await writeFile(path.join(out, 'index.html'), gallery.replace('/* variants */', () => JSON.stringify(variants)));
-  await page.goto(pathToFileURL(path.join(out, 'index.html')).href + '#03');
-  await page.getByRole('heading', { name: '分类对照表' }).waitFor();
-  assert.equal(await page.locator('#shot').evaluate(image => image.complete && image.naturalWidth > 0), true);
+  await page.goto(pathToFileURL(path.join(out, 'index.html')).href + '#' + targets[0].id);
+  await page.locator('#shot').evaluate(image => image.decode());
+  assert.equal(await page.locator('#shot').getAttribute('src'), targets[0].id + '.png');
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 1, viewport, deviceScaleFactor: scale, zoom: '100%',
-    browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '全部套装，模拟门店有 6 套，空查询',
+    title: '组合套装管理首页', version: 2, viewport, deviceScaleFactor: scale, zoom: '100%',
+    browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
+    selected: { id: '01', revision: 2, baseline: '6f51b6e', tooltip: '01-tooltip.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {

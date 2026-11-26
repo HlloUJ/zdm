@@ -1,12 +1,15 @@
 import { ref } from 'vue';
 import { adminMenuEntries as sourceMenu, type AdminMenuEntry } from '../../src/services/adminPermissions';
 import type { LoginUser } from '../../src/services/auth';
+import variants from './variants.json';
 
 export { hasMenuPermission } from '../../src/services/adminPermissions';
 export const homePath = '/store/bundle-management';
+const requested = new URLSearchParams(location.search).get('v');
+export const variant = variants.find(item => item.id === requested)?.id || '01';
 export const adminMenuEntries: AdminMenuEntry[] = sourceMenu.map(entry =>
   'children' in entry && entry.value === 'store-products'
-    ? { ...entry, children: [...entry.children, { label: '组合套装', path: homePath }] }
+    ? { ...entry, children: [...entry.children, { label: variant === '01' ? '组合套装管理' : '组合套装', path: homePath }] }
     : entry,
 );
 const session: LoginUser = {

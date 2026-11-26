@@ -3,8 +3,8 @@
     @update:keyword="value => $emit('update:keyword', value)" @tab="value => $emit('tab', value)"
     @search="$emit('search')" @reset="$emit('reset')" @create="$emit('create')">
     <template #members="{ row }">
-      <div class="bh-members-row">
-        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" />
+      <div class="bh-members-row" :class="{ 'bh-priced-grid': selectedLayout }">
+        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" :priced="selectedLayout" />
       </div>
     </template>
     <template v-for="kind in kinds" #[columnKey(kind)]="{ row }">
@@ -19,21 +19,21 @@
     <template #unit="{ row }">{{ row.member.product.price ? money(row.member.product.price) : '缺价' }}</template>
     <template #price="{ row }"><BundlePrice :members="row.bundle.members" /></template>
     <template #status="{ row }"><BundleStatus :enabled="row.bundle.enabled" /></template>
-    <template #actions="{ row }"><RowActions :bundle="row.bundle" @action="act" /></template>
+    <template #actions="{ row }"><RowActions :bundle="row.bundle" :direct="selectedLayout" @action="act" /></template>
     <template #body>
       <template v-if="searchActive">
         <div v-if="hits.length" class="bh-search-results">
           <article v-for="product in hits" :key="product.id" class="bh-hit">
             <header>
-              <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" meta="both" />
+              <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" :priced="selectedLayout" meta="both" />
               <span class="bh-muted">{{ related(product, allBundles).length }} 套关联</span>
             </header>
             <div v-for="bundle in related(product, allBundles)" :key="bundle.id" class="bh-hit-row">
               <div class="bh-members-row">
-                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" />
+                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout" />
               </div>
               <BundlePrice :members="bundle.members" />
-              <RowActions :bundle="bundle" @action="act" />
+              <RowActions :bundle="bundle" :direct="selectedLayout" @action="act" />
             </div>
             <div v-if="!related(product, allBundles).length" class="bh-no-relation">暂无关联套装</div>
           </article>
@@ -103,6 +103,7 @@ const emit = defineEmits<{
   action: [value: 'edit' | 'toggle' | 'delete', bundle: Bundle];
 }>();
 const act = (value: 'edit' | 'toggle' | 'delete', bundle: Bundle) => emit('action', value, bundle);
+const selectedLayout = computed(() => props.variant === '01');
 const byKind = (bundle: Bundle, kind: Kind) => bundle.members.filter(member => member.product.kind === kind);
 const kindKeys: Record<Kind, string> = { 成品现货: 'finished', 配件: 'parts', 服务: 'services' };
 const columnKey = (kind: Kind) => kindKeys[kind];
@@ -134,7 +135,11 @@ const tableProps = computed<TableProps | undefined>(() => {
     })))
     : props.bundles.map(bundle => ({ key: String(bundle.id), bundle }));
   return {
-    rowKey: 'key', data, columns: [...leading, ...commonColumns], hover: true, verticalAlign: 'middle',
+    rowKey: 'key', data, columns: [...leading, ...(selectedLayout.value ? [
+      { colKey: 'price', title: '组合参考价', width: 172 },
+      { colKey: 'status', title: '套装状态', width: 90 },
+      { colKey: 'actions', title: '操作', width: 146 },
+    ] : commonColumns)], hover: true, verticalAlign: 'middle',
     size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',
     rowspanAndColspan: ledger ? ({ row, col }) => {
       if (row.position === 0 && ['price', 'status', 'actions'].includes(String(col.colKey))) {

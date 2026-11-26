@@ -25,7 +25,7 @@ h2 { margin: 0 0 4px; font-size: 18px; }
 </style>
 </head>
 <body><main>
-<header><h1>组合套装管理首页</h1><p>门店端 · 6 套模拟搭配 · 1536 × 960</p></header>
+<header><h1>组合套装管理首页</h1><p>门店端 · 1536 × 960</p></header>
 <nav id="variants" aria-label="选择布局"></nav>
 <a class="sheet" id="picture" target="_blank" rel="noopener"><img id="shot" width="1536" height="960" alt=""></a>
 <footer>
@@ -34,7 +34,7 @@ h2 { margin: 0 0 4px; font-size: 18px; }
 </footer>
 </main>
 <script>
-const variants = [{"id":"01","title":"横向成员清单","description":"成员与数量从左到右并列，组合参考价和状态各自对齐。适合店员日常浏览与维护。","tradeoff":"成员特别多时，一行会换行。"},{"id":"02","title":"双列套装卡","description":"每套占一张卡，成员图片和数量并排，方便凭外观找搭配。","tradeoff":"相邻套装的价格跨列比较。","full":"02-full.png"},{"id":"03","title":"分类对照表","description":"按成品现货、配件、服务分列，适合核对跨品类搭配和纯服务组合。","tradeoff":"只含一种类型的套装会留空列。","full":"03-full.png"},{"id":"04","title":"左右联动明细","description":"左侧连续浏览，右侧查看当前一套的成员、单价和小计。","tradeoff":"逐套核对价格明细时需要切换选择。","full":"04-full.png"},{"id":"05","title":"逐项明细表","description":"每个成员独占一行，同一套共享参考价、状态和操作，适合核对数量与价格。","tradeoff":"同屏能完整看到的套装较少。","full":"05-full.png"}];
+const variants = [{"id":"01","title":"横向成员清单","description":"首条套装包含 10 个商品。","tradeoff":"打开交互预览，悬停在商品标题上可查看全名。","full":"01-full.png"},{"id":"02","title":"双列套装卡","description":"每套占一张卡，成员图片和数量并排，方便凭外观找搭配。","tradeoff":"相邻套装的价格跨列比较。","full":"02-full.png"},{"id":"03","title":"分类对照表","description":"按成品现货、配件、服务分列，适合核对跨品类搭配和纯服务组合。","tradeoff":"只含一种类型的套装会留空列。","full":"03-full.png"},{"id":"04","title":"左右联动明细","description":"左侧连续浏览，右侧查看当前一套的成员、单价和小计。","tradeoff":"逐套核对价格明细时需要切换选择。","full":"04-full.png"},{"id":"05","title":"逐项明细表","description":"每个成员独占一行，同一套共享参考价、状态和操作，适合核对数量与价格。","tradeoff":"同屏能完整看到的套装较少。","full":"05-full.png"}];
 const nav = document.getElementById('variants');
 for (const variant of variants) {
   const item = document.createElement('a');
@@ -51,11 +51,13 @@ function select() {
   const picture = choice.id + '.png';
   document.getElementById('shot').src = picture;
   document.getElementById('shot').alt = '装点猫门店端组合套装管理首页，方案 ' + choice.id + '，' + choice.title;
-  document.getElementById('picture').href = picture;
+  const preview = 'preview.html?v=' + choice.id;
+  document.getElementById('picture').href = choice.id === '01' ? preview : picture;
+  document.getElementById('picture').setAttribute('aria-label', choice.id === '01' ? '打开方案 01 的交互预览' : '查看方案原图');
   document.getElementById('png').href = choice.full || picture;
   document.getElementById('png').textContent = choice.full ? '查看完整长图' : '查看原图';
-  document.getElementById('live').href = 'preview.html?v=' + choice.id;
-  document.getElementById('name').textContent = choice.title + (choice.id === '01' ? '（推荐）' : '');
+  document.getElementById('live').href = preview;
+  document.getElementById('name').textContent = choice.title + (choice.id === '01' ? '（已采用）' : '');
   document.getElementById('description').textContent = choice.description + choice.tradeoff;
 }
 addEventListener('hashchange', select);
