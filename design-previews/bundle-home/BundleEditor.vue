@@ -1,5 +1,5 @@
 <template>
-  <AdminFormDialog :visible="true" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
+  <AdminFormDialog :visible="visible" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save" width="650px"
     @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
     <t-form-item label="成员商品" name="members" required-mark>
@@ -9,7 +9,7 @@
     <template #after>
       <div class="bh-edit-list">
         <div v-for="member in members" :key="member.product.id" class="bh-edit-line">
-          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" :priced="priced" />
+          <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" :priced="priced" @detail="$emit('detail', $event)" />
           <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
             :aria-label="member.product.name + '默认数量'" />
           <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
@@ -26,8 +26,8 @@ import AdminFormDialog from '../../src/components/foundation/official/AdminFormD
 import { membership, unavailableState, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
-const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean }>();
-const emit = defineEmits<{ cancel: []; save: [members: Member[]] }>();
+const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
+const emit = defineEmits<{ cancel: []; save: [members: Member[]]; detail: [product: Product] }>();
 const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
 const error = ref('');
 const options = computed(() => props.catalog.filter(product => !unavailableState(product) || members.value.some(item => item.product.id === product.id))

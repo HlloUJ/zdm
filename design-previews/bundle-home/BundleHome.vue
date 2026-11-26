@@ -10,7 +10,7 @@
               :tabs="searchingCatalog ? [] : tabs" :search-active="searchingCatalog"
               :hits="pageHits" :search-bundles="searchBundles" :bundles="pageBundles"
               :recycle-count="recycled.length" :selected-keys="selectedKeys" @select="keys => selectedKeys = keys"
-              @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" @bulk="handleBulk" />
+              @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" @bulk="handleBulk" @detail="openDetail" />
             <footer v-if="count" class="bh-pagination">
               <t-pagination v-model:current="page" :page-size="pageSize" :total="count"
                 :total-content="'共 ' + count + (searchingCatalog ? ' 款商品' : ' 套')"
@@ -21,36 +21,45 @@
       </div>
     </div>
     <BundleEditor v-if="editing" :original="editing.bundle" :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
-      @cancel="editing = null" @save="save" />
-    <AdminConfirmDialog v-if="pending" :visible="true" :action="registeredLabel" object-type="套装"
+      :visible="!detailVisible" @cancel="editing = null" @save="save" @detail="openDetail" />
+    <AdminConfirmDialog v-if="pending" :visible="!detailVisible" :action="registeredLabel" object-type="套装"
       :function="pendingFunction" :title="singleConfirmation?.title ?? '是否' + pendingLabel" :batch="pending.batch"
       @confirm="applyAction" @update:visible="value => { if (!value) pending = null }">
       <template v-if="singleConfirmation">
         <p class="bh-confirm-message">{{ singleConfirmation.message }}</p>
         <ul class="bh-confirm-members" aria-label="套装商品清单">
           <li v-for="{ product, quantity, state } in singleConfirmation.members" :key="product.id">
-            <span :class="{ 'bh-inactive-name': !!state }" :title="state ? '该商品' + state : undefined">{{ product.name }}</span>
+            <button v-if="isStockProduct(product)" type="button" class="bh-detail-link" :class="{ 'bh-inactive-name': !!state }"
+              :title="state ? '该商品' + state : undefined" @click="openDetail(product)">{{ product.name }}</button>
+            <span v-else :class="{ 'bh-inactive-name': !!state }" :title="state ? '该商品' + state : undefined">{{ product.name }}</span>
             <span class="bh-quantity">×{{ quantity }}</span>
           </li>
         </ul>
       </template>
       <template v-else>{{ description }}</template>
     </AdminConfirmDialog>
+    <t-drawer v-if="stockDetail" :visible="detailVisible" header="商品详情" size="min(1200px, 100%)" :footer="false"
+      @close="detailVisible = false">
+      <StoreProductDetail :key="stockDetail.id" :product="stockDetail" />
+    </t-drawer>
   </AdminPageFrame>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import AdminTopNav from '../../src/components/AdminTopNav.vue';
 import AdminSideMenu from '../../src/components/AdminSideMenu.vue';
 import AdminPageFrame from '../../src/components/foundation/AdminPageFrame.vue';
 import AdminConfirmDialog from '../../src/components/foundation/AdminConfirmDialog.vue';
 import buttonRegistry from '../../src/components/foundation/actions/button-functions.json';
+import StoreProductDetail from '../../src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue';
+import type { StoreFinishedProduct } from '../../src/services/storeFinishedStock';
 import { isAllProductStatus } from '../../src/services/productAllView';
 import BrowseLayouts from './BrowseLayouts.vue';
 import BundleEditor from './BundleEditor.vue';
 import { variant } from './preview-context';
-import { products, selectedProducts, sampleBundles, summary, unavailableState, type Bundle, type BundleAction, type Member, type RecycleAction } from './fixtures';
+import { isStockProduct, products, selectedProducts, sampleBundles, summary, unavailableState, type Bundle, type BundleAction, type Member, type Product, type RecycleAction } from './fixtures';
+import { stockDetailFixture } from './stockDetailFixture';
 
 const selectedLayout = variant === '01';
 const catalog = selectedLayout ? selectedProducts : products;
@@ -63,6 +72,18 @@ const applied = ref('');
 const page = ref(1);
 const pageSize = 10;
 const editing = ref<{ bundle?: Bundle } | null>(null);
+const stockDetail = shallowRef<StoreFinishedProduct | null>(null);
+const detailVisible = ref(false);
+function openDetail(product: Product) {
+  if (!isStockProduct(product)) return;
+  const record = stockDetailFixture(product);
+  if (!record) {
+    MessagePlugin.warning('该商品已删除，无法查看详情');
+    return;
+  }
+  stockDetail.value = record;
+  detailVisible.value = true;
+}
 type Change = Exclude<BundleAction, 'edit'> | 'clear-recycle';
 const pending = ref<{ kind: Change; targets: Bundle[]; batch: boolean } | null>(null);
 const tabOptions = selectedLayout ? [

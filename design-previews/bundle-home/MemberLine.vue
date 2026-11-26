@@ -4,10 +4,8 @@
       <div v-if="truncated">{{ product.name }}</div>
       <div>{{ reason }}</div>
     </template>
-    <div class="bh-member" :class="['bh-member--' + mode, { 'bh-member--priced': priced, 'bh-member--unavailable': !!reason }]"
-      :tabindex="reason ? 0 : undefined" :role="reason ? 'group' : undefined"
-      :aria-label="reason ? product.name + '，' + reason : undefined"
-      @focus.self="open = !!reason" @blur.self="open = false" @keydown.esc="open = false">
+    <div class="bh-member" :class="['bh-member--' + mode, { 'bh-member--priced': priced, 'bh-member--unavailable': !!reason, 'bh-member--clickable': clickable }]"
+      @focusin="open = !!reason" @focusout="open = false" @keydown.esc="open = false" :onClick="clickable ? viewDetail : undefined">
       <span v-if="mode !== 'text'" class="bh-thumb" :class="{
         'bh-thumb--service': product.kind === '服务',
         'bh-thumb--part': product.kind === '配件',
@@ -18,12 +16,9 @@
       </span>
       <div class="bh-member-copy">
         <div class="bh-member-title">
-          <ProductTitle v-if="priced" :name="product.name" :plain="!!reason" @truncated="truncated = $event" />
+          <ProductTitle v-if="priced" :name="product.name" :reason="reason" :clickable="clickable" @truncated="truncated = $event" />
           <span v-else>{{ product.name }}</span>
           <span v-if="showQuantity" class="bh-quantity">×{{ member.quantity }}</span>
-          <t-tag v-if="priced" class="bh-kind-tag" size="small" variant="light" theme="default"
-            :data-kind="reason ? undefined : product.kind" :title="reason ? undefined : product.kind"
-            :aria-label="product.kind">{{ kindLabels[product.kind] }}</t-tag>
         </div>
         <div v-if="priced || meta !== 'none' || productState" class="bh-member-meta">
           <template v-if="priced">
@@ -42,18 +37,23 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { money, unavailableState, type Member } from './fixtures';
+import { isStockProduct, money, unavailableState, type Member, type Product } from './fixtures';
 import ProductTitle from './ProductTitle.vue';
-const kindLabels = { 成品现货: '成', 配件: '配', 服务: '服' } as const;
+const emit = defineEmits<{ detail: [product: Product] }>();
 const props = withDefaults(defineProps<{
   member: Member; mode?: 'line' | 'tile' | 'small' | 'text';
   meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean;
 }>(), { mode: 'line', meta: 'kind', showQuantity: true });
 const product = computed(() => props.member.product);
+const clickable = computed(() => props.priced && isStockProduct(product.value));
 const productState = computed(() => unavailableState(product.value));
 const archivedTag = computed(() => product.value.archivedTag ?? productState.value);
 const reason = computed(() => props.priced && productState.value ? '该商品' + productState.value : '');
 const open = ref(false);
 const truncated = ref(false);
 const below = { modifiers: [{ name: 'flip', enabled: false }] };
+function viewDetail() {
+  open.value = false;
+  emit('detail', product.value);
+}
 </script>

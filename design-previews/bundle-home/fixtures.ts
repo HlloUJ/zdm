@@ -17,6 +17,10 @@ export type Product = {
   | { kind: '服务'; sourceStatus: '启用' | '停用' | '删除' }
 );
 export type Member = { product: Product; quantity: number };
+export type StockProduct = Extract<Product, { kind: '成品现货' | '配件' }>;
+export function isStockProduct(product: Product): product is StockProduct {
+  return product.kind === '成品现货' || product.kind === '配件';
+}
 export type Shelf = 'warehouse' | 'selling' | 'recycle';
 export type Bundle = { id: number; members: Member[]; shelf: Shelf };
 export type RecycleAction = 'restore-stock' | 'purge' | 'clear-recycle';

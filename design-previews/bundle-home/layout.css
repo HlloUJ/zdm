@@ -85,16 +85,24 @@
   row-gap: var(--td-comp-margin-l);
 }
 .bh-member--priced.bh-member--line .bh-thumb { width: 40px; height: 40px; }
+.bh-member--clickable { cursor: pointer; }
 .bh-member--priced .bh-member-title {
   font: var(--td-font-body-medium);
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--td-comp-margin-xs);
 }
-.bh-member--priced .bh-member-title > .t-tag { flex: none; }
-.bh-kind-tag[data-kind="成品现货"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-brand-color)); }
-.bh-kind-tag[data-kind="配件"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-warning-color)); }
-.bh-kind-tag[data-kind="服务"] { color: color-mix(in srgb, var(--td-text-color-secondary) 80%, var(--td-success-color)); }
+.bh-detail-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.bh-member--clickable:not(.bh-member--unavailable):is(:hover, :focus-within) .bh-detail-link,
+.bh-confirm-members .bh-detail-link:not(.bh-inactive-name):is(:hover, :focus-visible) { color: var(--td-brand-color); }
 .bh-product-name {
   display: inline-block;
   flex: none;
@@ -102,7 +110,7 @@
   max-inline-size: 6ic;
   white-space: nowrap;
 }
-.bh-product-name:focus-visible, .bh-member--unavailable:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: 2px; }
+.bh-product-name:focus-visible, .bh-detail-link:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: 2px; }
 .bh-price-body { font: var(--td-font-body-medium); font-variant-numeric: tabular-nums; }
 .bh-unit-price { white-space: nowrap; font: var(--td-font-body-small); font-variant-numeric: tabular-nums; }
 .bh-member--unavailable :is(.bh-member-title, .bh-quantity, .bh-member-meta, .bh-unit-price, .t-tag, .bh-thumb) {

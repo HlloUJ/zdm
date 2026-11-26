@@ -60,10 +60,11 @@ export async function checkInteractions(page, address) {
   console.log('已核对状态筛选、按商品搜索、无关联、成员失效、查重、调整数量、停用以及明细布局');
 }
 
-export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycleImage, confirmationImage }) {
+export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycleImage, confirmationImage, productDetailImage }) {
   await page.goto(address + '?v=01');
   const main = page.locator('main[data-layout="01"]');
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
+  const rowActions = id => row(id).locator('.bh-shelf-actions').getByRole('button');
   const switchTab = name => main.getByText(name, { exact: true }).click();
   await expect(page.getByText('组合套装管理', { exact: true })).toBeVisible();
   await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '状态', '操作']);
@@ -86,24 +87,17 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(first.locator('.bh-unit-price')).toHaveText('¥2,380～2,980');
   await expect(products.nth(3).locator('.bh-unit-price')).toHaveText('¥28～48');
   await expect(products.nth(1).locator('.bh-unit-price')).toHaveText('¥360');
-  await expect(products.locator('.bh-quantity + .t-tag')).toHaveText(['成','成','配','配','配','配','配','配','服','服']);
-  const tagStyles = await products.locator('.bh-kind-tag').evaluateAll(tags => tags.map(tag => {
-    const { color, backgroundColor } = getComputedStyle(tag);
-    return { color, backgroundColor };
-  }));
-  const neutralFill = await shelfTag(3).evaluate(tag => getComputedStyle(tag).backgroundColor);
-  expect(new Set(tagStyles.map(tag => tag.color)).size).toBe(3);
-  expect(tagStyles.every(tag => tag.backgroundColor === neutralFill)).toBe(true);
+  await expect(main.locator('.bh-member .t-tag')).toHaveCount(0);
   const lines = await products.evaluateAll(items => {
     const rows = new Map();
     for (const item of items) {
       const y = Math.round(item.getBoundingClientRect().top);
       rows.set(y, (rows.get(y) || 0) + 1);
       const label = item.querySelector('.bh-product-name');
-      const badge = item.querySelector('.bh-quantity + .t-tag');
+      const quantity = item.querySelector('.bh-quantity');
       if (label.getBoundingClientRect().width > parseFloat(getComputedStyle(label).maxInlineSize) + 1 ||
-          badge.getBoundingClientRect().right > item.getBoundingClientRect().right + 1)
-        throw Error('商品标题或标签超出该商品的展示宽度');
+          quantity.getBoundingClientRect().right > item.getBoundingClientRect().right + 1)
+        throw Error('商品名称或数量超出该商品的展示宽度');
     }
     return [...rows.values()];
   });
@@ -150,14 +144,14 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     [3, '桌架拆装', '该商品已删除', '.bh-thumb'],
     [3, '胡桃色', '该商品已删除', '.bh-product-name'],
     [4, '入户搬运', '该商品已停用', '.bh-unit-price'],
-    [5, '羊毛毡脚垫', '该商品已删除', '.t-tag'],
+    [5, '羊毛毡脚垫', '该商品已删除', '.bh-quantity'],
   ]) {
     const item = member(id, name);
     await expect(item).toHaveClass(/bh-member--unavailable/);
     await expect(item.locator('.bh-product-name')).toHaveCSS('text-decoration-line', 'line-through');
-    await expect(item.locator('.t-tag')).toHaveCount(1);
+    await expect(item.locator('.t-tag')).toHaveCount(0);
     const ink = await item.locator('.bh-product-name').evaluate(el => getComputedStyle(el).color);
-    for (const part of ['.bh-unit-price', '.bh-quantity', '.t-tag', '.bh-thumb']) {
+    for (const part of ['.bh-unit-price', '.bh-quantity', '.bh-thumb']) {
       await expect(item.locator(part)).toHaveCSS('color', ink);
       await expect(item.locator(part)).toHaveCSS('text-decoration-line', 'none');
     }
@@ -174,7 +168,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await page.mouse.move(0, 0);
     await expect(tip).toHaveCount(0);
   }
-  const stopped = member(4, '入户搬运');
+  const stopped = member(4, '入户搬运').locator('.bh-product-name');
   await stopped.focus();
   await expect(tip).toHaveText('该商品已停用');
   await stopped.press('Escape');
@@ -183,8 +177,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   const enabled = member(4, '上门安装');
   await expect(enabled).not.toHaveClass(/bh-member--unavailable/);
   await expect(enabled.locator('.bh-product-name')).toHaveCSS('text-decoration-line', 'none');
-  await expect(enabled.locator('.t-tag')).toHaveAttribute('data-kind', '服务');
-  await expect(row(3).getByRole('button')).toHaveText(['上架', '编辑', '删除']);
+  await expect(rowActions(3)).toHaveText(['上架', '编辑', '删除']);
   const originalViewport = page.viewportSize();
   for (const viewport of [originalViewport, { width: 1455, height: 860 }, { width: 1694, height: 860 }]) {
     await page.setViewportSize(viewport);
@@ -198,11 +191,45 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     expect(actionsFit, viewport.width + 'px 行操作的间距和可见区域').toBe(true);
   }
   await page.setViewportSize(originalViewport);
-  await expect(row(8).getByRole('button')).toHaveText(['下架', '编辑', '删除']);
+  await expect(rowActions(8)).toHaveText(['下架', '编辑', '删除']);
   await expect(main.getByText('更多', { exact: true })).toHaveCount(0);
   const toolbar = name => main.getByRole('button', { name, exact: true });
   const action = (id, name) => row(id).getByRole('button', { name, exact: true });
   const dialog = page.locator('.t-dialog:visible');
+  const drawer = page.locator('.t-drawer__content-wrapper:visible');
+  async function checkStockDetail(expectedName, expectedId) {
+    await expect(drawer.locator('.t-drawer__header')).toContainText('商品详情');
+    const basic = drawer.locator('[data-product-section="base"]');
+    await expect(basic).toContainText(expectedName);
+    await expect(basic).toContainText(expectedId);
+    await expect(drawer.getByText('销售信息', { exact: true })).toBeVisible();
+  }
+  async function closeDrawer() {
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
+  await first.locator('.bh-thumb').click();
+  await checkStockDetail('云白岩板伸缩餐桌', '812041');
+  await expect(drawer.getByRole('cell', { name: /2380/ })).toBeVisible();
+  await expect(drawer.getByRole('cell', { name: /2980/ })).toBeVisible();
+  await page.screenshot({ path: productDetailImage, animations: 'disabled' });
+  await closeDrawer();
+  await products.nth(3).getByRole('button', { name: '亚麻编织隔热餐垫' }).press('Enter');
+  await checkStockDetail('亚麻编织隔热餐垫', '720042');
+  await closeDrawer();
+  await member(5, '羊毛毡脚垫').locator('.bh-product-name').click();
+  await checkStockDetail('羊毛毡脚垫', '720028');
+  await closeDrawer();
+  await member(3, '胡桃色').locator('.bh-product-name').click();
+  await expect(page.getByText('该商品已删除，无法查看详情', { exact: true })).toBeVisible();
+  await expect(drawer).toBeHidden();
+  for (const [id, name] of [[4, '上门安装'], [4, '入户搬运'], [3, '桌架拆装']]) {
+    const service = member(id, name);
+    await expect(service.getByRole('button')).toHaveCount(0);
+    await service.locator('.bh-product-name').click();
+    await expect(dialog).toBeHidden();
+    await expect(drawer).toBeHidden();
+  }
   async function confirm(control, caption) {
     await control.click();
     await dialog.getByRole('button', { name: caption, exact: true }).click();
@@ -225,7 +252,14 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     const promptBox = await message.boundingBox();
     expect((await list.boundingBox()).y).toBeGreaterThanOrEqual(promptBox.y + promptBox.height);
     await expect(dialog.getByRole('button', { name: '确认' + label, exact: true })).toBeVisible();
-    if (capture) await dialog.screenshot({ path: confirmationImage, animations: 'disabled' });
+    if (capture) {
+      await dialog.screenshot({ path: confirmationImage, animations: 'disabled' });
+      await list.getByRole('button', { name: '云白岩板伸缩餐桌', exact: true }).click();
+      await checkStockDetail('云白岩板伸缩餐桌', '812041');
+      await expect(dialog).toBeHidden();
+      await closeDrawer();
+      await expect(message).toHaveText(prompt);
+    }
     await dialog.getByRole('button', { name: accept ? '确认' + label : '取消', exact: true }).click();
     await expect(dialog).not.toBeVisible();
   }
@@ -238,6 +272,10 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   }
   await searchFor('云白岩板餐桌');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
+  await main.locator('.bh-hit header').getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
+  await checkStockDetail('云白岩板餐桌', '812003');
+  await closeDrawer();
+  await expect(query).toHaveValue('云白岩板餐桌');
   await searchFor('812019');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '已上架', '已上架']);
   await searchFor('同城配送');
@@ -245,6 +283,15 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await searchFor('720045');
   await expect(main.getByText('未找到匹配商品', { exact: true })).toBeVisible();
   await toolbar('重置').click();
+  await action(1, '编辑').click();
+  const chairLine = dialog.locator('.bh-edit-line').filter({ hasText: '米白软包餐椅' });
+  await chairLine.locator('input').fill('5');
+  await chairLine.getByRole('button', { name: '米白软包餐椅', exact: true }).click();
+  await checkStockDetail('米白软包餐椅', '812019');
+  await expect(dialog).toBeHidden();
+  await closeDrawer();
+  await expect(chairLine.locator('input')).toHaveValue('5');
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
   await toolbar('新增组合套装').click();
   await expect(dialog).toContainText('新增组合套装');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -252,7 +299,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await switchTab('仓库中（2）');
   const shelfColumn = main.getByRole('columnheader', { name: '状态', exact: true });
   await expect(shelfColumn).toHaveCount(0);
-  await expect(row(6).getByRole('button')).toHaveText(['上架', '编辑', '删除']);
+  await expect(rowActions(6)).toHaveText(['上架', '编辑', '删除']);
   await checkBundleDialog(6, '上架', '上架后，该组合套装将移至「已上架」。', true);
   await expect(row(6)).toHaveCount(0);
   await switchTab('全部（7）');
@@ -265,7 +312,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
 
   await page.goto(address + '?v=01&tab=recycle');
   await expect(shelfColumn).toHaveCount(0);
-  await expect(row(9).getByRole('button')).toHaveText(['放回仓库', '彻底删除']);
+  await expect(rowActions(9)).toHaveText(['放回仓库', '彻底删除']);
   await expect(toolbar('新增组合套装')).toHaveCount(0);
   await expect(main.locator('.toolbar-buttons button')).toHaveText(['批量放回仓库', '批量彻底删除', '清空回收站']);
   const bulkRestore = toolbar('批量放回仓库');
@@ -323,5 +370,5 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await confirm(clear, '确认清空回收站');
   await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
   await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
-  console.log('方案 01 预览核对通过，包含类型标签、不可用名称删除线与悬停提示、三种宽度的行操作及三种确认弹框。首条 10 款商品换行：' + lines.join(' + ') + '。');
+  console.log('方案 01 预览核对通过，已移除商品类型标签，并核对商品详情与原有模拟交互。首条 10 款商品换行：' + lines.join(' + ') + '。');
 }

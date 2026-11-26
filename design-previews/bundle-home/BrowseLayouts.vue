@@ -6,7 +6,8 @@
     @search="$emit('search')" @reset="$emit('reset')" @create="$emit('create')">
     <template #members="{ row }">
       <div class="bh-members-row" :class="{ 'bh-priced-grid': selectedLayout }">
-        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" :priced="selectedLayout" />
+        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" :priced="selectedLayout"
+          @detail="$emit('detail', $event)" />
       </div>
     </template>
     <template v-for="kind in kinds" #[columnKey(kind)]="{ row }">
@@ -28,12 +29,14 @@
         <div v-if="hits.length" class="bh-search-results">
           <article v-for="{ product, matches } in groupedHits" :key="product.id" class="bh-hit">
             <header>
-              <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" :priced="selectedLayout" meta="both" />
+              <MemberLine :member="{ product, quantity: 1 }" :show-quantity="false" :priced="selectedLayout" meta="both"
+                @detail="$emit('detail', $event)" />
               <span class="bh-muted">{{ matches.length }} 套关联</span>
             </header>
             <div v-for="bundle in matches" :key="bundle.id" class="bh-hit-row" :class="{ 'bh-hit-row--shelf': showShelf }">
               <div class="bh-members-row">
-                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout" />
+                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout"
+                  @detail="$emit('detail', $event)" />
               </div>
               <BundlePrice :members="bundle.members" />
               <ProductListStatusTag v-if="showShelf" :status="bundle.shelf" />
@@ -106,6 +109,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:keyword': [value: string]; tab: [value: string]; search: []; reset: []; create: [];
   action: [value: BundleAction, bundle: Bundle]; select: [keys: number[]]; bulk: [action: RecycleAction];
+  detail: [product: Product];
 }>();
 const act = (value: BundleAction, bundle: Bundle) => emit('action', value, bundle);
 const selectedLayout = computed(() => props.variant === '01');
