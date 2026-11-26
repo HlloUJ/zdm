@@ -44,7 +44,8 @@ try {
     });
     assert.equal(await main.getByText('已删除', { exact: true }).count() > 0, true);
     assert.equal(await main.getByText('已停用', { exact: true }).count() >= 2, true);
-    assert.equal(await main.getByText('¥3,540–3,940', { exact: true }).count() > 0, true);
+    const range = variant.id === '01' ? '¥3,540～3,940' : '¥3,540–3,940';
+    assert.equal(await main.getByText(range, { exact: true }).count() > 0, true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: path.join(out, variant.id + '.png'), animations: 'disabled' });
     if (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 4)) {
@@ -63,9 +64,9 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 2, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 3, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。方案 01 已采用，全部页签 7 套，首条 10 个商品。',
-    selected: { id: '01', revision: 2, baseline: '6f51b6e', tooltip: '01-tooltip.png' },
+    selected: { id: '01', revision: 3, baseline: '6f51b6e', tooltip: '01-tooltip.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {

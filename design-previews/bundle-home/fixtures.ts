@@ -1,5 +1,6 @@
 import tableImage from '../../src/pages/order/prototype/assets/product-table.png';
 import chairImage from '../../src/pages/order/prototype/assets/product-chair.png';
+import { variant } from './preview-context';
 
 export const kinds = ['成品现货', '配件', '服务'] as const;
 export type Kind = (typeof kinds)[number];
@@ -77,9 +78,10 @@ export function total(members: Member[]): Price | null {
 }
 
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+const rangeSeparator = variant === '01' ? '～' : '–';
 export function money(price: Price) {
   const [min, max] = price.map(value => numberFormat.format(value));
-  return min === max ? '¥' + min : '¥' + min + '–' + max;
+  return min === max ? '¥' + min : '¥' + min + rangeSeparator + max;
 }
 export function summary(members: Member[]) {
   return members.map(({ product, quantity }) => product.name + ' ×' + quantity).join('、');

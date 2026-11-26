@@ -50,23 +50,22 @@ const page = ref(1);
 const pageSize = 10;
 const editing = ref<{ bundle?: Bundle } | null>(null);
 const pending = ref<{ kind: 'toggle' | 'delete'; bundle: Bundle } | null>(null);
-const tabs = computed(() => {
-  if (selectedLayout) return [
-    { value: 'all', label: '全部' }, { value: 'warehouse', label: '仓库中' },
-    { value: 'selling', label: '已上架' }, { value: 'recycle', label: '回收站' },
-  ];
-  const enabled = bundles.value.filter(bundle => bundle.enabled).length;
-  return [
-    { value: 'all', label: '全部套装（' + bundles.value.length + '）' },
-    { value: 'enabled', label: '已启用（' + enabled + '）' },
-    { value: 'disabled', label: '已停用（' + (bundles.value.length - enabled) + '）' },
-  ];
-});
-const filtered = computed(() => {
-  if (status.value === 'all') return availableBundles.value;
-  if (selectedLayout) return bundles.value.filter(bundle => bundle.shelf === status.value);
-  return bundles.value.filter(bundle => (status.value === 'enabled') === bundle.enabled);
-});
+const tabOptions = selectedLayout ? [
+  { value: 'all', label: '全部' }, { value: 'warehouse', label: '仓库中' },
+  { value: 'selling', label: '已上架' }, { value: 'recycle', label: '回收站' },
+] : [
+  { value: 'all', label: '全部套装' }, { value: 'enabled', label: '已启用' },
+  { value: 'disabled', label: '已停用' },
+];
+function bundlesForTab(value: string) {
+  if (value === 'all') return availableBundles.value;
+  if (selectedLayout) return bundles.value.filter(bundle => bundle.shelf === value);
+  return bundles.value.filter(bundle => (value === 'enabled') === bundle.enabled);
+}
+const tabs = computed(() => tabOptions.map(({ value, label }) => ({
+  value, label: label + '（' + bundlesForTab(value).length + '）',
+})));
+const filtered = computed(() => bundlesForTab(status.value));
 // This fixture models the store's currently searchable catalog. Historical member records stay in bundle details.
 const searchable = catalog.filter(product => !product.unavailable);
 const hits = computed(() => searchable.filter(product => product.name.includes(applied.value) || product.id.includes(applied.value)));

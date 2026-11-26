@@ -137,7 +137,7 @@ const tableProps = computed<TableProps | undefined>(() => {
   return {
     rowKey: 'key', data, columns: [...leading, ...(selectedLayout.value ? [
       { colKey: 'price', title: '组合参考价', width: 172 },
-      { colKey: 'status', title: '套装状态', width: 90 },
+      { colKey: 'status', title: '状态', width: 90 },
       { colKey: 'actions', title: '操作', width: 146 },
     ] : commonColumns)], hover: true, verticalAlign: 'middle',
     size: ledger ? 'small' : 'medium', empty: '暂无组合套装', tableLayout: 'fixed',

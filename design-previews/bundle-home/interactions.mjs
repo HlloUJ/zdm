@@ -66,13 +66,15 @@ export async function checkSelectedPreview(page, address, hoverImage) {
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
   const switchTab = name => main.getByText(name, { exact: true }).click();
   await expect(page.getByText('组合套装管理', { exact: true })).toBeVisible();
+  await expect(main.getByRole('columnheader', { name: '状态', exact: true })).toBeVisible();
   const products = row(8).locator('.bh-member--priced');
   await expect(products).toHaveCount(10);
   const first = products.first();
   const title = first.locator('.bh-product-name');
   await expect(title).toHaveText(/^.+\.\.\.$/);
   await expect(products.nth(1).locator('.bh-product-name')).toHaveText('米白软包餐椅');
-  await expect(first.locator('.bh-unit-price')).toHaveText('¥2,380–2,980');
+  await expect(first.locator('.bh-unit-price')).toHaveText('¥2,380～2,980');
+  await expect(products.nth(3).locator('.bh-unit-price')).toHaveText('¥28～48');
   await expect(products.nth(1).locator('.bh-unit-price')).toHaveText('¥360');
   await expect(products.locator('.bh-quantity + .t-tag')).toHaveText(['成','成','配','配','配','配','配','配','服','服']);
   const colors = await products.locator('.bh-quantity + .t-tag').evaluateAll(tags => tags.map(tag => getComputedStyle(tag).color));
@@ -100,15 +102,15 @@ export async function checkSelectedPreview(page, address, hoverImage) {
   await page.mouse.move(0, 0);
   await expect(row(8).getByRole('button')).toHaveText(['编辑', '停用', '删除']);
   await expect(main.getByText('更多', { exact: true })).toHaveCount(0);
-  await switchTab('仓库中');
+  await switchTab('仓库中（2）');
   await expect(row(6)).toBeVisible();
   await expect(row(6).getByRole('button', { name: '启用', exact: true })).toBeVisible();
-  await switchTab('已上架');
+  await switchTab('已上架（5）');
   await expect(row(8)).toBeVisible();
   await expect(row(6)).toHaveCount(0);
-  await switchTab('回收站');
+  await switchTab('回收站（1）');
   await expect(row(9)).toBeVisible();
-  await switchTab('全部');
+  await switchTab('全部（7）');
   await expect(row(9)).toHaveCount(0);
   await row(8).getByRole('button', { name: '停用', exact: true }).click();
   await page.getByRole('button', { name: '确认停用' }).click();
@@ -116,7 +118,9 @@ export async function checkSelectedPreview(page, address, hoverImage) {
   await row(8).getByRole('button', { name: '删除', exact: true }).click();
   await page.getByRole('button', { name: '确认删除' }).click();
   await expect(row(8)).toHaveCount(0);
-  await switchTab('回收站');
+  await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
+  await expect(main.getByText('已上架（4）', { exact: true })).toBeVisible();
+  await switchTab('回收站（2）');
   await expect(row(8)).toBeVisible();
   console.log('01 首条套装自然换行：' + lines.join(' + ') + '。已核对价格、类型标签、下方气泡、侧栏、页签和行操作。');
 }
