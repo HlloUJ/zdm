@@ -359,6 +359,8 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await searchFor('812019');
   await expect(resultTags).toHaveText(['已上架', '已上架', '已上架', '已上架']);
   await searchFor('米白软包餐椅');
+  const highlighted = main.locator('.bh-member--search-match');
+  await expect(highlighted.locator('.bh-product-name')).toHaveText(Array(4).fill('米白软包餐椅'));
   await expect(resultTabs).toHaveText(['全部（7）', '仓库中（2）', '已上架（5）', '回收站（1）']);
   await expect(summaries).toContainText('4 套关联');
   await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '状态', '操作']);
@@ -380,6 +382,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await searchFor('餐');
   await expect(summaries).toHaveCount(4);
   await expect(main.locator('tr[data-bundle="8"]')).toHaveCount(3);
+  expect(await memberNames(row(8).locator('.bh-member--search-match'))).toEqual(['米白软包餐椅', '云白岩板伸缩餐桌', '亚麻编织隔热餐垫']);
   await searchFor('同城配送');
   await expect(resultTags).toHaveText(['已上架', '已上架', '仓库中']);
   await searchFor('720045');
@@ -411,6 +414,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(main.getByText('暂无关联套装', { exact: true })).toBeVisible();
   await toolbar('重置').click();
   await expect(query).toHaveValue('');
+  await expect(highlighted).toHaveCount(0);
   await expect(main.locator('tr[data-bundle]')).toHaveCount(7);
   await action(1, '编辑').click();
   const chairLine = dialog.locator('.bh-edit-line').filter({ hasText: '米白软包餐椅' });

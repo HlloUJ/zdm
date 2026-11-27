@@ -13,6 +13,7 @@
       <div v-else-if="row.noMatches" class="bh-relation-empty bh-muted">暂无关联套装</div>
       <div v-else class="bh-members-row" :class="{ 'bh-priced-grid': selectedLayout }">
         <MemberLine v-for="member in displayMembers(row.bundle)" :key="member.product.id" :member="member" :priced="selectedLayout"
+          :highlighted="member.product.id === row.hitProductId || matchesRecycleSearch?.(member.product)"
           @detail="$emit('detail', $event)" />
       </div>
     </template>
@@ -108,6 +109,7 @@ import RowActions from './RowActions.vue';
 const props = defineProps<{
   variant: string; keyword: string; activeTab: string; tabs: ListTab[]; searchActive: boolean;
   hits: Product[]; searchBundles: Bundle[]; bundles: Bundle[]; selectedKeys: number[]; recycleCount: number;
+  matchesRecycleSearch?: (product: Product) => boolean;
 }>();
 const emit = defineEmits<{
   'update:keyword': [value: string]; tab: [value: string]; search: []; reset: []; create: [];
@@ -123,7 +125,7 @@ const groupedHits = computed(() => props.hits.map(product => ({
 })));
 const searchRows = computed(() => groupedHits.value.flatMap(hit => {
   const key = 'product-' + hit.product.id;
-  const bundles = hit.matches.map(bundle => ({ key: key + '-bundle-' + bundle.id, bundle }));
+  const bundles = hit.matches.map(bundle => ({ key: key + '-bundle-' + bundle.id, bundle, hitProductId: hit.product.id }));
   return [{ key, hit }, ...(bundles.length ? bundles : [{ key: key + '-empty', noMatches: true }])];
 }));
 const recycle = computed(() => selectedLayout.value && props.activeTab === 'recycle');

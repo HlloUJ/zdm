@@ -1,6 +1,6 @@
 {
   "title": "组合套装管理首页",
-  "version": 17,
+  "version": 20,
   "viewport": {
     "width": 1536,
     "height": 960
@@ -12,8 +12,8 @@
   "state": "空查询。全部页签 7 套，首套 10 个商品按成品现货、配件、服务的顺序连续排列。",
   "selected": {
     "id": "01",
-    "revision": 17,
-    "baseline": "97f296a",
+    "revision": 20,
+    "baseline": "710bc3e",
     "tooltip": "01-tooltip.png",
     "missingPrice": "01-missing-price.png",
     "unavailable": "01-unavailable.png",

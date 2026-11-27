@@ -9,6 +9,7 @@
             <BrowseLayouts v-model:keyword="keyword" :variant="variant" :active-tab="status"
               :tabs="tabs" :search-active="searchingCatalog"
               :hits="pageHits" :search-bundles="searchBundles" :bundles="searchingCatalog ? [] : pageBundles"
+              :matches-recycle-search="status === 'recycle' && applied ? matchesQuery : undefined"
               :recycle-count="recycled.length" :selected-keys="selectedKeys" @select="keys => selectedKeys = keys"
               @tab="setStatus" @search="search" @reset="reset" @create="edit()" @action="handle" @bulk="handleBulk" @detail="openDetail" />
             <footer v-if="selectedLayout || count" class="bh-pagination">
@@ -102,16 +103,18 @@ function bundlesForTab(value: string) {
 const tabs = computed(() => tabOptions.map(({ value, label }) => ({
   value, label: label + '（' + bundlesForTab(value).length + '）',
 })));
+function matchesQuery(product: Product) {
+  return product.name.includes(applied.value) || product.id.includes(applied.value);
+}
 const filtered = computed(() => {
   const rows = bundlesForTab(status.value);
   if (status.value !== 'recycle' || !applied.value) return rows;
-  return rows.filter(bundle => bundle.members.some(({ product }) =>
-    product.name.includes(applied.value) || product.id.includes(applied.value)));
+  return rows.filter(bundle => bundle.members.some(({ product }) => matchesQuery(product)));
 });
 // This fixture models the store's currently searchable catalog. Historical member records stay in bundle details.
 const searchable = catalog.filter(product => !unavailableState(product));
 const hits = computed(() => searchable.filter(product => {
-  if (!product.name.includes(applied.value) && !product.id.includes(applied.value)) return false;
+  if (!matchesQuery(product)) return false;
   if (!allShelves.value) return true;
   if (product.kind === '服务') {
     return searchBundles.value.some(bundle => bundle.members.some(member => member.product.id === product.id));

@@ -88,6 +88,12 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
   row-gap: var(--td-comp-margin-l);
 }
 .bh-member--priced.bh-member--line .bh-thumb { width: 40px; height: 40px; }
+.bh-member--search-match {
+  --bh-match-background: color-mix(in srgb, var(--td-brand-color-light) 50%, var(--td-bg-color-container));
+  background-color: var(--bh-match-background);
+  border-radius: var(--td-radius-default);
+  box-shadow: 0 0 0 var(--td-comp-margin-xxs) var(--bh-match-background);
+}
 .bh-member--clickable { cursor: pointer; }
 .bh-member--priced .bh-member-title {
   font: var(--td-font-body-medium);

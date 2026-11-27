@@ -4,7 +4,10 @@
       <div v-if="truncated">{{ product.name }}</div>
       <div>{{ reason }}</div>
     </template>
-    <div class="bh-member" :class="['bh-member--' + mode, { 'bh-member--priced': priced, 'bh-member--unavailable': !!reason, 'bh-member--clickable': clickable }]"
+    <div class="bh-member" :class="['bh-member--' + mode, {
+      'bh-member--priced': priced, 'bh-member--unavailable': !!reason,
+      'bh-member--clickable': clickable, 'bh-member--search-match': highlighted
+    }]"
       @focusin="open = !!reason" @focusout="open = false" @keydown.esc="open = false" :onClick="clickable ? viewDetail : undefined">
       <span v-if="mode !== 'text'" class="bh-thumb" :class="{
         'bh-thumb--service': product.kind === '服务',
@@ -42,7 +45,7 @@ import ProductTitle from './ProductTitle.vue';
 const emit = defineEmits<{ detail: [product: Product] }>();
 const props = withDefaults(defineProps<{
   member: Member; mode?: 'line' | 'tile' | 'small' | 'text';
-  meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean;
+  meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean; highlighted?: boolean;
 }>(), { mode: 'line', meta: 'kind', showQuantity: true });
 const product = computed(() => props.member.product);
 const clickable = computed(() => props.priced && isStockProduct(product.value));
