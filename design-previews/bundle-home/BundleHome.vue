@@ -21,7 +21,7 @@
         </main>
       </div>
     </div>
-    <BundleEditor v-if="editing" :original="editing.bundle" :draft="editing.draft" :plan="editorPlan"
+    <BundleEditor v-if="editing" :original="editing.bundle" :draft="editing.draft" :plan="editorPlan" :drag-selection="dragSelection"
       :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
       :visible="!stockDetail" @cancel="editing = null" @save="save" @detail="openDetail" />
     <AdminConfirmDialog v-if="pending" :visible="!stockDetail" :action="registeredLabel" object-type="套装"
@@ -72,7 +72,9 @@ const keyword = ref(selectedLayout ? previewParams.get('q') ?? '' : '');
 const applied = ref(keyword.value.trim());
 const page = ref(1);
 const pageSize = 10;
-const editorPlan = selectedLayout ? editorPlans.find(plan => plan.id === previewParams.get('plan'))?.id : undefined;
+const initialPlan = previewParams.get('plan') ?? '01';
+const editorPlan = selectedLayout ? editorPlans.find(plan => plan.id === initialPlan)?.id : undefined;
+const dragSelection = editorPlan === '01' && previewParams.get('editorRev') !== '1';
 const editing = ref<{ bundle?: Bundle; draft?: Member[] } | null>(null);
 const initialEditor = selectedLayout ? previewParams.get('editor') : null;
 if (initialEditor === 'new') {

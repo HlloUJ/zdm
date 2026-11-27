@@ -1,5 +1,8 @@
 <template>
-  <div class="bo-workbench" :data-plan="plan">
+  <DragSelection v-if="dragSelection" v-model:query="query" v-model:category="category" :categories="categories"
+    :products="visibleProducts" :members="modelValue" :selected="selectedIds" :valid-quantities="validQuantities" :error-message="errorMessage"
+    @add="add" @remove="remove" @quantity="quantity" @detail="detail" />
+  <div v-else class="bo-workbench" :data-plan="plan">
     <div v-if="plan === '01' || plan === '02' || plan === '04'" class="bo-picking" :class="'bo-picking--' + plan">
       <section class="bo-source" aria-label="商品库">
         <header class="bo-source-head">
@@ -83,8 +86,9 @@ import MemberQuantity from './MemberQuantity.vue';
 import OrderCatalog from './OrderCatalog.vue';
 import OrderProduct from './OrderProduct.vue';
 import SelectedMembers from './SelectedMembers.vue';
+import DragSelection from './DragSelection.vue';
 
-const props = defineProps<{ plan: string; catalog: Product[]; modelValue: Member[] }>();
+const props = defineProps<{ plan: string; catalog: Product[]; modelValue: Member[]; dragSelection?: boolean; errorMessage?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [members: Member[]]; detail: [product: Product] }>();
 const detail = (product: Product) => emit('detail', product);
 const categories = ['全部', ...kinds] as const;

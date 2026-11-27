@@ -1,0 +1,89 @@
+.ds-workspace {
+  display: grid;
+  grid-template-columns: 60% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.04fr) minmax(0, 1fr);
+  gap: var(--td-comp-margin-l);
+  block-size: calc(100dvh - var(--td-comp-size-xxxl) - var(--td-comp-size-xxxxl) - 2 * var(--td-comp-paddingTB-xl));
+  min-block-size: 310px;
+  min-inline-size: 0;
+  color: var(--td-text-color-primary);
+  font: var(--td-font-body-medium);
+}
+.ds-pane { display: flex; min-block-size: 0; min-inline-size: 0; flex-direction: column; }
+.ds-catalog-pane { grid-column: 1; grid-row: 1 / 3; padding-right: var(--td-comp-paddingLR-l); border-right: 1px solid var(--td-component-stroke); }
+.ds-members-pane { grid-column: 2; grid-row: 1; }
+.ds-receipt-pane { grid-column: 2; grid-row: 2; padding-top: var(--td-comp-paddingTB-m); border-top: 1px solid var(--td-component-border); }
+.ds-pane-head, .ds-title, .ds-catalog-tools, .ds-card-foot, .ds-receipt-total { display: flex; align-items: center; }
+.ds-pane-head, .ds-catalog-tools, .ds-card-foot, .ds-receipt-total { justify-content: space-between; gap: var(--td-comp-margin-s); }
+.ds-pane-head { min-height: var(--td-comp-size-m); margin-bottom: var(--td-comp-margin-m); flex: none; }
+.ds-title { min-width: 0; gap: var(--td-comp-margin-s); }
+.ds-title h3 { margin: 0; font: var(--td-font-title-large); font-weight: 400; }
+.ds-zone-label { color: var(--td-text-color-secondary); font: var(--td-font-body-small); white-space: nowrap; }
+.ds-caption { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.ds-search { width: min(260px, 48%); }
+.ds-catalog-tools { flex: none; flex-wrap: wrap; margin-bottom: var(--td-comp-margin-m); }
+.ds-scroll { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.ds-catalog-scroll, .ds-members, .ds-receipt { flex: 1; }
+.ds-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr)); gap: var(--td-comp-margin-m); align-content: start; padding: 1px; }
+.ds-card {
+  min-width: 0; display: grid; grid-template-rows: 1fr auto; position: relative; overflow: hidden;
+  border: 1px solid var(--td-component-stroke); border-radius: var(--td-radius-medium);
+  background: var(--td-bg-color-container);
+}
+.ds-card[draggable="true"], .ds-pull { cursor: grab; }
+.ds-card[draggable="true"]:active, .ds-pull:active { cursor: grabbing; }
+.ds-card[draggable="true"]:hover { border-color: var(--td-brand-color-3); }
+.ds-card .bo-product { display: flex; align-items: stretch; flex-direction: column; gap: 0; }
+.ds-card .bo-product .bo-thumb {
+  width: 100%; height: clamp(86px, 12vh, 124px); border-radius: 0;
+  background-color: var(--td-bg-color-container); border-bottom: 1px solid var(--td-component-stroke);
+}
+.ds-card .bo-thumb img { object-fit: cover; }
+.ds-card .bo-thumb--service { background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-secondary); }
+.ds-card .bo-thumb .t-icon { width: 32px; height: 32px; }
+.ds-card .bo-copy { padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s) 0; gap: var(--td-comp-margin-xxs); }
+.ds-card-foot { padding: var(--td-comp-paddingTB-xs) var(--td-comp-paddingLR-s) var(--td-comp-paddingTB-s); min-height: 36px; }
+.ds-card-price, .ds-receipt, .ds-receipt-total { font-variant-numeric: tabular-nums; }
+.ds-card-price { white-space: nowrap; }
+.ds-picked { position: absolute; top: var(--td-comp-margin-xs); right: var(--td-comp-margin-xs); pointer-events: none; }
+.ds-accessory-photo {
+  display: block; height: 100%; max-width: 100%; aspect-ratio: 1;
+  background: url('../assets/accessory-catalog.jpg') no-repeat; background-size: 300% 300%;
+}
+.ds-drop-active { outline: 2px dashed var(--td-brand-color); outline-offset: -2px; background: var(--td-brand-color-light); }
+.ds-selection-columns { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 112px 40px; gap: var(--td-comp-margin-m); }
+.ds-column-labels { color: var(--td-text-color-secondary); font: var(--td-font-body-small); padding: 0 0 var(--td-comp-paddingTB-xs); border-bottom: 1px solid var(--td-component-stroke); }
+.ds-column-labels span:nth-child(2), .ds-quantity { text-align: center; }
+.ds-column-labels span:last-child { text-align: right; }
+.ds-members { padding: 0; margin: 0; list-style: none; }
+.ds-member { padding: var(--td-comp-paddingTB-s) 0; border-bottom: 1px solid var(--td-component-stroke); }
+.ds-member > .t-link { justify-self: end; }
+.ds-pull { display: flex; align-items: center; gap: var(--td-comp-margin-xs); min-width: 0; }
+.ds-pull .bo-thumb { width: 34px; height: 34px; }
+.ds-pull .bo-thumb:has(.ds-accessory-photo) { background: var(--td-bg-color-container); }
+.ds-grip { flex: none; color: var(--td-text-color-placeholder); }
+.ds-quantity .t-input-number { width: 100%; }
+.ds-quantity .bo-fixed-quantity { min-width: 0; }
+.ds-empty-drop { flex: 1; display: grid; place-content: center; justify-items: center; gap: var(--td-comp-margin-s); border: 1px dashed var(--td-component-border); border-radius: var(--td-radius-medium); color: var(--td-text-color-secondary); }
+.ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
+.ds-empty-drop p { margin: 0; }
+.ds-receipt .t-table { min-width: 340px; }
+.ds-receipt .t-table td:not(:first-child) { white-space: nowrap; }
+.ds-receipt-total { flex: none; padding-top: var(--td-comp-paddingTB-m); border-top: 1px solid var(--td-component-border); }
+.ds-receipt-total > :last-child { font: var(--td-font-title-medium); font-weight: 400; }
+@media (max-width: 980px) {
+  .ds-workspace { gap: var(--td-comp-margin-s); }
+  .ds-catalog-pane { padding-right: var(--td-comp-paddingLR-s); }
+  .ds-selection-columns { grid-template-columns: minmax(0, 1fr) 88px 32px; gap: var(--td-comp-margin-xs); }
+  .ds-pull .ds-grip { display: none; }
+  .ds-cards { gap: var(--td-comp-margin-s); }
+}
+@media (max-width: 650px) {
+  .ds-catalog-pane .ds-pane-head { flex-wrap: wrap; }
+  .ds-search { width: 100%; }
+  .ds-catalog-tools .t-radio-group { display: flex; flex-wrap: wrap; }
+  .ds-catalog-tools .ds-caption, .ds-column-labels { display: none; }
+  .ds-member { grid-template-columns: minmax(0, 1fr) auto; }
+  .ds-pull { grid-column: 1 / -1; }
+  .ds-quantity { justify-self: start; width: min(90px, 100%); }
+}

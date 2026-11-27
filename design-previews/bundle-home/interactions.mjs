@@ -417,7 +417,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(highlighted).toHaveCount(0);
   await expect(main.locator('tr[data-bundle]')).toHaveCount(7);
   await action(1, '编辑').click();
-  const chairLine = dialog.locator('.bh-edit-line').filter({ hasText: '米白软包餐椅' });
+  const chairLine = dialog.locator('.ds-members [data-member="812019"]');
   await chairLine.locator('input').fill('5');
   await chairLine.getByRole('button', { name: '米白软包餐椅', exact: true }).click();
   await checkStockDetail('米白软包餐椅', '成品现货');

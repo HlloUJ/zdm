@@ -1,9 +1,10 @@
 <template>
   <AdminFormDialog :visible="visible" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save"
-    :width="plan ? 'min(1200px, 95vw)' : '650px'" :form-layout="plan ? 'custom' : 'single-column'"
+    :mode="dragSelection ? 'full-screen' : 'modal'" :width="dragSelection ? '100%' : plan ? 'min(1200px, 95vw)' : '650px'"
+    :form-layout="plan ? 'custom' : 'single-column'"
     @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
-    <OrderWorkbench v-if="plan" :plan="plan" :catalog="catalog" :model-value="members"
+    <OrderWorkbench v-if="plan" :plan="plan" :catalog="catalog" :model-value="members" :drag-selection="dragSelection" :error-message="error"
       @update:model-value="value => { members = value; error = '' }" @detail="$emit('detail', $event)" />
     <t-form-item v-else label="成员商品" name="members" required-mark>
       <t-select :value="members.map(item => item.product.id)" :options="options" multiple filterable
@@ -20,7 +21,7 @@
       <p v-if="error" role="alert" class="bh-error">{{ error }}</p>
       <div v-if="members.length" class="bh-edit-sum"><span>组合参考价</span><BundlePrice :members="members" /></div>
     </template>
-    <p v-if="plan && error" role="alert" class="bh-error">{{ error }}</p>
+    <p v-if="plan && !dragSelection && error" role="alert" class="bh-error">{{ error }}</p>
   </AdminFormDialog>
 </template>
 <script setup lang="ts">
@@ -32,7 +33,7 @@ import MemberLine from './MemberLine.vue';
 import MemberQuantity from './editor/MemberQuantity.vue';
 import OrderWorkbench from './editor/OrderWorkbench.vue';
 import './editor/editor.css';
-const props = defineProps<{ original?: Bundle; draft?: Member[]; plan?: string; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
+const props = defineProps<{ original?: Bundle; draft?: Member[]; plan?: string; dragSelection?: boolean; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]]; detail: [product: Product] }>();
 const members = ref<Member[]>((props.original?.members ?? props.draft ?? []).map(item => ({
   ...item, quantity: item.product.kind === '服务' ? 1 : item.quantity,

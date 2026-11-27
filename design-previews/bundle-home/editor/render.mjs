@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { renderDragSelection } from './preview-drag.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, '../review');
@@ -43,7 +44,9 @@ try {
       await workbench.getByRole('button', { name: '加入' + name, exact: true }).click();
     }
   }
-  for (const plan of plans) {
+  const dragOnly = process.argv[2] === 'drag';
+  if (dragOnly) await renderDragSelection(page, source, out);
+  for (const plan of dragOnly ? [] : plans) {
     await open(plan.id, 'sample');
     assert.equal(await workbench.locator('.bo-total .bh-money').innerText(), '¥2,940～3,540');
     assert.deepEqual(await workbench.locator('.bo-fixed-quantity').allTextContents(), ['1', '1']);
@@ -74,7 +77,7 @@ try {
   }
   const template = await readFile(path.join(here, 'gallery.html'), 'utf8');
   await writeFile(path.join(out, 'editor-options.html'), template.replace('/* plans */', () => JSON.stringify(plans)));
-  await page.goto(pathToFileURL(path.join(out, 'editor-options.html')).href + '#01');
+  await page.goto(pathToFileURL(path.join(out, 'editor-options.html')).href + '?editorRev=' + (dragOnly ? '2' : '1') + '#01');
   await page.locator('#shot').evaluate(img => img.decode());
   assert.equal(await page.locator('nav a').count(), 5);
   assert.deepEqual(errors, []);
