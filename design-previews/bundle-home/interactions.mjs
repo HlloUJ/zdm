@@ -78,26 +78,17 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(main.getByRole('button', { name: '新增组合套装', exact: true })).toBeVisible();
   await expect(main.getByRole('checkbox')).toHaveCount(0);
   await expect(main.getByText(/^(已删除|已停用|已启用)$/)).toHaveCount(0);
-  const kindOrder = ['成品现货', '配件', '服务'];
-  const firstGroups = row(8).locator('.bh-member-groups');
-  await expect(firstGroups.locator('dt')).toHaveText(kindOrder);
-  expect(await firstGroups.locator('dd').evaluateAll(groups => groups.map(group =>
-    Array.from(group.querySelectorAll('.bh-product-name'), item => item.getAttribute('aria-label')),
-  ))).toEqual([
-    ['云白岩板伸缩餐桌', '米白软包餐椅'],
-    ['可调节金属桌腿', '亚麻编织隔热餐垫', '硅胶静音椅脚套', '桌面防滑定位垫', '透明防撞护角', '备用安装螺丝包'],
-    ['同城配送', '上门安装'],
+  const firstGrid = row(8).locator('.bh-members-row.bh-priced-grid');
+  const memberNames = container => container.locator('.bh-product-name').evaluateAll(items =>
+    items.map(item => item.getAttribute('aria-label')));
+  await expect(main.locator('tbody').getByText(/^(成品现货|配件|服务)$/)).toHaveCount(0);
+  expect(await memberNames(firstGrid)).toEqual([
+    '云白岩板伸缩餐桌', '米白软包餐椅', '可调节金属桌腿', '亚麻编织隔热餐垫', '硅胶静音椅脚套',
+    '桌面防滑定位垫', '透明防撞护角', '备用安装螺丝包', '同城配送', '上门安装',
   ]);
   const mixedNames = ['胡桃色实木备用餐椅', '五金桌腿', '桌架拆装'];
-  async function checkMixedGroups(container) {
-    await expect(container.locator('dt')).toHaveText(kindOrder);
-    expect(await container.locator('.bh-product-name').evaluateAll(items =>
-      items.map(item => item.getAttribute('aria-label')))).toEqual(mixedNames);
-  }
-  await checkMixedGroups(row(3).locator('.bh-member-groups'));
-  await expect(row(1).locator('dt')).toHaveText(['成品现货', '服务']);
-  await expect(row(4).locator('dt')).toHaveText(['服务']);
-  const products = row(8).locator('.bh-member--priced');
+  expect(await memberNames(row(3))).toEqual(mixedNames);
+  const products = firstGrid.locator(':scope > .bh-member--priced');
   await expect(products).toHaveCount(10);
   const first = products.first();
   const title = first.locator('.bh-product-name');
@@ -204,13 +195,15 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   const originalViewport = page.viewportSize();
   for (const viewport of [originalViewport, { width: 1455, height: 860 }, { width: 1694, height: 860 }]) {
     await page.setViewportSize(viewport);
-    const partsWrap = await firstGroups.locator('dd').nth(1).evaluate(group => {
-      const bounds = group.getBoundingClientRect();
-      const tiles = Array.from(group.querySelectorAll('.bh-member'), item => item.getBoundingClientRect());
-      return new Set(tiles.map(tile => Math.round(tile.top))).size > 1 &&
-        tiles.every(tile => tile.left >= bounds.left - 1 && tile.right <= bounds.right + 1);
+    const packed = await firstGrid.evaluate(grid => {
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const tiles = Array.from(grid.children, item => item.getBoundingClientRect());
+      const right = grid.getBoundingClientRect().right;
+      return columns >= 3 && tiles.every((tile, i) =>
+        Math.abs(tile.left - tiles[i % columns].left) < 1 &&
+        Math.abs(tile.top - tiles[i - i % columns].top) < 1 && tile.right <= right + 1);
     });
-    expect(partsWrap, viewport.width + 'px 配件在组内换行').toBe(true);
+    expect(packed, viewport.width + 'px 商品连续排满一行后换行').toBe(true);
     const actionsFit = await main.locator('tr .bh-shelf-actions').evaluateAll(groups => groups.every(group => {
       const cell = group.closest('td').getBoundingClientRect();
       const boxes = Array.from(group.querySelectorAll('.t-link'), link => link.getBoundingClientRect());
@@ -336,7 +329,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await toolbar('查询').click();
   }
   await searchFor('五金桌腿');
-  await checkMixedGroups(main.locator('.bh-hit-row .bh-member-groups'));
+  expect(await memberNames(main.locator('.bh-hit-row .bh-members-row'))).toEqual(mixedNames);
   await searchFor('云白岩板餐桌');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
   await main.locator('.bh-hit header').getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
@@ -464,5 +457,5 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await confirm(clear, '确认清空回收站');
   await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
   await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
-  console.log('方案 01 商品分组与预览交互已核对。首套含 2 款成品现货、6 款配件、2 项服务，展示行依次为 ' + lines.join(' + ') + '。');
+  console.log('已核对方案 01 的商品排序与连续排列。首套 10 个商品在设计图中依次显示为 ' + lines.join(' + ') + '。');
 }

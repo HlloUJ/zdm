@@ -1,6 +1,6 @@
 {
   "title": "组合套装管理首页",
-  "version": 15,
+  "version": 16,
   "viewport": {
     "width": 1536,
     "height": 960
@@ -9,11 +9,11 @@
   "zoom": "100%",
   "browser": "Chrome 158.0.8127.37",
   "locale": "zh-CN",
-  "state": "空查询。方案 01 已采用，全部页签 7 套，首套按成品现货 2 款、配件 6 款、服务 2 项展示。",
+  "state": "空查询。全部页签 7 套，首套 10 个商品按成品现货、配件、服务的顺序连续排列。",
   "selected": {
     "id": "01",
-    "revision": 15,
-    "baseline": "e96fd0d",
+    "revision": 16,
+    "baseline": "5bb9c0d",
     "tooltip": "01-tooltip.png",
     "missingPrice": "01-missing-price.png",
     "unavailable": "01-unavailable.png",
