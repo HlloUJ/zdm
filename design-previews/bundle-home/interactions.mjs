@@ -78,6 +78,25 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(main.getByRole('button', { name: '新增组合套装', exact: true })).toBeVisible();
   await expect(main.getByRole('checkbox')).toHaveCount(0);
   await expect(main.getByText(/^(已删除|已停用|已启用)$/)).toHaveCount(0);
+  const kindOrder = ['成品现货', '配件', '服务'];
+  const firstGroups = row(8).locator('.bh-member-groups');
+  await expect(firstGroups.locator('dt')).toHaveText(kindOrder);
+  expect(await firstGroups.locator('dd').evaluateAll(groups => groups.map(group =>
+    Array.from(group.querySelectorAll('.bh-product-name'), item => item.getAttribute('aria-label')),
+  ))).toEqual([
+    ['云白岩板伸缩餐桌', '米白软包餐椅'],
+    ['可调节金属桌腿', '亚麻编织隔热餐垫', '硅胶静音椅脚套', '桌面防滑定位垫', '透明防撞护角', '备用安装螺丝包'],
+    ['同城配送', '上门安装'],
+  ]);
+  const mixedNames = ['胡桃色实木备用餐椅', '五金桌腿', '桌架拆装'];
+  async function checkMixedGroups(container) {
+    await expect(container.locator('dt')).toHaveText(kindOrder);
+    expect(await container.locator('.bh-product-name').evaluateAll(items =>
+      items.map(item => item.getAttribute('aria-label')))).toEqual(mixedNames);
+  }
+  await checkMixedGroups(row(3).locator('.bh-member-groups'));
+  await expect(row(1).locator('dt')).toHaveText(['成品现货', '服务']);
+  await expect(row(4).locator('dt')).toHaveText(['服务']);
   const products = row(8).locator('.bh-member--priced');
   await expect(products).toHaveCount(10);
   const first = products.first();
@@ -185,6 +204,13 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   const originalViewport = page.viewportSize();
   for (const viewport of [originalViewport, { width: 1455, height: 860 }, { width: 1694, height: 860 }]) {
     await page.setViewportSize(viewport);
+    const partsWrap = await firstGroups.locator('dd').nth(1).evaluate(group => {
+      const bounds = group.getBoundingClientRect();
+      const tiles = Array.from(group.querySelectorAll('.bh-member'), item => item.getBoundingClientRect());
+      return new Set(tiles.map(tile => Math.round(tile.top))).size > 1 &&
+        tiles.every(tile => tile.left >= bounds.left - 1 && tile.right <= bounds.right + 1);
+    });
+    expect(partsWrap, viewport.width + 'px 配件在组内换行').toBe(true);
     const actionsFit = await main.locator('tr .bh-shelf-actions').evaluateAll(groups => groups.every(group => {
       const cell = group.closest('td').getBoundingClientRect();
       const boxes = Array.from(group.querySelectorAll('.t-link'), link => link.getBoundingClientRect());
@@ -265,12 +291,16 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await dialog.getByRole('button', { name: caption, exact: true }).click();
     await expect(dialog).not.toBeVisible();
   }
-  async function checkBundleDialog(id, label, prompt, accept, capture) {
+  async function checkBundleDialog(id, label, prompt, accept, { capture, savedOrder } = {}) {
     const members = await row(id).locator('.bh-member--priced').evaluateAll(items => items.map(item => ({
       name: item.querySelector('.bh-product-name').getAttribute('aria-label'),
       quantity: item.querySelector('.bh-quantity').textContent,
       inactive: item.classList.contains('bh-member--unavailable'),
     })));
+    if (savedOrder) {
+      expect(members.map(item => item.name).sort()).toEqual([...savedOrder].sort());
+      members.sort((left, right) => savedOrder.indexOf(left.name) - savedOrder.indexOf(right.name));
+    }
     await action(id, label).click();
     await expect(dialog.getByText('是否' + label + '该组合套装？', { exact: true })).toBeVisible();
     const message = dialog.locator('.bh-confirm-message');
@@ -293,8 +323,10 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await dialog.getByRole('button', { name: accept ? '确认' + label : '取消', exact: true }).click();
     await expect(dialog).not.toBeVisible();
   }
-  await checkBundleDialog(8, '下架', '下架后，该组合套装将移至「仓库中」，可再次上架。', false, true);
-  await checkBundleDialog(3, '删除', '删除后，该组合套装将移至「回收站」，可从回收站放回仓库。', false);
+  await checkBundleDialog(8, '下架', '下架后，该组合套装将移至「仓库中」，可再次上架。', false, { capture: true });
+  await checkBundleDialog(3, '删除', '删除后，该组合套装将移至「回收站」，可从回收站放回仓库。', false, {
+    savedOrder: ['五金桌腿', '桌架拆装', '胡桃色实木备用餐椅'],
+  });
   await action(5, '下架').click();
   await expect(dialog.getByRole('button', { name: '羊毛毡脚垫', exact: true })).toHaveAttribute('title', '该商品已放入回收站');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -303,6 +335,8 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await query.fill(value);
     await toolbar('查询').click();
   }
+  await searchFor('五金桌腿');
+  await checkMixedGroups(main.locator('.bh-hit-row .bh-member-groups'));
   await searchFor('云白岩板餐桌');
   await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
   await main.locator('.bh-hit header').getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
@@ -430,5 +464,5 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await confirm(clear, '确认清空回收站');
   await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
   await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
-  console.log('方案 01 预览核对通过，已核对查询空态、重置和原有模拟交互。首条 10 款商品换行：' + lines.join(' + ') + '。');
+  console.log('方案 01 商品分组与预览交互已核对。首套含 2 款成品现货、6 款配件、2 项服务，展示行依次为 ' + lines.join(' + ') + '。');
 }

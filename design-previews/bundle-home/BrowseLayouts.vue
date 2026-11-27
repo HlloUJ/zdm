@@ -5,10 +5,7 @@
     @update:keyword="value => $emit('update:keyword', value)" @tab="value => $emit('tab', value)"
     @search="$emit('search')" @reset="$emit('reset')" @create="$emit('create')">
     <template #members="{ row }">
-      <div class="bh-members-row" :class="{ 'bh-priced-grid': selectedLayout }">
-        <MemberLine v-for="member in row.bundle.members" :key="member.product.id" :member="member" :priced="selectedLayout"
-          @detail="$emit('detail', $event)" />
-      </div>
+      <BundleMemberGroups :groups="memberGroups(row.bundle)" @detail="$emit('detail', $event)" />
     </template>
     <template v-for="kind in kinds" #[columnKey(kind)]="{ row }">
       <div v-if="byKind(row.bundle, kind).length" class="bh-matrix-cell">
@@ -34,9 +31,9 @@
               <span class="bh-muted">{{ matches.length }} 套关联</span>
             </header>
             <div v-for="bundle in matches" :key="bundle.id" class="bh-hit-row" :class="{ 'bh-hit-row--shelf': showShelf }">
-              <div class="bh-members-row">
-                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" :priced="selectedLayout"
-                  @detail="$emit('detail', $event)" />
+              <BundleMemberGroups v-if="selectedLayout" :groups="memberGroups(bundle)" mode="text" @detail="$emit('detail', $event)" />
+              <div v-else class="bh-members-row">
+                <MemberLine v-for="member in bundle.members" :key="member.product.id" :member="member" mode="text" meta="none" />
               </div>
               <BundlePrice :members="bundle.members" />
               <ProductListStatusTag v-if="showShelf" :status="bundle.shelf" />
@@ -96,6 +93,7 @@ import type { TableProps } from 'tdesign-vue-next';
 import type { ListTab } from '../../src/components/foundation/official/types';
 import ProductListStatusTag from '../../src/components/ProductListStatusTag.vue';
 import { kinds, money, summary, type Bundle, type BundleAction, type Kind, type Member, type Price, type Product, type RecycleAction } from './fixtures';
+import BundleMemberGroups from './BundleMemberGroups.vue';
 import BundlePrice from './BundlePrice.vue';
 import BundleStatus from './BundleStatus.vue';
 import ListFrame from './ListFrame.vue';
@@ -120,6 +118,9 @@ const groupedHits = computed(() => props.hits.map(product => ({
 })));
 const recycle = computed(() => selectedLayout.value && props.activeTab === 'recycle');
 const byKind = (bundle: Bundle, kind: Kind) => bundle.members.filter(member => member.product.kind === kind);
+function memberGroups(bundle: Bundle) {
+  return kinds.map(kind => ({ kind, members: byKind(bundle, kind) })).filter(group => group.members.length > 0);
+}
 const kindKeys: Record<Kind, string> = { 成品现货: 'finished', 配件: 'parts', 服务: 'services' };
 const columnKey = (kind: Kind) => kindKeys[kind];
 const multiply = ({ product, quantity }: Member): Price => [

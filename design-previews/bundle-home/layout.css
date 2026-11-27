@@ -81,11 +81,27 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
   gap: var(--td-comp-margin-s);
 }
 .bh-shelf-actions > .t-link { flex: none; }
+.bh-member-groups {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--td-comp-margin-m) var(--td-comp-margin-l);
+  min-width: 0;
+  margin: 0;
+}
+.bh-member-groups > dt {
+  min-inline-size: 4em;
+  white-space: nowrap;
+  color: var(--td-text-color-secondary);
+  font: var(--td-font-body-small);
+  line-height: var(--td-line-height-body-medium);
+}
 .bh-priced-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
   column-gap: var(--td-comp-margin-m);
-  row-gap: var(--td-comp-margin-l);
+  row-gap: var(--td-comp-margin-s);
+  margin: 0;
 }
 .bh-member--priced.bh-member--line .bh-thumb { width: 40px; height: 40px; }
 .bh-member--clickable { cursor: pointer; }
