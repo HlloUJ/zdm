@@ -21,7 +21,8 @@
         </main>
       </div>
     </div>
-    <BundleEditor v-if="editing" :original="editing.bundle" :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
+    <BundleEditor v-if="editing" :original="editing.bundle" :draft="editing.draft" :plan="editorPlan"
+      :bundles="availableBundles" :catalog="catalog" :priced="selectedLayout"
       :visible="!stockDetail" @cancel="editing = null" @save="save" @detail="openDetail" />
     <AdminConfirmDialog v-if="pending" :visible="!stockDetail" :action="registeredLabel" object-type="套装"
       :function="pendingFunction" :title="singleConfirmation?.title ?? '是否' + pendingLabel" :batch="pending.batch"
@@ -58,6 +59,7 @@ import BundleEditor from './BundleEditor.vue';
 import { variant } from './preview-context';
 import { isStockProduct, products, selectedProducts, sampleBundles, summary, unavailableHint, unavailableState, type Bundle, type BundleAction, type Member, type Product, type RecycleAction } from './fixtures';
 import { stockDetailFixture } from './stockDetailFixture';
+import editorPlans from './editor/plans.json';
 
 const selectedLayout = variant === '01';
 const catalog = selectedLayout ? selectedProducts : products;
@@ -70,7 +72,19 @@ const keyword = ref(selectedLayout ? previewParams.get('q') ?? '' : '');
 const applied = ref(keyword.value.trim());
 const page = ref(1);
 const pageSize = 10;
-const editing = ref<{ bundle?: Bundle } | null>(null);
+const editorPlan = selectedLayout ? editorPlans.find(plan => plan.id === previewParams.get('plan'))?.id : undefined;
+const editing = ref<{ bundle?: Bundle; draft?: Member[] } | null>(null);
+const initialEditor = selectedLayout ? previewParams.get('editor') : null;
+if (initialEditor === 'new') {
+  edit();
+} else if (initialEditor === 'sample' && editorPlan) {
+  const ids = ['812041', '720041', '630012', '630001'];
+  const dining = availableBundles.value.find(item => item.id === 8);
+  editing.value = { draft: dining?.members.filter(item => ids.includes(item.product.id)) };
+} else if (initialEditor) {
+  const bundle = availableBundles.value.find(item => String(item.id) === initialEditor);
+  if (bundle) edit(bundle);
+}
 const stockDetail = shallowRef<CenterDetail | null>(null);
 function openDetail(product: Product) {
   if (!isStockProduct(product)) return;

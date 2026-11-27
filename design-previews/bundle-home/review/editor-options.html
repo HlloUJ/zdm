@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合套装 · 选品方案对照</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f5f6f8;color:#20242a;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main {max-width:1320px;margin:auto;padding:24px clamp(16px,3vw,44px) 30px}
+h1 {font-size:clamp(23px,2.2vw,32px);font-weight:600;margin:0}
+header p {color:#59616e;margin:5px 0 0}
+nav,.links {display:flex;gap:7px;flex-wrap:wrap}
+nav {margin:18px 0}
+nav a,.links a {color:#344153;text-decoration:none;padding:6px 12px;border:1px solid #d5d9df;border-radius:4px;background:#fff}
+nav a[aria-current="true"] {color:#0052d9;border-color:#0052d9;background:#f2f3ff}
+a:focus-visible {outline:2px solid #0052d9;outline-offset:2px}
+.choice {display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:13px}
+.choice p {margin:0}.tradeoff {color:#626b74;font-size:14px}
+.links a.primary {color:#fff;background:#0052d9;border-color:#0052d9}
+.sheet {display:block;line-height:0;background:#fff;border:1px solid #d5d9df;border-radius:6px;overflow:hidden}
+.sheet img {display:block;width:100%;height:auto}
+</style></head><body>
+<main><header><h1>组合套装选品方案</h1><p>同一套岩板餐桌搭配：餐桌 ×1、可调节金属桌腿 ×4、同城配送 ×1、上门安装 ×1。</p></header>
+<nav id="plans" aria-label="切换选品方案"></nav>
+<section class="choice"><div><p id="focus"></p><p id="tradeoff" class="tradeoff"></p></div>
+<div class="links"><a id="create">空白新增</a><a id="edit">编辑已有套装</a><a id="sample" class="primary">试搭图中示例</a></div></section>
+<a class="sheet" id="picture" aria-label="查看方案原图"><img id="shot" alt=""></a>
+</main>
+<script>
+const plans = [{"id":"01","title":"分栏点选","focus":"左侧切换品类，中间选商品，右侧随时调整已选数量。","tradeoff":"适合边挑餐桌、边配桌腿和服务。固定清单会占用部分选品宽度。"},{"id":"02","title":"看图选品","focus":"用大图比较岩板桌面、桌沿和餐椅，底部横向清单可直接改数量。","tradeoff":"适合按外观挑选成品。商品很多时需要多滚动几次。"},{"id":"03","title":"按编号快选","focus":"输入名称或商品 ID，在同一张表里勾选、填数量，可切换为只看已选。","tradeoff":"适合照已有货品清单录入。缩略图较小，纹理比较需打开详情。"},{"id":"04","title":"三类并排配齐","focus":"成品现货、配件和服务各占一栏，可以随时在三类之间点选。","tradeoff":"适合逐类核对桌腿、配送和安装。每类的横向空间较窄。"},{"id":"05","title":"清单优先","focus":"把已选商品放进主表，上方可按名称或 ID 追加，数量和价格逐行对齐。","tradeoff":"适合在已有套装上增减成员、修改数量。初次选品要打开商品选择框。"}];
+const nav = document.getElementById('plans');
+for (const plan of plans) {
+  const link = document.createElement('a');
+  link.href = '#' + plan.id;
+  link.dataset.id = plan.id;
+  link.textContent = plan.id + ' ' + plan.title;
+  nav.append(link);
+}
+function show() {
+  const plan = plans.find(item => item.id === location.hash.slice(1)) || plans[0];
+  for (const link of nav.children) link.setAttribute('aria-current',String(link.dataset.id === plan.id));
+  document.getElementById('focus').textContent = plan.focus;
+  document.getElementById('tradeoff').textContent = plan.tradeoff;
+  const img = 'editor-' + plan.id + '.png?editorRev=1';
+  document.getElementById('shot').src = img;
+  document.getElementById('shot').alt = plan.title + '，四款商品的搭配示例';
+  document.getElementById('picture').href = img;
+  for (const [id,editor] of [['create','new'],['edit','8'],['sample','sample']]) {
+    const url = new URLSearchParams({v:'01',rev:'20',plan:plan.id,editor,editorRev:'1'});
+    document.getElementById(id).href = 'preview.html?' + url;
+  }
+}
+addEventListener('hashchange',show);
+show();
+</script></body></html>

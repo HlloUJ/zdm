@@ -1,23 +1,26 @@
 <template>
   <AdminFormDialog :visible="visible" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
-    :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save" width="650px"
+    :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save"
+    :width="plan ? 'min(1200px, 95vw)' : '650px'" :form-layout="plan ? 'custom' : 'single-column'"
     @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
-    <t-form-item label="成员商品" name="members" required-mark>
+    <OrderWorkbench v-if="plan" :plan="plan" :catalog="catalog" :model-value="members"
+      @update:model-value="value => { members = value; error = '' }" @detail="$emit('detail', $event)" />
+    <t-form-item v-else label="成员商品" name="members" required-mark>
       <t-select :value="members.map(item => item.product.id)" :options="options" multiple filterable
         :min-collapsed-num="1" placeholder="请选择成员商品" @change="changeProducts" />
     </t-form-item>
-    <template #after>
+    <template #after v-if="!plan">
       <div class="bh-edit-list">
         <div v-for="member in members" :key="member.product.id" class="bh-edit-line">
           <MemberLine :member="member" mode="small" meta="both" :show-quantity="false" :priced="priced" @detail="$emit('detail', $event)" />
-          <t-input-number v-model="member.quantity" :min="1" :step="1" :decimal-places="0"
-            :aria-label="member.product.name + '默认数量'" />
+          <MemberQuantity v-model="member.quantity" :product="member.product" />
           <t-link theme="danger" @click="members = members.filter(item => item.product.id !== member.product.id)">移除</t-link>
         </div>
       </div>
       <p v-if="error" role="alert" class="bh-error">{{ error }}</p>
       <div v-if="members.length" class="bh-edit-sum"><span>组合参考价</span><BundlePrice :members="members" /></div>
     </template>
+    <p v-if="plan && error" role="alert" class="bh-error">{{ error }}</p>
   </AdminFormDialog>
 </template>
 <script setup lang="ts">
@@ -26,9 +29,14 @@ import AdminFormDialog from '../../src/components/foundation/official/AdminFormD
 import { membership, unavailableState, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
-const props = defineProps<{ original?: Bundle; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
+import MemberQuantity from './editor/MemberQuantity.vue';
+import OrderWorkbench from './editor/OrderWorkbench.vue';
+import './editor/editor.css';
+const props = defineProps<{ original?: Bundle; draft?: Member[]; plan?: string; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]]; detail: [product: Product] }>();
-const members = ref<Member[]>((props.original?.members || []).map(item => ({ ...item })));
+const members = ref<Member[]>((props.original?.members ?? props.draft ?? []).map(item => ({
+  ...item, quantity: item.product.kind === '服务' ? 1 : item.quantity,
+})));
 const error = ref('');
 const options = computed(() => props.catalog.filter(product => !unavailableState(product) || members.value.some(item => item.product.id === product.id))
   .map(product => ({ value: product.id, label: product.name + ' · ' + product.id, disabled: Boolean(unavailableState(product)) })));

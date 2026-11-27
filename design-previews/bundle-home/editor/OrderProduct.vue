@@ -1,0 +1,33 @@
+<template>
+  <div class="bo-product" :class="{ 'bo-product--photo': large && photo, 'bo-product--inactive': hint }" :title="hint">
+    <span class="bo-thumb" :class="{ 'bo-thumb--service': product.kind === '服务' }" aria-hidden="true">
+      <img v-if="photo" :src="photo" alt="">
+      <t-icon v-else :name="product.icon || 'component-grid'" />
+    </span>
+    <div class="bo-copy">
+      <button v-if="isStockProduct(product)" type="button" class="bh-detail-link bo-name" :title="hint || product.name"
+        @click="$emit('detail', product)">{{ product.name }}</button>
+      <span v-else class="bo-name" :title="hint || product.name">{{ product.name }}</span>
+      <span v-if="meta" class="bo-meta">{{ meta }}</span>
+    </div>
+  </div>
+</template>
+<script setup lang="ts">
+import { computed } from 'vue';
+import { isStockProduct, unavailableHint, type Product } from '../fixtures';
+import { stockDetailFixture } from '../stockDetailFixture';
+const props = withDefaults(defineProps<{ product: Product; large?: boolean; secondary?: 'spec' | 'spec-only' | 'none' }>(), { secondary: 'spec' });
+defineEmits<{ detail: [product: Product] }>();
+const detail = computed(() => isStockProduct(props.product) ? stockDetailFixture(props.product)?.information : undefined);
+const photo = computed(() => props.large
+  ? detail.value?.imageUrls.at(-1) || props.product.image
+  : props.product.image || detail.value?.imageUrls[0]);
+const hint = computed(() => unavailableHint(props.product));
+const meta = computed(() => {
+  if (props.secondary === 'none') return '';
+  const fallback = props.secondary === 'spec-only' ? '' : 'ID ' + props.product.id;
+  if (!detail.value) return fallback;
+  const specs = detail.value.skus.map(sku => sku.label).filter(label => label && label !== '默认规格');
+  return [detail.value.attributes[0]?.value, specs.join(' / ')].filter(Boolean).join(' · ') || fallback;
+});
+</script>
