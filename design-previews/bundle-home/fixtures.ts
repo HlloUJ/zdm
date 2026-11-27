@@ -35,6 +35,12 @@ export function unavailableState(product: Product): '已停用' | '已删除' | 
   }
 }
 
+export function unavailableHint(product: Product): string | undefined {
+  if (product.sourceStatus === '回收站') return '该商品已放入回收站';
+  const state = unavailableState(product);
+  return state && '该商品' + state;
+}
+
 export const products: Product[] = [
   { id: '812003', name: '云白岩板餐桌', kind: '成品现货', sourceStatus: '已上架', price: [1980, 2380], image: tableImage },
   { id: '812019', name: '米白软包餐椅', kind: '成品现货', sourceStatus: '已上架', price: [360, 360], image: chairImage },

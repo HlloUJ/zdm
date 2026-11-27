@@ -37,7 +37,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { isStockProduct, money, unavailableState, type Member, type Product } from './fixtures';
+import { isStockProduct, money, unavailableHint, unavailableState, type Member, type Product } from './fixtures';
 import ProductTitle from './ProductTitle.vue';
 const emit = defineEmits<{ detail: [product: Product] }>();
 const props = withDefaults(defineProps<{
@@ -48,7 +48,7 @@ const product = computed(() => props.member.product);
 const clickable = computed(() => props.priced && isStockProduct(product.value));
 const productState = computed(() => unavailableState(product.value));
 const archivedTag = computed(() => product.value.archivedTag ?? productState.value);
-const reason = computed(() => props.priced && productState.value ? '该商品' + productState.value : '');
+const reason = computed(() => props.priced ? unavailableHint(product.value) : undefined);
 const open = ref(false);
 const truncated = ref(false);
 const below = { modifiers: [{ name: 'flip', enabled: false }] };

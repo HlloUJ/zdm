@@ -28,10 +28,10 @@
       <template v-if="singleConfirmation">
         <p class="bh-confirm-message">{{ singleConfirmation.message }}</p>
         <ul class="bh-confirm-members" aria-label="套装商品清单">
-          <li v-for="{ product, quantity, state } in singleConfirmation.members" :key="product.id">
-            <button v-if="isStockProduct(product)" type="button" class="bh-detail-link" :class="{ 'bh-inactive-name': !!state }"
-              :title="state ? '该商品' + state : undefined" @click="openDetail(product)">{{ product.name }}</button>
-            <span v-else :class="{ 'bh-inactive-name': !!state }" :title="state ? '该商品' + state : undefined">{{ product.name }}</span>
+          <li v-for="{ product, quantity, hint } in singleConfirmation.members" :key="product.id">
+            <button v-if="isStockProduct(product)" type="button" class="bh-detail-link" :class="{ 'bh-inactive-name': !!hint }"
+              :title="hint" @click="openDetail(product)">{{ product.name }}</button>
+            <span v-else :class="{ 'bh-inactive-name': !!hint }" :title="hint">{{ product.name }}</span>
             <span class="bh-quantity">×{{ quantity }}</span>
           </li>
         </ul>
@@ -55,7 +55,7 @@ import { isAllProductStatus } from '../../src/services/productAllView';
 import BrowseLayouts from './BrowseLayouts.vue';
 import BundleEditor from './BundleEditor.vue';
 import { variant } from './preview-context';
-import { isStockProduct, products, selectedProducts, sampleBundles, summary, unavailableState, type Bundle, type BundleAction, type Member, type Product, type RecycleAction } from './fixtures';
+import { isStockProduct, products, selectedProducts, sampleBundles, summary, unavailableHint, unavailableState, type Bundle, type BundleAction, type Member, type Product, type RecycleAction } from './fixtures';
 import { stockDetailFixture } from './stockDetailFixture';
 
 const selectedLayout = variant === '01';
@@ -143,7 +143,7 @@ const singleConfirmation = computed(() => {
   return {
     title: '是否' + registeredLabel.value + '该组合套装？',
     message,
-    members: selection.targets[0].members.map(({ product, quantity }) => ({ product, quantity, state: unavailableState(product) })),
+    members: selection.targets[0].members.map(member => ({ ...member, hint: unavailableHint(member.product) })),
   };
 });
 const description = computed(() => {

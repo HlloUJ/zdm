@@ -60,7 +60,7 @@ export async function checkInteractions(page, address) {
   console.log('已核对状态筛选、按商品搜索、无关联、成员失效、查重、调整数量、停用以及明细布局');
 }
 
-export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycleImage, confirmationImage, productDetailImage, emptySearchImage }) {
+export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycledProductImage, recycleImage, confirmationImage, productDetailImage, emptySearchImage }) {
   await page.goto(address + '?v=01');
   const main = page.locator('main[data-layout="01"]');
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
@@ -144,7 +144,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     [3, '桌架拆装', '该商品已删除', '.bh-thumb'],
     [3, '胡桃色', '该商品已删除', '.bh-product-name'],
     [4, '入户搬运', '该商品已停用', '.bh-unit-price'],
-    [5, '羊毛毡脚垫', '该商品已删除', '.bh-quantity'],
+    [5, '羊毛毡脚垫', '该商品已放入回收站', '.bh-quantity'],
   ]) {
     const item = member(id, name);
     await expect(item).toHaveClass(/bh-member--unavailable/);
@@ -164,6 +164,10 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     }
     if (name === '入户搬运') {
       await page.screenshot({ path: unavailableImage, animations: 'disabled' });
+    }
+    if (name === '羊毛毡脚垫') {
+      await expect(item.locator('.bh-product-name')).toHaveAttribute('aria-description', reason);
+      await page.screenshot({ path: recycledProductImage, animations: 'disabled' });
     }
     await page.mouse.move(0, 0);
     await expect(tip).toHaveCount(0);
@@ -291,6 +295,9 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   }
   await checkBundleDialog(8, '下架', '下架后，该组合套装将移至「仓库中」，可再次上架。', false, true);
   await checkBundleDialog(3, '删除', '删除后，该组合套装将移至「回收站」，可从回收站放回仓库。', false);
+  await action(5, '下架').click();
+  await expect(dialog.getByRole('button', { name: '羊毛毡脚垫', exact: true })).toHaveAttribute('title', '该商品已放入回收站');
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
   const query = main.getByPlaceholder('请输入商品名称/ID');
   async function searchFor(value) {
     await query.fill(value);
