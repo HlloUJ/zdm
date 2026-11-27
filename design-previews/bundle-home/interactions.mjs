@@ -60,7 +60,7 @@ export async function checkInteractions(page, address) {
   console.log('已核对状态筛选、按商品搜索、无关联、成员失效、查重、调整数量、停用以及明细布局');
 }
 
-export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycledProductImage, recycleImage, confirmationImage, productDetailImage, emptySearchImage }) {
+export async function checkSelectedPreview(page, address, { hoverImage, missingPriceImage, unavailableImage, recycledProductImage, recycleImage, confirmationImage, productDetailImage, emptySearchImage, searchResultsImage }) {
   await page.goto(address + '?v=01');
   const main = page.locator('main[data-layout="01"]');
   const row = id => main.locator('tr[data-bundle="' + id + '"]');
@@ -90,6 +90,14 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   expect(await memberNames(row(3))).toEqual(mixedNames);
   const products = firstGrid.locator(':scope > .bh-member--priced');
   await expect(products).toHaveCount(10);
+  const measureBundle = locator => locator.evaluate(element => {
+    const origin = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('td, .bh-member, .bh-thumb'), item => {
+      const box = item.getBoundingClientRect();
+      return [box.left - origin.left, box.top - origin.top, box.width, box.height].map(Math.round);
+    });
+  });
+  const diningLayout = await measureBundle(row(8));
   const first = products.first();
   const title = first.locator('.bh-product-name');
   await expect(title).toHaveText(/^.+\.\.\.$/);
@@ -270,8 +278,10 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await expect(drawer.getByText('已售完', { exact: true })).toBeVisible();
   await closeDrawer();
   await member(3, '胡桃色').locator('.bh-product-name').click();
-  await expect(page.getByText('该商品已删除，无法查看详情', { exact: true })).toBeVisible();
+  const deletedNotice = page.getByText('该商品已删除，无法查看详情', { exact: true });
+  await expect(deletedNotice).toBeVisible();
   await expect(drawer).toBeHidden();
+  await expect(deletedNotice).toBeHidden();
   for (const [id, name] of [[4, '上门安装'], [4, '入户搬运'], [3, '桌架拆装']]) {
     const service = member(id, name);
     await expect(service.getByRole('button')).toHaveCount(0);
@@ -328,18 +338,50 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
     await query.fill(value);
     await toolbar('查询').click();
   }
+  const summaries = main.locator('.bh-hit-summary');
+  const resultTags = main.locator('tr[data-bundle] td:nth-child(3) .t-tag');
+  const resultTabs = main.locator('.t-tabs__nav-item');
   await searchFor('五金桌腿');
-  expect(await memberNames(main.locator('.bh-hit-row .bh-members-row'))).toEqual(mixedNames);
+  expect(await memberNames(row(3))).toEqual(mixedNames);
   await searchFor('云白岩板餐桌');
-  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
-  await main.locator('.bh-hit header').getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
+  await expect(resultTags).toHaveText(['已上架', '已上架', '仓库中']);
+  await summaries.getByRole('button', { name: '云白岩板餐桌', exact: true }).click();
   await checkStockDetail('云白岩板餐桌', '成品现货');
   await closeDrawer();
   await expect(query).toHaveValue('云白岩板餐桌');
+  await switchTab('仓库中（2）');
+  await expect(query).toHaveValue('云白岩板餐桌');
+  await expect(summaries).toContainText('1 套关联');
+  await expect(main.locator('tr[data-bundle]')).toHaveCount(1);
+  await expect(rowActions(6)).toHaveText(['上架', '编辑', '删除']);
+  await expect(main.getByRole('columnheader', { name: '状态', exact: true })).toHaveCount(0);
+  await switchTab('全部（7）');
   await searchFor('812019');
-  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '已上架', '已上架']);
+  await expect(resultTags).toHaveText(['已上架', '已上架', '已上架', '已上架']);
+  await searchFor('米白软包餐椅');
+  await expect(resultTabs).toHaveText(['全部（7）', '仓库中（2）', '已上架（5）', '回收站（1）']);
+  await expect(summaries).toContainText('4 套关联');
+  await expect(main.getByRole('columnheader')).toHaveText(['套装成员 / 默认数量', '组合参考价', '状态', '操作']);
+  await expect(products).toHaveCount(10);
+  expect(await measureBundle(row(8))).toEqual(diningLayout);
+  await expect(main.locator('.bh-pagination')).toContainText('共 1 款商品');
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: searchResultsImage, animations: 'disabled' });
+  await switchTab('已上架（5）');
+  await expect(query).toHaveValue('米白软包餐椅');
+  await expect(main.locator('tr[data-bundle]')).toHaveCount(4);
+  await expect(rowActions(8)).toHaveText(['下架', '编辑', '删除']);
+  await switchTab('回收站（1）');
+  await expect(query).toHaveValue('米白软包餐椅');
+  await expect(rowActions(9)).toHaveText(['放回仓库', '彻底删除']);
+  await expect(toolbar('批量放回仓库')).toBeDisabled();
+  await switchTab('全部（7）');
+  await searchFor('餐');
+  await expect(summaries).toHaveCount(4);
+  await expect(main.locator('tr[data-bundle="8"]')).toHaveCount(3);
   await searchFor('同城配送');
-  await expect(main.locator('.bh-hit-row > .t-tag')).toHaveText(['已上架', '已上架', '仓库中']);
+  await expect(resultTags).toHaveText(['已上架', '已上架', '仓库中']);
   await searchFor('720045');
   const tableEmpty = main.locator('tbody .t-table__empty');
   await expect(tableEmpty).toHaveText('暂无商品');
@@ -365,7 +407,7 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await page.mouse.move(0, 0);
   await page.screenshot({ path: emptySearchImage, animations: 'disabled' });
   await searchFor('黄铜拉手');
-  await expect(main.locator('.bh-hit header')).toContainText('黄铜拉手');
+  await expect(summaries).toContainText('黄铜拉手');
   await expect(main.getByText('暂无关联套装', { exact: true })).toBeVisible();
   await toolbar('重置').click();
   await expect(query).toHaveValue('');
@@ -457,5 +499,5 @@ export async function checkSelectedPreview(page, address, { hoverImage, missingP
   await confirm(clear, '确认清空回收站');
   await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
   await expect(main.getByText('全部（6）', { exact: true })).toBeVisible();
-  console.log('已核对方案 01 的商品排序与连续排列。首套 10 个商品在设计图中依次显示为 ' + lines.join(' + ') + '。');
+  console.log('已核对方案 01 的搜索结果、四个页签和共用表格布局。首套 10 个商品的换行为 ' + lines.join(' + ') + '。');
 }

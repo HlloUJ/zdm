@@ -65,6 +65,7 @@ try {
     missingPriceImage: path.join(out, '01-missing-price.png'),
     recycleImage: path.join(out, '01-recycle.png'), confirmationImage: path.join(out, '01-confirm.png'),
     productDetailImage: path.join(out, '01-product-detail.png'), emptySearchImage: path.join(out, '01-search-empty.png'),
+    searchResultsImage: path.join(out, '01-search-results.png'),
   });
   if (!requested) await checkInteractions(page, address);
   const gallery = await readFile(path.join(here, 'gallery.html'), 'utf8');
@@ -75,11 +76,12 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 16, viewport, deviceScaleFactor: scale, zoom: '100%',
+    title: '组合套装管理首页', version: 17, viewport, deviceScaleFactor: scale, zoom: '100%',
     browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。全部页签 7 套，首套 10 个商品按成品现货、配件、服务的顺序连续排列。',
-    selected: { id: '01', revision: 16, baseline: '5bb9c0d', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
+    selected: { id: '01', revision: 17, baseline: '97f296a', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
       unavailable: '01-unavailable.png', recycle: '01-recycle.png', confirmation: '01-confirm.png',
-      productDetail: '01-product-detail.png', emptySearch: '01-search-empty.png', recycledProduct: '01-recycled-product.png' },
+      productDetail: '01-product-detail.png', emptySearch: '01-search-empty.png', recycledProduct: '01-recycled-product.png',
+      searchResults: '01-search-results.png' },
     files: variants.map(item => ({ id: item.id, title: item.title, png: item.id + '.png', full: item.full })),
   }, null, 2) + '\n');
 } finally {

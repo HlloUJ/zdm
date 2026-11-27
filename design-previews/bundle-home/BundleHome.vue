@@ -92,8 +92,8 @@ const tabOptions = selectedLayout ? [
 const initialTab = previewParams.get('tab');
 const status = ref(selectedLayout ? tabOptions.find(tab => tab.value === initialTab)?.value ?? 'all' : 'all');
 const allShelves = computed(() => selectedLayout && status.value === 'all');
-const searchBundles = computed(() => allShelves.value
-  ? availableBundles.value : availableBundles.value.filter(bundle => bundle.shelf === 'selling'));
+const searchBundles = computed(() => selectedLayout
+  ? bundlesForTab(status.value) : availableBundles.value.filter(bundle => bundle.shelf === 'selling'));
 const searchingCatalog = computed(() => Boolean(applied.value) && status.value !== 'recycle');
 function bundlesForTab(value: string) {
   if (value === 'all') return availableBundles.value;
