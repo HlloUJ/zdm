@@ -65,7 +65,6 @@
   font: var(--td-font-body-medium); text-align: start; white-space: normal; overflow-wrap: anywhere;
 }
 .ds-card .bh-card-product-name:not(.bh-name-probe) { max-height: 2lh; overflow: hidden; }
-.ds-card .bh-card-product-id { color: var(--td-text-color-placeholder); }
 .ds-card .bh-card-product-name:is(:hover, :focus-visible),
 .ds-members .bo-name:is(:hover, :focus-visible) { color: inherit; }
 .ds-card .bh-name-probe { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }

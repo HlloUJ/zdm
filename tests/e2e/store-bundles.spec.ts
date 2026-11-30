@@ -70,7 +70,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         categories: [
           { type: 'accessory', id: 3, parentId: null, name: '护角' },
           { type: 'finished', id: 10, parentId: null, name: '桌椅' },
-          ...Array.from({ length: 24 }, (_, i) => ({
+          ...Array.from({ length: 160 }, (_, i) => ({
             type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
           })),
         ],
@@ -83,6 +83,14 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
+  const serviceCard = cards.filter({ hasText: service.name });
+  await expect(serviceCard.locator('.bo-name')).toHaveText(service.name);
+  await expect(serviceCard.locator('.bo-name')).toHaveAccessibleName(service.name);
+  await expect(serviceCard.locator('.bo-meta')).toHaveCount(0);
+  await expect(serviceCard.locator('.ds-card-price')).toHaveText('¥4.56');
+  const stockCard = cards.filter({ hasText: product.name });
+  await expect(stockCard.locator('.bo-name')).toHaveText(product.name);
+  await expect(stockCard.locator('.bo-meta')).toHaveText('护角');
   await expect(cards.filter({ hasText: product.name })).toContainText('已挑选');
   await expect(cards.filter({ hasText: product.name })).toContainText('已售完');
   await cards.filter({ hasText: product.name }).click();
@@ -129,12 +137,24 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         && leaves.at(-1)!.top > leaves[0].top;
     })).toBe(true);
   }
+  const contents = categories.locator('.catalog-hover-content');
+  await expect(contents).toHaveCSS('scrollbar-width', 'none');
+  await contents.hover();
+  await page.mouse.wheel(0, 250);
+  await expect.poll(() => contents.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await categories.getByRole('tab', { name: '配件' }).hover();
   await expect(categories.getByRole('button', { name: '护角', exact: true })).toBeVisible();
   await expect.poll(() => categories.evaluate(panel =>
     panel.getBoundingClientRect().right < panel.closest('.ds-catalog-pane')!.getBoundingClientRect().right,
   )).toBe(true);
   await page.keyboard.press('Escape');
+  await stock.click();
+  await term.fill(product.displayId);
+  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveText(product.name + 'ID ' + product.displayId);
+  await editor.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().locator('.bo-name')).toHaveText(product.name);
+  await editor.getByRole('button', { name: '重置', exact: true }).click();
   await stock.click();
   await term.fill('9');
   await expect(editor.locator('.ds-product-suggestion:visible')).toHaveCount(2);

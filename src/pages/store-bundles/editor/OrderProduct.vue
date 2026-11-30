@@ -21,7 +21,6 @@
     <div v-if="part !== 'thumbnail'" class="bo-copy">
       <ProductTitle
         v-if="twoLineTitle"
-        :product-id="product.displayId"
         :name="product.name"
         :reason="hint"
         :clickable="isStockProduct(product)"
@@ -37,8 +36,12 @@
         {{ product.name }}
       </button>
       <span v-else class="bo-name" :title="hint || product.name">{{ product.name }}</span>
-      <span v-if="secondary === 'store-category'" class="bo-meta" :class="{ 'bh-warning-text': !assignedCategory }">
-        {{ assignedCategory ?? '未设置门店分类' }}
+      <span
+        v-if="secondary === 'store-category' && isStockProduct(product)"
+        class="bo-meta"
+        :class="{ 'bh-warning-text': !product.categoryName }"
+      >
+        {{ product.categoryName ?? '未设置门店分类' }}
       </span>
       <span v-else-if="secondary === 'spec'" class="bo-meta">ID {{ product.displayId }}</span>
     </div>
@@ -63,5 +66,4 @@ const props = withDefaults(
 );
 defineEmits<{ detail: [product: Product] }>();
 const hint = computed(() => unavailableHint(props.product));
-const assignedCategory = computed(() => props.product.categoryName);
 </script>

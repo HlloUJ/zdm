@@ -14,25 +14,24 @@
       :class="[twoLines ? 'bh-card-product-name bo-name' : 'bh-product-name', { 'bh-detail-link': clickable }]"
       :tabindex="clickable ? undefined : 0"
       :title="twoLines ? '' : undefined"
-      :aria-label="idPrefix + name"
+      :aria-label="name"
       :aria-description="reason || (clickable ? '查看商品详情' : undefined)"
       :onClick="clickable ? closeTip : undefined"
       @focus="open = twoLines || !reason"
       @blur="closeTip"
       @keydown.esc="closeTip"
     >
-      <span v-if="productId" class="bh-card-product-id">{{ idPrefix }}</span>{{ display }}
+      {{ display }}
     </component>
   </t-tooltip>
   <span v-if="twoLines" ref="probe" class="bh-card-product-name bh-name-probe" aria-hidden="true"></span>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
   name: string;
-  productId?: string;
   reason?: string;
   clickable: boolean;
   twoLines?: boolean;
@@ -40,7 +39,6 @@ const props = defineProps<{
 const emit = defineEmits<{ truncated: [value: boolean] }>();
 const label = ref<HTMLElement>();
 const probe = ref<HTMLElement>();
-const idPrefix = computed(() => (props.productId ? props.productId + ' ' : ''));
 const display = ref(props.name);
 const open = ref(false);
 const below = { modifiers: [{ name: 'flip', enabled: false }] };
@@ -54,7 +52,7 @@ function fitCardTitle(element: HTMLElement, measure: HTMLElement) {
   measure.style.width = element.clientWidth + 'px';
   const limit = 2 * parseFloat(getComputedStyle(element).lineHeight);
   function fits(text: string): boolean {
-    measure.textContent = idPrefix.value + text;
+    measure.textContent = text;
     return measure.offsetHeight <= limit + 0.5;
   }
   if (fits(props.name)) {
@@ -81,7 +79,7 @@ function fitTitle() {
   const measure = document.createElement('canvas').getContext('2d');
   if (!measure) return;
   measure.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
-  const limit = parseFloat(style.maxInlineSize) - measure.measureText(idPrefix.value).width;
+  const limit = parseFloat(style.maxInlineSize);
   if (measure.measureText(props.name).width <= limit) {
     display.value = props.name;
     emit('truncated', false);
@@ -110,5 +108,5 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => observer?.disconnect());
-watch([() => props.name, idPrefix], fitTitle, { flush: 'post' });
+watch(() => props.name, fitTitle, { flush: 'post' });
 </script>

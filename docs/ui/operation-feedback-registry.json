@@ -1711,7 +1711,7 @@
       }
     },
     "src/pages/store-bundles/ProductTitle.vue": {
-      "script": "ba847a2f5ae21e1c2d0bad2501c444a3eea23cb21e774c4c2aa64b6ebd53f02d",
+      "script": "4fef2cf4fc6327b55bb5c039350008fb00641a48593f6d04e595781c091bc03b",
       "actions": {
         "blur → closeTip": "view",
         "focus → open = twoLines || !reason": "view",
@@ -1776,7 +1776,7 @@
       }
     },
     "src/pages/store-bundles/editor/OrderProduct.vue": {
-      "script": "e5b0bee580d252ad148981e53dab1769aa860e829aae3477cf35e00cff817483",
+      "script": "2210f8572956cf1b7c8d762c1002662e6094a9c88903d03ef5205c74d7e45399",
       "actions": {
         "click → $emit('detail', product)": "view"
       }

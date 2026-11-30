@@ -245,6 +245,13 @@ function reset() {
 .ds-catalog-filters .selection-category-panel {
   max-width: var(--ds-category-content-width, max-content);
 }
+.ds-catalog-filters .selection-category-panel .catalog-hover-content {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+.ds-catalog-filters .catalog-hover-content::-webkit-scrollbar {
+  display: none;
+}
 .ds-catalog-filters .selection-category-panel .flat-group-content {
   flex-flow: column nowrap;
 }
