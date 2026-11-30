@@ -13,9 +13,10 @@
         'bh-thumb--service': product.kind === '服务',
         'bh-thumb--part': product.kind === '配件',
         'bh-thumb--inactive': !!productState
-      }" aria-hidden="true">
+      }">
         <img v-if="product.image" :src="product.image" alt="">
-        <t-icon v-else :name="product.icon || 'component-grid'" />
+        <t-icon v-else :name="product.icon || 'component-grid'" aria-hidden="true" />
+        <span v-if="showSoldOut && product.sourceStatus === '已售完'" class="bh-sold-out-banner">已售完</span>
       </span>
       <div class="bh-member-copy">
         <div class="bh-member-title">
@@ -25,7 +26,7 @@
         </div>
         <div v-if="priced || meta !== 'none' || productState" class="bh-member-meta">
           <template v-if="priced">
-            <span class="bh-unit-price" :class="{ 'bh-missing': !product.price }">{{ product.price ? money(product.price) : '缺价' }}</span>
+            <ProductUnitPrice class="bh-unit-price" :product="product" />
             <span v-if="meta === 'both' || meta === 'id'">ID {{ product.id }}</span>
           </template>
           <span v-else-if="meta === 'both'">{{ product.kind }} · {{ product.id }}</span>
@@ -40,12 +41,13 @@
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { isStockProduct, money, unavailableHint, unavailableState, type Member, type Product } from './fixtures';
+import { isStockProduct, unavailableHint, unavailableState, type Member, type Product } from './fixtures';
 import ProductTitle from './ProductTitle.vue';
+import ProductUnitPrice from './ProductUnitPrice.vue';
 const emit = defineEmits<{ detail: [product: Product] }>();
 const props = withDefaults(defineProps<{
   member: Member; mode?: 'line' | 'tile' | 'small' | 'text';
-  meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean; highlighted?: boolean;
+  meta?: 'kind' | 'id' | 'both' | 'none'; showQuantity?: boolean; priced?: boolean; highlighted?: boolean; showSoldOut?: boolean;
 }>(), { mode: 'line', meta: 'kind', showQuantity: true });
 const product = computed(() => props.member.product);
 const clickable = computed(() => props.priced && isStockProduct(product.value));

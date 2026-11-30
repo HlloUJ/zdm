@@ -1,0 +1,17 @@
+.bo-product { display: flex; align-items: center; min-width: 0; gap: var(--td-comp-margin-s); }
+.bo-thumb { flex: none; display: grid; place-items: center; overflow: hidden; width: 44px; height: 44px; border-radius: var(--td-radius-medium); background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-secondary); }
+.bo-thumb img { display: block; height: 100%; width: 100%; object-fit: contain; }
+.bo-thumb .t-icon { width: 20px; height: 20px; }
+.bo-thumb--service { color: var(--td-brand-color); background: var(--td-brand-color-light); }
+.bo-copy { min-width: 0; display: grid; justify-items: start; gap: var(--td-comp-margin-xxs); }
+.bo-name { max-width: 100%; font: var(--td-font-body-medium); color: inherit; overflow-wrap: anywhere; text-align: start; }
+button.bo-name:hover, button.bo-name:focus-visible { color: var(--td-brand-color); }
+.bo-meta { color: var(--td-text-color-secondary); font: var(--td-font-body-small); }
+.bo-product--inactive { color: var(--td-text-color-disabled); }
+.bo-product--inactive .bo-name { text-decoration: line-through; }
+.bo-product--inactive .bo-thumb { filter: grayscale(1); opacity: .55; }
+.bo-fixed-quantity { font-variant-numeric: tabular-nums; }
+.bo-product--photo { display: grid; }
+.bo-product--photo .bo-thumb { width: 100%; height: clamp(70px, 11vh, 108px); background: var(--td-bg-color-container); }
+.bo-product--photo .bo-thumb img { object-fit: cover; }
+.bo-fixed-quantity { display: inline-block; min-width: 2ch; }

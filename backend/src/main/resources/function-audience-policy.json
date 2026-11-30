@@ -160,6 +160,10 @@
     "scope": "internal-management"
   },
   {
+    "prefix": "store.bundle-management",
+    "scope": "store-only"
+  },
+  {
     "prefix": "store.service-management",
     "scope": "store-only"
   },

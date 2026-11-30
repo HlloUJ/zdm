@@ -510,6 +510,7 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   });
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([blocked]) }));
   await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(blocked) }));
+  await page.route('**/api/admin/store-bundles/related/finished/41', route => route.fulfill({json:ok([])}));
   await page.goto(productWarehouseUrl('/store/finished-stock-management'));
   await page.getByText(/已上架（1）/).click();
   const overlay = page.locator('.source-unavailable-overlay');
@@ -520,7 +521,8 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   await overlay.getByRole('button', { name: '详情' }).click();
   const detail = page.locator('.t-drawer--open');
   await expect(detail.getByText('门店商品详情')).toBeVisible();
-  await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
+  await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息', '关联组合套装']);
+  await expect(detail.getByText('暂无关联套装',{exact:true})).toBeVisible();
   await expect(detail.getByText('家具 / 桌椅 / 餐桌', { exact: true })).toBeVisible();
   await expect(detail.getByText('本店状态', { exact: true })).toHaveCount(0);
   await expect(detail.getByText('供应商', { exact: true })).toHaveCount(0);

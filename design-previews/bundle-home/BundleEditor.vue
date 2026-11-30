@@ -1,14 +1,16 @@
 <template>
-  <AdminFormDialog :visible="visible" :data="{ members }" :header="original ? '编辑套装' : priced ? '新增组合套装' : '新增套装'"
+  <AdminFormDialog ref="formRoot" visible :data="{ members }" :header="dragSelection ? '' : editorTitle"
+    :aria-label="editorTitle" :close-btn="!dragSelection" :dialog-class-name="dragSelection ? 'ds-dialog' : ''"
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }" confirm-function="save"
     :mode="dragSelection ? 'full-screen' : 'modal'" :width="dragSelection ? '100%' : plan ? 'min(1200px, 95vw)' : '650px'"
     :form-layout="plan ? 'custom' : 'single-column'"
     @confirm="save" @update:visible="value => { if (!value) $emit('cancel') }">
-    <OrderWorkbench v-if="plan" :plan="plan" :catalog="catalog" :model-value="members" :drag-selection="dragSelection" :error-message="error"
+    <OrderWorkbench v-if="plan" :plan="plan" :catalog="catalog" :model-value="members" :drag-selection="dragSelection"
+      :editing="Boolean(original)" :error-message="error" :detail-product="detailProduct"
       @update:model-value="value => { members = value; error = '' }" @detail="$emit('detail', $event)" />
-    <t-form-item v-else label="成员商品" name="members" required-mark>
+    <t-form-item v-else label="成员商品" name="members" required-mark :data-form-error="error ? true : undefined">
       <t-select :value="members.map(item => item.product.id)" :options="options" multiple filterable
-        :min-collapsed-num="1" placeholder="请选择成员商品" @change="changeProducts" />
+        :min-collapsed-num="1" :status="error ? 'error' : undefined" placeholder="请选择成员商品" @change="changeProducts" />
     </t-form-item>
     <template #after v-if="!plan">
       <div class="bh-edit-list">
@@ -21,20 +23,24 @@
       <p v-if="error" role="alert" class="bh-error">{{ error }}</p>
       <div v-if="members.length" class="bh-edit-sum"><span>组合参考价</span><BundlePrice :members="members" /></div>
     </template>
-    <p v-if="plan && !dragSelection && error" role="alert" class="bh-error">{{ error }}</p>
+    <p v-if="plan && !dragSelection && error" role="alert" class="bh-error" data-form-error="true">{{ error }}</p>
   </AdminFormDialog>
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AdminFormDialog from '../../src/components/foundation/official/AdminFormDialog.vue';
+import { rejectFormSubmission } from '../../src/utils/submitValidation';
 import { membership, unavailableState, type Bundle, type Member, type Product } from './fixtures';
 import BundlePrice from './BundlePrice.vue';
 import MemberLine from './MemberLine.vue';
 import MemberQuantity from './editor/MemberQuantity.vue';
 import OrderWorkbench from './editor/OrderWorkbench.vue';
 import './editor/editor.css';
-const props = defineProps<{ original?: Bundle; draft?: Member[]; plan?: string; dragSelection?: boolean; bundles: Bundle[]; catalog: Product[]; priced: boolean; visible: boolean }>();
+const props = defineProps<{ original?: Bundle; draft?: Member[]; plan?: string; dragSelection?: boolean; detailProduct?: Product;
+  bundles: Bundle[]; catalog: Product[]; priced: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [members: Member[]]; detail: [product: Product] }>();
+const formRoot = ref<InstanceType<typeof AdminFormDialog> | null>(null);
+const editorTitle = computed(() => props.original ? '编辑套装' : props.priced ? '新增组合套装' : '新增套装');
 const members = ref<Member[]>((props.original?.members ?? props.draft ?? []).map(item => ({
   ...item, quantity: item.product.kind === '服务' ? 1 : item.quantity,
 })));
@@ -56,5 +62,6 @@ function save() {
   else if (members.value.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)) error.value = '默认数量须为正整数';
   else if (props.bundles.some(bundle => bundle.id !== props.original?.id && membership(bundle.members) === membership(members.value))) error.value = '组合已存在';
   else { emit('save', members.value); return; }
+  return rejectFormSubmission(formRoot.value);
 }
 </script>

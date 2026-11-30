@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import './selection-detail.css';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { AdminDialog } from '@/components/foundation';
@@ -6,14 +7,14 @@ import type { CenterDetail, CenterProduct } from '@/services/storeSelectionCente
 import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';
 import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';
 import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';
-const props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();
+const props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();
 const emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();
 const mode = ref<'video' | 'gallery'>('gallery');
 const index = ref(0);
 const mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);
 const images = computed(() => props.detail?.information.imageUrls ?? []);
 const video = computed(() => props.detail?.information.videoUrl);
-const model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));
+const model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));
 const descriptionMedia = computed(() => {
   const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');
   return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {
@@ -107,6 +108,7 @@ onBeforeUnmount(unlock);
         </div>
       </div>
       <div class="detail-product-summary">
+        <slot name="summary">
         <div class="product-name">{{ detail.product.name }}</div>
         <div class="detail-price-row">
           <div class="price">¥ {{ centerPrice(detail.product) }}</div>
@@ -130,6 +132,7 @@ onBeforeUnmount(unlock);
           variant="light"
           >{{ reason }}</t-tag
         >
+        </slot>
       </div>
       <t-space direction="vertical" size="large" class="detail-sections"
         ><t-card title="基础信息" size="small" class="center-detail-section" :body-style="{ paddingTop: '0' }">
@@ -171,6 +174,7 @@ onBeforeUnmount(unlock);
             :media="descriptionMedia"
             @preview="mediaPreview = $event"
         /></t-card>
+        <slot name="related" />
       </t-space>
     </template>
   </t-drawer>

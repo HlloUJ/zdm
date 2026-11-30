@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test';
+import type { Product } from '../../src/pages/store-bundles/bundleModel';
+
+test('套装编辑回显已选售完商品，查询后才筛选，取消保留列表', async ({ page }) => {
+  const user = {
+    id: 11,
+    name: '测试店员',
+    identityId: 8,
+    tenantId: 1,
+    storeId: 2,
+    storeType: 'cityPartner',
+    clientCode: 'admin',
+    roles: ['STORE_ADMIN'],
+    dataPermission: 'all',
+    permissions: ['store.bundle-management.manage'],
+  };
+  const product: Product = {
+    id: 'accessory:9',
+    displayId: '19',
+    name: '测试护角',
+    kind: '配件',
+    sourceStatus: '已售完',
+    storeCategoryId: 3,
+    categoryName: '护角',
+    price: ['0.00', '0.00'],
+  };
+  const service: Product = {
+    id: 'service:9',
+    displayId: '9',
+    name: '测试安装',
+    kind: '服务',
+    sourceStatus: '启用',
+    price: ['4.56', '4.56'],
+  };
+  const bundle = {
+    id: 1,
+    createdAt: '2026-01-01T10:00:00',
+    shelf: 'warehouse',
+    members: [
+      { product, quantity: 2 },
+      { product: service, quantity: 1 },
+    ],
+  };
+  await page.addInitScript((u) => {
+    localStorage.setItem('zdm-admin-user', JSON.stringify(u));
+    localStorage.setItem('zdm-admin-token', 'test-token');
+  }, user);
+  await page.route('**/api/**', (route) => {
+    const { pathname: path, searchParams } = new URL(route.request().url());
+    let data: unknown = [];
+    if (path.endsWith('/contexts')) data = [user];
+    if (path.endsWith('/store-bundles/page'))
+      data = {
+        context: 'store-2',
+        page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
+          total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
+      };
+    if (path.endsWith('/store-bundles/catalog'))
+      data = { context: 'store-2', categories: [], products: [product, service] };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto('/store/bundle-management');
+  await page.getByText('编辑', { exact: true }).click();
+  const editor = page.locator('.ds-dialog:visible'),
+    cards = editor.locator('.ds-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: product.name })).toContainText('已挑选');
+  await expect(cards.filter({ hasText: product.name })).toContainText('已售完');
+  await editor.getByPlaceholder('请输入商品名称/ID').fill('安装');
+  await expect(cards).toHaveCount(2);
+  await editor.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText(service.name);
+  await expect(editor.locator('.ds-members-pane')).toContainText(product.name);
+  await expect(editor.locator('.ds-receipt-total')).toContainText('¥4.56');
+  await editor.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  await expect(editor.locator('.ds-card')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
+  await page.getByRole('button',{name:'查询',exact:true}).click();
+  await expect(page.locator('.bh-hit-summary')).toContainText('1 套关联');
+  await expect(page.locator('.bh-members-row')).toContainText(service.name);
+  await page.locator('thead .t-checkbox__input').click();
+  await expect(page.getByRole('checkbox',{name:'全选本页套装'})).toBeChecked();
+  await expect(page.getByRole('button',{name:'批量删除'})).toBeEnabled();
+});

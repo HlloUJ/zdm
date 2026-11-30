@@ -7,6 +7,7 @@ import vue from '@vitejs/plugin-vue';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const project = path.resolve(here, '../..');
 const context = path.join(here, 'preview-context.ts');
+const detailPriceModel = path.join(here, 'detailPriceModel.ts');
 const result = await build({
   configFile: false,
   root: project,
@@ -16,6 +17,8 @@ const result = await build({
     { find: '@/services/auth', replacement: context },
     { find: '@/services/adminPermissions', replacement: context },
     { find: '@/composables/useSideMenuState', replacement: context },
+    { find: '@/services/storeSelectionCenter', replacement: detailPriceModel },
+    { find: '../selectionDetailModel', replacement: detailPriceModel },
     { find: '@', replacement: path.join(project, 'src') },
   ] },
   logLevel: 'warn',

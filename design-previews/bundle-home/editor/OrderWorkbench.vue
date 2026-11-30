@@ -1,6 +1,6 @@
 <template>
-  <DragSelection v-if="dragSelection" v-model:query="query" v-model:category="category" :categories="categories"
-    :products="visibleProducts" :members="modelValue" :selected="selectedIds" :valid-quantities="validQuantities" :error-message="errorMessage"
+  <DragSelection v-if="dragSelection" :products="orderedProducts" :members="modelValue" :selected="selectedIds"
+    :editing="editing" :valid-quantities="validQuantities" :error-message="errorMessage"
     @add="add" @remove="remove" @quantity="quantity" @detail="detail" />
   <div v-else class="bo-workbench" :data-plan="plan">
     <div v-if="plan === '01' || plan === '02' || plan === '04'" class="bo-picking" :class="'bo-picking--' + plan">
@@ -60,7 +60,7 @@
               :aria-label="'选择' + row.name" @change="checked => checked ? add(row) : remove(row)" />
           </template>
           <template #name="{ row }"><OrderProduct :product="row" secondary="spec-only" @detail="detail" /></template>
-          <template #price="{ row }">{{ row.price ? money(row.price) : '缺价' }}</template>
+          <template #price="{ row }"><ProductUnitPrice :product="row" /></template>
           <template #quantity="{ row }">
             <MemberQuantity v-if="selectedIds.has(row.id)" :product="row" :model-value="amountById.get(row.id)!"
               @update:model-value="value => quantity(row, value)" />
@@ -76,19 +76,28 @@
       <span v-else>—</span>
     </footer>
   </div>
+  <Teleport v-if="dragSelection && detailProduct" defer to=".detail-product-summary .detail-price-row">
+    <t-button type="button" :theme="buttonTheme('select-product')"
+      :disabled="selectedIds.has(detailProduct.id) || !!unavailableState(detailProduct)" @click="add(detailProduct)">
+      {{ selectedIds.has(detailProduct.id) ? '已添加到组合' : '添加到组合' }}
+    </t-button>
+  </Teleport>
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Checkbox as TCheckbox } from 'tdesign-vue-next';
+import { buttonTheme } from '../../../src/components/foundation/actions/buttonFunctions';
 import BundlePrice from '../BundlePrice.vue';
-import { kinds, money, unavailableState, type Kind, type Member, type Product } from '../fixtures';
+import ProductUnitPrice from '../ProductUnitPrice.vue';
+import { kinds, unavailableState, type Kind, type Member, type Product } from '../fixtures';
 import MemberQuantity from './MemberQuantity.vue';
 import OrderCatalog from './OrderCatalog.vue';
 import OrderProduct from './OrderProduct.vue';
 import SelectedMembers from './SelectedMembers.vue';
 import DragSelection from './DragSelection.vue';
 
-const props = defineProps<{ plan: string; catalog: Product[]; modelValue: Member[]; dragSelection?: boolean; errorMessage?: string }>();
+const props = defineProps<{ plan: string; catalog: Product[]; modelValue: Member[]; editing: boolean; dragSelection?: boolean;
+  errorMessage?: string; detailProduct?: Product }>();
 const emit = defineEmits<{ 'update:modelValue': [members: Member[]]; detail: [product: Product] }>();
 const detail = (product: Product) => emit('detail', product);
 const categories = ['全部', ...kinds] as const;
@@ -99,8 +108,8 @@ const onlySelected = ref(false);
 const amountById = computed(() => new Map(props.modelValue.map(m => [m.product.id, m.quantity])));
 const selectedIds = computed(() => new Set(amountById.value.keys()));
 const validQuantities = computed(() => props.modelValue.every(m => Number.isInteger(m.quantity) && m.quantity > 0));
-const offered = computed(() => kinds.flatMap(type => props.catalog.filter(p =>
-  p.kind === type && (!unavailableState(p) || selectedIds.value.has(p.id)))));
+const orderedProducts = computed(() => kinds.flatMap(type => props.catalog.filter(product => product.kind === type)));
+const offered = computed(() => orderedProducts.value.filter(product => !unavailableState(product) || selectedIds.value.has(product.id)));
 const matches = computed(() => {
   const term = query.value.trim();
   return offered.value.filter(p => p.name.includes(term) || p.id.includes(term));

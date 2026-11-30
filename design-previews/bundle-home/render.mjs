@@ -49,7 +49,7 @@ try {
       assert.ok(await main.getByText('已删除', { exact: true }).count() > 0);
       assert.ok(await main.getByText('已停用', { exact: true }).count() >= 2);
     }
-    const range = variant.id === '01' ? '¥3,540～3,940' : '¥3,540–3,940';
+    const range = variant.id === '01' ? '¥4,140.00～4,540.00' : '¥3,540.00–3,940.00';
     assert.equal(await main.getByText(range, { exact: true }).count() > 0, true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: path.join(out, variant.id + '.png'), animations: 'disabled' });
@@ -76,9 +76,9 @@ try {
   assert.deepEqual(remote, [], '预览不应发起网络请求');
   assert.deepEqual(errors, [], '页面产生异常');
   await writeFile(path.join(out, 'render.json'), JSON.stringify({
-    title: '组合套装管理首页', version: 20, viewport, deviceScaleFactor: scale, zoom: '100%',
-    browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '空查询。全部页签 7 套，首套 10 个商品按成品现货、配件、服务的顺序连续排列。',
-    selected: { id: '01', revision: 20, baseline: '710bc3e', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
+    title: '组合套装管理首页', version: 34, viewport, deviceScaleFactor: scale, zoom: '100%',
+    browser: 'Chrome ' + browser.version(), locale: 'zh-CN', state: '全部页签 7 套，按创建时间倒序。勾选套装后可批量上架或批量删除。',
+    selected: { id: '01', revision: 34, baseline: '710bc3e', tooltip: '01-tooltip.png', missingPrice: '01-missing-price.png',
       unavailable: '01-unavailable.png', recycle: '01-recycle.png', confirmation: '01-confirm.png',
       productDetail: '01-product-detail.png', emptySearch: '01-search-empty.png', recycledProduct: '01-recycled-product.png',
       searchResults: '01-search-results.png' },

@@ -48,7 +48,7 @@ try {
   if (dragOnly) await renderDragSelection(page, source, out);
   for (const plan of dragOnly ? [] : plans) {
     await open(plan.id, 'sample');
-    assert.equal(await workbench.locator('.bo-total .bh-money').innerText(), '¥2,940～3,540');
+    assert.equal(await workbench.locator('.bo-total .bh-money').innerText(), '¥2,940.00～3,540.00');
     assert.deepEqual(await workbench.locator('.bo-fixed-quantity').allTextContents(), ['1', '1']);
     const stepper = workbench.getByRole('group', { name: '可调节金属桌腿默认数量', exact: true });
     const input = stepper.locator('input');
@@ -56,7 +56,7 @@ try {
     await capture('editor-' + plan.id + '.png');
     await input.fill('6');
     await input.press('Tab');
-    await workbench.locator('.bo-total').getByText('¥3,120～3,720', { exact: true }).waitFor();
+    await workbench.locator('.bo-total').getByText('¥3,120.00～3,720.00', { exact: true }).waitFor();
     await stepper.locator('button').first().click();
     assert.equal(await input.inputValue(), '5');
     await stepper.locator('button').last().click();
@@ -69,7 +69,7 @@ try {
     await selectProduct(plan.id, '上门安装', '630001');
     assert.deepEqual(await workbench.locator('.t-input-number input').evaluateAll(inputs => inputs.map(input => input.value)), ['1', '1']);
     assert.deepEqual(await workbench.locator('.bo-fixed-quantity').allTextContents(), ['1']);
-    assert.equal(await workbench.locator('.bo-total .bh-money').innerText(), '¥2,590～3,190');
+    assert.equal(await workbench.locator('.bo-total .bh-money').innerText(), '¥2,590.00～3,190.00');
     await open(plan.id, '8');
     assert.equal(await stepper.locator('input').inputValue(), '4');
     if (plan.id === '01') await capture('01-edit-form.png');
@@ -77,7 +77,7 @@ try {
   }
   const template = await readFile(path.join(here, 'gallery.html'), 'utf8');
   await writeFile(path.join(out, 'editor-options.html'), template.replace('/* plans */', () => JSON.stringify(plans)));
-  await page.goto(pathToFileURL(path.join(out, 'editor-options.html')).href + '?editorRev=' + (dragOnly ? '2' : '1') + '#01');
+  await page.goto(pathToFileURL(path.join(out, 'editor-options.html')).href + '?editorRev=' + (dragOnly ? '26' : '1') + '#01');
   await page.locator('#shot').evaluate(img => img.decode());
   assert.equal(await page.locator('nav a').count(), 5);
   assert.deepEqual(errors, []);

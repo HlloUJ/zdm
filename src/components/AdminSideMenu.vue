@@ -166,7 +166,7 @@ watch(
   () => route.path,
   () => {
     const requiredExpandedMenus = [];
-    if (/^\/store\/(finished-stock-management|accessory-management)(?:\/|$)/.test(route.path)) {
+    if (/^\/store\/(finished-stock-management|accessory-management|bundle-management)(?:\/|$)/.test(route.path)) {
       requiredExpandedMenus.push('store-products');
     }
     if (tenantManagementPaths.has(route.path)) requiredExpandedMenus.push('tenant-management');

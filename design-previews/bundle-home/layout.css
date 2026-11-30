@@ -12,9 +12,21 @@
 }
 .bh-frame > *, .bh-card, .bh-master, .bh-detail { min-width: 0; }
 .bh-panel .t-table td { vertical-align: middle; }
-/* 选品中心的抽屉挂在 body 下。套装成员的只读详情保留商品状态，省略选品归属与操作。 */
+/* TDesign 的详情抽屉层级为 1500，商品媒体弹窗在抽屉之上。 */
+.bh-editor-layer { position: relative; z-index: 1499; }
+/* 套装详情沿用选品中心抽屉，仅展示当前场景的操作。 */
 body:has(main[data-layout="01"]) .detail-product-summary > :is(.t-tag--primary, .t-tag--success),
-body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-button { display: none; }
+body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > [data-loading-button] { display: none; }
+.bh-detail-sold-out .detail-product-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--td-comp-margin-xs);
+  reading-flow: flex-visual;
+}
+.bh-detail-sold-out .detail-product-summary > :nth-child(1 of .t-tag--warning) { order: -2; flex: none; }
+.bh-detail-sold-out .detail-product-summary > .product-name { order: -1; flex: 1; min-width: 0; }
+.bh-detail-sold-out .detail-product-summary > .detail-price-row { flex: 0 0 100%; }
 .bh-pagination {
   padding: 0 var(--td-comp-paddingLR-xxl) var(--td-comp-paddingTB-xxl);
 }
@@ -33,6 +45,7 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
   min-width: 0;
 }
 .bh-thumb {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -45,6 +58,21 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
 }
 .bh-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .bh-thumb .t-icon { width: 48%; height: 48%; }
+.bh-sold-out-banner {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--td-warning-color-active);
+  color: var(--td-text-color-anti);
+  font: var(--td-font-body-small);
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .bh-thumb--service { background: var(--td-brand-color-light); color: var(--td-brand-color); }
 .bh-thumb--inactive { background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-placeholder); }
 .bh-member-copy { min-width: 0; }
@@ -57,6 +85,7 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
   font: var(--td-font-mark-medium);
 }
 .bh-quantity, .bh-figure, .bh-money, .bh-detail-amount { font-variant-numeric: tabular-nums; }
+.bh-created-at { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bh-quantity { white-space: nowrap; font: var(--td-font-body-medium); color: var(--td-text-color-secondary); }
 .bh-member-meta {
   display: flex;
@@ -71,7 +100,9 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
 .bh-member--text { align-items: baseline; }
 .bh-member--text .bh-member-title { font: var(--td-font-body-medium); }
 .bh-money { color: var(--td-text-color-primary); font: var(--td-font-mark-medium); white-space: nowrap; }
-.bh-missing { color: var(--td-warning-color-active); font: var(--td-font-body-small); }
+.bh-warning-text, .bo-meta.bh-warning-text, .bh-missing { color: var(--td-warning-color-active); }
+.bh-missing { font: var(--td-font-body-small); }
+.bh-missing.bh-price-body { display: inline-block; inline-size: max-content; }
 .bh-dash, .bh-muted, .bh-field, .bh-section-heading > span { color: var(--td-text-color-secondary); }
 .bh-actions { white-space: nowrap; }
 .bh-shelf-actions {
@@ -83,10 +114,12 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
 .bh-shelf-actions > .t-link { flex: none; }
 .bh-priced-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
   column-gap: var(--td-comp-margin-m);
   row-gap: var(--td-comp-margin-l);
 }
+.bh-priced-grid > .bh-member { align-items: start; }
 .bh-member--priced.bh-member--line .bh-thumb { width: 40px; height: 40px; }
 .bh-member--search-match {
   --bh-match-background: color-mix(in srgb, var(--td-brand-color-light) 50%, var(--td-bg-color-container));
@@ -121,7 +154,8 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
 }
 .bh-product-name:focus-visible, .bh-detail-link:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: 2px; }
 .bh-price-body { font: var(--td-font-body-medium); font-variant-numeric: tabular-nums; }
-.bh-unit-price { white-space: nowrap; font: var(--td-font-body-small); font-variant-numeric: tabular-nums; }
+.bh-money.bh-price-body, .bh-unit-price { white-space: normal; overflow-wrap: anywhere; }
+.bh-unit-price { font: var(--td-font-body-small); font-variant-numeric: tabular-nums; }
 .bh-member--unavailable :is(.bh-member-title, .bh-quantity, .bh-member-meta, .bh-unit-price, .t-tag, .bh-thumb) {
   color: var(--td-text-color-placeholder);
 }
@@ -190,7 +224,6 @@ body:has(main[data-layout="01"]) .detail-product-summary .detail-price-row > .t-
 .bh-hit { overflow: hidden; }
 .bh-hit > header { background: var(--td-bg-color-secondarycontainer); padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l); }
 .bh-panel tr[data-hit-product] > td { background: var(--td-bg-color-secondarycontainer); }
-.bh-relation-empty { text-align: center; }
 .bh-hit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, auto) auto; gap: var(--td-comp-margin-xxl); align-items: center; }
 .bh-hit-row, .bh-no-relation { padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l); border-top: 1px solid var(--td-component-stroke); }
 .bh-edit-line { display: grid; align-items: center; gap: var(--td-comp-margin-m); grid-template-columns: minmax(0,1fr) 120px auto; padding-block: var(--td-comp-paddingTB-s); }

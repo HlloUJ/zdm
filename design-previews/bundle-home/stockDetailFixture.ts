@@ -13,6 +13,7 @@ const samples: Record<string, Sample> = {
     detail: '<p>云白色岩板桌面，提供 1.6 米和 1.8 米两种规格。</p><p><img src="' + tableEdge + '" alt="岩板桌沿细节"></p>',
   },
   '812019': { category: '餐椅', images: [diningChair] },
+  '812065': { category: '餐桌', material: '岩板', images: [diningTable] },
   '720016': { category: '桌腿', material: '金属' },
   '720041': { category: '桌腿', material: '金属' },
   '720042': { category: '餐垫', material: '亚麻', specs: ['小号', '大号'], detail: '亚麻编织隔热餐垫，有小号和大号可选。' },

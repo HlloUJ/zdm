@@ -238,6 +238,11 @@ export const storeProducts: FunctionModule = {
         tabs: [],
       }],
     },
+    {
+      label: '组合套装管理', value: 'store.bundle-management.menu', direct: false,
+      pages: [{ label: '组合套装管理页', value: 'store.bundle-management',
+        actions: [{ label: '组合套装管理', value: 'store.bundle-management.manage' }], tabs: [] }],
+    },
   ],
 };
 

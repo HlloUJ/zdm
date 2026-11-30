@@ -4,7 +4,7 @@
     <div v-if="members.length" class="bo-chosen-list">
       <article v-for="member in members" :key="member.product.id" class="bo-chosen" :data-member="member.product.id">
         <OrderProduct :product="member.product" secondary="none" @detail="$emit('detail', $event)" />
-        <span class="bo-chosen-price">{{ member.product.price ? money(member.product.price) : '缺价' }}</span>
+        <ProductUnitPrice class="bo-chosen-price" :product="member.product" />
         <div class="bo-chosen-controls">
           <span class="bo-qty-label">数量</span>
           <MemberQuantity :product="member.product" :model-value="member.quantity"
@@ -17,7 +17,8 @@
   </section>
 </template>
 <script setup lang="ts">
-import { money, type Member, type Product } from '../fixtures';
+import type { Member, Product } from '../fixtures';
+import ProductUnitPrice from '../ProductUnitPrice.vue';
 import MemberQuantity from './MemberQuantity.vue';
 import OrderProduct from './OrderProduct.vue';
 defineProps<{ members: Member[]; strip?: boolean }>();

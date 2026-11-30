@@ -1,7 +1,7 @@
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import type { CenterDetail } from '@/services/storeSelectionCenter';
 import { orderLayeredRows } from '@/pages/finished-stock/management/layeredSpecs';
-export function selectionSalesModel(info: CenterDetail['information']) {
+export function selectionSalesModel(info: CenterDetail['information'], formatPrice?: (price: number | null) => string) {
   const dimensions = info.specDimensions ?? [];
   const layered = info.skus.length > 0 && info.skus.every((s) => s.displayMode === 'layered') ? dimensions : [];
   const extra = [...new Set(info.skus.flatMap((s) => Object.keys(s.salesAttributes ?? {})))].filter(
@@ -34,7 +34,7 @@ export function selectionSalesModel(info: CenterDetail['information']) {
       skuId: sku.skuId,
       label: sku.label,
       stock: sku.stock,
-      price: sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
+      price: formatPrice ? formatPrice(sku.partnerPrice ?? null) : sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
     })),
     layered,
   );

@@ -448,6 +448,8 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
   @Test void allCustomerStatesAndPaymentHistoryAreRemovedWithoutTouchingAnotherStore() {
     long target = store(); long other = store();
     for (long id : List.of(target, other)) {
+      jdbc.update("INSERT INTO store_bundles(id,tenant_id,store_id,shelf,member_signature) VALUES(?,1,?,'warehouse',SHA2('pair',256))",id,id);
+      jdbc.update("INSERT INTO store_bundle_members(bundle_id,member_type,record_id,product_id,product_name,quantity,position_index) VALUES(?,'service',1,1,'测试安装',1,0),(?,'accessory',2,2,'测试配件',1,1)",id,id);
       jdbc.update("INSERT INTO store_services(tenant_id,store_id,name,price,created_by_account_id,creator_name,deleted_at) VALUES(1,?,'旧安装',100,1,'店员',NOW())", id);
       jdbc.update("INSERT INTO store_payment_names(id,tenant_id,store_id,name,deleted_at) VALUES (?,1,?,'旧定金',CURRENT_TIMESTAMP)", id, id);
       jdbc.update("INSERT INTO store_payment_name_events(tenant_id,store_id,payment_name_id,action,operator_name) VALUES (1,?,?,'create','操作人')", id, id);
@@ -464,6 +466,10 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(0, count("stores", "id", target));
     assertEquals(0, count("store_customers", "store_id", target));
     assertEquals(0, count("store_customer_followups", "customer_id", target));
+    assertEquals(0, count("store_bundles","store_id",target));
+    assertEquals(0, count("store_bundle_members","bundle_id",target));
+    assertEquals(1, count("store_bundles","store_id",other));
+    assertEquals(2, count("store_bundle_members","bundle_id",other));
     assertEquals(0, count("store_services", "store_id", target));
     assertEquals(1, count("store_services", "store_id", other));
     assertEquals(0, count("store_payment_names", "store_id", target));

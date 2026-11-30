@@ -260,7 +260,7 @@
 
     <t-drawer :visible="detailVisible || detailIndicator" @close="closeProductDetail" header="商品详情" size="min(1200px, 100%)" :footer="false">
       <t-loading v-if="detailIndicator" />
-      <StoreProductDetail v-else-if="current" :product="current" />
+      <template v-else-if="current && detailVisible"><StoreProductDetail :product="current" /><RelatedBundles :type="commodity.scope" :id="current.id" /></template>
     </t-drawer>
 
     <AdminDialog
@@ -462,6 +462,7 @@ import { useRoute, useRouter } from 'vue-router';
 import StoreFinishedEditor from './StoreFinishedEditor.vue';
 import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';
 import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';
+import RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
 const route = useRoute();

@@ -163,6 +163,13 @@
           "after": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n    }\n",
           "reason": "2026-10-22 用户确认门店商品管理一级菜单及成品现货、配件二级菜单，打开对应列表或编辑页时展开商品管理，保留原权限与地址",
           "stage": "before-migrations"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n",
+          "after": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management|bundle-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n"
         }
       ]
     },
@@ -5734,6 +5741,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "        saleCoefficient: drafts[item.skuId].coefficient === '' ? null : Number(drafts[item.skuId].coefficient),\n      })),\n    });\n    adminFeedback.actionSuccess({ action: '修改', target: '商品' });\n    emit('saved', product);\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '保存商品失败'));\n  } finally {\n    saving.value = false;\n  }\n}\n</script>\n",
           "after": "        saleCoefficient: drafts[item.skuId].coefficient === '' ? null : Number(drafts[item.skuId].coefficient),\n      })),\n    });\n    if (!current()) return;\n    adminFeedback.actionSuccess({ action: '修改', target: '商品' });\n    emit('saved', product);\n  } catch (error) {\n    if (!current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '保存商品失败'));\n  } finally {\n    if (current()) saving.value = false;\n  }\n}\n</script>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      </StoreProductDetail>\n    </div>\n",
+          "after": "      </StoreProductDetail>\n      <RelatedBundles :type=\"commodity.scope\" :id=\"product.id\"/>\n    </div>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
+          "after": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
         }
       ]
     },
@@ -6529,6 +6550,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  window.addEventListener('focus', refreshOnSelectionReturn);\n});\nonBeforeUnmount(() => window.removeEventListener('focus', refreshOnSelectionReturn));\n</script>\n<style scoped>\n@import url('./index.css');\n",
           "after": "  window.addEventListener('focus', refreshOnSelectionReturn);\n});\nonBeforeUnmount(() => window.removeEventListener('focus', refreshOnSelectionReturn));\noperations.onInvalidate(() => { confirm.value = null; });\n</script>\n<style scoped>\n@import url('./index.css');\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      <t-loading v-if=\"detailIndicator\" />\n      <StoreProductDetail v-else-if=\"current\" :product=\"current\" />\n    </t-drawer>\n",
+          "after": "      <t-loading v-if=\"detailIndicator\" />\n      <template v-else-if=\"current && detailVisible\"><StoreProductDetail :product=\"current\" /><RelatedBundles :type=\"commodity.scope\" :id=\"current.id\" /></template>\n    </t-drawer>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
+          "after": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
         }
       ]
     },
@@ -15434,6 +15469,13 @@
           "stage": "before-migrations",
           "before": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    {\n      path: '/store/price-configuration',\n      name: 'storeFinishedPriceConfiguration',\n",
           "after": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    ...(['sales', 'fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n    })),\n    {\n      path: '/store/price-configuration',\n      name: 'storeFinishedPriceConfiguration',\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n",
+          "after": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n    {\n      path: '/store/bundle-management',\n      name: 'storeBundleManagement',\n      component: () => import('@/pages/store-bundles/index.vue'),\n    },\n"
         }
       ]
     },
@@ -15540,6 +15582,20 @@
           "stage": "before-migrations",
           "before": "    path: '/store/customer-management',\n    icon: 'address-book',\n    permissionPrefix: 'store.customer-management',\n  },\n  {\n    label: '价格配置',\n",
           "after": "    path: '/store/customer-management',\n    icon: 'address-book',\n    permissionPrefix: 'store.customer-management',\n  },\n  {\n    label: '订单管理',\n    value: 'store-order-management',\n    icon: 'order-adjustment',\n    children: [\n      { label: '销售订单', path: '/store/order-management/sales', permissionPrefix: 'store.order-management.sales' },\n      {\n        label: '履约任务',\n        path: '/store/order-management/fulfillment',\n        permissionPrefix: 'store.order-management.fulfillment',\n      },\n      {\n        label: '订单配置',\n        path: '/store/order-management/settings',\n        permissionPrefix: 'store.order-management.settings',\n      },\n    ],\n  },\n  {\n    label: '价格配置',\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      { label: '服务管理', path: '/store/service-management', permissionPrefix: 'store.service-management' },\n    ],\n",
+          "after": "      { label: '服务管理', path: '/store/service-management', permissionPrefix: 'store.service-management' },\n      { label: '组合套装管理', path: '/store/bundle-management', permissionPrefix: 'store.bundle-management' },\n    ],\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'admin.tenant.store-category-management') {\n",
+          "after": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');\n  if (prefix === 'admin.tenant.store-category-management') {\n"
         }
       ]
     },
@@ -16000,6 +16056,27 @@
           "after": "];\n\ndescribe('full function catalog', () => {\n  it('registers the actual customer operations and retires only standalone assignment', () => {\n    const prefix = 'store.customer-management';\n    const module = terminalFunctionTrees.store.find((entry) => entry.value === prefix)!;\n    expect(module.menus[0].direct).toBe(true);\n    const page = module.menus[0].pages[0];\n    expect(page.actions).toEqual([]);\n    expect(page.tabs.map((tab) => tab.label)).toEqual(['日常客户', '归档客户']);\n    const codes = [\n      ['view', 'create', 'batch-assign', 'batch-archive', 'detail', 'edit', 'archive'],\n      ['view', 'batch-assign', 'batch-restore', 'batch-purge', 'detail', 'edit', 'restore', 'purge'],\n    ];\n    page.tabs.forEach((tab, index) =>\n      expect(tab.actions.map((action) => action.value)).toEqual(codes[index].map((code) => `${tab.value}.${code}`)),\n    );\n    expect(getFunctionCatalogPermissionValues([module])).toHaveLength(15);\n    expect(\n      normalizeFunctionCatalogPermissions([module], [`${prefix}.daily.assign`, `${prefix}.archived.assign`]),\n    ).toEqual([]);\n    const bulk = normalizeFunctionCatalogPermissions([module], [`${prefix}.daily.batch-assign`]);\n    expect(bulk).toContain(`${prefix}.daily.batch-assign`);\n    expect(bulk).toContain(`${prefix}.daily.view`);\n    expect(bulk).not.toContain(`${prefix}.daily.edit`);\n  });\n\n  it('registers two independent store category tabs with scoped maintenance actions', () => {\n    const prefix = 'admin.tenant.store-category-management';\n    const module = terminalFunctionTrees.store.find((entry) => entry.value === prefix)!;\n",
           "stage": "before-migrations",
           "reason": "User approved retiring two standalone customer assignment grants while preserving edit and bulk assignment; synchronize exact catalogue regression assertions."
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "    expect(normalizeTerminalPermissions('store', grants)).toEqual(grants);\n    expect(grants.every((value) => /^store\\.(finished-stock-management|accessory-management|service-management)\\./.test(value))).toBe(\n      true,\n",
+          "after": "    expect(normalizeTerminalPermissions('store', grants)).toEqual(grants);\n    expect(grants.every((value) => /^store\\.(finished-stock-management|accessory-management|service-management|bundle-management)\\./.test(value))).toBe(\n      true,\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      '服务管理',\n    ]);\n",
+          "after": "      '服务管理',\n      '组合套装管理',\n    ]);\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      ['服务管理', 'store.service-management.menu', false],\n    ]);\n",
+          "after": "      ['服务管理', 'store.service-management.menu', false],\n      ['组合套装管理', 'store.bundle-management.menu', false],\n    ]);\n"
         }
       ]
     },
@@ -16180,6 +16257,13 @@
           "stage": "before-migrations",
           "before": "        storeLevelModule,\n        storeFinishedStock,\n        storeCustomerManagement,\n        storePriceConfiguration,\n        ...verifiedFunctionCatalog,\n        supplyChainProducts,\n",
           "after": "        storeLevelModule,\n        storeFinishedStock,\n        storeCustomerManagement,\n        storeOrderPrototype,\n        storePriceConfiguration,\n        ...verifiedFunctionCatalog,\n        supplyChainProducts,\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => [\n  { label: '查看', value: `${scope}.view` },\n",
+          "after": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [\n  { label: '查看', value: `${scope}.view` },\n"
         }
       ]
     },
@@ -16384,6 +16468,13 @@
           "stage": "before-migrations",
           "before": "                ['batch-purge', '批量彻底删除'],\n                ['detail', '详情'],\n                ['edit', '编辑'],\n                ['assign', '调整归属'],\n                ['restore', '取消归档'],\n                ['purge', '彻底删除'],\n              ].map(([code, label]) => ({ label, value: `store.customer-management.archived.${code}` })),\n",
           "after": "                ['batch-purge', '批量彻底删除'],\n                ['detail', '详情'],\n                ['edit', '编辑'],\n                ['restore', '取消归档'],\n                ['purge', '彻底删除'],\n              ].map(([code, label]) => ({ label, value: `store.customer-management.archived.${code}` })),\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "    },\n  ],\n",
+          "after": "    },\n    {\n      label: '组合套装管理', value: 'store.bundle-management.menu', direct: false,\n      pages: [{ label: '组合套装管理页', value: 'store.bundle-management',\n        actions: [{ label: '组合套装管理', value: 'store.bundle-management.manage' }], tabs: [] }],\n    },\n  ],\n"
         }
       ]
     },
@@ -17146,6 +17237,48 @@
           "stage": "before-migrations",
           "before": "          >\n        </div>\n        <t-tag v-if=\"detail.product.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag\n        ><t-tag v-else-if=\"detail.product.inSelection\" theme=\"success\" variant=\"light\">已加入选品清单</t-tag\n        ><t-tag v-if=\"detail.product.soldOut\" theme=\"warning\" variant=\"light\">已售完</t-tag>\n        <t-tag\n          v-for=\"reason in detail.product.reasons.filter((r) => !r.includes('已加入门店') && !r.includes('已售完'))\"\n",
           "after": "          >\n        </div>\n        <t-tag v-if=\"detail.product.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag\n        ><t-tag v-else-if=\"detail.product.inSelection\" theme=\"success\" variant=\"light\">{{ selectionLabel(detail.product) }}</t-tag\n        ><t-tag v-if=\"detail.product.soldOut\" theme=\"warning\" variant=\"light\">已售完</t-tag>\n        <t-tag\n          v-for=\"reason in detail.product.reasons.filter((r) => !r.includes('已加入门店') && !r.includes('已售完'))\"\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n",
+          "after": "<script setup lang=\"ts\">\nimport './selection-detail.css';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n",
+          "after": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst descriptionMedia = computed(() => {\n",
+          "after": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));\nconst descriptionMedia = computed(() => {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "      <div class=\"detail-product-summary\">\n        <div class=\"product-name\">{{ detail.product.name }}</div>\n",
+          "after": "      <div class=\"detail-product-summary\">\n        <slot name=\"summary\">\n        <div class=\"product-name\">{{ detail.product.name }}</div>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "        >\n      </div>\n",
+          "after": "        >\n        </slot>\n      </div>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "商品详情底部复用同店已上架的关联套装展示",
+          "before": "        /></t-card>\n      </t-space>",
+          "after": "        /></t-card>\n        <slot name=\"related\" />\n      </t-space>"
         }
       ]
     },
@@ -17314,6 +17447,57 @@
           "reason": "003 验收反馈：选品清单视图的白色背景铺满窗口，覆盖少量商品、空清单以及当前类型为空的状态。",
           "before": ".selection-center {\n  min-height: calc(100dvh - 56px);\n}\n",
           "after": ".selection-center {\n  min-height: calc(100dvh - 56px);\n}\n.selection-center[data-view='basket'] {\n  min-height: 100dvh;\n}\n"
+        }
+      ],
+      "approvedBusinessPatches": [
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  margin: 0;\n}\n.detail-media-layout {\n  display: grid;\n  grid-template-columns: 82px minmax(0, 1fr);\n  gap: 20px;\n  align-items: start;\n  margin-bottom: 24px;\n}\n.media-thumbnails {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  overflow-y: auto;\n}\n.media-thumb {\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  font: var(--td-font-body-small);\n}\n.media-thumb > span {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  white-space: nowrap;\n}\n.detail-media-main {\n  min-width: 0;\n}\n.media-stage {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: var(--td-bg-color-container);\n}\n.media-stage > img,\n.media-stage > video {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}\n@media (prefers-reduced-motion: no-preference) {\n  .selection-center .product-image > img {\n",
+          "after": "  margin: 0;\n}\n@media (prefers-reduced-motion: no-preference) {\n  .selection-center .product-image > img {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  .quick-filter-group {\n    gap: 12px;\n  }\n  .detail-media-layout {\n    grid-template-columns: 70px minmax(0, 1fr);\n    gap: 12px;\n  }\n  .media-stage {\n    height: 260px;\n  }\n}\n",
+          "after": "  .quick-filter-group {\n    gap: 12px;\n  }\n}\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": ".selection-center .platform-body {\n  padding-top: 12px;\n}\n.media-thumbnails > .t-tag {\n  height: auto;\n}\n.selection-center .market-search,\n",
+          "after": ".selection-center .platform-body {\n  padding-top: 12px;\n}\n.selection-center .market-search,\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  flex-direction: column;\n  pointer-events: none;\n}\n.media-thumbnails {\n  scrollbar-width: none;\n}\n.media-thumbnails::-webkit-scrollbar {\n  display: none;\n}\n.media-thumb {\n  position: relative;\n  width: 56px;\n  height: 56px;\n  display: block;\n}\n.media-thumb > img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  object-position: center;\n}\n.thumbnail-play-icon {\n  position: absolute;\n  top: 50%;\n  left: 50%;\n  transform: translate(-50%, -50%);\n  color: var(--td-brand-color);\n  width: 20px;\n  height: 20px;\n}\n.media-stage > img {\n  object-fit: cover;\n  object-position: center;\n}\n@media (prefers-reduced-motion: no-preference) {\n",
+          "after": "  flex-direction: column;\n  pointer-events: none;\n}\n@media (prefers-reduced-motion: no-preference) {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  box-shadow: none;\n  outline: none;\n}\n.media-thumbnails {\n  height: 312px;\n  max-height: 312px;\n}\n.media-stage {\n  height: 312px;\n}\n.media-thumbnails > .t-tag {\n  flex: 0 0 auto;\n}\n.basket-empty {\n",
+          "after": "  box-shadow: none;\n  outline: none;\n}\n.basket-empty {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "}\n\n.media-mode-switch {\n  display: flex;\n  justify-content: center;\n  margin-top: 12px;\n}\n.detail-product-summary {\n  margin-bottom: 24px;\n}\n.detail-product-summary > .product-name {\n  font: var(--td-font-title-medium);\n}\n.detail-price-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 24px;\n  margin-top: 8px;\n}\n.detail-price-row > .price {\n  margin-top: 0;\n  font: var(--td-font-title-large);\n}\n.detail-product-summary .price {\n  color: #ff5000;\n}\n.detail-product-summary > .product-name {\n  font: var(--td-font-body-medium);\n  color: var(--td-text-color-secondary);\n}\n.detail-price-row {\n  margin-top: var(--td-comp-margin-s);\n}\n.detail-product-summary .detail-price-row > .price {\n  font: var(--td-font-title-medium);\n}\n\n/* PRD 4.3: keep the approved search and filters visible after the header scrolls away. */\n.selection-center .sticky-chrome.is-compact {\n",
+          "after": "}\n\n/* PRD 4.3: keep the approved search and filters visible after the header scrolls away. */\n.selection-center .sticky-chrome.is-compact {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "before": "  border: 0;\n}\n.media-thumbnails > .t-tag {\n  justify-content: center;\n}\n\n.selection-center .basket-product {\n",
+          "after": "  border: 0;\n}\n\n.selection-center .basket-product {\n"
         }
       ]
     }
