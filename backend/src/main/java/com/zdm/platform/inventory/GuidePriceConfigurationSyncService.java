@@ -31,7 +31,7 @@ public class GuidePriceConfigurationSyncService {
         + " WHERE guide.id IS NULL AND product.operations_deleted=FALSE AND product.source_status='selling'"
         + " AND variant.cost_price >= 0", coefficient, coefficient);
     jdbc.update("UPDATE " + products + " product SET product.guide_price=(SELECT guide.price FROM " + guides
-        + " guide WHERE guide." + key + "=product.id ORDER BY guide.sku_id LIMIT 1)"
+        + " guide JOIN " + variants + " v ON v.id=guide.sku_id WHERE guide." + key + "=product.id ORDER BY v.sku_order,v.id LIMIT 1)"
         + " WHERE product.operations_deleted=FALSE AND EXISTS (SELECT 1 FROM " + guides
         + " followed WHERE followed." + key + "=product.id AND followed.price_source='auto')");
   }

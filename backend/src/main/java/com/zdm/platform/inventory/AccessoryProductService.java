@@ -1,5 +1,6 @@
 package com.zdm.platform.inventory;
 
+import com.zdm.platform.common.CatalogId;
 import com.zdm.platform.common.OperationBlockedException;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -178,7 +179,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setCreatedByAccountId(identity.accountId());
     product.setCreatedAt(LocalDateTime.now());
     try {
-      save(product);
+      CatalogId.ACCESSORY.insert(id -> {
+        product.setId(id);
+        save(product);
+      });
     } catch (DuplicateKeyException exception) {
       throw new IllegalArgumentException("商品编码已存在", exception);
     }
@@ -460,17 +464,24 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         throw new IllegalArgumentException("SKU 不属于当前商品");
       }
     }
-    product.getVariants().forEach(variant -> {
+    long lastOrder = existing.values().stream().map(AccessoryProductVariant::getSkuOrder)
+        .filter(java.util.Objects::nonNull).mapToLong(Long::longValue).max().orElse(0);
+    for (AccessoryProductVariant variant : product.getVariants()) {
       variant.setAccessoryProductId(productId);
       if (variant.getId() == null) {
-        variantMapper.insert(variant);
+        variant.setSkuOrder(++lastOrder);
+        CatalogId.ACCESSORY_SKU.insert(id -> {
+          variant.setId(id);
+          variantMapper.insert(variant);
+        });
       } else {
+        variant.setSkuOrder(existing.get(variant.getId()).getSkuOrder());
         variant.setCreatedAt(existing.get(variant.getId()).getCreatedAt());
         variant.setStatus(existing.get(variant.getId()).getStatus());
         variantMapper.updateById(variant);
       }
       retained.add(variant.getId());
-    });
+    }
     existing.keySet().stream().filter(id -> !retained.contains(id)).forEach(id -> {
       // Store sale prices belong to the live SKU; historical logs keep their own snapshots.
       jdbcTemplate.update("DELETE FROM store_accessory_sale_prices WHERE sku_id=?", id);
@@ -533,7 +544,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setGuidePrices(guidePriceService.listPrices(product.getId()));
     product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(AccessoryProductVariant.class)
         .eq(AccessoryProductVariant::getAccessoryProductId, product.getId())
-        .orderByAsc(AccessoryProductVariant::getId)));
+        .orderByAsc(AccessoryProductVariant::getSkuOrder, AccessoryProductVariant::getId)));
     product.setAttributes(attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(AccessoryProductAttributeEntry.class)
             .eq(AccessoryProductAttributeEntry::getAccessoryProductId, product.getId())

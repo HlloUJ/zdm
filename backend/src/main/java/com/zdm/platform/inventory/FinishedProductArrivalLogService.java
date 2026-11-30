@@ -35,7 +35,7 @@ public class FinishedProductArrivalLogService {
   private void record(Long id, String sourceStatus, boolean reentry) {
     FinishedProduct product = products.selectById(id);
     product.setVariants(variants.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
-        .eq(FinishedProductVariant::getFinishedProductId, id).orderByAsc(FinishedProductVariant::getId)));
+        .eq(FinishedProductVariant::getFinishedProductId, id).orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
     product.setAttributes(attributes.selectList(Wrappers.lambdaQuery(FinishedProductAttributeEntry.class)
         .eq(FinishedProductAttributeEntry::getFinishedProductId, id).orderByAsc(FinishedProductAttributeEntry::getId)));
     product.setGuidePrices(guidePrices.listPrices(id));

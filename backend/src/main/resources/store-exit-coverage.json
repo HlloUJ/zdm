@@ -144,6 +144,7 @@
         "material",
         "sales_attributes",
         "size_value",
+        "sku_order",
         "status",
         "stock",
         "updated_at",
@@ -434,6 +435,7 @@
         "material",
         "sales_attributes",
         "size_value",
+        "sku_order",
         "status",
         "stock",
         "updated_at",
@@ -475,6 +477,11 @@
       ],
       "disposition": "shared",
       "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
+    },
+    "catalog_id_migration": {
+      "columns": ["applied", "minute_source", "new_id", "old_id", "type_code"],
+      "disposition": "shared",
+      "basis": "商品 ID 换号历史对照用于跨端追溯；只记录类型、新旧编号和迁移状态。"
     },
     "flyway_schema_history": {
       "columns": [

@@ -27,13 +27,13 @@ class ProductAttributeVersionMigrationTest {
       String before;
       try(var r=s.executeQuery("SELECT CAST(JSON_OBJECT('name',name,'created',created_at,'updated',updated_at,'order',attribute_display_order,'status',status,'stock',total_stock) AS CHAR) FROM accessory_products WHERE id=6")){r.next();before=r.getString(1);}
       Flyway.configure().dataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword()).load().migrate();
-      try(var r=s.executeQuery("SELECT template_version_id,template_revision,JSON_LENGTH(attribute_template_snapshot),CAST(JSON_OBJECT('name',name,'created',created_at,'updated',updated_at,'order',attribute_display_order,'status',status,'stock',total_stock) AS CHAR) FROM accessory_products WHERE id=6")) {
+      try(var r=s.executeQuery("SELECT template_version_id,template_revision,JSON_LENGTH(attribute_template_snapshot),CAST(JSON_OBJECT('name',name,'created',created_at,'updated',updated_at,'order',attribute_display_order,'status',status,'stock',total_stock) AS CHAR) FROM accessory_products WHERE id=(SELECT new_id FROM catalog_id_migration WHERE type_code=2 AND old_id=6)")) {
         assertThat(r.next()).isTrue();assertThat(r.getLong(1)).isEqualTo(34);assertThat(r.getInt(2)).isEqualTo(3);assertThat(r.getInt(3)).isEqualTo(4);assertThat(r.getString(4)).isEqualTo(before);
       }
-      try(var r=s.executeQuery("SELECT template_version_id FROM accessory_products WHERE id=7")){r.next();assertThat(r.getObject(1)).isNull();}
-      try(var r=s.executeQuery("SELECT value FROM accessory_product_attribute_entries WHERE accessory_product_id=6 AND attribute_id=55")){r.next();assertThat(r.getString(1)).isEqualTo("历史文本");}
+      try(var r=s.executeQuery("SELECT template_version_id FROM accessory_products WHERE id=(SELECT new_id FROM catalog_id_migration WHERE type_code=2 AND old_id=7)")){r.next();assertThat(r.getObject(1)).isNull();}
+      try(var r=s.executeQuery("SELECT value FROM accessory_product_attribute_entries WHERE accessory_product_id=(SELECT new_id FROM catalog_id_migration WHERE type_code=2 AND old_id=6) AND attribute_id=55")){r.next();assertThat(r.getString(1)).isEqualTo("历史文本");}
       Flyway.configure().dataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword()).load().migrate();
-      try(var r=s.executeQuery("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=6")){r.next();assertThat(r.getInt(1)).isEqualTo(1);}
+      try(var r=s.executeQuery("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=(SELECT new_id FROM catalog_id_migration WHERE type_code=2 AND old_id=6)")){r.next();assertThat(r.getInt(1)).isEqualTo(1);}
     }
   }
 }

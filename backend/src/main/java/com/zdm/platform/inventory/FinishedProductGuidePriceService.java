@@ -22,21 +22,19 @@ public class FinishedProductGuidePriceService {
     this.settingMapper = settingMapper;
   }
 
+  private List<FinishedProductGuidePrice> orderedPrices(List<Long> productIds) {
+    return mapper.selectList(Wrappers.<FinishedProductGuidePrice>query()
+        .in("finished_product_id", productIds)
+        .orderByAsc("finished_product_id", "(SELECT v.sku_order FROM finished_product_variants v WHERE v.id=finished_product_guide_prices.sku_id)", "sku_id", "id"));
+  }
+
   public List<FinishedProductGuidePrice> listPrices(Long productId) {
-    return mapper.selectList(Wrappers.<FinishedProductGuidePrice>lambdaQuery()
-        .eq(FinishedProductGuidePrice::getFinishedProductId, productId)
-        .orderByAsc(FinishedProductGuidePrice::getSkuId));
+    return orderedPrices(List.of(productId));
   }
 
   public Map<Long, List<FinishedProductGuidePrice>> listPricesByProductIds(List<Long> productIds) {
-    if (productIds.isEmpty()) {
-      return Map.of();
-    }
-    return mapper.selectList(Wrappers.<FinishedProductGuidePrice>lambdaQuery()
-        .in(FinishedProductGuidePrice::getFinishedProductId, productIds)
-        .orderByAsc(FinishedProductGuidePrice::getFinishedProductId)
-        .orderByAsc(FinishedProductGuidePrice::getSkuId)).stream()
-        .collect(Collectors.groupingBy(FinishedProductGuidePrice::getFinishedProductId));
+    if (productIds.isEmpty()) return Map.of();
+    return orderedPrices(productIds).stream().collect(Collectors.groupingBy(FinishedProductGuidePrice::getFinishedProductId));
   }
 
   @Transactional

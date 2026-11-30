@@ -111,6 +111,8 @@ class AccessoryProductRichTextApiTest extends SpringContainerTestSupport {
     JsonNode created = data(mvc.perform(post("/api/admin/accessory-products").header("Authorization", token)
         .contentType("application/json").content(json.writeValueAsBytes(com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload)))));
     long id = created.path("id").asLong();
+    assertThat(id / 1000 % 10).isEqualTo(2);
+    assertThat(created.path("variants").get(0).path("id").asLong() / 1000 % 10).isEqualTo(5);
     assertThat(created.path("warehouseEntryType").asText()).isEqualTo("createEntry");
     assertThat(created.path("warehouseEntryReason").isNull()).isTrue();
     assertThat(created.path("warehouseEntryDetail").isNull()).isTrue();
