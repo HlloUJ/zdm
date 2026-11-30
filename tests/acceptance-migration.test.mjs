@@ -14,17 +14,23 @@ const named = (source, target) => ({ type: 'volume', source, target });
 const rawHex = value => Buffer.from(value).toString('hex').toUpperCase();
 
 // Model the Compose and SQL client boundaries. Real MySQL executes the same queries in the R4 rehearsal.
-function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile } = {}) {
+function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile, catalog = false, originalReference = "kept.jpg" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'zdm-migration-contract-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const backup = join(dir, 'original.sql');
   writeFileSync(backup, 'isolated fixture');
   const operations = [];
   let candidateRunning = false;
+  let projected = false;
   let stage, projectName, built = false;
   const imageId = 'sha256:'+'e'.repeat(64);
   function run(cwd, program, args, options) {
     if (program === 'tar') mkdirSync(join(cwd, 'backend/src/main/resources/db/migration'), { recursive: true });
+    if (program === 'tar' && catalog) {
+      mkdirSync(join(cwd,'backend/src/main/java/db/migration'),{recursive:true});
+      writeFileSync(join(cwd,'backend/src/main/java/db/migration/V177__rekey_catalog_records.java'),'fixture');
+      writeFileSync(join(cwd,'backend/src/main/resources/db/migration/V176__catalog_id_migration_map.sql'),'fixture');
+    }
     if (program === 'git' || program === 'tar' || program === process.execPath) return '';
     if (program === 'cmp') return execFileSync(program, args, { cwd });
     assert.equal(program, 'docker');
@@ -60,7 +66,7 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
       candidateRunning ||= command.includes('backend');
       if (candidateRunning) {
         const callbacks = join(stage, 'backend/src/main/resources/db/migration');
-        const [name] = readdirSync(callbacks);
+        const name = readdirSync(callbacks).find(file => file.startsWith("afterMigrate__"));
         assert.match(name, /^afterMigrate__/);
         const callback = readFileSync(join(callbacks, name), 'utf8');
         assert.match(callback, /SHA2/);
@@ -89,14 +95,24 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
     assert(command.includes('mysql'));
     const query = command.includes('-e') ? command.at(-1) : readFileSync(options.stdio[0], 'utf8');
     if (query === 'isolated fixture') return '';
+    if (catalog) {
+      if (query.startsWith('SELECT COUNT(*) FROM flyway_schema_history')) return candidateRunning?'2':'0';
+      if (query.startsWith('SELECT COUNT(*) FROM information_schema.tables')) return '0';
+      if (query.startsWith('SELECT type_code,old_id')) return '1\t12\t299336451001\toriginal\t1';
+      if (query.startsWith('SELECT table_name FROM information_schema.columns')) return '';
+      if (query.startsWith('CREATE ') || query.startsWith('INSERT INTO proof_catalog_ids')) return '';
+      if (query.startsWith('SET SESSION foreign_key_checks=0')) { projected=true; return ''; }
+      if (query.startsWith('SELECT COALESCE(MAX(') || query.startsWith('SELECT COUNT(*)')) return '0';
+    }
     if (/information_schema\.columns/i.test(query)) return rawHex('accounts') + '\t' + rawHex('image');
     if (/information_schema\.tables/i.test(query)) return 'accounts';
     if (command.includes('-e') && /COUNT\(\*\)/i.test(query)) return '1';
-    assert.match(query, candidateRunning ? /LOWER\(HEX\(row_digest\)\)/ : /SHA2/i);
+    const reference = command.some(value=>typeof value==='string' && value.endsWith('_expected'));
+    assert.match(query, candidateRunning && !reference ? /LOWER\(HEX\(row_digest\)\)/ : /SHA2/i);
     assert.match(query, /`accounts`/);
     assert.match(query, /COUNT\(\*\)/);
     if (!candidateRunning) assert.match(query, /`image`/);
-    const value = candidateRunning ? imageAfter : 'kept.jpg';
+    const value = reference ? (projected?'approved numbering':originalReference) : (candidateRunning ? imageAfter : 'kept.jpg');
     writeFileSync(options.stdio[1], 'rows:' + (candidateRunning ? rowsAfter : 1) + '\n' +
       createHash('sha256').update(value).digest('hex') + '\n');
     return '';
@@ -157,6 +173,19 @@ test('changing an original media or ledger file refuses the candidate even when 
     assert.throws(f.rehearse, error => error.message.includes('原文件') && error.message.includes(service));
     f.checkCleanup();
   }
+});
+
+test('the independently restored backup permits only the expected rekey and catches wrong data at equal counts', t => {
+  const good = fixture(t,{catalog:true,imageAfter:'approved numbering'});
+  good.rehearse(); good.checkCleanup();
+  for (const changed of ['wrong SKU owner','different price','kept.jpg']) {
+    const wrong = fixture(t,{catalog:true,imageAfter:changed});
+    assert.throws(wrong.rehearse,/未获准的字段变化或关联错误/);
+    wrong.checkCleanup();
+  }
+  const baseline = fixture(t,{catalog:true,imageAfter:'approved numbering',originalReference:'wrong backup'});
+  assert.throws(baseline.rehearse);
+  baseline.checkCleanup();
 });
 
 test('a second tag protects a rehearsal image and its recovery record', t => {
