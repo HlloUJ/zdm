@@ -257,7 +257,7 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   const detail = page.locator('.t-drawer--open');
   await expect(detail.getByText('门店商品详情')).toBeVisible();
   await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
-  await expect(detail.getByText('暂无关联套装',{exact:true})).toBeVisible();
+  await expect(detail.getByText('暂无关联套装', { exact: true })).toHaveCount(0);
   await expect(detail.getByText('家具 / 桌椅 / 餐桌', { exact: true })).toBeVisible();
   await expect(detail.getByText('本店状态', { exact: true })).toHaveCount(0);
   await expect(detail.getByText('供应商', { exact: true })).toHaveCount(0);
