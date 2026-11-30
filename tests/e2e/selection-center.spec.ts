@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import type { CenterProduct, CenterCategory } from '../../src/services/storeSelectionCenter';
+const productImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6bEAAAAASUVORK5CYII=';
 const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
 async function fixture(
   page: Page,
@@ -49,7 +51,7 @@ async function fixture(
           : '岩板餐桌',
     categoryId: i % 2 ? 5 : 4,
     sourceCreatedAt: '2026-01-01T00:00:00',
-    imageUrl: null,
+    imageUrl: options.media === 'both' ? productImage : null,
     priceMin: 10,
     priceMax: 20,
     soldOut: i === 4,
@@ -145,9 +147,7 @@ async function fixture(
                         `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${200 - width}"><rect width="100%" height="100%" fill="blue"/></svg>`)}`,
                     )
                   : options.media
-                    ? [
-                        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6bEAAAAASUVORK5CYII=',
-                      ]
+                    ? [productImage]
                     : [],
             videoUrl: options.media === 'video' || options.media === 'both' ? '/selection-test.webm' : null,
             detail:
@@ -319,20 +319,35 @@ for (const media of ['image', 'video', 'both'] as const) {
   test('detail media mode ' + media, async ({ page }) => {
     await fixture(page, { media });
     await page.route('**/selection-test.webm', (r) =>
-      r.fulfill({ status: 200, contentType: 'video/webm', body: Buffer.alloc(0) }),
+      r.fulfill({
+        contentType: 'video/webm',
+        path: fileURLToPath(new URL('./fixtures/portrait-preview.webm', import.meta.url)),
+      }),
     );
     await page.goto('/store/selection-center');
     await page.locator('.product-card').first().click();
     const drawer = page.locator('.t-drawer--open');
-    if (media === 'image') await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
-    else {
+    const videoButton = drawer.getByLabel('播放商品视频', { exact: true });
+    const cover = videoButton.locator('video');
+    if (media === 'image') {
+      await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
+      await expect(videoButton).toHaveCount(0);
+    } else {
       await expect(drawer.locator('.media-stage > video')).toHaveAttribute('autoplay', '');
       await expect(drawer.locator('.media-stage > video')).toHaveJSProperty('muted', true);
+      await expect(cover).toHaveAttribute('src', '/selection-test.webm');
+      await expect.poll(() => cover.evaluate((el: HTMLVideoElement) => el.readyState)).toBeGreaterThanOrEqual(2);
+      await expect(cover).toHaveJSProperty('paused', true);
+      await expect(cover).toHaveJSProperty('currentTime', 0);
     }
     await expect(drawer.locator('.t-radio-group')).toHaveCount(media === 'both' ? 1 : 0);
     if (media === 'both') {
       await drawer.getByText('图集', { exact: true }).click();
       await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
+      await expect(cover).toBeVisible();
+      await videoButton.click();
+      await expect(drawer.locator('.media-stage > video')).toHaveAttribute('src', '/selection-test.webm');
+      await expect(cover).toHaveJSProperty('currentTime', 0);
     }
   });
 }

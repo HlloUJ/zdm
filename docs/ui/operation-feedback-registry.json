@@ -6749,6 +6749,69 @@
       "source": "src/services/storeSelectionCenter.ts"
     },
     {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "767f160a0623dc8ab44390f3f3312ba949174c69829c22179bf22c0f843727a2",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "724455aee62f1633c20c2c8a63400f9d1af0185bde6eb6b248adb1c2b7ecaed6",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "5ee4d2eb24c835d99cc8dd7b946e13d41fb838de0bf635fe050be8e626e4d29d",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "4d03d5801cba87882ef933142009217cf5cebed1c0d055ae30488148ed0273b6",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
+    },
+    {
       "revision": "dfed9fa793e4a5a64169714443258e636f62d074",
       "source": "src/pages/order/prototype/index.vue",
       "sha256": "4e08ef712104429fda274ffdbb73115a68460db44438f29737f9dd254317961b",

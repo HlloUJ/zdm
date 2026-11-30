@@ -65,10 +65,8 @@ onBeforeUnmount(unlock);
         <aside class="media-thumbnails" aria-label="商品媒体缩略图">
           <t-check-tag v-if="video" :checked="mode === 'video'" aria-label="播放商品视频" @change="mode = 'video'">
             <div class="media-thumb">
-              <img v-if="detail.product.imageUrl" :src="detail.product.imageUrl" alt="视频封面" /><t-icon
-                name="play-circle"
-                class="thumbnail-play-icon"
-              />
+              <video :key="video" :src="video" preload="auto" muted playsinline aria-hidden="true" />
+              <t-icon name="play-circle" class="thumbnail-play-icon" />
             </div>
           </t-check-tag>
           <t-check-tag
@@ -203,6 +201,14 @@ onBeforeUnmount(unlock);
   max-width: 100%;
   overflow-x: auto;
   white-space: nowrap;
+}
+
+.media-thumb > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .detail-sections {
