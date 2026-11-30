@@ -6750,6 +6750,48 @@
     },
     {
       "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "7a79e44af34d3510b075f7d5f3a69a19f2d02b630deeec1f08252fdf86cdd071",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "724455aee62f1633c20c2c8a63400f9d1af0185bde6eb6b248adb1c2b7ecaed6",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "88dd2fb92d9444fe657c7f208f77e293561a4483aae220defd1142d76af1de26",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "d7c64c10fe54a5e185315c7fda876ee109bfdbefe4a1b947733344d896882d7e",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
       "sha256": "767f160a0623dc8ab44390f3f3312ba949174c69829c22179bf22c0f843727a2",
       "pages": {
         "src/pages/selection-center/components/SelectionDetail.vue": {

@@ -17985,6 +17985,13 @@
           "after": ".media-thumb > video {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  pointer-events: none;\n}\n\n.detail-sections {\n"
         },
         {
+          "task": "022",
+          "stage": "before-migrations",
+          "reason": "按验收标注，视频缩略图播放图标使用白色。",
+          "before": ".media-thumb > video {\n",
+          "after": ".thumbnail-play-icon {\n  color: var(--td-text-color-anti);\n}\n\n.media-thumb > video {\n"
+        },
+        {
           "task": "014",
           "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
           "before": "      playsinline\n      class=\"center-description-preview\"\n  /></AdminDialog>\n</template>\n<style scoped>\n.center-description-preview {\n  max-width: 100%;\n  max-height: calc(100dvh - 160px);\n}\n\n.selection-sales-table :deep(.selection-sales-heading),\n",

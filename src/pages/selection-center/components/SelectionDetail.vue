@@ -203,6 +203,10 @@ onBeforeUnmount(unlock);
   white-space: nowrap;
 }
 
+.thumbnail-play-icon {
+  color: var(--td-text-color-anti);
+}
+
 .media-thumb > video {
   display: block;
   width: 100%;

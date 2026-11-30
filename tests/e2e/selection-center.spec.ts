@@ -1114,6 +1114,8 @@ for (const width of [1440, 640]) {
     await page.locator('.product-card').first().click();
     const drawer = page.locator('.t-drawer--open');
     await expect(drawer.locator('.media-thumb')).toHaveCount(3);
+    const playIcon = drawer.getByLabel('播放商品视频', { exact: true }).locator('.thumbnail-play-icon');
+    await expect(playIcon).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect.poll(async () => (await drawer.boundingBox())!.x).toBeGreaterThanOrEqual(0);
     for (const surface of await drawer.locator('.media-thumbnails > .t-tag').all()) {
       const delta = await surface.evaluate((el) => {
@@ -1143,6 +1145,7 @@ for (const width of [1440, 640]) {
     await expect(drawer.locator('.media-thumb img').nth(0)).toHaveCSS('object-position', '50% 50%');
     await drawer.getByLabel('查看商品图片1', { exact: true }).click();
     await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
+    await expect(playIcon).toHaveCSS('color', 'rgb(255, 255, 255)');
     await drawer.getByLabel('播放商品视频', { exact: true }).click();
     await expect(drawer.locator('.media-stage > video')).toHaveCount(1);
     await page.screenshot({ path: test.info().outputPath('thumbnail-alignment.png'), animations: 'disabled' });
