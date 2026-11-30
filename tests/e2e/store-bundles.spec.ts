@@ -65,7 +65,17 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         ],
       };
     if (path.endsWith('/store-bundles/catalog'))
-      data = { context: 'store-2', categories: [{ type: 'accessory', id: 3, parentId: null, name: '护角' }], products: [product, service] };
+      data = {
+        context: 'store-2',
+        categories: [
+          { type: 'accessory', id: 3, parentId: null, name: '护角' },
+          { type: 'finished', id: 10, parentId: null, name: '桌椅' },
+          ...Array.from({ length: 24 }, (_, i) => ({
+            type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
+          })),
+        ],
+        products: [product, service],
+      };
     return route.fulfill({ json: { code: 0, data } });
   });
   await page.goto('/store/bundle-management');
@@ -102,6 +112,29 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   }
   const term = editor.getByPlaceholder('请输入商品名称/ID');
   const stock = editor.locator('label.t-checkbox').filter({ hasText: '仅看有货' });
+  const categoryInput = editor.getByPlaceholder('请选择门店分类');
+  const categories = editor.locator('.selection-category-panel:visible');
+  await categoryInput.click();
+  for (const width of [1694, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect.poll(() => categories.evaluate(panel => {
+      const editor = panel.closest('.ds-dialog')!;
+      const field = editor.querySelector('.ds-category-input')!.getBoundingClientRect();
+      const catalog = editor.querySelector('.ds-catalog-pane')!.getBoundingClientRect();
+      const rect = panel.getBoundingClientRect();
+      const leaves = Array.from(panel.querySelectorAll('.flat-leaves button'), el => el.getBoundingClientRect());
+      return Math.abs(rect.left - field.left) <= 1
+        && rect.right <= document.documentElement.clientWidth - 12
+        && leaves.some(leaf => leaf.left > catalog.right && panel.contains(document.elementFromPoint(leaf.x + 1, leaf.y + 1)))
+        && leaves.at(-1)!.top > leaves[0].top;
+    })).toBe(true);
+  }
+  await categories.getByRole('tab', { name: '配件' }).hover();
+  await expect(categories.getByRole('button', { name: '护角', exact: true })).toBeVisible();
+  await expect.poll(() => categories.evaluate(panel =>
+    panel.getBoundingClientRect().right < panel.closest('.ds-catalog-pane')!.getBoundingClientRect().right,
+  )).toBe(true);
+  await page.keyboard.press('Escape');
   await stock.click();
   await term.fill('9');
   await expect(editor.locator('.ds-product-suggestion:visible')).toHaveCount(2);
@@ -109,8 +142,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await term.click();
   await expect(editor.locator('.ds-product-suggestion:visible')).toHaveCount(1);
   await expect(editor.locator('.ds-product-suggestion:visible')).toContainText(product.name);
-  await editor.getByPlaceholder('请选择门店分类').click();
-  const categories = editor.locator('.selection-category-panel:visible');
+  await categoryInput.click();
   await expect(categories.getByRole('tab')).toHaveCount(1);
   await categories.getByRole('button', { name: '护角', exact: true }).click();
   await term.fill('安装');

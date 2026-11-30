@@ -1731,7 +1731,7 @@
       }
     },
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
-      "script": "106bccc52a9563f4bcc03d45131411df2766efa41fbb06bb6597c7dcb5abe7ba",
+      "script": "97f7428543b9e27cf76b1145581876b7a11183cc405a69298b53ac905663e5eb",
       "actions": {
         "change → switchKind": "query",
         "choose → chooseCategory": "query",
@@ -1744,7 +1744,8 @@
         "input → typeKeyword": "query",
         "keydown → closeWithEscape": "query",
         "keydown → setCategoryOpen(true)": "query",
-        "popup-visible-change → setCategoryOpen": "query"
+        "popup-visible-change → setCategoryOpen": "query",
+        "scroll → measurePanel": "view"
       }
     },
     "src/pages/store-bundles/editor/DragSelection.vue": {

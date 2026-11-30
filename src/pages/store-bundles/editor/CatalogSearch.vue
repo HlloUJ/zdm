@@ -6,7 +6,7 @@
     aria-label="待选商品查询"
     @keydown.esc="closeWithEscape"
   >
-    <div class="ds-query-row">
+    <div class="ds-query-row" @scroll.passive="measurePanel">
       <t-radio-group
         class="ds-kind-tabs"
         role="radiogroup"
@@ -113,6 +113,7 @@ const suggestions = computed(() => {
   if (!draft.value.keyword.trim()) return [];
   return filterStoreProducts(props.products, { ...draft.value, kind: props.filters.kind, productId: undefined });
 });
+const viewportInset = 12;
 const categoryPopup: PopupProps = {
   attach: popupHost,
   trigger: 'hover',
@@ -122,7 +123,7 @@ const categoryPopup: PopupProps = {
   popperOptions: {
     modifiers: [
       { name: 'offset', options: { offset: [0, 4] } },
-      { name: 'preventOverflow', options: { padding: 12, altAxis: true } },
+      { name: 'preventOverflow', options: { boundary: [], rootBoundary: 'viewport', padding: viewportInset, altAxis: true } },
       { name: 'flip', enabled: false },
     ],
   },
@@ -131,8 +132,7 @@ function measurePanel() {
   if (!categoryOpen.value || !region.value) return;
   const field = region.value.querySelector('.ds-category-input')?.getBoundingClientRect();
   if (!field) return;
-  const available = region.value.getBoundingClientRect().right - field.left;
-  availablePanelWidth.value = Math.max(0, Math.min(available, window.innerWidth - field.left - 12));
+  availablePanelWidth.value = Math.max(0, Math.floor(document.documentElement.clientWidth - field.left - viewportInset));
   panelHeight.value = Math.max(0, Math.min(560, window.innerHeight - field.bottom - 24));
 }
 // 先在可用宽度内排好分类，再按换行后最靠右的按钮收边。
