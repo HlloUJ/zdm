@@ -7,14 +7,14 @@ import type { CenterDetail, CenterProduct } from '@/services/storeSelectionCente
 import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';
 import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';
 import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';
-const props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();
+const props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();
 const emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();
 const mode = ref<'video' | 'gallery'>('gallery');
 const index = ref(0);
 const mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);
 const images = computed(() => props.detail?.information.imageUrls ?? []);
 const video = computed(() => props.detail?.information.videoUrl);
-const model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));
+const model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));
 const descriptionMedia = computed(() => {
   const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');
   return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {
@@ -165,7 +165,11 @@ onBeforeUnmount(unlock);
             :data="model.rows"
             :columns="model.columns"
             table-layout="auto"
-          />
+          >
+            <template v-if="$slots['sku-price']" #price="{ row }">
+              <slot name="sku-price" :value="row.partnerPrice" />
+            </template>
+          </t-table>
         </t-card>
         <t-card v-if="detail.information.detail" title="图文描述" size="small" class="center-detail-section"
           ><HistoricalRichText

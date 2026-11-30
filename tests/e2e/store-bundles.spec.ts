@@ -55,6 +55,15 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
           total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
       };
+    if (path.endsWith('/store-accessory-products/9'))
+      data = {
+        id: 9, productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
+        totalStock: 2, attributes: [], attributeNames: {}, specDimensions: [],
+        skus: [
+          { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
+          { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
+        ],
+      };
     if (path.endsWith('/store-bundles/catalog'))
       data = { context: 'store-2', categories: [{ type: 'accessory', id: 3, parentId: null, name: '护角' }], products: [product, service] };
     return route.fulfill({ json: { code: 0, data } });
@@ -66,6 +75,16 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(cards).toHaveCount(2);
   await expect(cards.filter({ hasText: product.name })).toContainText('已挑选');
   await expect(cards.filter({ hasText: product.name })).toContainText('已售完');
+  await cards.filter({ hasText: product.name }).click();
+  const sales = page.locator('.t-drawer--open .selection-sales-table');
+  const missing = sales.getByText('¥缺价', { exact: true });
+  const zero = sales.getByText('¥0.00', { exact: true });
+  await expect(missing).toHaveClass(/bh-warning-text/);
+  await expect(zero).toBeVisible();
+  expect(await missing.evaluate((el) => getComputedStyle(el).color))
+    .not.toBe(await zero.evaluate((el) => getComputedStyle(el).color));
+  await page.keyboard.press('Escape');
+  await expect(sales).toHaveCount(0);
   const tabs = editor.locator('.ds-kind-tabs .t-tabs__nav-item');
   await expect(tabs).toHaveText(['全部', '成品', '配件', '服务']);
   const term = editor.getByPlaceholder('请输入商品名称/ID');

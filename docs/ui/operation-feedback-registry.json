@@ -1167,7 +1167,7 @@
       }
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
-      "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+      "script": "d7c64c10fe54a5e185315c7fda876ee109bfdbefe4a1b947733344d896882d7e",
       "actions": {
         "change → mode = 'gallery'; index = i;": "view",
         "change → mode = 'video'": "view",
@@ -6815,7 +6815,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 15,
+      "patchCount": 18,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -6903,6 +6903,27 @@
           "reason": "验收反馈：移除商品详情关联套装展示和查询。",
           "before": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n    </template>\n",
           "after": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n      </t-space>\n    </template>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n",
+          "after": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));\nconst descriptionMedia = computed(() => {\n",
+          "after": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst descriptionMedia = computed(() => {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "            table-layout=\"auto\"\n          />\n        </t-card>\n",
+          "after": "            table-layout=\"auto\"\n          >\n            <template v-if=\"$slots['sku-price']\" #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\" />\n            </template>\n          </t-table>\n        </t-card>\n"
         }
       ]
     },
@@ -7468,6 +7489,27 @@
       "pages": {
         "src/pages/selection-center/components/SelectionDetail.vue": {
           "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "bacd34e5fa20dd7da1f3d8ea0ba7a950a18fc15aa84603a77b7a51d4985df299",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "d7c64c10fe54a5e185315c7fda876ee109bfdbefe4a1b947733344d896882d7e",
           "actions": {
             "change → mode = 'gallery'; index = i;": "view",
             "change → mode = 'video'": "view",

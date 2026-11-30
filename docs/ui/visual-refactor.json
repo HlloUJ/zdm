@@ -18144,6 +18144,27 @@
           "reason": "验收反馈：移除商品详情关联套装展示和查询。",
           "before": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n    </template>\n",
           "after": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n      </t-space>\n    </template>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n",
+          "after": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));\nconst descriptionMedia = computed(() => {\n",
+          "after": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst descriptionMedia = computed(() => {\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
+          "before": "            table-layout=\"auto\"\n          />\n        </t-card>\n",
+          "after": "            table-layout=\"auto\"\n          >\n            <template v-if=\"$slots['sku-price']\" #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\" />\n            </template>\n          </t-table>\n        </t-card>\n"
         }
       ]
     },

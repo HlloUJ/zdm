@@ -67,7 +67,10 @@
         />
       </div>
     </Transition>
-    <SelectionDetail :detail="detail?.record ?? null" :sku-price-format="detailSkuPrice" @close="detail = null">
+    <SelectionDetail :detail="detail?.record ?? null" @close="detail = null">
+      <template #sku-price="{ value }">
+        <span :class="{ 'bh-warning-text': value == null }">{{ detailSkuPrice(value) }}</span>
+      </template>
       <template v-if="detail" #summary>
         <div class="product-name">
           <t-tag v-if="detail.product.sourceStatus === '已售完'" theme="warning" size="small">已售完</t-tag>
