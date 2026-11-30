@@ -79,7 +79,7 @@
                     size="small"
                     variant="text"
                     :theme="buttonTheme('edit')"
-                    aria-label="修改门店级别"
+                    aria-label="调整门店级别"
                     @click="openLevelDialog(row)"
                   >
                     <t-icon name="check-circle" />
@@ -148,7 +148,7 @@
       :confirmation="formConfirmation(dialogMode)"
       confirm-function="submit"
       dialog-class-name="zdm-admin-dialog zdm-admin-single-form"
-      :header="dialogMode === 'create' ? '新增' : '编辑'"
+      :header="dialogMode === 'create' ? '新增门店' : '编辑门店'"
       width="480px"
       :confirm-btn="{ loading: handleSubmitPending }"
       @confirm="handleSubmitOnce"
@@ -216,7 +216,7 @@
       v-model:visible="levelDialogVisible"
       :confirmation="operationConfirmation('调整门店级别')"
       confirm-function="edit"
-      header="门店级别"
+      header="调整门店级别"
       dialog-class-name="zdm-admin-single-form"
       width="480px"
       :confirm-btn="{ loading: handleLevelSubmitPending }"
@@ -248,7 +248,7 @@
     </AdminConfirmDialog>
     <AdminDialog
       v-model:visible="deleteResultVisible"
-      header="删除结果"
+      header="门店彻底删除结果"
       confirm-function="close"
       :confirmation="{ kind: 'none' }"
       :footer="false"
@@ -275,6 +275,7 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { checkStoreRestore } from '@/services/stores';
@@ -659,6 +660,11 @@ const closeFormDialog = () => {
   formRef.value?.clearValidate();
 };
 
+const beginHandleSubmitFeedback = useServerFieldValidation(
+  () => formDialogVisible.value, formRef,
+  () => ({ name: formData.shopName, type: formData.shopType, region: formData.region, detailAddress: formData.detailAddress, remark: formData.remark }),
+  { names: { name: 'shopName', type: 'shopType' }, messages: { '店铺名称已存在': '门店名称已存在' } },
+);
 const handleSubmit = async () => {
   const result = await formRef.value?.validate();
   if (result !== true) return rejectFormSubmission(formRef.value);
@@ -667,6 +673,7 @@ const handleSubmit = async () => {
   const action = dialogMode.value === 'create' ? '新增' : '编辑';
   const targetName = formData.shopName.trim();
   let refresh = false;
+  const reportFieldError = beginHandleSubmitFeedback();
   try {
     if (dialogMode.value === 'create') {
       if (!formData.storeLevelId) return;
@@ -687,18 +694,7 @@ const handleSubmit = async () => {
     }
     if (refresh) void loadStorePage();
   } catch (error) {
-    if (error instanceof Error && error.message === '店铺名称已存在') {
-      formRef.value?.setValidateMessage({
-        shopName: [{ type: 'error', message: '门店名称已存在' }],
-      });
-      adminFeedback.actionError({
-        action,
-        target: targetName,
-        error: new Error('门店名称已存在'),
-        fallback: '请稍后重试',
-      });
-      return;
-    }
+    if (await reportFieldError(error)) return;
     adminFeedback.actionError({ action, target: targetName, error, fallback: '请稍后重试' });
   }
 };

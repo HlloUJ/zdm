@@ -1,3 +1,4 @@
+export { default as AdminMediaPreviewDialog } from './AdminMediaPreviewDialog.vue';
 export { default as AdminDialog } from './AdminDialog.vue';
 export { default as AdminConfirmDialog } from './AdminConfirmDialog.vue';
 export { default as AdminListLayout } from './AdminListLayout.vue';
@@ -21,4 +22,5 @@ export { default as AdminListToolbar } from './AdminListToolbar.vue';
 
 export { default as AdminPhoneInput } from './AdminPhoneInput.vue';
 
+export { listRowNumberColumn } from './listRowNumberColumn';
 export { useListBatchSelection } from './useListBatchSelection';

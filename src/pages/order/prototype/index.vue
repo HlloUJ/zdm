@@ -74,7 +74,7 @@
                     hover="color"
                     :theme="buttonTheme('archive')"
                     @click="openAction('revoke-plan', selected!, row.id)"
-                    >撤销未发安排</t-link
+                    >撤销未发货安排</t-link
                   ></template
                 >
               </AdminListPage>
@@ -96,7 +96,7 @@
                     hover="color"
                     :theme="buttonTheme('edit')"
                     @click="openAction('correct-shipment', selected!, row.id)"
-                    >更正／作废</t-link
+                    >更正或作废发货记录</t-link
                   ></template
                 >
               </AdminListPage>
@@ -212,7 +212,7 @@
                   :theme="buttonTheme('view')"
                   hover="color"
                   @click="openAction('receive', findOrder(row.orderId), row.id)"
-                  >登记收货</t-link
+                  >登记到店收货</t-link
                 ><t-link
                   v-if="canTask('ship') && (row.source === 'local' || row.received > row.shipped)"
                   :theme="buttonTheme('view')"
@@ -293,6 +293,7 @@
       :order="editingOrder"
       :state="state"
       :editing="editing"
+      :copied="editorAction === 'copy'"
       :saving="editorSaving"
       @save="saveEditorOnce"
     />
@@ -337,20 +338,15 @@
       :object-name="deletingSetting?.name"
       @confirm="deleteSetting"
     />
-    <AdminDialog
+    <AdminMediaPreviewDialog
       :visible="scopeVerified && Boolean(proofUrl)"
       header="收退款凭证"
-      width="min(960px, 94vw)"
-      confirm-function="close"
-      :confirmation="{ kind: 'none' }"
-      :cancel-btn="null"
-      :close-on-overlay-click="true"
       @update:visible="!$event && (proofUrl = '')"
-      ><img :src="proofUrl" alt="收退款凭证" width="100%"
-    /></AdminDialog>
+      ><img :src="proofUrl" alt="收退款凭证"
+    /></AdminMediaPreviewDialog>
     <AdminDialog
       :visible="scopeVerified && Boolean(logDetail)"
-      header="操作前后数据"
+      header="订单操作前后数据"
       width="min(960px, 94vw)"
       confirm-function="close"
       :confirmation="{ kind: 'close', text: '关闭' }"
@@ -373,7 +369,8 @@ import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { useOperationPreflight } from '@/composables/useOperationPreflight';
-import { ApiFieldError, OperationBlockedError } from '@/services/http';
+import { useServerFields } from '@/utils/serverFieldValidation';
+import { OperationBlockedError } from '@/services/http';
 import { orderConfirmationBlock, requireOrderField } from './model';
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
@@ -383,10 +380,12 @@ import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import {
   AdminListPage,
+  listRowNumberColumn,
   AdminDetailPage,
   AdminFormDialog,
   AdminConfirmDialog,
   AdminDialog,
+  AdminMediaPreviewDialog,
   adminFeedback,
   type ListAction,
   type ListFilter,
@@ -711,7 +710,8 @@ const toolbarActions = computed<ListAction[]>(() =>
   can('create') ? [{ id: 'create', label: '新增订单', function: 'create', icon: 'add' }] : [],
 );
 const editingOrder = ref(blankOrder(context.value, state.value.orders)),
-  editing = ref(false),
+  editorAction = ref('create'),
+  editing = computed(() => editorAction.value === 'edit'),
   editorVisible = ref(false);
 const actionVisible = ref(false),
   action = ref(''),
@@ -773,7 +773,7 @@ async function openAction(id: string, o?: Order, rid = '') {
       return;
     }
     if (['create', 'copy', 'edit'].includes(id)) {
-      editing.value = id === 'edit';
+      editorAction.value = id;
       editingOrder.value =
         id === 'create'
           ? blankOrder(context.value, state.value.orders)
@@ -1026,6 +1026,11 @@ function openSetting(row?: StorePaymentName) {
   settingName.value = row?.name ?? '';
   settingVisible.value = true;
 }
+const beginSettingFeedback = useServerFields(
+  () => settingVisible.value, settingDialog, () => ({ name: settingName.value }),
+  (field, message) => settingFeedback.reject(field, settingName.value, message),
+  undefined, field => settingFeedback.clearField(field),
+);
 async function addSetting() {
   if (settingsSaving.value || !canSetting(editingSettingId.value ? 'edit' : 'create')) return;
   const name = settingName.value.trim();
@@ -1034,6 +1039,7 @@ async function addSetting() {
     await rejectFormSubmission(settingDialog.value);
     return;
   }
+  const reportFieldError = beginSettingFeedback();
   const scope = key.value,
     editing = Boolean(editingSettingId.value);
   settingsSaving.value = true;
@@ -1046,10 +1052,7 @@ async function addSetting() {
     await loadSettings();
   } catch (error) {
     if (scope !== key.value) return;
-    if (error instanceof ApiFieldError && error.field === 'name') {
-      settingFeedback.reject('name', settingName.value, error.message);
-      await rejectFormSubmission(settingDialog.value);
-    } else {
+    if (!(await reportFieldError(error))) {
       adminFeedback.actionError({ action: editing ? '修改' : '新增', error });
     }
     await loadSettings();
@@ -1218,6 +1221,7 @@ const logColumns = [
   { colKey: 'change', title: '前后数据', width: 150 },
 ];
 const taskColumns = [
+  listRowNumberColumn(),
   { colKey: 'orderId', title: '销售订单' },
   { colKey: 'name', title: '商品' },
   { colKey: 'source', title: '执行来源' },
@@ -1229,6 +1233,7 @@ const taskColumns = [
   { colKey: 'operation', title: '操作' },
 ];
 const settingColumns = [
+  listRowNumberColumn(),
   { colKey: 'name', title: '名称' },
   { colKey: 'enabled', title: '状态' },
   { colKey: 'createdByName', title: '创建人' },

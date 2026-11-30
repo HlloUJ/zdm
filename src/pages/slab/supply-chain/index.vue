@@ -164,6 +164,7 @@
                         v-if="row.image"
                         :src="row.image"
                         :alt="row.name"
+                        :aria-label="`预览${row.name}主图`"
                         role="button"
                         :tabindex="sourceBlocked(row) ? -1 : 0"
                         @click="!sourceBlocked(row) && openTableImage(row)"
@@ -296,7 +297,7 @@
                 :accept="item.accept"
                 :media-type="item.key === 'video' ? 'video' : 'image'"
                 :disabled="readonlyProductFields"
-                :error-message="uploadErrors[item.key] ? `请上传${item.title}` : ''"
+                :error-message="productErrors.field(mediaFields[item.key]).tips || (item.key === 'video' && productErrors.field('videoCoverMediaId').tips) || (uploadErrors[item.key] ? `请上传${item.title}` : '')"
                 :upload="(file) => uploadSlabMedia(item, file)"
                 @uploaded="uploadErrors[item.key] = false"
                 @removed="releasePendingUpload"
@@ -494,7 +495,7 @@
               label-width="100px"
               colon
             >
-              <t-form-item label="成本价" name="cost" required-mark>
+              <t-form-item label="成本价" name="cost" v-bind="productErrors.field('costPrice')" required-mark>
                 <SpecPriceInput
                   v-model="productForm.cost"
                   label="成本价"
@@ -535,7 +536,7 @@
                     @keydown="handleStockKeydown"
                   />
                 </t-form-item>
-                <t-form-item label="大板编号" name="sku">
+                <t-form-item label="大板编号" name="sku" v-bind="productErrors.field('serialNo')">
                   <t-input
                     v-model="productForm.sku"
                     :disabled="readonlyProductFields"
@@ -815,7 +816,7 @@
 
     <t-drawer
       v-model:visible="priceDrawerVisible"
-      header="价格编辑器"
+      :header="priceDrawerReadonly ? '查看大板价格' : '编辑大板价格'"
       placement="right"
       :footer="!priceDrawerReadonly"
       @close="closePriceDrawer"
@@ -845,17 +846,10 @@
       </template>
     </t-drawer>
 
-    <AdminDialog
+    <AdminMediaPreviewDialog
       v-model:visible="uploadPreviewDialogVisible"
       :header="uploadPreviewTitle"
-      :width="uploadPreviewType === 'video' ? '760px' : 'min(960px, 94vw)'"
-      :confirmation="{ kind: 'none' }"
-      confirm-function="close"
-      mode="modal"
-      show-overlay
-      close-on-overlay-click
       :prevent-scroll-through="false"
-      :footer="false"
       @close="uploadPreviewDialogVisible = false"
     >
       <video
@@ -867,18 +861,16 @@
       <img
         v-else-if="uploadPreviewUrl"
         class="upload-large-preview"
-        style="max-width: 100%"
         :src="uploadPreviewUrl"
         :alt="uploadPreviewTitle"
       />
-    </AdminDialog>
+    </AdminMediaPreviewDialog>
 
     <AdminConfirmDialog
       v-model:visible="confirmDialogVisible"
       :loading="saving"
       :function="buttonFunctionFor('stock', confirmState.type)"
       :action="confirmAction"
-      :title="confirmTitle"
       object-type="大板"
       :object-name="confirmState.row?.name"
       @confirm="handleConfirmSubmit"
@@ -933,7 +925,7 @@
       v-model:visible="offShelfHistoryVisible"
       :confirmation="{ kind: 'close', text: '关闭' }"
       confirm-function="close"
-      header="历史下架原因"
+      header="大板历史下架原因"
       dialog-class-name="zdm-admin-responsive-dialog"
       width="800px"
       :cancel-btn="null"
@@ -958,11 +950,13 @@
       v-model:visible="allBatchResultVisible"
       :result="allBatchResult"
       :operation="batchOperation"
+      object-type="大板"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
 import { usePendingAction } from '@/composables/usePendingAction';
@@ -1032,6 +1026,7 @@ import {
   adminFeedback,
   AdminConfirmDialog,
   AdminDialog,
+  AdminMediaPreviewDialog,
   AdminMediaUpload,
   AdminListLayout,
   AdminPagination,
@@ -1491,11 +1486,6 @@ const confirmAction = computed(() => {
   };
   return actionMap[confirmState.type];
 });
-const confirmTitle = computed(() => {
-  if (confirmState.type === 'restore') return '是否放回仓库';
-  if (confirmState.type === 'batchRestore') return '是否批量放回到仓库';
-  return '';
-});
 const reasonState = reactive<{
   type: 'deleteExternal' | 'offShelf';
   row: SlabItem | null;
@@ -1507,7 +1497,7 @@ const reasonState = reactive<{
 });
 const reasonDialogTitle = computed(() => {
   if (reasonState.type === 'deleteExternal') return '删除大板';
-  return reasonState.isBatch ? '批量下架' : '下架';
+  return reasonState.isBatch ? '批量下架大板' : '下架大板';
 });
 const reasonForm = reactive({
   reason: '',
@@ -1953,13 +1943,25 @@ const handleMeasurementBlur = async (field: MeasurementField) => {
     showErrorMessage: true,
   });
 };
-const rejectProductForm = () =>
-  rejectFormSubmission(productLayoutRef.value, {
-    reveal: (field) => {
+const productErrorLocation = {
+  reveal: (field: HTMLElement) => {
       const key = field.closest('[id^="slab-product-"]')?.id.replace('slab-product-', '');
       if (key === 'images' || key === 'base' || key === 'sales') productTab.value = key;
     },
-  });
+};
+const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);
+const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({
+  ...(!readonlyProductFields.value ? {
+    serialNo: productForm.sku,
+    mainImageMediaId: uploadPreviews.main?.mediaId,
+    scanImageMediaId: uploadPreviews.scan?.mediaId,
+    designImageMediaId: uploadPreviews.design?.mediaId,
+    videoMediaId: uploadPreviews.video?.mediaId,
+    videoCoverMediaId: uploadPreviews.video?.coverMediaId,
+    costPrice: productForm.cost,
+  } : {}),
+ }), productErrorLocation);
+const mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };
 const handleProductSubmit = async () => {
   productPriceSubmitted.value = true;
   if (productMode.value === 'view') {
@@ -2052,6 +2054,7 @@ const handleProductSubmit = async () => {
     status: publishTargetStatus.value,
   };
   saving.value = true;
+  const reportFieldError = productErrors.begin();
   try {
     if (productMode.value === 'edit' && editingItem) {
       upsertSlabItem(await updateSlab(editingItem.id, payload));
@@ -2065,6 +2068,7 @@ const handleProductSubmit = async () => {
     if (productMode.value === 'create') adminFeedback.created(targetName);
     else adminFeedback.actionSuccess({ action: '修改', target: targetName });
   } catch (error) {
+    if (await reportFieldError(error)) return;
     adminFeedback.actionError({
       action: productMode.value === 'create' ? '新增' : '保存',
       error,
@@ -2397,7 +2401,11 @@ const closeOffShelfHistory = () => {
   offShelfHistoryVisible.value = false;
   offShelfHistoryRow.value = null;
 };
+const beginReasonFeedback = useServerFieldValidation(
+  () => reasonDialogVisible.value, reasonFormRef, () => ({ ...reasonForm }),
+);
 const handleReasonSubmit = async () => {
+  const reportFieldError = beginReasonFeedback();
   if (!reasonForm.reason) {
     await reasonFormRef.value?.validate({ trigger: 'submit', showErrorMessage: true });
     return rejectFormSubmission(reasonFormRef.value);
@@ -2417,6 +2425,7 @@ const handleReasonSubmit = async () => {
       await loadSlabs();
       ensureCurrentPage();
     } catch (error) {
+      if (await reportFieldError(error)) return;
       await loadSlabs();
       adminFeedback.actionError({
         action: '批量下架',
@@ -2439,6 +2448,7 @@ const handleReasonSubmit = async () => {
       await loadSlabs();
       ensureCurrentPage();
     } catch (error) {
+      if (await reportFieldError(error)) return;
       await loadSlabs();
       adminFeedback.actionError({
         action: '下架',
@@ -2464,6 +2474,7 @@ const handleReasonSubmit = async () => {
       closeReasonDialog();
       adminFeedback.actionSuccess({ action: '删除', target: row.name });
     } catch (error) {
+      if (await reportFieldError(error)) return;
       await loadSlabs();
       adminFeedback.actionError({ action: '删除', error, fallback: '请稍后重试', target: row.name });
     } finally {

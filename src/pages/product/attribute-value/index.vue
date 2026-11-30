@@ -100,7 +100,7 @@
       :confirmation="formConfirmation('create')"
       confirm-function="submit"
       dialog-class-name="zdm-admin-dialog zdm-admin-single-form"
-      header="新增"
+      header="新增属性值"
       width="480px"
       placement="center"
       :confirm-btn="{ loading: submitPending }"
@@ -135,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';
@@ -153,6 +154,7 @@ import {
   AdminConfirmDialog,
   AdminDialog,
   AdminListLayout,
+  listRowNumberColumn,
   AdminPagination,
 } from '@/components/foundation';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
@@ -265,6 +267,7 @@ const formRules: Record<string, FormRule[]> = {
   name: [{ required: true, message: '请输入值名称', type: 'error' }],
 };
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
+  listRowNumberColumn(pagination),
   { colKey: 'name', title: '属性值名称', minWidth: 190, align: 'left' },
   { colKey: 'attribute', title: '所属属性', width: 160, align: 'left' },
   { colKey: 'useCount', title: '被引用次数', width: 150, align: 'left' },
@@ -372,6 +375,11 @@ const closeFormDialog = () => {
   dialogVisible.value = false;
   formRef.value?.clearValidate();
 };
+const beginSubmitFeedback = useServerFieldValidation(
+  () => dialogVisible.value, formRef,
+  () => ({ value: form.name, attributeId: form.attribute }),
+  { names: { value: 'name', attributeId: 'attribute' } },
+);
 const submit = async () => {
   const result = await formRef.value?.validate();
   if (result !== true) return rejectFormSubmission(formRef.value);
@@ -384,6 +392,7 @@ const submit = async () => {
     formRef.value?.setValidateMessage({ name: [{ type: 'error', message: '该属性下的值名称已存在' }] });
     return rejectFormSubmission(formRef.value);
   }
+  const reportFieldError = beginSubmitFeedback();
   try {
     await createProductAttributeValue({
       attributeId: Number(form.attribute),
@@ -397,6 +406,7 @@ const submit = async () => {
     adminFeedback.created(name);
     void loadValues();
   } catch (error) {
+    if (await reportFieldError(error)) return;
     adminFeedback.error(error instanceof Error ? error.message : '操作失败');
   }
 };

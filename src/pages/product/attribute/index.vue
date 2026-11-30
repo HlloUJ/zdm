@@ -86,7 +86,7 @@
       v-model:visible="dialogVisible"
       :confirmation="formConfirmation('create')"
       confirm-function="submit"
-      header="新增"
+      header="新增属性"
       width="480px"
       placement="center"
       :prevent-scroll-through="false"
@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';
@@ -145,6 +146,7 @@ import {
   AdminConfirmDialog,
   AdminDialog,
   AdminListLayout,
+  listRowNumberColumn,
   AdminPagination,
 } from '@/components/foundation';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
@@ -234,6 +236,7 @@ const formRules: Record<string, FormRule[]> = {
   valueType: [{ required: true, message: '请选择值类型', type: 'error' }],
 };
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
+  listRowNumberColumn(pagination),
   { colKey: 'name', title: '属性名称', minWidth: 260, align: 'left' },
   { colKey: 'valueType', title: '值类型', width: 220, align: 'left' },
   { colKey: 'templateCount', title: '被引用次数', width: 190, align: 'left' },
@@ -330,10 +333,15 @@ const closeCreateDialog = () => {
   dialogVisible.value = false;
   formRef.value?.clearValidate();
 };
+const beginSubmitFeedback = useServerFieldValidation(
+  () => dialogVisible.value, formRef,
+  () => ({ name: form.name, valueType: form.valueType }),
+);
 const submit = async () => {
   const result = await formRef.value?.validate();
   if (result !== true) return rejectFormSubmission(formRef.value);
   const name = form.name.trim();
+  const reportFieldError = beginSubmitFeedback();
   try {
     await createProductAttribute({
       scope: form.scope,
@@ -348,6 +356,7 @@ const submit = async () => {
     adminFeedback.created(name);
     void loadAttributes();
   } catch (error) {
+    if (await reportFieldError(error)) return;
     adminFeedback.error(error instanceof Error ? error.message : '操作失败');
   }
 };

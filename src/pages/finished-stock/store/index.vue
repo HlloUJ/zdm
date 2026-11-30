@@ -267,7 +267,7 @@
       v-model:visible="offShelfVisible"
       :confirmation="operationConfirmation('下架', Boolean(pendingOffShelf?.batch))"
       confirm-function="off-shelf"
-      :header="pendingOffShelf?.batch ? '下架' : '下架商品'"
+      :header="pendingOffShelf?.batch ? '批量下架商品' : '下架商品'"
       :width="pendingOffShelf?.batch ? '520px' : '500px'"
       :confirm-btn="{ loading: confirmOffShelfPending }"
       @confirm="confirmOffShelfOnce"
@@ -284,7 +284,7 @@
               value="商品信息调整"
               label="商品信息调整" /><t-option value="其他" label="其他" /></t-select
         ></t-form-item>
-        <t-form-item label="详细说明"
+        <t-form-item label="详细说明" v-bind="offShelfFeedback.field('detail', offShelf.detail)"
           ><t-textarea v-model="offShelf.detail" :maxlength="100" placeholder="请输入详细说明" :autosize="{}"
         /></t-form-item>
       </t-form>
@@ -346,34 +346,23 @@
         />
       </template>
     </ProductOperationLogTemplate>
-    <AdminDialog
-      :confirmation="{ kind: 'close', text: '关闭' }"
-      confirm-function="close"
+    <AdminMediaPreviewDialog
       :visible="Boolean(logVideoPreview)"
       header="商品视频"
-      width="min(960px, 94vw)"
-      :cancel-btn="null"
       @confirm="logVideoPreview = null"
       @close="logVideoPreview = null"
       @update:visible="!$event && (logVideoPreview = null)"
     >
       <video v-if="logVideoPreview" :src="logVideoPreview" controls autoplay playsinline class="log-video-preview" />
-    </AdminDialog>
-    <AdminDialog
-      :confirmation="{ kind: 'none' }"
-      confirm-function="close"
+    </AdminMediaPreviewDialog>
+    <AdminMediaPreviewDialog
       :visible="Boolean(imagePreview)"
       header="商品主图"
-      mode="modal"
-      show-overlay
-      close-on-overlay-click
-      width="min(960px, 94vw)"
-      :footer="false"
       @close="imagePreview = null"
       @update:visible="!$event && (imagePreview = null)"
     >
-      <img v-if="imagePreview" :src="imagePreview" alt="商品主图" style="max-width: 100%" />
-    </AdminDialog>
+      <img v-if="imagePreview" :src="imagePreview" alt="商品主图" />
+    </AdminMediaPreviewDialog>
     <StoreBatchCategoryDialog
       v-if="categoryDialog && canSetCategory"
       :categories="listCategories"
@@ -390,6 +379,7 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { useDelayedLoading } from '@/composables/useDelayedLoading';
@@ -437,7 +427,7 @@ import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { finishedStockActions } from '../shared/finishedStockActions';
 import { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';
-import { AdminConfirmDialog, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
+import { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
@@ -687,7 +677,7 @@ const {
 const batchActions: Record<string, { kind: ActionKind | 'off-shelf'; label: string; permission: string }> = {
   warehouse: { kind: 'batch-shelf', label: '批量上架', permission: 'batch-shelf' },
   selling: { kind: 'off-shelf', label: '批量下架', permission: 'batch-off-shelf' },
-  recycle: { kind: 'batch-restore', label: '批量放回到仓库', permission: 'batch-restore' },
+  recycle: { kind: 'batch-restore', label: '批量放回仓库', permission: 'batch-restore' },
 };
 const batchAction = computed(() => {
   const action = batchActions[activeTab.value === 'all' ? 'warehouse' : activeTab.value];
@@ -1008,6 +998,10 @@ async function prepareBatch() {
   }
   confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };
 }
+const beginOffShelfFeedback = useServerFields(
+  () => offShelfVisible.value, offShelfFormRoot, () => ({ ...offShelf }),
+  (key, message) => offShelfFeedback.reject(key, offShelf[key as keyof typeof offShelf], message),
+);
 async function confirmOffShelf() {
   if (submittingOffShelf.value) return;
   const ids = pendingOffShelf.value?.ids;
@@ -1023,6 +1017,7 @@ async function confirmOffShelf() {
   const pending = pendingOffShelf.value;
   if (!pending) return;
   submittingOffShelf.value = true;
+  const reportFieldError = beginOffShelfFeedback();
   if (pending.batch) offShelfVisible.value = false;
   try {
     if (pending.batch)
@@ -1043,6 +1038,7 @@ async function confirmOffShelf() {
     adminFeedback.success(pending.batch ? '已批量下架' : '商品已下架');
     await load();
   } catch (error) {
+    if (!pending.batch && await reportFieldError(error)) return;
     if (await refreshAvailability(pending.ids))
       adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));
     else offShelfVisible.value = false;

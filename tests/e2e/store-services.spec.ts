@@ -53,6 +53,7 @@ test('门店可新增无图的零元服务，并查看和停用它', async ({ pa
   await expect(row.locator('.t-tag')).toHaveClass(/t-tag--success/);
   await expect(row.getByAltText('默认图片')).toBeVisible();
   await expect(row.getByAltText('默认图片')).toHaveCSS('width', '64px');
+  await expect(page.getByRole('columnheader', { name: '序号', exact: true })).toHaveCount(0);
   await expect(row.getByAltText('默认图片')).toHaveCSS('height', '64px');
   await expect(row.getByRole('cell', { name: '2026/11/24 17:00', exact: true })).toBeVisible();
   const actions = row.getByRole('cell').last();
@@ -94,7 +95,7 @@ for (const [width, height] of [[1600, 900], [1536, 1536], [900, 1800]]) {
     await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(width);
     const box = (await image.boundingBox())!;
     expect(box.width / box.height).toBeCloseTo(width / height, 2);
-    await expectStandardImagePreviewAndDismiss(page, preview, true);
+    await expectStandardImagePreviewAndDismiss(page, preview);
   });
 }
 
@@ -117,7 +118,10 @@ test('新增与编辑使用必填标记、字段错误及精确金额输入', as
     }
     if (route.request().method() === 'POST' || route.request().method() === 'PUT') {
       writes.push(route.request().postDataJSON().price);
-      return route.fulfill({ status: 400, json: { code: 400, message: '本店已有同名服务' } });
+      return route.fulfill({ status: 400, headers: { 'X-Zdm-Invalid-Field': 'name' }, json: {
+        code: 400, message: '本店已有同名服务',
+        fieldErrors: [{ field: 'name', message: '服务名称已存在，请更换名称' }],
+      } });
     }
     await route.fulfill({
       json: {
@@ -134,7 +138,7 @@ test('新增与编辑使用必填标记、字段错误及精确金额输入', as
   const preview = page
     .locator('.t-dialog')
     .filter({ has: page.locator('.t-dialog__header').filter({ hasText: '服务主图' }) });
-  await expectStandardImagePreviewAndDismiss(page, preview, true);
+  await expectStandardImagePreviewAndDismiss(page, preview);
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = page.locator('.t-dialog').filter({ hasText: '新增服务' });
   await expect(dialog.locator('.t-form__label--required')).toHaveCount(2);
@@ -210,12 +214,15 @@ test('主图上传、原生卡片预览、替换与删除保留表单草稿', as
   await expect(editor.locator('.t-upload__card-item')).toHaveCount(1);
   await expect(card).toHaveCSS('width', '110px');
   await expect(card).toHaveCSS('height', '110px');
+  await expect(editor.getByRole('button', { name: '封面图', exact: true })).toBeVisible();
   const original = await card.locator('img').getAttribute('src');
+  // The dialog zooms in from 1%. Wait for the card to reach its actual click size.
+  await expect.poll(async () => (await card.boundingBox())?.width).toBe(110);
   await card.click();
   const preview = page
     .locator('.t-dialog')
     .filter({ has: page.locator('.t-dialog__header').filter({ hasText: '服务主图' }) });
-  await expectStandardImagePreviewAndDismiss(page, preview, true);
+  await expectStandardImagePreviewAndDismiss(page, preview);
   await editor.locator('.admin-media-upload').press('Enter');
   await expect(preview).toBeVisible();
   await page.keyboard.press('Escape');

@@ -47,7 +47,7 @@
                 hover="color"
                 :theme="buttonTheme('create')"
                 @click="openFollowup(undefined, row)"
-                >跟进</t-link
+                >新增跟进</t-link
               >
               <t-link
                 v-if="can('edit') && isInDataScope(row)"
@@ -95,7 +95,7 @@
       :confirm-btn="submitButton"
       @confirm="submitProfile"
     >
-      <t-form-item label="归属人" required-mark v-bind="profileFeedback.field('owner', profile.ownerAccountId)">
+      <t-form-item label="归属人" required-mark v-bind="profileFeedback.field('ownerAccountId', profile.ownerAccountId)">
         <t-select
           v-model="profile.ownerAccountId"
           filterable
@@ -104,10 +104,10 @@
           :options="profileOwners.map((owner) => ({ value: owner.accountId, label: owner.name }))"
         />
       </t-form-item>
-      <t-form-item label="客户姓名" required-mark v-bind="fieldFeedback(nameError, nameError)"
+      <t-form-item label="客户姓名" required-mark v-bind="nameError ? fieldFeedback(true, nameError) : profileFeedback.field('name', profile.name)"
         ><t-input v-model="profile.name" :maxlength="80" clearable placeholder="请输入客户姓名"
       /></t-form-item>
-      <t-form-item label="客户国籍">
+      <t-form-item label="客户国籍" v-bind="profileFeedback.field('nationality', profile.nationality)">
         <t-select
           v-model="profile.nationality"
           :options="nationalityOptions"
@@ -132,13 +132,13 @@
       <t-form-item label="联系电话" v-bind="profileFeedback.field('phone', profile.phone)">
         <AdminPhoneInput v-model="profile.phone" :calling-code="phoneCallingCode" />
       </t-form-item>
-      <t-form-item label="微信号"
+      <t-form-item label="微信号" v-bind="profileFeedback.field('wechat', profile.wechat)"
         ><t-input v-model="profile.wechat" :maxlength="100" clearable placeholder="请输入微信号"
       /></t-form-item>
-      <t-form-item label="客户需求"
+      <t-form-item label="客户需求" v-bind="profileFeedback.field('requirement', profile.requirement)"
         ><t-textarea v-model="profile.requirement" :maxlength="100" :autosize="{}" placeholder="请输入客户需求"
       /></t-form-item>
-      <t-form-item label="客户备注"
+      <t-form-item label="客户备注" v-bind="profileFeedback.field('remark', profile.remark)"
         ><t-textarea v-model="profile.remark" :maxlength="100" :autosize="{}" placeholder="请输入客户备注"
       /></t-form-item>
     </AdminFormDialog>
@@ -219,13 +219,13 @@
       confirm-function="submit"
       :data="followForm"
       label-width="100px"
-      :header="followId ? '编辑跟进' : '新增跟进'"
+      :header="followId ? '编辑客户跟进记录' : '新增客户跟进记录'"
       width="480px"
       :confirm-btn="submitButton"
       @confirm="submitFollowup"
       @closed="cleanupUploads"
     >
-      <t-form-item label="跟进时间" required-mark v-bind="followFeedback.field('time', followForm.followedAt)"
+      <t-form-item label="跟进时间" required-mark v-bind="followFeedback.field('followedAt', followForm.followedAt)"
         ><t-date-picker
           v-model="followForm.followedAt"
           placeholder="请选择日期时间"
@@ -244,7 +244,7 @@
           placeholder="请输入跟进内容"
         />
       </t-form-item>
-      <t-form-item label="下次跟进时间"
+      <t-form-item label="下次跟进时间" v-bind="followFeedback.field('nextFollowAt', followForm.nextFollowAt)"
         ><t-date-picker
           v-model="followForm.nextFollowAt"
           placeholder="请选择日期时间"
@@ -254,14 +254,14 @@
           value-type="YYYY-MM-DD HH:mm"
           :time-picker-props="{ format: 'HH:mm' }"
       /></t-form-item>
-      <t-form-item label="下次跟进事项"
+      <t-form-item label="下次跟进事项" v-bind="followFeedback.field('nextFollowTask', followForm.nextFollowTask)"
         ><t-textarea
           v-model="followForm.nextFollowTask"
           :maxlength="100"
           :autosize="{}"
           placeholder="请输入下次跟进事项"
       /></t-form-item>
-      <t-form-item label="附件">
+      <t-form-item label="附件" v-bind="followFeedback.field('mediaIds', uploads.map(item => item?.mediaId))">
         <CustomerFollowupAttachments v-if="followVisible" v-model="uploads" :upload="upload" @preview="previewUpload" />
       </t-form-item>
     </AdminFormDialog>
@@ -271,7 +271,7 @@
       :confirmation="operationConfirmation('调整归属', pending.batch)"
       confirm-function="assign"
       :data="{ ownerAccountId: newOwner }"
-      header="调整归属"
+      :header="pending.batch ? '批量调整客户归属' : '调整客户归属'"
       :confirm-btn="submitButton"
       @confirm="submitAction"
     >
@@ -296,33 +296,28 @@
       :function="deletingFollowId != null ? 'delete' : buttonFunctionFor('customer', pending.action)"
       :batch="deletingFollowId == null && pending.batch"
       :action="confirmAction"
+      :title="confirmationQuestion(confirmAction, '客户', deletingFollowId == null && pending.batch)"
       :object-type="confirmObjectType"
       :object-name="confirmObjectName"
       :description="confirmDescription"
       :loading="confirmOperationPending"
       @confirm="confirmOperationOnce"
     />
-    <AdminDialog
+    <AdminMediaPreviewDialog
       v-model:visible="imageVisible"
-      :confirmation="{ kind: 'none' }"
-      confirm-function="close"
       header="图片预览"
-      width="min(960px, 94vw)"
-      mode="modal"
-      show-overlay
-      close-on-overlay-click
-      :footer="false"
       @close="imageVisible = false"
     >
-      <img v-if="imageVisible" :src="previewImages[0]" alt="附件图片" style="max-width: 100%" />
-    </AdminDialog>
+      <img v-if="imageVisible" :src="previewImages[0]" alt="附件图片" />
+    </AdminMediaPreviewDialog>
   </div>
 </template>
 <script setup lang="ts">
+import { useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
 import { useDelayedLoading } from '@/composables/useDelayedLoading';
-import { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation';
+import { confirmationQuestion, formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation';
 import { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import { fieldFeedback, useFormFeedback } from '@/utils/formValidation';
@@ -331,9 +326,10 @@ import type { PageInfo, TableProps } from 'tdesign-vue-next';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import CustomerFollowupAttachments from '@/components/customer/CustomerFollowupAttachments.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
-import AdminDialog from '@/components/foundation/AdminDialog.vue';
+import { AdminMediaPreviewDialog } from '@/components/foundation';
 import {
   AdminListPage,
+  listRowNumberColumn,
   AdminFormDialog,
   AdminPhoneInput,
   AdminDetailPage,
@@ -476,6 +472,7 @@ function handleToolbarAction(id: string) {
 }
 const columns: TableProps['columns'] = [
   { colKey: 'row-select', type: 'multiple', width: 46 },
+  listRowNumberColumn(),
   { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },
   { colKey: 'phone', title: '联系电话', width: 120, ellipsis: { placement: 'bottom' } },
   { colKey: 'ownerName', title: '归属人', width: 80, ellipsis: true },
@@ -604,6 +601,7 @@ const profileVisible = ref(false);
 const editingId = ref<number>();
 const nameError = ref('');
 const profileOwners = ref<Owner[]>([]);
+const profileDialog = ref<InstanceType<typeof AdminFormDialog>>();
 const profileFeedback = useFormFeedback(profileVisible);
 const emptyProfile = (): CustomerProfile => ({
   name: '',
@@ -680,6 +678,14 @@ async function openProfile(row?: Customer) {
     request.finish();
   }
 }
+const submitProfileFields = (): Record<string, unknown> => ({ ...profile.value });
+const beginSubmitProfileFeedback = useServerFields(
+  () => profileVisible.value, profileDialog, submitProfileFields,
+  (field, message) => {
+    const values = submitProfileFields();
+    profileFeedback.reject(field, values[field], message);
+  },
+);
 async function submitProfile() {
   if (submitting.value) return;
   let invalid = false;
@@ -688,7 +694,7 @@ async function submitProfile() {
     invalid = true;
   }
   if (!profileOwners.value.some((owner) => owner.accountId === profile.value.ownerAccountId)) {
-    profileFeedback.reject('owner', profile.value.ownerAccountId, '请选择归属人');
+    profileFeedback.reject('ownerAccountId', profile.value.ownerAccountId, '请选择归属人');
     invalid = true;
   }
   if (profile.value.phone && !unchangedLegacyPhone.value) {
@@ -703,12 +709,14 @@ async function submitProfile() {
   }
   if (invalid) return rejectFormSubmission(profileDialog.value);
   submitting.value = true;
+  const reportFieldError = beginSubmitProfileFeedback();
   try {
     await saveCustomer(profile.value, editingId.value);
     profileVisible.value = false;
     adminFeedback.actionSuccess({ action: editingId.value ? '修改' : '新增' });
     await reload();
   } catch (error) {
+    if (await reportFieldError(error)) return;
     fail('保存', error);
   } finally {
     submitting.value = false;
@@ -743,7 +751,6 @@ const pending = ref<{ ids: number[]; status: CustomerStatus; action: CustomerAct
   batch: false,
 });
 const assignVisible = ref(false);
-const profileDialog = ref<InstanceType<typeof AdminFormDialog>>();
 const followDialog = ref<InstanceType<typeof AdminFormDialog>>();
 const assignDialog = ref<InstanceType<typeof AdminFormDialog>>();
 const assignFeedback = useFormFeedback(assignVisible);
@@ -779,6 +786,14 @@ function prepareAction(action: CustomerAction, ids: number[], batch: boolean) {
     assignVisible.value = true;
   } else confirmVisible.value = true;
 }
+const submitActionFields = (): Record<string, unknown> => ({ ownerAccountId: newOwner.value });
+const beginSubmitActionFeedback = useServerFields(
+  () => assignVisible.value, assignDialog, submitActionFields,
+  (field, message) => {
+    const values = submitActionFields();
+    assignFeedback.reject('owner', values[field], message);
+  },
+);
 async function submitAction() {
   if (submitting.value) return;
   if (pending.value.action === 'assign' && !newOwner.value) {
@@ -786,6 +801,7 @@ async function submitAction() {
     return rejectFormSubmission(assignDialog.value);
   }
   submitting.value = true;
+  const reportFieldError = beginSubmitActionFeedback();
   try {
     await actOnCustomers(
       pending.value.ids,
@@ -800,6 +816,7 @@ async function submitAction() {
     adminFeedback.actionSuccess({ action: actionLabels[pending.value.action] });
     await reload();
   } catch (error) {
+    if (await reportFieldError(error)) return;
     fail(actionLabels[pending.value.action], error);
     await reload();
   } finally {
@@ -903,14 +920,23 @@ async function cleanupUploads() {
   }
   uploads.value = [];
 }
+const submitFollowupFields = (): Record<string, unknown> => ({ ...followForm.value, mediaIds: uploads.value.map(item => item?.mediaId) });
+const beginSubmitFollowupFeedback = useServerFields(
+  () => followVisible.value, followDialog, submitFollowupFields,
+  (field, message) => {
+    const values = submitFollowupFields();
+    followFeedback.reject(field, values[field], message);
+  },
+);
 async function submitFollowup() {
   if (!followCustomer.value || submitting.value || uploading.value > 0) return;
   if (!followForm.value.followedAt || !followForm.value.content.trim()) {
-    if (!followForm.value.followedAt) followFeedback.reject('time', followForm.value.followedAt, '请选择跟进时间');
+    if (!followForm.value.followedAt) followFeedback.reject('followedAt', followForm.value.followedAt, '请选择跟进时间');
     if (!followForm.value.content.trim()) followFeedback.reject('content', followForm.value.content, '请输入跟进内容');
     return rejectFormSubmission(followDialog.value);
   }
   submitting.value = true;
+  const reportFieldError = beginSubmitFollowupFeedback();
   try {
     const ids = uploads.value.flatMap((a) => (a?.mediaId ? [a.mediaId] : []));
     await saveFollowup(
@@ -933,6 +959,7 @@ async function submitFollowup() {
     await reload();
     adminFeedback.actionSuccess({ action: followId.value ? '修改' : '保存跟进' });
   } catch (error) {
+    if (await reportFieldError(error)) return;
     fail('保存跟进', error);
   } finally {
     submitting.value = false;

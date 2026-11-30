@@ -167,7 +167,7 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n",
           "after": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management|bundle-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n"
         }
@@ -640,6 +640,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  const name = props.objectName ? `“${props.objectName}”` : '';\n  return `${props.objectType}${name}`;\n});\nconst dialogTitle = computed(\n  () => props.title || (props.mode === 'blocked' ? `无法${props.action}` : `是否${props.action}`),\n);\nconst confirmation = computed<Confirmation>(() =>\n  props.mode === 'blocked'\n    ? { kind: 'close', text: '我知道了' }\n    : props.visible\n      ? operationConfirmation(props.action, props.batch)\n      : { kind: 'none' },\n);\nconst dialogDescription = computed(() => {\n  if (props.description) return props.description;\n  return props.mode === 'blocked'\n    ? `${targetText.value || '当前对象'}暂时无法${props.action}。`\n    : `是否${props.action}${targetText.value}？`;\n});\n\nfunction handleConfirm() {\n  if (props.mode === 'blocked') emit('update:visible', false);\n  emit('confirm');\n}\n</script>\n\n<style scoped>\n",
           "after": "  const name = props.objectName ? `“${props.objectName}”` : '';\n  return `${props.objectType}${name}`;\n});\nconst dialogTitle = computed(() => props.title || `是否${props.action}`);\nconst confirmation = computed<Confirmation>(() =>\n  props.visible ? operationConfirmation(props.action, props.batch) : { kind: 'none' },\n);\nconst dialogDescription = computed(() => props.description || `是否${props.action}${targetText.value}？`);\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "<script setup lang=\"ts\">\nimport { operationConfirmation, type Confirmation } from './actions/confirmation';\nimport { type ButtonFunction } from './actions/buttonFunctions';\n",
+          "after": "<script setup lang=\"ts\">\nimport { confirmationQuestion, operationConfirmation, type Confirmation } from './actions/confirmation';\nimport { type ButtonFunction } from './actions/buttonFunctions';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "});\nconst dialogTitle = computed(() => props.title || `是否${props.action}`);\nconst confirmation = computed<Confirmation>(() =>\n",
+          "after": "});\nconst dialogTitle = computed(() => props.title || confirmationQuestion(props.action, props.objectType, props.batch));\nconst confirmation = computed<Confirmation>(() =>\n"
         }
       ]
     },
@@ -829,6 +843,19 @@
           "after": "\nexport { default as AdminListToolbar } from './AdminListToolbar.vue';\n\nexport { default as AdminPhoneInput } from './AdminPhoneInput.vue';\n",
           "reason": "用户确认按全局原生表单规范增加复用的只读区号和号码组合控件。",
           "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "export { default as AdminDialog } from './AdminDialog.vue';\nexport { default as AdminConfirmDialog } from './AdminConfirmDialog.vue';\n",
+          "after": "export { default as AdminMediaPreviewDialog } from './AdminMediaPreviewDialog.vue';\nexport { default as AdminDialog } from './AdminDialog.vue';\nexport { default as AdminConfirmDialog } from './AdminConfirmDialog.vue';\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "\nexport { useListBatchSelection } from './useListBatchSelection';\n",
+          "after": "\nexport { listRowNumberColumn } from './listRowNumberColumn';\nexport { useListBatchSelection } from './useListBatchSelection';\n"
         }
       ]
     },
@@ -1274,6 +1301,20 @@
           "stage": "before-migrations",
           "before": "<script setup lang=\"ts\">\nimport { controlPlaceholder } from '@/utils/controlPlaceholder';\n",
           "after": "<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { controlPlaceholder } from '@/utils/controlPlaceholder';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    :visible=\"visible\"\n    header=\"操作日志\"\n    size=\"min(1240px, 100%)\"\n",
+          "after": "    :visible=\"visible\"\n    :header=\"`${subjectLabel}操作日志`\"\n    size=\"min(1240px, 100%)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    :visible=\"detailVisible\"\n    header=\"操作详情\"\n    width=\"min(1240px, 94vw)\"\n",
+          "after": "    :visible=\"detailVisible\"\n    :header=\"`${subjectLabel}操作详情`\"\n    width=\"min(1240px, 94vw)\"\n"
         }
       ]
     },
@@ -1580,6 +1621,34 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n\n  try {\n    if (confirmState.type === 'delete') {\n      await deleteCraft(target.id);\n      tableData.value = tableData.value.filter((item) => item.id !== target.id);\n      ensureCurrentPage();\n    } else {\n      const updated = await updateCraftStatus(\n        target.id,\n        toBackendStatus(confirmState.type === 'enable' ? 'normal' : 'disabled'),\n      );\n      const targetIndex = tableData.value.findIndex((item) => item.id === target.id);\n      if (targetIndex !== -1) {\n        tableData.value.splice(targetIndex, 1, toCraftItem(updated));\n      }\n    }\n\n    closeConfirmDialog();\n    if (confirmState.type === 'delete') {\n      adminFeedback.deleted(target.name);\n    } else {\n      adminFeedback.actionSuccess({ action, target: target.name });\n    }\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(loadCrafts);\n",
           "after": "  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n\n  const operationType = confirmState.type;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteCraft(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('成品工艺未删除，请刷新后重试');\n        tableData.value = tableData.value.filter((item) => item.id !== target.id);\n        ensureCurrentPage();\n      } else {\n        const updated = await updateCraftStatus(\n          target.id,\n          toBackendStatus(operationType === 'enable' ? 'normal' : 'disabled'),\n        );\n        if (!current()) return;\n        const targetIndex = tableData.value.findIndex((item) => item.id === target.id);\n        if (targetIndex !== -1) {\n          tableData.value.splice(targetIndex, 1, toCraftItem(updated));\n        }\n      }\n\n      closeConfirmDialog();\n      if (operationType === 'delete') {\n        adminFeedback.deleted(target.name);\n      } else {\n        adminFeedback.actionSuccess({ action, target: target.name });\n      }\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(loadCrafts);\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    </AdminConfirmDialog>\n\n    <AdminDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"previewCraftName\"\n      :prevent-scroll-through=\"true\"\n      width=\"min(960px, 94vw)\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :footer=\"false\"\n      @close=\"imagePreviewVisible = false\"\n    >\n      <div class=\"image-preview\">\n        <img\n          v-if=\"previewImageUrl\"\n          class=\"image-preview__img\"\n          style=\"max-width: 100%\"\n          :src=\"previewImageUrl\"\n          alt=\"工艺大图\"\n",
+          "after": "    </AdminConfirmDialog>\n\n    <AdminMediaPreviewDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"previewCraftName\"\n      :prevent-scroll-through=\"true\"\n      @close=\"imagePreviewVisible = false\"\n    >\n      <div class=\"image-preview zdm-media-preview__group\">\n        <img\n          v-if=\"previewImageUrl\"\n          class=\"image-preview__img\"\n          :src=\"previewImageUrl\"\n          alt=\"工艺大图\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "        <div>统一3D工艺图</div>\n      </div>\n    </AdminDialog>\n  </div>\n</template>\n",
+          "after": "      </div>\n    </AdminMediaPreviewDialog>\n  </div>\n</template>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import DecimalInput from '@/components/DecimalInput.vue';\nimport { numericError } from '@/utils/numericInput';\nimport { AdminDialog } from '@/components/foundation';\nimport { formConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\n",
+          "after": "import DecimalInput from '@/components/DecimalInput.vue';\nimport { numericError } from '@/utils/numericInput';\nimport { AdminMediaPreviewDialog } from '@/components/foundation';\nimport { formConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增成品工艺' : '编辑成品工艺'\"\n      width=\"480px\"\n"
         }
       ]
     },
@@ -2636,6 +2705,67 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    return;\n  }\n  if (!detail.value || submitting.value) return;\n  submitting.value = true;\n  try {\n    await deleteFollowup(detail.value.customer.id, deletingFollowId.value);\n    confirmVisible.value = false;\n    detail.value = await getCustomerDetail(detail.value.customer.id);\n    await reload();\n  } catch (error) {\n    fail('删除', error);\n  } finally {\n",
           "after": "    return;\n  }\n  if (!detail.value || submitting.value) return;\n  const customerId = detail.value.customer.id;\n  submitting.value = true;\n  try {\n    const deleted = await deleteFollowup(customerId, deletingFollowId.value);\n    if (!deleted) throw new Error('跟进记录未删除，请刷新后重试');\n    adminFeedback.success('已删除跟进记录');\n    confirmVisible.value = false;\n    try {\n      const updated = await getCustomerDetail(customerId);\n      if (detail.value?.customer.id === customerId) detail.value = updated;\n      await reload();\n    } catch (error) {\n      fail('刷新客户详情', error);\n    }\n  } catch (error) {\n    fail('删除', error);\n  } finally {\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      @confirm=\"confirmOperationOnce\"\n    />\n    <AdminDialog\n      v-model:visible=\"imageVisible\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      header=\"图片预览\"\n      width=\"min(960px, 94vw)\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :footer=\"false\"\n      @close=\"imageVisible = false\"\n    >\n      <img v-if=\"imageVisible\" :src=\"previewImages[0]\" alt=\"附件图片\" style=\"max-width: 100%\" />\n    </AdminDialog>\n  </div>\n</template>\n",
+          "after": "      @confirm=\"confirmOperationOnce\"\n    />\n    <AdminMediaPreviewDialog\n      v-model:visible=\"imageVisible\"\n      header=\"图片预览\"\n      @close=\"imageVisible = false\"\n    >\n      <img v-if=\"imageVisible\" :src=\"previewImages[0]\" alt=\"附件图片\" />\n    </AdminMediaPreviewDialog>\n  </div>\n</template>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import CustomerFollowupAttachments from '@/components/customer/CustomerFollowupAttachments.vue';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport AdminDialog from '@/components/foundation/AdminDialog.vue';\nimport {\n  AdminListPage,\n",
+          "after": "import CustomerFollowupAttachments from '@/components/customer/CustomerFollowupAttachments.vue';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport { AdminMediaPreviewDialog } from '@/components/foundation';\nimport {\n  AdminListPage,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                @click=\"openFollowup(undefined, row)\"\n                >跟进</t-link\n              >\n",
+          "after": "                @click=\"openFollowup(undefined, row)\"\n                >新增跟进</t-link\n              >\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      label-width=\"100px\"\n      :header=\"followId ? '编辑跟进' : '新增跟进'\"\n      width=\"480px\"\n",
+          "after": "      label-width=\"100px\"\n      :header=\"followId ? '编辑客户跟进记录' : '新增客户跟进记录'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :data=\"{ ownerAccountId: newOwner }\"\n      header=\"调整归属\"\n      :confirm-btn=\"submitButton\"\n",
+          "after": "      :data=\"{ ownerAccountId: newOwner }\"\n      :header=\"pending.batch ? '批量调整客户归属' : '调整客户归属'\"\n      :confirm-btn=\"submitButton\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :action=\"confirmAction\"\n      :object-type=\"confirmObjectType\"\n",
+          "after": "      :action=\"confirmAction\"\n      :title=\"confirmationQuestion(confirmAction, '客户', deletingFollowId == null && pending.batch)\"\n      :object-type=\"confirmObjectType\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "import { useDelayedLoading } from '@/composables/useDelayedLoading';\nimport { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\n",
+          "after": "import { useDelayedLoading } from '@/composables/useDelayedLoading';\nimport { confirmationQuestion, formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "  AdminListPage,\n  AdminFormDialog,\n",
+          "after": "  AdminListPage,\n  listRowNumberColumn,\n  AdminFormDialog,\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n",
+          "after": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  listRowNumberColumn(),\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n"
         }
       ]
     },
@@ -2903,6 +3033,34 @@
           "stage": "before-migrations",
           "before": "  <AdminDialog\n    :visible=\"!!preview\"\n",
           "after": "  <AdminDialog\n    confirm-function=\"close\"\n    :visible=\"!!preview\"\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    </template>\n  </ProductOperationLogTemplate>\n  <AdminDialog\n    :confirmation=\"{ kind: 'none' }\"\n    confirm-function=\"close\"\n    :visible=\"!!preview\"\n    header=\"历史媒体\"\n    mode=\"modal\"\n    show-overlay\n    close-on-overlay-click\n    width=\"min(960px, 94vw)\"\n    :footer=\"false\"\n    @close=\"preview = null\"\n    @cancel=\"preview = null\"\n",
+          "after": "    </template>\n  </ProductOperationLogTemplate>\n  <AdminMediaPreviewDialog\n    :visible=\"!!preview\"\n    header=\"历史媒体\"\n    @close=\"preview = null\"\n    @cancel=\"preview = null\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "        :src=\"preview.url\"\n        controls\n        class=\"history-large-media\" /><img v-else :src=\"preview.url\" alt=\"历史图片\" style=\"max-width: 100%\"\n    /></template>\n  </AdminDialog>\n</template>\n<script setup lang=\"ts\">\n",
+          "after": "        :src=\"preview.url\"\n        controls\n        class=\"history-large-media\" /><img v-else :src=\"preview.url\" alt=\"历史图片\"\n    /></template>\n  </AdminMediaPreviewDialog>\n</template>\n<script setup lang=\"ts\">\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import { formatProductDateTime } from '@/utils/formatProductDateTime';\nimport { getLoginUser } from '@/services/auth';\nimport { AdminDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport {\n",
+          "after": "import { formatProductDateTime } from '@/utils/formatProductDateTime';\nimport { getLoginUser } from '@/services/auth';\nimport { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport {\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "  object-fit: contain;\n}\n.history-large-media {\n  display: block;\n  max-width: 100%;\n  max-height: 70vh;\n  margin: auto;\n}\n.history-rich-text {\n  overflow-wrap: anywhere;\n",
+          "after": "  object-fit: contain;\n}\n.history-rich-text {\n  overflow-wrap: anywhere;\n",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -3035,6 +3193,13 @@
           "stage": "before-migrations",
           "before": "    v-model:visible=\"confirmVisible\"\n    attach=\"body\"\n",
           "after": "    v-model:visible=\"confirmVisible\"\n    confirm-function=\"edit\"\n    attach=\"body\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    attach=\"body\"\n    header=\"更改价格浮动方式\"\n    @confirm=\"confirmToggle\"\n",
+          "after": "    attach=\"body\"\n    :header=\"source === 'auto' ? '是否切换为手工价格？' : '是否切换为跟随价格配置？'\"\n    @confirm=\"confirmToggle\"\n"
         }
       ]
     },
@@ -4935,6 +5100,48 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    saving.value = false;\n  }\n};\n</script>\n\n<style scoped>\n",
           "after": "    saving.value = false;\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      />\n    </t-drawer>\n    <AdminDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"imagePreviewTitle\"\n      :width=\"productPreviewType === 'video' ? '960px' : 'min(960px, 94vw)'\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :prevent-scroll-through=\"false\"\n      :footer=\"false\"\n      @close=\"closeImagePreview\"\n    >\n      <div class=\"image-preview-dialog\">\n        <video\n          v-if=\"imagePreviewVisible && productPreviewType === 'video'\"\n",
+          "after": "      />\n    </t-drawer>\n    <AdminMediaPreviewDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"imagePreviewTitle\"\n      :prevent-scroll-through=\"false\"\n      @close=\"closeImagePreview\"\n    >\n      <div class=\"image-preview-dialog zdm-media-preview__group\">\n        <video\n          v-if=\"imagePreviewVisible && productPreviewType === 'video'\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "          aria-label=\"商品视频播放器\"\n        />\n        <img v-else-if=\"imagePreviewVisible\" :src=\"imagePreviewSrc\" :alt=\"imagePreviewTitle\" style=\"max-width: 100%\" />\n      </div>\n    </AdminDialog>\n    <FinishedOperationLogs v-if=\"canViewOperationLogs\" v-model:visible=\"operationLogsVisible\" />\n    <AdminConfirmDialog\n",
+          "after": "          aria-label=\"商品视频播放器\"\n        />\n        <img v-else-if=\"imagePreviewVisible\" :src=\"imagePreviewSrc\" :alt=\"imagePreviewTitle\" />\n      </div>\n    </AdminMediaPreviewDialog>\n    <FinishedOperationLogs v-if=\"canViewOperationLogs\" v-model:visible=\"operationLogsVisible\" />\n    <AdminConfirmDialog\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "  adminFeedback,\n  AdminConfirmDialog,\n  AdminDialog,\n  AdminSectionCard,\n  getSafeErrorMessage,\n",
+          "after": "  adminFeedback,\n  AdminConfirmDialog,\n  AdminMediaPreviewDialog,\n  AdminSectionCard,\n  getSafeErrorMessage,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"批量填写\"\n      placement=\"right\"\n",
+          "after": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"批量填写商品规格价格\"\n      placement=\"right\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"reasonDialogVisible\"\n      header=\"下架\"\n      width=\"520px\"\n",
+          "after": "      v-model:visible=\"reasonDialogVisible\"\n      :header=\"reasonState.isBatch ? '批量下架商品' : '下架商品'\"\n      width=\"520px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    recycle: [\n      { action: 'batchRestore', label: '批量放回到仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n",
+          "after": "    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n"
         }
       ]
     },
@@ -5030,6 +5237,27 @@
           "stage": "before-migrations",
           "before": "  <AdminDialog\n    :visible=\"Boolean(preview)\"\n",
           "after": "  <AdminDialog\n    confirm-function=\"close\"\n    :visible=\"Boolean(preview)\"\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    <template v-if=\"$slots.sale\" #sale=\"slotProps\"><slot name=\"sale\" v-bind=\"slotProps\" /></template>\n  </ProductDetail>\n  <AdminDialog\n    :confirmation=\"{ kind: 'none' }\"\n    confirm-function=\"close\"\n    :visible=\"Boolean(preview)\"\n    header=\"商品媒体\"\n    mode=\"modal\"\n    show-overlay\n    close-on-overlay-click\n    attach=\"body\"\n    width=\"min(960px, 94vw)\"\n    :footer=\"false\"\n    @close=\"preview = null\"\n    @update:visible=\"!$event && (preview = null)\"\n  >\n    <img v-if=\"preview?.kind === 'image'\" :src=\"preview.url\" alt=\"商品图片\" style=\"max-width: 100%\" />\n    <video\n      v-if=\"preview?.kind === 'video'\"\n",
+          "after": "    <template v-if=\"$slots.sale\" #sale=\"slotProps\"><slot name=\"sale\" v-bind=\"slotProps\" /></template>\n  </ProductDetail>\n  <AdminMediaPreviewDialog\n    :visible=\"Boolean(preview)\"\n    header=\"商品媒体\"\n    attach=\"body\"\n    @close=\"preview = null\"\n    @update:visible=\"!$event && (preview = null)\"\n  >\n    <img v-if=\"preview?.kind === 'image'\" :src=\"preview.url\" alt=\"商品图片\" />\n    <video\n      v-if=\"preview?.kind === 'video'\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      class=\"product-video-preview\"\n    />\n  </AdminDialog>\n</template>\n\n<script setup lang=\"ts\">\nimport { computed, ref } from 'vue';\nimport { AdminDialog } from '@/components/foundation';\nimport ProductDetail from '../management/components/ProductDetail.vue';\nimport type { StoreFinishedProduct } from '@/services/storeFinishedStock';\n",
+          "after": "      class=\"product-video-preview\"\n    />\n  </AdminMediaPreviewDialog>\n</template>\n\n<script setup lang=\"ts\">\nimport { computed, ref } from 'vue';\nimport { AdminMediaPreviewDialog } from '@/components/foundation';\nimport ProductDetail from '../management/components/ProductDetail.vue';\nimport type { StoreFinishedProduct } from '@/services/storeFinishedStock';\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "}));\n</script>\n\n<style scoped>\n.product-video-preview {\n  display: block;\n  width: min(900px, 100%);\n  height: min(760px, calc(100vh - 220px));\n  object-fit: contain;\n}\n</style>\n",
+          "after": "}));\n</script>\n",
+          "stage": "before-migrations"
         }
       ],
       "approvedVisualPatches": []
@@ -5743,16 +5971,23 @@
           "after": "        saleCoefficient: drafts[item.skuId].coefficient === '' ? null : Number(drafts[item.skuId].coefficient),\n      })),\n    });\n    if (!current()) return;\n    adminFeedback.actionSuccess({ action: '修改', target: '商品' });\n    emit('saved', product);\n  } catch (error) {\n    if (!current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '保存商品失败'));\n  } finally {\n    if (current()) saving.value = false;\n  }\n}\n</script>\n"
         },
         {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    v-model:visible=\"batchVisible\"\n    header=\"批量填写\"\n    placement=\"right\"\n",
+          "after": "    v-model:visible=\"batchVisible\"\n    header=\"批量填写商品规格售价\"\n    placement=\"right\"\n"
+        },
+        {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      </StoreProductDetail>\n    </div>\n",
           "after": "      </StoreProductDetail>\n      <RelatedBundles :type=\"commodity.scope\" :id=\"product.id\"/>\n    </div>\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
         }
@@ -6552,16 +6787,51 @@
           "after": "  window.addEventListener('focus', refreshOnSelectionReturn);\n});\nonBeforeUnmount(() => window.removeEventListener('focus', refreshOnSelectionReturn));\noperations.onInvalidate(() => { confirm.value = null; });\n</script>\n<style scoped>\n@import url('./index.css');\n"
         },
         {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      </template>\n    </ProductOperationLogTemplate>\n    <AdminDialog\n      :confirmation=\"{ kind: 'close', text: '关闭' }\"\n      confirm-function=\"close\"\n      :visible=\"Boolean(logVideoPreview)\"\n      header=\"商品视频\"\n      width=\"min(960px, 94vw)\"\n      :cancel-btn=\"null\"\n      @confirm=\"logVideoPreview = null\"\n      @close=\"logVideoPreview = null\"\n",
+          "after": "      </template>\n    </ProductOperationLogTemplate>\n    <AdminMediaPreviewDialog\n      :visible=\"Boolean(logVideoPreview)\"\n      header=\"商品视频\"\n      @confirm=\"logVideoPreview = null\"\n      @close=\"logVideoPreview = null\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    >\n      <video v-if=\"logVideoPreview\" :src=\"logVideoPreview\" controls autoplay playsinline class=\"log-video-preview\" />\n    </AdminDialog>\n    <AdminDialog\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      :visible=\"Boolean(imagePreview)\"\n      header=\"商品主图\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      width=\"min(960px, 94vw)\"\n      :footer=\"false\"\n      @close=\"imagePreview = null\"\n      @update:visible=\"!$event && (imagePreview = null)\"\n    >\n      <img v-if=\"imagePreview\" :src=\"imagePreview\" alt=\"商品主图\" style=\"max-width: 100%\" />\n    </AdminDialog>\n    <StoreBatchCategoryDialog\n      v-if=\"categoryDialog && canSetCategory\"\n",
+          "after": "    >\n      <video v-if=\"logVideoPreview\" :src=\"logVideoPreview\" controls autoplay playsinline class=\"log-video-preview\" />\n    </AdminMediaPreviewDialog>\n    <AdminMediaPreviewDialog\n      :visible=\"Boolean(imagePreview)\"\n      header=\"商品主图\"\n      @close=\"imagePreview = null\"\n      @update:visible=\"!$event && (imagePreview = null)\"\n    >\n      <img v-if=\"imagePreview\" :src=\"imagePreview\" alt=\"商品主图\" />\n    </AdminMediaPreviewDialog>\n    <StoreBatchCategoryDialog\n      v-if=\"categoryDialog && canSetCategory\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import { finishedStockActions } from '../shared/finishedStockActions';\nimport { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';\nimport { AdminConfirmDialog, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\n",
+          "after": "import { finishedStockActions } from '../shared/finishedStockActions';\nimport { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"off-shelf\"\n      :header=\"pendingOffShelf?.batch ? '下架' : '下架商品'\"\n      :width=\"pendingOffShelf?.batch ? '520px' : '500px'\"\n",
+          "after": "      confirm-function=\"off-shelf\"\n      :header=\"pendingOffShelf?.batch ? '批量下架商品' : '下架商品'\"\n      :width=\"pendingOffShelf?.batch ? '520px' : '500px'\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "  selling: { kind: 'off-shelf', label: '批量下架', permission: 'batch-off-shelf' },\n  recycle: { kind: 'batch-restore', label: '批量放回到仓库', permission: 'batch-restore' },\n};\n",
+          "after": "  selling: { kind: 'off-shelf', label: '批量下架', permission: 'batch-off-shelf' },\n  recycle: { kind: 'batch-restore', label: '批量放回仓库', permission: 'batch-restore' },\n};\n"
+        },
+        {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      <t-loading v-if=\"detailIndicator\" />\n      <StoreProductDetail v-else-if=\"current\" :product=\"current\" />\n    </t-drawer>\n",
           "after": "      <t-loading v-if=\"detailIndicator\" />\n      <template v-else-if=\"current && detailVisible\"><StoreProductDetail :product=\"current\" /><RelatedBundles :type=\"commodity.scope\" :id=\"current.id\" /></template>\n    </t-drawer>\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
         }
@@ -6767,6 +7037,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "            createForm.roleId,\n            Number(createForm.coefficient),\n          );\n    createVisible.value = false;\n    adminFeedback.actionSuccess({ action: editingDiscountId.value == null ? '新增' : '修改', target: '折扣配置' });\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '新增失败，请稍后重试'));\n  } finally {\n    saving.value = false;\n  }\n}\nfunction editDiscount(rule: StorePriceRule) {\n",
           "after": "            createForm.roleId,\n            Number(createForm.coefficient),\n          );\n    if (!current()) return;\n    rules.value = updatedRules;\n    createVisible.value = false;\n    adminFeedback.actionSuccess({ action: editingDiscountId.value == null ? '新增' : '修改', target: '折扣配置' });\n  } catch (error) {\n    if (!current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, editing ? '修改失败，请稍后重试' : '新增失败，请稍后重试'));\n  } finally {\n    if (current()) saving.value = false;\n  }\n}\nfunction editDiscount(rule: StorePriceRule) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"save\"\n      :header=\"editingDiscountId == null ? '新增' : '编辑'\"\n      dialog-class-name=\"discount-config-dialog zdm-admin-dialog zdm-admin-single-form\"\n",
+          "after": "      confirm-function=\"save\"\n      :header=\"editingDiscountId == null ? '新增折扣配置' : '编辑折扣配置'\"\n      dialog-class-name=\"discount-config-dialog zdm-admin-dialog zdm-admin-single-form\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      width=\"320px\"\n      header=\"批量设置\"\n      :confirm-btn=\"{ loading: saving }\"\n",
+          "after": "      width=\"320px\"\n      header=\"批量设置价格系数\"\n      :confirm-btn=\"{ loading: saving }\"\n"
         }
       ],
       "approvedVisualPatches": [
@@ -8654,6 +8938,83 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    saving.value = false;\n  }\n};\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
           "after": "    saving.value = false;\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      />\n    </t-drawer>\n    <AdminDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"imagePreviewTitle\"\n      :width=\"productPreviewType === 'video' ? '960px' : 'min(960px, 94vw)'\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :prevent-scroll-through=\"false\"\n      :footer=\"false\"\n      @close=\"closeImagePreview\"\n    >\n      <div class=\"image-preview-dialog\">\n        <video\n          v-if=\"imagePreviewVisible && productPreviewType === 'video'\"\n",
+          "after": "      />\n    </t-drawer>\n    <AdminMediaPreviewDialog\n      v-model:visible=\"imagePreviewVisible\"\n      :header=\"imagePreviewTitle\"\n      :prevent-scroll-through=\"false\"\n      @close=\"closeImagePreview\"\n    >\n      <div class=\"image-preview-dialog zdm-media-preview__group\">\n        <video\n          v-if=\"imagePreviewVisible && productPreviewType === 'video'\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "          aria-label=\"商品视频播放器\"\n        />\n        <img v-else-if=\"imagePreviewVisible\" :src=\"imagePreviewSrc\" :alt=\"imagePreviewTitle\" style=\"max-width: 100%\" />\n      </div>\n    </AdminDialog>\n    <FinishedOperationLogs v-if=\"canViewOperationLogs\" v-model:visible=\"operationLogsVisible\" />\n    <AdminConfirmDialog\n",
+          "after": "          aria-label=\"商品视频播放器\"\n        />\n        <img v-else-if=\"imagePreviewVisible\" :src=\"imagePreviewSrc\" :alt=\"imagePreviewTitle\" />\n      </div>\n    </AdminMediaPreviewDialog>\n    <FinishedOperationLogs v-if=\"canViewOperationLogs\" v-model:visible=\"operationLogsVisible\" />\n    <AdminConfirmDialog\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaUpload,\n  AdminSectionCard,\n",
+          "after": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaPreviewDialog,\n  AdminMediaUpload,\n  AdminSectionCard,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"switch-category\"\n      header=\"切换分类\"\n      cancel-btn=\"取消\"\n",
+          "after": "      confirm-function=\"switch-category\"\n      header=\"是否切换商品分类？\"\n      cancel-btn=\"取消\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"close\"\n      header=\"创建规格\"\n      width=\"920px\"\n",
+          "after": "      confirm-function=\"close\"\n      :header=\"specFormMode === 'edit' ? '编辑商品规格' : '创建商品规格'\"\n      width=\"920px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "              />\n              <t-button shape=\"square\" variant=\"text\" :theme=\"buttonTheme('delete')\" @click=\"removeSingleSpec(index)\">\n                <t-icon name=\"delete\" />\n",
+          "after": "              />\n              <t-button shape=\"square\" variant=\"text\" :theme=\"buttonTheme('delete')\" aria-label=\"删除规格项\" title=\"删除规格项\" @click=\"removeSingleSpec(index)\">\n                <t-icon name=\"delete\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                  :theme=\"buttonTheme('delete')\"\n                  @click=\"removeSpecValue(group.name, index)\"\n",
+          "after": "                  :theme=\"buttonTheme('delete')\"\n                  aria-label=\"删除属性值\"\n                  title=\"删除属性值\"\n                  @click=\"removeSpecValue(group.name, index)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"edit\"\n      header=\"切换展示模式\"\n      cancel-btn=\"取消\"\n",
+          "after": "      confirm-function=\"edit\"\n      header=\"是否切换规格展示模式？\"\n      cancel-btn=\"取消\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"批量填写\"\n      placement=\"right\"\n",
+          "after": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"批量填写商品规格信息\"\n      placement=\"right\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"reasonDialogVisible\"\n      header=\"下架\"\n      width=\"520px\"\n",
+          "after": "      v-model:visible=\"reasonDialogVisible\"\n      :header=\"reasonState.isBatch ? '批量下架商品' : '下架商品'\"\n      width=\"520px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    recycle: [\n      { action: 'batchRestore', label: '批量放回到仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n",
+          "after": "    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n"
         }
       ]
     },
@@ -8944,6 +9305,34 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "const handleConfirmSubmit = async () => {\n  if (!confirmEmployee.value) return;\n\n  try {\n    if (confirmType.value === 'delete') {\n      await (\n        confirmEmployee.value.identityType === 'supply_chain_admin' ? deleteSupplyChainAdministrator : deleteEmployee\n      )(confirmEmployee.value.id);\n      employees.value = employees.value.filter((employee) => employee.id !== confirmEmployee.value?.id);\n      if (pagination.current > pageCount.value) pagination.current = pageCount.value;\n      adminFeedback.deleted(confirmEmployee.value.name);\n    } else {\n      const updated =\n        confirmEmployee.value.identityType === 'supply_chain_admin'\n          ? await setSupplyChainAdministratorStatus(\n              confirmEmployee.value.id,\n              confirmType.value === 'disable' ? 'disabled' : 'enabled',\n            )\n          : await updateEmployee(\n              confirmEmployee.value.id,\n              toEmployeePayload({\n                ...confirmEmployee.value,\n                status: confirmType.value === 'disable' ? 'disabled' : 'normal',\n              }),\n            );\n      const targetIndex = employees.value.findIndex((employee) => employee.id === confirmEmployee.value?.id);\n      if (targetIndex !== -1) {\n        employees.value.splice(targetIndex, 1, toEmployeeItem(updated));\n      }\n      adminFeedback.actionSuccess({\n        action: confirmType.value === 'disable' ? '停用' : '启用',\n        target: confirmEmployee.value.name,\n      });\n    }\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n    return;\n  }\n  closeConfirmDialog();\n};\n\nconst handleManagedClientChange = () => {\n",
           "after": "const handleConfirmSubmit = async () => {\n  if (!confirmEmployee.value) return;\n\n  const target = confirmEmployee.value;\n  const operationType = confirmType.value;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        await (\n          target.identityType === 'supply_chain_admin' ? deleteSupplyChainAdministrator : deleteEmployee\n        )(target.id);\n        if (!current()) return;\n        employees.value = employees.value.filter((employee) => employee.id !== target.id);\n        if (pagination.current > pageCount.value) pagination.current = pageCount.value;\n        adminFeedback.deleted(target.name);\n      } else {\n        const updated =\n          target.identityType === 'supply_chain_admin'\n            ? await setSupplyChainAdministratorStatus(\n                target.id,\n                operationType === 'disable' ? 'disabled' : 'enabled',\n              )\n            : await updateEmployee(\n                target.id,\n                toEmployeePayload({\n                  ...target,\n                  status: operationType === 'disable' ? 'disabled' : 'normal',\n                }),\n              );\n              if (!current()) return;\n        const targetIndex = employees.value.findIndex((employee) => employee.id === target.id);\n        if (targetIndex !== -1) {\n          employees.value.splice(targetIndex, 1, toEmployeeItem(updated));\n        }\n        adminFeedback.actionSuccess({\n          action: operationType === 'disable' ? '停用' : '启用',\n          target: target.name,\n        });\n      }\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n      return;\n    }\n    closeConfirmDialog();\n  });\n};\n\nconst handleManagedClientChange = () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                  >\n                    角色\n                  </t-link>\n",
+          "after": "                  >\n                    配置权限\n                  </t-link>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :confirm-btn=\"dialogButtonProps('submit', operationConfirmation('邀请员工'))\"\n      header=\"邀请员工\"\n      width=\"560px\"\n",
+          "after": "      :confirm-btn=\"dialogButtonProps('submit', operationConfirmation('邀请员工'))\"\n      header=\"员工邀请链接\"\n      width=\"560px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      header=\"编辑资料\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      header=\"编辑员工资料\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置权限\"\n      width=\"560px\"\n",
+          "after": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置员工权限\"\n      width=\"560px\"\n"
         }
       ]
     },
@@ -9219,6 +9608,25 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  pagination.current = 1;\n});\nonMounted(loadAttributes);\n</script>\n\n<style scoped>\n",
           "after": "  pagination.current = 1;\n});\nonMounted(loadAttributes);\noperations.onInvalidate(() => {\n  confirmDialogVisible.value = false;\n  confirmTarget.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"submit\"\n      header=\"新增\"\n      width=\"480px\"\n",
+          "after": "      confirm-function=\"submit\"\n      header=\"新增属性\"\n      width=\"480px\"\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "  AdminListLayout,\n  AdminPagination,\n",
+          "after": "  AdminListLayout,\n  listRowNumberColumn,\n  AdminPagination,\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  { colKey: 'name', title: '属性名称', minWidth: 260, align: 'left' },\n",
+          "after": "const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  listRowNumberColumn(pagination),\n  { colKey: 'name', title: '属性名称', minWidth: 260, align: 'left' },\n"
         }
       ]
     },
@@ -9408,6 +9816,25 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  pagination.current = 1;\n});\nonMounted(loadValues);\n</script>\n\n<style scoped>\n",
           "after": "  pagination.current = 1;\n});\nonMounted(loadValues);\noperations.onInvalidate(() => {\n  confirmDialogVisible.value = false;\n  confirmTarget.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      header=\"新增\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      header=\"新增属性值\"\n      width=\"480px\"\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "  AdminListLayout,\n  AdminPagination,\n",
+          "after": "  AdminListLayout,\n  listRowNumberColumn,\n  AdminPagination,\n"
+        },
+        {
+          "task": "021",
+          "reason": "列表行序号展示",
+          "before": "const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  { colKey: 'name', title: '属性值名称', minWidth: 190, align: 'left' },\n",
+          "after": "const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  listRowNumberColumn(pagination),\n  { colKey: 'name', title: '属性值名称', minWidth: 190, align: 'left' },\n"
         }
       ]
     },
@@ -9670,6 +10097,36 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  },\n);\nonMounted(loadCategories);\n</script>\n\n<style scoped>\n",
           "after": "  },\n);\nonMounted(loadCategories);\noperations.onInvalidate(() => {\n  deleteVisible.value = false;\n  deleteTarget.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "task": "015",
+          "before": "                  row.status === 'enabled' ? '启用' : '停用'\n                }}</t-tag></template\n              >\n              <template #sort=\"{ row }\">{{ row.sort }}</template>\n              <template #createdAt=\"{ row }\">{{ row.createdAt }}</template>\n              <template #operation=\"{ row }\">\n                <div class=\"table-actions\">",
+          "after": "                  row.status === 'enabled' ? '启用' : '停用'\n                }}</t-tag></template\n              >\n              <template #createdAt=\"{ row }\">{{ row.createdAt }}</template>\n              <template #operation=\"{ row }\">\n                <div class=\"table-actions\">"
+        },
+        {
+          "task": "015",
+          "before": "  name: string;\n  status: Status;\n  productCount: number;\n  sort: number;\n  createdByName: string;\n  createdByAccountId?: number;\n  createdAt: string;",
+          "after": "  name: string;\n  status: Status;\n  productCount: number;\n  createdByName: string;\n  createdByAccountId?: number;\n  createdAt: string;"
+        },
+        {
+          "task": "015",
+          "before": "\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(canSortCategory.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28 }] : []),\n  { colKey: 'name', title: '分类名称', minWidth: 240, align: 'left' },\n  { colKey: 'level', title: '分类级别', width: 120, align: 'left' },\n  { colKey: 'productCount', title: '关联商品', width: 120 },\n  { colKey: 'status', title: '状态', width: 100 },\n  { colKey: 'sort', title: '排序', width: 100 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n  { colKey: 'createdAt', title: '创建时间', width: 200 },\n  {\n    colKey: 'operation',\n    title: '操作',",
+          "after": "\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(canSortCategory.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28 }] : []),\n  { colKey: 'name', title: '分类名称', minWidth: 280, align: 'left' },\n  { colKey: 'level', title: '分类级别', width: 130, align: 'left' },\n  { colKey: 'productCount', title: '关联商品', width: 130 },\n  { colKey: 'status', title: '状态', width: 100 },\n  { colKey: 'createdByName', title: '创建人', width: 140 },\n  { colKey: 'createdAt', title: '创建时间', width: 220 },\n  {\n    colKey: 'operation',\n    title: '操作',"
+        },
+        {
+          "task": "015",
+          "before": "  rows: CategoryRow[],\n  forceVisible: boolean,\n) {\n  nodes.forEach((node, index) => {\n    const selfMatches = nodeMatches(node);\n    const descendantMatches = hasMatchingDescendant(node);\n    const visible = !hasSearch.value || forceVisible || selfMatches || descendantMatches;",
+          "after": "  rows: CategoryRow[],\n  forceVisible: boolean,\n) {\n  nodes.forEach((node) => {\n    const selfMatches = nodeMatches(node);\n    const descendantMatches = hasMatchingDescendant(node);\n    const visible = !hasSearch.value || forceVisible || selfMatches || descendantMatches;"
+        },
+        {
+          "task": "015",
+          "before": "      name: node.name,\n      status: node.status,\n      productCount: node.productCount,\n      sort: index + 1,\n      createdByName: node.createdByName,\n      createdByAccountId: node.createdByAccountId,\n      createdAt: formatDateTime(node.createdAt),",
+          "after": "      name: node.name,\n      status: node.status,\n      productCount: node.productCount,\n      createdByName: node.createdByName,\n      createdByAccountId: node.createdByAccountId,\n      createdAt: formatDateTime(node.createdAt),"
+        },
+        {
+          "task": "015",
+          "before": "<span class=\"level-label\">{{ levelLabel(row.level) }}</span>",
+          "after": "<span class=\"level-label\">{{ row.level }}级分类</span>"
         }
       ]
     },
@@ -10003,6 +10460,46 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  window.removeEventListener('resize', updateCategoryHeight);\n  categoryLayoutObserver.disconnect();\n});\n</script>\n<style scoped>\n.publish-confirm-content {\n",
           "after": "  window.removeEventListener('resize', updateCategoryHeight);\n  categoryLayoutObserver.disconnect();\n});\noperations.onInvalidate(() => {\n  busy.value = false;\n  copyTarget.value = undefined;\n  publishVisible.value = false;\n});\n</script>\n<style scoped>\n.publish-confirm-content {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"create\"\n      header=\"添加属性\"\n      width=\"720px\"\n",
+          "after": "      confirm-function=\"create\"\n      header=\"选择要添加的属性\"\n      width=\"720px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"publish-version\"\n      header=\"发布新版本\"\n      width=\"max-content\"\n",
+          "after": "      confirm-function=\"publish-version\"\n      header=\"是否发布属性模板新版本？\"\n      width=\"max-content\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :visible=\"!!copyTarget\"\n      header=\"复制版本\"\n      :confirm-btn=\"{ loading: busy }\"\n",
+          "after": "      :visible=\"!!copyTarget\"\n      header=\"是否复制属性模板版本并覆盖草稿？\"\n      :confirm-btn=\"{ loading: busy }\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    >\n    <t-drawer v-model:visible=\"historyVisible\" header=\"版本记录\" size=\"min(760px, 100%)\" :footer=\"false\">\n      <t-table row-key=\"id\" :data=\"versions.filter((v) => v.state === 'published')\" :columns=\"historyColumns\">\n",
+          "after": "    >\n    <t-drawer v-model:visible=\"historyVisible\" header=\"属性模板版本记录\" size=\"min(760px, 100%)\" :footer=\"false\">\n      <t-table row-key=\"id\" :data=\"versions.filter((v) => v.state === 'published')\" :columns=\"historyColumns\">\n"
+        },
+        {
+          "task": "021",
+          "reason": "移除用户指定页面的展示序号",
+          "before": "                            >\n                              <template #serialNumber=\"{ rowIndex }\">{{\n                                (attributePage - 1) * attributePageSize + rowIndex + 1\n                              }}</template>\n                              <template #drag><t-icon name=\"move\" /></template>\n",
+          "after": "                            >\n                              <template #drag><t-icon name=\"move\" /></template>\n"
+        },
+        {
+          "task": "021",
+          "reason": "移除用户指定页面的展示序号",
+          "before": "  ...(canSortAttributes.value ? [{ colKey: 'drag', title: '', width: 24, className: 'attribute-drag-cell' }] : []),\n  { colKey: 'serialNumber', title: '序号', width: 80 },\n  { colKey: 'name', title: '属性名称' },\n",
+          "after": "  ...(canSortAttributes.value ? [{ colKey: 'drag', title: '', width: 24, className: 'attribute-drag-cell' }] : []),\n  { colKey: 'name', title: '属性名称' },\n"
         }
       ]
     },
@@ -10216,6 +10713,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  void loadData();\n});\nonMounted(loadData);\n</script>\n\n<style scoped>\n",
           "after": "  void loadData();\n});\nonMounted(loadData);\noperations.onInvalidate(() => {\n  confirmVisible.value = false;\n  confirmRow.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"editingId ? '编辑' : '新增'\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"`${editingId ? '编辑' : '新增'}${commodityLabel}价格配置`\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      action=\"删除\"\n      object-type=\"价格配置\"\n",
+          "after": "      action=\"删除\"\n      :title=\"`是否删除${commodityLabel}价格配置？`\"\n      object-type=\"价格配置\"\n"
         }
       ],
       "approvedVisualPatches": [
@@ -10485,6 +10996,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  if (!deletingRole.value) return;\n  const target = deletingRole.value;\n\n  try {\n    await deleteRole(target.id);\n    roles.value = roles.value.filter((item) => item.id !== target.id);\n    ensureCurrentPage();\n    closeDeleteDialog();\n    adminFeedback.deleted(target.name);\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nconst openPermissionDialog = (row: RoleItem) => {\n",
           "after": "  if (!deletingRole.value) return;\n  const target = deletingRole.value;\n\n  await operations.execute(`delete:${target.id}`, async (current) => {\n    try {\n      await deleteRole(target.id);\n      if (!current()) return;\n      roles.value = roles.value.filter((item) => item.id !== target.id);\n      ensureCurrentPage();\n      closeDeleteDialog();\n      adminFeedback.deleted(target.name);\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nconst openPermissionDialog = (row: RoleItem) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增角色' : '编辑角色'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"权限配置\"\n      width=\"min(1560px, calc(100vw - 48px))\"\n",
+          "after": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置角色权限\"\n      width=\"min(1560px, calc(100vw - 48px))\"\n"
         }
       ]
     },
@@ -11894,6 +12419,76 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
           "after": "    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    </t-drawer>\n\n    <AdminDialog\n      v-model:visible=\"uploadPreviewDialogVisible\"\n      :header=\"uploadPreviewTitle\"\n      :width=\"uploadPreviewType === 'video' ? '760px' : 'min(960px, 94vw)'\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :prevent-scroll-through=\"false\"\n      :footer=\"false\"\n      @close=\"uploadPreviewDialogVisible = false\"\n    >\n",
+          "after": "    </t-drawer>\n\n    <AdminMediaPreviewDialog\n      v-model:visible=\"uploadPreviewDialogVisible\"\n      :header=\"uploadPreviewTitle\"\n      :prevent-scroll-through=\"false\"\n      @close=\"uploadPreviewDialogVisible = false\"\n    >\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "        v-else-if=\"uploadPreviewUrl\"\n        class=\"upload-large-preview\"\n        style=\"max-width: 100%\"\n        :src=\"uploadPreviewUrl\"\n        :alt=\"uploadPreviewTitle\"\n      />\n    </AdminDialog>\n\n    <AdminConfirmDialog\n",
+          "after": "        v-else-if=\"uploadPreviewUrl\"\n        class=\"upload-large-preview\"\n        :src=\"uploadPreviewUrl\"\n        :alt=\"uploadPreviewTitle\"\n      />\n    </AdminMediaPreviewDialog>\n\n    <AdminConfirmDialog\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaUpload,\n  AdminListLayout,\n",
+          "after": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaPreviewDialog,\n  AdminMediaUpload,\n  AdminListLayout,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                        :alt=\"row.name\"\n                        role=\"button\"\n",
+          "after": "                        :alt=\"row.name\"\n                        :aria-label=\"`预览${row.name}主图`\"\n                        role=\"button\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"价格编辑器\"\n      placement=\"right\"\n",
+          "after": "      v-model:visible=\"priceDrawerVisible\"\n      :header=\"priceDrawerReadonly ? '查看大板价格' : '编辑大板价格'\"\n      placement=\"right\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :action=\"confirmAction\"\n      :title=\"confirmTitle\"\n      object-type=\"大板\"\n",
+          "after": "      :action=\"confirmAction\"\n      object-type=\"大板\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"close\"\n      header=\"历史下架原因\"\n      dialog-class-name=\"zdm-admin-responsive-dialog\"\n",
+          "after": "      confirm-function=\"close\"\n      header=\"大板历史下架原因\"\n      dialog-class-name=\"zdm-admin-responsive-dialog\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :operation=\"batchOperation\"\n    />\n",
+          "after": "      :operation=\"batchOperation\"\n      object-type=\"大板\"\n    />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "});\nconst confirmTitle = computed(() => {\n  if (confirmState.type === 'restore') return '是否放回仓库';\n  if (confirmState.type === 'batchRestore') return '是否批量放回到仓库';\n  return '';\n});\nconst reasonState = reactive<{\n",
+          "after": "});\nconst reasonState = reactive<{\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架' : '下架';\n});\n",
+          "after": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架大板' : '下架大板';\n});\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -13453,6 +14048,76 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
           "after": "    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    </t-drawer>\n\n    <AdminDialog\n      v-model:visible=\"uploadPreviewDialogVisible\"\n      :header=\"uploadPreviewTitle\"\n      :width=\"uploadPreviewType === 'video' ? '760px' : 'min(960px, 94vw)'\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :prevent-scroll-through=\"false\"\n      :footer=\"false\"\n      @close=\"uploadPreviewDialogVisible = false\"\n    >\n",
+          "after": "    </t-drawer>\n\n    <AdminMediaPreviewDialog\n      v-model:visible=\"uploadPreviewDialogVisible\"\n      :header=\"uploadPreviewTitle\"\n      :prevent-scroll-through=\"false\"\n      @close=\"uploadPreviewDialogVisible = false\"\n    >\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "        v-else-if=\"uploadPreviewUrl\"\n        class=\"upload-large-preview\"\n        style=\"max-width: 100%\"\n        :src=\"uploadPreviewUrl\"\n        :alt=\"uploadPreviewTitle\"\n      />\n    </AdminDialog>\n\n    <AdminConfirmDialog\n",
+          "after": "        v-else-if=\"uploadPreviewUrl\"\n        class=\"upload-large-preview\"\n        :src=\"uploadPreviewUrl\"\n        :alt=\"uploadPreviewTitle\"\n      />\n    </AdminMediaPreviewDialog>\n\n    <AdminConfirmDialog\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaUpload,\n  AdminListLayout,\n",
+          "after": "  AdminConfirmDialog,\n  AdminDialog,\n  AdminMediaPreviewDialog,\n  AdminMediaUpload,\n  AdminListLayout,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                        :alt=\"row.name\"\n                        role=\"button\"\n",
+          "after": "                        :alt=\"row.name\"\n                        :aria-label=\"`预览${row.name}主图`\"\n                        role=\"button\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"priceDrawerVisible\"\n      header=\"价格编辑器\"\n      placement=\"right\"\n",
+          "after": "      v-model:visible=\"priceDrawerVisible\"\n      :header=\"priceDrawerReadonly ? '查看大板价格' : '编辑大板价格'\"\n      placement=\"right\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :action=\"confirmAction\"\n      :title=\"confirmTitle\"\n      object-type=\"大板\"\n",
+          "after": "      :action=\"confirmAction\"\n      object-type=\"大板\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"close\"\n      header=\"历史下架原因\"\n      dialog-class-name=\"zdm-admin-responsive-dialog\"\n",
+          "after": "      confirm-function=\"close\"\n      header=\"大板历史下架原因\"\n      dialog-class-name=\"zdm-admin-responsive-dialog\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :operation=\"batchOperation\"\n    />\n",
+          "after": "      :operation=\"batchOperation\"\n      object-type=\"大板\"\n    />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "});\nconst confirmTitle = computed(() => {\n  if (confirmState.type === 'restore') return '是否放回仓库';\n  if (confirmState.type === 'batchRestore') return '是否批量放回到仓库';\n  return '';\n});\nconst reasonState = reactive<{\n",
+          "after": "});\nconst reasonState = reactive<{\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架' : '下架';\n});\n",
+          "after": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架大板' : '下架大板';\n});\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -14353,6 +15018,45 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  },\n  { immediate: true },\n);\n</script>\n\n<style scoped>\n",
           "after": "  },\n  { immediate: true },\n);\noperations.onInvalidate(() => {\n  deleteVisible.value = false;\n  deleteTarget.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "task": "015",
+          "before": "                  {{ row.status === 'enabled' ? '启用' : '停用' }}\n                </t-tag>\n              </template>\n              <template #sort=\"{ row }\">{{ row.sort }}</template>\n              <template #createdByName=\"{ row }\">{{ row.createdByName }}</template>\n              <template #createdAt=\"{ row }\">{{ row.createdAt }}</template>\n              <template #operation=\"{ row }\">",
+          "after": "                  {{ row.status === 'enabled' ? '启用' : '停用' }}\n                </t-tag>\n              </template>\n              <template #createdByName=\"{ row }\">{{ row.createdByName }}</template>\n              <template #createdAt=\"{ row }\">{{ row.createdAt }}</template>\n              <template #operation=\"{ row }\">"
+        },
+        {
+          "task": "015",
+          "before": "  level: 1 | 2 | 3;\n  name: string;\n  status: CategoryStatus;\n  sort: number;\n  productCount: number;\n  createdByName: string;\n  createdAt: string;",
+          "after": "  level: 1 | 2 | 3;\n  name: string;\n  status: CategoryStatus;\n  productCount: number;\n  createdByName: string;\n  createdAt: string;"
+        },
+        {
+          "task": "015",
+          "before": "\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(canSortCategory.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28 }] : []),\n  { colKey: 'name', title: '分类名称', minWidth: 240, align: 'left' },\n  { colKey: 'level', title: '分类级别', width: 120, align: 'left' },\n  { colKey: 'productCount', title: '关联商品', width: 120 },\n  { colKey: 'status', title: '状态', width: 100 },\n  { colKey: 'sort', title: '排序', width: 100 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n  { colKey: 'createdAt', title: '创建时间', width: 200 },\n  {\n    colKey: 'operation',\n    title: '操作',",
+          "after": "\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(canSortCategory.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28 }] : []),\n  { colKey: 'name', title: '分类名称', minWidth: 280, align: 'left' },\n  { colKey: 'level', title: '分类级别', width: 130, align: 'left' },\n  { colKey: 'productCount', title: '关联商品', width: 130 },\n  { colKey: 'status', title: '状态', width: 100 },\n  { colKey: 'createdByName', title: '创建人', width: 140 },\n  { colKey: 'createdAt', title: '创建时间', width: 220 },\n  {\n    colKey: 'operation',\n    title: '操作',"
+        },
+        {
+          "task": "015",
+          "before": "  const subtreeMatches = (node: CategoryNode): boolean => matches(node) || node.children.some(subtreeMatches);\n  const rows: CategoryRow[] = [];\n  const appendNodes = (nodes: CategoryNode[], forceDescendants = false) => {\n    nodes.forEach((node, position) => {\n      const nodeMatches = matches(node);\n      if (hasFilter && !forceDescendants && !subtreeMatches(node)) return;\n      rows.push({",
+          "after": "  const subtreeMatches = (node: CategoryNode): boolean => matches(node) || node.children.some(subtreeMatches);\n  const rows: CategoryRow[] = [];\n  const appendNodes = (nodes: CategoryNode[], forceDescendants = false) => {\n    nodes.forEach((node) => {\n      const nodeMatches = matches(node);\n      if (hasFilter && !forceDescendants && !subtreeMatches(node)) return;\n      rows.push({"
+        },
+        {
+          "task": "015",
+          "before": "        level: node.level,\n        name: node.name,\n        status: node.status,\n        sort: position + 1,\n        productCount: node.productCount,\n        createdByName: node.createdByName,\n        createdAt: formatDateTime(node.createdAt),",
+          "after": "        level: node.level,\n        name: node.name,\n        status: node.status,\n        productCount: node.productCount,\n        createdByName: node.createdByName,\n        createdAt: formatDateTime(node.createdAt),"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      action=\"新增\"\n      title=\"新增下级分类\"\n      :loading=\"formSubmitting\"\n",
+          "after": "      action=\"新增\"\n      title=\"是否新增下级分类？\"\n      :loading=\"formSubmitting\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按验收反馈将门店分类新增弹窗的层级数字与按钮统一为汉字",
+          "before": "      :header=\"formMode === 'create' ? `新增${formLevel}级分类` : '编辑分类'\"\n",
+          "after": "      :header=\"formMode === 'create' ? `新增${['一', '二', '三'][formLevel - 1]}级分类` : '编辑分类'\"\n"
         }
       ]
     },
@@ -14702,6 +15406,13 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  if (!confirmState.row) return;\n\n  const targetName = confirmState.row.name;\n  try {\n    if (confirmState.type === 'delete') {\n      await deleteSupplier(confirmState.row.id);\n      tableData.value = tableData.value.filter((item) => item.id !== confirmState.row?.id);\n      ensureCurrentPage();\n    } else {\n      await persistSupplierStatus(confirmState.row, confirmState.type === 'enable' ? 'normal' : 'disabled');\n    }\n\n    closeConfirmDialog();\n    if (confirmState.type === 'delete') {\n      adminFeedback.deleted(targetName);\n    } else {\n      adminFeedback.actionSuccess({\n        action: confirmState.type === 'enable' ? '启用' : '停用',\n        target: targetName,\n      });\n    }\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(async () => {\n",
           "after": "  if (!confirmState.row) return;\n\n  const targetName = confirmState.row.name;\n  const target = confirmState.row;\n  const operationType = confirmState.type;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteSupplier(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('供应商未删除，请刷新后重试');\n        tableData.value = tableData.value.filter((item) => item.id !== target.id);\n        ensureCurrentPage();\n      } else {\n        await persistSupplierStatus(target, operationType === 'enable' ? 'normal' : 'disabled');\n        if (!current()) return;\n      }\n\n      closeConfirmDialog();\n      if (operationType === 'delete') {\n        adminFeedback.deleted(targetName);\n      } else {\n        adminFeedback.actionSuccess({\n          action: operationType === 'enable' ? '启用' : '停用',\n          target: targetName,\n        });\n      }\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(async () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n",
+          "after": "      width=\"480px\"\n      :header=\"dialogMode === 'create' ? '新增供应商' : '编辑供应商'\"\n      :confirm-btn=\"{ loading: handleSubmitPending }\"\n"
         }
       ]
     },
@@ -14884,6 +15595,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    changingStatus.value = false;\n  }\n};\nconst remove = async () => {\n  if (!deleting.value || saving.value) return;\n  const target = deleting.value;\n",
           "after": "    changingStatus.value = false;\n  }\n};\nconst openDelete = (row: SupplierSupplyTypeRecord) => operations.check(`delete:${row.id}`,\n  () => checkSupplierSupplyTypeDelete(row.id).then(requireCondition),\n  () => { deleting.value = row; },\n);\nconst remove = async () => {\n  if (!deleting.value || saving.value) return;\n  const target = deleting.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :visible=\"statusDialogVisible\"\n      :header=\"`是否${statusAction}`\"\n      width=\"440px\"\n",
+          "after": "      :visible=\"statusDialogVisible\"\n      :header=\"`是否${statusAction}供货类型？`\"\n      width=\"440px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      :visible=\"Boolean(deleting)\"\n      header=\"删除供货类型\"\n      :confirm-btn=\"{ loading: saving }\"\n",
+          "after": "      :visible=\"Boolean(deleting)\"\n      header=\"是否删除供货类型？\"\n      :confirm-btn=\"{ loading: saving }\"\n"
         }
       ]
     },
@@ -15158,6 +15883,34 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "    businessSelection.value = [...businessSelection.value, business];\n  }\n};\n</script>\n\n<style scoped>\n",
           "after": "    businessSelection.value = [...businessSelection.value, business];\n  }\n};\noperations.onInvalidate(() => {\n  purgeDialogVisible.value = false;\n  purgeTarget.value = null;\n  confirmDialogVisible.value = false;\n  purgeSubmitting.value = false;\n  purgeConfirmationName.value = '';\n  purgePreview.value = null;\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                  >\n                    业务开通\n                  </t-link>\n",
+          "after": "                  >\n                    设置开通业务\n                  </t-link>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增租户' : '编辑租户'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"businessDialogVisible\"\n      header=\"业务开通\"\n      width=\"520px\"\n",
+          "after": "      v-model:visible=\"businessDialogVisible\"\n      header=\"设置租户开通业务\"\n      width=\"520px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"purge\"\n      header=\"彻底删除租户\"\n      width=\"560px\"\n",
+          "after": "      confirm-function=\"purge\"\n      header=\"是否彻底删除租户？\"\n      width=\"560px\"\n"
         }
       ]
     },
@@ -15415,6 +16168,34 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "});\n\nonMounted(loadStorePage);\n</script>\n\n<style scoped>\n",
           "after": "});\n\nonMounted(loadStorePage);\noperations.onInvalidate(() => {\n  confirmDialogVisible.value = false;\n  deletePlanHash.value = '';\n});\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "                    :theme=\"buttonTheme('edit')\"\n                    aria-label=\"修改门店级别\"\n                    @click=\"openLevelDialog(row)\"\n",
+          "after": "                    :theme=\"buttonTheme('edit')\"\n                    aria-label=\"调整门店级别\"\n                    @click=\"openLevelDialog(row)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增门店' : '编辑门店'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      confirm-function=\"edit\"\n      header=\"门店级别\"\n      dialog-class-name=\"zdm-admin-single-form\"\n",
+          "after": "      confirm-function=\"edit\"\n      header=\"调整门店级别\"\n      dialog-class-name=\"zdm-admin-single-form\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"deleteResultVisible\"\n      header=\"删除结果\"\n      confirm-function=\"close\"\n",
+          "after": "      v-model:visible=\"deleteResultVisible\"\n      header=\"门店彻底删除结果\"\n      confirm-function=\"close\"\n"
         }
       ]
     },
@@ -15473,7 +16254,7 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n",
           "after": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n    {\n      path: '/store/bundle-management',\n      name: 'storeBundleManagement',\n      component: () => import('@/pages/store-bundles/index.vue'),\n    },\n"
         }
@@ -15586,14 +16367,14 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      { label: '服务管理', path: '/store/service-management', permissionPrefix: 'store.service-management' },\n    ],\n",
           "after": "      { label: '服务管理', path: '/store/service-management', permissionPrefix: 'store.service-management' },\n      { label: '组合套装管理', path: '/store/bundle-management', permissionPrefix: 'store.bundle-management' },\n    ],\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'admin.tenant.store-category-management') {\n",
           "after": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');\n  if (prefix === 'admin.tenant.store-category-management') {\n"
         }
@@ -16060,21 +16841,21 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "    expect(normalizeTerminalPermissions('store', grants)).toEqual(grants);\n    expect(grants.every((value) => /^store\\.(finished-stock-management|accessory-management|service-management)\\./.test(value))).toBe(\n      true,\n",
           "after": "    expect(normalizeTerminalPermissions('store', grants)).toEqual(grants);\n    expect(grants.every((value) => /^store\\.(finished-stock-management|accessory-management|service-management|bundle-management)\\./.test(value))).toBe(\n      true,\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      '服务管理',\n    ]);\n",
           "after": "      '服务管理',\n      '组合套装管理',\n    ]);\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      ['服务管理', 'store.service-management.menu', false],\n    ]);\n",
           "after": "      ['服务管理', 'store.service-management.menu', false],\n      ['组合套装管理', 'store.bundle-management.menu', false],\n    ]);\n"
         }
@@ -16261,7 +17042,7 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => [\n  { label: '查看', value: `${scope}.view` },\n",
           "after": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [\n  { label: '查看', value: `${scope}.view` },\n"
         }
@@ -16472,7 +17253,7 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "    },\n  ],\n",
           "after": "    },\n    {\n      label: '组合套装管理', value: 'store.bundle-management.menu', direct: false,\n      pages: [{ label: '组合套装管理页', value: 'store.bundle-management',\n        actions: [{ label: '组合套装管理', value: 'store.bundle-management.manage' }], tabs: [] }],\n    },\n  ],\n"
         }
@@ -17065,6 +17846,20 @@
           "reason": "2026-10-22 user approved reusing public pagination styles and removing legacy style hooks only; all business props and handlers retained.",
           "before": "class=\"order-pagination\"",
           "after": "class=\"zdm-admin-pagination\""
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      </template>\n    </AdminListPage>\n    <AdminDialog\n      v-model:visible=\"previewVisible\"\n      :confirmation=\"{ kind: 'none' }\"\n      confirm-function=\"close\"\n      :header=\"previewTitle\"\n      width=\"min(960px, 94vw)\"\n      mode=\"modal\"\n      show-overlay\n      close-on-overlay-click\n      :footer=\"false\"\n      @close=\"previewVisible = false\"\n    >\n      <img v-if=\"previewVisible\" :src=\"previewUrl\" :alt=\"previewTitle\" style=\"max-width: 100%\" />\n    </AdminDialog>\n    <div class=\"zdm-admin-pagination\">\n      <t-pagination v-bind=\"visiblePagination\" @change=\"emit('pageChange', $event)\" />\n",
+          "after": "      </template>\n    </AdminListPage>\n    <AdminMediaPreviewDialog\n      v-model:visible=\"previewVisible\"\n      :header=\"previewTitle\"\n      @close=\"previewVisible = false\"\n    >\n      <img v-if=\"previewVisible\" :src=\"previewUrl\" :alt=\"previewTitle\" />\n    </AdminMediaPreviewDialog>\n    <div class=\"zdm-admin-pagination\">\n      <t-pagination v-bind=\"visiblePagination\" @change=\"emit('pageChange', $event)\" />\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import {\n  AdminListPage,\n  AdminDialog,\n  adminFeedback,\n  type ListAction,\n",
+          "after": "import {\n  AdminListPage,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListAction,\n",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -17123,6 +17918,20 @@
           "stage": "before-migrations",
           "before": "<template>\n  <AdminDialog\n    :visible=\"visible\"\n    header=\"批量上架结果\"\n    width=\"max-content\"\n    dialog-class-name=\"zdm-operation-result-dialog\"\n    confirm-function=\"close\"\n    :confirmation=\"{ kind: 'acknowledgement', action: 'productBatchShelfResult' }\"\n    :cancel-btn=\"null\"\n    @update:visible=\"emit('update:visible', $event)\"\n    @confirm=\"emit('update:visible', false)\"\n    @close=\"emit('update:visible', false)\"\n  >\n    <t-typography-paragraph\n      >成功上架{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n    >\n    <t-table v-if=\"rows.length\" :data=\"rows\" :columns=\"columns\" row-key=\"key\" table-layout=\"auto\" />\n  </AdminDialog>\n</template>\n<script setup lang=\"ts\">\nimport { computed } from 'vue';\nimport { AdminDialog } from '@/components/foundation';\nimport { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = defineProps<{ visible: boolean; result: BatchShelfResult }>();\nconst emit = defineEmits<{ 'update:visible': [value: boolean] }>();\nconst rows = computed(() => groupShelfFailures(props.result.failures));\nconst columns = [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: '失败原因' },\n",
           "after": "<template>\n  <AdminDialog\n    :visible=\"visible\"\n    :header=\"`批量${operation}结果`\"\n    width=\"max-content\"\n    dialog-class-name=\"zdm-operation-result-dialog\"\n    confirm-function=\"close\"\n    :confirmation=\"{ kind: 'acknowledgement', action: 'productBatchShelfResult' }\"\n    :cancel-btn=\"null\"\n    @update:visible=\"emit('update:visible', $event)\"\n    @confirm=\"emit('update:visible', false)\"\n    @close=\"emit('update:visible', false)\"\n  >\n    <t-typography-paragraph\n      >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n    >\n    <t-table v-if=\"rows.length\" :data=\"rows\" :columns=\"columns\" row-key=\"key\" table-layout=\"auto\" />\n  </AdminDialog>\n</template>\n<script setup lang=\"ts\">\nimport { computed } from 'vue';\nimport { AdminDialog } from '@/components/foundation';\nimport { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; operation?: '上架' | '删除' }>(), {\n  operation: '上架',\n});\nconst emit = defineEmits<{ 'update:visible': [value: boolean] }>();\nconst rows = computed(() => groupShelfFailures(props.result.failures));\nconst columns = [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: '失败原因' },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "    :visible=\"visible\"\n    :header=\"`批量${operation}结果`\"\n    width=\"max-content\"\n",
+          "after": "    :visible=\"visible\"\n    :header=\"operation === '设置分类' ? '商品分类批量设置结果' : `${objectType}批量${operation}结果`\"\n    width=\"max-content\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n});\n",
+          "after": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n  objectType: '商品',\n});\n"
         }
       ]
     },
@@ -17239,46 +18048,67 @@
           "after": "          >\n        </div>\n        <t-tag v-if=\"detail.product.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag\n        ><t-tag v-else-if=\"detail.product.inSelection\" theme=\"success\" variant=\"light\">{{ selectionLabel(detail.product) }}</t-tag\n        ><t-tag v-if=\"detail.product.soldOut\" theme=\"warning\" variant=\"light\">已售完</t-tag>\n        <t-tag\n          v-for=\"reason in detail.product.reasons.filter((r) => !r.includes('已加入门店') && !r.includes('已售完'))\"\n"
         },
         {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { computed, ref, watch, onBeforeUnmount } from 'vue';\nimport { AdminDialog } from '@/components/foundation';\nimport type { CenterDetail, CenterProduct } from '@/services/storeSelectionCenter';\nimport { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\n",
+          "after": "import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { computed, ref, watch, onBeforeUnmount } from 'vue';\nimport { AdminMediaPreviewDialog } from '@/components/foundation';\nimport type { CenterDetail, CenterProduct } from '@/services/storeSelectionCenter';\nimport { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "    </template>\n  </t-drawer>\n  <AdminDialog\n    :visible=\"Boolean(mediaPreview)\"\n    header=\"商品媒体\"\n    :footer=\"false\"\n    :confirmation=\"{ kind: 'none' }\"\n    confirm-function=\"close\"\n    mode=\"modal\"\n    show-overlay\n    close-on-overlay-click\n    width=\"min(960px, 94vw)\"\n    @close=\"mediaPreview = null\"\n    @update:visible=\"!$event && (mediaPreview = null)\"\n",
+          "after": "    </template>\n  </t-drawer>\n  <AdminMediaPreviewDialog\n    :visible=\"Boolean(mediaPreview)\"\n    header=\"商品媒体\"\n    @close=\"mediaPreview = null\"\n    @update:visible=\"!$event && (mediaPreview = null)\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "014",
+          "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
+          "before": "      playsinline\n      class=\"center-description-preview\"\n  /></AdminDialog>\n</template>\n<style scoped>\n.center-description-preview {\n  max-width: 100%;\n  max-height: calc(100dvh - 160px);\n}\n\n.selection-sales-table :deep(.selection-sales-heading),\n",
+          "after": "      playsinline\n      class=\"center-description-preview\"\n  /></AdminMediaPreviewDialog>\n</template>\n<style scoped>\n\n.selection-sales-table :deep(.selection-sales-heading),\n",
+          "stage": "before-migrations"
+        },
+        {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n",
           "after": "<script setup lang=\"ts\">\nimport './selection-detail.css';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n",
           "after": "import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; skuPriceFormat?: (price: number | null) => string; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst descriptionMedia = computed(() => {\n",
           "after": "const video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information, props.skuPriceFormat) : null));\nconst descriptionMedia = computed(() => {\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      <div class=\"detail-product-summary\">\n        <div class=\"product-name\">{{ detail.product.name }}</div>\n",
           "after": "      <div class=\"detail-product-summary\">\n        <slot name=\"summary\">\n        <div class=\"product-name\">{{ detail.product.name }}</div>\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "        >\n      </div>\n",
           "after": "        >\n        </slot>\n      </div>\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "商品详情底部复用同店已上架的关联套装展示",
-          "before": "        /></t-card>\n      </t-space>",
-          "after": "        /></t-card>\n        <slot name=\"related\" />\n      </t-space>"
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
+          "before": "        /></t-card>\n      </t-space>\n",
+          "after": "        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n"
         }
       ]
     },
@@ -17436,6 +18266,13 @@
           "stage": "before-migrations",
           "before": "                :total=\"basketTotal\"\n                :current=\"basketPage\"\n                :page-size=\"basketPageSize\"\n                :page-size-options=\"[5, 10, 20]\"\n                @change=\"changeBasketPage\"\n              />\n            </div>\n",
           "after": "                :total=\"basketTotal\"\n                :current=\"basketPage\"\n                :page-size=\"basketPageSize\"\n                @change=\"changeBasketPage\"\n              />\n            </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "016",
+          "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
+          "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
+          "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
         }
       ]
     },
@@ -17453,49 +18290,49 @@
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  margin: 0;\n}\n.detail-media-layout {\n  display: grid;\n  grid-template-columns: 82px minmax(0, 1fr);\n  gap: 20px;\n  align-items: start;\n  margin-bottom: 24px;\n}\n.media-thumbnails {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  overflow-y: auto;\n}\n.media-thumb {\n  flex-direction: column;\n  align-items: center;\n  gap: 4px;\n  font: var(--td-font-body-small);\n}\n.media-thumb > span {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  white-space: nowrap;\n}\n.detail-media-main {\n  min-width: 0;\n}\n.media-stage {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: var(--td-bg-color-container);\n}\n.media-stage > img,\n.media-stage > video {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}\n@media (prefers-reduced-motion: no-preference) {\n  .selection-center .product-image > img {\n",
           "after": "  margin: 0;\n}\n@media (prefers-reduced-motion: no-preference) {\n  .selection-center .product-image > img {\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  .quick-filter-group {\n    gap: 12px;\n  }\n  .detail-media-layout {\n    grid-template-columns: 70px minmax(0, 1fr);\n    gap: 12px;\n  }\n  .media-stage {\n    height: 260px;\n  }\n}\n",
           "after": "  .quick-filter-group {\n    gap: 12px;\n  }\n}\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": ".selection-center .platform-body {\n  padding-top: 12px;\n}\n.media-thumbnails > .t-tag {\n  height: auto;\n}\n.selection-center .market-search,\n",
           "after": ".selection-center .platform-body {\n  padding-top: 12px;\n}\n.selection-center .market-search,\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  flex-direction: column;\n  pointer-events: none;\n}\n.media-thumbnails {\n  scrollbar-width: none;\n}\n.media-thumbnails::-webkit-scrollbar {\n  display: none;\n}\n.media-thumb {\n  position: relative;\n  width: 56px;\n  height: 56px;\n  display: block;\n}\n.media-thumb > img {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  object-position: center;\n}\n.thumbnail-play-icon {\n  position: absolute;\n  top: 50%;\n  left: 50%;\n  transform: translate(-50%, -50%);\n  color: var(--td-brand-color);\n  width: 20px;\n  height: 20px;\n}\n.media-stage > img {\n  object-fit: cover;\n  object-position: center;\n}\n@media (prefers-reduced-motion: no-preference) {\n",
           "after": "  flex-direction: column;\n  pointer-events: none;\n}\n@media (prefers-reduced-motion: no-preference) {\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  box-shadow: none;\n  outline: none;\n}\n.media-thumbnails {\n  height: 312px;\n  max-height: 312px;\n}\n.media-stage {\n  height: 312px;\n}\n.media-thumbnails > .t-tag {\n  flex: 0 0 auto;\n}\n.basket-empty {\n",
           "after": "  box-shadow: none;\n  outline: none;\n}\n.basket-empty {\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "}\n\n.media-mode-switch {\n  display: flex;\n  justify-content: center;\n  margin-top: 12px;\n}\n.detail-product-summary {\n  margin-bottom: 24px;\n}\n.detail-product-summary > .product-name {\n  font: var(--td-font-title-medium);\n}\n.detail-price-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 24px;\n  margin-top: 8px;\n}\n.detail-price-row > .price {\n  margin-top: 0;\n  font: var(--td-font-title-large);\n}\n.detail-product-summary .price {\n  color: #ff5000;\n}\n.detail-product-summary > .product-name {\n  font: var(--td-font-body-medium);\n  color: var(--td-text-color-secondary);\n}\n.detail-price-row {\n  margin-top: var(--td-comp-margin-s);\n}\n.detail-product-summary .detail-price-row > .price {\n  font: var(--td-font-title-medium);\n}\n\n/* PRD 4.3: keep the approved search and filters visible after the header scrolls away. */\n.selection-center .sticky-chrome.is-compact {\n",
           "after": "}\n\n/* PRD 4.3: keep the approved search and filters visible after the header scrolls away. */\n.selection-center .sticky-chrome.is-compact {\n"
         },
         {
           "task": "017",
           "stage": "before-migrations",
-          "reason": "017 按已确认的组合套装管理 V1.2 与统一管理权限接入门店菜单、商品详情及共用展示。",
+          "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  border: 0;\n}\n.media-thumbnails > .t-tag {\n  justify-content: center;\n}\n\n.selection-center .basket-product {\n",
           "after": "  border: 0;\n}\n\n.selection-center .basket-product {\n"
         }

@@ -84,7 +84,7 @@
     <t-dialog
       v-model:visible="formDialogVisible"
       dialog-class-name="zdm-admin-dialog zdm-admin-single-form"
-      :header="dialogMode === 'create' ? '新增' : '编辑'"
+      :header="dialogMode === 'create' ? '新增角色' : '编辑角色'"
       width="480px"
       placement="center"
       :close-on-overlay-click="true"
@@ -120,7 +120,7 @@
 
     <t-dialog
       v-model:visible="permissionDialogVisible"
-      header="权限配置"
+      header="配置角色权限"
       width="min(1560px, calc(100vw - 48px))"
       placement="center"
       :close-on-overlay-click="true"
@@ -140,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
 import { usePendingAction } from '@/composables/usePendingAction';
@@ -383,6 +384,10 @@ const closeFormDialog = () => {
   formRef.value?.clearValidate();
 };
 
+const beginHandleSubmitFeedback = useServerFieldValidation(
+  () => formDialogVisible.value, formRef,
+  () => ({ name: formData.name, remark: formData.remark }),
+);
 const handleSubmit = async () => {
   const result = await formRef.value?.validate();
   if (result !== true) return rejectFormSubmission(formRef.value);
@@ -391,6 +396,7 @@ const handleSubmit = async () => {
   const roleRemark = formData.remark.trim().slice(0, 100);
 
   let refresh = false;
+  const reportFieldError = beginHandleSubmitFeedback();
   try {
     if (dialogMode.value === 'create') {
       await createRole({
@@ -420,6 +426,7 @@ const handleSubmit = async () => {
     }
     if (refresh) void loadRoles();
   } catch (error) {
+    if (await reportFieldError(error)) return;
     adminFeedback.error(error instanceof Error ? error.message : '操作失败');
   }
 };
