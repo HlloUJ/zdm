@@ -1731,7 +1731,7 @@
       }
     },
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
-      "script": "84db9544d51600093c210988d78549102b2949b92d9fda907e455b88947c0a62",
+      "script": "106bccc52a9563f4bcc03d45131411df2766efa41fbb06bb6597c7dcb5abe7ba",
       "actions": {
         "change → switchKind": "query",
         "choose → chooseCategory": "query",

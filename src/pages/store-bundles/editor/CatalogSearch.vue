@@ -6,55 +6,63 @@
     aria-label="待选商品查询"
     @keydown.esc="closeWithEscape"
   >
-    <t-tabs class="ds-kind-tabs" aria-label="商品类型" :value="filters.kind" :list="kindTabs" @change="switchKind" />
     <div class="ds-query-row">
-      <div class="ds-query-fields">
-        <t-form-item :label-width="0" role="group" aria-label="商品名称或 ID">
-          <ProductAutocomplete
-            v-model:allow-suggestions="allowSuggestions"
-            :keyword="draft.keyword"
-            :matches="suggestions"
-            :attach="popupHost"
-            @input="typeKeyword"
-            @choose="chooseSuggestion"
-            @enter="closePopups"
-          />
-        </t-form-item>
-        <t-form-item :label-width="0" role="group" aria-label="门店分类">
-          <TSelectInput
-            class="ds-category-input"
-            :value="draft.category?.label ?? ''"
-            :disabled="!categoryTypes.length"
-            clearable
-            :placeholder="controlPlaceholder('门店分类', 'select')"
-            :popup-visible="categoryOpen"
-            :popup-props="categoryPopup"
-            @popup-visible-change="setCategoryOpen"
-            @click="setCategoryOpen(true)"
-            @keydown.enter.prevent="setCategoryOpen(true)"
-            @keydown.down.prevent="setCategoryOpen(true)"
-            @clear="chooseCategory(null)"
-          >
-            <template #suffixIcon><ChevronDownIcon /></template>
-            <template #panel>
-              <div ref="categoryPanelHost">
-                <SelectionCategoryPanel
-                  :visible="categoryOpen"
-                  :types="categoryTypes"
-                  :trees="storeCategoryTrees"
-                  :selected-category="draft.category"
-                  :max-width="availablePanelWidth"
-                  :max-height="panelHeight"
-                  @choose="chooseCategory"
-                />
-              </div>
-            </template>
-          </TSelectInput>
-        </t-form-item>
-        <t-form-item class="ds-stock-field" :label-width="0">
-          <t-checkbox v-model="draft.inStockOnly">仅看有货</t-checkbox>
-        </t-form-item>
-      </div>
+      <t-radio-group
+        class="ds-kind-tabs"
+        role="radiogroup"
+        aria-label="商品类型"
+        name="bundle-catalog-kind"
+        theme="button"
+        variant="outline"
+        :value="filters.kind"
+        :options="kindTabs"
+        @change="switchKind"
+      />
+      <t-form-item :label-width="0" role="group" aria-label="商品名称或 ID">
+        <ProductAutocomplete
+          v-model:allow-suggestions="allowSuggestions"
+          :keyword="draft.keyword"
+          :matches="suggestions"
+          :attach="popupHost"
+          @input="typeKeyword"
+          @choose="chooseSuggestion"
+          @enter="closePopups"
+        />
+      </t-form-item>
+      <t-form-item :label-width="0" role="group" aria-label="门店分类">
+        <TSelectInput
+          class="ds-category-input"
+          :value="draft.category?.label ?? ''"
+          :disabled="!categoryTypes.length"
+          clearable
+          :placeholder="controlPlaceholder('门店分类', 'select')"
+          :popup-visible="categoryOpen"
+          :popup-props="categoryPopup"
+          @popup-visible-change="setCategoryOpen"
+          @click="setCategoryOpen(true)"
+          @keydown.enter.prevent="setCategoryOpen(true)"
+          @keydown.down.prevent="setCategoryOpen(true)"
+          @clear="chooseCategory(null)"
+        >
+          <template #suffixIcon><ChevronDownIcon /></template>
+          <template #panel>
+            <div ref="categoryPanelHost">
+              <SelectionCategoryPanel
+                :visible="categoryOpen"
+                :types="categoryTypes"
+                :trees="storeCategoryTrees"
+                :selected-category="draft.category"
+                :max-width="availablePanelWidth"
+                :max-height="panelHeight"
+                @choose="chooseCategory"
+              />
+            </div>
+          </template>
+        </TSelectInput>
+      </t-form-item>
+      <t-form-item class="ds-stock-field" :label-width="0">
+        <t-checkbox v-model="draft.inStockOnly">仅看有货</t-checkbox>
+      </t-form-item>
       <div class="ds-query-actions">
         <t-button type="button" :theme="buttonTheme('search')" @click="search">查询</t-button>
         <t-button type="button" :theme="buttonTheme('reset')" @click="reset">重置</t-button>
@@ -64,7 +72,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { SelectInput as TSelectInput, type PopupProps, type TabValue } from 'tdesign-vue-next';
+import { SelectInput as TSelectInput, type PopupProps, type RadioValue } from 'tdesign-vue-next';
 import { ChevronDownIcon } from 'tdesign-icons-vue-next';
 import SelectionCategoryPanel from '@/pages/selection-center/components/SelectionCategoryPanel.vue';
 import type { CategoryNode } from '@/services/storeSelectionCenter';
@@ -92,7 +100,7 @@ const kindTabs = (['全部', ...kinds] as const).map((value) => ({
   value, label: value === '成品现货' ? '成品' : value,
 }));
 const categoryTypes = computed(() => categoryTypesForKind(props.filters.kind));
-function switchKind(value: TabValue) {
+function switchKind(value: RadioValue) {
   const tab = kindTabs.find((item) => item.value === value);
   if (!tab || tab.value === props.filters.kind) return;
   const allowed = categoryTypesForKind(tab.value);
@@ -212,41 +220,27 @@ function reset() {
   margin-bottom: var(--td-comp-margin-l);
   position: relative;
 }
-.ds-kind-tabs {
-  margin-bottom: var(--td-comp-margin-m);
-}
-.ds-query-row,
-.ds-query-fields,
-.ds-query-actions {
-  display: flex;
+.ds-query-row {
+  display: grid;
+  grid-template-columns: max-content repeat(2, minmax(7rem, 1fr)) max-content max-content;
   align-items: center;
+  gap: var(--td-comp-margin-s);
+  overflow-x: auto;
 }
-.ds-query-row,
-.ds-query-fields {
-  flex-wrap: wrap;
-  gap: var(--td-comp-margin-s) var(--td-comp-margin-m);
-}
-.ds-query-fields {
-  flex: 1 1 28rem;
-  min-width: 0;
-}
-.ds-query-fields > .t-form__item {
-  flex: 1 1 6rem;
-  min-width: 0;
-  max-width: 14rem;
-  margin: 0;
-}
-.ds-query-fields > .ds-stock-field {
-  flex: 0 0 auto;
+.ds-kind-tabs,
+.ds-stock-field {
   white-space: nowrap;
 }
-.ds-query-fields :is(.t-form__controls, .t-form__controls-content) {
+.ds-query-row > .t-form__item {
+  min-width: 0;
+  margin: 0;
+}
+.ds-query-row :is(.t-form__controls, .t-form__controls-content) {
   min-width: 0;
 }
 .ds-query-actions {
-  flex: none;
+  display: flex;
   gap: var(--td-comp-margin-s);
-  margin-inline-start: auto;
 }
 .ds-catalog-filters .selection-category-panel {
   max-width: var(--ds-category-content-width, max-content);

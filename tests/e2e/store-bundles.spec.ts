@@ -85,8 +85,21 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     .not.toBe(await zero.evaluate((el) => getComputedStyle(el).color));
   await page.keyboard.press('Escape');
   await expect(sales).toHaveCount(0);
-  const tabs = editor.locator('.ds-kind-tabs .t-tabs__nav-item');
+  const types = editor.getByRole('radiogroup', { name: '商品类型' });
+  const tabs = types.locator('label');
   await expect(tabs).toHaveText(['全部', '成品', '配件', '服务']);
+  await expect(types.getByRole('radio', { name: '全部' })).toBeChecked();
+  const toolbar = editor.getByRole('search', { name: '待选商品查询' });
+  for (const width of [1694, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect.poll(() => toolbar.evaluate((region) => {
+      const row = region.querySelector<HTMLElement>('.ds-query-row')!;
+      const controls = Array.from(region.querySelectorAll('.ds-kind-tabs, .t-form__item, .ds-query-actions button'),
+        el => el.getBoundingClientRect());
+      const overlap = Math.min(...controls.map(box => box.bottom)) - Math.max(...controls.map(box => box.top));
+      return overlap > 0 && row.scrollWidth <= row.clientWidth;
+    })).toBe(true);
+  }
   const term = editor.getByPlaceholder('请输入商品名称/ID');
   const stock = editor.locator('label.t-checkbox').filter({ hasText: '仅看有货' });
   await stock.click();
