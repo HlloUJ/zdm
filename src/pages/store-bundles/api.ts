@@ -28,4 +28,3 @@ export const actOnBundles = (context: string, action: BundleBatchAction, ids: nu
     successCount: number;
     failures: { id: number; reason: string }[];
   }>(base + '/actions', { method: 'POST', body: JSON.stringify({ context, action, ids }) });
-export const relatedBundles = (type: string, id: number) => request<Bundle[]>(base + '/related/' + type + '/' + id);

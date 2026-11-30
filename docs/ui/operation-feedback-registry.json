@@ -680,7 +680,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "c3fd7bb3d8159e262e6580e1ee0bf6f6d31f57fc220b72b4f934051d6630a8f8",
+      "script": "60d49ba8e6f52c226e6879ff815eb0f2cde0cd3ca1d0b132b7a560228e85a4ec",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -697,7 +697,7 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "6c84bba90b9150c4e6dea667dd286ee1d94469d1e2c70d241328a033f02d8fe2",
+      "script": "10219ffd5377d504ca115603cb6e27688c62ce8201188a17579001f69e8f2982",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -1167,7 +1167,7 @@
       }
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
-      "script": "80657e4dee7afb433e5c5cb3132a6e21f2f5a1971c32c8f8e20d059ee74ca41a",
+      "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
       "actions": {
         "change → mode = 'gallery'; index = i;": "view",
         "change → mode = 'video'": "view",
@@ -1605,7 +1605,7 @@
       }
     },
     "src/pages/store-services/index.vue": {
-      "script": "b751f04db097cb3a424ee01010cd34102530887f2295149cbce4b56d326a91c4",
+      "script": "54bedfce85f3f68a49323d008038820622925ebaa2a1b4cb65de71b6dcc7406a",
       "actions": {
         "action → openCreate": "form",
         "blur → priceTouched = true": "form",
@@ -1723,12 +1723,6 @@
       "script": "89394a628b2c471e359777d2834e221c3e859ae4d2d9f4c7d112f3204e58f469",
       "actions": {}
     },
-    "src/pages/store-bundles/RelatedBundles.vue": {
-      "script": "e73342c7e50cd113fc09424e57af510448e03b57f67ff63403d8e8b20c01c72b",
-      "actions": {
-        "click → load": "query"
-      }
-    },
     "src/pages/store-bundles/RowActions.vue": {
       "script": "c5eedb7deb278767f569b808233ad653092583843c2a2d3d408acdb2196235b1",
       "actions": {
@@ -1737,22 +1731,19 @@
       }
     },
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
-      "script": "f5ad4cd305699de6a348d27eb7f137bcfb52d4de41e0f97aab326866889e88c6",
+      "script": "84db9544d51600093c210988d78549102b2949b92d9fda907e455b88947c0a62",
       "actions": {
-        "change → setTypes": "query",
+        "change → switchKind": "query",
         "choose → chooseCategory": "query",
         "choose → chooseSuggestion": "query",
         "clear → chooseCategory(null)": "query",
-        "click → ": "query",
         "click → reset": "query",
         "click → search": "query",
         "click → setCategoryOpen(true)": "query",
-        "close → setTypes(draft.types.filter((value) => value !== type))": "query",
         "enter → closePopups": "query",
         "input → typeKeyword": "query",
         "keydown → closeWithEscape": "query",
         "keydown → setCategoryOpen(true)": "query",
-        "mousedown → ": "query",
         "popup-visible-change → setCategoryOpen": "query"
       }
     },
@@ -1790,7 +1781,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "ff20c5d8acd7e9b6cef236843327543175471323fba6d5a2bb2538f49d5b1d52",
+      "script": "260706eb82db0ccf0997ce22161d006f7c332717b7cc2f6661133a8be282f6a8",
       "actions": {
         "action → action": "@bundleRow",
         "bulk → bulk": "@bundleBatch",
@@ -2562,7 +2553,7 @@
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 28,
+      "patchCount": 30,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2714,12 +2705,26 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "        </template>\n      </StoreProductDetail>\n      <RelatedBundles :type=\"commodity.scope\" :id=\"product.id\"/>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n",
+          "after": "        </template>\n      </StoreProductDetail>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
+          "after": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
         }
       ]
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 69,
+      "patchCount": 71,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3108,6 +3113,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "    <t-drawer :visible=\"detailVisible || detailIndicator\" @close=\"closeProductDetail\" header=\"商品详情\" size=\"min(1200px, 100%)\" :footer=\"false\">\n      <t-loading v-if=\"detailIndicator\" />\n      <template v-else-if=\"current && detailVisible\"><StoreProductDetail :product=\"current\" /><RelatedBundles :type=\"commodity.scope\" :id=\"current.id\" /></template>\n    </t-drawer>\n\n",
+          "after": "    <t-drawer :visible=\"detailVisible || detailIndicator\" @close=\"closeProductDetail\" header=\"商品详情\" size=\"min(1200px, 100%)\" :footer=\"false\">\n      <t-loading v-if=\"detailIndicator\" />\n      <StoreProductDetail v-else-if=\"current && detailVisible\" :product=\"current\" />\n    </t-drawer>\n\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n",
+          "after": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n"
         }
       ]
     },
@@ -6796,7 +6815,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 14,
+      "patchCount": 15,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -6877,6 +6896,13 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "        /></t-card>\n      </t-space>\n",
           "after": "        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n    </template>\n",
+          "after": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n      </t-space>\n    </template>\n"
         }
       ]
     },
@@ -6914,7 +6940,7 @@
     },
     "src/pages/store-services/index.vue": {
       "baseSha256": "8783a73f8260831bd7529c751b3eba9e16695e03395ce5f9df5ae4cee4ebca54",
-      "patchCount": 12,
+      "patchCount": 14,
       "patches": [
         {
           "before": "    \"\n  />\n  <AdminDialog\n    :visible=\"!!preview\"\n    confirm-function=\"close\"\n    :confirmation=\"{ kind: 'none' }\"\n    mode=\"modal\"\n    show-overlay\n    close-on-overlay-click\n    @close=\"preview = ''\"\n    header=\"服务主图\"\n    :footer=\"false\"\n    width=\"min(960px, 94vw)\"\n    @update:visible=\"\n      (v) => {\n",
@@ -6975,6 +7001,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "    generation++;\n    listGeneration++;\n",
           "after": "    generation++;\n    detailSequence++;\n    detail.value=null;\n    listGeneration++;\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "        <t-descriptions-item label=\"价格\">¥{{detail.price}}</t-descriptions-item>\n        <t-descriptions-item label=\"状态\">{{detail.status==='enabled'?'启用':'停用'}}</t-descriptions-item></t-descriptions>\n      <RelatedBundles type=\"service\" :id=\"detail.id\"/>\n    </template>\n  </t-drawer>\n",
+          "after": "        <t-descriptions-item label=\"价格\">¥{{detail.price}}</t-descriptions-item>\n        <t-descriptions-item label=\"状态\">{{detail.status==='enabled'?'启用':'停用'}}</t-descriptions-item></t-descriptions>\n    </template>\n  </t-drawer>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "import { formatProductDateTime } from '@/utils/formatProductDateTime';\n\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nconst detail=ref<StoreService|null>(null);\nlet detailSequence=0;\n",
+          "after": "import { formatProductDateTime } from '@/utils/formatProductDateTime';\n\nconst detail=ref<StoreService|null>(null);\nlet detailSequence=0;\n"
         }
       ]
     },
@@ -7404,6 +7444,27 @@
     {
       "source": "src/pages/selection-center/components/SelectionDetail.vue",
       "sha256": "998b7ff89a93a94fe16d419a64991aa4f643df848fea3d66285f253ee900d735",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "0384ad20895684a88baa4971cf56500f6d4fab4361929aa857661db067c069dc",
       "pages": {
         "src/pages/selection-center/components/SelectionDetail.vue": {
           "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",

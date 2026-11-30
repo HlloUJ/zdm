@@ -6,6 +6,7 @@
     aria-label="待选商品查询"
     @keydown.esc="closeWithEscape"
   >
+    <t-tabs class="ds-kind-tabs" aria-label="商品类型" :value="filters.kind" :list="kindTabs" @change="switchKind" />
     <div class="ds-query-row">
       <div class="ds-query-fields">
         <t-form-item :label-width="0" role="group" aria-label="商品名称或 ID">
@@ -23,6 +24,7 @@
           <TSelectInput
             class="ds-category-input"
             :value="draft.category?.label ?? ''"
+            :disabled="!categoryTypes.length"
             clearable
             :placeholder="controlPlaceholder('门店分类', 'select')"
             :popup-visible="categoryOpen"
@@ -38,6 +40,7 @@
               <div ref="categoryPanelHost">
                 <SelectionCategoryPanel
                   :visible="categoryOpen"
+                  :types="categoryTypes"
                   :trees="storeCategoryTrees"
                   :selected-category="draft.category"
                   :max-width="availablePanelWidth"
@@ -47,39 +50,6 @@
               </div>
             </template>
           </TSelectInput>
-        </t-form-item>
-        <t-form-item class="ds-type-field" :label-width="0" role="group" aria-label="商品类型">
-          <t-select
-            class="ds-type-input"
-            :value="draft.types"
-            v-model:popup-visible="typesOpen"
-            multiple
-            clearable
-            :options="typeOptions"
-            :min-collapsed-num="1"
-            :popup-props="{ attach: popupHost }"
-            :placeholder="controlPlaceholder('成品/配件/服务', 'select')"
-            @change="setTypes"
-          >
-            <template #panelTopContent>
-              <div
-                v-if="draft.types.length"
-                class="ds-selected-types"
-                aria-label="已选商品类型"
-                @mousedown.prevent
-                @click.stop
-              >
-                <t-tag
-                  v-for="type in draft.types"
-                  :key="type"
-                  closable
-                  @close="setTypes(draft.types.filter((value) => value !== type))"
-                >
-                  {{ type }}
-                </t-tag>
-              </div>
-            </template>
-          </t-select>
         </t-form-item>
         <t-form-item class="ds-stock-field" :label-width="0">
           <t-checkbox v-model="draft.inStockOnly">仅看有货</t-checkbox>
@@ -94,7 +64,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { SelectInput as TSelectInput, type PopupProps, type SelectValue } from 'tdesign-vue-next';
+import { SelectInput as TSelectInput, type PopupProps, type TabValue } from 'tdesign-vue-next';
 import { ChevronDownIcon } from 'tdesign-icons-vue-next';
 import SelectionCategoryPanel from '@/pages/selection-center/components/SelectionCategoryPanel.vue';
 import type { CategoryNode } from '@/services/storeSelectionCenter';
@@ -102,10 +72,11 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { kinds, type Product } from '../bundleModel';
 import ProductAutocomplete from '../ProductAutocomplete.vue';
-import { defaultCatalogFilters, filterStoreProducts, type CatalogFilters } from './catalogFilters';
+import { categoryTypesForKind, defaultCatalogFilters, filterStoreProducts, type CatalogFilters } from './catalogFilters';
 
 const props = defineProps<{
   products: Product[];
+  filters: CatalogFilters;
   storeCategoryTrees: Record<'finished' | 'accessory', CategoryNode[]>;
 }>();
 const emit = defineEmits<{ search: [filters: CatalogFilters] }>();
@@ -114,14 +85,25 @@ const region = ref<HTMLElement | null>(null);
 const popupHost = () => region.value!;
 const categoryPanelHost = ref<HTMLElement | null>(null);
 const categoryOpen = ref(false);
-const typesOpen = ref(false);
 const allowSuggestions = ref(false);
 const availablePanelWidth = ref(0);
 const panelHeight = ref(480);
-const typeOptions = kinds.map((value) => ({ label: value, value }));
+const kindTabs = (['全部', ...kinds] as const).map((value) => ({
+  value, label: value === '成品现货' ? '成品' : value,
+}));
+const categoryTypes = computed(() => categoryTypesForKind(props.filters.kind));
+function switchKind(value: TabValue) {
+  const tab = kindTabs.find((item) => item.value === value);
+  if (!tab || tab.value === props.filters.kind) return;
+  const allowed = categoryTypesForKind(tab.value);
+  const compatible = (category: CategoryNode | null) => category && allowed.includes(category.type) ? category : null;
+  draft.value.category = compatible(draft.value.category);
+  closePopups();
+  emit('search', { ...props.filters, kind: tab.value, category: compatible(props.filters.category) });
+}
 const suggestions = computed(() => {
   if (!draft.value.keyword.trim()) return [];
-  return filterStoreProducts(props.products, { ...draft.value, productId: undefined });
+  return filterStoreProducts(props.products, { ...draft.value, kind: props.filters.kind, productId: undefined });
 });
 const categoryPopup: PopupProps = {
   attach: popupHost,
@@ -186,10 +168,9 @@ watch(
 onMounted(() => window.addEventListener('resize', measurePanel));
 onBeforeUnmount(() => window.removeEventListener('resize', measurePanel));
 function setCategoryOpen(open: boolean) {
-  categoryOpen.value = open;
+  categoryOpen.value = open && categoryTypes.value.length > 0;
   if (categoryOpen.value) {
     allowSuggestions.value = false;
-    typesOpen.value = false;
     measurePanel();
   }
 }
@@ -206,22 +187,18 @@ function chooseCategory(category: CategoryNode | null) {
   draft.value.category = category;
   closePopups();
 }
-function setTypes(value: SelectValue) {
-  draft.value.types = Array.isArray(value) ? kinds.filter((type) => value.includes(type)) : [];
-}
 function closePopups() {
   allowSuggestions.value = false;
   categoryOpen.value = false;
-  typesOpen.value = false;
 }
 function closeWithEscape(event: KeyboardEvent) {
-  if (!categoryOpen.value && !typesOpen.value && !(allowSuggestions.value && suggestions.value.length)) return;
+  if (!categoryOpen.value && !(allowSuggestions.value && suggestions.value.length)) return;
   event.stopPropagation();
   closePopups();
 }
 function search() {
   closePopups();
-  emit('search', { ...draft.value, keyword: draft.value.keyword.trim(), types: [...draft.value.types] });
+  emit('search', { ...draft.value, keyword: draft.value.keyword.trim(), kind: props.filters.kind });
 }
 function reset() {
   draft.value = defaultCatalogFilters();
@@ -234,6 +211,9 @@ function reset() {
   min-width: 0;
   margin-bottom: var(--td-comp-margin-l);
   position: relative;
+}
+.ds-kind-tabs {
+  margin-bottom: var(--td-comp-margin-m);
 }
 .ds-query-row,
 .ds-query-fields,
@@ -256,10 +236,6 @@ function reset() {
   max-width: 14rem;
   margin: 0;
 }
-.ds-query-fields > .ds-type-field {
-  flex-basis: 8rem;
-  max-width: 15rem;
-}
 .ds-query-fields > .ds-stock-field {
   flex: 0 0 auto;
   white-space: nowrap;
@@ -281,11 +257,5 @@ function reset() {
 .ds-catalog-filters .t-form__controls-content > :is(.t-auto-complete, .t-select-input, .t-select__wrap) {
   width: 100%;
   min-width: 0;
-}
-.ds-selected-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--td-comp-margin-xs);
-  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s);
 }
 </style>

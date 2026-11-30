@@ -174,7 +174,6 @@ onBeforeUnmount(unlock);
             :media="descriptionMedia"
             @preview="mediaPreview = $event"
         /></t-card>
-        <slot name="related" />
       </t-space>
     </template>
   </t-drawer>

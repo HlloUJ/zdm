@@ -10,6 +10,8 @@ import java.util.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -33,6 +35,16 @@ class BundleApiTest extends SpringContainerTestSupport {
   @Autowired BundleReader reader;
   @Autowired BundleOperations operations;
   @Autowired BundleController controller;
+  @Autowired @Qualifier("requestMappingHandlerMapping")
+  RequestMappingHandlerMapping requestMappings;
+
+  @Test void memberSearchIsAvailableOnlyFromBundleManagementRoutes() {
+    var paths = requestMappings.getHandlerMethods().entrySet().stream()
+        .filter(entry -> BundleController.class.isAssignableFrom(entry.getValue().getBeanType()))
+        .flatMap(entry -> entry.getKey().getPatternValues().stream()).toList();
+    assertThat(paths).contains("/api/admin/store-bundles/page", "/api/admin/store-bundles/suggestions")
+        .doesNotContain("/api/admin/store-bundles/related/{type}/{id}");
+  }
 
   @AfterEach void logout(){SecurityContextHolder.clearContext();}
   private void login(long store,String... permissions) {
@@ -53,7 +65,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     var first=operations.save(context,null,List.of(a,b));
     var replacement=operations.save(context,null,List.of(a,c));
     operations.change(context,first,"shelf");
-    assertThat(reader.related(scope,a.id())).extracting(BundleReader.Bundle::id).containsExactly(first);
+    assertThat(reader.search(scope,"selling","",a.id(),1).hits().getFirst().matches()).extracting(BundleReader.Bundle::id).containsExactly(first);
     var hit=reader.search(scope,"selling","服务1","",1).hits().getFirst();
     assertThat(hit.product().price()).containsExactly("0.00","0.00");
     assertThat(reader.suggest(scope,"selling","68943")).isEmpty();
@@ -65,7 +77,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     var batch=controller.actions(new BundleController.Action(context,"restore-stock",List.of(first,replacement))).data();
     assertThat(batch.successCount()).isEqualTo(1);
     assertThat(batch.failures()).containsExactly(new BundleController.Failure(first,"组合已存在"));
-    assertThat(reader.related(scope,a.id())).isEmpty();
+    assertThat(reader.search(scope,"selling","",a.id(),1).hits()).isEmpty();
     login(other,BundleOperations.MANAGE);
     var otherScope=operations.store();
     assertThat(reader.search(otherScope,"all","","",1).total()).isZero();

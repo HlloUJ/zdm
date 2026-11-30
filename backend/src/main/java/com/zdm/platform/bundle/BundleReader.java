@@ -73,11 +73,6 @@ public class BundleReader {
     }
     return List.copyOf(bundles.values());
   }
-  List<Bundle> related(Store s,String key) {
-    var args=scope(s);
-    String from=match(s,"selling","",key,args);
-    return hydrate(s,db.queryForList("SELECT b.id "+from+" ORDER BY b.created_at DESC,b.id DESC",args,Long.class));
-  }
   List<Product> suggest(Store s,String tab,String term) {
     if(term.isBlank()) return List.of();
     var args=scope(s);

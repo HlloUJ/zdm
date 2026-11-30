@@ -66,7 +66,6 @@
         <t-descriptions-item label="服务主图"><ServiceImage :service="detail" @preview="preview=$event" /></t-descriptions-item>
         <t-descriptions-item label="价格">¥{{detail.price}}</t-descriptions-item>
         <t-descriptions-item label="状态">{{detail.status==='enabled'?'启用':'停用'}}</t-descriptions-item></t-descriptions>
-      <RelatedBundles type="service" :id="detail.id"/>
     </template>
   </t-drawer>
   <AdminFormDialog
@@ -192,7 +191,6 @@ import ServiceImage from './ServiceImage.vue';
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import { formatProductDateTime } from '@/utils/formatProductDateTime';
 
-import RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';
 const detail=ref<StoreService|null>(null);
 let detailSequence=0;
 async function showDetails(id:number){

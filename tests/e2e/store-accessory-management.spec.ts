@@ -32,7 +32,6 @@ const permissions = [
 
 async function storeLogin(page: Page) {
   await installAdminApiMocks(page);
-  await page.route('**/api/admin/store-bundles/related/accessory/*', (route) => route.fulfill({ json: ok([]) }));
   await page.route('**/api/admin/store-accessory-products/list/categories', (route) => route.fulfill({ json: ok([]) }));
   await page.addInitScript((grants) => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
@@ -257,7 +256,7 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   await overlay.getByRole('button', { name: '详情' }).click();
   const detail = page.locator('.t-drawer--open');
   await expect(detail.getByText('门店商品详情')).toBeVisible();
-  await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息', '关联组合套装']);
+  await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
   await expect(detail.getByText('暂无关联套装',{exact:true})).toBeVisible();
   await expect(detail.getByText('家具 / 桌椅 / 餐桌', { exact: true })).toBeVisible();
   await expect(detail.getByText('本店状态', { exact: true })).toHaveCount(0);

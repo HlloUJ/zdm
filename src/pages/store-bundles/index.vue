@@ -84,9 +84,6 @@
           >
         </div>
       </template>
-      <template v-if="detail" #related>
-        <RelatedBundles :type="detail.record.product.type" :id="Number(detail.product.id.split(':')[1])" />
-      </template>
     </SelectionDetail>
     <AdminConfirmDialog
       v-if="pending"
@@ -155,7 +152,6 @@ import { getStoreFinishedProduct as getAccessory } from '@/services/storeAccesso
 import BrowseLayouts from './BrowseLayouts.vue';
 import ProductAutocomplete from './ProductAutocomplete.vue';
 import BundleEditor from './BundleEditor.vue';
-import RelatedBundles from './RelatedBundles.vue';
 import {
   money,
   unavailableState,

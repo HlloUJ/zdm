@@ -5990,6 +5990,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "        </template>\n      </StoreProductDetail>\n      <RelatedBundles :type=\"commodity.scope\" :id=\"product.id\"/>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n",
+          "after": "        </template>\n      </StoreProductDetail>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
+          "after": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
         }
       ]
     },
@@ -6834,6 +6848,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n",
           "after": "import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "    <t-drawer :visible=\"detailVisible || detailIndicator\" @close=\"closeProductDetail\" header=\"商品详情\" size=\"min(1200px, 100%)\" :footer=\"false\">\n      <t-loading v-if=\"detailIndicator\" />\n      <template v-else-if=\"current && detailVisible\"><StoreProductDetail :product=\"current\" /><RelatedBundles :type=\"commodity.scope\" :id=\"current.id\" /></template>\n    </t-drawer>\n\n",
+          "after": "    <t-drawer :visible=\"detailVisible || detailIndicator\" @close=\"closeProductDetail\" header=\"商品详情\" size=\"min(1200px, 100%)\" :footer=\"false\">\n      <t-loading v-if=\"detailIndicator\" />\n      <StoreProductDetail v-else-if=\"current && detailVisible\" :product=\"current\" />\n    </t-drawer>\n\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n",
+          "after": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n"
         }
       ]
     },
@@ -18109,6 +18137,13 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "        /></t-card>\n      </t-space>\n",
           "after": "        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n"
+        },
+        {
+          "task": "017",
+          "stage": "before-migrations",
+          "reason": "验收反馈：移除商品详情关联套装展示和查询。",
+          "before": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n        <slot name=\"related\" />\n      </t-space>\n    </template>\n",
+          "after": "            @preview=\"mediaPreview = $event\"\n        /></t-card>\n      </t-space>\n    </template>\n"
         }
       ]
     },

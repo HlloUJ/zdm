@@ -26,6 +26,6 @@ describe('套装价格与选品', () => {
     expect(filterStoreProducts(options, f)).toEqual([s]);
     expect(filterStoreProducts(options, f, new Set([p.id]))).toEqual([p, s]);
     expect(filterStoreProducts(options, { ...f, inStockOnly: false, keyword: '5' })).toEqual([p]);
-    expect(filterStoreProducts(options, { ...f, types: ['服务'] }, new Set([p.id]))).toEqual([s]);
+    expect(filterStoreProducts(options, { ...f, kind: '服务' }, new Set([p.id]))).toEqual([s]);
   });
 });

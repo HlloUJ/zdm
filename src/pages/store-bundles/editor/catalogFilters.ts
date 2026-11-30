@@ -5,11 +5,16 @@ export interface CatalogFilters {
   keyword: string;
   productId?: string;
   category: CategoryNode | null;
-  types: Kind[];
+  kind: '全部' | Kind;
   inStockOnly: boolean;
 }
 export function defaultCatalogFilters(): CatalogFilters {
-  return { keyword: '', category: null, types: [], inStockOnly: true };
+  return { keyword: '', category: null, kind: '全部', inStockOnly: true };
+}
+export function categoryTypesForKind(kind: CatalogFilters['kind']): CategoryNode['type'][] {
+  if (kind === '全部') return ['finished', 'accessory'];
+  if (kind === '成品现货') return ['finished'];
+  return kind === '配件' ? ['accessory'] : [];
 }
 function includesCategory(node: CategoryNode, id: number): boolean {
   return node.id === id || node.children.some((child) => includesCategory(child, id));
@@ -27,12 +32,12 @@ export function filterStoreProducts(
   filters: CatalogFilters,
   retainSoldOutIds?: ReadonlySet<string>,
 ) {
-  const { category, productId, types, inStockOnly } = filters;
+  const { category, productId, kind, inStockOnly } = filters;
   const term = filters.keyword.trim().toLowerCase();
   return products.filter((product) => {
     const requireStock = inStockOnly && !retainSoldOutIds?.has(product.id);
     if (!matchesAvailability(product, requireStock)) return false;
-    if (types.length && !types.includes(product.kind)) return false;
+    if (kind !== '全部' && kind !== product.kind) return false;
     if (
       category &&
       (!isStockProduct(product) ||

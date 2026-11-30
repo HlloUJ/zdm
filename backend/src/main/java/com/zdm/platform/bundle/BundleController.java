@@ -18,15 +18,12 @@ public class BundleController {
   private final BundleOperations operations;
   private final BundleCatalog catalog;
   private final BundleReader reader;
-  private final CityPartnerStoreScope scopes;
-  private final StoreFinishedProductController finished;
-  private final StoreAccessoryProductController accessories;
   private final StoreServiceCatalog services;
-  BundleController(BundleOperations operations,BundleCatalog catalog,BundleReader reader,CityPartnerStoreScope scopes,
-      StoreFinishedProductController finished, StoreAccessoryProductController accessories,StoreServiceCatalog services,com.zdm.platform.media.MediaStorageService storage) {
+  BundleController(BundleOperations operations,BundleCatalog catalog,BundleReader reader,
+      StoreServiceCatalog services,com.zdm.platform.media.MediaStorageService storage) {
     this.storage=storage;
-    this.operations=operations;this.catalog=catalog;this.reader=reader;this.scopes=scopes;
-    this.finished=finished;this.accessories=accessories;this.services=services;
+    this.operations=operations;this.catalog=catalog;this.reader=reader;
+    this.services=services;
   }
   @GetMapping("/page") @Transactional(readOnly=true)
   public ApiResponse<?> page(@RequestParam(defaultValue="all") String tab,@RequestParam(defaultValue="") String keyword,
@@ -49,16 +46,6 @@ public class BundleController {
     var image=services.imageForStore(operations.store(),id,mediaId);
     return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType(image.getMimeType()))
         .header("X-Content-Type-Options","nosniff").header("Cache-Control","private, no-store").body(storage.load(image.getStorageKey()));
-  }
-  @GetMapping("/related/{type}/{id}") @Transactional(readOnly=true)
-  public ApiResponse<?> related(@PathVariable String type,@PathVariable long id) {
-    switch(type) {
-      case "finished" -> finished.detail(id);
-      case "accessory" -> accessories.detail(id);
-      case "service" -> services.lookup(id,false);
-      default -> throw new IllegalArgumentException("商品类型无效");
-    }
-    return ApiResponse.ok(reader.related(scopes.require(),BundleCatalog.key(type,id)));
   }
   @PostMapping("/save") public ApiResponse<Long> save(@RequestBody Save input) {
     return ApiResponse.ok(operations.save(input.context(),input.id(),input.members()));

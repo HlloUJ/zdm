@@ -134,7 +134,6 @@
           </AdminSectionCard>
         </template>
       </StoreProductDetail>
-      <RelatedBundles :type="commodity.scope" :id="product.id"/>
     </div>
     <AdminSectionCard class="form-submit-bar">
       <t-button data-loading-button :theme="buttonTheme('submit')" :disabled="saving || !selectedLeaf" :loading="saveIndicator" @click="save"
@@ -234,7 +233,6 @@ import {
   type StoreSkuPrice,
 } from '@/services/storeFinishedStock';
 const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;
-import RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import SpecPriceInput from '../management/components/SpecPriceInput.vue';
 import { storeCategoryTree } from './storeCategoryTree';
