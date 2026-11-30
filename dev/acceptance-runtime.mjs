@@ -1,6 +1,7 @@
 import { dependencyCache } from './acceptance-dependencies.mjs';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { catalogMigration } from './acceptance-catalog-id.mjs';
 import { rehearseMigration } from './acceptance-migration.mjs';
 
 const migrationDir = 'backend/src/main/resources/db/migration/';
@@ -142,9 +143,9 @@ export function createRuntime(directory, run) {
       checkRunningBindings();
       if (!existsSync(join(directory, 'node_modules'))) dependencies(previous);
       if (changed.some((file) => frontendInput.test(file))) dependencies(candidate);
-      const migrations = changed.filter((file) => file.startsWith(migrationDir));
+      const migrations = changed.filter((file) => file.startsWith(migrationDir) || file === catalogMigration);
       if (migrations.length) {
-        const existing = new Set(git('ls-tree', '-r', '--name-only', previous, migrationDir).split('\n'));
+        const existing = new Set(git('ls-tree', '-r', '--name-only', previous, migrationDir, catalogMigration).split('\n'));
         if (migrations.some((file) => existing.has(file))) {
           throw new Error('候选会修改已展示的迁移。当前验收库保留原状，请先完成该迁移的隔离验证与兼容修订。');
         }
