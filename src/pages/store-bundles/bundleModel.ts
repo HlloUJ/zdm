@@ -11,7 +11,7 @@ export interface Product {
   image?: string;
   icon?: string;
   storeCategoryId?: number;
-  categoryName?: string;
+  categoryName?: string | null;
   price: Price | null;
 }
 export type Shelf = 'warehouse' | 'selling' | 'recycle';

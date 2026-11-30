@@ -36,13 +36,10 @@
         {{ product.name }}
       </button>
       <span v-else class="bo-name" :title="hint || product.name">{{ product.name }}</span>
-      <span
-        v-if="secondary === 'store-category' && isStockProduct(product)"
-        class="bo-meta"
-        :class="{ 'bh-warning-text': !product.categoryName }"
-      >
-        {{ product.categoryName ?? '未设置门店分类' }}
-      </span>
+      <template v-if="secondary === 'store-category' && isStockProduct(product)">
+        <span v-if="product.categoryName?.trim()" class="bo-meta">{{ product.categoryName }}</span>
+        <span v-else class="bo-meta bh-warning-text">暂未设置门店分类</span>
+      </template>
       <span v-else-if="secondary === 'spec'" class="bo-meta">ID {{ product.displayId }}</span>
     </div>
   </div>
