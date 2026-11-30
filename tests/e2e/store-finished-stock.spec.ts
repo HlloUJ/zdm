@@ -33,6 +33,7 @@ const permissions = [
 
 async function storeLogin(page: Page) {
   await installAdminApiMocks(page);
+  await page.route('**/api/admin/store-bundles/related/finished/*', (route) => route.fulfill({ json: ok([]) }));
   await page.route('**/api/admin/store-finished-products/list/categories', (route) => route.fulfill({ json: ok([]) }));
   await page.addInitScript((grants) => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
@@ -510,7 +511,6 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   });
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([blocked]) }));
   await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(blocked) }));
-  await page.route('**/api/admin/store-bundles/related/finished/41', route => route.fulfill({json:ok([])}));
   await page.goto(productWarehouseUrl('/store/finished-stock-management'));
   await page.getByText(/已上架（1）/).click();
   const overlay = page.locator('.source-unavailable-overlay');
