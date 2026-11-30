@@ -24,12 +24,16 @@ class CatalogIdMigrationTest {
     try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())) {
       var db = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
       long old = 98731;
-      // V175 is supplied by the independently accepted bundle feature in installations with bundles.
-      db.execute("CREATE TABLE store_bundles(id BIGINT PRIMARY KEY,member_signature CHAR(64) NOT NULL,active_signature CHAR(64) GENERATED ALWAYS AS (member_signature) STORED)");
-      db.execute("CREATE TABLE store_bundle_members(bundle_id BIGINT,member_type VARCHAR(12),record_id BIGINT,product_id BIGINT,PRIMARY KEY(bundle_id,member_type,record_id))");
-      db.update("INSERT INTO store_bundles VALUES(?,SHA2(?,256),DEFAULT)",old,"finished:" + old + ",service:" + old);
-      db.update("INSERT INTO store_bundle_members VALUES(?,'finished',?,?),(?,'service',?,?)",old,old,old,old,old,old);
       db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,'测试门店','cityPartner','enabled')", old);
+      // Older installations may not include the independent bundle migration V175.
+      db.execute("CREATE TABLE IF NOT EXISTS store_bundles(id BIGINT PRIMARY KEY,store_id BIGINT,tenant_id BIGINT,"
+          + "member_signature CHAR(64) NOT NULL,active_signature CHAR(64) GENERATED ALWAYS AS (member_signature) STORED)");
+      db.execute("CREATE TABLE IF NOT EXISTS store_bundle_members(bundle_id BIGINT,member_type VARCHAR(12),record_id BIGINT,"
+          + "product_id BIGINT,product_name VARCHAR(255),quantity INT,position_index INT,PRIMARY KEY(bundle_id,member_type,record_id))");
+      db.update("INSERT INTO store_bundles(id,store_id,tenant_id,member_signature) VALUES(?,?,1,SHA2(?,256))",
+          old,old,"finished:" + old + ",service:" + old);
+      db.update("INSERT INTO store_bundle_members(bundle_id,member_type,record_id,product_id,product_name,quantity,position_index)"
+          + " VALUES(?,'finished',?,?,'成品',1,0),(?,'service',?,?,'服务',1,1)",old,old,old,old,old,old);
       for (String kind : java.util.List.of("finished","accessory")) {
         String parent = kind + "_product_id";
         db.update("INSERT INTO " + kind + "_products(id,name,source_status,operations_invalidated_snapshot) VALUES(?,'售完商品','warehouse',?)",
