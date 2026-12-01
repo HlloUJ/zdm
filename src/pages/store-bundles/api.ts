@@ -1,6 +1,6 @@
 import { request } from '@/services/http';
 import type { CenterCategory } from '@/services/storeSelectionCenter';
-import type { Bundle, BundleBatchAction, Member, Product, Shelf } from './bundleModel';
+import { isStockProduct, type Bundle, type BundleBatchAction, type Member, type Product, type Shelf } from './bundleModel';
 
 const base = '/admin/store-bundles';
 export type Tab = Shelf | 'all';
@@ -16,8 +16,21 @@ export const getPage = (tab: Tab, keyword: string, member: string, page: number)
   );
 export const suggest = (tab: Tab, keyword: string) =>
   request<Product[]>(base + '/suggestions?' + new URLSearchParams({ tab, keyword }));
-export const getCatalog = () =>
-  request<{ context: string; categories: CenterCategory[]; products: Product[] }>(base + '/catalog');
+export function withMountedCategoryNames(products: Product[], categories: CenterCategory[]): Product[] {
+  const names = { finished: new Map<number, string>(), accessory: new Map<number, string>() };
+  for (const category of categories) names[category.type].set(category.id, category.name);
+  return products.map((product) => {
+    if (!isStockProduct(product)) return product;
+    const type = product.kind === '成品现货' ? 'finished' : 'accessory';
+    const id = product.storeCategoryId;
+    return { ...product, categoryName: id == null ? null : names[type].get(id) ?? null };
+  });
+}
+
+export async function getCatalog() {
+  const catalog = await request<{ context: string; categories: CenterCategory[]; products: Product[] }>(base + '/catalog');
+  return { ...catalog, products: withMountedCategoryNames(catalog.products, catalog.categories) };
+}
 export const saveBundle = (context: string, id: number | undefined, members: Member[]) =>
   request<number>(base + '/save', {
     method: 'POST',

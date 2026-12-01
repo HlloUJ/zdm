@@ -21,7 +21,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     kind: '配件',
     sourceStatus: '已售完',
     storeCategoryId: 3,
-    categoryName: '护角',
+    categoryName: '家具配件 / 桌椅防护 / 护角',
     price: ['0.00', '0.00'],
   };
   const service: Product = {
@@ -69,7 +69,9 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
       data = {
         context: 'store-2',
         categories: [
-          { type: 'accessory', id: 3, parentId: null, name: '护角' },
+          { type: 'accessory', id: 1, parentId: null, name: '家具配件' },
+          { type: 'accessory', id: 2, parentId: 1, name: '桌椅防护' },
+          { type: 'accessory', id: 3, parentId: 2, name: '护角' },
           { type: 'finished', id: 10, parentId: null, name: '桌椅' },
           ...Array.from({ length: 160 }, (_, i) => ({
             type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
