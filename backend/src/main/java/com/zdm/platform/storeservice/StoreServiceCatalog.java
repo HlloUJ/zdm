@@ -1,5 +1,6 @@
 package com.zdm.platform.storeservice;
 
+import com.zdm.platform.common.CatalogId;
 import com.zdm.platform.common.FieldValidationException;
 
 import com.zdm.platform.inventory.CityPartnerStoreScope;
@@ -71,7 +72,7 @@ public class StoreServiceCatalog {
 
   public List<Item> list(boolean selectable) {
     Store store = reader();
-    return jdbc.query(SELECT + " AND deleted_at IS NULL" + (selectable ? " AND enabled" : "") + " ORDER BY id DESC",
+    return jdbc.query(SELECT + " AND deleted_at IS NULL" + (selectable ? " AND enabled" : "") + " ORDER BY created_at DESC,id DESC",
         this::item, store.tenantId(), store.storeId());
   }
 
@@ -97,9 +98,9 @@ public class StoreServiceCatalog {
       requireTemporaryImage(input.imageId(), store);
     try {
       if (id == null) {
-        jdbc.update("INSERT INTO store_services(tenant_id,store_id,name,price,image_id,created_by_account_id,creator_name) VALUES(?,?,?,?,?,?,?)",
-            store.tenantId(),store.storeId(),name,price,input.imageId(),store.accountId(),store.operatorName());
-        id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        id = CatalogId.SERVICE.insert(candidate -> jdbc.update(
+            "INSERT INTO store_services(id,tenant_id,store_id,name,price,image_id,created_by_account_id,creator_name) VALUES(?,?,?,?,?,?,?,?)",
+            candidate,store.tenantId(),store.storeId(),name,price,input.imageId(),store.accountId(),store.operatorName()));
       } else {
         jdbc.update("UPDATE store_services SET name=?,price=?,image_id=? WHERE tenant_id=? AND store_id=? AND id=?",
             name,price,input.imageId(),store.tenantId(),store.storeId(),id);

@@ -58,7 +58,7 @@ final class AccessoryProductListDetails {
         Wrappers.lambdaQuery(AccessoryProductVariant.class)
             .in(AccessoryProductVariant::getAccessoryProductId, productIds)
             .orderByAsc(AccessoryProductVariant::getAccessoryProductId)
-            .orderByAsc(AccessoryProductVariant::getId)).stream()
+            .orderByAsc(AccessoryProductVariant::getSkuOrder, AccessoryProductVariant::getId)).stream()
         .collect(Collectors.groupingBy(AccessoryProductVariant::getAccessoryProductId));
     Map<Long, List<AccessoryProductAttributeEntry>> attributes = attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(AccessoryProductAttributeEntry.class)

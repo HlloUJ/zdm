@@ -1817,18 +1817,18 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "34e3a7b9da4af38f556f6dd904a46ef4fb6b3efda29694d00af860a2539bed8f",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "a0f5ec20b9da728745ef81cb46b2fa96bc699bd1683ccd1005fac310469f58a2",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "4918034150c553457042ddb0b443ecdbe75df6111ced1396f1596e301cec6d6c",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "dce806ff77aeb1efa3c7c9ba1311d1de548c5f4a9406e833eca60d997879d268",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "c140a5aa399e7211baecbf948124c6d583fcd04c19f13948f47bc4148b21b89c",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "69f12eda0d1c427059f4dedc9f0f371f3921b41912051dd48debddca6c55e373",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "026442401cd92a65762f022aaec63271649591a2d6364016327fb8866db73805",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "9c1d4c500dcc48e6f1386ee0eac1bc0be6e052d43f9245df87239c9e920ca0d3",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "ef855e8c60d18e17be27aebf2f3d759aa51288c809fd3738782132b30821f1ec",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "99fa89dc87b3516ec1b977870f27299d6bc2f1c5908a5af09c060967e4b7fe22",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "1643858f9d20d3675aa6cc2282648415925a7b2bd2b2ef6ce9168bb4c3c66da1",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "b6b26569cb0cfed2a0372871bf4e8e2de9a8f4e9f2261196332e91af1e064253",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "7fd87c76cfa000ef424c80fd3dcf883b6640b912c58eef4c9a3ec24d091253b5",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "8ae6386a6e3d1063eb01e92a596eff0e069c5230bc49133264a02780d8865d20",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -1836,7 +1836,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeMapper.java": "fb48836f63f7fead46cfebe362e5ae00e59d6446621358703b38f67a3fb79154",
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeService.java": "879479b9e9fb5f8701949a57448de696affe8d90c817ad87e643d81899561485",
     "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryReferenceService.java": "87ae81d2fddcd052a67cd015d111c5bc9b57c4128d4af198d0d476067c9145aa",
-    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "e21be7e84457ef38e7f4d246bcf0ae17c2d8b7e57cb0530927f278cd7a347424",
+    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "f0597d0b09d53ad93b225837f65b6a012b661601add635a0198bcd163bfef087",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginController.java": "7f002b7825ec4a8d0bf1d1a86dcb3a575ff7f6c3da1db97b7ef8dc55c9e17f51",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginService.java": "40533b0d192f4e3d3921bf5ac093e6e5fa95583e504b539afe3dd56d67f5f594",
     "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "3146af045835f71450375d935429d74e4aeaa391238d29099ba3011aac4f7b2d",
@@ -7121,6 +7121,111 @@
         "src/pages/selection-center/index.vue": "ae8804a7ddac0c076a928f8360d4f31bba72b8e47d79ae9f5cb4335464a2a576"
       },
       "source": "src/services/storeSelectionCenter.ts"
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "7a79e44af34d3510b075f7d5f3a69a19f2d02b630deeec1f08252fdf86cdd071",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "724455aee62f1633c20c2c8a63400f9d1af0185bde6eb6b248adb1c2b7ecaed6",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "88dd2fb92d9444fe657c7f208f77e293561a4483aae220defd1142d76af1de26",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "d7c64c10fe54a5e185315c7fda876ee109bfdbefe4a1b947733344d896882d7e",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "767f160a0623dc8ab44390f3f3312ba949174c69829c22179bf22c0f843727a2",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "724455aee62f1633c20c2c8a63400f9d1af0185bde6eb6b248adb1c2b7ecaed6",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "5ee4d2eb24c835d99cc8dd7b946e13d41fb838de0bf635fe050be8e626e4d29d",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "4d03d5801cba87882ef933142009217cf5cebed1c0d055ae30488148ed0273b6",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "0412075802e4a9ee642054b5ad1d09a49e0777f94ff41e91e1e0584c70dd8b69",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "ea4d22aac7f32eab1ebe59570c3d2c9c6336a25e3aceb96632b27a8c0d04ef69"
+      }
     },
     {
       "revision": "dfed9fa793e4a5a64169714443258e636f62d074",

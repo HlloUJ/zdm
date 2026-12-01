@@ -32,24 +32,19 @@ public class FinishedProductPriceService {
     this.storeLevelDirectory = storeLevelDirectory;
   }
 
+  private List<FinishedProductPrice> orderedPrices(List<Long> productIds) {
+    return mapper.selectList(Wrappers.<FinishedProductPrice>query()
+        .in("finished_product_id", productIds)
+        .orderByAsc("finished_product_id", "(SELECT v.sku_order FROM finished_product_variants v WHERE v.id=finished_product_prices.sku_id)", "sku_id", "id"));
+  }
+
   public List<FinishedProductPrice> listPrices(Long productId) {
-    List<FinishedProductPrice> prices = mapper.selectList(Wrappers.<FinishedProductPrice>lambdaQuery()
-        .eq(FinishedProductPrice::getFinishedProductId, productId)
-        .orderByAsc(FinishedProductPrice::getSkuId)
-        .orderByAsc(FinishedProductPrice::getId));
-    return prices;
+    return orderedPrices(List.of(productId));
   }
 
   public Map<Long, List<FinishedProductPrice>> listPricesByProductIds(List<Long> productIds) {
-    if (productIds.isEmpty()) {
-      return Map.of();
-    }
-    return mapper.selectList(Wrappers.<FinishedProductPrice>lambdaQuery()
-        .in(FinishedProductPrice::getFinishedProductId, productIds)
-        .orderByAsc(FinishedProductPrice::getFinishedProductId)
-        .orderByAsc(FinishedProductPrice::getSkuId)
-        .orderByAsc(FinishedProductPrice::getId)).stream()
-        .collect(Collectors.groupingBy(FinishedProductPrice::getFinishedProductId));
+    if (productIds.isEmpty()) return Map.of();
+    return orderedPrices(productIds).stream().collect(Collectors.groupingBy(FinishedProductPrice::getFinishedProductId));
   }
 
   public void requireCompletePrices(Long productId, List<FinishedProductVariant> variants) {

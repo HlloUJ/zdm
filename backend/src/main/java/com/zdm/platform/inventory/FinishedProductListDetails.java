@@ -58,7 +58,7 @@ final class FinishedProductListDetails {
         Wrappers.lambdaQuery(FinishedProductVariant.class)
             .in(FinishedProductVariant::getFinishedProductId, productIds)
             .orderByAsc(FinishedProductVariant::getFinishedProductId)
-            .orderByAsc(FinishedProductVariant::getId)).stream()
+            .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)).stream()
         .collect(Collectors.groupingBy(FinishedProductVariant::getFinishedProductId));
     Map<Long, List<FinishedProductAttributeEntry>> attributes = attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(FinishedProductAttributeEntry.class)

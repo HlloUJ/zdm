@@ -18090,6 +18090,27 @@
           "stage": "before-migrations"
         },
         {
+          "task": "022",
+          "stage": "before-migrations",
+          "reason": "选品中心与组合套装管理的商品详情用当前视频的第一帧显示封面。",
+          "before": "              <img v-if=\"detail.product.imageUrl\" :src=\"detail.product.imageUrl\" alt=\"视频封面\" /><t-icon\n                name=\"play-circle\"\n                class=\"thumbnail-play-icon\"\n              />",
+          "after": "              <video :key=\"video\" :src=\"video\" preload=\"auto\" muted playsinline aria-hidden=\"true\" />\n              <t-icon name=\"play-circle\" class=\"thumbnail-play-icon\" />"
+        },
+        {
+          "task": "022",
+          "stage": "before-migrations",
+          "reason": "首帧沿用商品缩略图尺寸与裁切，点击由原视频入口处理。",
+          "before": ".detail-sections {\n",
+          "after": ".media-thumb > video {\n  display: block;\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  pointer-events: none;\n}\n\n.detail-sections {\n"
+        },
+        {
+          "task": "022",
+          "stage": "before-migrations",
+          "reason": "按验收标注，视频缩略图播放图标使用白色。",
+          "before": ".media-thumb > video {\n",
+          "after": ".thumbnail-play-icon {\n  color: var(--td-text-color-anti);\n}\n\n.media-thumb > video {\n"
+        },
+        {
           "task": "014",
           "reason": "统一图片与视频预览弹窗的视口布局及公共入口",
           "before": "      playsinline\n      class=\"center-description-preview\"\n  /></AdminDialog>\n</template>\n<style scoped>\n.center-description-preview {\n  max-width: 100%;\n  max-height: calc(100dvh - 160px);\n}\n\n.selection-sales-table :deep(.selection-sales-heading),\n",

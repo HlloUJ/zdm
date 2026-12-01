@@ -26,24 +26,25 @@ class ProductStateActivityMigrationTest {
    assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='store-finished' AND record_id=99741")).startsWith("2020-01-02 12:00:00");
    // Preserve the V157 migration assertions above, then use current application code only on the current schema.
    configuration.target(org.flywaydb.core.api.MigrationVersion.LATEST).load().migrate();
+   long sourceId=Long.parseLong(value(statement,"SELECT new_id FROM catalog_id_migration WHERE type_code=1 AND old_id=99701"));
    var activity=new ProductStateActivityService(new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword())));
-   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).startsWith("2020-01-02");
-   statement.executeUpdate("UPDATE finished_products SET name='普通编辑' WHERE id=99701");
-   activity.record("finished","admin",99701L,"selling","selling",1L,"admin");
-   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).startsWith("2020-01-02");
-   statement.executeUpdate("UPDATE finished_products SET source_status='offShelf' WHERE id=99701");
-   activity.record("finished","supply-chain",99701L,"selling","offShelf",1L,"supply-chain");
-   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).startsWith("2020-01-02");
-   statement.executeUpdate("UPDATE finished_products SET status='offShelf' WHERE id=99701");
-   activity.record("finished","admin",99701L,"selling","offShelf",1L,"admin");
-   assertThat(value(statement,"SELECT operator_account_id FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).isEqualTo("1");
-   String time=value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701");
-   statement.executeUpdate("UPDATE finished_products SET status='offShelf',operations_invalidated_at=NOW() WHERE id=99701");
-   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).isEqualTo(time);
-   statement.executeUpdate("UPDATE finished_products SET operations_deleted=TRUE WHERE id=99701");
-   statement.executeUpdate("UPDATE finished_products SET operations_deleted=FALSE,status='warehouse' WHERE id=99701");
-   activity.record("finished","admin",99701L,null,"warehouse",1L,"supply-chain");
-   assertThat(value(statement,"SELECT operator_client_code FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id=99701")).isEqualTo("supply-chain");
+   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).startsWith("2020-01-02");
+   statement.executeUpdate("UPDATE finished_products SET name='普通编辑' WHERE id="+sourceId);
+   activity.record("finished","admin",sourceId,"selling","selling",1L,"admin");
+   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).startsWith("2020-01-02");
+   statement.executeUpdate("UPDATE finished_products SET source_status='offShelf' WHERE id="+sourceId);
+   activity.record("finished","supply-chain",sourceId,"selling","offShelf",1L,"supply-chain");
+   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).startsWith("2020-01-02");
+   statement.executeUpdate("UPDATE finished_products SET status='offShelf' WHERE id="+sourceId);
+   activity.record("finished","admin",sourceId,"selling","offShelf",1L,"admin");
+   assertThat(value(statement,"SELECT operator_account_id FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).isEqualTo("1");
+   String time=value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId);
+   statement.executeUpdate("UPDATE finished_products SET status='offShelf',operations_invalidated_at=NOW() WHERE id="+sourceId);
+   assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).isEqualTo(time);
+   statement.executeUpdate("UPDATE finished_products SET operations_deleted=TRUE WHERE id="+sourceId);
+   statement.executeUpdate("UPDATE finished_products SET operations_deleted=FALSE,status='warehouse' WHERE id="+sourceId);
+   activity.record("finished","admin",sourceId,null,"warehouse",1L,"supply-chain");
+   assertThat(value(statement,"SELECT operator_client_code FROM product_state_activity WHERE kind='finished' AND business_client_code='admin' AND record_id="+sourceId)).isEqualTo("supply-chain");
   }
  }
  private static String value(java.sql.Statement statement,String sql) throws Exception {

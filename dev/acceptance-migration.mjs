@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, mkdtempSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { beginsCatalogCutover, beginsSlabCutover, projectCatalogIds } from './acceptance-catalog-id.mjs';
 
 function checkIsolation(config, identity, stage, historicalMigrations) {
   const privateResource = value => !value.external && value.name?.startsWith(identity + '_');
@@ -152,6 +153,9 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     compose('up', '-d', '--no-deps', '--wait', 'mysql');
     withFile(backup, 'r', fd => mysql(null, { stdio: [fd, 'pipe', 'pipe'] }));
 
+    const catalog = beginsCatalogCutover(stage, mysql);
+    const slabs = beginsSlabCutover(stage, mysql);
+    const startMinute = Math.floor(Date.now() / 60000);
     const queries = snapshotQueries(mysql, identity + '_rows');
     captureRows(stage, mysql, queries.before, 'before.rows');
     const callbacks = join(stage, 'backend/src/main/resources/db/migration');
@@ -169,7 +173,36 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     try {
       run(stage, 'cmp', ['-s', 'before.rows', 'after.rows']);
     } catch (error) {
-      throw new Error('迁移演练未能确认已有数据保持一致，暂未更新 5274。', { cause: error });
+      if (!catalog && !slabs) throw new Error('迁移演练未能确认已有数据保持一致，暂未更新 5274。', { cause: error });
+    }
+    if (catalog || slabs) {
+      // This second schema exists only on the isolated rehearsal server. The candidate account
+      // has grants on its own database only. Restore and verify the baseline independently.
+      const schema = identity + '_expected';
+      const root = (database, sql, options = {}) => project([
+        'exec','-T','mysql','sh','-ec',
+        'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql --quick -N -B -u root "$@"',
+        'mysql', ...(database ? [database] : []), ...(sql ? ['-e',sql] : []),
+      ],options);
+      root(null,'CREATE DATABASE `' + schema + '`');
+      const reference = (sql,options) => {
+        if (!sql || Buffer.byteLength(sql) < 32000) return root(schema,sql,options);
+        const file = join(stage,'proof-query.sql');
+        writeFileSync(file,sql,{mode:0o600});
+        return withFile(file,'r',fd => root(schema,null,{stdio:[fd,'pipe','pipe']}));
+      };
+      withFile(backup,'r', fd => reference(null,{stdio:[fd,'pipe','pipe']}));
+      captureRows(stage,reference,queries.before,'proof-original.rows');
+      run(stage,'cmp',['-s','before.rows','proof-original.rows']);
+      const endMinute = Math.floor(Date.now()/60000);
+      if (catalog) projectCatalogIds(reference,mysql,startMinute,endMinute);
+      if (slabs) projectCatalogIds(reference,mysql,startMinute,endMinute,true);
+      captureRows(stage,reference,queries.before,'proof-expected.rows');
+      try {
+        run(stage,'cmp',['-s','proof-expected.rows','after.rows']);
+      } catch (mismatch) {
+        throw new Error('商品换号后存在未获准的字段变化或关联错误，暂未更新 5274。',{cause:mismatch});
+      }
     }
   } finally {
     if (created) {
