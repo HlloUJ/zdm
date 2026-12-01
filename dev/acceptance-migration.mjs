@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, mkdtempSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { beginsCatalogCutover, projectCatalogIds } from './acceptance-catalog-id.mjs';
+import { beginsCatalogCutover, beginsSlabCutover, projectCatalogIds } from './acceptance-catalog-id.mjs';
 
 function checkIsolation(config, identity, stage, historicalMigrations) {
   const privateResource = value => !value.external && value.name?.startsWith(identity + '_');
@@ -154,6 +154,7 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     withFile(backup, 'r', fd => mysql(null, { stdio: [fd, 'pipe', 'pipe'] }));
 
     const catalog = beginsCatalogCutover(stage, mysql);
+    const slabs = beginsSlabCutover(stage, mysql);
     const startMinute = Math.floor(Date.now() / 60000);
     const queries = snapshotQueries(mysql, identity + '_rows');
     captureRows(stage, mysql, queries.before, 'before.rows');
@@ -172,9 +173,9 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     try {
       run(stage, 'cmp', ['-s', 'before.rows', 'after.rows']);
     } catch (error) {
-      if (!catalog) throw new Error('迁移演练未能确认已有数据保持一致，暂未更新 5274。', { cause: error });
+      if (!catalog && !slabs) throw new Error('迁移演练未能确认已有数据保持一致，暂未更新 5274。', { cause: error });
     }
-    if (catalog) {
+    if (catalog || slabs) {
       // This second schema exists only on the isolated rehearsal server. The candidate account
       // has grants on its own database only. Restore and verify the baseline independently.
       const schema = identity + '_expected';
@@ -193,7 +194,9 @@ export function rehearseMigration(directory, revision, backup, config, run) {
       withFile(backup,'r', fd => reference(null,{stdio:[fd,'pipe','pipe']}));
       captureRows(stage,reference,queries.before,'proof-original.rows');
       run(stage,'cmp',['-s','before.rows','proof-original.rows']);
-      projectCatalogIds(reference,mysql,startMinute,Math.floor(Date.now()/60000));
+      const endMinute = Math.floor(Date.now()/60000);
+      if (catalog) projectCatalogIds(reference,mysql,startMinute,endMinute);
+      if (slabs) projectCatalogIds(reference,mysql,startMinute,endMinute,true);
       captureRows(stage,reference,queries.before,'proof-expected.rows');
       try {
         run(stage,'cmp',['-s','proof-expected.rows','after.rows']);

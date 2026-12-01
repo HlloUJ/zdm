@@ -5,7 +5,8 @@ import { join } from 'node:path';
 export const catalogMigration = 'backend/src/main/java/db/migration/V177__rekey_catalog_records.java';
 const definitions = 'backend/src/main/resources/db/migration/V176__catalog_id_migration_map.sql';
 const primary = ['finished_products', 'accessory_products', 'store_services', 'finished_product_variants', 'accessory_product_variants'];
-const mapping = 'proof_catalog_ids';
+export const slabMigration = 'backend/src/main/java/db/migration/V179__rekey_slabs.java';
+const slabDefinitions = 'backend/src/main/resources/db/migration/V178__slab_id_migration_map.sql';
 
 // Activate only for the first transition from the pre-cutover schema with the two approved migrations.
 export function beginsCatalogCutover(stage, mysql) {
@@ -14,15 +15,22 @@ export function beginsCatalogCutover(stage, mysql) {
     && mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='catalog_id_migration'") === '0';
 }
 
+// Activate only for the first transition from the pre-cutover schema with the two approved migrations.
+export function beginsSlabCutover(stage, mysql) {
+  if (!existsSync(join(stage, slabMigration)) || !existsSync(join(stage, slabDefinitions))) return false;
+  return mysql("SELECT COUNT(*) FROM flyway_schema_history WHERE version IN ('178','179')") === '0'
+    && mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='slab_id_migration'") === '0';
+}
+
 function requireZero(query, sql, description) {
   if (query(sql) !== '0') throw Error('商品换号演练不一致：' + description);
 }
 
-export function mappingValues(text) {
+export function mappingValues(text, slabOnly = false) {
   if (!text) return [];
   return text.split('\n').map(line => {
     const [type, oldId, newId, source, applied, ...extra] = line.split('\t');
-    if (extra.length || !/^[1-5]$/.test(type) || !/^[0-9]{1,19}$/.test(oldId)
+    if (extra.length || !(slabOnly ? /^6$/ : /^[1-5]$/).test(type) || !/^[0-9]{1,19}$/.test(oldId)
         || !/^[1-9][0-9]{3,18}$/.test(newId) || newId.at(-4) !== type
         || !['original','migration'].includes(source) || applied !== '1')
       throw Error('商品换号映射包含无效类型、编号或完成状态');
@@ -32,19 +40,23 @@ export function mappingValues(text) {
 
 // Reproduce only the permitted substitutions on a separately restored copy. The strict row
 // digest is then reused for every original column, including immutable JSON, log IDs and dates.
-export function projectCatalogIds(reference, actual, startMinute, endMinute) {
+export function projectCatalogIds(reference, actual, startMinute, endMinute, slabOnly = false) {
+  const mapping = slabOnly ? 'proof_slab_ids' : 'proof_catalog_ids';
+  const versions = slabOnly ? "'178','179'" : "'176','177'";
   if (!Number.isSafeInteger(startMinute) || !Number.isSafeInteger(endMinute) || endMinute < startMinute)
     throw Error('无法核实商品换号演练的时间窗口');
-  if (actual("SELECT COUNT(*) FROM flyway_schema_history WHERE version IN ('176','177') AND success") !== '2')
+  if (actual("SELECT COUNT(*) FROM flyway_schema_history WHERE version IN (" + versions + ") AND success") !== '2')
     throw Error('商品换号迁移尚未成功');
-  const data = mappingValues(actual('SELECT type_code,old_id,new_id,minute_source,applied FROM catalog_id_migration ORDER BY type_code,old_id'));
+  const data = mappingValues(actual(slabOnly
+    ? 'SELECT 6,old_id,new_id,minute_source,applied FROM slab_id_migration ORDER BY old_id'
+    : 'SELECT type_code,old_id,new_id,minute_source,applied FROM catalog_id_migration ORDER BY type_code,old_id'), slabOnly);
   reference('CREATE TABLE ' + mapping + ' (k TINYINT NOT NULL,old_id BIGINT NOT NULL,new_id BIGINT NOT NULL,'
     + 'minute_source VARCHAR(16) NOT NULL,PRIMARY KEY(k,old_id),UNIQUE KEY(new_id))');
   for (let index = 0; index < data.length; index += 400) {
     reference('INSERT INTO ' + mapping + ' VALUES ' + data.slice(index,index + 400).join(','));
   }
-  for (const [index, table] of primary.entries()) {
-    const type = index + 1;
+  const sources = slabOnly ? [[6, 'slab_inventory']] : primary.map((table, i) => [i + 1, table]);
+  for (const [type, table] of sources) {
     requireZero(reference, 'SELECT COUNT(*) FROM ' + table + ' t LEFT JOIN ' + mapping
       + ' m ON m.k=' + type + ' AND m.old_id=t.id WHERE m.new_id IS NULL', table + ' 缺少旧号');
     requireZero(reference, 'SELECT COUNT(*) FROM ' + mapping + ' m LEFT JOIN ' + table
@@ -82,6 +94,19 @@ export function projectCatalogIds(reference, actual, startMinute, endMinute) {
     for (let i = 0; i < length; i++) for (const [name,type] of fields) {
       jsonField(table,field,'$.' + array + '[' + i + '].' + name,type);
     }
+  }
+  if (slabOnly) {
+    const table = 'slab_inventory', snapshot = 'operations_invalidated_snapshot';
+    for (const child of ['slab_prices', 'slab_off_shelf_records', 'slab_operation_logs']) column(child, 'slab_id', 6);
+    column('product_state_activity', 'record_id', 6, "t.kind='slab'");
+    column('media_references', 'business_id', 6, "t.business_domain IN ('SLAB','SLAB_OPERATIONS_INVALIDATION')");
+    jsonField(table, snapshot, '$.id', 6);
+    for (const array of ['markupPrices','offShelfRecords','sourceOffShelfRecords'])
+      jsonArray(table, snapshot, array, [['slabId', 6]]);
+    column(table, 'id', 6);
+    statements.push('COMMIT','SET SESSION foreign_key_checks=1');
+    reference(statements.join(';\n'));
+    return;
   }
   for (const [i,kind] of ['finished','accessory'].entries()) {
     const type = i + 1, sku = type + 3;
