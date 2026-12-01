@@ -24,7 +24,7 @@ class SlabIdMigrationTest {
     long old = 987321;
     db.update("INSERT INTO slab_inventory(id,name,serial_no,status,operations_invalidated_snapshot,created_at)"
         + " VALUES(?,'旧大板','HAND-7','warehouse',?, '2024-04-05 06:07:00')", old,
-        "{\"id\":987321,\"markupPrices\":[{\"id\":42,\"slabId\":\"987321\",\"price\":12.75}]}");
+        "{\"id\":987321,\"markupPrices\":[{\"id\":42,\"slabId\":\"0987321\",\"price\":12.75}]}");
     db.update("INSERT INTO product_state_activity(kind,business_client_code,record_id,state)"
         + " VALUES('slab','admin',?,'warehouse'),('finished','admin',?,'warehouse'),('slab','admin',?,'purged')",old,old,old-1);
     db.update("INSERT INTO slab_off_shelf_records(slab_id,standard_reason,off_shelved_at,off_shelved_by_name)"

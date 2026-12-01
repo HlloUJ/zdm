@@ -134,11 +134,16 @@ public class V179__rekey_slabs extends BaseJavaMigration {
 
   private static void updateSnapshot(JdbcTemplate db, String path) {
     String value = "JSON_EXTRACT(t." + SNAPSHOT + ",?)";
+    String asId = "CASE WHEN JSON_UNQUOTE(" + value + ") REGEXP '^[0-9]+$'"
+        + " THEN CAST(JSON_UNQUOTE(" + value + ") AS DECIMAL(20,0)) END";
+    Long occupied = db.queryForObject("SELECT COUNT(*) FROM slab_inventory t JOIN slab_id_migration m ON "
+        + asId + "=m.new_id", Long.class, path, path);
+    if (occupied != 0) throw new IllegalStateException("大板失效快照已使用迁移目标 ID");
     for (String type : List.of("INTEGER", "STRING")) {
       String replacement = type.equals("INTEGER") ? "m.new_id" : "CAST(m.new_id AS CHAR)";
-      db.update("UPDATE slab_inventory t JOIN slab_id_migration m ON JSON_UNQUOTE(" + value + ")=CAST(m.old_id AS CHAR)"
+      db.update("UPDATE slab_inventory t JOIN slab_id_migration m ON " + asId + "=m.old_id"
           + " SET t." + SNAPSHOT + "=JSON_SET(t." + SNAPSHOT + ",?," + replacement + "),t.updated_at=t.updated_at"
-          + " WHERE JSON_TYPE(" + value + ")=?", path, path, path, type);
+          + " WHERE JSON_TYPE(" + value + ")=?", path, path, path, path, type);
     }
   }
 
