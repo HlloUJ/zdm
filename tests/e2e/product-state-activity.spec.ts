@@ -292,7 +292,7 @@ for (const surface of surfaces) {
           .getByText('放回仓库', { exact: true })
           .click();
       }
-      await page.locator('.t-dialog:visible').getByRole('button', { name: /^确认/ }).click();
+      await clickOpenedDialogConfirmation(page.locator('.t-dialog:visible'), /^确认/);
       await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
       await main.locator('.t-tabs__nav-item').filter({ hasText: '仓库中' }).click();
       for (const id of batch ? [801, 802] : [801]) {
