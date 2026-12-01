@@ -84,7 +84,7 @@ const isLegacyReadAction = (action: FunctionAction) =>
 
 export const isViewPermission = (value: string) => value.endsWith('.view');
 
-const withDefaultViewAction = (scope: string, actions: FunctionAction[]) => [
+const withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [
   { label: '查看', value: `${scope}.view` },
   ...actions.filter((action) => !isViewPermission(action.value) && !isLegacyReadAction(action)),
 ];

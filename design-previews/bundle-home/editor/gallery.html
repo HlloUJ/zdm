@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合套装 · 选品方案对照</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f5f6f8;color:#20242a;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main {max-width:1320px;margin:auto;padding:24px clamp(16px,3vw,44px) 30px}
+h1 {font-size:clamp(23px,2.2vw,32px);font-weight:600;margin:0}
+header p {color:#59616e;margin:5px 0 0}
+nav,.links {display:flex;gap:7px;flex-wrap:wrap}
+nav {margin:18px 0}
+nav a,.links a {color:#344153;text-decoration:none;padding:6px 12px;border:1px solid #d5d9df;border-radius:4px;background:#fff}
+nav a[aria-current="true"] {color:#0052d9;border-color:#0052d9;background:#f2f3ff}
+a:focus-visible {outline:2px solid #0052d9;outline-offset:2px}
+.choice {display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:13px}
+.choice p {margin:0}.tradeoff {color:#626b74;font-size:14px}
+.links a.primary {color:#fff;background:#0052d9;border-color:#0052d9}
+.sheet {display:block;line-height:0;background:#fff;border:1px solid #d5d9df;border-radius:6px;overflow:hidden}
+.sheet img {display:block;width:100%;height:auto}
+</style></head><body>
+<main><header><h1>组合套装选品方案</h1><p>同一套岩板餐桌搭配：餐桌 ×1、可调节金属桌腿 ×4、同城配送 ×1、上门安装 ×1。</p></header>
+<nav id="plans" aria-label="切换选品方案"></nav>
+<section class="choice"><div><p id="focus"></p><p id="tradeoff" class="tradeoff"></p></div>
+<div class="links"><a id="create">空白新增</a><a id="edit">编辑已有套装</a><a id="sample" class="primary">试搭图中示例</a></div></section>
+<a class="sheet" id="picture" aria-label="查看方案原图"><img id="shot" alt=""></a>
+</main>
+<script>
+const plans = /* plans */;
+if (new URLSearchParams(location.search).get('editorRev') !== '1') {
+  const chosen = plans.find(plan => plan.id === '01');
+  Object.assign(chosen, {
+    title: '分栏拖拽选择', revision: 26, image: 'editor-01-v26.png',
+    focus: '左侧用六成宽的商品卡片选品，右上调整数量，右下逐项查看单价、小计与套餐总价。',
+    tradeoff: '把待选商品拖到右侧清单即可加入。成品现货和配件也可以打开详情，点击「添加到组合」。点击清单中的垃圾桶可移出商品。'
+  });
+}
+const nav = document.getElementById('plans');
+for (const plan of plans) {
+  const link = document.createElement('a');
+  link.href = '#' + plan.id;
+  link.dataset.id = plan.id;
+  link.textContent = plan.id + ' ' + plan.title;
+  nav.append(link);
+}
+function show() {
+  const plan = plans.find(item => item.id === location.hash.slice(1)) || plans[0];
+  for (const link of nav.children) link.setAttribute('aria-current',String(link.dataset.id === plan.id));
+  document.getElementById('focus').textContent = plan.focus;
+  document.getElementById('tradeoff').textContent = plan.tradeoff;
+  const revision = String(plan.revision || 1);
+  const img = (plan.image || 'editor-' + plan.id + '.png') + '?editorRev=' + revision;
+  document.getElementById('shot').src = img;
+  document.getElementById('shot').alt = plan.title + '，四款商品的搭配示例';
+  document.getElementById('picture').href = img;
+  for (const [id,editor] of [['create','new'],['edit','8'],['sample','sample']]) {
+    const url = new URLSearchParams({v:'01',rev:'34',plan:plan.id,editor,editorRev:revision});
+    document.getElementById(id).href = 'preview.html?' + url;
+  }
+}
+addEventListener('hashchange',show);
+show();
+</script></body></html>

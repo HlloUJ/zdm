@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import './selection-detail.css';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { AdminMediaPreviewDialog } from '@/components/foundation';
@@ -105,6 +106,7 @@ onBeforeUnmount(unlock);
         </div>
       </div>
       <div class="detail-product-summary">
+        <slot name="summary">
         <div class="product-name">{{ detail.product.name }}</div>
         <div class="detail-price-row">
           <div class="price">¥ {{ centerPrice(detail.product) }}</div>
@@ -128,6 +130,7 @@ onBeforeUnmount(unlock);
           variant="light"
           >{{ reason }}</t-tag
         >
+        </slot>
       </div>
       <t-space direction="vertical" size="large" class="detail-sections"
         ><t-card title="基础信息" size="small" class="center-detail-section" :body-style="{ paddingTop: '0' }">
@@ -160,7 +163,11 @@ onBeforeUnmount(unlock);
             :data="model.rows"
             :columns="model.columns"
             table-layout="auto"
-          />
+          >
+            <template v-if="$slots['sku-price']" #price="{ row }">
+              <slot name="sku-price" :value="row.partnerPrice" />
+            </template>
+          </t-table>
         </t-card>
         <t-card v-if="detail.information.detail" title="图文描述" size="small" class="center-detail-section"
           ><HistoricalRichText

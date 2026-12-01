@@ -1,0 +1,266 @@
+import { expect, test } from '@playwright/test';
+import type { Product } from '../../src/pages/store-bundles/bundleModel';
+
+test('套装编辑回显已选售完商品，查询后才筛选，取消保留列表', async ({ page }) => {
+  const user = {
+    id: 11,
+    name: '测试店员',
+    identityId: 8,
+    tenantId: 1,
+    storeId: 2,
+    storeType: 'cityPartner',
+    clientCode: 'admin',
+    roles: ['STORE_ADMIN'],
+    dataPermission: 'all',
+    permissions: ['store.bundle-management.manage'],
+  };
+  const product: Product = {
+    id: 'accessory:9',
+    displayId: '19',
+    name: '加厚透明防撞护角',
+    kind: '配件',
+    sourceStatus: '已售完',
+    storeCategoryId: 3,
+    categoryName: '家具配件 / 桌椅防护 / 护角',
+    price: ['0.00', '0.00'],
+  };
+  const service: Product = {
+    id: 'service:9',
+    displayId: '9',
+    name: '测试安装',
+    kind: '服务',
+    sourceStatus: '启用',
+    price: ['4.56', '4.56'],
+  };
+  const catalogProducts = [product, service];
+  const bundle = {
+    id: 1,
+    createdAt: '2026-01-01T10:00:00',
+    shelf: 'warehouse',
+    members: [
+      { product, quantity: 2 },
+      { product: service, quantity: 1 },
+    ],
+  };
+  await page.addInitScript((u) => {
+    localStorage.setItem('zdm-admin-user', JSON.stringify(u));
+    localStorage.setItem('zdm-admin-token', 'test-token');
+  }, user);
+  await page.route('**/api/**', (route) => {
+    const { pathname: path, searchParams } = new URL(route.request().url());
+    let data: unknown = [];
+    if (path.endsWith('/contexts')) data = [user];
+    if (path.endsWith('/store-bundles/page'))
+      data = {
+        context: 'store-2',
+        page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
+          total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
+      };
+    if (path.endsWith('/store-accessory-products/9'))
+      data = {
+        id: 9, productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
+        totalStock: 2, attributes: [], attributeNames: {}, specDimensions: [],
+        skus: [
+          { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
+          { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
+        ],
+      };
+    if (path.endsWith('/store-bundles/catalog'))
+      data = {
+        context: 'store-2',
+        categories: [
+          { type: 'accessory', id: 1, parentId: null, name: '家具配件' },
+          { type: 'accessory', id: 2, parentId: 1, name: '桌椅防护' },
+          { type: 'accessory', id: 3, parentId: 2, name: '护角' },
+          { type: 'finished', id: 10, parentId: null, name: '桌椅' },
+          ...Array.from({ length: 160 }, (_, i) => ({
+            type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
+          })),
+        ],
+        products: catalogProducts,
+      };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto('/store/bundle-management');
+  const listTitle = page.locator('.bh-members-row').getByRole('button', { name: product.name, exact: true });
+  await expect(listTitle).toBeVisible();
+  const titleColor = await listTitle.evaluate(el => getComputedStyle(el).color);
+  await listTitle.hover();
+  await expect(listTitle).toHaveCSS('color', titleColor);
+  await expect(page.locator('.bh-full-name-tip:visible')).toHaveText(product.name);
+  await listTitle.click();
+  await expect(page.locator('.t-drawer--open .selection-sales-table')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.t-drawer--open .selection-sales-table')).toHaveCount(0);
+  await page.getByText('编辑', { exact: true }).click();
+  const editor = page.locator('.ds-dialog:visible'),
+    cards = editor.locator('.ds-card');
+  await expect(cards).toHaveCount(2);
+  const serviceCard = cards.filter({ hasText: service.name });
+  await expect(serviceCard.locator('.bo-name')).toHaveText(service.name);
+  await expect(serviceCard.locator('.bo-name')).toHaveAccessibleName(service.name);
+  await expect(serviceCard.locator('.bo-meta')).toHaveCount(0);
+  await expect(serviceCard.locator('.ds-card-price')).toHaveText('¥4.56');
+  const stockCard = cards.filter({ hasText: product.name });
+  await expect(stockCard.locator('.bo-name')).toHaveText(product.name);
+  await expect(stockCard.locator('.bo-meta')).toHaveText('护角');
+  await expect(cards.filter({ hasText: product.name })).toContainText('已挑选');
+  await expect(cards.filter({ hasText: product.name })).toContainText('已售完');
+  await cards.filter({ hasText: product.name }).click();
+  const sales = page.locator('.t-drawer--open .selection-sales-table');
+  const missing = sales.getByText('¥缺价', { exact: true });
+  const zero = sales.getByText('¥0.00', { exact: true });
+  await expect(missing).toHaveClass(/bh-warning-text/);
+  await expect(zero).toBeVisible();
+  expect(await missing.evaluate((el) => getComputedStyle(el).color))
+    .not.toBe(await zero.evaluate((el) => getComputedStyle(el).color));
+  await page.keyboard.press('Escape');
+  await expect(sales).toHaveCount(0);
+  const types = editor.getByRole('radiogroup', { name: '商品类型' });
+  const tabs = types.locator('label');
+  await expect(tabs).toHaveText(['全部', '成品', '配件', '服务']);
+  await expect(types.getByRole('radio', { name: '全部' })).toBeChecked();
+  const toolbar = editor.getByRole('search', { name: '待选商品查询' });
+  const row = toolbar.locator('.ds-query-row');
+  const verticalOverlap = () => row.evaluate(element => {
+    const controls = Array.from(element.querySelectorAll('.ds-kind-tabs, .t-form__item, .ds-query-actions button'),
+      control => control.getBoundingClientRect());
+    return Math.min(...controls.map(box => box.bottom)) - Math.max(...controls.map(box => box.top));
+  });
+
+  // 统一按实际页面宽度验收。经典滚动条会占用视口空间，覆盖式滚动条不会。
+  const scrollbarGutter = await page.evaluate(() => innerWidth - document.documentElement.getBoundingClientRect().width);
+  for (const width of [1694, 1280]) {
+    await page.setViewportSize({ width: width + scrollbarGutter, height: 860 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.getBoundingClientRect().width)).toBe(width);
+    await expect.poll(verticalOverlap).toBeGreaterThan(0);
+    await expect.poll(() => row.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+  }
+
+  // 窗口本身宽 1280px 时也要同排，内容超过可用宽度时最末的操作仍可完整触达。
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect.poll(verticalOverlap).toBeGreaterThan(0);
+  await row.evaluate(element => element.scrollTo({ left: element.scrollWidth, behavior: 'instant' }));
+  const reset = toolbar.getByRole('button', { name: '重置', exact: true });
+  await expect.poll(() => reset.evaluate(button => {
+    const bounds = button.getBoundingClientRect();
+    const visible = button.closest('.ds-query-row')!.getBoundingClientRect();
+    return bounds.left >= visible.left && bounds.right <= visible.right;
+  })).toBe(true);
+  await row.evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
+  const term = editor.getByPlaceholder('请输入商品名称/ID');
+  const stock = editor.locator('label.t-checkbox').filter({ hasText: '仅看有货' });
+  const categoryInput = editor.getByPlaceholder('请选择门店分类');
+  const categories = editor.locator('.selection-category-panel:visible');
+  await categoryInput.click();
+  for (const width of [1694, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect.poll(() => categories.evaluate(panel => {
+      const editor = panel.closest('.ds-dialog')!;
+      const field = editor.querySelector('.ds-category-input')!.getBoundingClientRect();
+      const catalog = editor.querySelector('.ds-catalog-pane')!.getBoundingClientRect();
+      const rect = panel.getBoundingClientRect();
+      const leaves = Array.from(panel.querySelectorAll('.flat-leaves button'), el => el.getBoundingClientRect());
+      return Math.abs(rect.left - field.left) <= 1
+        && rect.right <= document.documentElement.clientWidth - 12
+        && leaves.some(leaf => leaf.left > catalog.right && panel.contains(document.elementFromPoint(leaf.x + 1, leaf.y + 1)))
+        && leaves.at(-1)!.top > leaves[0].top;
+    })).toBe(true);
+  }
+  const contents = categories.locator('.catalog-hover-content');
+  await expect(contents).toHaveCSS('scrollbar-width', 'none');
+  await contents.hover();
+  await page.mouse.wheel(0, 250);
+  await expect.poll(() => contents.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await categories.getByRole('tab', { name: '配件' }).hover();
+  await expect(categories.getByRole('button', { name: '护角', exact: true })).toBeVisible();
+  await expect.poll(() => categories.evaluate(panel =>
+    panel.getBoundingClientRect().right < panel.closest('.ds-catalog-pane')!.getBoundingClientRect().right,
+  )).toBe(true);
+  await page.keyboard.press('Escape');
+  await stock.click();
+  await term.fill(product.displayId);
+  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveText(product.displayId + ' ' + product.name);
+  await editor.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().locator('.bo-name')).toHaveText(product.name);
+  await editor.getByRole('button', { name: '重置', exact: true }).click();
+  await stock.click();
+  await term.fill('9');
+  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveCount(2);
+  await tabs.getByText('配件', { exact: true }).click();
+  await term.click();
+  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveCount(1);
+  await expect(editor.locator('.ds-product-suggestion:visible')).toContainText(product.name);
+  await categoryInput.click();
+  await expect(categories.getByRole('tab')).toHaveCount(1);
+  await categories.getByRole('button', { name: '护角', exact: true }).click();
+  await term.fill('安装');
+  await expect(cards).toHaveCount(1);
+  await editor.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await tabs.getByText('成品', { exact: true }).click();
+  await expect(editor.getByPlaceholder('请选择门店分类')).toHaveValue('');
+  await tabs.getByText('服务', { exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText(service.name);
+  await editor.getByRole('button', { name: '重置', exact: true }).click();
+  await expect(term).toHaveValue('');
+  await expect(stock.locator('input')).toBeChecked();
+  await expect(cards).toHaveCount(1);
+  await tabs.getByText('全部', { exact: true }).click();
+  await editor.getByPlaceholder('请输入商品名称/ID').fill('安装');
+  await expect(cards).toHaveCount(2);
+  await editor.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText(service.name);
+  await expect(editor.locator('.ds-members-pane')).toContainText(product.name);
+  await expect(editor.locator('.ds-receipt-total')).toContainText('¥4.56');
+  await editor.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  const longName = '定制安装' + '石材餐桌加厚面板'.repeat(5);
+  const extremeName = '定制安装' + '特'.repeat(140);
+  catalogProducts.push(...Array.from({ length: 14 }, (_, i) => ({
+    ...service,
+    id: 'service:' + (100 + i),
+    displayId: String(298868041720 + i),
+    name: [longName, extremeName][i] ?? '定制安装' + i,
+  })));
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  await expect(cards).toHaveCount(15);
+  await term.fill('石材餐桌');
+  const popup = editor.locator('.ds-catalog-suggestions-popup:visible');
+  const option = popup.locator('.ds-catalog-suggestion');
+  await expect(option).toHaveText('298868041720 ' + longName);
+  const longWidth = await popup.evaluate(el => el.getBoundingClientRect().width);
+  expect(longWidth).toBeGreaterThan(440);
+  await term.fill('定制安装12');
+  await expect(option).toHaveCount(1);
+  await expect.poll(() => popup.evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(longWidth);
+  await term.fill('定制安装');
+  await expect(option).toHaveCount(14);
+  const scroller = popup.locator('.t-popup__content');
+  await expect(scroller).toHaveCSS('scrollbar-width', 'none');
+  await expect.poll(() => popup.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 11 && rect.right <= document.documentElement.clientWidth - 11;
+  })).toBe(true);
+  await expect.poll(() => option.nth(1).evaluate(el =>
+    el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) && el.scrollWidth <= el.clientWidth
+      && el.closest('li')!.clientHeight >= el.clientHeight,
+  )).toBe(true);
+  await scroller.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await option.last().click();
+  await expect(term).toHaveValue('定制安装13');
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
+  await page.getByRole('button',{name:'查询',exact:true}).click();
+  await expect(page.locator('.bh-hit-summary')).toContainText('1 套关联');
+  await expect(page.locator('.bh-members-row')).toContainText(service.name);
+  await page.locator('thead .t-checkbox__input').click();
+  await expect(page.getByRole('checkbox',{name:'全选本页套装'})).toBeChecked();
+  await expect(page.getByRole('button',{name:'批量删除'})).toBeEnabled();
+});

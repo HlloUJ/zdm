@@ -260,7 +260,7 @@
 
     <t-drawer :visible="detailVisible || detailIndicator" @close="closeProductDetail" header="商品详情" size="min(1200px, 100%)" :footer="false">
       <t-loading v-if="detailIndicator" />
-      <StoreProductDetail v-else-if="current" :product="current" />
+      <StoreProductDetail v-else-if="current && detailVisible" :product="current" />
     </t-drawer>
 
     <AdminDialog

@@ -34,6 +34,7 @@ export function selectionSalesModel(info: CenterDetail['information']) {
       skuId: sku.skuId,
       label: sku.label,
       stock: sku.stock,
+      partnerPrice: sku.partnerPrice ?? null,
       price: sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
     })),
     layered,

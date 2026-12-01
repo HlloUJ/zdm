@@ -1,5 +1,15 @@
 {
   "tables": {
+    "store_bundle_members": {
+      "columns": ["bundle_id", "member_type", "position_index", "product_id", "product_name", "quantity", "record_id"],
+      "disposition": "module",
+      "basis": "组合套装 V1.2：成员记录按所属门店套装清理，成员引用的商品及服务由各自模块处理"
+    },
+    "store_bundles": {
+      "columns": ["active_signature", "created_at", "id", "member_signature", "shelf", "store_id", "tenant_id"],
+      "disposition": "module",
+      "basis": "组合套装 V1.2：退出门店的仓库中、已上架及回收站套装均属于该门店"
+    },
     "store_selection_batch_items": {
       "columns": [
         "batch_id",
@@ -1378,6 +1388,8 @@
     "store_accessory_products/store_id/stores/id/CASCADE",
     "store_accessory_sale_prices/listing_id/store_accessory_products/id/CASCADE",
     "store_accessory_sale_prices/sku_id/accessory_product_variants/id/NO ACTION",
+    "store_bundle_members/bundle_id/store_bundles/id/CASCADE",
+    "store_bundles/store_id/stores/id/NO ACTION",
     "store_categories/parent_id/store_categories/id/NO ACTION",
     "store_categories/store_id/stores/id/CASCADE",
     "store_customer_followups/created_by_account_id/accounts/id/SET NULL",

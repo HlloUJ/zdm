@@ -298,7 +298,18 @@ public class StoreFinishedProductService {
   }
 
   public List<ProductView> list() {
+    return bundleListings(null);
+  }
+
+  public List<ProductView> bundleListings(java.util.Set<Long> recordIds) {
     var store = scopes.require();
+    if (recordIds != null && recordIds.isEmpty()) return List.of();
+    var args = new java.util.ArrayList<Object>(List.of(store.tenantId(), store.storeId()));
+    String idFilter = "";
+    if (recordIds != null) {
+      idFilter = " AND listing.id IN (" + String.join(",", Collections.nCopies(recordIds.size(), "?")) + ")";
+      args.addAll(recordIds);
+    }
     List<Map<String, Object>> listings = jdbc.queryForList("""
         SELECT listing.*, creator.display_name AS created_by_name, activity.occurred_at AS state_operated_at, CASE WHEN activity.operator_account_id IS NOT NULL THEN COALESCE(state_actor.display_name,'账号已不可用') WHEN activity.operator_client_code='system' THEN '系统' ELSE NULL END AS state_operator_name, activity.state AS activity_state, activity.warehouse_entry_type, activity.warehouse_entry_reason, activity.warehouse_entry_detail
         FROM store_finished_products listing
@@ -307,8 +318,7 @@ public class StoreFinishedProductService {
         LEFT JOIN accounts state_actor ON state_actor.id=activity.operator_account_id
         JOIN finished_products product ON product.id = listing.finished_product_id
         WHERE listing.tenant_id = ? AND listing.store_id = ?
-        ORDER BY listing.created_at DESC, listing.id DESC
-        """, store.tenantId(), store.storeId());
+        """ + idFilter + " ORDER BY listing.created_at DESC, listing.id DESC", args.toArray());
     if (listings.isEmpty()) { return List.of(); }
     return listViews(store, listings);
   }

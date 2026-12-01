@@ -1,0 +1,59 @@
+{
+  "title": "组合套装管理首页",
+  "version": 34,
+  "viewport": {
+    "width": 1536,
+    "height": 960
+  },
+  "deviceScaleFactor": 1.5,
+  "zoom": "100%",
+  "browser": "Chrome 158.0.8127.37",
+  "locale": "zh-CN",
+  "state": "全部页签 7 套，按创建时间倒序。勾选套装后可批量上架或批量删除。",
+  "selected": {
+    "id": "01",
+    "revision": 34,
+    "baseline": "710bc3e",
+    "tooltip": "01-tooltip.png",
+    "missingPrice": "01-missing-price.png",
+    "unavailable": "01-unavailable.png",
+    "recycle": "01-recycle.png",
+    "confirmation": "01-confirm.png",
+    "productDetail": "01-product-detail.png",
+    "emptySearch": "01-search-empty.png",
+    "recycledProduct": "01-recycled-product.png",
+    "searchResults": "01-search-results.png"
+  },
+  "files": [
+    {
+      "id": "01",
+      "title": "横向成员清单",
+      "png": "01.png",
+      "full": "01-full.png"
+    },
+    {
+      "id": "02",
+      "title": "双列套装卡",
+      "png": "02.png",
+      "full": "02-full.png"
+    },
+    {
+      "id": "03",
+      "title": "分类对照表",
+      "png": "03.png",
+      "full": "03-full.png"
+    },
+    {
+      "id": "04",
+      "title": "左右联动明细",
+      "png": "04.png",
+      "full": "04-full.png"
+    },
+    {
+      "id": "05",
+      "title": "逐项明细表",
+      "png": "05.png",
+      "full": "05-full.png"
+    }
+  ]
+}

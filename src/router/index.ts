@@ -91,6 +91,11 @@ const router = createRouter({
       meta: { permissionPrefix: 'store.finished-stock-management' },
     },
     {
+      path: '/store/bundle-management',
+      name: 'storeBundleManagement',
+      component: () => import('@/pages/store-bundles/index.vue'),
+    },
+    {
       path: '/store/service-management',
       name: 'storeServiceManagement',
       component: () => import('@/pages/store-services/index.vue'),

@@ -46,6 +46,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
         permissionPrefix: 'store.accessory-management',
       },
       { label: '服务管理', path: '/store/service-management', permissionPrefix: 'store.service-management' },
+      { label: '组合套装管理', path: '/store/bundle-management', permissionPrefix: 'store.bundle-management' },
     ],
   },
   {
@@ -278,6 +279,7 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   if (!prefix) return isSuperAdmin(user) || user.permissions.includes('all');
   if (!isFunctionAllowedForAudience(prefix, getUserFunctionAudience(user))) return false;
   if (isSuperAdmin(user) || user.permissions.includes('all')) return true;
+  if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');
   if (prefix === 'admin.tenant.store-category-management') {
     return ['finished', 'accessory'].some((scope) => user.permissions.includes(`${prefix}.${scope}.view`));
   }

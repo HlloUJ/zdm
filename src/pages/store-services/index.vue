@@ -16,6 +16,7 @@
           "
         >
           <template #image="{ row }"><ServiceImage :service="row" @preview="preview = $event" /></template>
+          <template #name="{ row }"><t-link hover="color" @click="showDetails(row.id)">{{ row.name }}</t-link></template>
           <template #status="{ row }"
             ><t-tag :theme="row.status === 'enabled' ? 'success' : 'danger'" variant="light">
               {{ row.status === 'enabled' ? '启用' : '停用' }}</t-tag
@@ -59,6 +60,14 @@
       </main>
     </div>
   </div>
+  <t-drawer :visible="!!detail" header="服务详情" size="min(760px, 100%)" :footer="false" @close="detail=null">
+    <template v-if="detail">
+      <t-descriptions :column="1"><t-descriptions-item label="服务名称">{{detail.name}}</t-descriptions-item>
+        <t-descriptions-item label="服务主图"><ServiceImage :service="detail" @preview="preview=$event" /></t-descriptions-item>
+        <t-descriptions-item label="价格">¥{{detail.price}}</t-descriptions-item>
+        <t-descriptions-item label="状态">{{detail.status==='enabled'?'启用':'停用'}}</t-descriptions-item></t-descriptions>
+    </template>
+  </t-drawer>
   <AdminFormDialog
     ref="editor"
     :visible="visible"
@@ -182,6 +191,13 @@ import ServiceImage from './ServiceImage.vue';
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import { formatProductDateTime } from '@/utils/formatProductDateTime';
 
+const detail=ref<StoreService|null>(null);
+let detailSequence=0;
+async function showDetails(id:number){
+  const seq=++detailSequence;
+  try{const record=await readService(id);if(seq===detailSequence)detail.value=record;}
+  catch(e){if(seq===detailSequence)adminFeedback.error(getSafeErrorMessage(e,'服务详情加载失败'));}
+}
 const rows = ref<StoreService[]>([]);
 const loading = ref(false),
   saving = ref(false),
@@ -275,6 +291,8 @@ watch(
   getLoginUser,
   () => {
     generation++;
+    detailSequence++;
+    detail.value=null;
     listGeneration++;
     temporary.clear();
     resetForm();

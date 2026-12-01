@@ -156,7 +156,11 @@ public class StoreServiceCatalog {
   }
 
   public MediaAsset image(long id, long imageId) {
-    Item service = lookup(id,false);
+    return imageForStore(reader(),id,imageId);
+  }
+
+  public MediaAsset imageForStore(Store store,long id,long imageId) {
+    Item service = find(store,id,false);
     if (!Objects.equals(service.imageId(),imageId)) throw new IllegalArgumentException("服务主图不存在");
     return media.requireAvailable(imageId);
   }
