@@ -8,7 +8,7 @@ import org.springframework.dao.DuplicateKeyException;
 
 /** The same numeric identity is used by the database and by catalog users. */
 public enum CatalogId {
-  FINISHED(1), ACCESSORY(2), SERVICE(3), FINISHED_SKU(4), ACCESSORY_SKU(5);
+  FINISHED(1), ACCESSORY(2), SERVICE(3), FINISHED_SKU(4), ACCESSORY_SKU(5), SLAB(6);
 
   private final int type;
   CatalogId(int type) { this.type = type; }

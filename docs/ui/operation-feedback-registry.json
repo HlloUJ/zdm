@@ -1630,7 +1630,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeMapper.java": "fb48836f63f7fead46cfebe362e5ae00e59d6446621358703b38f67a3fb79154",
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeService.java": "879479b9e9fb5f8701949a57448de696affe8d90c817ad87e643d81899561485",
     "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryReferenceService.java": "87ae81d2fddcd052a67cd015d111c5bc9b57c4128d4af198d0d476067c9145aa",
-    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "e21be7e84457ef38e7f4d246bcf0ae17c2d8b7e57cb0530927f278cd7a347424",
+    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "f0597d0b09d53ad93b225837f65b6a012b661601add635a0198bcd163bfef087",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginController.java": "7f002b7825ec4a8d0bf1d1a86dcb3a575ff7f6c3da1db97b7ef8dc55c9e17f51",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginService.java": "40533b0d192f4e3d3921bf5ac093e6e5fa95583e504b539afe3dd56d67f5f594",
     "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "3146af045835f71450375d935429d74e4aeaa391238d29099ba3011aac4f7b2d",

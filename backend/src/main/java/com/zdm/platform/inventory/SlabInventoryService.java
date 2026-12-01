@@ -1,5 +1,6 @@
 package com.zdm.platform.inventory;
 
+import com.zdm.platform.common.CatalogId;
 import com.zdm.platform.common.FieldValidationException;
 import com.zdm.platform.common.OperationBlockedException;
 
@@ -116,10 +117,12 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
     validateReferences(inventory);
     if (!lifecycle.isSupplyChain()) { validateGuidePrice(inventory); }
-    inventory.setId(null);
     applyCreationMetadata(inventory);
     try {
-      save(inventory);
+      CatalogId.SLAB.insert(id -> {
+        inventory.setId(id);
+        save(inventory);
+      });
     } catch (DuplicateKeyException exception) {
       throw new FieldValidationException("serialNo", DUPLICATE_SKU_MESSAGE, exception);
     }
