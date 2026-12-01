@@ -20,6 +20,7 @@
       />
       <t-form-item :label-width="0" role="group" aria-label="商品名称或 ID">
         <ProductAutocomplete
+          catalog
           v-model:allow-suggestions="allowSuggestions"
           :keyword="draft.keyword"
           :matches="suggestions"

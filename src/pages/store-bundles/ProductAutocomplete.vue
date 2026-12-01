@@ -15,7 +15,10 @@
     @keydown="handleKey"
   >
     <template #option="{ option }">
-      <span class="ds-product-suggestion"
+      <span v-if="catalog" class="ds-product-suggestion ds-catalog-suggestion">
+        <small>{{ option.displayId }}</small> {{ option.name }}
+      </span>
+      <span v-else class="ds-product-suggestion"
         ><span>{{ option.name }}</span
         ><small>ID {{ option.displayId }}</small></span
       >
@@ -28,7 +31,7 @@ import { AutoComplete as TAutoComplete, type PopupProps } from 'tdesign-vue-next
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import type { Product } from './bundleModel';
 
-const props = defineProps<{ keyword: string; matches: Product[]; attach?: PopupProps['attach'] }>();
+const props = defineProps<{ keyword: string; matches: Product[]; attach?: PopupProps['attach']; catalog?: boolean }>();
 const allowSuggestions = defineModel<boolean>('allowSuggestions', { default: false });
 const emit = defineEmits<{ input: [value: string]; choose: [product: Product]; enter: [] }>();
 const options = computed(() =>
@@ -36,7 +39,13 @@ const options = computed(() =>
 );
 const popup = computed<PopupProps>(() => ({
   attach: props.attach,
-  overlayClassName: 'ds-suggestions-popup',
+  overlayClassName: props.catalog ? 'ds-catalog-suggestions-popup' : 'ds-suggestions-popup',
+  ...(props.catalog && {
+    overlayInnerStyle: { width: 'auto' },
+    popperOptions: {
+      modifiers: [{ name: 'preventOverflow', options: { boundary: [], rootBoundary: 'viewport', padding: 12 } }],
+    },
+  }),
   ...(!allowSuggestions.value || !options.value.length ? { visible: false } : {}),
 }));
 let navigating = false;
@@ -105,5 +114,24 @@ function handleKey(event: KeyboardEvent) {
 }
 .ds-suggestions-popup {
   max-width: min(440px, calc(100vw - 32px));
+}
+.ds-catalog-suggestions-popup {
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+.ds-catalog-suggestions-popup .t-popup__content {
+  scrollbar-width: none;
+}
+.ds-catalog-suggestions-popup .t-popup__content::-webkit-scrollbar {
+  display: none;
+}
+.ds-catalog-suggestions-popup .t-select-option {
+  height: auto;
+  min-height: var(--td-comp-size-s);
+}
+.ds-catalog-suggestions-popup .t-select-option > .ds-catalog-suggestion {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

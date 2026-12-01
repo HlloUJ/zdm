@@ -32,6 +32,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     sourceStatus: '启用',
     price: ['4.56', '4.56'],
   };
+  const catalogProducts = [product, service];
   const bundle = {
     id: 1,
     createdAt: '2026-01-01T10:00:00',
@@ -74,7 +75,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
             type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
           })),
         ],
-        products: [product, service],
+        products: catalogProducts,
       };
     return route.fulfill({ json: { code: 0, data } });
   });
@@ -160,7 +161,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await page.keyboard.press('Escape');
   await stock.click();
   await term.fill(product.displayId);
-  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveText(product.name + 'ID ' + product.displayId);
+  await expect(editor.locator('.ds-product-suggestion:visible')).toHaveText(product.displayId + ' ' + product.name);
   await editor.getByRole('button', { name: '查询', exact: true }).click();
   await expect(cards).toHaveCount(1);
   await expect(cards.first().locator('.bo-name')).toHaveText(product.name);
@@ -198,8 +199,42 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(editor.locator('.ds-receipt-total')).toContainText('¥4.56');
   await editor.getByRole('button', { name: '取消', exact: true }).click();
   await expect(editor).toHaveCount(0);
+  const longName = '定制安装' + '石材餐桌加厚面板'.repeat(5);
+  const extremeName = '定制安装' + '特'.repeat(140);
+  catalogProducts.push(...Array.from({ length: 14 }, (_, i) => ({
+    ...service,
+    id: 'service:' + (100 + i),
+    displayId: String(298868041720 + i),
+    name: [longName, extremeName][i] ?? '定制安装' + i,
+  })));
   await page.getByRole('button', { name: '新增组合套装' }).click();
-  await expect(editor.locator('.ds-card')).toHaveCount(1);
+  await expect(cards).toHaveCount(15);
+  await term.fill('石材餐桌');
+  const popup = editor.locator('.ds-catalog-suggestions-popup:visible');
+  const option = popup.locator('.ds-catalog-suggestion');
+  await expect(option).toHaveText('298868041720 ' + longName);
+  const longWidth = await popup.evaluate(el => el.getBoundingClientRect().width);
+  expect(longWidth).toBeGreaterThan(440);
+  await term.fill('定制安装12');
+  await expect(option).toHaveCount(1);
+  await expect.poll(() => popup.evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(longWidth);
+  await term.fill('定制安装');
+  await expect(option).toHaveCount(14);
+  const scroller = popup.locator('.t-popup__content');
+  await expect(scroller).toHaveCSS('scrollbar-width', 'none');
+  await expect.poll(() => popup.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 11 && rect.right <= document.documentElement.clientWidth - 11;
+  })).toBe(true);
+  await expect.poll(() => option.nth(1).evaluate(el =>
+    el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) && el.scrollWidth <= el.clientWidth
+      && el.closest('li')!.clientHeight >= el.clientHeight,
+  )).toBe(true);
+  await scroller.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await option.last().click();
+  await expect(term).toHaveValue('定制安装13');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
   await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
