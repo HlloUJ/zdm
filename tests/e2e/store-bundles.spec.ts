@@ -17,7 +17,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const product: Product = {
     id: 'accessory:9',
     displayId: '19',
-    name: '测试护角',
+    name: '加厚透明防撞护角',
     kind: '配件',
     sourceStatus: '已售完',
     storeCategoryId: 3,
@@ -79,6 +79,16 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     return route.fulfill({ json: { code: 0, data } });
   });
   await page.goto('/store/bundle-management');
+  const listTitle = page.locator('.bh-members-row').getByRole('button', { name: product.name, exact: true });
+  await expect(listTitle).toBeVisible();
+  const titleColor = await listTitle.evaluate(el => getComputedStyle(el).color);
+  await listTitle.hover();
+  await expect(listTitle).toHaveCSS('color', titleColor);
+  await expect(page.locator('.bh-full-name-tip:visible')).toHaveText(product.name);
+  await listTitle.click();
+  await expect(page.locator('.t-drawer--open .selection-sales-table')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.t-drawer--open .selection-sales-table')).toHaveCount(0);
   await page.getByText('编辑', { exact: true }).click();
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');

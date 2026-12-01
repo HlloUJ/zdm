@@ -130,7 +130,7 @@
   text-align: start;
   cursor: pointer;
 }
-.bh-member--clickable:not(.bh-member--unavailable):is(:hover, :focus-within) .bh-detail-link,
+.bh-member--clickable:not(.bh-member--unavailable):focus-within .bh-detail-link,
 .bh-confirm-members .bh-detail-link:not(.bh-inactive-name):is(:hover, :focus-visible) { color: var(--td-brand-color); }
 .bh-product-name {
   display: inline-block;
