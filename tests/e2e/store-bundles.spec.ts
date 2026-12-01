@@ -121,16 +121,33 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(tabs).toHaveText(['全部', '成品', '配件', '服务']);
   await expect(types.getByRole('radio', { name: '全部' })).toBeChecked();
   const toolbar = editor.getByRole('search', { name: '待选商品查询' });
+  const row = toolbar.locator('.ds-query-row');
+  const verticalOverlap = () => row.evaluate(element => {
+    const controls = Array.from(element.querySelectorAll('.ds-kind-tabs, .t-form__item, .ds-query-actions button'),
+      control => control.getBoundingClientRect());
+    return Math.min(...controls.map(box => box.bottom)) - Math.max(...controls.map(box => box.top));
+  });
+
+  // 统一按实际页面宽度验收。经典滚动条会占用视口空间，覆盖式滚动条不会。
+  const scrollbarGutter = await page.evaluate(() => innerWidth - document.documentElement.getBoundingClientRect().width);
   for (const width of [1694, 1280]) {
-    await page.setViewportSize({ width, height: 860 });
-    await expect.poll(() => toolbar.evaluate((region) => {
-      const row = region.querySelector<HTMLElement>('.ds-query-row')!;
-      const controls = Array.from(region.querySelectorAll('.ds-kind-tabs, .t-form__item, .ds-query-actions button'),
-        el => el.getBoundingClientRect());
-      const overlap = Math.min(...controls.map(box => box.bottom)) - Math.max(...controls.map(box => box.top));
-      return overlap > 0 && row.scrollWidth <= row.clientWidth;
-    })).toBe(true);
+    await page.setViewportSize({ width: width + scrollbarGutter, height: 860 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.getBoundingClientRect().width)).toBe(width);
+    await expect.poll(verticalOverlap).toBeGreaterThan(0);
+    await expect.poll(() => row.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
   }
+
+  // 窗口本身宽 1280px 时也要同排，内容超过可用宽度时最末的操作仍可完整触达。
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect.poll(verticalOverlap).toBeGreaterThan(0);
+  await row.evaluate(element => element.scrollTo({ left: element.scrollWidth, behavior: 'instant' }));
+  const reset = toolbar.getByRole('button', { name: '重置', exact: true });
+  await expect.poll(() => reset.evaluate(button => {
+    const bounds = button.getBoundingClientRect();
+    const visible = button.closest('.ds-query-row')!.getBoundingClientRect();
+    return bounds.left >= visible.left && bounds.right <= visible.right;
+  })).toBe(true);
+  await row.evaluate(element => element.scrollTo({ left: 0, behavior: 'instant' }));
   const term = editor.getByPlaceholder('请输入商品名称/ID');
   const stock = editor.locator('label.t-checkbox').filter({ hasText: '仅看有货' });
   const categoryInput = editor.getByPlaceholder('请选择门店分类');
