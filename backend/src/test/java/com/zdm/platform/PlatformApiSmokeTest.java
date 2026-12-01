@@ -6159,6 +6159,9 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       slabId = Long.valueOf(com.jayway.jsonpath.JsonPath.read(
           slabResult.getResponse().getContentAsString(), "$.data.id").toString());
 
+      assertThat(slabId / 1000 % 10).isEqualTo(6);
+      assertThat(jdbcTemplate.queryForObject("SELECT serial_no FROM slab_inventory WHERE id=?", String.class, slabId)).isEqualTo(serialNo);
+
       MvcResult immediatelyListed = mockMvc.perform(post("/api/admin/slabs")
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")

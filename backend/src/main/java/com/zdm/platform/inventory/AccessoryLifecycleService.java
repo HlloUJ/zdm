@@ -316,7 +316,7 @@ public class AccessoryLifecycleService {
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
     var levels=jdbc.queryForList("SELECT l.id,l.name,c.id AS configuration_id,c.price_coefficient,c.status AS configuration_status FROM store_levels l LEFT JOIN "+kind.config+"_markup_configurations c ON c.store_level_id=l.id WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id) ORDER BY l.id");
-    var variants=kind==Kind.ACCESSORY ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM accessory_product_variants WHERE accessory_product_id=? ORDER BY id",id):List.of(row);
+    var variants=kind==Kind.ACCESSORY ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM accessory_product_variants WHERE accessory_product_id=? ORDER BY sku_order,id",id):List.of(row);
     if(variants.isEmpty()) { throw new IllegalArgumentException("请完善商品规格与成本价"); }
     jdbc.update("DELETE FROM "+kind.prices+" WHERE "+kind.priceKey+"=? AND store_level_id IN (SELECT l.id FROM store_levels l WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id))",id);
     if(kind==Kind.ACCESSORY) { jdbc.update("DELETE FROM accessory_product_guide_prices WHERE accessory_product_id=?",id); }
@@ -352,7 +352,7 @@ public class AccessoryLifecycleService {
     BigDecimal cost=(BigDecimal)variants.getFirst().get("cost_price");
     BigDecimal guidePrice=guide==null ? null : amount(cost,guide);
     if (kind == Kind.ACCESSORY) {
-      var savedGuide = jdbc.queryForList("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=? ORDER BY sku_id LIMIT 1", BigDecimal.class, id);
+      var savedGuide = jdbc.queryForList("SELECT g.price FROM accessory_product_guide_prices g JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? ORDER BY v.sku_order,v.id LIMIT 1", BigDecimal.class, id);
       guidePrice = savedGuide.isEmpty() ? null : savedGuide.getFirst();
     }
     jdbc.update("UPDATE "+kind.table+" SET guide_price=?"+(kind==Kind.SLAB?",guide_price_coefficient=?":"")+" WHERE id=?",kind==Kind.SLAB?new Object[]{guidePrice,guide,id}:new Object[]{guidePrice,id});

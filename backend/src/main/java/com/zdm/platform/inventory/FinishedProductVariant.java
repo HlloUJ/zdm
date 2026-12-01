@@ -17,6 +17,11 @@ public class FinishedProductVariant extends BaseEntity {
   public void setCostPrice(java.math.BigDecimal value) { costPrice = value; }
   private Long finishedProductId;
 
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private Long skuOrder;
+  public Long getSkuOrder() { return skuOrder; }
+  public void setSkuOrder(Long value) { skuOrder = value; }
+
   @NotBlank
   private String variantLabel;
 

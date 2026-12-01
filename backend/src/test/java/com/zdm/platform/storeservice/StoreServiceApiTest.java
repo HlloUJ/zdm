@@ -53,6 +53,7 @@ class StoreServiceApiTest extends SpringContainerTestSupport {
     identity(68101,"view","create","edit","toggle-status","delete");
     var snapshot = service.save(null, initial);
     long id = snapshot.id();
+    assertThat(id / 1000 % 10).isEqualTo(3);
     service.status(id,false);
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.save(null,new StoreServiceCatalog.Input("vip安装","0",null)))
         .isInstanceOfSatisfying(com.zdm.platform.common.FieldValidationException.class, error -> {
