@@ -1702,7 +1702,7 @@
       }
     },
     "src/pages/store-bundles/ProductAutocomplete.vue": {
-      "script": "983fb4a16b1d277b28a94179a357a84d1a4572917b29939946ee7a55d61043db",
+      "script": "bd9870138378409bfa2a20ed6a3002f888cfc75008167b37dcadf5dea3bef1df",
       "actions": {
         "change → typeKeyword": "query",
         "focus → focusInput": "query",
