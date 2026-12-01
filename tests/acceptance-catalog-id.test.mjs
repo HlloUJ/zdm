@@ -72,3 +72,25 @@ test('recomputes only a signature for a changed service member and rejects an in
   assert.doesNotMatch(noBundle.sql.at(-1),/SET member_signature=/);
   assert.throws(boundaries('signature',true).run,/迁移前的防重复签名不符/);
 });
+
+test('slab cutover projects only slab-owned links and rejects wrong owners and types', () => {
+  const statements = [];
+  const reference = sql => {
+    statements.push(sql);
+    if (sql.includes('information_schema.columns')) return 'slab_inventory\nslab_prices';
+    if (sql.startsWith('SELECT COALESCE(MAX')) return '1';
+    return sql.startsWith('SELECT COUNT') ? '0' : '';
+  };
+  const actual = sql => sql.includes('flyway_schema_history') ? '2' : '6\t17\t299336456007\toriginal\t1';
+  projectCatalogIds(reference,actual,29933645,29933646,true);
+  const edits = statements.at(-1);
+  for (const table of ['slab_prices','slab_off_shelf_records','slab_operation_logs'])
+    assert.ok(edits.includes('UPDATE '+table+' t JOIN proof_slab_ids'));
+  assert.match(edits,/WHERE t.kind='slab'/);
+  assert.match(edits,/WHERE t.business_domain IN \('SLAB','SLAB_OPERATIONS_INVALIDATION'\)/);
+  assert.match(edits,/markupPrices\[0\]\.slabId/);
+  assert.doesNotMatch(edits,/SLAB_LOG|SET t\.(serial_no|price|stock|change_details)=|UPDATE finished_products/);
+  assert.throws(()=>projectCatalogIds(q=>q.includes('m.new_id=t.slab_id')?'1':reference(q),actual,29933645,29933646,true),/重叠/);
+  assert.throws(()=>mappingValues('6\t17\t299336456007\toriginal\t1'),/无效/);
+  assert.throws(()=>mappingValues('1\t17\t299336451007\toriginal\t1',true),/无效/);
+});
