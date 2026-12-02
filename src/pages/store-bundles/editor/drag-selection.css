@@ -119,9 +119,10 @@
 /* 保留价格和数量的实际宽度，其余空间给商品名称。 */
 .ds-receipt table {
   display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), 1fr) max-content minmax(72px, max-content) max-content;
+  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), 1fr) repeat(3, max-content);
   grid-template-rows: auto 1fr auto;
 }
+.ds-receipt table:has(.t-table__empty-row) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
 .ds-receipt colgroup { display: none; }
 .ds-receipt :is(thead, tbody, tfoot, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .ds-receipt tbody { align-content: start; }

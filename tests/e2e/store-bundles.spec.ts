@@ -97,6 +97,31 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
+  const editableQuantity = editor.getByRole('group', { name: product.name + '默认数量' }).getByRole('textbox');
+  const totalQuantity = editor.getByRole('status', { name: '数量合计' });
+  await expect(editableQuantity).toHaveValue('2');
+  await editableQuantity.fill('11');
+  await editableQuantity.press('.');
+  await expect(editableQuantity).toHaveValue('11');
+  await editableQuantity.selectText();
+  for (const invalid of ['1.5', '-1', '0']) {
+    const pasted = await editableQuantity.evaluate((input, text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      return input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+    }, invalid);
+    expect(pasted).toBe(false);
+  }
+  await editableQuantity.fill('1e3');
+  await expect(editableQuantity).toHaveValue('11');
+  await expect(totalQuantity).toHaveText('12');
+  await editableQuantity.fill('');
+  await expect(editableQuantity).toHaveValue('');
+  await editableQuantity.press('Tab');
+  await expect(editableQuantity).toHaveValue('1');
+  await editableQuantity.press('ArrowDown');
+  await expect(editableQuantity).toHaveValue('1');
+  await expect(totalQuantity).toHaveText('2');
   const serviceCard = cards.filter({ hasText: service.name });
   await expect(serviceCard.locator('.bo-name')).toHaveText(service.name);
   await expect(serviceCard.locator('.bo-name')).toHaveAccessibleName(service.name);
@@ -298,11 +323,42 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await memberRow.locator('.ds-pull').dragTo(catalog);
   await expect(members).toContainText('0 款');
   await expect(longNamedCard.locator('.ds-picked')).toHaveCount(0);
+  const emptyColumns = await receipt.getByRole('columnheader').evaluateAll(headers =>
+    headers.map(header => header.getBoundingClientRect().width),
+  );
+  expect(Math.max(...emptyColumns) - Math.min(...emptyColumns)).toBeLessThan(2);
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
 
+  const availableProduct: Product = {
+    ...product,
+    id: 'accessory:10',
+    name: '测试可选配件',
+    sourceStatus: '已上架',
+    price: ['123456789.01', '987654321.09'],
+  };
+  catalogProducts.push(availableProduct);
+  await page.getByRole('button', { name: '新增组合套装' }).click();
   await cards.filter({ hasText: service.name }).dragTo(members);
-  await cards.filter({ hasText: '定制安装13' }).dragTo(members);
+  await cards.filter({ hasText: availableProduct.name }).dragTo(members);
   await expect(members).toContainText('2 款');
+  const newQuantity = members.getByRole('group', { name: availableProduct.name + '默认数量' }).getByRole('textbox');
+  await expect(newQuantity).toHaveValue('1');
+  await newQuantity.fill('12345');
+  const priceRow = receipt.getByRole('row').filter({ has: page.getByLabel(availableProduct.name, { exact: true }) });
+  await expect(priceRow.getByRole('cell').nth(1)).toHaveText('¥123,456,789.01～987,654,321.09');
+  await expect(priceRow.getByRole('cell').nth(2)).toHaveText('12345');
+  await expect(priceRow.getByRole('cell').nth(3)).toHaveText('¥1,524,074,060,328.45～12,192,592,593,856.05');
+  const numericCells = await priceRow.getByRole('cell').evaluateAll(cells =>
+    cells.slice(1).map(cell => ({ whiteSpace: getComputedStyle(cell).whiteSpace, fits: cell.scrollWidth <= cell.clientWidth })),
+  );
+  expect(numericCells).toEqual(Array(3).fill({ whiteSpace: 'nowrap', fits: true }));
+  await newQuantity.fill('');
+  const saveRequest = page.waitForRequest(request =>
+    request.url().endsWith('/store-bundles/save') && request.method() === 'POST',
+  );
   await editor.getByRole('button', { name: '确认新增', exact: true }).click();
+  expect((await saveRequest).postDataJSON().members).toContainEqual({ id: availableProduct.id, quantity: 1 });
   await expect(page.getByText('组合套装 ID 42', { exact: false })).toBeVisible();
   await expect(members).toContainText('0 款');
   await expect(members).not.toContainText(service.name);

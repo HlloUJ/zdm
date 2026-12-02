@@ -1769,9 +1769,14 @@
       }
     },
     "src/pages/store-bundles/editor/MemberQuantity.vue": {
-      "script": "f8cc693746766b1b6415dec4e78272b907a32f1e43539cee84389533ccc340c5",
+      "script": "4a43b02d6554597397922dd556a96255b854dd44533b1dbf3b108006a89fbff9",
       "actions": {
-        "update:model-value → $emit('update:modelValue', $event)": "form"
+        "beforeinput → preventZeroQuantity": "form",
+        "blur → finishEditing": "form",
+        "enter → finishEditing": "form",
+        "input → rejectInvalidInput": "form",
+        "paste → preventZeroQuantity": "form",
+        "update:model-value → updateQuantity": "form"
       }
     },
     "src/pages/store-bundles/editor/OrderProduct.vue": {
