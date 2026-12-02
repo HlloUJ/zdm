@@ -111,20 +111,6 @@
                 @update:model-value="(value) => $emit('quantity', row.product, value)"
               />
             </template>
-            <template #action="{ row }">
-              <t-button
-                class="ds-remove"
-                variant="text"
-                theme="default"
-                shape="square"
-                size="small"
-                :aria-label="'移出' + row.product.name"
-                title="移出套装"
-                @click="$emit('remove', row.product)"
-              >
-                <template #icon><DeleteIcon /></template>
-              </t-button>
-            </template>
           </t-table>
         </div>
         <div v-else class="ds-empty-drop">
@@ -148,7 +134,7 @@
           size="small"
           empty="挑选商品后显示明细"
         >
-          <template #name="{ row }"><ProductTitle :name="row.name" :clickable="false" /></template>
+          <template #name="{ row }"><ProductTitle :name="row.name" :clickable="false" fit-column /></template>
           <template #unit="{ row }"><ProductUnitPrice :product="row.product" /></template>
           <template #quantityTotal>
             <output
@@ -170,7 +156,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue';
 import type { TableProps } from 'tdesign-vue-next';
-import { DeleteIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
+import { DragMoveIcon } from 'tdesign-icons-vue-next';
 import BundlePrice from '../BundlePrice.vue';
 import ProductTitle from '../ProductTitle.vue';
 import ProductUnitPrice from '../ProductUnitPrice.vue';
@@ -266,7 +252,6 @@ const memberColumns: TableProps<Member>['columns'] = [
   { colKey: 'preview', title: '', width: 70 },
   { colKey: 'name', title: '商品' },
   { colKey: 'quantity', title: '默认数量', width: 128 },
-  { colKey: 'action', title: '操作', width: 50 },
 ];
 const memberAttributes = ({ row }: { row: Member }) => ({ 'data-member': row.product.id });
 const receiptColumns: TableProps['columns'] = [

@@ -1711,12 +1711,12 @@
       }
     },
     "src/pages/store-bundles/ProductTitle.vue": {
-      "script": "4fef2cf4fc6327b55bb5c039350008fb00641a48593f6d04e595781c091bc03b",
+      "script": "8de17cfb6434331d88e42fa076a37bdacfadcfc2f32d57947ec24e5e9f541669",
       "actions": {
         "blur → closeTip": "view",
-        "focus → open = twoLines || !reason": "view",
+        "focus → open = hasTip": "view",
         "keydown → closeTip": "view",
-        "onClick → clickable ? closeTip : undefined": "view"
+        "onClick → clickable ? activate : undefined": "view"
       }
     },
     "src/pages/store-bundles/ProductUnitPrice.vue": {
@@ -1749,9 +1749,8 @@
       }
     },
     "src/pages/store-bundles/editor/DragSelection.vue": {
-      "script": "29e732e21a626657eef6223bc33bd5e13157e6d9c3dbd335a7b8724e38302aea",
+      "script": "3a157834c9a41573ba0bb750d67a6f1d7dd8ad2160d2ec409d012893d5f19226",
       "actions": {
-        "click → $emit('remove', row.product)": "form",
         "click → viewProduct(product)": "view",
         "click → viewProduct(row.product)": "view",
         "detail → viewProduct": "view",
@@ -1778,6 +1777,7 @@
     "src/pages/store-bundles/editor/OrderProduct.vue": {
       "script": "2210f8572956cf1b7c8d762c1002662e6094a9c88903d03ef5205c74d7e45399",
       "actions": {
+        "activate → $emit('detail', product)": "view",
         "click → $emit('detail', product)": "view"
       }
     },

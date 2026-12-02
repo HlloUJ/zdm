@@ -117,6 +117,11 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     .not.toBe(await zero.evaluate((el) => getComputedStyle(el).color));
   await page.keyboard.press('Escape');
   await expect(sales).toHaveCount(0);
+  await editor.getByRole('region', { name: '已选商品' })
+    .getByRole('button', { name: product.name, exact: true }).click();
+  await expect(sales).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sales).toHaveCount(0);
   const types = editor.getByRole('radiogroup', { name: '商品类型' });
   const tabs = types.locator('label');
   await expect(tabs).toHaveText(['全部', '成品', '配件', '服务']);
@@ -260,6 +265,40 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
 
   await page.getByRole('button', { name: '新增组合套装' }).click();
   const members = editor.getByRole('region', { name: '已选商品' });
+  const catalog = editor.getByRole('region', { name: '待选商品' });
+  const longNamedCard = cards.filter({ has: page.getByLabel(longName, { exact: true }) });
+  await longNamedCard.dragTo(members);
+  await expect(members.getByRole('columnheader')).toHaveText(['', '商品', '默认数量']);
+  const memberRow = members.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
+  await expect(memberRow.getByRole('button', { name: '移出' + longName })).toHaveCount(0);
+  const memberTitle = memberRow.locator('.bh-product-name--fit');
+  const receipt = editor.getByRole('region', { name: '价格明细' });
+  const receiptRow = receipt.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
+  const receiptTitle = receiptRow.locator('.bh-product-name--fit');
+  for (const title of [memberTitle, receiptTitle]) {
+    await expect(title).toHaveText(/^.{7,}\.\.\.$/u);
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    await title.hover();
+    const tip = page.locator('.bh-full-name-tip:visible');
+    await expect(tip).toHaveText(longName);
+    const titleBox = await title.boundingBox();
+    const tipBox = await tip.boundingBox();
+    expect(tipBox!.y).toBeGreaterThan(titleBox!.y + titleBox!.height - 1);
+    await members.getByRole('columnheader', { name: '默认数量' }).hover();
+    await expect(tip).toHaveCount(0);
+  }
+  const receiptTitleBox = await receiptTitle.boundingBox();
+  const unitPrice = receiptRow.getByRole('cell').nth(1).getByText('¥4.56', { exact: true });
+  const unitPriceBox = await unitPrice.boundingBox();
+  expect(unitPriceBox!.x).toBeGreaterThan(receiptTitleBox!.x + receiptTitleBox!.width);
+  const narrowTitle = await receiptTitle.innerText();
+  await page.setViewportSize({ width: 1694, height: 860 });
+  await expect.poll(async () => (await receiptTitle.innerText()).length).toBeGreaterThan(narrowTitle.length);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await memberRow.locator('.ds-pull').dragTo(catalog);
+  await expect(members).toContainText('0 款');
+  await expect(longNamedCard.locator('.ds-picked')).toHaveCount(0);
+
   await cards.filter({ hasText: service.name }).dragTo(members);
   await cards.filter({ hasText: '定制安装13' }).dragTo(members);
   await expect(members).toContainText('2 款');

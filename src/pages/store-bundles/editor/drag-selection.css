@@ -99,6 +99,8 @@
 .ds-drag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-members .t-table { min-width: 340px; }
 .ds-members .bo-product > .t-tag { flex: none; }
+.ds-members .bo-copy { flex: 1 1 5ic; }
+.ds-workspace .bh-product-name--fit { display: block; width: 100%; min-width: 0; max-inline-size: none; overflow: hidden; }
 .ds-members .bo-product:has(> .t-tag + .t-tag) { flex-wrap: wrap; row-gap: var(--td-comp-margin-xxs); }
 .ds-members .t-table__content, .ds-receipt .t-table__content { overflow: visible; }
 .ds-members thead, .ds-receipt thead { position: sticky; top: 0; z-index: 1; background-color: var(--td-bg-color-container); }
@@ -106,8 +108,6 @@
 .ds-members tbody > tr:not(:last-child) > td,
 .ds-receipt tbody > tr:not(:last-child) { border-bottom: 1px dashed var(--td-component-stroke); }
 .ds-members tbody > tr:last-child > td { border-bottom: 0; }
-.ds-members .ds-remove { color: var(--td-gray-color-6); }
-.ds-members .ds-remove:is(:hover, :focus-visible) { color: var(--td-gray-color-7); }
 .ds-pull { display: flex; align-items: center; gap: var(--td-comp-margin-xs); min-width: 0; }
 .ds-pull .bo-thumb { width: 34px; height: 34px; }
 .ds-grip { flex: none; color: var(--td-text-color-placeholder); }
@@ -116,11 +116,11 @@
 .ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
 .ds-empty-drop p { margin: 0; }
 .ds-receipt :is(.t-table, .t-table__content) { height: 100%; }
-/* 小计和套餐总价共同决定末列宽度，剩余宽度均分到三个列间距。 */
+/* 保留价格和数量的实际宽度，其余空间给商品名称。 */
 .ds-receipt table {
   display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: calc(6ic + 2 * var(--td-comp-paddingLR-s)) max-content minmax(72px, max-content) max-content;
-  grid-template-rows: auto 1fr auto; justify-content: space-between;
+  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), 1fr) max-content minmax(72px, max-content) max-content;
+  grid-template-rows: auto 1fr auto;
 }
 .ds-receipt colgroup { display: none; }
 .ds-receipt :is(thead, tbody, tfoot, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
