@@ -1749,7 +1749,7 @@
       }
     },
     "src/pages/store-bundles/editor/DragSelection.vue": {
-      "script": "3a157834c9a41573ba0bb750d67a6f1d7dd8ad2160d2ec409d012893d5f19226",
+      "script": "571b7e12e2448a555b355baf1d00fefff679a792d5a8e1579af4365a48ecefdb",
       "actions": {
         "click → viewProduct(product)": "view",
         "click → viewProduct(row.product)": "view",

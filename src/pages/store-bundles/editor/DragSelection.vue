@@ -134,7 +134,11 @@
           size="small"
           empty="挑选商品后显示明细"
         >
-          <template #name="{ row }"><ProductTitle :name="row.name" :clickable="false" fit-column /></template>
+          <template #name="{ row }">
+            <div class="ds-receipt-name" :data-full-name="row.name">
+              <ProductTitle :name="row.name" :clickable="false" fit-column />
+            </div>
+          </template>
           <template #unit="{ row }"><ProductUnitPrice :product="row.product" /></template>
           <template #quantityTotal>
             <output
@@ -249,7 +253,7 @@ function drop(event: DragEvent, zone: Zone) {
   finish();
 }
 const memberColumns: TableProps<Member>['columns'] = [
-  { colKey: 'preview', title: '', width: 70 },
+  { colKey: 'preview', title: '', width: 62 },
   { colKey: 'name', title: '商品' },
   { colKey: 'quantity', title: '默认数量', width: 128 },
 ];

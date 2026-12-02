@@ -98,6 +98,10 @@
 .ds-drag-preview .bo-thumb { width: 28px; height: 28px; }
 .ds-drag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-members .t-table { min-width: 340px; }
+/* 缩略图、标签和名称属于同一商品，使用紧凑间距。 */
+.ds-members .t-table :is(th, td):first-child { padding-inline-end: 0; }
+.ds-members .t-table :is(th, td):nth-child(2) { padding-inline-start: var(--td-comp-margin-xs); }
+.ds-members .bo-product { column-gap: var(--td-comp-margin-xs); }
 .ds-members .bo-product > .t-tag { flex: none; }
 .ds-members .bo-copy { flex: 1 1 5ic; }
 .ds-workspace .bh-product-name--fit { display: block; width: 100%; min-width: 0; max-inline-size: none; overflow: hidden; }
@@ -108,7 +112,7 @@
 .ds-members tbody > tr:not(:last-child) > td,
 .ds-receipt tbody > tr:not(:last-child) { border-bottom: 1px dashed var(--td-component-stroke); }
 .ds-members tbody > tr:last-child > td { border-bottom: 0; }
-.ds-pull { display: flex; align-items: center; gap: var(--td-comp-margin-xs); min-width: 0; }
+.ds-pull { display: flex; align-items: center; justify-content: flex-end; gap: var(--td-comp-margin-xs); min-width: 0; }
 .ds-pull .bo-thumb { width: 34px; height: 34px; }
 .ds-grip { flex: none; color: var(--td-text-color-placeholder); }
 .ds-members .t-input-number { width: 100%; }
@@ -116,13 +120,22 @@
 .ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
 .ds-empty-drop p { margin: 0; }
 .ds-receipt :is(.t-table, .t-table__content) { height: 100%; }
-/* 保留价格和数量的实际宽度，其余空间给商品名称。 */
+/* 数值列保留完整宽度，名称列只按需要使用剩余空间。 */
 .ds-receipt table {
   display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), 1fr) repeat(3, max-content);
+  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content);
   grid-template-rows: auto 1fr auto;
 }
 .ds-receipt table:has(.t-table__empty-row) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
+/* 用完整名称参与列宽计算，避免已截断的名称影响后续计算。 */
+.ds-receipt-name { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ds-receipt-name::before {
+  content: attr(data-full-name);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.ds-receipt-name::before, .ds-receipt-name > .bh-product-name--fit { grid-area: 1 / 1; }
 .ds-receipt colgroup { display: none; }
 .ds-receipt :is(thead, tbody, tfoot, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .ds-receipt tbody { align-content: start; }

@@ -97,6 +97,20 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
+  const selectedProduct = editor.locator('[data-member="accessory:9"]');
+  const { thumbnailGap, nameGap, standardGap } = await selectedProduct.evaluate(row => {
+    const thumbnail = row.querySelector('.ds-pull .bo-thumb')!.getBoundingClientRect();
+    const tag = row.querySelector('.t-tag')!.getBoundingClientRect();
+    const name = row.querySelector('.bh-product-name--fit')!.getBoundingClientRect();
+    const product = row.querySelector('.t-tag')!.parentElement!;
+    return {
+      thumbnailGap: tag.left - thumbnail.right,
+      nameGap: name.left - tag.right,
+      standardGap: parseFloat(getComputedStyle(product).columnGap),
+    };
+  });
+  expect(thumbnailGap).toBeCloseTo(standardGap, 0);
+  expect(nameGap).toBeCloseTo(standardGap, 0);
   const editableQuantity = editor.getByRole('group', { name: product.name + '默认数量' }).getByRole('textbox');
   const totalQuantity = editor.getByRole('status', { name: '数量合计' });
   await expect(editableQuantity).toHaveValue('2');
@@ -340,6 +354,11 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   catalogProducts.push(availableProduct);
   await page.getByRole('button', { name: '新增组合套装' }).click();
   await cards.filter({ hasText: service.name }).dragTo(members);
+  const shortNameWidth = await receipt.getByRole('columnheader', { name: '商品名称' }).evaluate(
+    header => header.getBoundingClientRect().width / header.closest('table')!.getBoundingClientRect().width,
+  );
+  expect(shortNameWidth).toBeLessThan(1 / 3);
+  await expect(receipt.getByLabel(service.name, { exact: true })).toHaveText(service.name);
   await cards.filter({ hasText: availableProduct.name }).dragTo(members);
   await expect(members).toContainText('2 款');
   const newQuantity = members.getByRole('group', { name: availableProduct.name + '默认数量' }).getByRole('textbox');
