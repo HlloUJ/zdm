@@ -120,11 +120,12 @@
 .ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
 .ds-empty-drop p { margin: 0; }
 .ds-receipt :is(.t-table, .t-table__content) { height: 100%; }
-/* 四个内容列按实际宽度排列，末尾留白让表格分隔线横跨整个明细区。 */
+/* 列宽按内容计算，剩余空间均分给三个列间距。 */
 .ds-receipt table {
   display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content);
   grid-template-rows: auto 1fr auto;
+  justify-content: space-between;
 }
 .ds-receipt table:has(.t-table__empty-row) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
 /* 用完整名称参与列宽计算，避免已截断的名称影响后续计算。 */

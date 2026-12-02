@@ -363,6 +363,13 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     return Array.from(table.rows, row => Math.abs(row.getBoundingClientRect().right - rightEdge));
   });
   expect(Math.max(...rowWidthDifferences)).toBeLessThan(1);
+  const columnGaps = await receipt.getByRole('columnheader').evaluateAll(headers =>
+    headers.slice(1).map((header, index) =>
+      header.getBoundingClientRect().left - headers[index].getBoundingClientRect().right,
+    ),
+  );
+  expect(Math.min(...columnGaps)).toBeGreaterThan(0);
+  expect(Math.max(...columnGaps) - Math.min(...columnGaps)).toBeLessThan(1);
   await expect(receipt.getByLabel(service.name, { exact: true })).toHaveText(service.name);
   await cards.filter({ hasText: availableProduct.name }).dragTo(members);
   await expect(members).toContainText('2 款');
