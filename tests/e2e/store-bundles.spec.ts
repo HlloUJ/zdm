@@ -265,8 +265,12 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(members).toContainText('2 款');
   await editor.getByRole('button', { name: '确认新增', exact: true }).click();
   await expect(page.getByText('组合套装 ID 42', { exact: false })).toBeVisible();
-  await expect(editor.locator('.ds-members-pane')).toContainText(service.name);
-  await expect(editor.locator('.ds-members-pane')).toContainText('定制安装13');
+  await expect(members).toContainText('0 款');
+  await expect(members).not.toContainText(service.name);
+  await expect(members).not.toContainText('定制安装13');
+  await expect(editor.locator('.ds-receipt-total').getByRole('status', { name: '数量合计' })).toHaveText('-');
+  await cards.filter({ hasText: service.name }).dragTo(members);
+  await expect(members).toContainText('1 款');
   await editor.getByRole('button', { name: '退出（或按ESC键）', exact: true }).click();
   await expect(editor).toHaveCount(0);
 

@@ -1658,7 +1658,7 @@
       }
     },
     "src/pages/store-bundles/BundleEditor.vue": {
-      "script": "3e41ee6a8cab10d678a70a68eda26269c8115d142116a95704174622396207c8",
+      "script": "e3c05da75aab7d98d214b8eba000fbc8880b73fbbbe66cfb97ebf8123162d9cf",
       "actions": {
         "add → add": "form",
         "confirm → save": "form",
