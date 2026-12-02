@@ -1782,11 +1782,12 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "260706eb82db0ccf0997ce22161d006f7c332717b7cc2f6661133a8be282f6a8",
+      "script": "e954cfe68c292d9ba1b93ada89236ebf38d25c6be339d1a5189ef4ca5d1555e3",
       "actions": {
+        "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
         "bulk → bulk": "@bundleBatch",
-        "cancel → editing = null": "view",
+        "cancel → cancelEditor": "view",
         "choose → choose": "query",
         "click → editor.add(detail.product)": "form",
         "click → refresh": "query",
