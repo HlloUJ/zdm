@@ -111,20 +111,6 @@
                 @update:model-value="(value) => $emit('quantity', row.product, value)"
               />
             </template>
-            <template #action="{ row }">
-              <t-button
-                class="ds-remove"
-                variant="text"
-                theme="default"
-                shape="square"
-                size="small"
-                :aria-label="'移出' + row.product.name"
-                title="移出套装"
-                @click="$emit('remove', row.product)"
-              >
-                <template #icon><DeleteIcon /></template>
-              </t-button>
-            </template>
           </t-table>
         </div>
         <div v-else class="ds-empty-drop">
@@ -137,7 +123,7 @@
 
     <section class="ds-pane ds-receipt-pane" data-zone="C" aria-labelledby="ds-receipt-title">
       <header class="ds-pane-head"><h3 id="ds-receipt-title">价格明细</h3></header>
-      <div class="ds-receipt ds-scroll" tabindex="0" aria-labelledby="ds-receipt-title">
+      <div ref="receipt" class="ds-receipt ds-scroll" :style="receiptStyle" tabindex="0" aria-labelledby="ds-receipt-title">
         <t-table
           row-key="id"
           :data="lines"
@@ -148,7 +134,12 @@
           size="small"
           empty="挑选商品后显示明细"
         >
-          <template #name="{ row }"><ProductTitle :name="row.name" :clickable="false" /></template>
+          <template #name="{ row }">
+            <div class="ds-receipt-name">
+              <span class="ds-receipt-name-measure" aria-hidden="true">{{ row.name }}</span>
+              <ProductTitle :name="row.name" :clickable="false" fit-column />
+            </div>
+          </template>
           <template #unit="{ row }"><ProductUnitPrice :product="row.product" /></template>
           <template #quantityTotal>
             <output
@@ -170,7 +161,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue';
 import type { TableProps } from 'tdesign-vue-next';
-import { DeleteIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
+import { DragMoveIcon } from 'tdesign-icons-vue-next';
 import BundlePrice from '../BundlePrice.vue';
 import ProductTitle from '../ProductTitle.vue';
 import ProductUnitPrice from '../ProductUnitPrice.vue';
@@ -179,6 +170,7 @@ import CatalogSearch from './CatalogSearch.vue';
 import { defaultCatalogFilters, filterStoreProducts, type CatalogFilters } from './catalogFilters';
 import MemberQuantity from './MemberQuantity.vue';
 import OrderProduct from './OrderProduct.vue';
+import { useReceiptColumns } from './receiptColumns';
 import './drag-selection.css';
 
 type Zone = 'A' | 'B';
@@ -200,6 +192,7 @@ const emit = defineEmits<{
 const dragging = shallowRef<{ from: Zone; product: Product } | null>(null);
 const over = ref<Zone | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
+const receipt = ref<HTMLElement | null>(null);
 const filters = shallowRef(defaultCatalogFilters());
 const filteredProducts = computed(() =>
   filterStoreProducts(props.products, filters.value, props.editing ? props.selected : undefined),
@@ -263,10 +256,9 @@ function drop(event: DragEvent, zone: Zone) {
   finish();
 }
 const memberColumns: TableProps<Member>['columns'] = [
-  { colKey: 'preview', title: '', width: 70 },
+  { colKey: 'preview', title: '', width: 62 },
   { colKey: 'name', title: '商品' },
   { colKey: 'quantity', title: '默认数量', width: 128 },
-  { colKey: 'action', title: '操作', width: 50 },
 ];
 const memberAttributes = ({ row }: { row: Member }) => ({ 'data-member': row.product.id });
 const receiptColumns: TableProps['columns'] = [
@@ -297,4 +289,5 @@ const lines = computed(() =>
     };
   }),
 );
+const receiptStyle = useReceiptColumns(receipt, () => [lines.value, totalQuantity.value, missingPrice.value]);
 </script>

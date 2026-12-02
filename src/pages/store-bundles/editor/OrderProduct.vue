@@ -26,6 +26,14 @@
         :clickable="isStockProduct(product)"
         two-lines
       />
+      <ProductTitle
+        v-else-if="part === 'name'"
+        :name="product.name"
+        :reason="hint"
+        :clickable="isStockProduct(product)"
+        fit-column
+        @activate="$emit('detail', product)"
+      />
       <button
         v-else-if="isStockProduct(product)"
         type="button"

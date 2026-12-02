@@ -13,6 +13,7 @@
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }"
     confirm-function="save"
     :confirm-btn="{ loading: saving }"
+    :cancel-btn="original ? undefined : '退出（或按ESC键）'"
     @confirm="save"
     @update:visible="
       (v) => {
@@ -86,7 +87,9 @@ async function save() {
   }
   saving.value = true;
   try {
-    emit('saved', await saveBundle(props.context, props.original?.id, members.value));
+    const id = await saveBundle(props.context, props.original?.id, members.value);
+    if (!props.original) members.value = [];
+    emit('saved', id);
   } catch (e) {
     const reason = e instanceof Error ? e.message : '操作失败';
     if (['组合已存在', '每套至少包含两款不同商品', '默认数量须为正整数', '商品当前不可挑选'].includes(reason)) {

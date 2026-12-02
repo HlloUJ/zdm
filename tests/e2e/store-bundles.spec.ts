@@ -65,6 +65,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
           { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
         ],
       };
+    if (path.endsWith('/store-bundles/save') && route.request().method() === 'POST') data = 42;
     if (path.endsWith('/store-bundles/catalog'))
       data = {
         context: 'store-2',
@@ -96,6 +97,45 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
+  const selectedProduct = editor.locator('[data-member="accessory:9"]');
+  const { thumbnailGap, nameGap, standardGap } = await selectedProduct.evaluate(row => {
+    const thumbnail = row.querySelector('.ds-pull .bo-thumb')!.getBoundingClientRect();
+    const tag = row.querySelector('.t-tag')!.getBoundingClientRect();
+    const name = row.querySelector('.bh-product-name--fit')!.getBoundingClientRect();
+    const product = row.querySelector('.t-tag')!.parentElement!;
+    return {
+      thumbnailGap: tag.left - thumbnail.right,
+      nameGap: name.left - tag.right,
+      standardGap: parseFloat(getComputedStyle(product).columnGap),
+    };
+  });
+  expect(thumbnailGap).toBeCloseTo(standardGap, 0);
+  expect(nameGap).toBeCloseTo(standardGap, 0);
+  const editableQuantity = editor.getByRole('group', { name: product.name + '默认数量' }).getByRole('textbox');
+  const totalQuantity = editor.getByRole('status', { name: '数量合计' });
+  await expect(editableQuantity).toHaveValue('2');
+  await editableQuantity.fill('11');
+  await editableQuantity.press('.');
+  await expect(editableQuantity).toHaveValue('11');
+  await editableQuantity.selectText();
+  for (const invalid of ['1.5', '-1', '0']) {
+    const pasted = await editableQuantity.evaluate((input, text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      return input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+    }, invalid);
+    expect(pasted).toBe(false);
+  }
+  await editableQuantity.fill('1e3');
+  await expect(editableQuantity).toHaveValue('11');
+  await expect(totalQuantity).toHaveText('12');
+  await editableQuantity.fill('');
+  await expect(editableQuantity).toHaveValue('');
+  await editableQuantity.press('Tab');
+  await expect(editableQuantity).toHaveValue('1');
+  await editableQuantity.press('ArrowDown');
+  await expect(editableQuantity).toHaveValue('1');
+  await expect(totalQuantity).toHaveText('2');
   const serviceCard = cards.filter({ hasText: service.name });
   await expect(serviceCard.locator('.bo-name')).toHaveText(service.name);
   await expect(serviceCard.locator('.bo-name')).toHaveAccessibleName(service.name);
@@ -114,6 +154,11 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(zero).toBeVisible();
   expect(await missing.evaluate((el) => getComputedStyle(el).color))
     .not.toBe(await zero.evaluate((el) => getComputedStyle(el).color));
+  await page.keyboard.press('Escape');
+  await expect(sales).toHaveCount(0);
+  await editor.getByRole('region', { name: '已选商品' })
+    .getByRole('button', { name: product.name, exact: true }).click();
+  await expect(sales).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sales).toHaveCount(0);
   const types = editor.getByRole('radiogroup', { name: '商品类型' });
@@ -256,6 +301,114 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(term).toHaveValue('定制安装13');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
+
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  const members = editor.getByRole('region', { name: '已选商品' });
+  const catalog = editor.getByRole('region', { name: '待选商品' });
+  const receipt = editor.getByRole('region', { name: '价格明细' });
+  const columnPositions = () => receipt.getByRole('columnheader').evaluateAll(headers =>
+    headers.map(header => header.getBoundingClientRect().left),
+  );
+  await expect(receipt.getByRole('columnheader')).toHaveCount(4);
+  const defaultColumns = await columnPositions();
+  const longNamedCard = cards.filter({ has: page.getByLabel(longName, { exact: true }) });
+  await longNamedCard.dragTo(members);
+  await expect(members.getByRole('columnheader')).toHaveText(['', '商品', '默认数量']);
+  const memberRow = members.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
+  await expect(memberRow.getByRole('button', { name: '移出' + longName })).toHaveCount(0);
+  const memberTitle = memberRow.locator('.bh-product-name--fit');
+  const receiptRow = receipt.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
+  const receiptTitle = receiptRow.locator('.bh-product-name--fit');
+  for (const title of [memberTitle, receiptTitle]) {
+    await expect(title).toHaveText(/^.{7,}\.\.\.$/u);
+    await expect(title).toHaveCSS('white-space', 'nowrap');
+    await title.hover();
+    const tip = page.locator('.bh-full-name-tip:visible');
+    await expect(tip).toHaveText(longName);
+    const titleBox = await title.boundingBox();
+    const tipBox = await tip.boundingBox();
+    expect(tipBox!.y).toBeGreaterThan(titleBox!.y + titleBox!.height - 1);
+    await members.getByRole('columnheader', { name: '默认数量' }).hover();
+    await expect(tip).toHaveCount(0);
+  }
+  await expect.poll(columnPositions).not.toEqual(defaultColumns);
+  const receiptTitleBox = await receiptTitle.boundingBox();
+  const unitPrice = receiptRow.getByRole('cell').nth(1).getByText('¥4.56', { exact: true });
+  const unitPriceBox = await unitPrice.boundingBox();
+  expect(unitPriceBox!.x).toBeGreaterThan(receiptTitleBox!.x + receiptTitleBox!.width);
+  const narrowTitle = await receiptTitle.innerText();
+  await page.setViewportSize({ width: 1694, height: 860 });
+  await expect.poll(async () => (await receiptTitle.innerText()).length).toBeGreaterThan(narrowTitle.length);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await memberRow.locator('.ds-pull').dragTo(catalog);
+  await expect(members).toContainText('0 款');
+  await expect(longNamedCard.locator('.ds-picked')).toHaveCount(0);
+  await expect.poll(columnPositions).toEqual(defaultColumns);
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+
+  const availableProduct: Product = {
+    ...product,
+    id: 'accessory:10',
+    name: '测试可选配件',
+    sourceStatus: '已上架',
+    price: ['123456789.01', '987654321.09'],
+  };
+  catalogProducts.push(availableProduct);
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  await cards.filter({ hasText: service.name }).dragTo(members);
+  await expect.poll(columnPositions).toEqual(defaultColumns);
+  const shortNameWidth = await receipt.getByRole('columnheader', { name: '商品名称' }).evaluate(
+    header => header.getBoundingClientRect().width / header.closest('table')!.getBoundingClientRect().width,
+  );
+  expect(shortNameWidth).toBeLessThan(1 / 3);
+  const rowWidthDifferences = await receipt.locator('table').evaluate(table => {
+    const rightEdge = table.closest('.ds-receipt')!.getBoundingClientRect().right;
+    return Array.from(table.querySelectorAll('tr'), row => Math.abs(row.getBoundingClientRect().right - rightEdge));
+  });
+  expect(Math.max(...rowWidthDifferences)).toBeLessThan(1);
+  const columnGaps = await receipt.getByRole('columnheader').evaluateAll(headers =>
+    headers.slice(1).map((header, index) =>
+      header.getBoundingClientRect().left - headers[index].getBoundingClientRect().right,
+    ),
+  );
+  expect(Math.min(...columnGaps)).toBeGreaterThan(0);
+  expect(Math.max(...columnGaps) - Math.min(...columnGaps)).toBeLessThan(1);
+  await expect(receipt.getByLabel(service.name, { exact: true })).toHaveText(service.name);
+  await cards.filter({ hasText: availableProduct.name }).dragTo(members);
+  await expect(members).toContainText('2 款');
+  const newQuantity = members.getByRole('group', { name: availableProduct.name + '默认数量' }).getByRole('textbox');
+  await expect(newQuantity).toHaveValue('1');
+  await newQuantity.fill('12345');
+  const priceRow = receipt.getByRole('row').filter({ has: page.getByLabel(availableProduct.name, { exact: true }) });
+  await expect(priceRow.getByRole('cell').nth(1)).toHaveText('¥123,456,789.01～987,654,321.09');
+  await expect(priceRow.getByRole('cell').nth(2)).toHaveText('12345');
+  await expect(priceRow.getByRole('cell').nth(3)).toHaveText('¥1,524,074,060,328.45～12,192,592,593,856.05');
+  const numericCells = await priceRow.getByRole('cell').evaluateAll(cells =>
+    cells.slice(1).map(cell => ({ whiteSpace: getComputedStyle(cell).whiteSpace, fits: cell.scrollWidth <= cell.clientWidth })),
+  );
+  expect(numericCells).toEqual(Array(3).fill({ whiteSpace: 'nowrap', fits: true }));
+  const adjustedColumns = await columnPositions();
+  expect(adjustedColumns).not.toEqual(defaultColumns);
+  await newQuantity.fill('1234');
+  await expect(priceRow.getByRole('cell').nth(2)).toHaveText('1234');
+  await expect.poll(columnPositions).toEqual(adjustedColumns);
+  await newQuantity.fill('');
+  const saveRequest = page.waitForRequest(request =>
+    request.url().endsWith('/store-bundles/save') && request.method() === 'POST',
+  );
+  await editor.getByRole('button', { name: '确认新增', exact: true }).click();
+  expect((await saveRequest).postDataJSON().members).toContainEqual({ id: availableProduct.id, quantity: 1 });
+  await expect(page.getByText('已新增“组合套装”', { exact: true })).toBeVisible();
+  await expect(members).toContainText('0 款');
+  await expect(members).not.toContainText(service.name);
+  await expect(members).not.toContainText('定制安装13');
+  await expect(editor.locator('.ds-receipt-total').getByRole('status', { name: '数量合计' })).toHaveText('-');
+  await cards.filter({ hasText: service.name }).dragTo(members);
+  await expect(members).toContainText('1 款');
+  await editor.getByRole('button', { name: '退出（或按ESC键）', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
   await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
   await page.getByRole('button',{name:'查询',exact:true}).click();
   await expect(page.locator('.bh-hit-summary')).toContainText('1 套关联');

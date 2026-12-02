@@ -51,8 +51,14 @@
         </div>
       </main>
     </div>
-    <Transition name="ds-editor">
-      <div v-if="editing" class="bh-editor-layer" :inert="!!detail" ref="editorLayer">
+    <Transition name="ds-editor" @after-leave="finishEditorClose">
+      <div
+        v-if="editing"
+        v-show="!editorClosing"
+        class="bh-editor-layer"
+        :inert="!!detail || editorClosing"
+        ref="editorLayer"
+      >
         <BundleEditor
           ref="editor"
           :context="editing.context"
@@ -60,9 +66,9 @@
           :trees="editing.trees"
           :catalog="editing.products"
           :attach="() => editorLayer!"
-          :close-on-esc-keydown="!detail"
+          :close-on-esc-keydown="!detail && !editorClosing"
           @saved="saved"
-          @cancel="editing = null"
+          @cancel="cancelEditor"
           @detail="openDetail"
         />
       </div>
@@ -186,6 +192,7 @@ const tabs = computed(() =>
 const grouped = computed(() => tab.value !== 'recycle' && !!applied.value);
 const editor = ref<InstanceType<typeof BundleEditor>>(),
   editorLayer = ref<HTMLElement>();
+const editorClosing = ref(false);
 const editing = shallowRef<{
   original?: Bundle;
   context: string;
@@ -297,6 +304,7 @@ async function edit(original?: Bundle) {
       await refresh();
       return;
     }
+    editorClosing.value = false;
     editing.value = {
       original,
       products: c.products,
@@ -307,10 +315,23 @@ async function edit(original?: Bundle) {
     if (seq === editorSeq) fail(e);
   }
 }
-async function saved(id: number) {
-  const wasEdit = !!editing.value?.original;
+function cancelEditor() {
+  if (editing.value?.original) {
+    editing.value = null;
+  } else if (editing.value) {
+    editorClosing.value = true;
+  }
+}
+function finishEditorClose() {
+  if (!editorClosing.value) return;
   editing.value = null;
-  adminFeedback.actionSuccess({ action: wasEdit ? '修改' : '新增', target: '组合套装 ID ' + id });
+  editorClosing.value = false;
+}
+async function saved(id: number) {
+  if (!editing.value) return;
+  const wasEdit = !!editing.value.original;
+  if (wasEdit) editing.value = null;
+  adminFeedback.actionSuccess({ action: wasEdit ? '修改' : '新增', target: wasEdit ? '组合套装 ID ' + id : '组合套装' });
   if (!wasEdit) {
     input('');
     tab.value = 'all';
@@ -431,6 +452,7 @@ watch(
     detailSeq++;
     suggestSeq++;
     listSeq++;
+    editorClosing.value = false;
     editing.value = null;
     detail.value = null;
     receipt.value = null;
