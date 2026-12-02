@@ -358,6 +358,11 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     header => header.getBoundingClientRect().width / header.closest('table')!.getBoundingClientRect().width,
   );
   expect(shortNameWidth).toBeLessThan(1 / 3);
+  const rowWidthDifferences = await receipt.locator('table').evaluate(table => {
+    const rightEdge = table.closest('.ds-receipt')!.getBoundingClientRect().right;
+    return Array.from(table.rows, row => Math.abs(row.getBoundingClientRect().right - rightEdge));
+  });
+  expect(Math.max(...rowWidthDifferences)).toBeLessThan(1);
   await expect(receipt.getByLabel(service.name, { exact: true })).toHaveText(service.name);
   await cards.filter({ hasText: availableProduct.name }).dragTo(members);
   await expect(members).toContainText('2 款');

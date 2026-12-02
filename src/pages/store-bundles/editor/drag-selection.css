@@ -120,10 +120,10 @@
 .ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
 .ds-empty-drop p { margin: 0; }
 .ds-receipt :is(.t-table, .t-table__content) { height: 100%; }
-/* 数值列保留完整宽度，名称列只按需要使用剩余空间。 */
+/* 四个内容列按实际宽度排列，末尾留白让表格分隔线横跨整个明细区。 */
 .ds-receipt table {
   display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content);
+  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content) minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
 }
 .ds-receipt table:has(.t-table__empty-row) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
