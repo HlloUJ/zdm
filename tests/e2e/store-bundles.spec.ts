@@ -305,13 +305,18 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await page.getByRole('button', { name: '新增组合套装' }).click();
   const members = editor.getByRole('region', { name: '已选商品' });
   const catalog = editor.getByRole('region', { name: '待选商品' });
+  const receipt = editor.getByRole('region', { name: '价格明细' });
+  const columnPositions = () => receipt.getByRole('columnheader').evaluateAll(headers =>
+    headers.map(header => header.getBoundingClientRect().left),
+  );
+  await expect(receipt.getByRole('columnheader')).toHaveCount(4);
+  const defaultColumns = await columnPositions();
   const longNamedCard = cards.filter({ has: page.getByLabel(longName, { exact: true }) });
   await longNamedCard.dragTo(members);
   await expect(members.getByRole('columnheader')).toHaveText(['', '商品', '默认数量']);
   const memberRow = members.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
   await expect(memberRow.getByRole('button', { name: '移出' + longName })).toHaveCount(0);
   const memberTitle = memberRow.locator('.bh-product-name--fit');
-  const receipt = editor.getByRole('region', { name: '价格明细' });
   const receiptRow = receipt.getByRole('row').filter({ has: page.getByLabel(longName, { exact: true }) });
   const receiptTitle = receiptRow.locator('.bh-product-name--fit');
   for (const title of [memberTitle, receiptTitle]) {
@@ -326,6 +331,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     await members.getByRole('columnheader', { name: '默认数量' }).hover();
     await expect(tip).toHaveCount(0);
   }
+  await expect.poll(columnPositions).not.toEqual(defaultColumns);
   const receiptTitleBox = await receiptTitle.boundingBox();
   const unitPrice = receiptRow.getByRole('cell').nth(1).getByText('¥4.56', { exact: true });
   const unitPriceBox = await unitPrice.boundingBox();
@@ -337,10 +343,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await memberRow.locator('.ds-pull').dragTo(catalog);
   await expect(members).toContainText('0 款');
   await expect(longNamedCard.locator('.ds-picked')).toHaveCount(0);
-  const emptyColumns = await receipt.getByRole('columnheader').evaluateAll(headers =>
-    headers.map(header => header.getBoundingClientRect().width),
-  );
-  expect(Math.max(...emptyColumns) - Math.min(...emptyColumns)).toBeLessThan(2);
+  await expect.poll(columnPositions).toEqual(defaultColumns);
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
 
@@ -354,13 +357,14 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   catalogProducts.push(availableProduct);
   await page.getByRole('button', { name: '新增组合套装' }).click();
   await cards.filter({ hasText: service.name }).dragTo(members);
+  await expect.poll(columnPositions).toEqual(defaultColumns);
   const shortNameWidth = await receipt.getByRole('columnheader', { name: '商品名称' }).evaluate(
     header => header.getBoundingClientRect().width / header.closest('table')!.getBoundingClientRect().width,
   );
   expect(shortNameWidth).toBeLessThan(1 / 3);
   const rowWidthDifferences = await receipt.locator('table').evaluate(table => {
     const rightEdge = table.closest('.ds-receipt')!.getBoundingClientRect().right;
-    return Array.from(table.rows, row => Math.abs(row.getBoundingClientRect().right - rightEdge));
+    return Array.from(table.querySelectorAll('tr'), row => Math.abs(row.getBoundingClientRect().right - rightEdge));
   });
   expect(Math.max(...rowWidthDifferences)).toBeLessThan(1);
   const columnGaps = await receipt.getByRole('columnheader').evaluateAll(headers =>
@@ -384,6 +388,11 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     cells.slice(1).map(cell => ({ whiteSpace: getComputedStyle(cell).whiteSpace, fits: cell.scrollWidth <= cell.clientWidth })),
   );
   expect(numericCells).toEqual(Array(3).fill({ whiteSpace: 'nowrap', fits: true }));
+  const adjustedColumns = await columnPositions();
+  expect(adjustedColumns).not.toEqual(defaultColumns);
+  await newQuantity.fill('1234');
+  await expect(priceRow.getByRole('cell').nth(2)).toHaveText('1234');
+  await expect.poll(columnPositions).toEqual(adjustedColumns);
   await newQuantity.fill('');
   const saveRequest = page.waitForRequest(request =>
     request.url().endsWith('/store-bundles/save') && request.method() === 'POST',

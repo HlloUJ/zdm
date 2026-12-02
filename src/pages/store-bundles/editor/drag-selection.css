@@ -119,24 +119,23 @@
 .ds-empty-drop { flex: 1; display: grid; place-content: center; justify-items: center; gap: var(--td-comp-margin-s); border: 1px dashed var(--td-component-border); border-radius: var(--td-radius-medium); color: var(--td-text-color-secondary); }
 .ds-empty-drop .t-icon { width: 24px; height: 24px; color: var(--td-text-color-placeholder); }
 .ds-empty-drop p { margin: 0; }
+.ds-receipt { column-gap: var(--td-comp-margin-s); }
 .ds-receipt :is(.t-table, .t-table__content) { height: 100%; }
-/* 列宽按内容计算，剩余空间均分给三个列间距。 */
 .ds-receipt table {
-  display: grid; min-inline-size: min-content; min-block-size: 100%;
-  grid-template-columns: minmax(calc(4ic + 2 * var(--td-comp-paddingLR-s)), max-content) repeat(3, max-content);
+  display: grid; min-inline-size: var(--ds-receipt-width, 100%); min-block-size: 100%;
+  grid-template-columns: var(--ds-receipt-columns, 25% 27% 19% 17%);
   grid-template-rows: auto 1fr auto;
-  justify-content: space-between;
+  column-gap: var(--ds-receipt-gap, 4%);
 }
-.ds-receipt table:has(.t-table__empty-row) { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
-/* 用完整名称参与列宽计算，避免已截断的名称影响后续计算。 */
-.ds-receipt-name { display: grid; grid-template-columns: minmax(0, 1fr); }
-.ds-receipt-name::before {
-  content: attr(data-full-name);
+.ds-receipt-name { position: relative; }
+.ds-receipt-name-measure {
+  position: absolute;
+  font: var(--td-font-body-medium);
+  inline-size: 0;
   block-size: 0;
   overflow: hidden;
   visibility: hidden;
 }
-.ds-receipt-name::before, .ds-receipt-name > .bh-product-name--fit { grid-area: 1 / 1; }
 .ds-receipt colgroup { display: none; }
 .ds-receipt :is(thead, tbody, tfoot, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .ds-receipt tbody { align-content: start; }

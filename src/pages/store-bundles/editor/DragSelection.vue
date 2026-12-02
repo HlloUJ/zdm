@@ -123,7 +123,7 @@
 
     <section class="ds-pane ds-receipt-pane" data-zone="C" aria-labelledby="ds-receipt-title">
       <header class="ds-pane-head"><h3 id="ds-receipt-title">价格明细</h3></header>
-      <div class="ds-receipt ds-scroll" tabindex="0" aria-labelledby="ds-receipt-title">
+      <div ref="receipt" class="ds-receipt ds-scroll" :style="receiptStyle" tabindex="0" aria-labelledby="ds-receipt-title">
         <t-table
           row-key="id"
           :data="lines"
@@ -135,7 +135,8 @@
           empty="挑选商品后显示明细"
         >
           <template #name="{ row }">
-            <div class="ds-receipt-name" :data-full-name="row.name">
+            <div class="ds-receipt-name">
+              <span class="ds-receipt-name-measure" aria-hidden="true">{{ row.name }}</span>
               <ProductTitle :name="row.name" :clickable="false" fit-column />
             </div>
           </template>
@@ -169,6 +170,7 @@ import CatalogSearch from './CatalogSearch.vue';
 import { defaultCatalogFilters, filterStoreProducts, type CatalogFilters } from './catalogFilters';
 import MemberQuantity from './MemberQuantity.vue';
 import OrderProduct from './OrderProduct.vue';
+import { useReceiptColumns } from './receiptColumns';
 import './drag-selection.css';
 
 type Zone = 'A' | 'B';
@@ -190,6 +192,7 @@ const emit = defineEmits<{
 const dragging = shallowRef<{ from: Zone; product: Product } | null>(null);
 const over = ref<Zone | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
+const receipt = ref<HTMLElement | null>(null);
 const filters = shallowRef(defaultCatalogFilters());
 const filteredProducts = computed(() =>
   filterStoreProducts(props.products, filters.value, props.editing ? props.selected : undefined),
@@ -286,4 +289,5 @@ const lines = computed(() =>
     };
   }),
 );
+const receiptStyle = useReceiptColumns(receipt, () => [lines.value, totalQuantity.value, missingPrice.value]);
 </script>
