@@ -399,7 +399,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   );
   await editor.getByRole('button', { name: '确认新增', exact: true }).click();
   expect((await saveRequest).postDataJSON().members).toContainEqual({ id: availableProduct.id, quantity: 1 });
-  await expect(page.getByText('组合套装 ID 42', { exact: false })).toBeVisible();
+  await expect(page.getByText('已新增“组合套装”', { exact: true })).toBeVisible();
   await expect(members).toContainText('0 款');
   await expect(members).not.toContainText(service.name);
   await expect(members).not.toContainText('定制安装13');

@@ -331,7 +331,7 @@ async function saved(id: number) {
   if (!editing.value) return;
   const wasEdit = !!editing.value.original;
   if (wasEdit) editing.value = null;
-  adminFeedback.actionSuccess({ action: wasEdit ? '修改' : '新增', target: '组合套装 ID ' + id });
+  adminFeedback.actionSuccess({ action: wasEdit ? '修改' : '新增', target: wasEdit ? '组合套装 ID ' + id : '组合套装' });
   if (!wasEdit) {
     input('');
     tab.value = 'all';
