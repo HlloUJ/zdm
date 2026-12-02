@@ -13,6 +13,7 @@
     :confirmation="{ kind: 'form', mode: original ? 'edit' : 'create' }"
     confirm-function="save"
     :confirm-btn="{ loading: saving }"
+    :cancel-btn="original ? undefined : '退出（或按ESC键）'"
     @confirm="save"
     @update:visible="
       (v) => {

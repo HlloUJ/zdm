@@ -65,6 +65,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
           { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
         ],
       };
+    if (path.endsWith('/store-bundles/save') && route.request().method() === 'POST') data = 42;
     if (path.endsWith('/store-bundles/catalog'))
       data = {
         context: 'store-2',
@@ -256,6 +257,19 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(term).toHaveValue('定制安装13');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
+
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  const members = editor.getByRole('region', { name: '已选商品' });
+  await cards.filter({ hasText: service.name }).dragTo(members);
+  await cards.filter({ hasText: '定制安装13' }).dragTo(members);
+  await expect(members).toContainText('2 款');
+  await editor.getByRole('button', { name: '确认新增', exact: true }).click();
+  await expect(page.getByText('组合套装 ID 42', { exact: false })).toBeVisible();
+  await expect(editor.locator('.ds-members-pane')).toContainText(service.name);
+  await expect(editor.locator('.ds-members-pane')).toContainText('定制安装13');
+  await editor.getByRole('button', { name: '退出（或按ESC键）', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
   await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
   await page.getByRole('button',{name:'查询',exact:true}).click();
   await expect(page.locator('.bh-hit-summary')).toContainText('1 套关联');

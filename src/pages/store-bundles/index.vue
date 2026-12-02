@@ -328,8 +328,9 @@ function finishEditorClose() {
   editorClosing.value = false;
 }
 async function saved(id: number) {
-  const wasEdit = !!editing.value?.original;
-  editing.value = null;
+  if (!editing.value) return;
+  const wasEdit = !!editing.value.original;
+  if (wasEdit) editing.value = null;
   adminFeedback.actionSuccess({ action: wasEdit ? '修改' : '新增', target: '组合套装 ID ' + id });
   if (!wasEdit) {
     input('');

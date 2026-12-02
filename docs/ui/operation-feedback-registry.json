@@ -1782,7 +1782,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "e954cfe68c292d9ba1b93ada89236ebf38d25c6be339d1a5189ef4ca5d1555e3",
+      "script": "6cd61d105a8cc7c26eb96acf3ec040af54f207776571a9a4548784ab7c3e76bf",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
