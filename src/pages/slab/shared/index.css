@@ -255,16 +255,6 @@
   font: var(--td-font-body-small);
 }
 
-.slab-meta {
-  min-width: 0;
-}
-
-.slab-name {
-  color: var(--td-text-color-primary);
-  font: var(--td-font-body-medium);
-}
-
-.slab-code,
 .store-text {
   display: block;
   margin-top: 4px;

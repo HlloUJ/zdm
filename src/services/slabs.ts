@@ -1,3 +1,4 @@
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from './warehouseEntry';
 import { request } from './http';
 import { releaseTemporaryMedia, uploadMedia, type MediaResource } from './media';
@@ -33,6 +34,9 @@ export interface SlabRecord extends WarehouseEntryInformation {
   stateOperatedAt?: string;
 
   sourceStatus?: 'warehouse' | 'selling' | 'soldOut' | 'recycle' | 'purged';
+  upstreamStates?: ProductUpstreamState[];
+  effectiveStatus?: string;
+  localStatus?: string;
   sourceUnavailable?: boolean;
   sourceMessage?: string;
   operationsSnapshotMissing?: boolean;

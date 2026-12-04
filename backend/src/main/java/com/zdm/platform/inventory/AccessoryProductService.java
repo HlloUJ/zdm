@@ -17,7 +17,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,8 +29,6 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
 
   private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
       .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-  @org.springframework.beans.factory.annotation.Autowired
-  private AccessoryInvalidationMedia invalidationMedia;
   private final AccessoryLifecycleService lifecycle;
   private final AccessoryProductPriceService priceService;
   private final AccessoryProductGuidePriceService guidePriceService;
@@ -115,7 +112,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         .orderByDesc(AccessoryProduct::getCreatedAt)
         .orderByDesc(AccessoryProduct::getId)
         .list();
-    return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",listDetails.attach(products).stream().map(this::operationalSnapshot).toList());
+    return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",supplierNames.attach(listDetails.attach(products)));
   }
 
   public AccessoryProduct visibleDetail(Long id) {
@@ -129,25 +126,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
   }
 
   public AccessoryProduct withDetails(AccessoryProduct product) {
-    var rendered = operationalSnapshot(attachDetails(product));
+    var rendered = attachDetails(product);
     if (rendered == null) { return null; }
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(rendered)).getFirst();
-  }
-
-  private AccessoryProduct operationalSnapshot(AccessoryProduct product) {
-    if (product == null || lifecycle.isSupplyChain() || identityProvider.require().storeId() != null
-        || product.getOperationsInvalidatedSnapshot() == null) { return product; }
-    try {
-      var snapshot = (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(product.getOperationsInvalidatedSnapshot());
-      invalidationMedia.render(snapshot, false);
-      AccessoryProduct frozen = objectMapper.treeToValue(snapshot, AccessoryProduct.class);
-      frozen.setCreatedByAccountId(product.getCreatedByAccountId());
-      frozen.setOperationsInvalidatedReason(product.getOperationsInvalidatedReason());
-      frozen.setOperationsInvalidatedAt(product.getOperationsInvalidatedAt());
-      frozen.setSourceStatus(product.getSourceStatus());
-      frozen.setOperationsDeleted(product.getOperationsDeleted());
-      return creatorNames.attach(frozen);
-    } catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("运营失效快照读取失败", error); }
   }
 
   List<AccessoryProduct> withListDetails(List<AccessoryProduct> products) {
@@ -178,14 +159,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setPublisherType(publisher);
     product.setCreatedByAccountId(identity.accountId());
     product.setCreatedAt(LocalDateTime.now());
-    try {
-      CatalogId.ACCESSORY.insert(id -> {
-        product.setId(id);
-        save(product);
-      });
-    } catch (DuplicateKeyException exception) {
-      throw new IllegalArgumentException("商品编码已存在", exception);
-    }
+    CatalogId.ACCESSORY.insert(id -> {
+      product.setId(id);
+      save(product);
+    });
     replaceDetails(product);
     syncMediaReferences(product);
     if(publishNow) { lifecycle.shelfDuringCreation(AccessoryLifecycleService.Kind.ACCESSORY,product.getId()); }
@@ -214,7 +191,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       throw new IllegalArgumentException("编辑商品不能切换分类");
     }
     Map<String, Object> before = operationLogs.snapshot(attachDetails(existing));
-    var editAudit = editForm ? operationLogs.prepareSupplyEdit(existing) : null;
+    var editAudit = operationLogs.prepareSupplyEdit(existing);
     if (product.getSpecDimensions() == null) {
       product.setSpecDimensions(existing.getSpecDimensions());
     }
@@ -230,7 +207,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setAttributeTemplateSnapshot(existing.getAttributeTemplateSnapshot());
     attributeVersions.validate(existing.getAttributeTemplateSnapshot(), product, attachDetails(existing));
     var unchangedAttributeValues = attributeVersions.unchangedProductAttributes(product, existing);
-    writeValidator.validateAndNormalize(product);
+    writeValidator.validateAndNormalize(product, existing.getSupplierId());
     if (product.getAttributes() != null) {
       product.getAttributes().forEach(entry -> {
         if (unchangedAttributeValues.containsKey(entry.getAttributeId())) { entry.setValue(unchangedAttributeValues.get(entry.getAttributeId())); }
@@ -241,14 +218,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setPublisherType(existing.getPublisherType());
     product.setCreatedByAccountId(existing.getCreatedByAccountId());
     product.setCreatedAt(existing.getCreatedAt());
-    try {
-      updateById(product);
-    } catch (DuplicateKeyException exception) {
-      throw new IllegalArgumentException("商品编码已存在", exception);
-    }
+    ProductStockState.ACCESSORY.changing(jdbcTemplate, id, existing.getTotalStock(), product.getTotalStock());
+    updateById(product);
     replaceDetails(product);
-    stateActivities.storeStockChanged(id,existing.getTotalStock(),product.getTotalStock());
-    if (costChanged) { lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, id, true); }
+    if (costChanged) { lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, id); }
     syncMediaReferences(product);
     AccessoryProduct updated = attachDetails(getById(id));
     boolean statusChanged = lifecycle.isSupplyChain() && !requestedStatus.equals(existing.getSourceStatus());
@@ -256,8 +229,8 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       lifecycle.sourceTransitionDuringEdit(AccessoryLifecycleService.Kind.ACCESSORY, id, requestedStatus);
       updated = attachDetails(getById(id));
     }
-    if (editForm) { operationLogs.recordSupplyEdit(updated, editAudit); }
-    else { operationLogs.record(updated, before, operationLogs.snapshot(updated)); }
+    if (!editForm) { operationLogs.record(updated, before, operationLogs.snapshot(updated)); }
+    operationLogs.recordSupplyEdit(updated, editAudit, editForm);
     if (!editForm && statusChanged) {
       lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY,id,requestedStatus);
       updated=attachDetails(getById(id));
@@ -293,7 +266,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
           cost, skuId, id);
       if (updated != 1) { throw new IllegalArgumentException("商品规格已变化，请刷新后重试"); }
     });
-    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, id, true);
+    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, id);
     AccessoryProduct updated = attachDetails(getById(id));
     operationLogs.record(updated, before, operationLogs.snapshot(updated));
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
@@ -355,6 +328,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     AccessoryProduct existing = attachDetails(getById(id));
     if (existing == null) { throw new IllegalArgumentException("运营商品不存在"); }
     lifecycle.requireAccessoryOperational(existing);
+    if ("soldOut".equals(existing.effectiveState(false))) { throw new OperationBlockedException("统一库存已售完，不能修改运营商品"); }
     if (request.getTemplateVersionId() != null || request.getTemplateRevision() != null) {
       ProductAttributeVersionService.requireBinding(request.getTemplateVersionId(), request.getTemplateRevision(), existing.getTemplateVersionId(), existing.getTemplateRevision(), existing.getAttributeTemplateSnapshot());
     }
@@ -426,29 +400,32 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     return true;
   }
 
+  @org.springframework.beans.factory.annotation.Autowired
+  private CatalogRecyclePurge recyclePurge;
+
+  public OperationsBatchShelfService.Result clearRecycle() {
+    boolean supply = lifecycle.isSupplyChain();
+    var actor = identityProvider.require();
+    var ids = lambdaQuery().select(AccessoryProduct::getId)
+        .gt(AccessoryProduct::getTotalStock, 0)
+        .eq(supply, AccessoryProduct::getSourceStatus, "recycle")
+        .eq(!supply, AccessoryProduct::getStatus, "recycle")
+        .eq(!supply, AccessoryProduct::getOperationsDeleted, false)
+        .eq(!com.zdm.platform.security.DataScope.isAll(actor), AccessoryProduct::getCreatedByAccountId, actor.accountId())
+        .orderByAsc(AccessoryProduct::getId).list();
+    return recyclePurge.purge(ids.stream().map(AccessoryProduct::getId).toList(), this::removeById);
+  }
+
   @Override
   @Transactional
   public boolean removeById(Serializable id) {
     Long productId = Long.valueOf(id.toString());
-    boolean release = lifecycle.isSupplyChain()
-        ? lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY,productId,"purged")
-        : lifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY,productId);
-    if (release) { releaseFullyPurgedIfUnreferenced(productId); }
-    return true;
-  }
-
-  /** Keep the source snapshot while any store still needs a read-only listing. */
-  public void releaseFullyPurgedIfUnreferenced(Long productId) {
-    Long remaining = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM store_accessory_products WHERE accessory_product_id = ?",
-        Long.class, productId);
-    if (remaining != null && remaining == 0 && Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
-        SELECT source_status = 'purged' AND operations_deleted = TRUE
-        FROM accessory_products WHERE id = ?
-        """, Boolean.class, productId))) {
-      super.removeById(productId);
-      mediaReferenceService.removeBusiness(MEDIA_DOMAIN, productId, "两端商品均已彻底删除且门店已移除");
+    if (lifecycle.isSupplyChain()) {
+      lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY, productId, "purged");
+    } else {
+      lifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY, productId);
     }
+    return true;
   }
 
   private void replaceDetails(AccessoryProduct product) {
@@ -522,10 +499,14 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     mediaReferenceService.replace(MEDIA_DOMAIN, product.getId(), media);
   }
 
+  @org.springframework.beans.factory.annotation.Autowired
+  private CatalogSupplierNames supplierNames;
+
   private AccessoryProduct attachDetails(AccessoryProduct product) {
     if (product == null) {
       return null;
     }
+    supplierNames.attach(List.of(product));
     List<Long> imageIds = jdbcTemplate.queryForList("""
         SELECT media_id FROM media_references
         WHERE business_domain = ? AND business_id = ?

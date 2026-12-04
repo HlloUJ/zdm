@@ -35,9 +35,8 @@ public class BundleCatalog {
     if (category==null || values.isEmpty() || values.stream().anyMatch(Objects::isNull)) return null;
     return List.of(Collections.min(values).toPlainString(),Collections.max(values).toPlainString());
   }
-  static String status(String value, boolean unavailable) {
+  static String status(String value) {
     if ("recycle".equals(value)) return "回收站";
-    if (unavailable) return "已停用";
     return switch (value) {
       case "warehouse" -> "仓库中";
       case "selling" -> "已上架";
@@ -51,13 +50,13 @@ public class BundleCatalog {
     Set<Long> accessoryIds=ids(requested,"accessory");
     for (var p : finished.bundleListings(finishedIds)) {
       var product=new Product(key("finished",p.id()),p.productId().toString(),kind("finished"),p.name(),
-          status(p.effectiveStatus(),p.sourceUnavailable()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
+          status(p.effectiveStatus()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
     }
     for (var p : accessories.bundleListings(accessoryIds)) {
       var product=new Product(key("accessory",p.id()),p.productId().toString(),kind("accessory"),p.name(),
-          status(p.effectiveStatus(),p.sourceUnavailable()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
+          status(p.effectiveStatus()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
     }

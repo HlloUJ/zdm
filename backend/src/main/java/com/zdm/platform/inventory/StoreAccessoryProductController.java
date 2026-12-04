@@ -113,10 +113,8 @@ public class StoreAccessoryProductController {
     var product = service.detail(id);
     String scope = scope(product.effectiveStatus());
     guard.requirePermission(PREFIX + "." + scope + ".view");
-    if (!product.sourceUnavailable()) {
-      guard.requirePermission(PREFIX + "." + scope + "."
-          + (List.of("warehouse", "selling").contains(scope) ? "edit" : "detail"));
-    }
+    guard.requirePermission(PREFIX + "." + scope + "."
+        + (List.of("warehouse", "selling").contains(scope) ? "edit" : "detail"));
     return ApiResponse.ok(product);
   }
 
@@ -152,12 +150,7 @@ public class StoreAccessoryProductController {
   @DeleteMapping("/{id}")
   public ApiResponse<Boolean> purge(@PathVariable Long id) {
     guard.requireDataPermission();
-    var product = service.detail(id);
-    if (product.sourceUnavailable()) {
-      guard.requirePermission(PREFIX + "." + scope(product.effectiveStatus()) + ".view");
-    } else {
-      guard.requirePermission(PREFIX + ".recycle.purge");
-    }
+    guard.requirePermission(PREFIX + ".recycle.purge");
     service.purge(id);
     return ApiResponse.ok(true);
   }
@@ -169,8 +162,8 @@ public class StoreAccessoryProductController {
     requireUniqueBatchIds(request.productIds());
     request.productIds().forEach(id -> {
       var product = service.detail(id);
-      if (!"recycle".equals(product.status()) && !product.sourceUnavailable()) {
-        throw new IllegalArgumentException("只能批量彻底删除回收站或来源失效商品");
+      if (!"recycle".equals(product.effectiveStatus())) {
+        throw new IllegalArgumentException("只能批量彻底删除本店回收站中的商品");
       }
     });
     service.purgeBatch(request.productIds());

@@ -113,8 +113,7 @@
               >
             </div>
           </template>
-          <template #table
-            ><SourceUnavailableOverlay :rows="pageRows.filter((item) => item.sourceUnavailable)">
+          <template #table>
               <FinishedRowWarnings :rows="pageRows" :errors="rowWarnings" @close="closeRowWarning">
                 <t-table
                   :key="activeTab"
@@ -125,14 +124,7 @@
                   :sort="tableSort"
                   :sort-icon="stateActivitySortIcon"
                   :loading="contentLoading || availabilityIndicator"
-                  :row-attributes="
-                    ({ row }: { row: StoreFinishedProduct }) =>
-                      row.sourceUnavailable
-                        ? { 'data-source-id': row.id, inert: true }
-                        : rowWarnings[row.id]
-                          ? { 'data-shelf-error-id': row.id }
-                          : {}
-                  "
+                  :row-attributes="({ row }: { row: StoreFinishedProduct }) => rowWarnings[row.id] ? { 'data-shelf-error-id': row.id } : {}"
                   hover
                   table-layout="fixed"
                   @sort-change="onTimeSortChange"
@@ -143,17 +135,16 @@
                   <template #select="{ row }"
                     ><t-checkbox
                       :checked="selected.includes(row.id)"
-                      :disabled="row.sourceUnavailable"
                       @change="(checked: boolean) => toggleRow(row.id, checked)"
                   /></template>
-                  <template #product="{ row }"
-                    ><div class="product-meta">
-                      <div class="product-name">{{ row.name }}</div>
-                      <div class="product-code">
-                        ID：{{ row.productId }}
-                        <ProductListStatusTag v-if="activeTab === 'all'" :status="row.effectiveStatus" />
-                      </div></div
-                  ></template>
+                  <template #product="{ row }">
+                    <ProductListIdentity
+                      :name="row.name"
+                      :product-id="row.productId"
+                      :status="activeTab === 'all' ? row.effectiveStatus : undefined"
+                      :upstream-states="row.upstreamStates"
+                    />
+                  </template>
                   <template #imageUrl="{ row }">
                     <button
                       class="product-image preview-trigger"
@@ -207,28 +198,7 @@
                   <template #empty>暂无商品</template>
                 </t-table>
               </FinishedRowWarnings>
-              <template #overlay="{ row }">
-                <t-space align="center"
-                  ><t-icon name="info-circle" />{{ row.sourceMessage || '上游商品不可用' }}</t-space
-                >
-                <t-space size="small">
-                  <t-button
-                    v-if="can(activeScope, 'view')"
-                    :theme="buttonTheme('view')"
-                    size="small"
-                    @click="openDetail(row)"
-                    >详情</t-button
-                  >
-                  <t-button
-                    v-if="can(activeScope, 'view')"
-                    size="small"
-                    :theme="buttonTheme('purge')"
-                    @click="prepareAction('purge', row)"
-                    >彻底删除</t-button
-                  >
-                </t-space>
-              </template>
-            </SourceUnavailableOverlay></template
+              </template
           >
           <template #pagination>
             <AdminPagination
@@ -398,7 +368,7 @@ import type { BatchShelfResult } from '@/services/operationsBatchShelf';
 const batchOperation = ref<'上架' | '删除' | '设置分类'>('上架');
 const allBatchResultVisible = ref(false);
 const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import {
   initialProductListTab,
   isAllProductStatus,
@@ -450,7 +420,6 @@ const {
 } = commodity.store;
 import { useRoute, useRouter } from 'vue-router';
 import StoreFinishedEditor from './StoreFinishedEditor.vue';
-import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';
 import FinishedEditChanges from '../management/components/FinishedEditChanges.vue';
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
@@ -620,7 +589,7 @@ watch(
     }
   },
 );
-const selectablePageIds = computed(() => pageRows.value.filter((row) => !row.sourceUnavailable).map((row) => row.id));
+const selectablePageIds = computed(() => pageRows.value.map((row) => row.id));
 const pageAllSelected = computed(
   () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),
 );
@@ -639,7 +608,6 @@ function previewLogMedia(resource: { available: boolean; url?: string; mediaType
 const priceEditable = computed(() =>
   Boolean(
     current.value &&
-    !current.value.sourceUnavailable &&
     ['warehouse', 'selling'].includes(current.value.effectiveStatus) &&
     can(current.value.effectiveStatus, 'edit'),
   ),
@@ -785,14 +753,14 @@ const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) =
   if (action === 'shelf') {
     await operations.check(`shelf:${row.id}`, async () => {
       const current = operations.capture();
-      if (await refreshAvailability([row.id], false, current, true)) {
+      if (await refreshAvailability([row.id], current, true)) {
         requireCondition(await commodity.store.checkStoreProductShelf(row.id));
       }
     }, () => prepareAction('shelf', row));
     return;
   }
   const currentAction = operations.capture();
-  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], false, currentAction))) return;
+  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;
   if (!currentAction()) return;
   if (action === 'detail') void openDetail(row);
   else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });
@@ -801,7 +769,7 @@ const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) =
 const baseColumns: PrimaryTableCol<TableRowData>[] = [
   { colKey: 'select', title: 'selectTitle', width: 52, align: 'center' },
   { colKey: 'imageUrl', title: '商品主图', width: 96 },
-  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },
+  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
 ];
 const operationWidths: Record<StoreFinishedTab, number> = {
   all: 208,
@@ -815,7 +783,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
     [
       ...baseColumns,
       ...(['all', 'warehouse'].includes(activeTab.value)
-        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]
+        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]
         : []),
       { colKey: 'storeCategory', title: '商品分类', minWidth: 120 },
       { colKey: 'salePrice', title: '商品价格', minWidth: 110 },
@@ -859,21 +827,18 @@ function resetFilter() {
 }
 const availabilityReads = ref(0);
 const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);
-async function refreshAvailability(ids: number[], allowBlocked = false, isCurrent: () => boolean = () => true, preflight = false) {
+async function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {
   const listWait = !preflight && !confirm.value && !offShelfVisible.value;
   if (listWait) availabilityReads.value++;
   try {
     const latest = await listStoreFinishedProducts();
     if (!isCurrent()) return false;
     rows.value = latest;
-    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id && !item.sourceUnavailable));
+    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));
     const missing = ids.some((id) => !latest.some((item) => item.id === id));
     if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');
     if (missing) adminFeedback.warning('商品不存在或不可访问');
-    const blocked = ids.some((id) => latest.some((item) => item.id === id && item.sourceUnavailable));
-    if (blocked && current.value && ids.includes(current.value.id) && editingId.value) void closeEdit();
-    if (preflight && blocked) throw new OperationBlockedError(latest.find((item) => ids.includes(item.id) && item.sourceUnavailable)?.sourceMessage || '来源商品已不可用');
-    return !missing && (!blocked || allowBlocked);
+    return !missing;
   } catch (error) {
     if (preflight) throw error;
     if (isCurrent()) adminFeedback.error(getSafeErrorMessage(error, '商品状态核验失败，请重试'));
@@ -889,15 +854,15 @@ async function previewRowImage(row: StoreFinishedProduct) {
 }
 async function toggleRow(id: number, checked: boolean) {
   const isCurrent = captureSelectionContext();
-  if (!isCurrent() || !(await refreshAvailability([id], false, isCurrent)) || !isCurrent()) return;
+  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;
   selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);
 }
 async function togglePage(checked: boolean) {
   const isCurrent = captureSelectionContext();
   const ids = pageRows.value.map((item) => item.id);
-  if (!isCurrent() || !(await refreshAvailability(ids, true, isCurrent)) || !isCurrent()) return;
+  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;
   if (checked) {
-    const available = ids.filter((id) => rows.value.some((item) => item.id === id && !item.sourceUnavailable));
+    const available = ids.filter((id) => rows.value.some((item) => item.id === id));
     selected.value = [...new Set([...selected.value, ...available])];
   } else selected.value = selected.value.filter((id) => !ids.includes(id));
 }
@@ -914,7 +879,6 @@ async function openDetail(row: StoreFinishedProduct) {
     if (!request.current()) return;
     current.value = latest;
     rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));
-    if (latest.sourceUnavailable) selected.value = selected.value.filter((id) => id !== latest.id);
     detailVisible.value = true;
   } catch (error) {
     if (request.current()) adminFeedback.error(getSafeErrorMessage(error, '商品详情加载失败'));
@@ -1052,7 +1016,7 @@ async function runConfirmed() {
     const id = action.product.id;
     return operations.execute(`shelf:${id}`, async (current) => {
       try {
-        if (!(await refreshAvailability([id], false, current, true)) || !current()) return;
+        if (!(await refreshAvailability([id], current, true)) || !current()) return;
         await changeStoreFinishedStatus(id, 'selling');
         if (!current()) return;
         confirm.value = null;
@@ -1063,7 +1027,7 @@ async function runConfirmed() {
         if (!current()) return;
         confirm.value = null;
         adminFeedback.actionError({ action: '上架', error });
-        await refreshAvailability([id], true, current, true).catch(() => undefined);
+        await refreshAvailability([id], current, true).catch(() => undefined);
       }
     });
   }

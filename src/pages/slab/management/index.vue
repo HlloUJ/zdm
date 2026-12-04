@@ -122,18 +122,10 @@
             </div>
           </template>
           <template #table>
-            <SourceUnavailableOverlay :rows="pageData.filter(sourceBlocked)">
+
               <SlabRowWarnings :rows="pageData" :errors="shelfErrors" @close="(id) => delete shelfErrors[id]">
                 <t-table
-                  :row-attributes="
-                    ({ row }: { row: SlabItem }) =>
-                      sourceBlocked(row)
-                        ? { 'data-source-id': row.id, inert: true }
-                        : shelfErrors[row.id]
-                          ? { 'data-shelf-error-id': row.id }
-                          : {}
-                  "
-                  :row-class-name="({ row }: { row: SlabItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')"
+                  :row-attributes="({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
                   row-key="id"
                   :data="pageData"
                   :columns="columns"
@@ -153,7 +145,6 @@
                   </template>
                   <template #select="{ row }">
                     <t-checkbox
-                      :disabled="sourceBlocked(row)"
                       :checked="selectedKeySet.has(row.id)"
                       @change="(checked: boolean) => toggleRow(row.id, checked)"
                     />
@@ -166,21 +157,21 @@
                         :alt="row.name"
                         :aria-label="`预览${row.name}主图`"
                         role="button"
-                        :tabindex="sourceBlocked(row) ? -1 : 0"
-                        @click="!sourceBlocked(row) && openTableImage(row)"
-                        @keydown.enter="!sourceBlocked(row) && openTableImage(row)"
+                        tabindex="0"
+                        @click="openTableImage(row)"
+                        @keydown.enter="openTableImage(row)"
                       />
                       <span v-else class="slab-image-placeholder">暂无主图</span>
                     </div>
                   </template>
                   <template #slab="{ row }">
-                    <div class="slab-meta">
-                      <div class="slab-name">{{ row.name }}</div>
-                      <div class="slab-code">
-                        ID：{{ row.id }} <ProductListStatusTag v-if="activeTab === 'all'" :status="row.status" />
-                      </div>
-                      <div class="slab-code">大板编号：{{ row.code }}</div>
-                    </div>
+                    <ProductListIdentity
+                      :name="row.name"
+                      :product-id="row.id"
+                      :status="activeTab === 'all' ? row.status : undefined"
+                      :upstream-states="row.upstreamStates"
+                      :slab-code="row.code ?? ''"
+                    />
                   </template>
                   <template #tenant="{ row }">
                     <div class="tenant-cell">
@@ -239,30 +230,7 @@
                   </template>
                 </t-table>
               </SlabRowWarnings>
-              <template #overlay="{ row }">
-                <t-space align="center" size="small">
-                  <t-icon name="info-circle" />
-                  <span>{{ row.sourceMessage || '上游商品不可用' }}</span>
-                </t-space>
-                <t-space size="small">
-                  <t-button
-                    v-if="hasSlabAction(row.status, ['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail')"
-                    size="small"
-                    :theme="buttonTheme('view')"
-                    @click="handleRowAction('detail', row)"
-                    >详情</t-button
-                  >
-                  <t-button
-                    v-if="hasSlabAction('recycle', 'purge')"
-                    size="small"
-                    :theme="buttonTheme('purge')"
-                    variant="base"
-                    @click="handleRowAction('purge', row)"
-                    >彻底删除</t-button
-                  >
-                </t-space>
-              </template>
-            </SourceUnavailableOverlay>
+
           </template>
           <template #pagination>
             <AdminPagination
@@ -686,12 +654,7 @@
     >
       <t-loading v-if="detailIndicator" />
       <t-space v-else-if="detailDrawerRow" direction="vertical" size="large" class="slab-detail-drawer">
-        <t-alert v-if="sourceBlocked(detailDrawerRow)" theme="warning" :message="detailDrawerRow.sourceMessage" />
-        <t-alert
-          v-if="detailDrawerRow.operationsSnapshotMissing"
-          theme="warning"
-          message="历史失效详情快照缺失，当前展示来源资料，不代表失效时的商品和价格。"
-        />
+
         <t-card class="slab-detail-section" title="图文描述">
           <div class="slab-detail-media-grid">
             <button
@@ -1185,7 +1148,7 @@ const batchOperation = ref<'上架' | '删除'>('上架');
 const batchShelfResultVisible = ref(false);
 const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import { useRoute } from 'vue-router';
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
@@ -1227,7 +1190,6 @@ import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } f
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import SlabRowWarnings from './components/SlabRowWarnings.vue';
-import SourceUnavailableOverlay from '@/pages/finished-stock/management/components/SourceUnavailableOverlay.vue';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
 import ProductLogFieldValue from '@/components/product-logs/ProductLogFieldValue.vue';
 import {
@@ -1311,7 +1273,6 @@ const { descending, tableSort, toggleTimeSort, onTimeSortChange } = useStateActi
 });
 const loginUser = computed(() => getLoginUser());
 const productPermissionPrefix = computed(() => `admin.slab-management`);
-const sourceBlocked = (row: SlabItem) => Boolean(row.sourceUnavailable);
 const slabPermissionScope: Record<SlabTab, string> = {
   all: 'all',
   warehouse: 'warehouse',
@@ -1440,9 +1401,9 @@ const {
   () => operationStatusLabels,
 );
 const legacyArrivalPrices = computed(() => {
-  if (operationLogDetail.value?.operationType !== 'SOURCE_SHELF') return false;
+  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;
   try {
-    return JSON.parse(operationLogDetail.value.changeDetails || '{}')['价格层级']?.complete !== true;
+    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;
   } catch {
     return true;
   }
@@ -1609,7 +1570,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
   const supplier = supplierById(record.supplierId);
   return {
     id: record.id,
-    sourceUnavailable: record.sourceUnavailable,
+    upstreamStates: record.upstreamStates,
     sourceStatus: record.sourceStatus,
     sourceMessage: record.sourceMessage,
     operationsSnapshotMissing: record.operationsSnapshotMissing,
@@ -1656,7 +1617,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
       level3: '',
     },
     guidePriceCoefficient: record.guidePriceCoefficient,
-    status: normalizeStatus(record.status),
+    status: normalizeStatus(record.effectiveStatus ?? record.status),
     variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),
     sku: record.serialNo ?? '',
     lengthMm: record.lengthMm,
@@ -1699,7 +1660,7 @@ const loadSlabs = async (current?: () => boolean) => {
     markupConfigurations.value = markupResult;
     guidePriceSettingCoefficient.value = guideSetting?.priceCoefficient;
     tableData.value = records.map(toSlabItem);
-    const selectableIds = new Set(tableData.value.filter((row) => !sourceBlocked(row)).map((row) => row.id));
+    const selectableIds = new Set(tableData.value.map((row) => row.id));
     selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));
   } catch (error) {
     if (generation !== slabLoadGeneration || (current && !current())) return;
@@ -1816,7 +1777,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const baseColumns: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
     { colKey: 'image', title: '商品主图', width: 96 },
-    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },
+    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'variety', title: '品种', width: 140 },
     { colKey: 'origin', title: '产地', width: 110 },
     { colKey: 'texture', title: '纹理', width: 110 },
@@ -1848,7 +1809,7 @@ watch(activeTab, (tab) => {
   paginations[tab].current = 1;
 });
 const selectedKeySet = computed(() => new Set(selectedKeys.value));
-const currentPageIds = computed(() => pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id));
+const currentPageIds = computed(() => pageData.value.map((item) => item.id));
 const pageAllSelected = computed(
   () => currentPageIds.value.length > 0 && currentPageIds.value.every((id) => selectedKeySet.value.has(id)),
 );
@@ -1927,7 +1888,6 @@ const ensureCurrentPage = () => {
   }
 };
 const toggleRow = (id: number, checked: boolean) => {
-  if (tableData.value.some((row) => row.id === id && sourceBlocked(row))) return;
   if (checked) {
     selectedKeys.value = Array.from(new Set([...selectedKeys.value, id]));
   } else {
@@ -2663,7 +2623,7 @@ const canStartAction = async (
       if (!current()) return;
       const latest = tableData.value.find((item) => item.id === refreshRow.id);
       if (!latest) throw new OperationBlockedError('大板不存在或不可访问');
-      if (sourceBlocked(latest)) throw new OperationBlockedError(latest.sourceMessage || '大板来源已不可用');
+
     }
     try {
       requireCondition(await checkSlabAction(ids, action));
@@ -2728,15 +2688,14 @@ const handleBatchAction = async (action: BatchAction) => {
 const handleRowAction = async (action: RowAction, row: SlabItem) => {
   operations.select(`${action}:${row.id}`);
   const current = operations.capture();
-  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;
   if (action === 'shelf' || action === 'offShelf' || action === 'restore' || action === 'delete' || action === 'purge') {
-    if (!(await canStartAction([row.id], action, sourceBlocked(row) ? undefined : row)) || !current()) return;
+    if (!(await canStartAction([row.id], action, row)) || !current()) return;
     row = tableData.value.find((item) => item.id === row.id) ?? row;
-  } else if (!sourceBlocked(row)) {
+  } else {
     await loadSlabs();
     if (!current()) return;
     const latest = tableData.value.find((item) => item.id === row.id);
-    if (!latest || sourceBlocked(latest)) return;
+    if (!latest) return;
     row = latest;
   }
   if (action === 'detail') void openDetailDrawer(row);

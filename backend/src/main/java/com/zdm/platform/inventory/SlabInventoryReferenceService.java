@@ -95,6 +95,15 @@ public class SlabInventoryReferenceService {
     return new SlabPublishOptions(varieties, origins, textures, colorCategories, grades, suppliers, storeLevels);
   }
 
+  void validateShelfReferences(SlabInventory inventory) {
+    SlabInventory historical = null;
+    if ("purged".equals(inventory.getSourceStatus()) && slabSupplierOptionProvider.isArchivedPlatformSupplier(inventory.getSupplierId())) {
+      historical = new SlabInventory();
+      historical.setSupplierId(inventory.getSupplierId());
+    }
+    validateSelectableReferences(inventory, historical);
+  }
+
   public void validateSelectableReferences(SlabInventory inventory, SlabInventory existing) {
     requireEnabledOrUnchanged(
         inventory.getOriginId(), existing == null ? null : existing.getOriginId(), originService::getById, "产地");

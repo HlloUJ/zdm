@@ -88,15 +88,15 @@ public class ProductAllBatchShelfService {
     switch(resource) {
       case "finished-products" -> {
         lifecycle.lock(ProductLifecycleService.Kind.FINISHED,id);
-        FinishedProduct product=finished.getById(id); guard.requireData(product); state=supply ? product.getSourceStatus() : product.getStatus();
+        FinishedProduct product=finished.getById(id); guard.requireData(product); state=product.effectiveState(supply);
       }
       case "accessory-products" -> {
         accessoryLifecycle.lock(AccessoryLifecycleService.Kind.ACCESSORY,id);
-        AccessoryProduct product=accessory.getById(id); guard.requireData(product); state=supply ? product.getSourceStatus() : product.getStatus();
+        AccessoryProduct product=accessory.getById(id); guard.requireData(product); state=product.effectiveState(supply);
       }
       case "slabs" -> {
         lifecycle.lock(ProductLifecycleService.Kind.SLAB,id);
-        SlabInventory product=slabs.getById(id); guard.requireData(product); state=supply ? product.getSourceStatus() : product.getStatus();
+        SlabInventory product=slabs.getById(id); guard.requireData(product); state=product.effectiveState(supply);
       }
       default -> throw new IllegalArgumentException("商品模块不正确");
     }
@@ -129,7 +129,7 @@ public class ProductAllBatchShelfService {
     var states=jdbc.queryForList("SELECT status FROM store_"+kind+"_products WHERE id=? AND tenant_id=? AND store_id=? FOR UPDATE",String.class,id,store.tenantId(),store.storeId());
     if(states.isEmpty() || stocks.isEmpty()) { throw new AccessDeniedException("商品不存在或无权操作"); }
     String state=states.getFirst();
-    if("selling".equals(state) && stocks.getFirst()!=null && stocks.getFirst()<=0) { state="soldOut"; }
+    if(stocks.getFirst()!=null && stocks.getFirst()==0) { state="soldOut"; }
     requireStateView(prefix,state); requireAction(prefix,state,deleting);
     if(isAccessory) { storeAccessory.changeStatus(id,deleting ? "recycle" : "selling",null,null); }
     else { storeFinished.changeStatus(id,deleting ? "recycle" : "selling",null,null); }

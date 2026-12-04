@@ -3061,6 +3061,20 @@
           "before": "  object-fit: contain;\n}\n.history-large-media {\n  display: block;\n  max-width: 100%;\n  max-height: 70vh;\n  margin: auto;\n}\n.history-rich-text {\n  overflow-wrap: anywhere;\n",
           "after": "  object-fit: contain;\n}\n.history-rich-text {\n  overflow-wrap: anywhere;\n",
           "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !detail.value.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
+          "after": "    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !detail.value?.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !!changes.value['入仓价格'],\n",
+          "after": "    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n"
         }
       ]
     },
@@ -3376,6 +3390,20 @@
           "stage": "before-migrations",
           "before": "    enabledLevelIds?: number[];\n  }>(),\n  { showSales: true },\n);\ndefineSlots<{\n",
           "after": "    enabledLevelIds?: number[];\n  }>(),\n  { storeLevelName: undefined, enabledLevelIds: undefined, showSales: true },\n);\ndefineSlots<{\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-alert v-if=\"operations && product.sourceUnavailable\" theme=\"warning\" :message=\"sourceMessage\" />\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n",
+          "after": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "}\nconst sourceMessage = computed(() => props.product.sourceMessage || '上游商品不可用');\nconst dimensions = computed(() => props.product.specDimensions ?? []);\n",
+          "after": "}\nconst dimensions = computed(() => props.product.specDimensions ?? []);\n"
         }
       ]
     },
@@ -5142,6 +5170,188 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "    recycle: [\n      { action: 'batchRestore', label: '批量放回到仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n",
           "after": "    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "            </template>\n            <template #table\n              ><SourceUnavailableOverlay :rows=\"pageData.filter(sourceBlocked)\">\n                <FinishedRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n",
+          "after": "            </template>\n            <template #table>\n                <FinishedRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                    class=\"finished-stock-table\"\n                    :row-class-name=\"({ row }: { row: StockItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')\"\n                    :row-attributes=\"\n                      ({ row }: { row: StockItem }) =>\n                        sourceBlocked(row)\n                          ? { 'data-source-id': row.id, inert: true }\n                          : shelfErrors[row.id]\n                            ? { 'data-shelf-error-id': row.id }\n                            : {}\n                    \"\n                    row-key=\"id\"\n",
+          "after": "                    class=\"finished-stock-table\"\n                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    :expanded-row-keys=\"labeledProductIds(pageData)\"\n                    :expand-icon=\"false\"\n                    row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                  >\n                    <template #selectTitle>\n",
+          "after": "                  >\n                    <template #expandedRow=\"{ row }\">\n                      <ProductUpstreamTags\n                        :states=\"row.upstreamStates\"\n                        :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                      />\n                    </template>\n                    <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                </FinishedRowWarnings>\n                <template #overlay=\"{ row }\">\n                  <t-space align=\"center\" size=\"small\">\n                    <t-icon name=\"info-circle\" />\n                    <span>{{ row.sourceMessage || '上游商品不可用' }}</span>\n                  </t-space>\n                  <t-space size=\"small\">\n                    <t-button\n                      v-if=\"\n                        hasFinishedAction(['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail', row.status)\n                      \"\n                      size=\"small\"\n                      :theme=\"buttonTheme('view')\"\n                      @click=\"handleRowAction('detail', row)\"\n                    >\n                      详情\n                    </t-button>\n                    <t-button\n                      v-if=\"hasFinishedAction('purge', 'recycle')\"\n                      size=\"small\"\n                      :theme=\"buttonTheme('purge')\"\n                      variant=\"base\"\n                      @click=\"handleRowAction('purge', row)\"\n                      >彻底删除</t-button\n                    >\n                  </t-space>\n                </template>\n              </SourceUnavailableOverlay></template\n            >\n",
+          "after": "                </FinishedRowWarnings>\n                </template\n            >\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  deleteFinishedProduct,\n  listFinishedProducts,\n",
+          "after": "  deleteFinishedProduct,\n  clearProductRecycle,\n  listFinishedProducts,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "import ProductDetail from './components/ProductDetail.vue';\nimport SourceUnavailableOverlay from './components/SourceUnavailableOverlay.vue';\nimport FinishedRowWarnings from './components/FinishedRowWarnings.vue';\n",
+          "after": "import ProductDetail from './components/ProductDetail.vue';\nimport FinishedRowWarnings from './components/FinishedRowWarnings.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const productPermissionPrefix = computed(() => `admin.${commodity.moduleKey}`);\nconst sourceBlocked = (row: StockItem) => Boolean(row.sourceUnavailable);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\n",
+          "after": "const productPermissionPrefix = computed(() => `admin.${commodity.moduleKey}`);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? '平台自营';\n\n",
+          "after": "const supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toStockItem = (record: FinishedProductRecord): StockItem => {\n  const status = normalizeStatus(record.status);\n  const publisherType = normalizePublisherType(record.publisherType);\n",
+          "after": "const toStockItem = (record: FinishedProductRecord): StockItem => {\n  const status = normalizeStatus(record.effectiveStatus ?? record.status);\n  const publisherType = normalizePublisherType(record.publisherType);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    id: record.id,\n    sourceUnavailable: record.sourceUnavailable,\n    sourceStatus: record.sourceStatus,\n",
+          "after": "    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toggleRow = (id: number, checked: boolean) => {\n  if (dataItems.value.some((row) => row.id === id && sourceBlocked(row))) return;\n  if (checked) {\n",
+          "after": "const toggleRow = (id: number, checked: boolean) => {\n  if (checked) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    selectedKeys.value = Array.from(\n      new Set([...selectedKeys.value, ...pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id)]),\n    );\n",
+          "after": "    selectedKeys.value = Array.from(\n      new Set([...selectedKeys.value, ...pageData.value.map((item) => item.id)]),\n    );\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  operations.select(`${action}:${row.id}`);\n  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;\n  if (action === 'detail') {\n",
+          "after": "  operations.select(`${action}:${row.id}`);\n  if (action === 'detail') {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const selectedCount = selectedKeys.value.length;\n  const recycleCount = dataItems.value.filter((item) => item.status === 'recycle').length;\n  let refreshList = false;\n",
+          "after": "  const selectedCount = selectedKeys.value.length;\n  let recycleCount = 0;\n  let refreshList = false;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      dataItems.value = dataItems.value.filter((item) => item.id !== product.id);\n      if (sourceBlocked(product)) refreshList = true;\n    } else if (type === 'batchShelf' || type === 'batchDelete') {\n",
+          "after": "      dataItems.value = dataItems.value.filter((item) => item.id !== product.id);\n    } else if (type === 'batchShelf' || type === 'batchDelete') {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    } else if (type === 'batchPurge') {\n      const includesInvalid = dataItems.value.some(\n        (item) => selectedKeys.value.includes(item.id) && sourceBlocked(item),\n      );\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n",
+          "after": "    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      selectedKeys.value = [];\n      if (includesInvalid) refreshList = true;\n    } else if (type === 'clearRecycle') {\n      const recycleIds = dataItems.value.filter((item) => item.status === 'recycle').map((item) => item.id);\n      await Promise.all(recycleIds.map((id) => deleteFinishedProduct(id)));\n      dataItems.value = dataItems.value.filter((item) => item.status !== 'recycle');\n      selectedKeys.value = [];\n",
+          "after": "      selectedKeys.value = [];\n    } else if (type === 'clearRecycle') {\n      const result = await clearProductRecycle();\n      recycleCount = result.successCount;\n      if (result.failureCount) {\n        batchOperation.value = '删除';\n        batchShelfResult.value = result;\n        batchShelfResultVisible.value = true;\n      }\n      selectedKeys.value = [];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    } else if (type === 'clearRecycle') {\n      adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n",
+          "after": "    } else if (type === 'clearRecycle') {\n      if (!batchShelfResultVisible.value) adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    :expanded-row-keys=\"labeledProductIds(pageData)\"\n                    :expand-icon=\"false\"\n                    row-key=\"id\"\n",
+          "after": "                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  >\n                    <template #expandedRow=\"{ row }\">\n                      <ProductUpstreamTags\n                        :states=\"row.upstreamStates\"\n                        :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                      />\n                    </template>\n                    <template #selectTitle>\n",
+          "after": "                  >\n                    <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    <template #product=\"{ row }\">\n                      <div class=\"product-meta\">\n                        <div class=\"product-name\">{{ row.name }}</div>\n                        <div class=\"product-code\">\n                          ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                        </div>\n                      </div>\n                    </template>\n",
+          "after": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n                      />\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
         }
       ]
     },
@@ -6862,6 +7072,195 @@
           "reason": "验收反馈：移除商品详情关联套装展示和查询。",
           "before": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n",
           "after": "import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport { AdminListLayout, AdminPagination } from '@/components/foundation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "          </template>\n          <template #table\n            ><SourceUnavailableOverlay :rows=\"pageRows.filter((item) => item.sourceUnavailable)\">\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"rowWarnings\" @close=\"closeRowWarning\">\n",
+          "after": "          </template>\n          <template #table>\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"rowWarnings\" @close=\"closeRowWarning\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n",
+          "after": "                  class=\"finished-stock-table\"\n                  :expanded-row-keys=\"labeledProductIds(pageRows)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"\n                    ({ row }: { row: StoreFinishedProduct }) =>\n                      row.sourceUnavailable\n                        ? { 'data-source-id': row.id, inert: true }\n                        : rowWarnings[row.id]\n                          ? { 'data-shelf-error-id': row.id }\n                          : {}\n                  \"\n                  hover\n",
+          "after": "                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"({ row }: { row: StoreFinishedProduct }) => rowWarnings[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  hover\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                >\n                  <template #selectTitle\n",
+          "after": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                      :checked=\"selected.includes(row.id)\"\n                      :disabled=\"row.sourceUnavailable\"\n                      @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n",
+          "after": "                      :checked=\"selected.includes(row.id)\"\n                      @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "              </FinishedRowWarnings>\n              <template #overlay=\"{ row }\">\n                <t-space align=\"center\"\n                  ><t-icon name=\"info-circle\" />{{ row.sourceMessage || '上游商品不可用' }}</t-space\n                >\n                <t-space size=\"small\">\n                  <t-button\n                    v-if=\"can(activeScope, 'view')\"\n                    :theme=\"buttonTheme('view')\"\n                    size=\"small\"\n                    @click=\"openDetail(row)\"\n                    >详情</t-button\n                  >\n                  <t-button\n                    v-if=\"can(activeScope, 'view')\"\n                    size=\"small\"\n                    :theme=\"buttonTheme('purge')\"\n                    @click=\"prepareAction('purge', row)\"\n                    >彻底删除</t-button\n                  >\n                </t-space>\n              </template>\n            </SourceUnavailableOverlay></template\n          >\n",
+          "after": "              </FinishedRowWarnings>\n              </template\n          >\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "<script setup lang=\"ts\">\nimport { useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "import StoreFinishedEditor from './StoreFinishedEditor.vue';\nimport SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\n",
+          "after": "import StoreFinishedEditor from './StoreFinishedEditor.vue';\nimport FinishedEditChanges from '../management/components/FinishedEditChanges.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": ");\nconst selectablePageIds = computed(() => pageRows.value.filter((row) => !row.sourceUnavailable).map((row) => row.id));\nconst pageAllSelected = computed(\n",
+          "after": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.id));\nconst pageAllSelected = computed(\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    current.value &&\n    !current.value.sourceUnavailable &&\n    ['warehouse', 'selling'].includes(current.value.effectiveStatus) &&\n",
+          "after": "    current.value &&\n    ['warehouse', 'selling'].includes(current.value.effectiveStatus) &&\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      const current = operations.capture();\n      if (await refreshAvailability([row.id], false, current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n",
+          "after": "      const current = operations.capture();\n      if (await refreshAvailability([row.id], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], false, currentAction))) return;\n  if (!currentAction()) return;\n",
+          "after": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;\n  if (!currentAction()) return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], allowBlocked = false, isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n",
+          "after": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id && !item.sourceUnavailable));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n",
+          "after": "    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    const blocked = ids.some((id) => latest.some((item) => item.id === id && item.sourceUnavailable));\n    if (blocked && current.value && ids.includes(current.value.id) && editingId.value) void closeEdit();\n    if (preflight && blocked) throw new OperationBlockedError(latest.find((item) => ids.includes(item.id) && item.sourceUnavailable)?.sourceMessage || '来源商品已不可用');\n    return !missing && (!blocked || allowBlocked);\n  } catch (error) {\n",
+          "after": "    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    return !missing;\n  } catch (error) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], false, isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n",
+          "after": "  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, true, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id && !item.sourceUnavailable));\n    selected.value = [...new Set([...selected.value, ...available])];\n",
+          "after": "  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id));\n    selected.value = [...new Set([...selected.value, ...available])];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    if (latest.sourceUnavailable) selected.value = selected.value.filter((id) => id !== latest.id);\n    detailVisible.value = true;\n",
+          "after": "    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    detailVisible.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      try {\n        if (!(await refreshAvailability([id], false, current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n",
+          "after": "      try {\n        if (!(await refreshAvailability([id], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], true, current, true).catch(() => undefined);\n      }\n",
+          "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  class=\"finished-stock-table\"\n                  :expanded-row-keys=\"labeledProductIds(pageRows)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n",
+          "after": "                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle\n",
+          "after": "                >\n                  <template #selectTitle\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  /></template>\n                  <template #product=\"{ row }\"\n                    ><div class=\"product-meta\">\n                      <div class=\"product-name\">{{ row.name }}</div>\n                      <div class=\"product-code\">\n                        ID：{{ row.productId }}\n                        <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.effectiveStatus\" />\n                      </div></div\n                  ></template>\n                  <template #imageUrl=\"{ row }\">\n",
+          "after": "                  /></template>\n                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                    />\n                  </template>\n                  <template #imageUrl=\"{ row }\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport {\n",
+          "after": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n];\n",
+          "after": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "门店成品现货和配件的入库列表头单行完整显示",
+          "before": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]\n",
+          "after": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]\n"
         }
       ]
     },
@@ -9043,6 +9442,139 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "    recycle: [\n      { action: 'batchRestore', label: '批量放回到仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n",
           "after": "    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "            </template>\n            <template #table\n              ><SourceUnavailableOverlay :rows=\"pageData.filter(sourceBlocked)\">\n                <FinishedRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n",
+          "after": "            </template>\n            <template #table>\n                <FinishedRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                    class=\"finished-stock-table\"\n                    :row-class-name=\"({ row }: { row: StockItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')\"\n                    :row-attributes=\"\n                      ({ row }: { row: StockItem }) =>\n                        sourceBlocked(row)\n                          ? { 'data-source-id': row.id, inert: true }\n                          : shelfErrors[row.id]\n                            ? { 'data-shelf-error-id': row.id }\n                            : {}\n                    \"\n                    row-key=\"id\"\n",
+          "after": "                    class=\"finished-stock-table\"\n                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                </FinishedRowWarnings>\n                <template #overlay=\"{ row }\">\n                  <t-space align=\"center\" size=\"small\">\n                    <t-icon name=\"info-circle\" />\n                    <span>{{ row.sourceMessage || '上游商品不可用' }}</span>\n                  </t-space>\n                  <t-space size=\"small\">\n                    <t-button\n                      v-if=\"\n                        hasFinishedAction(['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail', row.status)\n                      \"\n                      size=\"small\"\n                      :theme=\"buttonTheme('view')\"\n                      @click=\"handleRowAction('detail', row)\"\n                    >\n                      详情\n                    </t-button>\n                    <t-button\n                      v-if=\"hasFinishedAction('purge', 'recycle')\"\n                      size=\"small\"\n                      :theme=\"buttonTheme('purge')\"\n                      variant=\"base\"\n                      @click=\"handleRowAction('purge', row)\"\n                      >彻底删除</t-button\n                    >\n                  </t-space>\n                </template>\n              </SourceUnavailableOverlay></template\n            >\n",
+          "after": "                </FinishedRowWarnings>\n                </template\n            >\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  deleteFinishedProduct,\n  editFinishedProduct,\n",
+          "after": "  deleteFinishedProduct,\n  clearProductRecycle,\n  editFinishedProduct,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "import ProductDetail from '../management/components/ProductDetail.vue';\nimport SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';\nimport FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';\n",
+          "after": "import ProductDetail from '../management/components/ProductDetail.vue';\nimport FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const productPermissionPrefix = computed(() => `supply-chain.${commodity.moduleKey}`);\nconst sourceBlocked: (row: StockItem) => boolean = () => false;\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\n",
+          "after": "const productPermissionPrefix = computed(() => `supply-chain.${commodity.moduleKey}`);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? '平台自营';\nconst supplierIdByName = (name: string) =>\n",
+          "after": "const supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');\nconst supplierIdByName = (name: string) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toStockItem = (record: FinishedProductRecord): StockItem => {\n  const status = normalizeStatus(record.sourceStatus);\n  const publisherType = normalizePublisherType(record.publisherType);\n",
+          "after": "const toStockItem = (record: FinishedProductRecord): StockItem => {\n  const status = normalizeStatus(record.effectiveStatus ?? record.sourceStatus);\n  const publisherType = normalizePublisherType(record.publisherType);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    id: record.id,\n    sourceUnavailable: record.sourceUnavailable,\n    sourceStatus: record.sourceStatus,\n",
+          "after": "    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toggleRow = (id: number, checked: boolean) => {\n  if (dataItems.value.some((row) => row.id === id && sourceBlocked(row))) return;\n  if (checked) {\n",
+          "after": "const toggleRow = (id: number, checked: boolean) => {\n  if (checked) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    selectedKeys.value = Array.from(\n      new Set([...selectedKeys.value, ...pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id)]),\n    );\n",
+          "after": "    selectedKeys.value = Array.from(\n      new Set([...selectedKeys.value, ...pageData.value.map((item) => item.id)]),\n    );\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  operations.select(`${action}:${row.id}`);\n  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;\n  if (action === 'detail') {\n",
+          "after": "  operations.select(`${action}:${row.id}`);\n  if (action === 'detail') {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const selectedCount = selectedKeys.value.length;\n  const recycleCount = dataItems.value.filter((item) => item.status === 'recycle').length;\n  saving.value = true;\n",
+          "after": "  const selectedCount = selectedKeys.value.length;\n  let recycleCount = 0;\n  saving.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    } else if (type === 'clearRecycle') {\n      const recycleIds = dataItems.value.filter((item) => item.status === 'recycle').map((item) => item.id);\n      await Promise.all(recycleIds.map((id) => deleteFinishedProduct(id)));\n      dataItems.value = dataItems.value.filter((item) => item.status !== 'recycle');\n      selectedKeys.value = [];\n    }\n",
+          "after": "    } else if (type === 'clearRecycle') {\n      const result = await clearProductRecycle();\n      recycleCount = result.successCount;\n      if (result.failureCount) {\n        batchOperation.value = '删除';\n        allBatchResult.value = result;\n        allBatchResultVisible.value = true;\n      }\n      selectedKeys.value = [];\n      await loadInventoryData();\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    } else if (type === 'clearRecycle') {\n      adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n",
+          "after": "    } else if (type === 'clearRecycle') {\n      if (!allBatchResultVisible.value) adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    <template #product=\"{ row }\">\n                      <div class=\"product-meta\">\n                        <div class=\"product-name\">{{ row.name }}</div>\n                        <div class=\"product-code\">\n                          ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                        </div>\n                      </div>\n                    </template>\n",
+          "after": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                      />\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
         }
       ]
     },
@@ -12517,6 +13049,174 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架' : '下架';\n});\n",
           "after": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架大板' : '下架大板';\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "          <template #table>\n            <SourceUnavailableOverlay :rows=\"pageData.filter(sourceBlocked)\">\n              <SlabRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n                <t-table\n                  :row-attributes=\"\n                    ({ row }: { row: SlabItem }) =>\n                      sourceBlocked(row)\n                        ? { 'data-source-id': row.id, inert: true }\n                        : shelfErrors[row.id]\n                          ? { 'data-shelf-error-id': row.id }\n                          : {}\n                  \"\n                  :row-class-name=\"({ row }: { row: SlabItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')\"\n                  row-key=\"id\"\n",
+          "after": "          <template #table>\n\n              <SlabRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n                <t-table\n                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n\n                  :expanded-row-keys=\"labeledProductIds(pageData)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                >\n                  <template #selectTitle>\n",
+          "after": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                    <t-checkbox\n                      :disabled=\"sourceBlocked(row)\"\n                      :checked=\"selectedKeySet.has(row.id)\"\n",
+          "after": "                    <t-checkbox\n                      :checked=\"selectedKeySet.has(row.id)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                        role=\"button\"\n                        :tabindex=\"sourceBlocked(row) ? -1 : 0\"\n                        @click=\"!sourceBlocked(row) && openTableImage(row)\"\n                        @keydown.enter=\"!sourceBlocked(row) && openTableImage(row)\"\n                      />\n",
+          "after": "                        role=\"button\"\n                        tabindex=\"0\"\n                        @click=\"openTableImage(row)\"\n                        @keydown.enter=\"openTableImage(row)\"\n                      />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "              </SlabRowWarnings>\n              <template #overlay=\"{ row }\">\n                <t-space align=\"center\" size=\"small\">\n                  <t-icon name=\"info-circle\" />\n                  <span>{{ row.sourceMessage || '上游商品不可用' }}</span>\n                </t-space>\n                <t-space size=\"small\">\n                  <t-button\n                    v-if=\"hasSlabAction(row.status, ['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail')\"\n                    size=\"small\"\n                    :theme=\"buttonTheme('view')\"\n                    @click=\"handleRowAction('detail', row)\"\n                    >详情</t-button\n                  >\n                  <t-button\n                    v-if=\"hasSlabAction('recycle', 'purge')\"\n                    size=\"small\"\n                    :theme=\"buttonTheme('purge')\"\n                    variant=\"base\"\n                    @click=\"handleRowAction('purge', row)\"\n                    >彻底删除</t-button\n                  >\n                </t-space>\n              </template>\n            </SourceUnavailableOverlay>\n          </template>\n",
+          "after": "              </SlabRowWarnings>\n\n          </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      <t-space v-else-if=\"detailDrawerRow\" direction=\"vertical\" size=\"large\" class=\"slab-detail-drawer\">\n        <t-alert v-if=\"sourceBlocked(detailDrawerRow)\" theme=\"warning\" :message=\"detailDrawerRow.sourceMessage\" />\n        <t-alert\n          v-if=\"detailDrawerRow.operationsSnapshotMissing\"\n          theme=\"warning\"\n          message=\"历史失效详情快照缺失，当前展示来源资料，不代表失效时的商品和价格。\"\n        />\n        <t-card class=\"slab-detail-section\" title=\"图文描述\">\n",
+          "after": "      <t-space v-else-if=\"detailDrawerRow\" direction=\"vertical\" size=\"large\" class=\"slab-detail-drawer\">\n\n        <t-card class=\"slab-detail-section\" title=\"图文描述\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "import SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport SourceUnavailableOverlay from '@/pages/finished-stock/management/components/SourceUnavailableOverlay.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n",
+          "after": "import SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const productPermissionPrefix = computed(() => `admin.slab-management`);\nconst sourceBlocked = (row: SlabItem) => Boolean(row.sourceUnavailable);\nconst slabPermissionScope: Record<SlabTab, string> = {\n",
+          "after": "const productPermissionPrefix = computed(() => `admin.slab-management`);\nconst slabPermissionScope: Record<SlabTab, string> = {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const legacyArrivalPrices = computed(() => {\n  if (operationLogDetail.value?.operationType !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value.changeDetails || '{}')['价格层级']?.complete !== true;\n  } catch {\n",
+          "after": "const legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n  } catch {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    id: record.id,\n    sourceUnavailable: record.sourceUnavailable,\n    sourceStatus: record.sourceStatus,\n",
+          "after": "    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.status),\n    variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),\n",
+          "after": "    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.effectiveStatus ?? record.status),\n    variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    tableData.value = records.map(toSlabItem);\n    const selectableIds = new Set(tableData.value.filter((row) => !sourceBlocked(row)).map((row) => row.id));\n    selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));\n",
+          "after": "    tableData.value = records.map(toSlabItem);\n    const selectableIds = new Set(tableData.value.map((row) => row.id));\n    selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst currentPageIds = computed(() => pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id));\nconst pageAllSelected = computed(\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst currentPageIds = computed(() => pageData.value.map((item) => item.id));\nconst pageAllSelected = computed(\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toggleRow = (id: number, checked: boolean) => {\n  if (tableData.value.some((row) => row.id === id && sourceBlocked(row))) return;\n  if (checked) {\n",
+          "after": "const toggleRow = (id: number, checked: boolean) => {\n  if (checked) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "      if (!latest) throw new OperationBlockedError('大板不存在或不可访问');\n      if (sourceBlocked(latest)) throw new OperationBlockedError(latest.sourceMessage || '大板来源已不可用');\n    }\n",
+          "after": "      if (!latest) throw new OperationBlockedError('大板不存在或不可访问');\n\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  const current = operations.capture();\n  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;\n  if (action === 'shelf' || action === 'offShelf' || action === 'restore' || action === 'delete' || action === 'purge') {\n    if (!(await canStartAction([row.id], action, sourceBlocked(row) ? undefined : row)) || !current()) return;\n    row = tableData.value.find((item) => item.id === row.id) ?? row;\n  } else if (!sourceBlocked(row)) {\n    await loadSlabs();\n",
+          "after": "  const current = operations.capture();\n  if (action === 'shelf' || action === 'offShelf' || action === 'restore' || action === 'delete' || action === 'purge') {\n    if (!(await canStartAction([row.id], action, row)) || !current()) return;\n    row = tableData.value.find((item) => item.id === row.id) ?? row;\n  } else {\n    await loadSlabs();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    const latest = tableData.value.find((item) => item.id === row.id);\n    if (!latest || sourceBlocked(latest)) return;\n    row = latest;\n",
+          "after": "    const latest = tableData.value.find((item) => item.id === row.id);\n    if (!latest) return;\n    row = latest;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n\n                  :expanded-row-keys=\"labeledProductIds(pageData)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n",
+          "after": "                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle>\n",
+          "after": "                >\n                  <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  <template #slab=\"{ row }\">\n                    <div class=\"slab-meta\">\n                      <div class=\"slab-name\">{{ row.name }}</div>\n                      <div class=\"slab-code\">\n                        ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                      </div>\n                      <div class=\"slab-code\">大板编号：{{ row.code }}</div>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #slab=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"activeTab === 'all' ? row.status : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -14146,6 +14846,111 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架' : '下架';\n});\n",
           "after": "  if (reasonState.type === 'deleteExternal') return '删除大板';\n  return reasonState.isBatch ? '批量下架大板' : '下架大板';\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "          <template #table>\n            <SourceUnavailableOverlay :rows=\"pageData.filter(sourceBlocked)\">\n              <SlabRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n                <t-table\n                  :row-attributes=\"\n                    ({ row }: { row: SlabItem }) =>\n                      sourceBlocked(row)\n                        ? { 'data-source-id': row.id, inert: true }\n                        : shelfErrors[row.id]\n                          ? { 'data-shelf-error-id': row.id }\n                          : {}\n                  \"\n                  :row-class-name=\"({ row }: { row: SlabItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')\"\n                  row-key=\"id\"\n",
+          "after": "          <template #table>\n\n              <SlabRowWarnings :rows=\"pageData\" :errors=\"shelfErrors\" @close=\"(id) => delete shelfErrors[id]\">\n                <t-table\n                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                    <t-checkbox\n                      :disabled=\"sourceBlocked(row)\"\n                      :checked=\"selectedKeySet.has(row.id)\"\n",
+          "after": "                    <t-checkbox\n                      :checked=\"selectedKeySet.has(row.id)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "                        role=\"button\"\n                        :tabindex=\"sourceBlocked(row) ? -1 : 0\"\n                        @click=\"!sourceBlocked(row) && openTableImage(row)\"\n                        @keydown.enter=\"!sourceBlocked(row) && openTableImage(row)\"\n                      />\n",
+          "after": "                        role=\"button\"\n                        tabindex=\"0\"\n                        @click=\"openTableImage(row)\"\n                        @keydown.enter=\"openTableImage(row)\"\n                      />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "              </SlabRowWarnings>\n              <template #overlay=\"{ row }\">\n                <t-space align=\"center\" size=\"small\">\n                  <t-icon name=\"info-circle\" />\n                  <span>{{ row.sourceMessage || '上游商品不可用' }}</span>\n                </t-space>\n                <t-space size=\"small\">\n                  <t-button\n                    v-if=\"hasSlabAction(row.status, ['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail')\"\n                    size=\"small\"\n                    :theme=\"buttonTheme('view')\"\n                    @click=\"handleRowAction('detail', row)\"\n                    >详情</t-button\n                  >\n                  <t-button\n                    v-if=\"hasSlabAction('recycle', 'purge')\"\n                    size=\"small\"\n                    :theme=\"buttonTheme('purge')\"\n                    variant=\"base\"\n                    @click=\"handleRowAction('purge', row)\"\n                    >彻底删除</t-button\n                  >\n                </t-space>\n              </template>\n            </SourceUnavailableOverlay>\n          </template>\n",
+          "after": "              </SlabRowWarnings>\n\n          </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "import SlabRowWarnings from '../management/components/SlabRowWarnings.vue';\nimport SourceUnavailableOverlay from '@/pages/finished-stock/management/components/SourceUnavailableOverlay.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n",
+          "after": "import SlabRowWarnings from '../management/components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const productPermissionPrefix = computed(() => `supply-chain.slab-management`);\nconst sourceBlocked: (row: SlabItem) => boolean = () => false;\nconst slabPermissionScope: Record<SlabTab, string> = {\n",
+          "after": "const productPermissionPrefix = computed(() => `supply-chain.slab-management`);\nconst slabPermissionScope: Record<SlabTab, string> = {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    id: record.id,\n    sourceUnavailable: record.sourceUnavailable,\n    sourceStatus: record.sourceStatus,\n",
+          "after": "    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.status),\n    variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),\n",
+          "after": "    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.effectiveStatus ?? record.status),\n    variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "    tableData.value = records.map(toSlabItem);\n    const selectableIds = new Set(tableData.value.filter((row) => !sourceBlocked(row)).map((row) => row.id));\n    selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));\n",
+          "after": "    tableData.value = records.map(toSlabItem);\n    const selectableIds = new Set(tableData.value.map((row) => row.id));\n    selectedKeys.value = selectedKeys.value.filter((id) => selectableIds.has(id));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst currentPageIds = computed(() => pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id));\nconst pageAllSelected = computed(\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst currentPageIds = computed(() => pageData.value.map((item) => item.id));\nconst pageAllSelected = computed(\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "const toggleRow = (id: number, checked: boolean) => {\n  if (tableData.value.some((row) => row.id === id && sourceBlocked(row))) return;\n  if (checked) {\n",
+          "after": "const toggleRow = (id: number, checked: boolean) => {\n  if (checked) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "按已确认的商品状态规则展示来源标签和本端操作",
+          "before": "  operations.select(`${action}:${row.id}`);\n  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;\n  if (['shelf', 'offShelf', 'restore', 'delete', 'purge'].includes(action)) {\n",
+          "after": "  operations.select(`${action}:${row.id}`);\n  if (['shelf', 'offShelf', 'restore', 'delete', 'purge'].includes(action)) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  <template #slab=\"{ row }\">\n                    <div class=\"slab-meta\">\n                      <div class=\"slab-name\">{{ row.name }}</div>\n                      <div class=\"slab-code\">\n                        ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                      </div>\n                      <div class=\"slab-code\">大板编号：{{ row.code }}</div>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #slab=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"activeTab === 'all' ? row.status : undefined\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
         }
       ],
       "approvedPlaceholderPatches": [

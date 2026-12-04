@@ -6,6 +6,11 @@ import jakarta.validation.constraints.NotBlank;
 
 @TableName("product_categories")
 public class ProductCategory extends BaseEntity implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned {
+  @com.baomidou.mybatisplus.annotation.TableLogic(value = "null", delval = "NOW(6)")
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private java.time.LocalDateTime deletedAt;
+  public java.time.LocalDateTime getDeletedAt() { return deletedAt; }
+
   private Long tenantId;
   private Long parentId;
 

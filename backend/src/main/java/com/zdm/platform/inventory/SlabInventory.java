@@ -3,14 +3,16 @@ package com.zdm.platform.inventory;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.zdm.platform.common.BaseEntity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.util.List;
 
 @TableName("slab_inventory")
-public class SlabInventory extends BaseEntity implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
+public class SlabInventory extends ManagedCatalogProduct implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
+  @Override
+  protected Integer inventoryQuantity() { return getStock(); }
+
   @TableField(exist = false)
   @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
   @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
@@ -67,10 +69,10 @@ public class SlabInventory extends BaseEntity implements com.zdm.platform.securi
   public void setSourceStatus(String value) { sourceStatus = value; }
   public String getSourceBlockReason() { return sourceBlockReason; }
   public void setSourceBlockReason(String value) { sourceBlockReason = value; }
-  public String getSourceMessage() { return operationsInvalidatedReason != null ? operationsInvalidatedReason : ProductLifecycleService.sourceBlockMessage(sourceStatus, sourceBlockReason); }
+  public String getSourceMessage() { return null; }
   public Boolean getOperationsDeleted() { return operationsDeleted; }
   public void setOperationsDeleted(Boolean value) { operationsDeleted = value; }
-  public boolean isSourceUnavailable() { return operationsInvalidatedAt != null || ProductLifecycleService.unavailable(sourceStatus); }
+  public boolean isSourceUnavailable() { return false; }
 
   @NotBlank
   private String name;

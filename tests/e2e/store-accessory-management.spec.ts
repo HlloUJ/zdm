@@ -21,6 +21,7 @@ const permissions = [
   'store.accessory-management.off-shelf.view',
   'store.accessory-management.off-shelf.batch-restore',
   'store.accessory-management.recycle.view',
+  'store.accessory-management.recycle.detail',
   'store.accessory-management.recycle.batch-restore',
   'store.accessory-management.recycle.batch-purge',
   'store.accessory-management.recycle.clear',
@@ -232,12 +233,12 @@ test('store uses a direct menu, refreshes selected products, and edits only its 
   await expect(priceInput).toHaveValue('200.00');
 });
 
-test('upstream unavailable row is masked, with detail and purge only', async ({ page }) => {
+test('retained store detail displays its own fields after source purge', async ({ page }) => {
   await storeLogin(page);
   const blocked = product({
-    status: 'selling',
-    effectiveStatus: 'selling',
-    sourceUnavailable: true,
+    status: 'recycle',
+    effectiveStatus: 'recycle',
+    upstreamStates: [{ source: 'supply-chain', state: 'purged' }],
     sourceMessage: '该商品已被供应链下架或删除',
     categoryName: '家具 / 桌椅 / 餐桌',
     storeLevelName: '华东中心店',
@@ -247,13 +248,11 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
   await page.route('**/api/admin/store-accessory-products', (route) => route.fulfill({ json: ok([blocked]) }));
   await page.route('**/api/admin/store-accessory-products/41', (route) => route.fulfill({ json: ok(blocked) }));
   await page.goto(productWarehouseUrl('/store/accessory-management'));
-  await page.getByText(/已上架（1）/).click();
-  const overlay = page.locator('.source-unavailable-overlay');
-  await expect(overlay).toContainText('供应链下架');
-  await expect(overlay.getByRole('button', { name: '详情' })).toBeVisible();
-  await expect(overlay.getByRole('button', { name: '彻底删除' })).toBeVisible();
-  await expect(overlay.getByRole('button', { name: '下架' })).toHaveCount(0);
-  await overlay.getByRole('button', { name: '详情' }).click();
+  await page.getByText(/回收站（1）/).click();
+  const main = page.getByRole('main');
+  await expect(main.getByText('该商品已被供应链彻底删除', { exact: true })).toBeVisible();
+  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+  await main.getByText('详情', { exact: true }).click();
   const detail = page.locator('.t-drawer--open');
   await expect(detail.getByText('门店商品详情')).toBeVisible();
   await expect(detail.locator('.t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
@@ -271,7 +270,7 @@ test('upstream unavailable row is masked, with detail and purge only', async ({ 
 
 for (const source of ['供应链', '运营端']) {
   for (const action of ['勾选', '主图', '编辑', '上架', '删除', '批量上架', '确认上架']) {
-    test(`store stale ${source} availability blocks ${action} and shows row overlay`, async ({ page }) => {
+    test(`store keeps ${action} available when ${source} changes to warehouse`, async ({ page }) => {
       await storeLogin(page);
       let unavailable = false;
       let writes = 0;
@@ -281,20 +280,20 @@ for (const source of ['供应链', '运营端']) {
       const latest = () =>
         product({
           imageUrl,
-          sourceUnavailable: unavailable,
+          upstreamStates: [{ source: source === '供应链' ? 'supply-chain' : 'admin', state: unavailable ? 'warehouse' : 'selling' }],
           sourceMessage: unavailable ? `该商品已被${source}下架` : undefined,
         });
       await page.route('**/api/admin/store-accessory-products**', (route) => {
         const path = new URL(route.request().url()).pathname;
-        if (path.endsWith('/41/shelf-check')) return route.fulfill({ json: ok(!unavailable) });
+        if (path.endsWith('/41/shelf-check')) return route.fulfill({ json: ok(true) });
         if (path.endsWith('/all-batch-shelf')) {
           batchAttempts++;
           return route.fulfill({
             json: ok({
               total: 1,
-              successCount: 0,
-              failureCount: 1,
-              failures: [{ id: 41, code: 'VALIDATION_FAILED', reason: `该商品已被${source}下架` }],
+              successCount: 1,
+              failureCount: 0,
+              failures: [],
             }),
           });
         }
@@ -326,25 +325,22 @@ for (const source of ['供应链', '运营端']) {
       else await main.getByText(action, { exact: true }).click();
       if (action === '批量上架') {
         await page.locator('.t-dialog:visible').getByRole('button', { name: '确认批量上架', exact: true }).click();
-        const result = page.locator('.t-dialog:visible').filter({ hasText: '批量上架结果' });
-        await expect(result).toContainText('成功上架0件，失败1件。');
-        await expect(result.locator('tbody')).toContainText(`该商品已被${source}下架`);
-        await result.getByRole('button', { name: '确认', exact: true }).click();
+        await expect.poll(() => batchAttempts).toBe(1);
       }
-      await expect(overlay).toContainText(`该商品已被${source}下架`);
-      await expect(overlay.getByRole('button', { name: '详情', exact: true })).toBeVisible();
-      await expect(overlay.getByRole('button', { name: '彻底删除', exact: true })).toBeVisible();
-      await expect(main.locator('tbody .t-checkbox.t-is-checked')).toHaveCount(0);
-      await expect(main.locator('tr[data-source-id="41"]')).toHaveAttribute('inert', '');
-      await expect(page.locator('.t-dialog:visible, .t-drawer--open')).toHaveCount(0);
-      expect(writes).toBe(0);
+      await expect(overlay).toHaveCount(0);
+      if (action === '勾选') await expect(main.locator('tbody .t-checkbox')).toHaveClass(/t-is-checked/);
+      if (action === '主图') await expect(page.locator('.t-image-viewer:visible,.t-dialog:visible').first()).toBeVisible();
+      if (action === '编辑') await expect(page).toHaveURL(/41\/edit$/);
+      if (action === '上架' || action === '删除') await expect(page.locator('.t-dialog:visible')).toBeVisible();
+      if (action === '确认上架') await expect.poll(() => writes).toBe(1);
+      expect(writes).toBe(action === '确认上架' ? 1 : 0);
       expect(batchAttempts).toBe(action === '批量上架' ? 1 : 0);
     });
   }
 }
 
 for (const entry of ['门店详情']) {
-  test(`${entry} video autoplays within operations preview size and mask preserves detail`, async ({ page }) => {
+  test(`${entry} video autoplays within operations preview size after operations purge`, async ({ page }) => {
     await storeLogin(page);
     await page.setViewportSize({ width: 1366, height: 858 });
     const videoBytes = await page.evaluate(async () => {
@@ -374,7 +370,7 @@ for (const entry of ['门店详情']) {
     const value = product({
       detail: '<p>竖向商品视频</p><video src="/store-preview.webm"></video>',
       sourceUnavailable: true,
-      sourceMessage: '该商品已被运营端下架',
+      status: 'recycle', effectiveStatus: 'recycle', upstreamStates: [{ source: 'admin', state: 'purged' }],
     });
     await page.route('**/api/admin/store-accessory-products**', (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -384,7 +380,8 @@ for (const entry of ['门店详情']) {
       });
     });
     await page.goto(productWarehouseUrl('/store/accessory-management'));
-    await page.locator('.source-unavailable-overlay').getByRole('button', { name: '详情', exact: true }).click();
+    await page.getByText(/回收站（1）/).click();
+    await page.getByRole('main').getByText('详情', {exact: true}).click();
     const detail = page.locator('.t-drawer--open');
     await detail.getByRole('button', { name: '点击播放视频', exact: true }).click();
     const preview = page.locator('.t-dialog:visible');
@@ -401,13 +398,13 @@ for (const entry of ['门店详情']) {
   });
 }
 
-test('store submission race reports the rejected shelf and refreshes the upstream overlay', async ({ page }) => {
+test('store submission race reports its local missing price and refreshes the upstream label', async ({ page }) => {
   await storeLogin(page);
   let unavailable = false;
   const latest = () =>
     product({
       sourceUnavailable: unavailable,
-      sourceMessage: unavailable ? '该商品已被运营端删除至回收站' : undefined,
+      upstreamStates: unavailable ? [{ source: 'admin', state: 'recycle' }] : [],
     });
   await page.route('**/api/admin/store-accessory-products**', (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -416,7 +413,7 @@ test('store submission race reports the rejected shelf and refreshes the upstrea
       unavailable = true;
       return route.fulfill({
         status: 400,
-        json: { code: 400, message: '上游商品不可用，只能查看或彻底删除', data: null },
+        json: { code: 400, message: '本店商品售价未补齐', data: null },
       });
     }
     return route.fulfill({ json: ok(path.endsWith('/categories') ? [] : [latest()]) });
@@ -425,9 +422,9 @@ test('store submission race reports the rejected shelf and refreshes the upstrea
   const main = page.getByRole('main');
   await main.getByText('上架', { exact: true }).click();
   await page.locator('.t-dialog:visible').getByRole('button', { name: '确认上架', exact: true }).click();
-  await expect(main.locator('.source-unavailable-overlay')).toContainText('该商品已被运营端删除至回收站');
+  await expect(main.getByText('该商品已被运营放入回收站', {exact: true})).toBeVisible();
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
-  await expect(page.locator('.t-message.t-is-error')).toContainText('上架失败：上游商品不可用，只能查看或彻底删除');
+  await expect(page.locator('.t-message.t-is-error')).toContainText('上架失败：本店商品售价未补齐');
 });
 
 test('store price configuration separates category prices from role discounts', async ({ page }) => {
@@ -553,7 +550,7 @@ for (const operationType of ['SOURCE_OFF_SHELF', 'OPERATIONS_OFF_SHELF']) {
     });
     await page.goto(productWarehouseUrl('/store/accessory-management'));
     await page.getByRole('main').getByText('操作日志', { exact: true }).click();
-    const expectedSummary = source ? '该商品已被供应链下架' : '该商品已被运营管理平台下架';
+    const expectedSummary = log.operationSummary;
     await expect(page.locator('.t-drawer--open').getByText(expectedSummary, { exact: true })).toBeVisible();
     await page.locator('.t-drawer--open').getByText('详情', { exact: true }).click();
     const detail = page.locator('.t-dialog:visible');
@@ -963,10 +960,10 @@ test('selection log displays historical product, store prices and media without 
   await page.goto(productWarehouseUrl('/store/accessory-management'));
   await page.getByRole('main').getByText('操作日志').click();
   const drawer = page.locator('.t-drawer:visible');
-  await expect(drawer.getByText('从选品中心放入本店仓库', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('放入本店仓库', { exact: true })).toBeVisible();
   await drawer.getByText('详情', { exact: true }).click();
   const dialog = page.locator('.t-dialog:visible');
-  await expect(dialog.getByText('从选品中心放入本店仓库', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('放入本店仓库', { exact: true })).toBeVisible();
   await expect(dialog.locator('.creation-snapshot-sections')).toBeVisible();
   await expect(dialog.getByText('家具 / 桌椅 / 餐桌', { exact: true })).toBeVisible();
   await expect(dialog.getByText('变更对比', { exact: true })).toHaveCount(0);
@@ -989,27 +986,21 @@ test('selection log displays historical product, store prices and media without 
   await expect(dialog.getByRole('button', { name: '查看商品主图' }).locator('img')).toHaveAttribute('src', imageUrl);
 });
 
-test('invalid warehouse overlay excludes selection and shows only the source reason', async ({ page }) => {
+test('warehouse row keeps selection and ordered independent upstream labels', async ({ page }) => {
   await storeLogin(page);
-  const blocked = product({ sourceUnavailable: true, sourceMessage: '该商品已被运营管理平台下架' });
+  const blocked = product({ upstreamStates: [{ source: 'supply-chain', state: 'purged' }, { source: 'admin', state: 'warehouse' }] });
   await page.route('**/api/admin/store-accessory-products**', (route) => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ json: ok(path.endsWith('/categories') ? [] : path.endsWith('/41') ? blocked : [blocked]) });
   });
   await page.goto(productWarehouseUrl('/store/accessory-management'));
   const main = page.getByRole('main');
-  const overlay = main.locator('.source-unavailable-overlay');
-  await expect(overlay).toContainText('该商品已被运营管理平台下架');
-  await expect(overlay).not.toContainText('请彻底删除后重新选择');
-  await expect(overlay.getByRole('checkbox')).toHaveCount(0);
-  await expect(overlay.getByRole('button', { name: '详情', exact: true })).toBeVisible();
-  await expect(overlay.getByRole('button', { name: '彻底删除', exact: true })).toBeVisible();
+  await expect(main.locator('tbody .t-tag').filter({hasText: /该商品已被/})).toHaveText(['该商品已被供应链彻底删除', '该商品已被运营放入仓库']);
+  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
   await expect(main.getByRole('button', { name: '批量彻底删除', exact: true })).toHaveCount(0);
   await main.locator('thead .t-checkbox').click();
-  await expect(main.locator('.selection-info')).toHaveCount(0);
-  await overlay.getByRole('button', { name: '详情', exact: true }).click();
-  const detail = page.locator('.t-drawer').filter({ has: page.getByText('商品详情', { exact: true }) });
-  await expect(detail.locator('.t-alert')).toHaveText('该商品已被运营管理平台下架');
+  await expect(main.locator('.selection-info')).toContainText('已选 1 项');
+  await expect(main.getByText('编辑', {exact: true})).toBeVisible();
 });
 
 test('store editor requires category, leaves missing prices empty, and follows only configured categories', async ({

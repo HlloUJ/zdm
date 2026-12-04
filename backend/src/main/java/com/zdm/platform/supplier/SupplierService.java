@@ -92,8 +92,16 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
     if (supplierId == null) {
       return false;
     }
+    if (jdbcTemplate.queryForList("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL FOR SHARE", Long.class, supplierId).isEmpty()) { return false; }
     return selectableSlabSuppliers().stream()
         .anyMatch(supplier -> Objects.equals(supplier.getId(), supplierId));
+  }
+
+  @Override
+  public boolean isArchivedPlatformSupplier(Long supplierId) {
+    return supplierId != null && !jdbcTemplate.queryForList(
+        "SELECT id FROM suppliers WHERE id=? AND owner_scope='platform' AND owner_id=0 AND deleted_at IS NOT NULL",
+        Long.class, supplierId).isEmpty();
   }
 
   @Transactional
@@ -146,8 +154,10 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
 
   @Transactional
   public boolean deleteSupplier(Long id) {
+    jdbcTemplate.queryForList("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL FOR UPDATE", Long.class, id);
     deleteSupplierCheck(id);
     try {
+      jdbcTemplate.update("DELETE FROM supplier_supply_type_links WHERE supplier_id=?", id);
       return removeById(id);
     } catch (DataIntegrityViolationException exception) {
       throw new IllegalArgumentException(REFERENCED_MESSAGE, exception);
@@ -159,14 +169,14 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
     SupplierScope scope = SupplierScope.from(identity);
     requireScopedSupplier(id, identity, scope);
 
-    Long accessoryReferences = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accessory_products WHERE supplier_id = ?", Long.class, id);
+    Long accessoryReferences = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accessory_products WHERE supplier_id = ? AND source_status <> 'purged'", Long.class, id);
     if (accessoryReferences != null && accessoryReferences > 0) { throw new OperationBlockedException("该供应商已关联配件，不能删除"); }
     Long slabInventoryReferenceCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM slab_inventory WHERE supplier_id = ?",
+        "SELECT COUNT(*) FROM slab_inventory WHERE supplier_id = ? AND source_status <> 'purged'",
         Long.class,
         id);
     Long finishedProductReferenceCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM finished_products WHERE supplier_id = ?",
+        "SELECT COUNT(*) FROM finished_products WHERE supplier_id = ? AND source_status <> 'purged'",
         Long.class,
         id);
     boolean referencedBySlabInventory =

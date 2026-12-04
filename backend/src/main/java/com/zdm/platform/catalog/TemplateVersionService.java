@@ -138,12 +138,15 @@ public class TemplateVersionService {
     ProductCategory category = authorize(categoryId, "create");
     requireEnabledCategory(category, "创建草稿");
     // Lock the category to serialize numbering and one-draft-per-category creation.
-    jdbc.queryForObject("SELECT id FROM product_categories WHERE id = ? FOR UPDATE", Long.class, categoryId);
+    if (jdbc.queryForList("SELECT id FROM product_categories WHERE id=? AND deleted_at IS NULL AND status='enabled' FOR UPDATE",
+        Long.class, categoryId).isEmpty()) {
+      throw new com.zdm.platform.common.OperationBlockedException("分类不存在或已停用，不能创建草稿");
+    }
     if (java.util.Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM category_template_versions WHERE category_id = ? AND state = 'draft'",
         Long.class, categoryId)) > 0) {
       throw new IllegalArgumentException("已有未发布草稿，请先处理现有草稿");
     }
-    if (java.util.Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM product_categories WHERE parent_id = ?", Long.class, categoryId)) > 0) {
+    if (java.util.Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM product_categories WHERE deleted_at IS NULL AND parent_id = ?", Long.class, categoryId)) > 0) {
       throw new IllegalArgumentException("请选择末级分类维护模板");
     }
     JsonNode content = json.createArrayNode();

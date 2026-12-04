@@ -85,6 +85,36 @@ class BundleApiTest extends SpringContainerTestSupport {
     assertThatThrownBy(()->operations.change(StoreSelectionCatalog.key(otherScope),first,"purge")).hasMessage("组合套装不存在");
     assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(otherScope),null,List.of(a,b))).hasMessage("商品当前不可挑选");
   }
+  @Test void productMembersUseTheirOwnStoreListingAcrossUpstreamPurgeAndReselection() {
+    long a=68101, b=68102, source=68109;
+    db.update("INSERT INTO finished_products(id,name,total_stock,source_status,status,operations_deleted) VALUES(?,'两店商品',2,'purged','recycle',TRUE)",source);
+    for (long store : List.of(a,b)) {
+      db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')",store,"成员门店"+store);
+      db.update("INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(?,1,?,?,'selling',1)",store,store,source);
+      db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,'搭配服务',1,1,'店员')",store,store);
+      login(store,BundleOperations.MANAGE);
+      String context=StoreSelectionCatalog.key(operations.store());
+      long bundle=operations.save(context,null,List.of(new BundleOperations.Input("finished:"+store,BigDecimal.valueOf(2)),member(store)));
+      operations.change(context,bundle,"shelf");
+    }
+    db.update("UPDATE store_finished_products SET status='recycle' WHERE id=?",b);
+    login(b,BundleOperations.MANAGE);
+    var scope=operations.store();
+    var old=reader.search(scope,"selling","","",1).bundles().getFirst();
+    var product=old.members().stream().filter(m->m.product().id().equals("finished:"+b)).findFirst().orElseThrow();
+    assertThat(product.product().sourceStatus()).isEqualTo("回收站");
+    assertThat(product.quantity()).isEqualTo(2);
+    assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(scope),null,List.of(new BundleOperations.Input("finished:"+b,BigDecimal.ONE),member(b)))).hasMessage("商品当前不可挑选");
+    db.update("DELETE FROM store_finished_products WHERE id=?",b);
+    db.update("INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(68103,1,?,?,'warehouse',1)",b,source);
+    var after=reader.search(scope,"selling","","",1).bundles().getFirst();
+    assertThat(after.id()).isEqualTo(old.id());
+    assertThat(after.members().stream().filter(m->m.product().id().equals("finished:"+b)).findFirst().orElseThrow().product().available()).isFalse();
+    login(a,BundleOperations.MANAGE);
+    var other=reader.search(operations.store(),"selling","","",1).bundles().getFirst();
+    assertThat(other.members().stream().filter(m->m.product().id().equals("finished:"+a)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
+  }
+
   @Test void concurrentSavesKeepOneActiveCombination() throws Exception {
     long store=68939;
     db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,'并发门店','cityPartner','enabled')",store);

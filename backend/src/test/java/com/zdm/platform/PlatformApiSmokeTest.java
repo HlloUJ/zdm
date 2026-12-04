@@ -903,9 +903,9 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     assertThat(jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM suppliers WHERE id = ?",
+        "SELECT COUNT(*) FROM suppliers WHERE id = ? AND deleted_at IS NOT NULL",
         Integer.class,
-        supplierId)).isZero();
+        supplierId)).isEqualTo(1);
   }
 
   @Test
@@ -1773,35 +1773,35 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   void finishedProductCategoryCountAlwaysUsesActualProducts() throws Exception {
     jdbcTemplate.update(
         """
-        INSERT INTO product_categories (id, scope, name, sort_order, product_count, status, created_by_account_id) VALUES (9205, 'finished', '动态商品数量测试分类', 1, 99, 'enabled', 1)
+        INSERT INTO product_categories (id, scope, name, sort_order, product_count, status, created_by_account_id) VALUES (9751205, 'finished', '动态商品数量测试分类', 1, 99, 'enabled', 1)
         """);
     try {
       mockMvc.perform(get("/api/admin/product-categories")
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[?(@.id == 9205)].productCount").value(hasItem(0)));
+          .andExpect(jsonPath("$.data[?(@.id == 9751205)].productCount").value(hasItem(0)));
 
       jdbcTemplate.update(
           """
           INSERT INTO finished_products
             (id, category_id, name, sku, total_stock, status)
-          VALUES (9211, 9205, '动态分类计数测试商品', 'CATEGORY-COUNT-9211', 0, 'warehouse')
+          VALUES (9211, 9751205, '动态分类计数测试商品', 'CATEGORY-COUNT-9211', 0, 'warehouse')
           """);
 
       mockMvc.perform(get("/api/admin/product-categories")
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[?(@.id == 9205)].productCount").value(hasItem(1)));
+          .andExpect(jsonPath("$.data[?(@.id == 9751205)].productCount").value(hasItem(1)));
 
       jdbcTemplate.update("DELETE FROM finished_products WHERE id = 9211");
 
       mockMvc.perform(get("/api/admin/product-categories")
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[?(@.id == 9205)].productCount").value(hasItem(0)));
+          .andExpect(jsonPath("$.data[?(@.id == 9751205)].productCount").value(hasItem(0)));
     } finally {
       jdbcTemplate.update("DELETE FROM finished_products WHERE id = 9211");
-      jdbcTemplate.update("DELETE FROM product_categories WHERE id = 9205");
+      jdbcTemplate.update("DELETE FROM product_categories WHERE id = 9751205");
     }
   }
 
@@ -6559,9 +6559,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
       assertThat(jdbcTemplate.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?",String.class,slabId)).isEqualTo("purged");
+      mockMvc.perform(post("/api/admin/slabs/{id}/delete",slabId).header("Authorization","Bearer "+TokenAuthenticationFilter.DEV_TOKEN)
+          .contentType("application/json").content("{}")).andExpect(status().isOk());
       mockMvc.perform(delete("/api/admin/slabs/{id}",slabId).header("Authorization","Bearer "+TokenAuthenticationFilter.DEV_TOKEN)).andExpect(status().isOk());
       assertThat(jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM slab_inventory WHERE id = ?", Integer.class, slabId)).isZero();
+          "SELECT COUNT(*) FROM slab_inventory WHERE id = ? AND operations_deleted AND source_status='purged'", Integer.class, slabId)).isEqualTo(1);
       assertThat(jdbcTemplate.queryForObject(
           "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id = ?", Integer.class, slabId)).isGreaterThan(2);
     } finally {

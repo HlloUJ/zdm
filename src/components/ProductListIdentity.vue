@@ -1,0 +1,95 @@
+<template>
+  <div class="product-list-identity">
+    <t-tooltip v-model:visible="nameTipVisible" :content="name" placement="bottom-left" :popper-options="belowName">
+      <span
+        ref="nameElement"
+        class="product-name"
+        :aria-label="name"
+        :tabindex="displayName !== name ? 0 : undefined"
+        @focus="nameTipVisible = true"
+        @blur="nameTipVisible = false"
+        @keydown.esc="nameTipVisible = false"
+      >{{ displayName }}</span>
+    </t-tooltip>
+    <div class="product-code" :class="{ 'slab-code': slabCode !== undefined }">
+      ID：{{ productId }} <ProductListStatusTag v-if="status" :status="status" />
+    </div>
+    <ProductUpstreamTags v-if="upstreamStates?.length" :states="upstreamStates" />
+    <div v-if="slabCode !== undefined" class="slab-code">大板编号：{{ slabCode }}</div>
+  </div>
+</template>
+
+<script lang="ts">
+export const productIdentityColumnWidth = 344;
+const belowName = { modifiers: [{ name: 'flip', enabled: false }] };
+let measure: CanvasRenderingContext2D | null;
+</script>
+
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
+import { fitSingleLineText } from '@/utils/fitSingleLineText';
+
+const props = defineProps<{
+  name: string;
+  productId: number | string;
+  status?: string;
+  upstreamStates?: ProductUpstreamState[];
+  slabCode?: string;
+}>();
+const nameElement = ref<HTMLElement>();
+const displayName = ref(props.name);
+const nameTipVisible = ref(false);
+let observer: ResizeObserver | undefined;
+
+function fitName() {
+  const label = nameElement.value;
+  if (!label || !label.clientWidth || !measure) {
+    displayName.value = props.name;
+    return;
+  }
+  const style = getComputedStyle(label);
+  measure.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+  displayName.value = fitSingleLineText(props.name, label.clientWidth, measure).text;
+}
+
+onMounted(() => {
+  measure ??= document.createElement('canvas').getContext('2d');
+  fitName();
+  void document.fonts?.ready.then(fitName);
+  if (nameElement.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(fitName);
+    observer.observe(nameElement.value);
+  }
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch(() => props.name, fitName, { flush: 'post' });
+</script>
+
+<style scoped>
+.product-list-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--td-size-2);
+}
+.product-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  font: var(--td-font-body-small);
+  color: var(--td-text-color-primary);
+}
+.product-code,
+.slab-code {
+  font: var(--td-font-body-small);
+  color: var(--td-text-color-secondary);
+}
+.slab-code {
+  color: var(--td-text-color-placeholder);
+}
+.product-list-identity :deep(.t-tag.t-size-s) {
+  font-size: calc(var(--td-font-size-body-small) - 1px);
+}
+</style>

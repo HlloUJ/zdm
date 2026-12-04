@@ -32,6 +32,10 @@ final class AccessoryProductWriteValidator {
   }
 
   void validateAndNormalize(AccessoryProduct product) {
+    validateAndNormalize(product, null);
+  }
+
+  void validateAndNormalize(AccessoryProduct product, Long previousSupplierId) {
     if (product.getAttributeDisplayOrder() == null) {
       var sales = new LinkedHashSet<String>();
       if (product.getVariants() != null) {
@@ -57,20 +61,20 @@ final class AccessoryProductWriteValidator {
       throw new IllegalArgumentException("配件状态不正确");
     }
     validateCategory(product.getCategoryId());
-    validateSupplier(product.getSupplierId());
+    boolean retainingArchivedSupplier = product.getSupplierId() != null
+        && product.getSupplierId().equals(previousSupplierId)
+        && !jdbcTemplate.queryForList("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NOT NULL", Long.class, previousSupplierId).isEmpty();
+    if (!retainingArchivedSupplier) { validateSupplier(product.getSupplierId()); }
     validateMedia(product);
     validateAttributes(product.getAttributes(), product.getAttributeTemplateSnapshot());
     normalizeVariants(product);
     AccessorySpecValidator.validate(product);
-    if (lifecycle.isSupplyChain()) {
-      product.setSourceStatus(product.getTotalStock() == 0 ? "soldOut" : product.getSourceStatus());
-      if (product.getTotalStock() == 0 && !"recycle".equals(product.getStatus())) { product.setStatus("soldOut"); }
-    } else { validatePrices(product); }
+    if (!lifecycle.isSupplyChain()) { validatePrices(product); }
   }
 
   private void validateCategory(Long categoryId) {
     Long count = categoryId == null ? 0L : jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM product_categories WHERE id = ? AND scope = 'accessory' AND status = 'enabled' AND (? OR created_by_account_id = ?)",
+        "SELECT COUNT(*) FROM product_categories WHERE deleted_at IS NULL AND id = ? AND scope = 'accessory' AND status = 'enabled' AND (? OR created_by_account_id = ?) FOR SHARE",
         Long.class,
         categoryId, com.zdm.platform.security.DataScope.isAll(identityProvider.require()), identityProvider.require().accountId());
     if (count == null || count == 0) {
@@ -85,12 +89,13 @@ final class AccessoryProductWriteValidator {
         JOIN supplier_supply_type_links link ON link.supplier_id = supplier.id
         JOIN supplier_supply_types supply_type ON supply_type.id = link.supply_type_id
         WHERE supplier.id = ?
+          AND supplier.deleted_at IS NULL
           AND supplier.owner_scope = 'platform'
           AND supplier.owner_id = 0
           AND (? OR supplier.created_by_account_id = ?)
           AND supplier.status = 'enabled'
           AND (supply_type.code = 'accessory' OR supply_type.name IN ('配件', '配件'))
-          AND supply_type.status = 'enabled'
+          AND supply_type.status = 'enabled' FOR SHARE
         """, Long.class, supplierId, com.zdm.platform.security.DataScope.isAll(identityProvider.require()), identityProvider.require().accountId());
     if (count == null || count == 0) {
       throw new FieldValidationException("supplierId", "所选供应商未启用配件供货类型");

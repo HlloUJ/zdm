@@ -1,3 +1,4 @@
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from '@/services/warehouseEntry';
 import type { TableRowData } from 'tdesign-vue-next';
 import type {
@@ -72,6 +73,7 @@ export interface StockItem extends WarehouseEntryInformation {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
+  upstreamStates?: ProductUpstreamState[];
   sourceUnavailable?: boolean;
   sourceStatus?: string;
   sourceMessage?: string;

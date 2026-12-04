@@ -122,16 +122,10 @@
 }
 
 
-.product-meta,
 .tenant-cell,
 .price-cell {
   display: grid;
   gap: 4px;
-}
-
-.product-code {
-  color: var(--td-text-color-secondary);
-  font: var(--td-font-body-small);
 }
 
 .store-text {

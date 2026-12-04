@@ -37,8 +37,9 @@ public class StoreAccessoryProductService {
       String detail, Long categoryId, String categoryName, Map<String, List<String>> attributeDisplayOrder,
       List<AccessoryProductAttributeEntry> attributes, List<AccessorySpecDimension> specDimensions,
       List<SkuPrice> skus, String createdByName, LocalDateTime createdAt, Map<String, String> attributeNames,
-      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, boolean salePriceAttention, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail) {
+      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, boolean salePriceAttention, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates) {
     public ProductView {
+      upstreamStates = upstreamStates == null ? List.of() : List.copyOf(upstreamStates);
       attributeDisplayOrder = attributeDisplayOrder == null ? null : Map.copyOf(attributeDisplayOrder.entrySet().stream()
           .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue()))));
       imageUrls = List.copyOf(imageUrls);
@@ -48,6 +49,8 @@ public class StoreAccessoryProductService {
       attributeNames = Map.copyOf(attributeNames);
     }
 
+    @com.fasterxml.jackson.annotation.JsonProperty("localStatus")
+    public String localStatus() { return status; }
     public List<String> imageUrls() { return List.copyOf(imageUrls); }
     public List<AccessoryProductAttributeEntry> attributes() { return List.copyOf(attributes); }
     public List<AccessorySpecDimension> specDimensions() {
@@ -102,9 +105,6 @@ public class StoreAccessoryProductService {
 
   @org.springframework.beans.factory.annotation.Autowired
   private AccessoryStateActivityService stateActivities;
-  private final AccessoryInvalidationMedia invalidationMedia;
-  @org.springframework.beans.factory.annotation.Autowired
-  private com.zdm.platform.storeexit.StoreExitTargetService exitTargets;
   private final JdbcTemplate jdbc;
   private final CityPartnerStoreScope scopes;
   private final AccessoryProductService products;
@@ -116,8 +116,7 @@ public class StoreAccessoryProductService {
   private final AccessoryOperationLogService operationLogs;
 
   public StoreAccessoryProductService(JdbcTemplate jdbc, CityPartnerStoreScope scopes,
-      AccessoryProductService products, AccessoryProductMapper productMapper, ObjectMapper json, StoreAccessorySelectionSnapshot selectionSnapshots, AccessoryInvalidationMedia invalidationMedia, StoreAccessorySalePriceService salePrices, AccessoryOperationLogService operationLogs) {
-    this.invalidationMedia = invalidationMedia;
+      AccessoryProductService products, AccessoryProductMapper productMapper, ObjectMapper json, StoreAccessorySelectionSnapshot selectionSnapshots, StoreAccessorySalePriceService salePrices, AccessoryOperationLogService operationLogs) {
     this.salePrices = salePrices;
     this.operationLogs = operationLogs;
     this.jdbc = jdbc;
@@ -135,7 +134,7 @@ public class StoreAccessoryProductService {
     scopes.require();
     return jdbc.query("""
         SELECT id, parent_id, name FROM product_categories
-        WHERE scope = 'accessory' AND tenant_id IS NULL AND status = 'enabled'
+        WHERE deleted_at IS NULL AND scope = 'accessory' AND tenant_id IS NULL AND status = 'enabled'
         ORDER BY sort_order, id
         """, (row, index) -> new PoolCategory(row.getLong("id"),
             row.getObject("parent_id", Long.class), row.getString("name")));
@@ -145,7 +144,7 @@ public class StoreAccessoryProductService {
     scopes.require();
     return jdbc.query("""
         SELECT id, parent_id, name FROM product_categories
-        WHERE scope = 'accessory' AND tenant_id IS NULL
+        WHERE deleted_at IS NULL AND scope = 'accessory' AND tenant_id IS NULL
         ORDER BY sort_order, id
         """, (row, index) -> new PoolCategory(row.getLong("id"),
             row.getObject("parent_id", Long.class), row.getString("name")));
@@ -158,7 +157,7 @@ public class StoreAccessoryProductService {
           product.category_id
         FROM accessory_products product
         WHERE product.status = 'selling' AND product.source_status IN ('selling', 'soldOut')
-          AND product.operations_deleted = FALSE AND product.operations_invalidated_at IS NULL AND product.total_stock > 0
+          AND product.operations_deleted = FALSE AND product.total_stock > 0
           AND NOT EXISTS (SELECT 1 FROM store_accessory_products selected
             WHERE selected.store_id = ? AND selected.accessory_product_id = product.id
 )
@@ -203,7 +202,7 @@ public class StoreAccessoryProductService {
         SELECT COUNT(*) FROM accessory_products product
         WHERE product.id = ? AND product.status = 'selling'
           AND product.source_status IN ('selling', 'soldOut')
-          AND product.operations_deleted = FALSE AND product.operations_invalidated_at IS NULL AND product.total_stock > 0
+          AND product.operations_deleted = FALSE AND product.total_stock > 0
           AND NOT EXISTS (SELECT 1 FROM store_accessory_products selected
             WHERE selected.store_id = ? AND selected.accessory_product_id = product.id
 )
@@ -219,7 +218,7 @@ public class StoreAccessoryProductService {
     var store = scopes.require();
     Long available = jdbc.queryForObject("SELECT COUNT(*) FROM accessory_products WHERE id=?"
         + " AND status='selling' AND source_status IN ('selling','soldOut')"
-        + " AND operations_deleted=FALSE AND operations_invalidated_at IS NULL", Long.class, id);
+        + " AND operations_deleted=FALSE", Long.class, id);
     if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
     AccessoryProduct product = publicProduct(id);
     String categoryName = poolCategoryPath(product.getCategoryId());
@@ -425,10 +424,7 @@ public class StoreAccessoryProductService {
   private void checkTransition(CityPartnerStoreScope.Store store, Long id, Map<String,Object> listing,
       Map<String,Object> source, String target) {
     String current = (String) listing.get("status");
-    if (invalidated(listing) || !isUsable(source)) {
-      throw new OperationBlockedException(sourceMessage(listing, source));
-    }
-    if ("selling".equals(current) && stock(source) == 0) {
+    if (stock(source) == 0) {
       throw new OperationBlockedException("统一库存已售完，不能改变商品状态");
     }
     boolean allowed = switch (current) {
@@ -472,7 +468,7 @@ public class StoreAccessoryProductService {
     List<Long> ids = jdbc.queryForList("""
         SELECT listing.id FROM store_accessory_products listing
         JOIN accessory_products product ON product.id = listing.accessory_product_id
-        WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle'
+        WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle' AND product.total_stock > 0
         """, Long.class, store.tenantId(), store.storeId());
     purgeBatch(ids);
   }
@@ -480,8 +476,8 @@ public class StoreAccessoryProductService {
   private ProductView purge(CityPartnerStoreScope.Store store, Map<String, Object> listing,
       Map<String, Object> source) {
     String current = (String) listing.get("status");
-    if (!"recycle".equals(current) && !invalidated(listing) && isUsable(source)) {
-      throw new IllegalArgumentException("只有回收站或上游不可用的商品可以彻底删除");
+    if (!"recycle".equals(current) || stock(source) == 0) {
+      throw new IllegalArgumentException("只有本店回收站中的商品可以彻底删除");
     }
     Long listingId = number(listing.get("id"));
     Long productId = number(listing.get("accessory_product_id"));
@@ -489,7 +485,6 @@ public class StoreAccessoryProductService {
         current, "purged", Map.of("状态", Map.of("before", current, "after", "purged")));
     jdbc.update("DELETE FROM store_accessory_products WHERE id = ? AND tenant_id = ? AND store_id = ?",
         listingId, store.tenantId(), store.storeId());
-    products.releaseFullyPurgedIfUnreferenced(productId);
     return null;
   }
 
@@ -506,7 +501,7 @@ public class StoreAccessoryProductService {
     salePrices.lockCategories(store.storeId());
     listing = listing(store, id, true);
     String status = (String) listing.get("status");
-    authorize.accept("selling".equals(status) && stock(source) == 0 ? "soldOut" : status);
+    authorize.accept(stock(source) == 0 ? "soldOut" : status);
     requirePriceEditable(listing, source);
     var context = salePrices.context(store.storeId(), List.of(id));
     salePrices.requireCategory(context, categoryId);
@@ -680,50 +675,6 @@ public class StoreAccessoryProductService {
     return logReader.logDetail(id);
   }
 
-  // Internal upstream propagation only: ownership is loaded from each persisted listing.
-  void invalidateFromUpstream(Long productId, String reason) {
-    for (Map<String, Object> row : jdbc.queryForList("""
-        SELECT listing.*, store.store_level_id FROM store_accessory_products listing
-        JOIN stores store ON store.id=listing.store_id AND store.tenant_id=listing.tenant_id
-        JOIN accessory_products product ON product.id=listing.accessory_product_id
-        WHERE listing.accessory_product_id=? AND listing.selection_generation=product.selection_generation
-        """, productId)) {
-      if (!exitTargets.lockParent("store_accessory_products", number(row.get("id")))) { continue; }
-      if (invalidated(row)) {
-        jdbc.update("UPDATE store_accessory_products SET invalidated_reason=? WHERE id=?", reason, row.get("id"));
-        continue;
-      }
-      var owner = new CityPartnerStoreScope.Store(number(row.get("tenant_id")), number(row.get("store_id")),
-          number(row.get("store_level_id")), null, null);
-      try {
-        var snapshot = json.valueToTree(view(owner, row));
-        ((com.fasterxml.jackson.databind.node.ObjectNode) snapshot).put("sourceUnavailable", true)
-            .put("sourceMessage", reason);
-        invalidationMedia.capture((com.fasterxml.jackson.databind.node.ObjectNode) snapshot, productId,
-            "STORE_ACCESSORY_INVALIDATION", number(row.get("id")));
-        jdbc.update("UPDATE store_accessory_products SET invalidated_reason=?,invalidated_at=NOW(),invalidated_snapshot=? WHERE id=? AND invalidated_at IS NULL",
-            reason, json.writeValueAsString(snapshot), row.get("id"));
-      } catch (JsonProcessingException error) { throw new IllegalStateException("门店失效快照保存失败", error); }
-    }
-  }
-
-  private ProductView frozenView(Map<String, Object> listing) {
-    if (!invalidated(listing) || listing.get("invalidated_snapshot") == null) { return null; }
-    try {
-      var snapshot = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(listing.get("invalidated_snapshot").toString());
-      invalidationMedia.render(snapshot, true);
-      for (String field : List.of("type", "reason", "detail")) {
-        String property = "warehouseEntry" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
-        Object value = "warehouse".equals(listing.get("status")) ? listing.get("warehouse_entry_" + field) : null;
-        if ("type".equals(field)) { value = WarehouseEntryInformation.currentType((String) value, "store"); }
-        snapshot.set(property, json.valueToTree(value));
-      }
-      snapshot.put("sourceMessage", AccessorySourceMessage.normalize((String) listing.get("invalidated_reason")));
-      return json.treeToValue(snapshot, ProductView.class);
-    }
-    catch (JsonProcessingException error) { throw new IllegalStateException("门店失效快照读取失败", error); }
-  }
-
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,
       List<Map<String, Object>> listings) {
     List<Long> productIds = listings.stream()
@@ -744,8 +695,6 @@ public class StoreAccessoryProductService {
         : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId());
     var pricing = salePrices.context(store.storeId(), listingIds);
     return listings.stream().map(listing -> {
-      ProductView frozen = frozenView(listing);
-      if (frozen != null) { return frozen; }
       Long productId = number(listing.get("accessory_product_id"));
       AccessoryProduct product = productById.get(productId);
       if (product == null) { throw new IllegalArgumentException("来源商品不存在"); }
@@ -772,8 +721,7 @@ public class StoreAccessoryProductService {
   }
 
   private ProductView view(CityPartnerStoreScope.Store store, Map<String, Object> listing) {
-    ProductView frozen = frozenView(listing);
-    if (frozen != null) { return frozen; }
+
     Long productId = number(listing.get("accessory_product_id"));
     AccessoryProduct product = publicProduct(productId);
     Map<String, Object> source = source(productId, false);
@@ -792,15 +740,13 @@ public class StoreAccessoryProductService {
       Map<String, Object> source, String categoryName, Map<String, String> attributeNames,
       String storeLevelName, StoreAccessorySalePriceService.Context pricing, Function<AccessoryProductVariant, SkuPrice> priceForVariant) {
     Long productId = number(listing.get("accessory_product_id"));
-    boolean unavailable = invalidated(listing) || !isUsable(source);
     String status = (String) listing.get("status");
-    String effective = !invalidated(listing) && "selling".equals(status) && stock(source) == 0 ? "soldOut" : status;
-    String reason = sourceMessage(listing, source);
+    String effective = stock(source) == 0 ? "soldOut" : status;
     List<SkuPrice> prices = product.getVariants() == null ? List.of()
         : product.getVariants().stream().map(priceForVariant).toList();
     Map<String, String> versionNames = product.getAttributeTemplateSnapshot() == null ? attributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot());
-    ProductView rendered = new ProductView(number(listing.get("id")), productId, product.getName(), product.getSku(),
-        status, effective, unavailable, reason, product.getTotalStock(), product.getMainImageUrl(),
+    return new ProductView(number(listing.get("id")), productId, product.getName(), product.getSku(),
+        status, effective, false, null, product.getTotalStock(), product.getMainImageUrl(),
         product.getMainImageUrls() == null ? List.of() : product.getMainImageUrls(), product.getVideoUrl(),
         product.getDetail(), product.getCategoryId(), categoryName, product.getAttributeDisplayOrder(),
         product.getAttributes() == null ? List.of() : product.getAttributes(), product.getSpecDimensions(),
@@ -812,66 +758,10 @@ public class StoreAccessoryProductService {
         effective.equals(listing.get("activity_state")) ? (String) listing.get("state_operator_name") : null,
         effective.equals(listing.get("activity_state")) ? timestamp(listing.get("state_operated_at")) : null,
 
-        "warehouse".equals(status) ? WarehouseEntryInformation.currentType((String)listing.get("warehouse_entry_type"),"store") : null,
-        "warehouse".equals(status) ? (String)listing.get("warehouse_entry_reason") : null,
-        "warehouse".equals(status) ? (String)listing.get("warehouse_entry_detail") : null);
-    return legacyHistoricalView(listing, rendered);
-  }
-
-  // Pre-migration invalid records have no invalidation-time snapshot. Use their genuine
-  // selection snapshot, explicitly labelled; never pretend current source prices are historical.
-  private ProductView legacyHistoricalView(Map<String, Object> listing, ProductView current) {
-    if (!invalidated(listing) || listing.get("invalidated_snapshot") != null) { return current; }
-    List<String> logs = jdbc.queryForList("""
-        SELECT change_details FROM store_accessory_operation_logs
-        WHERE listing_id=? AND tenant_id=? AND store_id=? AND operation_type='SELECT'
-        ORDER BY id LIMIT 1
-        """, String.class, listing.get("id"), listing.get("tenant_id"), listing.get("store_id"));
-    try {
-      var result = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(current);
-      if (logs.isEmpty() || logs.getFirst() == null) {
-        result.put("sourceMessage", current.sourceMessage() + "；缺少历史详情快照");
-        result.putArray("skus");
-        return json.treeToValue(result, ProductView.class);
-      }
-      var snapshot = json.readTree(selectionSnapshots.resolve(logs.getFirst()));
-      if (!snapshot.has("销售规格")) {
-        result.put("sourceMessage", current.sourceMessage() + "；缺少历史详情快照");
-        result.putArray("skus");
-        return json.treeToValue(result, ProductView.class);
-      }
-      Map<String, String> fields = Map.of("商品名称", "name", "商品分类", "categoryName",
-          "商品属性", "attributes", "规格维度", "specDimensions", "总库存", "totalStock",
-          "门店级别", "storeLevelName", "销售属性名称", "attributeNames");
-      fields.forEach((from, to) -> { if (snapshot.hasNonNull(from)) { result.set(to, snapshot.get(from)); } });
-      var skus = result.putArray("skus");
-      for (var archived : snapshot.path("销售规格")) {
-        var sku = skus.addObject();
-        sku.setAll((com.fasterxml.jackson.databind.node.ObjectNode) archived.deepCopy());
-        sku.set("label", sku.remove("variantLabel"));
-        sku.putNull("salePrice");
-        sku.putNull("saleCoefficient");
-        sku.put("priceMode", "manual");
-        for (var guide : snapshot.path("指导价")) {
-          if (guide.path("skuId").equals(archived.path("skuId"))) { sku.set("guidePrice", guide.path("price")); }
-        }
-        for (var tier : snapshot.path("层级价格")) {
-          if (tier.path("skuId").equals(archived.path("skuId"))) { sku.set("costPrice", tier.path("price")); }
-        }
-      }
-      var images = result.putArray("imageUrls");
-      result.putNull("imageUrl"); result.putNull("videoUrl");
-      for (var media : snapshot.path("媒体")) {
-        var url = media.path("resource").get("url");
-        if (url == null) { continue; }
-        if (media.path("field").asText().startsWith("mainImage")) { images.add(url); }
-        if (media.path("field").asText().equals("video")) { result.set("videoUrl", url); }
-      }
-      if (!images.isEmpty()) { result.set("imageUrl", images.get(0)); }
-      result.put("detail", snapshot.path("宝贝详情").asText(""));
-      result.put("sourceMessage", current.sourceMessage() + "；历史详情为首次选入快照");
-      return json.treeToValue(result, ProductView.class);
-    } catch (JsonProcessingException error) { throw new IllegalStateException("门店历史详情快照读取失败", error); }
+        "warehouse".equals(effective) ? WarehouseEntryInformation.currentType((String)listing.get("warehouse_entry_type"),"store") : null,
+        "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_reason") : null,
+        "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_detail") : null,
+        ProductUpstreamState.forStore(source));
   }
 
   private SkuPrice skuPrice(CityPartnerStoreScope.Store store, Map<String, Object> listing,
@@ -932,31 +822,9 @@ public class StoreAccessoryProductService {
     if (missingPrices) throw new OperationBlockedException("请先完善商品售价后再上架");
   }
 
-  private String sourceMessage(Map<String, Object> listing, Map<String, Object> source) {
-    if (invalidated(listing)) {
-      return AccessorySourceMessage.normalize((String) listing.get("invalidated_reason"));
-    }
-    List<String> reasons = new ArrayList<>();
-    String supply = AccessoryLifecycleService.sourceBlockMessage((String) source.get("source_status"), (String) source.get("source_block_reason"));
-    if (supply != null) { reasons.add(supply); }
-    if (source.get("operations_invalidated_reason") != null) {
-      reasons.add(AccessorySourceMessage.normalize((String) source.get("operations_invalidated_reason")));
-    } else if (Boolean.TRUE.equals(source.get("operations_deleted"))) {
-      reasons.add("该商品已被运营管理平台彻底删除");
-    } else if ("recycle".equals(source.get("status"))) {
-      reasons.add("该商品已被运营管理平台删除至回收站");
-    } else if ("warehouse".equals(source.get("status"))) {
-      reasons.add("该商品已被运营管理平台下架");
-    } else if ("warehouse".equals(source.get("status"))) {
-      reasons.add("该商品当前未在运营管理平台上架");
-    }
-    return reasons.isEmpty() ? null : String.join("；", reasons.stream().distinct().toList());
-  }
-
   private void requirePriceEditable(Map<String, Object> listing, Map<String, Object> source) {
-    if (invalidated(listing) || !isUsable(source)) { throw new IllegalArgumentException(sourceMessage(listing, source)); }
     if (!List.of("warehouse", "selling").contains(listing.get("status"))
-        || "selling".equals(listing.get("status")) && stock(source) == 0) {
+        || stock(source) == 0) {
       throw new IllegalArgumentException("当前商品只能查看价格，不能修改");
     }
   }
@@ -982,20 +850,11 @@ public class StoreAccessoryProductService {
     return rows.getFirst();
   }
 
-  private static boolean invalidated(Map<String, Object> listing) {
-    return listing.get("invalidated_at") != null;
-  }
 
   private static boolean isSelectable(Map<String, Object> source) {
     return "selling".equals(source.get("status"))
         && List.of("selling", "soldOut").contains(source.get("source_status"))
-        && source.get("operations_invalidated_at") == null && !flag(source.get("operations_deleted")) && stock(source) > 0;
-  }
-
-  private static boolean isUsable(Map<String, Object> source) {
-    return List.of("selling", "soldOut").contains(source.get("status"))
-        && List.of("selling", "soldOut").contains(source.get("source_status"))
-        && source.get("operations_invalidated_at") == null && !flag(source.get("operations_deleted"));
+        && !flag(source.get("operations_deleted")) && stock(source) > 0;
   }
 
   private static boolean flag(Object value) {

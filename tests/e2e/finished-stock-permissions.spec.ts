@@ -278,8 +278,8 @@ test('operations role catalog exposes detail permission for all five finished st
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
 });
 
-for (const sourceStatus of ['offShelf', 'recycle', 'warehouse', 'purged']) {
-  test(`source availability ${sourceStatus} keeps operations blocked and distinguishes permanent deletion`, async ({
+for (const sourceStatus of ['selling', 'recycle', 'warehouse', 'purged']) {
+  test(`source availability ${sourceStatus} shows the current label and keeps local editing available`, async ({
     page,
   }, testInfo) => {
     await setup(page, [prefix + 'selling.view', prefix + 'selling.edit', prefix + 'recycle.purge']);
@@ -288,7 +288,8 @@ for (const sourceStatus of ['offShelf', 'recycle', 'warehouse', 'purged']) {
       name: '来源状态验收商品',
       status: 'selling',
       sourceStatus,
-      sourceUnavailable: true,
+      upstreamStates: [{ source: 'supply-chain', state: sourceStatus }],
+      sourceUnavailable: false,
       sourceMessage:
         sourceStatus === 'purged'
           ? '该商品已被供应链彻底删除'
@@ -309,19 +310,13 @@ for (const sourceStatus of ['offShelf', 'recycle', 'warehouse', 'purged']) {
       route.fulfill({ json: { code: 0, message: 'ok', data: product } }),
     );
     await page.goto(productWarehouseUrl('/finished-stock-management'));
-    const overlay = page.getByRole('main').locator('.source-unavailable-overlay');
-    await expect(overlay).toContainText(product.sourceMessage);
-    await expect(overlay.getByRole('button')).toHaveText(['详情', '彻底删除']);
-    await overlay.getByRole('button', { name: '详情', exact: true }).click();
-    const drawer = page.locator('.t-drawer:visible');
-    await expect(drawer.locator('.t-alert')).toHaveText(product.sourceMessage);
-    await expect(drawer.getByText('保留商品资料', { exact: true })).toBeVisible();
-    await expect(drawer.locator('input,textarea')).toHaveCount(0);
-    if (sourceStatus === 'recycle')
-      await page.screenshot({
-        path: testInfo.outputPath('finished-source-recycle-detail.png'),
-        animations: 'disabled',
-      });
+    const main = page.getByRole('main');
+    const labels: Record<string,string> = { selling: '供应链已上架该商品', warehouse: '该商品已被供应链放入仓库', recycle: '该商品已被供应链放入回收站', purged: '该商品已被供应链彻底删除' };
+    await expect(main.getByText(labels[sourceStatus], { exact: true })).toBeVisible();
+    await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+    await expect(main.locator('.table-actions').getByText('彻底删除', { exact: true })).toHaveCount(0);
+    await main.getByText('编辑', { exact: true }).click();
+    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
   });
 }
 

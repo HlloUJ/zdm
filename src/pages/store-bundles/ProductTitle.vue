@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { fitSingleLineText } from '@/utils/fitSingleLineText';
 
 const props = defineProps<{
   name: string;
@@ -88,20 +89,11 @@ function fitTitle() {
   const measure = document.createElement('canvas').getContext('2d');
   if (!measure) return;
   measure.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
-  truncated.value = measure.measureText(props.name).width > limit;
-  if (!truncated.value) {
-    display.value = props.name;
-    emit('truncated', false);
-    if (!hasTip.value) closeTip();
-    return;
-  }
-  let prefix = '';
-  for (const { segment } of characters.segment(props.name)) {
-    if (measure.measureText(prefix + segment + '...').width > limit) break;
-    prefix += segment;
-  }
-  display.value = prefix + '...';
-  emit('truncated', true);
+  const result = fitSingleLineText(props.name, limit, measure);
+  display.value = result.text;
+  truncated.value = result.truncated;
+  emit('truncated', result.truncated);
+  if (!result.truncated && !hasTip.value) closeTip();
 }
 let observer: ResizeObserver | undefined;
 onMounted(() => {

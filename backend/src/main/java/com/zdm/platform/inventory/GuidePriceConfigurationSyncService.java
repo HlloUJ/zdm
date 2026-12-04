@@ -28,7 +28,7 @@ public class GuidePriceConfigurationSyncService {
         + " SELECT product.id, variant.id, variant.variant_label, ?, variant.cost_price, ROUND(variant.cost_price * ?,2),'auto'"
         + " FROM " + products + " product INNER JOIN " + variants + " variant ON variant." + key + "=product.id"
         + " LEFT JOIN " + guides + " guide ON guide." + key + "=product.id AND guide.sku_id=variant.id"
-        + " WHERE guide.id IS NULL AND product.operations_deleted=FALSE AND product.source_status='selling'"
+        + " WHERE guide.id IS NULL AND product.operations_deleted=FALSE"
         + " AND variant.cost_price >= 0", coefficient, coefficient);
     jdbc.update("UPDATE " + products + " product SET product.guide_price=(SELECT guide.price FROM " + guides
         + " guide JOIN " + variants + " v ON v.id=guide.sku_id WHERE guide." + key + "=product.id ORDER BY v.sku_order,v.id LIMIT 1)"

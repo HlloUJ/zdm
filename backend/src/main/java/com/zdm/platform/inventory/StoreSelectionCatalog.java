@@ -87,7 +87,7 @@ public class StoreSelectionCatalog {
 
   public List<Category> categories(String context) {
     require(context);
-    return jdbc.query("SELECT scope,id,parent_id,name FROM product_categories WHERE tenant_id IS NULL"
+    return jdbc.query("SELECT scope,id,parent_id,name FROM product_categories WHERE deleted_at IS NULL AND tenant_id IS NULL"
         + " AND scope IN ('finished','accessory') ORDER BY sort_order,id",
         (r, i) -> new Category(r.getString("scope"), r.getLong("id"), r.getObject("parent_id", Long.class), r.getString("name")));
   }
@@ -117,7 +117,7 @@ public class StoreSelectionCatalog {
     var args = parameters(store);
     String sql = "SELECT * FROM (" + sourceSelect("finished") + " UNION ALL " + sourceSelect("accessory")
         + ") catalog WHERE status='selling' AND source_status IN ('selling','soldOut')"
-        + " AND operations_deleted=FALSE AND operations_invalidated_at IS NULL";
+        + " AND operations_deleted=FALSE";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
       sql += " AND LOCATE(:keyword,name)>0"; args.put("keyword", keyword.trim());
@@ -210,7 +210,7 @@ public class StoreSelectionCatalog {
   static boolean browsable(Map<String, Object> row) {
     return row != null && "selling".equals(row.get("status"))
         && List.of("selling", "soldOut").contains(row.get("source_status"))
-        && !flag(row.get("operations_deleted")) && row.get("operations_invalidated_at") == null;
+        && !flag(row.get("operations_deleted"));
   }
 
   private Map<String, Object> information(String type, Long id) {

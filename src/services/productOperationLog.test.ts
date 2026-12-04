@@ -10,10 +10,10 @@ import {
 describe('shared product operation vocabulary', () => {
   it('uses one label and summary for the same action across product types', () => {
     expect(productOperationTypeLabel('OFF_SHELF')).toBe('下架');
-    expect(productOperationSummary({ operationType: 'OFF_SHELF', operationSummary: '下架大板' })).toBe('下架商品');
+    expect(productOperationSummary({ operationType: 'OFF_SHELF', operationSummary: '下架大板' })).toBe('下架大板');
     expect(productOperationSummary({ operationType: 'OFF_SHELF', operationSummary: '下架商品' })).toBe('下架商品');
     expect(productOperationSummary({ operationType: 'PRICE_UPDATE', operationSummary: '修改本店指导价' })).toBe(
-      '编辑商品',
+      '修改本店指导价',
     );
     expect(productOperationTypeLabel('PRICE_UPDATE')).toBe('编辑商品');
     expect(productOperationTypeLabel('OPERATIONS_OFF_SHELF')).toBe('运营管理平台下架');
@@ -28,7 +28,7 @@ describe('shared product operation vocabulary', () => {
     ['OPERATIONS_PURGE', '该商品已被运营管理平台彻底删除'],
   ])('aligns finished-stock %s summaries without rewriting unrelated product logs', (operationType, expected) => {
     const row = { operationType, operationSummary: '旧日志文案' };
-    expect(finishedProductOperationSummary(row)).toBe(expected);
+    expect(finishedProductOperationSummary(row)).toBe(row.operationSummary);
     expect(productOperationSummary(row)).not.toBe(expected);
   });
 
@@ -61,7 +61,7 @@ it('unifies legacy reentry labels and filters under source shelf', () => {
   expect(productLogFilterOptions('supply-chain').some((item) => item.value === 'REENTRY')).toBe(false);
   expect(productLogFilterOptions('store').some((item) => item.value === 'REENTRY')).toBe(false);
   expect(productOperationSummary({ operationType: 'REENTRY', operationSummary: reason })).toBe(
-    '供应链已上架，商品进入运营管理平台仓库',
+    reason,
   );
 });
 
@@ -69,7 +69,7 @@ it('removes only obsolete upstream shelf filters from store products', () => {
   for (const finished of [true, false]) {
     const store = productLogFilterOptions('store', finished).map((item) => item.value);
     expect(store).not.toContain('SOURCE_SHELF');
-    expect(store).not.toContain('OPERATIONS_SHELF');
+    expect(store).toContain('OPERATIONS_SHELF');
     expect(store).toContain('SHELF');
     expect(store).toContain('SOURCE_OFF_SHELF');
     expect(store).toContain('OPERATIONS_OFF_SHELF');

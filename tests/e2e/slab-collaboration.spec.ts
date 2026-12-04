@@ -4,12 +4,12 @@ import { installAdminApiMocks } from './admin-api-mocks';
 
 const scope = (state: string) => ({ offShelf: 'off-shelf', soldOut: 'sold-out' })[state] || state;
 const prefix = 'admin.slab-management.';
-const sourceBlockMessage = (source: string) =>
+const sourceLabel = (source: string) =>
   source === 'purged'
     ? '该商品已被供应链彻底删除'
     : source === 'recycle'
-      ? '该商品已被供应链删除至回收站'
-      : '该商品已被供应链下架';
+      ? '该商品已被供应链放入回收站'
+      : source === 'selling' ? '供应链已上架该商品' : '该商品已被供应链放入仓库';
 async function setup(page: Page, status: string, sourceStatus = 'selling', detail = true, batch = false) {
   await installAdminApiMocks(page);
   const permissions = [prefix + scope(status) + '.view', prefix + 'recycle.purge'];
@@ -36,8 +36,8 @@ async function setup(page: Page, status: string, sourceStatus = 'selling', detai
     serialNo: 'SLAB-COLLAB',
     status,
     sourceStatus: sourceStatus === 'offShelf' ? 'warehouse' : sourceStatus,
-    sourceUnavailable: !['selling', 'soldOut'].includes(sourceStatus),
-    sourceMessage: !['selling', 'soldOut'].includes(sourceStatus) ? sourceBlockMessage(sourceStatus) : null,
+    upstreamStates: [{ source: 'supply-chain', state: sourceStatus === 'offShelf' ? 'warehouse' : sourceStatus }],
+    sourceMessage: !['selling', 'soldOut'].includes(sourceStatus) ? sourceLabel(sourceStatus) : null,
     stock: 2,
     costPrice: 10,
     lengthMm: 3000,
@@ -86,34 +86,29 @@ for (const status of ['soldOut', 'recycle']) {
     await expect(drawer.getByRole('button', { name: /^确认(?:新增|保存|配置权限)$/, exact: true })).toHaveCount(0);
   });
 }
-for (const source of ['offShelf', 'recycle', 'purged', 'warehouse']) {
-  test(`来源 ${source} 遮罩与成品现货一致并允许只读详情`, async ({ page }) => {
+for (const source of ['selling', 'recycle', 'purged', 'warehouse']) {
+  test(`来源 ${source} 显示对应标签且运营可编辑`, async ({ page }) => {
     await setup(page, 'selling', source);
     const main = page.getByRole('main');
-    const overlay = main.locator('.source-unavailable-overlay');
-    await expect(overlay).toContainText(sourceBlockMessage(source));
-    await expect(overlay.getByRole('button')).toHaveText(['详情', '彻底删除']);
-    await expect(main.locator('tr[data-source-id="99601"]')).toHaveAttribute('inert', '');
-    await expect(main.locator('tr[data-source-id="99601"] input[type="checkbox"]')).toHaveCount(0);
-    await overlay.getByRole('button', { name: '详情', exact: true }).click();
-    await expect(page.locator('.t-drawer:visible').getByText('最新协同大板', { exact: true })).toBeVisible();
+    await expect(main.getByText(sourceLabel(source),{exact:true})).toBeVisible();
+    await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+    await expect(main.locator('.table-actions').getByText('彻底删除',{exact:true})).toHaveCount(0);
+    await main.locator('.table-actions').getByText('编辑',{exact:true}).click();
+    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
   });
 }
-test('来源失效时有当前批量权限仍保留禁选保护', async ({ page }) => {
-  await setup(page, 'selling', 'offShelf', true, true);
+test('上游下架时运营有本端批量权限仍可勾选', async ({ page }) => {
+  await setup(page,'selling','warehouse',true,true);
   const main = page.getByRole('main');
-  await expect(main.locator('.source-unavailable-overlay')).toContainText(sourceBlockMessage('offShelf'));
-  await expect(main.locator('tr[data-source-id="99601"]')).toHaveAttribute('inert', '');
-  await expect(main.locator('tr[data-source-id="99601"] input[type="checkbox"]')).toBeDisabled();
   await main.locator('thead .t-checkbox__input').click();
-  await expect(main.locator('.selection-info')).toHaveCount(0);
-  await expect(main.getByRole('button', { name: '批量下架', exact: true })).toBeDisabled();
+  await expect(main.locator('.selection-info')).toContainText('已选 1 项');
+  await expect(main.getByRole('button',{name:'批量下架',exact:true})).toBeEnabled();
 });
-test('无详情权限时普通行与遮罩都不显示详情', async ({ page }) => {
-  await setup(page, 'selling', 'offShelf', false);
-  const overlay = page.getByRole('main').locator('.source-unavailable-overlay');
-  await expect(overlay.getByRole('button')).toHaveText(['彻底删除']);
-  await expect(page.getByRole('main').locator('.table-actions').getByText('详情', { exact: true })).toHaveCount(0);
+test('来源标签不授予本端编辑或详情权限', async ({ page }) => {
+  await setup(page,'selling','purged',false);
+  const main = page.getByRole('main');
+  await expect(main.getByText(sourceLabel('purged'),{exact:true})).toBeVisible();
+  await expect(main.locator('.table-actions').getByText(/详情|编辑|彻底删除/)).toHaveCount(0);
 });
 
 test('运营角色候选目录五个状态均显示详情且默认不勾选', async ({ page }) => {
@@ -158,14 +153,14 @@ test('运营角色候选目录五个状态均显示详情且默认不勾选', as
   }
 });
 
-test('操作时来源已下架会刷新遮罩并清除旧选择', async ({ page }) => {
+test('运营提交下架后刷新本端状态并清除旧选择', async ({ page }) => {
   await setup(page, 'selling');
   await page.addInitScript(() => {
     const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
-    user.permissions.push('admin.slab-management.selling.off-shelf');
+    user.permissions.push('admin.slab-management.selling.off-shelf','admin.slab-management.warehouse.view');
     localStorage.setItem('zdm-admin-user', JSON.stringify(user));
   });
-  await page.reload();
+  await page.goto('/slab-management?tab=selling');
   await page.getByRole('main').locator('tbody tr').first().locator('.t-checkbox').click();
   await expect(page.locator('.selection-info')).toHaveText('已选 1 项');
   await expect(page.getByRole('main').locator('tbody tr').first().getByRole('checkbox')).toBeChecked();
@@ -174,7 +169,7 @@ test('操作时来源已下架会刷新遮罩并清除旧选择', async ({ page 
   await dialog.locator('.t-select').click();
   await page.getByText('库存异常', { exact: true }).last().click();
   await page.route('**/api/admin/slabs/batch-status', (route) =>
-    route.fulfill({ status: 400, json: { code: 400, message: '来源商品未上架或已删除，只能彻底删除运营商品' } }),
+    route.fulfill({ json: {code: 0, data: true} }),
   );
   await page.route('**/api/admin/slabs', (route) =>
     route.fulfill({
@@ -185,10 +180,10 @@ test('操作时来源已下架会刷新遮罩并清除旧选择', async ({ page 
             id: 99601,
             name: '协同大板',
             serialNo: 'SLAB-COLLAB',
-            status: 'selling',
+            status: 'warehouse',
             sourceStatus: 'warehouse',
-            sourceUnavailable: true,
-            sourceMessage: sourceBlockMessage('offShelf'),
+            upstreamStates: [{source:'supply-chain',state:'warehouse'}],
+            sourceMessage: sourceLabel('offShelf'),
           },
         ],
       },
@@ -200,12 +195,15 @@ test('操作时来源已下架会刷新遮罩并清除旧选择', async ({ page 
       exact: true,
     })
     .click();
-  await expect(page.getByRole('main').locator('.source-unavailable-overlay')).toContainText('该商品已被供应链下架');
-  await expect(page.getByRole('main').locator('tbody tr').first().getByRole('checkbox')).not.toBeChecked();
-  await expect(page.locator('.selection-info')).toHaveCount(0);
+  const main = page.getByRole('main');
+  await expect(main.getByText('协同大板',{exact:true})).toHaveCount(0);
+  await main.locator('.status-tabs .t-tabs__nav-item').filter({hasText:'仓库中'}).click();
+  await expect(main.getByText('协同大板',{exact:true})).toBeVisible();
+  await expect(main.getByText(sourceLabel('warehouse'),{exact:true})).toBeVisible();
+  await expect(main.locator('.selection-info')).toHaveCount(0);
 });
 
-test('操作时来源不可用刷新遮罩，给出警告并停止提交', async ({ page }) => {
+test('预检拒绝本端操作时展示业务原因并停止提交', async ({ page }) => {
   await setup(page, 'selling');
   await page.addInitScript(() => {
     const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
@@ -218,7 +216,7 @@ test('操作时来源不可用刷新遮罩，给出警告并停止提交', async
     return route.fulfill({ json: { code: 0, data: true } });
   });
   await page.route('**/api/admin/slabs/action-check', (route) =>
-    route.fulfill({ status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' }, json: { code: 400, message: '来源商品未上架或已删除，只能彻底删除运营商品' } }),
+    route.fulfill({ status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' }, json: { code: 400, message: '本端商品状态已变化' } }),
   );
   await page.reload();
   await page.getByRole('main').locator('tbody tr').first().locator('.t-checkbox').click();
@@ -233,17 +231,16 @@ test('操作时来源不可用刷新遮罩，给出警告并停止提交', async
             serialNo: 'SLAB-COLLAB',
             status: 'selling',
             sourceStatus: 'warehouse',
-            sourceUnavailable: true,
-            sourceMessage: sourceBlockMessage('offShelf'),
+            upstreamStates: [{source:'supply-chain',state:'warehouse'}],
+            sourceMessage: sourceLabel('offShelf'),
           },
         ],
       },
     }),
   );
   await page.getByRole('main').locator('.table-actions').getByText('下架', { exact: true }).click();
-  await expect(page.getByRole('main').locator('.source-unavailable-overlay')).toContainText('该商品已被供应链下架');
-  await expect(page.locator('.selection-info')).toHaveCount(0);
-  await expect(page.locator('.t-message.t-is-warning')).toContainText('该商品已被供应链下架');
+  await expect(page.getByRole('main').getByText(sourceLabel('warehouse'),{exact:true})).toBeVisible();
+  await expect(page.locator('.t-message.t-is-warning')).toContainText('本端商品状态已变化');
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   expect(submissions).toBe(0);
 });
@@ -292,7 +289,7 @@ for (const [status, actions] of Object.entries({
   ],
 })) {
   for (const [label, permission] of actions) {
-    test(`${status} 点击${label}时来源失效直接显示遮罩`, async ({ page }) => {
+    test(`${status} 点击${label}时来源入仓不妨碍本端操作`, async ({ page }) => {
       await setup(page, status);
       await page.addInitScript(
         (permission) => {
@@ -315,22 +312,19 @@ for (const [status, actions] of Object.entries({
                 serialNo: 'SLAB-COLLAB',
                 status,
                 sourceStatus: 'warehouse',
-                sourceUnavailable: true,
-                sourceMessage: sourceBlockMessage('offShelf'),
+                upstreamStates: [{source:'supply-chain',state:'warehouse'}],
+                sourceMessage: sourceLabel('offShelf'),
               },
             ],
           },
         }),
       );
       await page.getByRole('main').locator('.table-actions').getByText(label, { exact: true }).click();
-      await expect(page.getByRole('main').locator('.source-unavailable-overlay')).toContainText('该商品已被供应链下架');
-      await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
-      await expect(page.locator('.t-drawer--open')).toHaveCount(0);
-      if (['上架', '下架', '删除', '放回仓库', '彻底删除'].includes(label)) {
-        await expect(page.locator('.t-message.t-is-warning')).toContainText('该商品已被供应链下架');
-      } else {
-        await expect(page.locator('.t-message')).toHaveCount(0);
-      }
+      await expect(page.locator('.source-unavailable-overlay')).toHaveCount(0);
+      if (label === '编辑') await expect(page.getByRole('main').getByText('编辑商品',{exact:true}).first()).toBeVisible();
+      else if (label === '详情') await expect(page.locator('.t-drawer--open')).toBeVisible();
+      else if (label === '上架') await expect(page.locator('.t-message.t-is-warning')).toContainText('请完善大板图片后再上架');
+      else await expect(page.locator('.t-dialog:visible')).toBeVisible();
     });
   }
 }
@@ -348,7 +342,7 @@ test('批量上架部分成功，结果弹框可确认且刷新后不重复显�
     serialNo: String(id),
     status: 'warehouse',
     sourceStatus: 'selling',
-    sourceUnavailable: false,
+    upstreamStates: [] as {source:string; state:string}[],
     sourceMessage: null as string | null,
   }));
   await page.route('**/api/admin/slabs', (route) => route.fulfill({ json: { code: 0, data: records } }));
@@ -358,8 +352,8 @@ test('批量上架部分成功，结果弹框可确认且刷新后不重复显�
     expect([...route.request().postDataJSON().ids].sort()).toEqual([99601, 99602, 99603]);
     records[0].status = 'selling';
     records[2].sourceStatus = 'warehouse';
-    records[2].sourceUnavailable = true;
-    records[2].sourceMessage = sourceBlockMessage('offShelf');
+    records[2].upstreamStates = [{source:'supply-chain',state:'warehouse'}];
+    records[2].sourceMessage = sourceLabel('offShelf');
     return route.fulfill({
       json: {
         code: 0,
@@ -369,7 +363,7 @@ test('批量上架部分成功，结果弹框可确认且刷新后不重复显�
           failureCount: 2,
           failures: [
             { id: 99602, code: 'VALIDATION_FAILED', reason: '4级合伙人价格未填写' },
-            { id: 99603, code: 'SOURCE_UNAVAILABLE', reason: '来源商品已下架' },
+            { id: 99603, code: 'VALIDATION_FAILED', reason: '商品图片不完整' },
           ],
         },
       },
@@ -384,19 +378,19 @@ test('批量上架部分成功，结果弹框可确认且刷新后不重复显�
   await expect(result).toContainText('成功上架1件，失败2件。');
   await expect(result.getByRole('columnheader')).toHaveText(['商品ID', '失败原因']);
   await expect(result.getByRole('row').filter({ hasText: '4级合伙人价格未填写' })).toContainText('99602');
-  await expect(result.getByRole('row').filter({ hasText: '来源商品已下架' })).toContainText('99603');
+  await expect(result.getByRole('row').filter({ hasText: '商品图片不完整' })).toContainText('99603');
   await result.getByRole('button', { name: '确认', exact: true }).click();
   await expect(result).toBeHidden();
-  await expect(main.locator('tbody tr')).toHaveCount(2);
-  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(1);
-  await expect(main.locator('.source-unavailable-overlay')).toContainText(sourceBlockMessage('offShelf'));
+  await expect(main.locator('tbody tr').filter({hasText:/大板996/})).toHaveCount(2);
+  await expect(main.getByText(sourceLabel('warehouse'),{exact:true})).toHaveCount(1);
+  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
   await expect(main.locator('.selection-info')).toHaveCount(0);
   await expect(main.getByRole('button', { name: '批量上架', exact: true })).toBeDisabled();
   expect(requests).toBe(1);
   await page.reload();
   await expect(main.getByText('大板99602', { exact: true })).toBeVisible();
   await expect(result).toBeHidden();
-  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(1);
+  await expect(main.getByText(sourceLabel('warehouse'),{exact:true})).toHaveCount(1);
   expect(requests).toBe(1);
 });
 
@@ -446,7 +440,7 @@ test('彻底删除操作日志显示删除终态，与成品现货一致', async
 });
 
 for (const reason of ['该商品已被供应链下架', '该商品已被供应链删除至回收站', '该商品已被供应链彻底删除']) {
-  test(`上游恢复后运营旧大板仍保持遮罩：${reason}`, async ({ page }) => {
+  test(`原遮罩大板使用当前来源和本端操作：${reason}`, async ({ page }) => {
     await setup(page, 'selling', 'selling');
     const record = {
       id: 99601,
@@ -454,7 +448,7 @@ for (const reason of ['该商品已被供应链下架', '该商品已被供应�
       serialNo: 'SLAB-COLLAB',
       status: 'selling',
       sourceStatus: 'selling',
-      sourceUnavailable: true,
+      sourceUnavailable: true, upstreamStates: [{source:'supply-chain',state:'selling'}],
       sourceMessage: reason,
       costPrice: 10,
       stock: 2,
@@ -464,15 +458,10 @@ for (const reason of ['该商品已被供应链下架', '该商品已被供应�
     await page.route('**/api/admin/slabs/99601', (route) => route.fulfill({ json: { code: 0, data: record } }));
     await page.reload();
     const main = page.getByRole('main');
-    const overlay = main.locator('.source-unavailable-overlay');
-    await expect(overlay).toContainText(reason);
-    await expect(overlay.getByRole('button')).toHaveCount(2);
-    await expect(main.locator('tbody input[type="checkbox"]')).toHaveCount(0);
-    await overlay.getByRole('button', { name: '详情', exact: true }).click();
-    const drawer = page.locator('.t-drawer--open').filter({ hasText: '大板详情' });
-    await expect(drawer).toContainText(reason);
-    await expect(drawer.getByText('失效时的大板', { exact: true })).toBeVisible();
-    await expect(drawer.getByRole('button', { name: /^确认(?:新增|保存|配置权限)$/, exact: true })).toHaveCount(0);
+    await expect(main.getByText(sourceLabel('selling'),{exact:true})).toBeVisible();
+    await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+    await main.locator('.table-actions').getByText('编辑',{exact:true}).click();
+    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
   });
 }
 
@@ -481,7 +470,7 @@ for (const [source, operationType, oldSummary] of [
   ['recycle', 'SOURCE_DELETE_TO_RECYCLE', '供应链已将该商品删除至回收站'],
   ['purged', 'SOURCE_PURGE', '供应链已彻底删除该商品'],
 ]) {
-  test(`大板 ${source} 旧日志列表及详情文案与遮罩一致`, async ({ page }) => {
+  test(`大板 ${source} 历史日志的列表和详情保留原文`, async ({ page }) => {
     await setup(page, 'selling', source);
     await page.addInitScript(() => {
       const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
@@ -516,8 +505,8 @@ for (const [source, operationType, oldSummary] of [
       }),
     );
     await page.reload();
-    const expected = sourceBlockMessage(source);
-    await expect(page.getByRole('main').locator('.source-unavailable-overlay')).toContainText(expected);
+    const expected = oldSummary;
+    await expect(page.getByRole('main').getByText(sourceLabel(source),{exact:true})).toBeVisible();
     await page.getByRole('main').getByText('操作日志', { exact: true }).click();
     await expect(page.locator('.t-drawer--open .operation-log-keyword-filter input')).toHaveAttribute(
       'placeholder',
@@ -525,11 +514,9 @@ for (const [source, operationType, oldSummary] of [
     );
     const row = page.locator('.t-drawer--open tbody tr').filter({ hasText: '协同大板' });
     await expect(row).toContainText(expected);
-    await expect(row).not.toContainText(oldSummary);
     await row.getByText('详情', { exact: true }).click();
     const dialog = page.locator('.t-dialog:visible');
     await expect(dialog).toContainText(expected);
-    await expect(dialog).not.toContainText(oldSummary);
   });
 }
 
@@ -582,8 +569,8 @@ test('大板供应链上架入仓的列表和详情文案与成品现货一致',
 });
 
 for (const sourceRestored of [true, false]) {
-  test(`删除失效大板后立即同步仓库，来源已恢复=${sourceRestored}`, async ({ page }) => {
-    await setup(page, 'selling', 'offShelf');
+  test(`运营彻删后只在下次真实上架重新入仓，原来源已上架=${sourceRestored}`, async ({ page }) => {
+    await setup(page, 'recycle', 'warehouse');
     await page.addInitScript(() => {
       const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
       user.permissions.push('admin.slab-management.warehouse.view', 'admin.slab-management.warehouse.edit');
@@ -593,9 +580,9 @@ for (const sourceRestored of [true, false]) {
       id: 99601,
       name: '协同大板',
       serialNo: 'SLAB-COLLAB',
-      status: 'selling',
+      status: 'recycle',
       sourceStatus: sourceRestored ? 'selling' : 'warehouse',
-      sourceUnavailable: true,
+      upstreamStates: [{source:'supply-chain',state:sourceRestored?'selling':'warehouse'}],
       sourceMessage: '该商品已被供应链下架',
       stock: 2,
       costPrice: 10,
@@ -611,10 +598,11 @@ for (const sourceRestored of [true, false]) {
       costPrice: 30,
     };
     let purged = false;
+    let republished = false;
     let refreshedAfterPurge = 0;
     await page.route('**/api/admin/slabs', (route) => {
       if (purged) refreshedAfterPurge++;
-      return route.fulfill({ json: { code: 0, data: purged ? (sourceRestored ? [freshRecord] : []) : [oldRecord] } });
+      return route.fulfill({ json: { code: 0, data: purged ? (republished ? [freshRecord] : []) : [oldRecord] } });
     });
     await page.route('**/api/admin/slabs/99601', (route) => {
       if (route.request().method() === 'DELETE') {
@@ -625,20 +613,19 @@ for (const sourceRestored of [true, false]) {
     });
     await page.reload();
     const main = page.getByRole('main');
-    await main.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '已上架' }).click();
-    await main.locator('.source-unavailable-overlay').getByRole('button', { name: '彻底删除', exact: true }).click();
+    await main.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '回收站' }).click();
+    await main.locator('.table-actions').getByText('彻底删除',{exact:true}).click();
     await page.locator('.t-dialog:visible').getByRole('button', { name: '确认彻底删除', exact: true }).click();
     await expect.poll(() => refreshedAfterPurge).toBeGreaterThan(0);
     const warehouse = main.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '仓库中' });
     await warehouse.click();
     await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
     await expect(main.getByText('协同大板', { exact: true })).toHaveCount(0);
-    if (sourceRestored) {
-      await expect(main.getByText('重新入仓大板', { exact: true })).toBeVisible();
-      await expect(warehouse).toContainText('1');
-    } else {
-      await expect(main.getByText('重新入仓大板', { exact: true })).toHaveCount(0);
-      await expect(main.getByText('暂无数据', { exact: true })).toBeVisible();
-    }
+    await expect(main.getByText('重新入仓大板',{exact:true})).toHaveCount(0);
+    republished = true;
+    await page.reload();
+    await warehouse.click();
+    await expect(main.getByText('重新入仓大板',{exact:true})).toBeVisible();
+    await expect(warehouse).toContainText('1');
   });
 }
