@@ -695,7 +695,7 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "604ef5cbf497219676d2a0ace7b53a8f9a709e2bf17ad72fb63530b932513910",
+      "script": "445131d917d7bf0e42fcfc5f3342539165688a3661ba43e02a96b7f9daeb5fd0",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -2839,7 +2839,7 @@
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 97,
+      "patchCount": 98,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3346,6 +3346,10 @@
         {
           "before": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n];\n",
           "after": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n];\n"
+        },
+        {
+          "before": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]\n",
+          "after": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]\n"
         }
       ]
     },

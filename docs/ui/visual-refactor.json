@@ -7254,6 +7254,13 @@
           "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
           "before": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n];\n",
           "after": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "门店成品现货和配件的入库列表头单行完整显示",
+          "before": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]\n",
+          "after": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]\n"
         }
       ]
     },

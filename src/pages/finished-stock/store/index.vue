@@ -783,7 +783,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
     [
       ...baseColumns,
       ...(['all', 'warehouse'].includes(activeTab.value)
-        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]
+        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]
         : []),
       { colKey: 'storeCategory', title: '商品分类', minWidth: 120 },
       { colKey: 'salePrice', title: '商品价格', minWidth: 110 },

@@ -426,6 +426,42 @@ test('warehouse entry combines full reason and detail with two-line secondary te
 
 for (const surface of surfaces.filter(item => item.client === 'store')) {
   const p = prefix(surface);
+  test(`${surface.path} keeps the warehouse entry heading fully visible on one line`, async ({ page }) => {
+    await setup(page, surface);
+    const main = page.getByRole('main');
+    const title = '入库类型 / 详细说明';
+    const header = main.getByRole('columnheader', { name: title, exact: true });
+    for (const tab of ['全部', '仓库中']) {
+      await main.locator('.t-tabs__nav-item').filter({ hasText: tab }).click();
+      for (const width of [768, 1024, 1280, 1680]) {
+        await page.setViewportSize({ width, height: 900 });
+        const metrics = await header.getByText(title, { exact: true }).evaluate(label => {
+          const text = document.createRange();
+          const node = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+            acceptNode: node => node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+          }).nextNode()!;
+          text.selectNodeContents(node);
+          const cell = label.closest('th')!;
+          const bounds = cell.getBoundingClientRect();
+          const padding = getComputedStyle(cell);
+          const rect = text.getBoundingClientRect();
+          return {
+            text: node.textContent,
+            height: rect.height,
+            lineHeight: parseFloat(getComputedStyle(label).lineHeight),
+            leftInset: rect.left - bounds.left - parseFloat(padding.paddingLeft),
+            rightInset: bounds.right - rect.right - parseFloat(padding.paddingRight),
+          };
+        });
+        const where = `${tab} at ${width}px`;
+        expect(metrics.text, where).toBe(title);
+        expect(metrics.height, where).toBeLessThanOrEqual(metrics.lineHeight + 1);
+        expect(metrics.leftInset, where).toBeGreaterThanOrEqual(-1);
+        expect(metrics.rightInset, where).toBeGreaterThanOrEqual(-1);
+      }
+    }
+  });
+
   test(`${surface.path} spaces the adjustment filter and limits it to adjustable statuses`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const records = await setup(page, surface);
