@@ -315,6 +315,7 @@
                 >
                   <ProductRichEditor
                     v-model="productForm.detail"
+                    :media-thumbnails="commodity.scope === 'finished'"
                     :class="{ 'required-content-error': requiredFieldStatus(productForm.detail) }"
                     :aria-invalid="Boolean(requiredFieldStatus(productForm.detail))"
                     :upload="uploadProductMedia"

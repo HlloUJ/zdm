@@ -1,7 +1,16 @@
 <template>
-  <section class="product-rich-editor" data-testid="product-rich-editor">
+  <section
+    class="product-rich-editor"
+    :class="{ 'product-rich-editor--media-thumbnails': mediaThumbnails }"
+    data-testid="product-rich-editor"
+  >
     <div ref="toolbarElement" class="product-rich-editor__toolbar" />
-    <div ref="editorElement" class="product-rich-editor__content" />
+    <div
+      ref="editorElement"
+      class="product-rich-editor__content"
+      @click="selectVideoForAlignment"
+      @keydown="clearVideoSelection"
+    />
   </section>
 </template>
 
@@ -22,9 +31,11 @@ import {
 import DOMPurify from 'dompurify';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { adminFeedback, type AdminMediaValue } from '@/components/foundation';
+import { enableVideoAlignmentMenus, prepareSavedVideoAlignment } from './productVideoAlignment';
 
 const props = defineProps<{
   modelValue: string;
+  mediaThumbnails?: boolean;
   upload: (file: File, type: 'image' | 'video') => Promise<AdminMediaValue>;
   release: (media: AdminMediaValue) => void;
 }>();
@@ -37,6 +48,12 @@ const editorElement = ref<HTMLElement>();
 let editor: IDomEditor | undefined;
 let uploadingCount = 0;
 let lastEmittedValue: string | undefined;
+let videoSelection: ReturnType<typeof SlateEditor.pathRef> | undefined;
+
+const clearVideoSelection = () => {
+  videoSelection?.unref();
+  videoSelection = undefined;
+};
 
 // Track only the empty paragraph at this upload's insertion point.
 // Earlier blank paragraphs, including manually entered newlines, remain untouched.
@@ -100,7 +117,23 @@ const positionAfterMedia = (media: SlateDescendant) => {
   });
 };
 
-const cleanHtml = (html: string) => {
+const selectVideoForAlignment = (event: MouseEvent) => {
+  clearVideoSelection();
+  if (!props.mediaThumbnails || !editor || !(event.target instanceof Element)) return;
+  const thumbnail = event.target.closest('.w-e-textarea-video-container');
+  if (!thumbnail) return;
+  const instance = editor;
+  const video = DomEditor.toSlateNode(instance, thumbnail);
+  const selection = SlateEditor.pathRef(instance, DomEditor.findPath(instance, video));
+  videoSelection = selection;
+  if (!instance.isFocused()) instance.focus();
+  requestAnimationFrame(() => {
+    if (editor !== instance || videoSelection !== selection || !selection.current) return;
+    SlateTransforms.select(instance, SlateEditor.start(instance, selection.current));
+  });
+};
+
+const cleanHtml = (html: string, forEditor = false) => {
   const clean = DOMPurify.sanitize(html, {
     ADD_TAGS: ['video'],
     ADD_ATTR: ['controls', 'data-w-e-type', 'data-w-e-is-void'],
@@ -115,12 +148,13 @@ const cleanHtml = (html: string) => {
   doc.querySelectorAll('img, video, source').forEach((media) => {
     if (!/^\/api\/open\/media\/[a-zA-Z0-9-]+$/.test(media.getAttribute('src') || '')) media.remove();
   });
+  if (forEditor) prepareSavedVideoAlignment(doc.body, Boolean(props.mediaThumbnails));
   return doc.body.innerHTML;
 };
 
 const initialHtml = (value: string) => {
   if (!value) return '';
-  if (/<[a-z][\s\S]*>/i.test(value)) return cleanHtml(value);
+  if (/<[a-z][\s\S]*>/i.test(value)) return cleanHtml(value, true);
   const paragraph = document.createElement('p');
   paragraph.textContent = value;
   return paragraph.outerHTML;
@@ -169,7 +203,7 @@ onMounted(() => {
         const html = event.clipboardData?.getData('text/html');
         if (!html) return true;
         event.preventDefault();
-        instance.dangerouslyInsertHtml(cleanHtml(html));
+        instance.dangerouslyInsertHtml(cleanHtml(html, true));
         return false;
       },
       MENU_CONF: {
@@ -194,7 +228,7 @@ onMounted(() => {
       },
     },
   });
-  createToolbar({
+  const toolbar = createToolbar({
     editor,
     selector: toolbarElement.value!,
     config: {
@@ -232,6 +266,13 @@ onMounted(() => {
       ],
     },
   });
+  if (props.mediaThumbnails) {
+    const instance = editor;
+    // wangEditor initializes the native toolbar menus in a microtask.
+    queueMicrotask(() => {
+      if (editor === instance) enableVideoAlignmentMenus(toolbar, () => videoSelection?.current);
+    });
+  }
 });
 
 watch(
@@ -239,6 +280,7 @@ watch(
   (value) => {
     if (!editor || value === lastEmittedValue) return;
     lastEmittedValue = undefined;
+    clearVideoSelection();
     clearAutomaticLanding();
     const current = editor.isEmpty() ? '' : cleanHtml(editor.getHtml());
     if (current !== value) editor.setHtml(initialHtml(value));
@@ -246,6 +288,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  clearVideoSelection();
   clearAutomaticLanding();
   editor?.destroy();
   editor = undefined;
@@ -262,5 +305,28 @@ onBeforeUnmount(() => {
 }
 .product-rich-editor__content {
   height: 500px;
+}
+.product-rich-editor--media-thumbnails {
+  --media-thumbnail-max-height: 120px;
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] :is(.w-e-image-container, .w-e-textarea-video-container)) {
+  max-width: min(100%, 192px);
+}
+.product-rich-editor--media-thumbnails :deep(.w-e-textarea-video-container) {
+  margin-inline: 0 auto;
+}
+.product-rich-editor--media-thumbnails :deep([data-product-video-align='center'] .w-e-textarea-video-container) {
+  margin-inline: auto;
+}
+.product-rich-editor--media-thumbnails :deep([data-product-video-align='right'] .w-e-textarea-video-container) {
+  margin-inline: auto 0;
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] .w-e-image-container) {
+  max-height: var(--media-thumbnail-max-height);
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] :is(img, video)) {
+  max-width: 100%;
+  max-height: var(--media-thumbnail-max-height);
+  object-fit: contain;
 }
 </style>
