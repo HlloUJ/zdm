@@ -118,8 +118,6 @@
                 <t-table
                   :key="activeTab"
                   class="finished-stock-table"
-                  :expanded-row-keys="labeledProductIds(pageRows)"
-                  :expand-icon="false"
                   row-key="id"
                   :data="pageRows"
                   :columns="columns"
@@ -131,12 +129,6 @@
                   table-layout="fixed"
                   @sort-change="onTimeSortChange"
                 >
-                  <template #expandedRow="{ row }">
-                    <ProductUpstreamTags
-                      :states="row.upstreamStates"
-                      :offset="Number(columns.find(col => col.colKey === 'select')?.width ?? 0)"
-                    />
-                  </template>
                   <template #selectTitle
                     ><t-checkbox :checked="pageAllSelected" :indeterminate="pagePartlySelected" @change="togglePage"
                   /></template>
@@ -145,14 +137,14 @@
                       :checked="selected.includes(row.id)"
                       @change="(checked: boolean) => toggleRow(row.id, checked)"
                   /></template>
-                  <template #product="{ row }"
-                    ><div class="product-meta">
-                      <div class="product-name">{{ row.name }}</div>
-                      <div class="product-code">
-                        ID：{{ row.productId }}
-                        <ProductListStatusTag v-if="activeTab === 'all'" :status="row.effectiveStatus" />
-                      </div></div
-                  ></template>
+                  <template #product="{ row }">
+                    <ProductListIdentity
+                      :name="row.name"
+                      :product-id="row.productId"
+                      :status="activeTab === 'all' ? row.effectiveStatus : undefined"
+                      :upstream-states="row.upstreamStates"
+                    />
+                  </template>
                   <template #imageUrl="{ row }">
                     <button
                       class="product-image preview-trigger"
@@ -357,8 +349,6 @@
 </template>
 
 <script setup lang="ts">
-import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
-import { labeledProductIds } from '@/services/productUpstreamStates';
 import { useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
@@ -378,7 +368,7 @@ import type { BatchShelfResult } from '@/services/operationsBatchShelf';
 const batchOperation = ref<'上架' | '删除' | '设置分类'>('上架');
 const allBatchResultVisible = ref(false);
 const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import {
   initialProductListTab,
   isAllProductStatus,
@@ -779,7 +769,7 @@ const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) =
 const baseColumns: PrimaryTableCol<TableRowData>[] = [
   { colKey: 'select', title: 'selectTitle', width: 52, align: 'center' },
   { colKey: 'imageUrl', title: '商品主图', width: 96 },
-  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },
+  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
 ];
 const operationWidths: Record<StoreFinishedTab, number> = {
   all: 208,

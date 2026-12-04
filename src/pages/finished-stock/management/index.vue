@@ -152,8 +152,6 @@
                     :key="activeTab"
                     class="finished-stock-table"
                     :row-attributes="({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
-                    :expanded-row-keys="labeledProductIds(pageData)"
-                    :expand-icon="false"
                     row-key="id"
                     :data="pageData"
                     :columns="columns"
@@ -164,12 +162,6 @@
                     table-layout="fixed"
                     @sort-change="onTimeSortChange"
                   >
-                    <template #expandedRow="{ row }">
-                      <ProductUpstreamTags
-                        :states="row.upstreamStates"
-                        :offset="Number(columns.find(col => col.colKey === 'select')?.width ?? 0)"
-                      />
-                    </template>
                     <template #selectTitle>
                       <t-checkbox
                         :checked="pageAllSelected"
@@ -195,12 +187,12 @@
                       </button>
                     </template>
                     <template #product="{ row }">
-                      <div class="product-meta">
-                        <div class="product-name">{{ row.name }}</div>
-                        <div class="product-code">
-                          ID：{{ row.id }} <ProductListStatusTag v-if="activeTab === 'all'" :status="row.status" />
-                        </div>
-                      </div>
+                      <ProductListIdentity
+                        :name="row.name"
+                        :product-id="row.id"
+                        :status="activeTab === 'all' ? row.status : undefined"
+                        :upstream-states="row.upstreamStates"
+                      />
                     </template>
                     <template #supplier="{ row }">
                       <div class="tenant-cell">
@@ -654,8 +646,6 @@
 </template>
 
 <script setup lang="ts">
-import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
-import { labeledProductIds } from '@/services/productUpstreamStates';
 import { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -672,7 +662,7 @@ import { batchShelfProducts, type BatchShelfResult } from '@/services/operations
 const batchOperation = ref<'上架' | '删除'>('上架');
 const batchShelfResultVisible = ref(false);
 const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
@@ -1400,7 +1390,7 @@ const operationWidths = {
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const base: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'image', title: '商品主图', width: 96 },
-    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },
+    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'supplier', title: '供应商', width: 180 },
     ...(activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)

@@ -21,15 +21,6 @@
   background: var(--td-bg-color-component-disabled);
 }
 
-/* Match the operations finished-stock list's product cells and media preview. */
-.product-meta {
-  display: grid;
-  gap: 4px;
-}
-.product-code {
-  color: var(--td-text-color-secondary);
-  font: var(--td-font-body-small);
-}
 .product-image {
   width: 64px;
   height: 64px;

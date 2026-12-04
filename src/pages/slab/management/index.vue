@@ -126,9 +126,6 @@
               <SlabRowWarnings :rows="pageData" :errors="shelfErrors" @close="(id) => delete shelfErrors[id]">
                 <t-table
                   :row-attributes="({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
-
-                  :expanded-row-keys="labeledProductIds(pageData)"
-                  :expand-icon="false"
                   row-key="id"
                   :data="pageData"
                   :columns="columns"
@@ -139,12 +136,6 @@
                   table-layout="fixed"
                   @sort-change="onTimeSortChange"
                 >
-                  <template #expandedRow="{ row }">
-                    <ProductUpstreamTags
-                      :states="row.upstreamStates"
-                      :offset="Number(columns.find(col => col.colKey === 'select')?.width ?? 0)"
-                    />
-                  </template>
                   <template #selectTitle>
                     <t-checkbox
                       :checked="pageAllSelected"
@@ -174,13 +165,13 @@
                     </div>
                   </template>
                   <template #slab="{ row }">
-                    <div class="slab-meta">
-                      <div class="slab-name">{{ row.name }}</div>
-                      <div class="slab-code">
-                        ID：{{ row.id }} <ProductListStatusTag v-if="activeTab === 'all'" :status="row.status" />
-                      </div>
-                      <div class="slab-code">大板编号：{{ row.code }}</div>
-                    </div>
+                    <ProductListIdentity
+                      :name="row.name"
+                      :product-id="row.id"
+                      :status="activeTab === 'all' ? row.status : undefined"
+                      :upstream-states="row.upstreamStates"
+                      :slab-code="row.code ?? ''"
+                    />
                   </template>
                   <template #tenant="{ row }">
                     <div class="tenant-cell">
@@ -1138,8 +1129,6 @@
 </template>
 
 <script setup lang="ts">
-import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
-import { labeledProductIds } from '@/services/productUpstreamStates';
 import { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -1159,7 +1148,7 @@ const batchOperation = ref<'上架' | '删除'>('上架');
 const batchShelfResultVisible = ref(false);
 const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import { useRoute } from 'vue-router';
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
@@ -1788,7 +1777,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const baseColumns: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
     { colKey: 'image', title: '商品主图', width: 96 },
-    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },
+    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'variety', title: '品种', width: 140 },
     { colKey: 'origin', title: '产地', width: 110 },
     { colKey: 'texture', title: '纹理', width: 110 },

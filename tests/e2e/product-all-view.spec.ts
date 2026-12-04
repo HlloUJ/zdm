@@ -75,6 +75,54 @@ async function setup(page: Page, surface: Surface, permissions = ['all']) {
   return records;
 }
 for (const surface of surfaces) {
+  test(`${surface.path} fits the product name and status labels inside the ID cell on every tab`, async ({ page }) => {
+    const records = await setup(page, surface);
+    const name = '【进口天然奢石】' + '全新升级双重承托餐桌 👩‍🔧 '.repeat(8);
+    const sources = ['supply-chain', 'admin'].slice(0, surface.client === 'store' ? 2 : surface.client === 'admin' ? 1 : 0);
+    const upstreamStates = sources.map(source => ({ source, state: 'recycle' }));
+    await page.route(`**/api/admin/${surface.kind}`, route => route.fulfill({
+      json: { code: 0, data: records.map(record => ({ ...record, name, upstreamStates })) },
+    }));
+    await page.reload();
+
+    const main = page.getByRole('main');
+    const header = main.getByRole('columnheader', { name: surface.kind === 'slabs' ? '大板名称/ID/编号' : '商品名称/ID' });
+    const cell = main.locator('tbody tr').first().locator('.product-list-identity');
+    const productName = cell.locator('.product-name');
+    const localTag = cell.locator('.product-code .t-tag');
+    const upstream = cell.locator('.t-space .t-tag');
+    for (const [index, tab] of ['全部', '仓库中', '已上架', '已售完', '回收站'].entries()) {
+      await page.setViewportSize({ width: index % 2 ? 1024 : 1440, height: 900 });
+      await main.locator('.t-tabs__nav-item').filter({ hasText: tab }).click();
+      await expect(header).toBeVisible();
+      await expect(main.locator('tbody tr')).toHaveCount(index === 0 ? 2 : 1);
+      await expect(productName).toHaveText(/^【进口天然奢石】.*\.\.\.$/);
+      await expect(productName).toHaveCSS('font-size', '12px');
+      await expect(productName).toHaveCSS('white-space', 'nowrap');
+      expect(await header.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(344);
+      if (index === 0) await expect(localTag).toHaveCSS('font-size', '11px');
+      else await expect(localTag).toHaveCount(0);
+      await expect(upstream).toHaveText(['该商品已被供应链放入回收站', '该商品已被运营放入回收站'].slice(0, sources.length));
+      for (const tag of await upstream.all()) await expect(tag).toHaveCSS('font-size', '11px');
+      if (sources.length === 2) {
+        const [supply, operations] = await upstream.evaluateAll(tags => tags.map(tag => tag.getBoundingClientRect().toJSON()));
+        const id = (await cell.locator('.product-code').boundingBox())!;
+        expect(supply.x).toBeCloseTo(id.x, 0);
+        expect(supply.y).toBeGreaterThanOrEqual(id.y + id.height);
+        expect(operations.y).toBeCloseTo(supply.y, 0);
+        expect(operations.x - supply.right).toBeCloseTo(8, 0);
+        expect(operations.right).toBeLessThanOrEqual(id.x + id.width);
+      }
+      if (index === 0) {
+        await productName.hover();
+        const tip = page.locator('.t-popup__content:visible').getByText(name, { exact: true });
+        await expect(tip).toBeVisible();
+        const labelBounds = (await productName.boundingBox())!;
+        expect((await tip.boundingBox())!.y).toBeGreaterThanOrEqual(labelBounds.y + labelBounds.height);
+      }
+    }
+  });
+
   test(`${surface.path} defaults to All with real creation, ID tags and state-specific actions`, async ({ page }) => {
     await setup(page, surface);
     const main = page.getByRole('main');

@@ -5310,6 +5310,48 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "    } else if (type === 'clearRecycle') {\n      adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n",
           "after": "    } else if (type === 'clearRecycle') {\n      if (!batchShelfResultVisible.value) adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    :expanded-row-keys=\"labeledProductIds(pageData)\"\n                    :expand-icon=\"false\"\n                    row-key=\"id\"\n",
+          "after": "                    :row-attributes=\"({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                    row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  >\n                    <template #expandedRow=\"{ row }\">\n                      <ProductUpstreamTags\n                        :states=\"row.upstreamStates\"\n                        :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                      />\n                    </template>\n                    <template #selectTitle>\n",
+          "after": "                  >\n                    <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    <template #product=\"{ row }\">\n                      <div class=\"product-meta\">\n                        <div class=\"product-name\">{{ row.name }}</div>\n                        <div class=\"product-code\">\n                          ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                        </div>\n                      </div>\n                    </template>\n",
+          "after": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n                      />\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
         }
       ]
     },
@@ -7170,6 +7212,48 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], true, current, true).catch(() => undefined);\n      }\n",
           "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  class=\"finished-stock-table\"\n                  :expanded-row-keys=\"labeledProductIds(pageRows)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n",
+          "after": "                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle\n",
+          "after": "                >\n                  <template #selectTitle\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  /></template>\n                  <template #product=\"{ row }\"\n                    ><div class=\"product-meta\">\n                      <div class=\"product-name\">{{ row.name }}</div>\n                      <div class=\"product-code\">\n                        ID：{{ row.productId }}\n                        <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.effectiveStatus\" />\n                      </div></div\n                  ></template>\n                  <template #imageUrl=\"{ row }\">\n",
+          "after": "                  /></template>\n                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                    />\n                  </template>\n                  <template #imageUrl=\"{ row }\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport {\n",
+          "after": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n];\n",
+          "after": "  { colKey: 'imageUrl', title: '商品主图', width: 96 },\n  { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n];\n"
         }
       ]
     },
@@ -9463,6 +9547,27 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "    } else if (type === 'clearRecycle') {\n      adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n",
           "after": "    } else if (type === 'clearRecycle') {\n      if (!allBatchResultVisible.value) adminFeedback.deleted(`${recycleCount} 个回收站商品`);\n    } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                    <template #product=\"{ row }\">\n                      <div class=\"product-meta\">\n                        <div class=\"product-name\">{{ row.name }}</div>\n                        <div class=\"product-code\">\n                          ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                        </div>\n                      </div>\n                    </template>\n",
+          "after": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                      />\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
         }
       ]
     },
@@ -13063,6 +13168,48 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "    const latest = tableData.value.find((item) => item.id === row.id);\n    if (!latest || sourceBlocked(latest)) return;\n    row = latest;\n",
           "after": "    const latest = tableData.value.find((item) => item.id === row.id);\n    if (!latest) return;\n    row = latest;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n\n                  :expanded-row-keys=\"labeledProductIds(pageData)\"\n                  :expand-icon=\"false\"\n                  row-key=\"id\"\n",
+          "after": "                  :row-attributes=\"({ row }: { row: SlabItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  row-key=\"id\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                >\n                  <template #expandedRow=\"{ row }\">\n                    <ProductUpstreamTags\n                      :states=\"row.upstreamStates\"\n                      :offset=\"Number(columns.find(col => col.colKey === 'select')?.width ?? 0)\"\n                    />\n                  </template>\n                  <template #selectTitle>\n",
+          "after": "                >\n                  <template #selectTitle>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  <template #slab=\"{ row }\">\n                    <div class=\"slab-meta\">\n                      <div class=\"slab-name\">{{ row.name }}</div>\n                      <div class=\"slab-code\">\n                        ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                      </div>\n                      <div class=\"slab-code\">大板编号：{{ row.code }}</div>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #slab=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"activeTab === 'all' ? row.status : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "<script setup lang=\"ts\">\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport { labeledProductIds } from '@/services/productUpstreamStates';\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -14776,6 +14923,27 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "  operations.select(`${action}:${row.id}`);\n  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;\n  if (['shelf', 'offShelf', 'restore', 'delete', 'purge'].includes(action)) {\n",
           "after": "  operations.select(`${action}:${row.id}`);\n  if (['shelf', 'offShelf', 'restore', 'delete', 'purge'].includes(action)) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "                  <template #slab=\"{ row }\">\n                    <div class=\"slab-meta\">\n                      <div class=\"slab-name\">{{ row.name }}</div>\n                      <div class=\"slab-code\">\n                        ID：{{ row.id }} <ProductListStatusTag v-if=\"activeTab === 'all'\" :status=\"row.status\" />\n                      </div>\n                      <div class=\"slab-code\">大板编号：{{ row.code }}</div>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #slab=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"activeTab === 'all' ? row.status : undefined\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "026",
+          "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
+          "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
+          "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
         }
       ],
       "approvedPlaceholderPatches": [

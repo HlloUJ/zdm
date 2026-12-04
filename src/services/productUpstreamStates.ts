@@ -12,7 +12,3 @@ export function upstreamStateText({ source, state }: ProductUpstreamState): stri
     case 'purged': return '该商品已被' + name + '彻底删除';
   }
 }
-
-export function labeledProductIds(rows: { id: number; upstreamStates?: ProductUpstreamState[] }[]) {
-  return rows.filter(row => row.upstreamStates?.length).map(row => row.id);
-}

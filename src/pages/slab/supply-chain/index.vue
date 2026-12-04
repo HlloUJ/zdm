@@ -166,13 +166,12 @@
                     </div>
                   </template>
                   <template #slab="{ row }">
-                    <div class="slab-meta">
-                      <div class="slab-name">{{ row.name }}</div>
-                      <div class="slab-code">
-                        ID：{{ row.id }} <ProductListStatusTag v-if="activeTab === 'all'" :status="row.status" />
-                      </div>
-                      <div class="slab-code">大板编号：{{ row.code }}</div>
-                    </div>
+                    <ProductListIdentity
+                      :name="row.name"
+                      :product-id="row.id"
+                      :status="activeTab === 'all' ? row.status : undefined"
+                      :slab-code="row.code ?? ''"
+                    />
                   </template>
                   <template #tenant="{ row }">
                     <div class="tenant-cell">
@@ -944,7 +943,7 @@ const batchOperation = ref<'上架' | '删除'>('上架');
 const allBatchResultVisible = ref(false);
 const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import { useRoute } from 'vue-router';
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
@@ -1527,7 +1526,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const baseColumns: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
     { colKey: 'image', title: '商品主图', width: 96 },
-    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },
+    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'variety', title: '品种', width: 140 },
     { colKey: 'origin', title: '产地', width: 110 },
     { colKey: 'texture', title: '纹理', width: 110 },

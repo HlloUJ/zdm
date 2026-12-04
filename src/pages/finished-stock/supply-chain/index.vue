@@ -183,12 +183,11 @@
                       </button>
                     </template>
                     <template #product="{ row }">
-                      <div class="product-meta">
-                        <div class="product-name">{{ row.name }}</div>
-                        <div class="product-code">
-                          ID：{{ row.id }} <ProductListStatusTag v-if="activeTab === 'all'" :status="row.status" />
-                        </div>
-                      </div>
+                      <ProductListIdentity
+                        :name="row.name"
+                        :product-id="row.id"
+                        :status="activeTab === 'all' ? row.status : undefined"
+                      />
                     </template>
                     <template #supplier="{ row }">
                       <div class="tenant-cell">
@@ -1085,7 +1084,7 @@ import type { BatchShelfResult } from '@/services/operationsBatchShelf';
 const batchOperation = ref<'上架' | '删除'>('上架');
 const allBatchResultVisible = ref(false);
 const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
-import ProductListStatusTag from '@/components/ProductListStatusTag.vue';
+import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
@@ -2082,7 +2081,7 @@ const operationWidths = {
 const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const base: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'image', title: '商品主图', width: 96 },
-    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },
+    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'supplier', title: '供应商', width: 180 },
     ...(activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)
