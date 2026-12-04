@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  finishedProductOperationSummary,
   productOperationSummary,
   productLogFilterOptions,
   productOperationTypeLabel,
@@ -16,20 +15,15 @@ describe('shared product operation vocabulary', () => {
       '修改本店指导价',
     );
     expect(productOperationTypeLabel('PRICE_UPDATE')).toBe('编辑商品');
-    expect(productOperationTypeLabel('OPERATIONS_OFF_SHELF')).toBe('运营管理平台下架');
   });
 
   it.each([
-    ['SOURCE_OFF_SHELF', '该商品已被供应链下架'],
-    ['SOURCE_DELETE_TO_RECYCLE', '该商品已被供应链删除至回收站'],
-    ['SOURCE_PURGE', '该商品已被供应链彻底删除'],
-    ['OPERATIONS_OFF_SHELF', '该商品已被运营管理平台下架'],
-    ['OPERATIONS_DELETE_TO_RECYCLE', '该商品已被运营管理平台删除至回收站'],
-    ['OPERATIONS_PURGE', '该商品已被运营管理平台彻底删除'],
-  ])('aligns finished-stock %s summaries without rewriting unrelated product logs', (operationType, expected) => {
-    const row = { operationType, operationSummary: '旧日志文案' };
-    expect(finishedProductOperationSummary(row)).toBe(row.operationSummary);
-    expect(productOperationSummary(row)).not.toBe(expected);
+    ['SOURCE_SHELF', '供应链已上架该商品，首次进入运营仓库'],
+    ['REENTRY', '供应链已上架该商品，重新进入运营仓库'],
+    ['SOURCE_SYNC', '历史自动入仓摘要'],
+  ])('shows a uniform receipt type while preserving the %s summary', (operationType, operationSummary) => {
+    expect(productOperationTypeLabel(operationType)).toBe('供应链上架');
+    expect(productOperationSummary({ operationType, operationSummary })).toBe(operationSummary);
   });
 
   it('offers one restore filter while retaining historical restore codes', () => {
@@ -43,14 +37,10 @@ describe('shared product operation vocabulary', () => {
   });
 });
 
-it('keeps supply edit summaries and exposes the finished-only upstream edit filter', () => {
-  expect(productOperationTypeLabel('SOURCE_UPDATE')).toBe('供应链编辑商品');
+it('keeps the actual supply-chain edit summary', () => {
   expect(productOperationSummary({ operationType: 'UPDATE', operationSummary: '该商品销售规格已被修改' })).toBe(
     '该商品销售规格已被修改',
   );
-  expect(productLogFilterOptions('admin', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(true);
-  expect(productLogFilterOptions('supply-chain', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);
-  expect(productLogFilterOptions('admin').some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);
 });
 
 it('unifies legacy reentry labels and filters under source shelf', () => {
@@ -65,18 +55,12 @@ it('unifies legacy reentry labels and filters under source shelf', () => {
   );
 });
 
-it('removes only obsolete upstream shelf filters from store products', () => {
-  for (const finished of [true, false]) {
-    const store = productLogFilterOptions('store', finished).map((item) => item.value);
-    expect(store).not.toContain('SOURCE_SHELF');
-    expect(store).toContain('OPERATIONS_SHELF');
-    expect(store).toContain('SHELF');
-    expect(store).toContain('SOURCE_OFF_SHELF');
-    expect(store).toContain('OPERATIONS_OFF_SHELF');
-    expect(store).toContain('SOURCE_DELETE_TO_RECYCLE');
-    expect(store).toContain('SOURCE_PURGE');
-    expect(store).toContain('OPERATIONS_DELETE_TO_RECYCLE');
-    expect(store).toContain('OPERATIONS_PURGE');
-    expect(productLogFilterOptions('admin', finished).map((item) => item.value)).toContain('SOURCE_SHELF');
-  }
+it('offers local actions and only the operations warehouse receipt as an inbound filter', () => {
+  const crossClientOptions = (client: Parameters<typeof productLogFilterOptions>[0]) =>
+    productLogFilterOptions(client).filter(({ value }) => /^(SOURCE_|OPERATIONS_|REENTRY$)/.test(value));
+  expect(crossClientOptions('admin')).toEqual([{ value: 'SOURCE_SHELF', label: '供应链上架' }]);
+  expect(crossClientOptions('store')).toEqual([]);
+  expect(crossClientOptions('supply-chain')).toEqual([]);
+  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SELECT', label: '放入仓库' });
+  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });
 });

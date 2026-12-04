@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue';
+import { canonicalProductOperationType } from '@/services/productOperationLog';
 import type { SlabMarkupConfigurationRecord } from '@/services/slabMarkupConfigurations';
 import type { SlabOperationLogRecord, SlabStatus } from '@/services/slabs';
 import type { OperationLogChangeRow, OperationLogMediaValue } from './slabPageModel';
@@ -94,7 +95,7 @@ export const useSlabOperationLogPresentation = (
     const log = detail.value;
     return (
       log?.operationType === 'CREATE' ||
-      (['SOURCE_SHELF', 'REENTRY'].includes(log?.operationType || '') && !log?.beforeStatus)
+      canonicalProductOperationType(log?.operationType || '') === 'SOURCE_SHELF'
     );
   });
   const operationLogChangeRows = computed<OperationLogChangeRow[]>(() => {

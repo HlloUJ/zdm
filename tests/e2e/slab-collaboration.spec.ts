@@ -465,60 +465,59 @@ for (const reason of ['该商品已被供应链下架', '该商品已被供应�
   });
 }
 
-for (const [source, operationType, oldSummary] of [
-  ['offShelf', 'SOURCE_OFF_SHELF', '供应链已下架该商品'],
-  ['recycle', 'SOURCE_DELETE_TO_RECYCLE', '供应链已将该商品删除至回收站'],
-  ['purged', 'SOURCE_PURGE', '供应链已彻底删除该商品'],
-]) {
-  test(`大板 ${source} 历史日志的列表和详情保留原文`, async ({ page }) => {
-    await setup(page, 'selling', source);
-    await page.addInitScript(() => {
-      const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
-      user.permissions.push('admin.slab-management.operation-log.view');
-      localStorage.setItem('zdm-admin-user', JSON.stringify(user));
-    });
-    await page.route('**/api/admin/slabs/operation-logs?**', (route) =>
-      route.fulfill({
-        json: {
-          code: 0,
-          data: {
-            records: [
-              {
-                id: 991,
-                slabId: 99601,
-                slabName: '协同大板',
-                slabSerialNo: 'SLAB-COLLAB',
-                operationType,
-                operationSummary: oldSummary,
-                beforeStatus: 'selling',
-                afterStatus: 'selling',
-                operationSource: 'SUPPLY_CHAIN',
-                operatorName: '供应链操作人',
-                operatedAt: '2026-10-09T11:45:00',
-              },
-            ],
-            total: 1,
-            page: 1,
-            pageSize: 10,
-          },
-        },
-      }),
-    );
-    await page.reload();
-    const expected = oldSummary;
-    await expect(page.getByRole('main').getByText(sourceLabel(source),{exact:true})).toBeVisible();
-    await page.getByRole('main').getByText('操作日志', { exact: true }).click();
-    await expect(page.locator('.t-drawer--open .operation-log-keyword-filter input')).toHaveAttribute(
-      'placeholder',
-      '请输入大板名称/ID/大板编号',
-    );
-    const row = page.locator('.t-drawer--open tbody tr').filter({ hasText: '协同大板' });
-    await expect(row).toContainText(expected);
-    await row.getByText('详情', { exact: true }).click();
-    const dialog = page.locator('.t-dialog:visible');
-    await expect(dialog).toContainText(expected);
+test('大板操作日志只保留供应链上架入仓筛选并显示入仓详情', async ({ page }) => {
+  await setup(page, 'selling', 'offShelf');
+  await page.addInitScript(() => {
+    const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
+    user.permissions.push('admin.slab-management.operation-log.view');
+    localStorage.setItem('zdm-admin-user', JSON.stringify(user));
   });
-}
+  const summary = '供应链已上架该商品，重新进入运营仓库';
+  await page.route('**/api/admin/slabs/operation-logs?**', (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          records: [
+            {
+              id: 991,
+              slabId: 99601,
+              slabName: '协同大板',
+              slabSerialNo: 'SLAB-COLLAB',
+              operationType: 'REENTRY',
+              operationSummary: summary,
+              beforeStatus: null,
+              afterStatus: 'warehouse',
+              operationSource: 'SUPPLY_CHAIN',
+              operatorName: '供应链操作人',
+              operatedAt: '2026-10-09T11:45:00',
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByRole('main').getByText(sourceLabel('offShelf'), { exact: true })).toBeVisible();
+  await page.getByRole('main').getByText('操作日志', { exact: true }).click();
+  const drawer = page.locator('.t-drawer--open');
+  await expect(drawer.locator('.operation-log-keyword-filter input')).toHaveAttribute(
+    'placeholder',
+    '请输入大板名称/ID/大板编号',
+  );
+  await drawer.getByPlaceholder('请选择操作类型').click();
+  const options = page.locator('.t-select-option:visible');
+  await expect(options.filter({ hasText: '供应链' })).toHaveText(['供应链上架']);
+  await options.getByText('供应链上架', { exact: true }).click();
+  const row = drawer.locator('tbody tr').filter({ hasText: '协同大板' });
+  await expect(row).toContainText(summary);
+  await row.getByText('详情', { exact: true }).click();
+  const dialog = page.locator('.t-dialog:visible');
+  await expect(dialog).toContainText(summary);
+});
 
 test('大板供应链上架入仓的列表和详情文案与成品现货一致', async ({ page }) => {
   await setup(page, 'warehouse');

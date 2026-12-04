@@ -524,47 +524,42 @@ test('store operation logs show the same filter, pagination, and detail structur
   await expect(dialog.getByRole('heading', { name: '商品售价' })).toBeVisible();
 });
 
-for (const operationType of ['SOURCE_OFF_SHELF', 'OPERATIONS_OFF_SHELF']) {
-  test(`${operationType} log shows historical store status separately from upstream status`, async ({ page }) => {
-    await storeLogin(page);
-    const source = operationType.startsWith('SOURCE_');
-    const log = {
-      id: 8,
-      productId: 91,
-      productName: '门店历史商品',
-      operationType,
-      operationSummary: source ? '供应链已下架该商品' : '运营端已下架该商品',
-      operatorName: '上游操作员',
-      operatedAt: '2026-10-08T10:00:00',
-      beforeStatus: 'warehouse',
-      afterStatus: 'warehouse',
-      changeDetails: JSON.stringify({ [source ? '来源状态' : '运营状态']: { before: 'selling', after: 'warehouse' } }),
-    };
-    await page.route('**/api/admin/store-accessory-products**', (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path.endsWith('/operation-logs/8')) return route.fulfill({ json: ok(log) });
-      if (path.endsWith('/operation-logs')) return route.fulfill({ json: ok({ records: [log], total: 1 }) });
-      return route.fulfill({
-        json: ok(path.endsWith('/categories') ? [] : [product({ status: 'selling', effectiveStatus: 'selling' })]),
-      });
+test('store log filters show local actions and selection uses the same summary in list and detail', async ({ page }) => {
+  await storeLogin(page);
+  const summary = '从选品中心挑选放入本店仓库';
+  const log = {
+    id: 8,
+    productId: 91,
+    productName: '门店选品商品',
+    operationType: 'SELECT',
+    operationSummary: summary,
+    operatorName: '门店员工',
+    operatedAt: '2026-10-08T10:00:00',
+    beforeStatus: null,
+    afterStatus: 'warehouse',
+  };
+  await page.route('**/api/admin/store-accessory-products**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/operation-logs/8')) return route.fulfill({ json: ok(log) });
+    if (path.endsWith('/operation-logs')) return route.fulfill({ json: ok({ records: [log], total: 1 }) });
+    return route.fulfill({
+      json: ok(path.endsWith('/categories') ? [] : [product({ status: 'selling', effectiveStatus: 'selling' })]),
     });
-    await page.goto(productWarehouseUrl('/store/accessory-management'));
-    await page.getByRole('main').getByText('操作日志', { exact: true }).click();
-    const expectedSummary = log.operationSummary;
-    await expect(page.locator('.t-drawer--open').getByText(expectedSummary, { exact: true })).toBeVisible();
-    await page.locator('.t-drawer--open').getByText('详情', { exact: true }).click();
-    const detail = page.locator('.t-dialog:visible');
-    await expect(detail.getByText('状态变化', { exact: true })).toBeVisible();
-    await expect(detail.getByText('仓库中 → 仓库中', { exact: true })).toBeVisible();
-    await expect(detail.getByText(expectedSummary, { exact: true })).toBeVisible();
-    const changes = detail.locator('.change-pair');
-    await expect(detail.getByRole('heading', { name: '来源状态', exact: true })).toBeVisible();
-    await expect(detail.getByRole('heading', { name: '运营状态', exact: true })).toHaveCount(0);
-    await expect(changes).toContainText('已上架');
-    await expect(changes).toContainText('仓库中');
-    await expect(changes.getByText('出售中', { exact: true })).toHaveCount(0);
   });
-}
+  await page.goto(productWarehouseUrl('/store/accessory-management'));
+  await page.getByRole('main').getByText('操作日志', { exact: true }).click();
+  const drawer = page.locator('.t-drawer--open');
+  await expect(drawer.getByText(summary, { exact: true })).toBeVisible();
+  await drawer.getByPlaceholder('请选择操作类型').click();
+  const options = page.locator('.t-select-option:visible');
+  await expect(options.getByText('下架', { exact: true })).toBeVisible();
+  await expect(options.filter({ hasText: /供应链|运营管理平台/ })).toHaveCount(0);
+  await options.getByText('放入仓库', { exact: true }).click();
+  await drawer.getByText('详情', { exact: true }).click();
+  const detail = page.locator('.t-dialog:visible');
+  await expect(detail.getByText(summary, { exact: true })).toBeVisible();
+  await expect(detail.getByText('合伙人门店', { exact: true })).toBeVisible();
+});
 
 for (const operationType of ['SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE']) {
   test(`${operationType} store log omits duplicate comparison and keeps only off-shelf explanation`, async ({

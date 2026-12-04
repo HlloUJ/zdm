@@ -387,9 +387,14 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     logs.record(slabs.getById(99601L), "SOURCE_SYNC", "warehouse", "warehouse", null, null, "SUPPLY_CHAIN",
         java.util.Map.of("来源状态",java.util.Map.of("before","warehouse","after","selling"),
             "入仓价格",java.util.Map.of("before",List.of(),"after",List.of(java.util.Map.of("cost_price",10,"guide_price",20,"guide_price_coefficient",2)))));
+    logs.record(slabs.getById(99601L), "SOURCE_SYNC", "warehouse", "warehouse", null, null, "SUPPLY_CHAIN",
+        java.util.Map.of("来源状态", java.util.Map.of("before", "warehouse", "after", "selling")));
     jdbc.update("UPDATE slab_inventory SET length_mm=9000,area_square_meter=16.2,cost_price=99 WHERE id=99601");
     var records=logs.listPage("SLAB-COLLAB","SOURCE_SHELF",null,null,null,1,10).records();
     assertThat(records).hasSize(2);
+    assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 1).total()).isEqualTo(2);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='admin'", Long.class))
+        .isEqualTo(3);
     var json=new com.fasterxml.jackson.databind.ObjectMapper();
     for(var record:records) {
       var details=json.readTree(record.getChangeDetails());

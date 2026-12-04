@@ -1224,6 +1224,14 @@ test('personal pagination uses 51 finished items while the badge and summary inc
   await page.goto('/store/selection-center?view=basket');
   const rows = page.locator('.basket-row'), pager = page.locator('.zdm-admin-pagination');
   await expect(rows).toHaveCount(10);
+  const thumbnail = rows.first().locator('.basket-product > img');
+  await expect(thumbnail).toHaveCSS('width', '64px');
+  await expect(thumbnail).toHaveCSS('height', '64px');
+  await expect(thumbnail).toHaveCSS('object-fit', 'cover');
+  for (const selector of ['.product-name', '.basket-price']) {
+    await expect(rows.first().locator(selector)).toHaveCSS('font-weight', '400');
+    await expect(rows.first().locator(selector)).toHaveCSS('font-size', '14px');
+  }
   await expect(pager.locator('.t-pagination__select input')).toHaveValue('10 条/页');
   await expect(pager.locator('.t-pagination__total')).toContainText('51');
   await expect(page.locator('.summary-total')).toContainText('53');

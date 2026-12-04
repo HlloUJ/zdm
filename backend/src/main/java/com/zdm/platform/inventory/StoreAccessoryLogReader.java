@@ -10,6 +10,8 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 final class StoreAccessoryLogReader {
+  private static final String CURRENT_STORE_LOGS = "tenant_id = ? AND store_id = ? AND " + ProductLogTypeFilter.STORE_ACTIONS;
+
   private final JdbcTemplate jdbc;
   private final CityPartnerStoreScope scopes;
   private final StoreAccessorySelectionSnapshot snapshots;
@@ -26,14 +28,9 @@ final class StoreAccessoryLogReader {
         SELECT id, listing_id, accessory_product_id, product_name, operation_type,
           operation_summary, before_status, after_status, change_details,
           operator_name, operated_at
-        FROM store_accessory_operation_logs
-        WHERE tenant_id = ? AND store_id = ? ORDER BY operated_at DESC, id DESC
-        """, (row, index) -> new LogEntry(row.getLong("id"),
-        row.getObject("listing_id", Long.class), row.getLong("accessory_product_id"),
-        row.getString("product_name"), row.getString("operation_type"),
-        row.getString("operation_summary"), row.getString("before_status"),
-        row.getString("after_status"), snapshots.withoutSupplier(row.getString("change_details")),
-        row.getString("operator_name"), row.getObject("operated_at", LocalDateTime.class)),
+        FROM store_accessory_operation_logs WHERE
+        """ + CURRENT_STORE_LOGS + " ORDER BY operated_at DESC, id DESC",
+        (row, index) -> logEntry(row),
         store.tenantId(), store.storeId());
   }
 
@@ -42,7 +39,7 @@ final class StoreAccessoryLogReader {
     var store = scopes.require();
     int page = Math.max(1, requestedPage);
     int size = Math.clamp(requestedSize, 1, 100);
-    StringBuilder conditions = new StringBuilder("tenant_id = ? AND store_id = ?");
+    StringBuilder conditions = new StringBuilder(CURRENT_STORE_LOGS);
     List<Object> args = new ArrayList<>(List.of(store.tenantId(), store.storeId()));
     if (keyword != null && !keyword.isBlank()) {
       conditions.append(" AND (product_name LIKE ? OR CAST(accessory_product_id AS CHAR) LIKE ?)");
@@ -94,14 +91,10 @@ final class StoreAccessoryLogReader {
         SELECT id, listing_id, accessory_product_id, product_name, operation_type,
           operation_summary, before_status, after_status, change_details,
           operator_name, operated_at
-        FROM store_accessory_operation_logs WHERE id = ? AND tenant_id = ? AND store_id = ?
-        """, (row, index) -> logEntry(row), id, store.tenantId(), store.storeId())
+        FROM store_accessory_operation_logs WHERE id = ? AND
+        """ + CURRENT_STORE_LOGS, (row, index) -> logEntry(row), id, store.tenantId(), store.storeId())
         .stream().findFirst()
         .orElseThrow(() -> new IllegalArgumentException("本门店操作日志不存在"));
-    if ("SOURCE_UPDATE".equals(log.operationType())) {
-      return new LogEntry(log.id(), log.listingId(), log.productId(), log.productName(), log.operationType(),
-          log.operationSummary(), log.beforeStatus(), log.afterStatus(), snapshots.resolveEdit(log.changeDetails()), log.operatorName(), log.operatedAt());
-    }
     if (!"SELECT".equals(log.operationType())) { return log; }
     return new LogEntry(log.id(), log.listingId(), log.productId(), log.productName(),
         log.operationType(), log.operationSummary(), log.beforeStatus(), log.afterStatus(),
@@ -113,7 +106,7 @@ final class StoreAccessoryLogReader {
     return new LogEntry(row.getLong("id"), row.getObject("listing_id", Long.class),
         row.getLong("accessory_product_id"), row.getString("product_name"),
         operationType,
-        row.getString("operation_summary"),
+        "SELECT".equals(operationType) ? StoreSelectionService.WAREHOUSE_LOG_SUMMARY : row.getString("operation_summary"),
         row.getString("before_status"), row.getString("after_status"),
         snapshots.withoutSupplier(row.getString("change_details")), row.getString("operator_name"),
         row.getObject("operated_at", LocalDateTime.class));

@@ -12,13 +12,13 @@ describe('商品来源标签', () => {
     ]);
   });
 
-  it('并排显示两个来源，各用对应的文案和警告样式', () => {
-    const states: ProductUpstreamState[] = [{ source: 'supply-chain', state: 'warehouse' }, { source: 'admin', state: 'recycle' }];
+  it('彻底删除使用实心危险色，回收站仍使用警告色', () => {
+    const states: ProductUpstreamState[] = [{ source: 'supply-chain', state: 'purged' }, { source: 'admin', state: 'recycle' }];
     const wrapper = mount(ProductUpstreamTags, { props: { states }, global: { components: { TTag: Tag, TSpace: Space } } });
     const tags = wrapper.findAllComponents(Tag);
-    expect(tags.map(tag => tag.text())).toEqual(['该商品已被供应链放入仓库', '该商品已被运营放入回收站']);
-    expect(tags.map(tag => tag.props('theme'))).toEqual(['warning', 'warning']);
-    expect(tags.map(tag => tag.props('variant'))).toEqual(['light', 'dark']);
+    expect(tags.map(tag => tag.text())).toEqual(['该商品已被供应链彻底删除', '该商品已被运营放入回收站']);
+    expect(tags.map(tag => tag.props('theme'))).toEqual(['danger', 'warning']);
+    expect(tags.map(tag => tag.props('variant'))).toEqual(['dark', 'dark']);
     expect(wrapper.getComponent(Space).props('direction')).toBe('horizontal');
   });
 });

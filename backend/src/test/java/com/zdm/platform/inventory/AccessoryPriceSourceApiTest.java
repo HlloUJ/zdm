@@ -255,7 +255,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99202", BigDecimal.class)).isEqualByComparingTo("123");
     jdbc.update("UPDATE accessory_operation_logs SET operation_type='SOURCE_SYNC',before_status='warehouse',operation_summary='旧入仓文案' WHERE id=?",firstId);
     authenticateDirectService();
-    assertThat(logs.listPage("上架日志商品","SOURCE_SYNC",null,null,null,1,20).records()).singleElement()
+    assertThat(logs.listPage("上架日志商品","SOURCE_SHELF",null,null,null,1,20).records()).singleElement()
         .satisfies(log -> assertThat(log.getOperationSummary()).isEqualTo("旧入仓文案"));
     assertThat(logs.detail(firstId).getBeforeStatus()).isEqualTo("warehouse");
     assertThat(logs.detail(firstId).getAfterStatus()).isEqualTo("warehouse");
@@ -275,7 +275,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
   }
 
   @Test
-  void legacySupplyEventsHaveSpecificTypesAndInternalEventsAreExcludedBeforePagination() {
+  void hidesLegacySupplyEffectsFromBothPaginationAndDetails() {
     for (String target : List.of("selling", "offShelf", "recycle", "purged", "warehouse")) {
       jdbc.update("""
           INSERT INTO accessory_operation_logs
@@ -283,16 +283,23 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
           VALUES (99302,'旧供应链日志','admin','SOURCE_SYNC','旧笼统文案','测试人员',NOW(),JSON_OBJECT('来源状态',JSON_OBJECT('before','warehouse','after',?)))
           """, target);
     }
+    jdbc.update("""
+        INSERT INTO accessory_operation_logs
+          (product_id,product_name,business_client_code,operation_type,operation_summary,operator_name,operated_at,
+           before_status,after_status,change_details)
+        VALUES (99302,'旧供应链日志','admin','SOURCE_SHELF','旧遮罩解除','测试人员',NOW(),'warehouse','warehouse','{}')
+        """);
     authenticateDirectService();
     var page = logs.listPage("旧供应链日志",null,null,null,null,1,2);
-    assertThat(page.total()).isEqualTo(5);
-    assertThat(page.records()).hasSize(2).allMatch(log -> "SOURCE_SYNC".equals(log.getOperationType()));
-    var historical = logs.listPage("旧供应链日志","SOURCE_SYNC",null,null,null,1,20);
-    assertThat(historical.records()).hasSize(5);
-    for (var row : historical.records()) {
-      var detail = logs.detail(row.getId());
-      assertThat(detail.getOperationSummary()).isEqualTo("旧笼统文案");
-      assertThat(detail.getChangeDetails()).contains("来源状态");
+    assertThat(page.total()).isZero();
+    assertThat(page.records()).isEmpty();
+    assertThat(logs.listPage("旧供应链日志","SOURCE_SHELF",null,null,null,1,20).records()).isEmpty();
+    assertThat(logs.listPage("旧供应链日志","SOURCE_SYNC",null,null,null,1,20).records()).isEmpty();
+    var retainedIds = jdbc.queryForList("SELECT id FROM accessory_operation_logs WHERE product_id=99302", Long.class);
+    assertThat(retainedIds).hasSize(6);
+    for (Long id : retainedIds) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(() -> logs.detail(id))
+          .isInstanceOf(IllegalArgumentException.class).hasMessage("操作日志不存在");
     }
   }
 
@@ -313,11 +320,11 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
           """, client);
     }
     authenticateDirectService();
-    assertThat(logs.listPage("删除日志边界",null,null,null,null,1,1).total()).isEqualTo(3);
-    assertThat(logs.listPage("删除日志边界",null,null,null,null,2,1).records()).hasSize(1);
+    assertThat(logs.listPage("删除日志边界",null,null,null,null,1,1).total()).isEqualTo(1);
+    assertThat(logs.listPage("删除日志边界",null,null,null,null,2,1).records()).isEmpty();
     var historical = logs.listPage("删除日志边界","SOURCE_DELETE",null,null,null,1,20);
-    assertThat(historical.total()).isEqualTo(2);
-    assertThat(historical.records()).allMatch(log -> "供应链已删除该商品".equals(log.getOperationSummary()));
+    assertThat(historical.total()).isZero();
+    assertThat(historical.records()).isEmpty();
     assertThat(logs.listPage("删除日志边界","DELETE_TO_RECYCLE",null,null,null,1,20).total()).isEqualTo(1);
     var identity = new com.zdm.platform.security.CurrentIdentity(1L,1L,1L,null,"supply-chain",null,null,
         "供应链人员","all",List.of("SUPER_ADMIN"),List.of("all"));

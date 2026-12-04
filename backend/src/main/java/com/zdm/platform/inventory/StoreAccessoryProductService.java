@@ -358,7 +358,7 @@ public class StoreAccessoryProductService {
           SELECT id FROM store_accessory_products
           WHERE store_id = ? AND accessory_product_id = ?
           """, Long.class, store.storeId(), productId);
-      Long logId = log(store, listingId, productId, (String) source.get("name"), "SELECT", "从运营端已上架商品池挑选商品，放入本店仓库",
+      Long logId = log(store, listingId, productId, (String) source.get("name"), "SELECT", StoreSelectionService.WAREHOUSE_LOG_SUMMARY,
           null, "warehouse", snapshot);
       selectionSnapshots.retain(logId, snapshot);
       selected.add(detail(listingId));

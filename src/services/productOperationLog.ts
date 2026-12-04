@@ -20,7 +20,6 @@ export const productOperationTypes: Record<string, string> = {
   CREATE: '发布商品',
   SELECT: '放入仓库',
   UPDATE: '编辑商品',
-  SOURCE_UPDATE: '供应链编辑商品',
   PRICE_UPDATE: '编辑商品',
   SHELF: '上架',
   OFF_SHELF: '下架',
@@ -33,21 +32,11 @@ export const productOperationTypes: Record<string, string> = {
   SOLD_OUT: '售完',
   STATUS_UPDATE: '状态变更',
   SOURCE_SHELF: '供应链上架',
-  SOURCE_OFF_SHELF: '供应链下架',
-  SOURCE_DELETE: '供应链彻底删除',
-  SOURCE_DELETE_TO_RECYCLE: '供应链删除至回收站',
-  SOURCE_PURGE: '供应链彻底删除',
-  SOURCE_SYNC: '供应链状态同步',
-  SOURCE_INTERNAL: '供应链状态变更',
-  OPERATIONS_OFF_SHELF: '运营管理平台下架',
-  OPERATIONS_SHELF: '运营管理平台上架',
-  OPERATIONS_DELETE_TO_RECYCLE: '运营管理平台删除至回收站',
-  OPERATIONS_PURGE: '运营管理平台彻底删除',
 };
 
 const fixedSummaries: Record<string, string> = {
   CREATE: '发布商品',
-  SELECT: '从选品中心放入本店仓库',
+  SELECT: '从选品中心挑选放入本店仓库',
   UPDATE: '编辑商品',
   PRICE_UPDATE: '编辑商品',
   SHELF: '上架商品',
@@ -59,14 +48,6 @@ const fixedSummaries: Record<string, string> = {
   PURGE: '彻底删除商品',
   PHYSICAL_DELETE: '物理删除商品',
   SOLD_OUT: '商品售罄',
-  SOURCE_OFF_SHELF: '供应链已下架该商品',
-  SOURCE_DELETE: '供应链已彻底删除该商品',
-  SOURCE_DELETE_TO_RECYCLE: '供应链已将该商品删除至回收站',
-  SOURCE_PURGE: '供应链已彻底删除该商品',
-  OPERATIONS_OFF_SHELF: '运营管理平台已下架该商品',
-  OPERATIONS_SHELF: '运营管理平台已重新上架该商品',
-  OPERATIONS_DELETE_TO_RECYCLE: '运营管理平台已将该商品删除至回收站',
-  OPERATIONS_PURGE: '运营管理平台已彻底删除该商品',
 };
 
 export function finishedProductOperationSummary(
@@ -80,7 +61,7 @@ export function productOperationTypeLabel(type: string): string {
 }
 
 export function canonicalProductOperationType(type: string): string {
-  if (type === 'REENTRY') return 'SOURCE_SHELF';
+  if (type === 'REENTRY' || type === 'SOURCE_SYNC') return 'SOURCE_SHELF';
   if (type === 'PRICE_UPDATE') return 'UPDATE';
   return ['RESTORE_WAREHOUSE', 'RESTORE_RECYCLE'].includes(type) ? 'RESTORE' : type;
 }
@@ -98,26 +79,15 @@ export function productOperationTypeOptions(types: readonly string[]) {
   }));
 }
 
-const commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE', 'SOLD_OUT'];
-const supplyEffects = ['SOURCE_SHELF', 'SOURCE_SYNC', 'SOURCE_DELETE', 'SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'];
-const operationsEffects = ['OPERATIONS_SHELF', 'OPERATIONS_OFF_SHELF', 'OPERATIONS_DELETE_TO_RECYCLE', 'OPERATIONS_PURGE'];
+const commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE'];
+const actionsByClient = {
+  'supply-chain': ['CREATE', ...commonActions, 'SOLD_OUT'],
+  admin: [...commonActions, 'SOLD_OUT', 'SOURCE_SHELF'],
+  store: ['SELECT', ...commonActions],
+};
 
-export function productLogFilterOptions(client: 'supply-chain' | 'admin' | 'store', finished = false) {
-  const upstreamActions = supplyEffects.flatMap((type) =>
-    finished && type === 'SOURCE_OFF_SHELF' ? [type, 'SOURCE_UPDATE'] : [type],
-  );
-  return productOperationTypeOptions([
-    ...(client === 'supply-chain'
-      ? ['CREATE', 'UPDATE', ...commonActions]
-      : client === 'admin'
-        ? [...commonActions, ...upstreamActions]
-        : [
-            'SELECT',
-            ...commonActions,
-            ...upstreamActions.filter((type) => type !== 'SOURCE_SHELF'),
-            ...operationsEffects,
-          ]),
-  ]);
+export function productLogFilterOptions(client: keyof typeof actionsByClient) {
+  return productOperationTypeOptions(actionsByClient[client]);
 }
 
 export function productLogTime(value?: string): string {
