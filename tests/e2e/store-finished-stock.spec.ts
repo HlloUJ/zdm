@@ -826,6 +826,7 @@ test('store log filters show local actions and selection uses the same summary i
   await drawer.getByPlaceholder('请选择操作类型').click();
   const options = page.locator('.t-select-option:visible');
   await expect(options.getByText('下架', { exact: true })).toBeVisible();
+  await expect(options.getByText('售完', { exact: true })).toBeVisible();
   await expect(options.filter({ hasText: /供应链|运营管理平台/ })).toHaveCount(0);
   await options.getByText('放入仓库', { exact: true }).click();
   await drawer.getByText('详情', { exact: true }).click();

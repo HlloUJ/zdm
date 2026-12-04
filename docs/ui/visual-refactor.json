@@ -18404,6 +18404,13 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "});\n\nit('removes only obsolete upstream shelf filters from store products', () => {\n  for (const finished of [true, false]) {\n    const store = productLogFilterOptions('store', finished).map((item) => item.value);\n    expect(store).not.toContain('SOURCE_SHELF');\n    expect(store).toContain('OPERATIONS_SHELF');\n    expect(store).toContain('SHELF');\n    expect(store).toContain('SOURCE_OFF_SHELF');\n    expect(store).toContain('OPERATIONS_OFF_SHELF');\n    expect(store).toContain('SOURCE_DELETE_TO_RECYCLE');\n    expect(store).toContain('SOURCE_PURGE');\n    expect(store).toContain('OPERATIONS_DELETE_TO_RECYCLE');\n    expect(store).toContain('OPERATIONS_PURGE');\n    expect(productLogFilterOptions('admin', finished).map((item) => item.value)).toContain('SOURCE_SHELF');\n  }\n});\n",
           "after": "});\n\nit('offers local actions and only the operations warehouse receipt as an inbound filter', () => {\n  const crossClientOptions = (client: Parameters<typeof productLogFilterOptions>[0]) =>\n    productLogFilterOptions(client).filter(({ value }) => /^(SOURCE_|OPERATIONS_|REENTRY$)/.test(value));\n  expect(crossClientOptions('admin')).toEqual([{ value: 'SOURCE_SHELF', label: '供应链上架' }]);\n  expect(crossClientOptions('store')).toEqual([]);\n  expect(crossClientOptions('supply-chain')).toEqual([]);\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SELECT', label: '放入仓库' });\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
+          "before": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n",
+          "after": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SOLD_OUT', label: '售完' });\n"
         }
       ]
     },
@@ -18487,6 +18494,13 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "}\n\nconst commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE', 'SOLD_OUT'];\nconst supplyEffects = ['SOURCE_SHELF', 'SOURCE_SYNC', 'SOURCE_DELETE', 'SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'];\nconst operationsEffects = ['OPERATIONS_SHELF', 'OPERATIONS_OFF_SHELF', 'OPERATIONS_DELETE_TO_RECYCLE', 'OPERATIONS_PURGE'];\n\nexport function productLogFilterOptions(client: 'supply-chain' | 'admin' | 'store', finished = false) {\n  const upstreamActions = supplyEffects.flatMap((type) =>\n    finished && type === 'SOURCE_OFF_SHELF' ? [type, 'SOURCE_UPDATE'] : [type],\n  );\n  return productOperationTypeOptions([\n    ...(client === 'supply-chain'\n      ? ['CREATE', 'UPDATE', ...commonActions]\n      : client === 'admin'\n        ? [...commonActions, ...upstreamActions]\n        : [\n            'SELECT',\n            ...commonActions,\n            ...upstreamActions.filter((type) => type !== 'SOURCE_SHELF'),\n            ...operationsEffects,\n          ]),\n  ]);\n}\n\n",
           "after": "}\n\nconst commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE'];\nconst actionsByClient = {\n  'supply-chain': ['CREATE', ...commonActions, 'SOLD_OUT'],\n  admin: [...commonActions, 'SOLD_OUT', 'SOURCE_SHELF'],\n  store: ['SELECT', ...commonActions],\n};\n\nexport function productLogFilterOptions(client: keyof typeof actionsByClient) {\n  return productOperationTypeOptions(actionsByClient[client]);\n}\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
+          "before": "  store: ['SELECT', ...commonActions],\n",
+          "after": "  store: ['SELECT', ...commonActions, 'SOLD_OUT'],\n"
         }
       ]
     },

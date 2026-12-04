@@ -83,7 +83,7 @@ const commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_REC
 const actionsByClient = {
   'supply-chain': ['CREATE', ...commonActions, 'SOLD_OUT'],
   admin: [...commonActions, 'SOLD_OUT', 'SOURCE_SHELF'],
-  store: ['SELECT', ...commonActions],
+  store: ['SELECT', ...commonActions, 'SOLD_OUT'],
 };
 
 export function productLogFilterOptions(client: keyof typeof actionsByClient) {

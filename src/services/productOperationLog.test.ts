@@ -63,4 +63,5 @@ it('offers local actions and only the operations warehouse receipt as an inbound
   expect(crossClientOptions('supply-chain')).toEqual([]);
   expect(productLogFilterOptions('store')).toContainEqual({ value: 'SELECT', label: '放入仓库' });
   expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });
+  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SOLD_OUT', label: '售完' });
 });
