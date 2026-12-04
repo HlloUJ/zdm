@@ -15,6 +15,7 @@ describe('shared product operation vocabulary', () => {
       '修改本店指导价',
     );
     expect(productOperationTypeLabel('PRICE_UPDATE')).toBe('编辑商品');
+    expect(productOperationTypeLabel('SOLD_OUT')).toBe('售完');
   });
 
   it.each([
@@ -63,5 +64,9 @@ it('offers local actions and only the operations warehouse receipt as an inbound
   expect(crossClientOptions('supply-chain')).toEqual([]);
   expect(productLogFilterOptions('store')).toContainEqual({ value: 'SELECT', label: '放入仓库' });
   expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });
-  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SOLD_OUT', label: '售完' });
+});
+
+it.each(['supply-chain', 'admin', 'store'] as const)('omits sold out from the %s operation type filter', (client) => {
+  const options = productLogFilterOptions(client).map(({ value }) => value);
+  expect(options).not.toContain('SOLD_OUT');
 });
