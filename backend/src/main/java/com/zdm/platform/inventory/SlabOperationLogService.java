@@ -20,16 +20,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper, SlabOperationLog> {
-  private static final String VISIBLE_TYPE = "CASE WHEN business_client_code='admin' AND operation_type='REENTRY' THEN 'SOURCE_SHELF' WHEN business_client_code='admin' AND operation_type='SOURCE_DELETE' THEN CASE "
-      + "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(change_details, '$.\"来源状态\".after')), '')"
-      + " WHEN 'recycle' THEN 'SOURCE_DELETE_TO_RECYCLE' ELSE 'SOURCE_PURGE' END "
-      + "WHEN business_client_code='admin' AND operation_type='SOURCE_SYNC' THEN CASE "
-      + "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(change_details, '$.\"来源状态\".after')), '')"
-      + " WHEN 'selling' THEN 'SOURCE_SHELF' WHEN 'offShelf' THEN 'SOURCE_OFF_SHELF'"
-      + " WHEN 'recycle' THEN 'SOURCE_DELETE_TO_RECYCLE' WHEN 'purged' THEN 'SOURCE_PURGE'"
-      + " ELSE 'SOURCE_INTERNAL' END "
-      + "WHEN operation_type='PRICE_UPDATE' AND operation_source='MANUAL' THEN 'UPDATE' "
-      + "ELSE operation_type END";
   private static final String EXTERNAL_API_SOURCE = "EXTERNAL_API";
   private static final Map<String, String> REFERENCE_TABLES = Map.of(
       "供应商ID", "suppliers",
@@ -84,20 +74,9 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     pageParameters.add(pageSize);
     pageParameters.add((page - 1) * pageSize);
     List<SlabOperationLog> records = jdbcTemplate.query(
-        "SELECT *, (" + VISIBLE_TYPE + ") AS visible_operation_type FROM slab_operation_logs" + where
+        "SELECT * FROM slab_operation_logs" + where
             + " ORDER BY operated_at DESC, id DESC LIMIT ? OFFSET ?",
-        (rs, rowNum) -> {
-          SlabOperationLog record = BeanPropertyRowMapper.newInstance(SlabOperationLog.class).mapRow(rs, rowNum);
-          if (record == null) { throw new IllegalStateException("大板操作日志映射失败"); }
-          record.setOperationType(rs.getString("visible_operation_type"));
-          if ("UPDATE".equals(record.getOperationType()) && "PRICE_UPDATE".equals(rs.getString("operation_type"))) {
-            record.setOperationSummary("编辑商品");
-          }
-          if ("PURGE".equals(record.getOperationType()) && record.getAfterStatus() == null) {
-            record.setAfterStatus("purged");
-          }
-          return record;
-        },
+        BeanPropertyRowMapper.newInstance(SlabOperationLog.class),
         pageParameters.toArray());
     Map<String, Map<Long, String>> referenceCaches = new HashMap<>();
     Map<Long, MediaAsset> mediaCache = new HashMap<>();
@@ -109,23 +88,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
         } catch (JsonProcessingException error) { throw new IllegalStateException("操作日志读取失败", error); }
       }
     });
-    records.forEach(record -> {
-      if (List.of("SOURCE_OFF_SHELF", "SOURCE_DELETE_TO_RECYCLE", "SOURCE_PURGE").contains(record.getOperationType())) {
-        try {
-          Map<String, Object> changes = objectMapper.readValue(record.getChangeDetails() == null ? "{}" : record.getChangeDetails(), new TypeReference<LinkedHashMap<String, Object>>() {});
-          changes.keySet().retainAll(java.util.Set.of("来源状态"));
-          record.setChangeDetails(serializeChanges(changes));
-          record.setStandardReason(null);
-          record.setDetailReason(null);
-        } catch (JsonProcessingException error) { throw new IllegalStateException("操作日志读取失败", error); }
-      }
-    });
     records.forEach(this::restoreLegacyArrival);
-    records.forEach(record -> {
-      if (List.of("SOURCE_SHELF", "SOURCE_OFF_SHELF", "SOURCE_DELETE_TO_RECYCLE", "SOURCE_PURGE").contains(record.getOperationType())) {
-        record.setOperationSummary(operationSummary(record.getOperationType(), record.getBeforeStatus(), Map.of()));
-      }
-    });
     records.forEach(record -> record.setChangeDetails(
         resolveChangeDetails(record.getChangeDetails(), referenceCaches, mediaCache)));
     return new SlabOperationLogPage(records, total == null ? 0 : total, page, pageSize);
@@ -181,7 +144,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
   }
 
   private void restoreLegacyArrival(SlabOperationLog log) {
-    if (!"SOURCE_SHELF".equals(log.getOperationType()) || log.getChangeDetails() == null) { return; }
+    if (!List.of("SOURCE_SHELF","SOURCE_SYNC","REENTRY").contains(log.getOperationType()) || log.getChangeDetails() == null) { return; }
     try {
       Map<String, Map<String,Object>> changes = objectMapper.readValue(log.getChangeDetails(), new TypeReference<LinkedHashMap<String,Map<String,Object>>>() {});
       if (!changes.containsKey("入仓价格")) { return; }
@@ -203,9 +166,9 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       values.put("大板编号",log.getSlabSerialNo());
       values.put("状态","warehouse");
       values.remove("来源状态");
-      log.setChangeDetails(serializeChanges(creationSnapshot(values)));
-      log.setBeforeStatus(null);
-      log.setAfterStatus("warehouse");
+      var enriched = new LinkedHashMap<String,Object>(creationSnapshot(values));
+      enriched.putAll(changes);
+      log.setChangeDetails(serializeChanges(enriched));
     } catch (JsonProcessingException error) { throw new IllegalStateException("大板入仓日志读取失败",error); }
   }
 
@@ -390,7 +353,6 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       LocalDate endDate,
       List<Object> parameters) {
     List<String> conditions = new ArrayList<>();
-    conditions.add("(" + VISIBLE_TYPE + ") <> 'SOURCE_INTERNAL'");
     conditions.add("business_client_code=?");
     parameters.add(identityProvider.require().clientCode());
     if (!com.zdm.platform.security.DataScope.isAll(identityProvider.require())) {
@@ -404,14 +366,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       parameters.add(normalizedKeyword);
       parameters.add(normalizedKeyword);
     }
-    if (operationType != null && !operationType.isBlank()) {
-      if ("RESTORE".equals(operationType.trim())) {
-        conditions.add("(" + VISIBLE_TYPE + ") IN ('RESTORE','RESTORE_WAREHOUSE','RESTORE_RECYCLE')");
-      } else {
-        conditions.add("(" + VISIBLE_TYPE + ") = ?");
-        parameters.add(operationType.trim());
-      }
-    }
+    ProductLogTypeFilter.add(conditions, parameters, operationType);
     if (operatorName != null && !operatorName.isBlank()) {
       conditions.add("operator_name LIKE ?");
       parameters.add("%" + operatorName.trim() + "%");

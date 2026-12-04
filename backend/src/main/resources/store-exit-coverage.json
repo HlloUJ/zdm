@@ -192,7 +192,10 @@
         "template_version_id",
         "total_stock",
         "updated_at",
-        "video_media_id"
+        "video_media_id",
+        "operations_received",
+        "sold_out_operations_state",
+        "sold_out_supply_state"
       ],
       "disposition": "shared",
       "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
@@ -483,7 +486,10 @@
         "template_version_id",
         "total_stock",
         "updated_at",
-        "video_media_id"
+        "video_media_id",
+        "operations_received",
+        "sold_out_operations_state",
+        "sold_out_supply_state"
       ],
       "disposition": "shared",
       "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
@@ -656,7 +662,9 @@
         "sort_order",
         "status",
         "tenant_id",
-        "updated_at"
+        "updated_at",
+        "active_name",
+        "deleted_at"
       ],
       "disposition": "tenant",
       "basis": "V1.3第三章；不随单店删除，租户级流程按原授权处理"
@@ -819,7 +827,10 @@
         "video_media_id",
         "video_url",
         "warehouse",
-        "width_mm"
+        "width_mm",
+        "operations_received",
+        "sold_out_operations_state",
+        "sold_out_supply_state"
       ],
       "disposition": "shared",
       "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
@@ -1265,7 +1276,9 @@
         "status",
         "store_id",
         "tenant_id",
-        "updated_at"
+        "updated_at",
+        "active_name",
+        "deleted_at"
       ],
       "disposition": "module",
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"

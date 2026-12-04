@@ -1,3 +1,4 @@
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from './warehouseEntry';
 import { request } from './http';
 import type { FinishedProductAttributeEntry, FinishedSpecDimension } from './finishedProducts';
@@ -37,6 +38,7 @@ export interface StoreFinishedProduct extends WarehouseEntryInformation {
   merchantCode: string;
   status: Exclude<StoreFinishedStatus, 'soldOut'>;
   effectiveStatus: StoreFinishedStatus;
+  upstreamStates?: ProductUpstreamState[];
   sourceUnavailable: boolean;
   salePriceAttention?: boolean;
   sourceMessage?: string;

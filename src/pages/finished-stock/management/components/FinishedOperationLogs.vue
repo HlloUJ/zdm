@@ -203,14 +203,14 @@ const fullSnapshot = computed(
 const legacyArrivalPrices = computed(
   () =>
     getLoginUser().clientCode === 'admin' &&
-    detail.value?.operationType === 'SOURCE_SHELF' &&
-    !detail.value.beforeStatus &&
+    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&
+    !detail.value?.beforeStatus &&
     !changes.value['层级价格']?.complete,
 );
 const initialWarehousePrice = computed(
   () =>
     getLoginUser().clientCode === 'admin' &&
-    detail.value?.operationType === 'SOURCE_SHELF' &&
+    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&
     !!changes.value['入仓价格'],
 );
 const displayChanges = computed(() => {

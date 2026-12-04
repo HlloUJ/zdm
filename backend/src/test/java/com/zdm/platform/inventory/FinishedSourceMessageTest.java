@@ -22,7 +22,8 @@ class FinishedSourceMessageTest {
     FinishedProduct product = new FinishedProduct();
     product.setSourceStatus("selling");
     product.setOperationsInvalidatedReason(historical + "，请彻底删除后重新获取");
-    assertThat(product.getSourceMessage()).isEqualTo(expected);
-    assertThat(product.isSourceUnavailable()).isTrue();
+    assertThat(product.getSourceMessage()).isNull();
+    assertThat(product.getUpstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"));
+    assertThat(product.isSourceUnavailable()).isFalse();
   }
 }

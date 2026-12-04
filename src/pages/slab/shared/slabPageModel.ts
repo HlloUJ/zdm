@@ -1,3 +1,4 @@
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from '@/services/warehouseEntry';
 import type { SlabOffShelfRecord, SlabOperationType, SlabPrice, SlabPublisherType, SlabStatus } from '@/services/slabs';
 import type { OperationLogPriceTierRow } from './operationLogPriceTiers';
@@ -60,6 +61,7 @@ export interface SlabItem extends WarehouseEntryInformation {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
+  upstreamStates?: ProductUpstreamState[];
   sourceUnavailable?: boolean;
   sourceStatus?: string;
   sourceMessage?: string;

@@ -163,7 +163,7 @@ public class StoreFinishedSalePriceService {
           AND rule.category_id=listing.store_category_id AND rule.kind='price' AND rule.scope='finished'
         JOIN finished_product_prices partner ON partner.finished_product_id=listing.finished_product_id AND partner.sku_id=price.sku_id AND partner.store_level_id=store.store_level_id
         SET price.sale_price=ROUND(partner.price * rule.coefficient,2), price.sale_coefficient=rule.coefficient
-        WHERE partner.price IS NOT NULL AND rule.coefficient IS NOT NULL AND listing.store_id=? AND listing.invalidated_at IS NULL AND price.price_mode='auto' AND listing.store_category_id IN (
+        WHERE partner.price IS NOT NULL AND rule.coefficient IS NOT NULL AND listing.store_id=? AND price.price_mode='auto' AND listing.store_category_id IN (
         """ + placeholders + ")", args.toArray());
   }
 }

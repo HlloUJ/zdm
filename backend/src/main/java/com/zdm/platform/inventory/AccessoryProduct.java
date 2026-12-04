@@ -3,14 +3,16 @@ package com.zdm.platform.inventory;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.zdm.platform.common.BaseEntity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.util.List;
 
 @TableName(value = "accessory_products", autoResultMap = true)
-public class AccessoryProduct extends BaseEntity implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
+public class AccessoryProduct extends ManagedCatalogProduct implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
+  @Override
+  protected Integer inventoryQuantity() { return getTotalStock(); }
+
   private Long templateVersionId;
   private Integer templateRevision;
   @TableField(typeHandler = com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler.class)
@@ -92,13 +94,18 @@ public class AccessoryProduct extends BaseEntity implements com.zdm.platform.sec
   public void setSourceStatus(String value) { sourceStatus = value; }
   public String getSourceBlockReason() { return sourceBlockReason; }
   public void setSourceBlockReason(String value) { sourceBlockReason = value; }
-  public String getSourceMessage() { return AccessorySourceMessage.normalize(operationsInvalidatedReason != null ? operationsInvalidatedReason : AccessoryLifecycleService.sourceBlockMessage(sourceStatus, sourceBlockReason)); }
+  public String getSourceMessage() { return null; }
   public Boolean getOperationsDeleted() { return operationsDeleted; }
   public void setOperationsDeleted(Boolean value) { operationsDeleted = value; }
-  public boolean isSourceUnavailable() { return operationsInvalidatedReason != null || AccessoryLifecycleService.unavailable(sourceStatus); }
+  public boolean isSourceUnavailable() { return false; }
 
   private Long categoryId;
   private Long supplierId;
+  @TableField(exist = false)
+  private String supplierName;
+  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+  public String getSupplierName() { return supplierName; }
+  public void setSupplierName(String value) { supplierName = value; }
 
   @NotBlank
   private String name;

@@ -79,8 +79,8 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
   @Autowired private com.zdm.platform.media.MediaHistoryService mediaHistory;
   @Autowired private StoreExitTargetService exitTargets;
 
-  @Autowired private com.zdm.platform.inventory.StoreFinishedUpstreamLogService finishedUpstream;
-  @Autowired private com.zdm.platform.inventory.StoreAccessoryUpstreamLogService accessoryUpstream;
+  @Autowired private com.zdm.platform.inventory.ProductLifecycleService finishedUpstream;
+  @Autowired private com.zdm.platform.inventory.AccessoryLifecycleService accessoryUpstream;
 
   @Autowired private com.zdm.platform.media.MediaAssetService previewAssets;
   @Autowired private com.zdm.platform.media.MediaCleanupScheduler previewScheduler;
@@ -305,17 +305,17 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     for (boolean accessory:List.of(false,true)) {
       String kind=accessory ? "accessory" : "finished";
       long source=supplyListings(kind,target,other);
+      var supplier = new CurrentIdentity(null,1L,1L,null,"supply-chain",null,null,"供应链","all",List.of("SUPER_ADMIN"),List.of("all"));
+      SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(supplier,null,List.of()));
       if (accessory) {
-        accessoryUpstream.sourceChange(source,"selling","offShelf");
-        accessoryUpstream.operationsChange(source,"DELETE_TO_RECYCLE","selling","recycle");
+        accessoryUpstream.sourceTransition(com.zdm.platform.inventory.AccessoryLifecycleService.Kind.ACCESSORY,source,"offShelf","其他",null);
       } else {
-        finishedUpstream.sourceChange(source,"selling","offShelf");
-        finishedUpstream.operationsChange(source,"DELETE_TO_RECYCLE","selling","recycle");
+        finishedUpstream.sourceTransition(com.zdm.platform.inventory.ProductLifecycleService.Kind.FINISHED,source,"offShelf","其他",null);
       }
       assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_operation_logs WHERE store_id=?",Long.class,target));
-      assertEquals(2L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_operation_logs WHERE store_id=?",Long.class,other));
+      assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_operation_logs WHERE store_id=?",Long.class,other));
       assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_products WHERE store_id=? AND invalidated_at IS NOT NULL",Long.class,target));
-      assertEquals(1L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_products WHERE store_id=? AND invalidated_at IS NOT NULL",Long.class,other));
+      assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM store_"+kind+"_products WHERE store_id=? AND invalidated_at IS NOT NULL",Long.class,other));
       assertEquals(1L,jdbc.queryForObject("SELECT COUNT(*) FROM "+kind+"_products WHERE id=?",Long.class,source));
     }
   }
@@ -325,16 +325,13 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     for (boolean accessory : List.of(false, true)) {
       String kind = accessory ? "accessory" : "finished";
       long source = supplyListings(kind, target, other);
-      var activity = accessory ? accessoryActivity : null;
       new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
         jdbc.update("UPDATE " + kind + "_products SET total_stock=0 WHERE id=?", source);
-        if (activity != null) { activity.storeStockChanged(source, 2, 0); }
-        else { finishedActivity.storeStockChanged(source, 2, 0); }
       });
       assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=?", Long.class, target, source));
-      assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=? AND operation_type='SOLD_OUT'", Long.class, other, source));
+      assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=? AND operation_type='SOLD_OUT'", Long.class, other, source));
       assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM product_state_activity WHERE kind=? AND business_client_code='store' AND record_id=?", Long.class, "store-" + kind, target));
-      assertEquals("soldOut", jdbc.queryForObject("SELECT state FROM product_state_activity WHERE kind=? AND business_client_code='store' AND record_id=?", String.class, "store-" + kind, other));
+      assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM product_state_activity WHERE kind=? AND business_client_code='store' AND record_id=?", Long.class, "store-" + kind, other));
       assertEquals(0, jdbc.queryForObject("SELECT total_stock FROM " + kind + "_products WHERE id=?", Integer.class, source));
       assertEquals(1, count("store_" + kind + "_products", "id", target));
       assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
@@ -367,8 +364,8 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(audit, "record", product, prepared, after);
       });
       assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=?", Long.class, target, source));
-      assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=? AND operation_type='SOURCE_UPDATE'", Long.class, other, source));
-      assertEquals(2, count(kind + "_operation_logs", "product_id", source));
+      assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_" + kind + "_operation_logs WHERE store_id=? AND " + kind + "_product_id=? AND operation_type='SOURCE_UPDATE'", Long.class, other, source));
+      assertEquals(1, count(kind + "_operation_logs", "product_id", source));
       assertEquals("更新商品", jdbc.queryForObject("SELECT name FROM " + kind + "_products WHERE id=?", String.class, source));
       assertEquals(1, count("store_" + kind + "_products", "id", target));
     }
@@ -382,7 +379,7 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
           new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=?",source);
-            finishedActivity.storeStockChanged(source,2,0);
+            finishedActivity.record("store-finished","store",target,"selling","warehouse",null,"system","OFF_SHELF","其他",null);
           }));
       assertEquals(2,jdbc.queryForObject("SELECT total_stock FROM finished_products WHERE id=?",Integer.class,source));
       assertEquals(0,count("store_finished_operation_logs","finished_product_id",source));
@@ -427,7 +424,7 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       try { if(!release.await(5,java.util.concurrent.TimeUnit.SECONDS))throw new IllegalStateException("target lock test release missing"); }
       catch(InterruptedException error){Thread.currentThread().interrupt();throw new IllegalStateException(error);}
       jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=?",source);
-      finishedActivity.storeStockChanged(source,2,0);
+      finishedActivity.record("store-finished","store",target,"selling","warehouse",null,"system","OFF_SHELF","其他",null);
     }));
     try {
       assertTrue(locked.await(5,java.util.concurrent.TimeUnit.SECONDS));

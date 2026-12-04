@@ -34,24 +34,17 @@ public class ProductLifecycleService {
   }
   @org.springframework.beans.factory.annotation.Autowired
   private ProductStateActivityService stateActivities;
-  private final org.springframework.beans.factory.ObjectProvider<FinishedProductService> finishedProducts;
-  private final FinishedInvalidationMedia invalidationMedia;
-  private final org.springframework.beans.factory.ObjectProvider<SlabInventoryService> slabProducts;
-  private final SlabInvalidationSnapshotService slabSnapshots;
   private final FinishedProductArrivalLogService arrivalLogs;
   private final SlabOperationLogService slabLogs;
-  private final StoreFinishedUpstreamLogService storeUpstreamLogs;
   private final JdbcTemplate jdbc;
   private final CurrentIdentityProvider identities;
   private final ObjectMapper json;
   private final org.mybatis.spring.SqlSessionTemplate sqlSession;
-  public ProductLifecycleService(JdbcTemplate jdbc, CurrentIdentityProvider identities, ObjectMapper json, org.mybatis.spring.SqlSessionTemplate sqlSession, FinishedProductArrivalLogService arrivalLogs, SlabOperationLogService slabLogs, StoreFinishedUpstreamLogService storeUpstreamLogs, org.springframework.beans.factory.ObjectProvider<FinishedProductService> finishedProducts, FinishedInvalidationMedia invalidationMedia, org.springframework.beans.factory.ObjectProvider<SlabInventoryService> slabProducts, SlabInvalidationSnapshotService slabSnapshots) {
-    this.slabProducts = slabProducts; this.slabSnapshots = slabSnapshots;
-    this.invalidationMedia = invalidationMedia;
-    this.finishedProducts = finishedProducts;
+  public ProductLifecycleService(JdbcTemplate jdbc, CurrentIdentityProvider identities, ObjectMapper json,
+      org.mybatis.spring.SqlSessionTemplate sqlSession, FinishedProductArrivalLogService arrivalLogs,
+      SlabOperationLogService slabLogs) {
     this.slabLogs=slabLogs;
     this.arrivalLogs=arrivalLogs;
-    this.storeUpstreamLogs=storeUpstreamLogs;
     this.sqlSession=sqlSession;
     this.jdbc=jdbc; this.identities=identities; this.json=json;
   }
@@ -78,14 +71,11 @@ public class ProductLifecycleService {
   }
   public void requireOperational(String source, Boolean deleted) {
     if (Boolean.TRUE.equals(deleted)) { throw new OperationBlockedException("运营商品已被彻底删除"); }
-    if (unavailable(source)) { throw new OperationBlockedException("来源商品未上架或已删除，只能彻底删除运营商品"); }
   }
   public void requireFinishedOperational(FinishedProduct product) {
-    if (product.isSourceUnavailable()) { throw new OperationBlockedException(product.getSourceMessage()); }
     requireOperational(product.getSourceStatus(), product.getOperationsDeleted());
   }
   public void requireSlabOperational(SlabInventory item) {
-    if (item.isSourceUnavailable()) { throw new OperationBlockedException(item.getSourceMessage()); }
     requireOperational(item.getSourceStatus(), item.getOperationsDeleted());
   }
   public Map<String,Object> lock(Kind kind, Long id) {
@@ -108,6 +98,7 @@ public class ProductLifecycleService {
 
   private void validateSourceTransition(Kind kind, Long id, Map<String,Object> row, String target) {
     String source = (String) row.get("source_status");
+    if (soldOut(kind, row)) { throw new OperationBlockedException("统一库存已售完，不能改变商品状态"); }
     boolean allowed = switch (source) {
       case "warehouse" -> List.of("selling", "recycle").contains(target);
       case "selling" -> List.of("offShelf", "recycle").contains(target);
@@ -155,29 +146,6 @@ public class ProductLifecycleService {
     if(reason!=null && reason.length()>80 || detail!=null && detail.length()>500) { throw new IllegalArgumentException("下架说明超出长度限制"); }
     boolean publish="selling".equals(target);
     boolean recreate=publish && deleted(row);
-    if (kind == Kind.FINISHED && List.of("offShelf", "recycle", "purged").contains(target)) {
-      String invalidReason = sourceBlockMessage(target, null);
-      if (!deleted(row) && row.get("operations_invalidated_at") == null) {
-        var service = finishedProducts.getObject();
-        try {
-          var snapshotNode = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(service.withDetails(service.getById(id)));
-          invalidationMedia.capture(snapshotNode, id, "FINISHED_OPERATIONS_INVALIDATION", id);
-          String snapshot = json.writeValueAsString(snapshotNode);
-          jdbc.update("UPDATE finished_products SET operations_invalidated_reason=?,operations_invalidated_at=NOW(),operations_invalidated_snapshot=? WHERE id=?", invalidReason, snapshot, id);
-        } catch (JsonProcessingException error) { throw new IllegalStateException("运营失效快照保存失败", error); }
-      } else if (!deleted(row)) {
-        jdbc.update("UPDATE finished_products SET operations_invalidated_reason=? WHERE id=?", invalidReason, id);
-      }
-    }
-    if (kind == Kind.SLAB && !deleted(row) && List.of("offShelf", "recycle", "purged").contains(target)) {
-      String invalidReason = sourceBlockMessage(target, null);
-      if (row.get("operations_invalidated_at") == null) {
-        String snapshot = slabSnapshots.capture(slabProducts.getObject().visibleDetail(id));
-        jdbc.update("UPDATE slab_inventory SET operations_invalidated_reason=?,operations_invalidated_at=NOW(),operations_invalidated_snapshot=? WHERE id=?", invalidReason, snapshot, id);
-      } else {
-        jdbc.update("UPDATE slab_inventory SET operations_invalidated_reason=? WHERE id=?", invalidReason, id);
-      }
-    }
     String blockReason = switch (target) {
       case "offShelf" -> "OFF_SHELF";
       case "recycle" -> "DELETE_TO_RECYCLE";
@@ -193,15 +161,11 @@ public class ProductLifecycleService {
       if(kind==Kind.SLAB) { jdbc.update("INSERT INTO slab_off_shelf_records (slab_id,business_client_code,standard_reason,detail_reason,off_shelved_at,off_shelved_by_name,off_shelved_by_account_id) VALUES (?,'supply-chain',?,?,NOW(),?,?)",id,reason,detail,identities.require().displayName(),identities.require().accountId()); }
     }
     if(recreate) {
-      jdbc.update("UPDATE "+kind.table+" SET operations_deleted=FALSE,status='warehouse' WHERE id=?",id);
-      if(kind==Kind.SLAB) { jdbc.update("DELETE FROM slab_off_shelf_records WHERE slab_id=? AND business_client_code='admin'",id); }
-      if (kind == Kind.FINISHED) {
-        jdbc.update("UPDATE finished_products SET selection_generation=selection_generation+1,operations_invalidated_reason=NULL,operations_invalidated_at=NULL,operations_invalidated_snapshot=NULL WHERE id=?", id);
-      }
+      jdbc.update("UPDATE "+kind.table+" SET operations_deleted=FALSE, operations_received=TRUE, status='warehouse' WHERE id=?", id);
       if (kind == Kind.SLAB) {
-        jdbc.update("UPDATE slab_inventory SET operations_invalidated_reason=NULL,operations_invalidated_at=NULL,operations_invalidated_snapshot=NULL WHERE id=?", id);
+        jdbc.update("DELETE FROM slab_off_shelf_records WHERE slab_id=? AND business_client_code='admin'", id);
       }
-      reprice(kind,id,false);
+      reprice(kind,id);
     }
     String type=switch(target) { case "selling" -> "SHELF"; case "offShelf" -> "OFF_SHELF"; case "warehouse" -> kind == Kind.FINISHED ? "RESTORE" : "RESTORE_WAREHOUSE"; case "purged" -> "PURGE"; default -> "DELETE_TO_RECYCLE"; };
     String label=kind==Kind.FINISHED ? switch(target) { case "selling" -> "上架商品"; case "offShelf" -> "下架商品"; case "warehouse" -> "放回仓库"; case "purged" -> "彻底删除商品"; default -> "删除至回收站"; } : null;
@@ -209,42 +173,17 @@ public class ProductLifecycleService {
     if(reason!=null) { sourceChanges.put("下架原因",Map.of("before","","after",reason)); }
     if(detail!=null) { sourceChanges.put("详细说明",Map.of("before","","after",detail)); }
     if (recordSourceLog) { record(kind,row,"supply-chain",type,label,source,nextState,sourceChanges); }
-    if (kind == Kind.FINISHED) { storeUpstreamLogs.sourceChange(id, source, target); }
-
-    // Restoring the source does not revive an existing downstream operations record.
-    boolean affectsOperations = recreate || List.of("offShelf", "recycle", "purged").contains(target);
-    if ((!deleted(row) || recreate) && affectsOperations) {
-      String result=kind!=Kind.FINISHED ? null : publish ? "来源已上架，商品进入运营仓库并计算价格" :
-          "warehouse".equals(target) ? "来源放回仓库，等待再次上架" : "来源已下架或删除，运营商品仅可彻底删除";
-      Map<String,Object> changes=new LinkedHashMap<>();
-      changes.put("来源状态",Map.of("before",source,"after",nextState));
-      if(recreate && kind == Kind.SLAB) { changes.putAll(slabLogs.arrivalSnapshot(id)); }
-      if (kind == Kind.SLAB && !List.of("offShelf", "purged").contains(target)) {
-        changes.putAll(sourceChanges);
-      }
-      String operationsType = switch (target) {
-        case "selling" -> "SOURCE_SHELF";
-        case "offShelf" -> "SOURCE_OFF_SHELF";
-        case "recycle" -> "SOURCE_DELETE_TO_RECYCLE";
-        case "purged" -> "SOURCE_PURGE";
-        default -> "SOURCE_INTERNAL";
-      };
+    if (recreate) {
+      boolean reentry = ProductUpstreamState.flag(row.get("operations_received"));
+      sqlSession.clearCache();
       if (kind == Kind.FINISHED) {
-        operationsType = switch (target) {
-          case "selling" -> "SOURCE_SHELF";
-          case "offShelf" -> "SOURCE_OFF_SHELF";
-          case "recycle" -> "SOURCE_DELETE_TO_RECYCLE";
-          default -> "SOURCE_PURGE";
-        };
-        if ("offShelf".equals(target)) { result = "供应链已下架该商品"; }
-        if ("recycle".equals(target)) { result = "供应链已将该商品删除至回收站"; }
-        if ("purged".equals(target)) { result = "供应链已彻底删除该商品"; }
-      }
-      if (kind == Kind.FINISHED && recreate) {
-        sqlSession.clearCache();
-        arrivalLogs.record(id, source);
+        if (reentry) { arrivalLogs.recordReentry(id, source); }
+        else { arrivalLogs.record(id, source); }
       } else {
-        record(kind,row,"admin",operationsType,result,recreate && kind == Kind.SLAB ? null : (String)row.get("status"),recreate?"warehouse":(String)row.get("status"),changes);
+        var changes = new LinkedHashMap<String, Object>(slabLogs.arrivalSnapshot(id));
+        changes.put("来源状态", Map.of("before", source, "after", nextState));
+        record(kind, row, "admin", reentry ? "REENTRY" : "SOURCE_SHELF",
+            ProductUpstreamState.receiptSummary(reentry), null, "warehouse", changes);
       }
     }
     sqlSession.clearCache();
@@ -263,42 +202,19 @@ public class ProductLifecycleService {
     if (isSupplyChain()) { throw new AccessDeniedException("此操作属于运营管理平台"); }
     var row=lock(kind,id);
     if (deleted(row)) { throw new IllegalArgumentException("运营商品已被彻底删除"); }
-    if (!"recycle".equals(row.get("status")) && !unavailable((String)row.get("source_status")) && row.get("operations_invalidated_at") == null) {
-      throw new IllegalArgumentException("只有回收站或来源已删除的商品可以彻底删除");
+    if (!"recycle".equals(row.get("status")) || soldOut(kind, row)) {
+      throw new OperationBlockedException("只有本端回收站中的商品可以彻底删除");
     }
-    Map<String,Object> purgeLogRow = row;
-    if (kind == Kind.SLAB && row.get("operations_invalidated_snapshot") != null) {
-      SlabInventory frozen = slabProducts.getObject().visibleDetail(id);
-      purgeLogRow = new LinkedHashMap<>(row);
-      purgeLogRow.put("name", frozen.getName());
-      purgeLogRow.put("serial_no", frozen.getSerialNo());
-    }
-    record(kind,purgeLogRow,"admin","PURGE",kind==Kind.FINISHED ? "彻底删除运营商品" : null,(String)row.get("status"),"purged",Map.of());
-    if (kind == Kind.FINISHED) {
-      storeUpstreamLogs.operationsChange(id, "PURGE", (String) row.get("status"), "purged");
-    }
-    jdbc.update("UPDATE "+kind.table+" SET operations_deleted=TRUE,guide_price=NULL WHERE id=?",id);
-    jdbc.update("DELETE FROM "+kind.prices+" WHERE "+kind.priceKey+"=?",id);
-    if (kind==Kind.FINISHED) { jdbc.update("DELETE FROM finished_product_guide_prices WHERE finished_product_id=?",id); }
-    else { jdbc.update("UPDATE slab_inventory SET guide_price_coefficient=NULL WHERE id=?",id); }
-    if (kind == Kind.SLAB) { slabSnapshots.release(id); }
-    if (row.get("operations_invalidated_at") != null && !unavailable((String) row.get("source_status"))) {
-      if (kind == Kind.FINISHED) {
-        jdbc.update("UPDATE finished_products SET selection_generation=selection_generation+1,operations_deleted=FALSE,status='warehouse',operations_invalidated_reason=NULL,operations_invalidated_at=NULL,operations_invalidated_snapshot=NULL WHERE id=?", id);
-      } else {
-        jdbc.update("UPDATE slab_inventory SET operations_deleted=FALSE,status='warehouse',operations_invalidated_reason=NULL,operations_invalidated_at=NULL,operations_invalidated_snapshot=NULL WHERE id=?", id);
-        jdbc.update("DELETE FROM slab_off_shelf_records WHERE slab_id=? AND business_client_code='admin'", id);
-      }
-      reprice(kind, id, false);
-      sqlSession.clearCache();
-      if (kind == Kind.FINISHED) { arrivalLogs.recordReentry(id, (String) row.get("source_status")); }
-      else {
-        var reentry = new LinkedHashMap<String, Object>(slabLogs.arrivalSnapshot(id));
-        record(kind, row, "admin", "SOURCE_SHELF", null, null, "warehouse", reentry);
-      }
-    }
+    record(kind, row, "admin", "PURGE", kind == Kind.FINISHED ? "彻底删除运营商品" : null,
+        "recycle", "purged", Map.of());
+    // Retained stores still price their own SKUs against these tier and guide prices.
+    jdbc.update("UPDATE "+kind.table+" SET operations_deleted=TRUE, operations_received=TRUE WHERE id=?", id);
     sqlSession.clearCache();
-    return "purged".equals(row.get("source_status"));
+    return true;
+  }
+
+  private boolean soldOut(Kind kind, Map<String,Object> row) {
+    return row.get(kind == Kind.SLAB ? "stock" : "total_stock") instanceof Number stock && stock.intValue() == 0;
   }
 
   private List<Map<String,Object>> priceSnapshot(Kind kind,Long id) {
@@ -309,9 +225,9 @@ public class ProductLifecycleService {
   }
   /** Recompute with current configured coefficients, including prices previously set manually. */
   @Transactional
-  public void reprice(Kind kind, Long id, boolean logImpact) {
+  public void reprice(Kind kind, Long id) {
     var row=lock(kind,id);
-    if(deleted(row) || kind == Kind.SLAB && row.get("operations_invalidated_at") != null) { return; }
+    if(deleted(row)) { return; }
     var before=priceSnapshot(kind,id);
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
@@ -357,7 +273,6 @@ public class ProductLifecycleService {
     }
     jdbc.update("UPDATE "+kind.table+" SET guide_price=?"+(kind==Kind.SLAB?",guide_price_coefficient=?":"")+" WHERE id=?",kind==Kind.SLAB?new Object[]{guidePrice,guide,id}:new Object[]{guidePrice,id});
     sqlSession.clearCache();
-    if(logImpact) { record(kind,row,"admin","PRICE_UPDATE",kind==Kind.FINISHED ? "供应链成本变更，按当前系数重算售价" : null,(String)row.get("status"),(String)row.get("status"),Map.of("价格联动",Map.of("before",before,"after",priceSnapshot(kind,id)))); }
   }
   private BigDecimal amount(BigDecimal cost,BigDecimal coefficient) { return cost.multiply(coefficient).setScale(2,RoundingMode.HALF_UP); }
   private void record(Kind kind,Map<String,Object> row,String business,String type,String summary,String before,String after,Map<String,?> changes) {
@@ -370,7 +285,7 @@ public class ProductLifecycleService {
       if (changes.get(entry.getKey()) instanceof Map<?,?> change) { log.put(entry.getValue(),change.get("after")); }
     }
     log.put("operation_type",type);
-    log.put("operation_summary",kind==Kind.FINISHED ? summary : SlabOperationLogService.operationSummary(type, before, changes));
+    log.put("operation_summary",summary != null ? summary : SlabOperationLogService.operationSummary(type, before, changes));
     log.put("before_status",before);log.put("after_status",after);
     log.put("operation_source",business.equals(actor.clientCode())?"MANUAL":"SUPPLY_CHAIN");log.put("operated_at",java.time.LocalDateTime.now());
     try { log.put("change_details",json.writeValueAsString(changes)); } catch(JsonProcessingException error) { throw new IllegalStateException("日志序列化失败",error); }

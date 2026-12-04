@@ -138,7 +138,7 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   }
 
   @Test void listOnlyReturnsAuthorizedStatusTabs() throws Exception {
-    jdbc.update("INSERT INTO accessory_products (id,name,status,created_by_account_id) VALUES (99001,'仓库商品','warehouse',1),(99002,'出售商品','selling',1),(99003,'他人出售商品','selling',2)");
+    jdbc.update("INSERT INTO accessory_products (id,name,status,created_by_account_id,total_stock) VALUES (99001,'仓库商品','warehouse',1,2),(99002,'出售商品','selling',1,2),(99003,'他人出售商品','selling',2,2)");
     identity("self", "selling.view");
     mvc.perform(get("/api/admin/accessory-products")).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].id").value(99002));
@@ -281,7 +281,7 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     sqlSession.clearCache();
     identity("self", "warehouse.view", "warehouse.edit");
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.sourceUnavailable").value(true));
+        .andExpect(jsonPath("$.data.sourceUnavailable").value(false));
     jdbc.update("UPDATE accessory_products SET source_status='purged' WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/accessory-products/{id}", id)).andExpect(status().isOk());
@@ -503,6 +503,13 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     }
     sqlSession.clearCache();
     identity("all", "warehouse.view", "warehouse.batch-shelf");
+    if ("stock".equals(missing)) {
+      mvc.perform(post("/api/admin/accessory-products/{id}/shelf-check",id)).andExpect(status().isForbidden());
+      mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"selling\"}"))
+          .andExpect(status().isForbidden());
+      assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=?",String.class,id)).isEqualTo("warehouse");
+      return;
+    }
     byte[] checkResponse = mvc.perform(post("/api/admin/accessory-products/{id}/shelf-check",id))
         .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsByteArray();
     String expectedMessage = json.readTree(checkResponse).path("message").asText();
@@ -524,10 +531,11 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?", String.class, id)).isEqualTo("warehouse");
     jdbc.update("UPDATE accessory_products SET total_stock=0 WHERE id=?", id);
     sqlSession.clearCache();
-    mvc.perform(get(path, id)).andExpect(status().isBadRequest())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Zdm-Operation-Blocked", "true"));
-    mvc.perform(put("/api/admin/accessory-products/{id}", id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"selling\"}"))
-        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("请完善库存后再上架"));
+    mvc.perform(get(path, id)).andExpect(status().isForbidden());
+    fullIdentity("supply-chain");
+    mvc.perform(get(path,id)).andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("统一库存已售完，不能改变商品状态"));
+    assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?", String.class, id)).isEqualTo("warehouse");
   }
 
   @Test
@@ -609,7 +617,7 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(changes.path("商品名称").path("after").asText()).isEqualTo("暂不上架商品");
     assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?", String.class, id))
         .isEqualTo("warehouse");
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isTrue();
+    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isFalse();
   }
 
   private ObjectNode sourceFixture(String publisher,String status) throws Exception {
@@ -704,18 +712,15 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     ops.put("status","selling");
     data(mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(ops))));
     sourceStatus(id,"offShelf");
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isTrue();
+    assertThat(operationRecord(id).path("upstreamStates").get(0).path("state").asText()).isEqualTo("warehouse");
     assertThat(operationRecord(id).path("status").asText()).isEqualTo("selling");
-    mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(ops))).andExpect(status().isBadRequest());
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isTrue();
     sourceStatus(id,"selling");
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isTrue();
-    fullIdentity("admin");
-    mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(ops))).andExpect(status().isBadRequest());
+    assertThat(operationRecord(id).path("upstreamStates").get(0).path("state").asText()).isEqualTo("selling");
     assertThat(operationRecord(id).path("status").asText()).isEqualTo("selling");
     sourceStatus(id,"offShelf");fullIdentity("admin");
+    data(mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"recycle\"}")));
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/accessory-products/{id}",id)));
-    assertThat(operationRecord(id)).isNull();assertThat(operationRecord(id)).isNull();
+    assertThat(operationRecord(id)).isNull();
     ObjectNode row=sourceRecord(id);row.put("status","warehouse");((ObjectNode)row.path("variants").get(0)).put("costPrice",30);
     data(mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(row))));
     assertThat(operationRecord(id)).isNull();
@@ -729,7 +734,8 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     sourceStatus(id,"offShelf");sourceStatus(id,"recycle");fullIdentity("supply-chain");
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/accessory-products/{id}",id)));
     assertThat(operationRecord(id).path("sourceStatus").asText()).isEqualTo("purged");
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isTrue();
+    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isFalse();
+    data(mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"recycle\"}")));
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/accessory-products/{id}",id)));
     assertThat(operationRecord(id)).isNull();
   }
@@ -744,6 +750,12 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     JsonNode operations = operationRecord(id);
     assertThat(operations.path("status").asText()).isEqualTo(operationStatus);
     assertThat(operations.path("sourceStatus").asText()).isEqualTo("purged");
+    if (!"recycle".equals(operationStatus)) {
+      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/accessory-products/{id}",id)).andExpect(status().isBadRequest());
+      assertThat(operationRecord(id).path("status").asText()).isEqualTo(operationStatus);
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=? AND business_client_code='admin' AND operation_type='PURGE'",Long.class,id)).isZero();
+      return;
+    }
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/accessory-products/{id}", id)));
     var log = jdbc.queryForMap("SELECT before_status,after_status FROM accessory_operation_logs WHERE product_id=? AND business_client_code='admin' AND operation_type='PURGE'", id);
     assertThat(log.get("before_status")).isEqualTo(operationStatus);

@@ -50,8 +50,8 @@ class StoreSelectionCenterTest {
     jdbc.update("INSERT INTO stores VALUES(10,1,'门店甲'),(20,1,'门店乙')");
     jdbc.execute("CREATE TABLE accounts(id BIGINT PRIMARY KEY,display_name VARCHAR(80) NOT NULL)");
     jdbc.update("INSERT INTO accounts VALUES(1,'员工甲'),(2,'员工乙'),(3,'员工丙')");
-    jdbc.execute("CREATE TABLE product_categories(id BIGINT,parent_id BIGINT,scope VARCHAR(16),name VARCHAR(60),tenant_id BIGINT,sort_order INT)");
-    jdbc.update("INSERT INTO product_categories VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
+    jdbc.execute("CREATE TABLE product_categories(id BIGINT,parent_id BIGINT,scope VARCHAR(16),name VARCHAR(60),tenant_id BIGINT,sort_order INT,deleted_at DATETIME)");
+    jdbc.update("INSERT INTO product_categories(id,parent_id,scope,name,tenant_id,sort_order) VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
     for (String type : List.of("finished", "accessory")) {
       jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6))");
       jdbc.execute("CREATE TABLE store_" + type + "_products(id BIGINT PRIMARY KEY AUTO_INCREMENT,store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),UNIQUE(store_id," + type + "_product_id,selection_generation))");

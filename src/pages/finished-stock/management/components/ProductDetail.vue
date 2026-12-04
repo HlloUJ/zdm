@@ -1,6 +1,5 @@
 <template>
   <t-space direction="vertical" :size="drawerLayout ? 'medium' : 'large'" class="product-detail">
-    <t-alert v-if="operations && product.sourceUnavailable" theme="warning" :message="sourceMessage" />
     <t-space direction="vertical" size="large" class="product-detail">
       <component
         :is="drawerLayout ? Card : AdminSectionCard"
@@ -253,7 +252,6 @@ const descriptionMedia = computed(() => {
 function previewDescription(resource: { url?: string; mediaType: string }) {
   if (resource.url) emit('preview', { url: resource.url }, resource.mediaType === 'video' ? 'video' : 'image');
 }
-const sourceMessage = computed(() => props.product.sourceMessage || '上游商品不可用');
 const dimensions = computed(() => props.product.specDimensions ?? []);
 const layeredDimensions = computed(() =>
   props.operations && props.product.variants[0]?.displayMode === 'layered' ? dimensions.value : [],

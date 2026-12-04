@@ -214,7 +214,9 @@ class AccessoryProductRichTextApiTest extends SpringContainerTestSupport {
     data(mvc.perform(put("/api/admin/accessory-products/{id}",id).header("Authorization",token)
         .contentType("application/json").content(json.writeValueAsBytes(payload))));
     data(mvc.perform(delete("/api/admin/accessory-products/{id}", id).header("Authorization", token)));
-    assertThat(referenceCount(id, "%")).isZero();
+    assertThat(referenceCount(id, "%")).isEqualTo(6);
+    mvc.perform(get(images.get(0).path("url").asText())).andExpect(status().isOk());
+    mvc.perform(get(video.path("url").asText())).andExpect(status().isOk());
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=? AND operation_type='PURGE'", Integer.class, id)).isEqualTo(1);
     JsonNode historical = data(mvc.perform(get("/api/admin/accessory-products/operation-logs/{id}", createLogId).header("Authorization", token)));
     assertThat(historical.path("productName").asText()).isEqualTo("富文本验收");
@@ -229,10 +231,11 @@ class AccessoryProductRichTextApiTest extends SpringContainerTestSupport {
     JsonNode legacyCategory = json.readTree(legacy.path("changeDetails").asText()).path("商品分类");
     assertThat(legacyCategory.path("after").asText()).isEqualTo("调整后的一级类目 / 二级类目 / 富文本验收分类");
     assertThat(legacyCategory.path("hint").asText()).contains("当前唯一匹配");
+    jdbc.update("UPDATE accessory_products SET category_id=NULL WHERE id=?",id);
     jdbc.update("INSERT INTO product_categories (id,scope,name) VALUES (99006,'accessory','富文本验收分类')");
     JsonNode ambiguous = data(mvc.perform(get("/api/admin/accessory-products/operation-logs/{id}", createLogId).header("Authorization", token)));
     assertThat(json.readTree(ambiguous.path("changeDetails").asText()).path("商品分类").path("after").asText()).isEqualTo("富文本验收分类");
-    jdbc.update("INSERT INTO accessory_products (id,name,category_id) VALUES (?,'关联类目验证',99001)", id);
+    jdbc.update("UPDATE accessory_products SET category_id=99001 WHERE id=?", id);
     JsonNode linked = data(mvc.perform(get("/api/admin/accessory-products/operation-logs/{id}", createLogId).header("Authorization", token)));
     JsonNode linkedCategory = json.readTree(linked.path("changeDetails").asText()).path("商品分类");
     assertThat(linkedCategory.path("after").asText()).isEqualTo("调整后的一级类目 / 二级类目 / 富文本验收分类");

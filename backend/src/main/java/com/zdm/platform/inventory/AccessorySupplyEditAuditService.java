@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-/** One immutable edit event, projected into each affected client's audit history. */
+/** Records the source edit and any actual local off-shelf caused by a missing SKU price. */
 @Service
 public class AccessorySupplyEditAuditService {
   private static final Set<String> SALES = Set.of("销售规格", "规格维度", "销售属性名称", "指导价", "层级价格", "总库存");
@@ -36,28 +36,30 @@ public class AccessorySupplyEditAuditService {
   }
 
   record StoreSnapshot(long id, long tenantId, long storeId, String status, JsonNode snapshot) {}
-  record EditContext(JsonNode before, String sourceStatus, boolean operationsActive, List<StoreSnapshot> stores) {}
+  record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores) {}
 
   EditContext prepare(AccessoryProduct product, Map<String, Object> before) {
     JsonNode snapshot = json.valueToTree(before);
-    boolean active = Boolean.TRUE.equals(jdbc.queryForObject("SELECT operations_deleted=FALSE AND operations_invalidated_at IS NULL FROM accessory_products WHERE id=?", Boolean.class, product.getId()));
-    var writableStores = exitTargets.lockStores(jdbc.queryForList("SELECT DISTINCT store_id FROM store_accessory_products WHERE accessory_product_id=? AND invalidated_at IS NULL ORDER BY store_id", Long.class, product.getId()));
+    var writableStores = exitTargets.lockStores(jdbc.queryForList("SELECT DISTINCT store_id FROM store_accessory_products WHERE accessory_product_id=? ORDER BY store_id", Long.class, product.getId()));
     writableStores.forEach(salePrices::lockCategories);
     String storeIds = writableStores.isEmpty() ? "NULL" : writableStores.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     var stores = jdbc.query("""
         SELECT listing.id,listing.tenant_id,listing.store_id,listing.status,store.store_level_id
         FROM store_accessory_products listing JOIN stores store ON store.id=listing.store_id
         JOIN accessory_products product ON product.id=listing.accessory_product_id
-        WHERE listing.accessory_product_id=? AND listing.invalidated_at IS NULL
-          AND listing.selection_generation=product.selection_generation
+        WHERE listing.accessory_product_id=?
           AND listing.store_id IN (%s)
         ORDER BY listing.id FOR UPDATE
         """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("id"), row.getLong("tenant_id"), row.getLong("store_id"), row.getString("status"),
             storeSnapshot(snapshot, row.getLong("id"), row.getObject("store_level_id", Long.class))), product.getId());
-    return new EditContext(snapshot, product.getSourceStatus(), active, stores);
+    return new EditContext(snapshot, product.getSourceStatus(), stores);
   }
 
   void record(AccessoryProduct product, EditContext context, Map<String, Object> afterMap) {
+    record(product, context, afterMap, true);
+  }
+
+  void record(AccessoryProduct product, EditContext context, Map<String, Object> afterMap, boolean logSourceEdit) {
     JsonNode after = json.valueToTree(afterMap);
     Set<String> changed = new LinkedHashSet<>();
     after.fieldNames().forEachRemaining(key -> {
@@ -84,29 +86,28 @@ public class AccessorySupplyEditAuditService {
     ObjectNode sourceAfter = (ObjectNode) after.deepCopy();
     sourceBefore.put("状态", context.sourceStatus()); sourceAfter.put("状态", product.getSourceStatus());
     sourceBefore.remove(List.of("指导价", "层级价格")); sourceAfter.remove(List.of("指导价", "层级价格"));
-    writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
-    if (changed.isEmpty()) { return; }
-    if (context.operationsActive()) {
-      writeProductLog(product, "admin", "SOURCE_UPDATE", "该" + subject + "已被供应链修改", context.before(), after, changed, sales, event, time);
+    if (logSourceEdit) {
+      writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }
+    if (!sales) { return; }
     for (StoreSnapshot store : context.stores()) {
       if (!exitTargets.lockStore(store.storeId())) { continue; }
       Long level = jdbc.queryForObject("SELECT store_level_id FROM stores WHERE id=?", Long.class, store.storeId());
-      String nextStatus = sales ? salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId()) : store.status();
+      if (StoreSalePriceBasis.from(store.snapshot(), level).equals(StoreSalePriceBasis.from(after, level))) { continue; }
+      String nextStatus = salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId());
+      if (Objects.equals(store.status(), nextStatus)) { continue; }
       JsonNode next = storeSnapshot(after, store.id(), level);
       ObjectNode changes = changes(store.snapshot(), next, changed, sales, event);
-      if (!Objects.equals(store.status(), nextStatus)) {
-        changes.set("状态", json.createObjectNode().put("before", store.status()).put("after", nextStatus));
-        changes.set("下架原因", json.createObjectNode().putNull("before").put("after", StoreAccessorySalePriceService.ATTENTION));
-      }
-      if (sales) { changes.set("售价待补齐", json.createObjectNode().put("before", store.snapshot().path("售价待补齐").asBoolean()).put("after", next.path("售价待补齐").asBoolean())); }
+      changes.set("状态", json.createObjectNode().put("before", store.status()).put("after", nextStatus));
+      changes.set("下架原因", json.createObjectNode().putNull("before").put("after", StoreAccessorySalePriceService.ATTENTION));
+      changes.set("售价待补齐", json.createObjectNode().put("before", store.snapshot().path("售价待补齐").asBoolean()).put("after", next.path("售价待补齐").asBoolean()));
       jdbc.update("""
           INSERT INTO store_accessory_operation_logs(tenant_id,store_id,listing_id,accessory_product_id,product_name,
             operation_type,operation_summary,before_status,after_status,change_details,operator_account_id,operator_name,operated_at)
-          VALUES(?,?,?,?,?,'SOURCE_UPDATE',?,?,?,?,?,?,?)
-          """, store.tenantId(), store.storeId(), store.id(), product.getId(), product.getName(), "该" + subject + "已被供应链修改",
-          store.status(), nextStatus, changes.toString(), actor.accountId(), actor.displayName(), storeTime);
-      stateActivities.record("store-accessory","store",store.id(),store.status(),nextStatus,actor.accountId(),actor.clientCode(),"SOURCE_UPDATE",!Objects.equals(store.status(),nextStatus) ? StoreAccessorySalePriceService.ATTENTION : null,null);
+          VALUES(?,?,?,?,?,'OFF_SHELF',?,?,?,?,?,?,?)
+          """, store.tenantId(), store.storeId(), store.id(), product.getId(), product.getName(), "售价待补齐，商品自动放回本店仓库",
+          store.status(), nextStatus, changes.toString(), null, "系统", storeTime);
+      stateActivities.record("store-accessory","store",store.id(),store.status(),nextStatus,null,"system","OFF_SHELF",StoreAccessorySalePriceService.ATTENTION,null);
       Long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
       retain("STORE_ACCESSORY_PRODUCT_LOG", id, store.snapshot(), next);
     }

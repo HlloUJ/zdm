@@ -142,21 +142,12 @@
                 >
               </div>
             </template>
-            <template #table
-              ><SourceUnavailableOverlay :rows="pageData.filter(sourceBlocked)">
+            <template #table>
                 <FinishedRowWarnings :rows="pageData" :errors="shelfErrors" @close="(id) => delete shelfErrors[id]">
                   <t-table
                     :key="activeTab"
                     class="finished-stock-table"
-                    :row-class-name="({ row }: { row: StockItem }) => (sourceBlocked(row) ? 'source-unavailable' : '')"
-                    :row-attributes="
-                      ({ row }: { row: StockItem }) =>
-                        sourceBlocked(row)
-                          ? { 'data-source-id': row.id, inert: true }
-                          : shelfErrors[row.id]
-                            ? { 'data-shelf-error-id': row.id }
-                            : {}
-                    "
+                    :row-attributes="({ row }: { row: StockItem }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
                     row-key="id"
                     :data="pageData"
                     :columns="columns"
@@ -236,33 +227,7 @@
                     </template>
                   </t-table>
                 </FinishedRowWarnings>
-                <template #overlay="{ row }">
-                  <t-space align="center" size="small">
-                    <t-icon name="info-circle" />
-                    <span>{{ row.sourceMessage || '上游商品不可用' }}</span>
-                  </t-space>
-                  <t-space size="small">
-                    <t-button
-                      v-if="
-                        hasFinishedAction(['warehouse', 'selling'].includes(row.status) ? 'edit' : 'detail', row.status)
-                      "
-                      size="small"
-                      :theme="buttonTheme('view')"
-                      @click="handleRowAction('detail', row)"
-                    >
-                      详情
-                    </t-button>
-                    <t-button
-                      v-if="hasFinishedAction('purge', 'recycle')"
-                      size="small"
-                      :theme="buttonTheme('purge')"
-                      variant="base"
-                      @click="handleRowAction('purge', row)"
-                      >彻底删除</t-button
-                    >
-                  </t-space>
-                </template>
-              </SourceUnavailableOverlay></template
+                </template
             >
             <template #pagination>
               <AdminPagination
@@ -1211,6 +1176,7 @@ import {
 const {
   createFinishedProduct,
   deleteFinishedProduct,
+  clearProductRecycle,
   editFinishedProduct,
   listFinishedProducts,
   listFinishedProductFormOptions,
@@ -1224,7 +1190,6 @@ const { listFinishedProductTemplateAttributes } = commodity.products;
 import { type ProductAttributeRecord } from '@/services/productAttributes';
 import { type SupplierRecord } from '@/services/suppliers';
 import ProductDetail from '../management/components/ProductDetail.vue';
-import SourceUnavailableOverlay from '../management/components/SourceUnavailableOverlay.vue';
 import FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
@@ -1239,7 +1204,6 @@ const tabs: TabConfig[] = [
 const pageSizeOptions = [10, 20, 50];
 const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];
 const productPermissionPrefix = computed(() => `supply-chain.${commodity.moduleKey}`);
-const sourceBlocked: (row: StockItem) => boolean = () => false;
 const activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
@@ -1864,7 +1828,7 @@ const categoryPathById = (categoryId?: number) => {
   return names.length ? names.join(' / ') : '未分类';
 };
 const supplierNameById = (supplierId?: number) =>
-  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? '平台自营';
+  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');
 const supplierIdByName = (name: string) =>
   productSuppliers.value.find((supplier) => supplier.name === name && supplier.status !== 'disabled')?.id ??
   productSuppliers.value.find(
@@ -1875,11 +1839,11 @@ const formatPriceRange = (guidePrice?: number) => {
   return value > 0 ? `￥${value.toFixed(2)}` : '-';
 };
 const toStockItem = (record: FinishedProductRecord): StockItem => {
-  const status = normalizeStatus(record.sourceStatus);
+  const status = normalizeStatus(record.effectiveStatus ?? record.sourceStatus);
   const publisherType = normalizePublisherType(record.publisherType);
   return {
     id: record.id,
-    sourceUnavailable: record.sourceUnavailable,
+    upstreamStates: record.upstreamStates,
     sourceStatus: record.sourceStatus,
     sourceMessage: record.sourceMessage,
     code: record.sku ?? '',
@@ -1900,7 +1864,7 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
     supplierId: record.supplierId,
     category: categoryPathById(record.categoryId),
     stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),
-    supplier: supplierNameById(record.supplierId),
+    supplier: record.supplierName ?? supplierNameById(record.supplierId),
     publisherType,
     isExternalSupplier: Boolean(record.supplierId),
     guidePrice: record.guidePrice,
@@ -2257,7 +2221,6 @@ const handleReset = () => {
   handleSearch();
 };
 const toggleRow = (id: number, checked: boolean) => {
-  if (dataItems.value.some((row) => row.id === id && sourceBlocked(row))) return;
   if (checked) {
     selectedKeys.value = Array.from(new Set([...selectedKeys.value, id]));
   } else {
@@ -2267,7 +2230,7 @@ const toggleRow = (id: number, checked: boolean) => {
 const toggleCurrentPage = (checked: boolean) => {
   if (checked) {
     selectedKeys.value = Array.from(
-      new Set([...selectedKeys.value, ...pageData.value.filter((item) => !sourceBlocked(item)).map((item) => item.id)]),
+      new Set([...selectedKeys.value, ...pageData.value.map((item) => item.id)]),
     );
   } else {
     const currentIds = new Set(pageData.value.map((item) => item.id));
@@ -2307,7 +2270,6 @@ const handleBatchAction = (action: BatchAction) => {
 };
 const handleRowAction = async (action: RowAction, row: StockItem) => {
   operations.select(`${action}:${row.id}`);
-  if (sourceBlocked(row) && !['purge', 'detail'].includes(action)) return;
   if (action === 'detail') {
     void openProductDetail(row);
     return;
@@ -3039,7 +3001,7 @@ const handleConfirm = async () => {
   const type = confirmState.type;
   const product = confirmState.product;
   const selectedCount = selectedKeys.value.length;
-  const recycleCount = dataItems.value.filter((item) => item.status === 'recycle').length;
+  let recycleCount = 0;
   saving.value = true;
   try {
     if (type === 'shelf' && product) {
@@ -3088,10 +3050,15 @@ const handleConfirm = async () => {
       dataItems.value = dataItems.value.filter((item) => !selected.has(item.id));
       selectedKeys.value = [];
     } else if (type === 'clearRecycle') {
-      const recycleIds = dataItems.value.filter((item) => item.status === 'recycle').map((item) => item.id);
-      await Promise.all(recycleIds.map((id) => deleteFinishedProduct(id)));
-      dataItems.value = dataItems.value.filter((item) => item.status !== 'recycle');
+      const result = await clearProductRecycle();
+      recycleCount = result.successCount;
+      if (result.failureCount) {
+        batchOperation.value = '删除';
+        allBatchResult.value = result;
+        allBatchResultVisible.value = true;
+      }
       selectedKeys.value = [];
+      await loadInventoryData();
     }
     closeConfirmDialog();
     if ((type === 'delete' || type === 'purge') && product) {
@@ -3099,7 +3066,7 @@ const handleConfirm = async () => {
     } else if (type === 'batchPurge') {
       adminFeedback.deleted(`${selectedCount} 个商品`);
     } else if (type === 'clearRecycle') {
-      adminFeedback.deleted(`${recycleCount} 个回收站商品`);
+      if (!allBatchResultVisible.value) adminFeedback.deleted(`${recycleCount} 个回收站商品`);
     } else {
       adminFeedback.success('操作已完成');
     }

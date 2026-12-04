@@ -97,15 +97,15 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
     seed(prefix);
     authenticate("supply-chain");
     jdbc.update("UPDATE " + prefix + "_product_variants SET cost_price=20 WHERE " + prefix + "_product_id=998901");
-    if (prefix.equals("finished")) lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,998901L,false);
-    else accessoryLifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,998901L,false);
+    if (prefix.equals("finished")) lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,998901L);
+    else accessoryLifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,998901L);
     assertThat(jdbc.queryForList("SELECT price_source FROM " + prefix + "_product_guide_prices WHERE " + prefix + "_product_id=998901",String.class)).containsOnly("auto").hasSize(3);
     assertThat(jdbc.queryForList("SELECT price FROM " + prefix + "_product_guide_prices WHERE " + prefix + "_product_id=998901",BigDecimal.class)).allSatisfy(value -> assertThat(value).isEqualByComparingTo("80"));
     jdbc.update("DELETE FROM " + prefix + "_guide_price_settings WHERE id=1");
     jdbc.update("UPDATE " + prefix + "_product_guide_prices SET price_coefficient=3,price=60,price_source='manual' WHERE sku_id=998912");
     jdbc.update("UPDATE " + prefix + "_product_variants SET cost_price=30 WHERE " + prefix + "_product_id=998901");
-    if (prefix.equals("finished")) lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,998901L,false);
-    else accessoryLifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,998901L,false);
+    if (prefix.equals("finished")) lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,998901L);
+    else accessoryLifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,998901L);
     assertThat(jdbc.queryForObject("SELECT price FROM " + prefix + "_product_guide_prices WHERE sku_id=998912",BigDecimal.class)).isEqualByComparingTo("90");
     assertThat(jdbc.queryForObject("SELECT price_source FROM " + prefix + "_product_guide_prices WHERE sku_id=998912",String.class)).isEqualTo("manual");
   }

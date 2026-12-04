@@ -79,7 +79,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     permissionGuard.requireView(prefix());
     return ApiResponse.ok(permissionGuard.filterData(service.listWithPrices()).stream()
         .filter(item -> permissionGuard.hasPermission(prefix() + ".view")
-            || permissionGuard.hasPermission(permission(statusScope(isSupplyChain() ? item.getSourceStatus() : item.getStatus()), "view")))
+            || permissionGuard.hasPermission(permission(statusScope(item.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices).toList());
   }
 
@@ -91,7 +91,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     permissionGuard.requireDataPermission();
     SlabInventory item = service.visibleDetail(id);
     if (item == null) { throw new IllegalArgumentException("大板不存在或不可访问"); }
-    String scope = statusScope(isSupplyChain() ? item.getSourceStatus() : item.getStatus());
+    String scope = statusScope(item.effectiveState(isSupplyChain()));
     permissionGuard.requireAnyPermission(prefix() + ".view", permission(scope, "view"));
     permissionGuard.requirePermission(permission(scope, List.of("warehouse", "selling").contains(scope) ? "edit" : "detail"));
     return ApiResponse.ok(visiblePrices(item));
@@ -128,7 +128,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
       @PathVariable Long id, @Valid @RequestBody SlabInventory inventory) {
     SlabInventory existing = service.getById(id);
     if(existing==null) { throw new IllegalArgumentException("大板不存在"); }
-    String scope = statusScope(isSupplyChain()?existing.getSourceStatus():existing.getStatus());
+    String scope = statusScope(existing.effectiveState(isSupplyChain()));
     if (!List.of("warehouse","selling").contains(scope)) { throw new IllegalArgumentException("当前状态不能编辑"); }
     permissionGuard.requirePermission(permission(scope,"edit"));
     if (isSupplyChain() && !Objects.equals(existing.getSourceStatus(), inventory.getStatus())) {
@@ -187,7 +187,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
       SlabInventory item = service.getById(id);
       if (item == null) { throw new IllegalArgumentException("大板不存在或已被删除"); }
       com.zdm.platform.security.DataScope.requireAccess(permissionGuard.identity(), item.getCreatedByAccountId());
-      String state = isSupplyChain() ? item.getSourceStatus() : item.getStatus();
+      String state = item.effectiveState(isSupplyChain());
       switch (action) {
         case "shelf" -> requireStatusTransition(state, "selling");
         case "offShelf" -> requireStatusTransition(state, "offShelf");
@@ -204,7 +204,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   @PutMapping("/batch-status")
   public ApiResponse<Boolean> updateBatchStatus(@Valid @RequestBody SlabInventoryBatchStatusRequest request) {
     service.listByIds(request.ids()).stream()
-        .map(item -> isSupplyChain()?item.getSourceStatus():item.getStatus())
+        .map(item -> item.effectiveState(isSupplyChain()))
         .filter(Objects::nonNull)
         .distinct()
         .forEach(status -> requireStatusTransition(status, command(request)));
@@ -221,7 +221,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
         permission("recycle", "batch-purge"),
         permission("recycle", "clear"));
     SlabInventory inventory = service.getById(id);
-    if (inventory == null || (isSupplyChain() ? !"recycle".equals(inventory.getSourceStatus()) : (Boolean.TRUE.equals(inventory.getOperationsDeleted()) || (!"recycle".equals(inventory.getStatus()) && !inventory.isSourceUnavailable())))) {
+    if (inventory == null || (!"recycle".equals(inventory.effectiveState(isSupplyChain())) || (!isSupplyChain() && Boolean.TRUE.equals(inventory.getOperationsDeleted())))) {
       throw new IllegalArgumentException("只有回收站中的大板可以彻底删除");
     }
     return ApiResponse.ok(service.purgeFromRecycle(id));
@@ -248,7 +248,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     if (inventory == null) {
       throw new IllegalArgumentException("大板不存在或已被删除");
     }
-    String scope = statusScope(isSupplyChain()?inventory.getSourceStatus():inventory.getStatus());
+    String scope = statusScope(inventory.effectiveState(isSupplyChain()));
     if (!"warehouse".equals(scope) && !"selling".equals(scope)) {
       throw new IllegalArgumentException("只有仓库中或已上架的大板可以删除");
     }

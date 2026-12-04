@@ -163,9 +163,12 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     long good=store?storeReady(resource):sourceReady(resource),selling=store?storeReady(resource):sourceReady(resource),bad=store?storeReady(resource):sourceReady(resource),last=store?storeReady(resource):sourceReady(resource);
     String table=table(resource),state=store?"status":"source_status";
     jdbc.update("UPDATE "+table+" SET "+state+"='selling' WHERE id=?",selling);
-    long badDisplay=displayed(resource,bad);
-    if(store) { jdbc.update("UPDATE "+table(resource.substring(6))+" SET source_status='warehouse',source_block_reason='OFF_SHELF' WHERE id=?",badDisplay); }
-    else { jdbc.update("UPDATE "+table+" SET "+("slabs".equals(resource)?"stock":"total_stock")+"=0 WHERE id=?",bad); }
+    if (store) {
+      jdbc.update("UPDATE "+table(resource.substring(6))+" SET source_status='warehouse',source_block_reason='OFF_SHELF' WHERE id=?",displayed(resource,good));
+      jdbc.update("UPDATE "+table+" SET store_category_id=NULL WHERE id=?",bad);
+    } else {
+      jdbc.update("UPDATE "+table+" SET "+("slabs".equals(resource)?"stock":"total_stock")+"=0 WHERE id=?",bad);
+    }
     long goodBefore=shelfLogs(resource,good),sellingBefore=shelfLogs(resource,selling),badBefore=shelfLogs(resource,bad),lastBefore=shelfLogs(resource,last);
     batchIdentity(resource);
     var response=mvc.perform(post("/api/admin/"+resource+"/all-batch-shelf").contentType("application/json").content(json.writeValueAsBytes(java.util.Map.of("ids",List.of(good,selling,bad,last,good))))).andExpect(status().isOk()).andReturn().getResponse();

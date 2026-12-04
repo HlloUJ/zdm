@@ -9,6 +9,11 @@ import java.util.List;
 
 @TableName("suppliers")
 public class Supplier extends BaseEntity implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned {
+  @com.baomidou.mybatisplus.annotation.TableLogic(value = "null", delval = "NOW(6)")
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private java.time.LocalDateTime deletedAt;
+  public java.time.LocalDateTime getDeletedAt() { return deletedAt; }
+
   @NotBlank
   private String name;
 

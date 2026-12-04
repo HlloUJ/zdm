@@ -58,7 +58,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     permissionGuard.requireDataPermission();
     FinishedProduct product = service.visibleDetail(id);
     if (product == null) { throw new IllegalArgumentException("成品现货不存在或不可访问"); }
-    String status = scope(product.getStatus());
+    String status = scope(product.effectiveState(false));
     permissionGuard.requireAnyPermission(PERMISSION_PREFIX + ".view", permission(status, "view"));
     permissionGuard.requirePermission(permission(status, List.of("warehouse", "selling").contains(status) ? "edit" : "detail"));
     return ApiResponse.ok(service.withDetails(product));
@@ -120,7 +120,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(permissionGuard.filterData(service.listWithDetails()).stream()
         .filter(product -> permissionGuard.hasPermission(prefix() + ".view")
-            || permissionGuard.hasPermission(permission(scope(isSupplyChain() ? product.getSourceStatus() : product.getStatus()), "view")))
+            || permissionGuard.hasPermission(permission(scope(product.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices)
         .toList());
   }
@@ -142,8 +142,8 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     FinishedProduct product = service.getById(id);
     if (product == null) { throw new IllegalArgumentException("成品现货不存在或已被删除"); }
     permissionGuard.requireData(product);
-    permissionGuard.requireAnyPermission(permission(scope(product.getSourceStatus()), "shelf"),
-        permission(scope(product.getSourceStatus()), "batch-shelf"));
+    permissionGuard.requireAnyPermission(permission(scope(product.effectiveState(true)), "shelf"),
+        permission(scope(product.effectiveState(true)), "batch-shelf"));
     service.checkSourceShelf(id);
     return ApiResponse.ok(true);
   }
@@ -155,8 +155,8 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     FinishedProduct product = service.getById(id);
     if (product == null) { throw new IllegalArgumentException("成品现货不存在或已被删除"); }
     permissionGuard.requireData(product);
-    permissionGuard.requireAnyPermission(permission(scope(product.getStatus()), "shelf"),
-        permission(scope(product.getStatus()), "batch-shelf"));
+    permissionGuard.requireAnyPermission(permission(scope(product.effectiveState(false)), "shelf"),
+        permission(scope(product.effectiveState(false)), "batch-shelf"));
     service.checkOperationsShelf(id);
     return ApiResponse.ok(true);
   }
@@ -188,36 +188,36 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
       throw new IllegalArgumentException("成品现货不存在或已被删除");
     }
     permissionGuard.requireData(existing);
-    if ("offShelf".equals(product.getOperation()) && !"selling".equals(isSupplyChain() ? existing.getSourceStatus() : existing.getStatus())) {
+    if ("offShelf".equals(product.getOperation()) && !"selling".equals(existing.effectiveState(isSupplyChain()))) {
       throw new IllegalArgumentException("只有已上架商品可以下架");
     }
-    if ("selling".equals(isSupplyChain() ? existing.getSourceStatus() : existing.getStatus())
+    if ("selling".equals(existing.effectiveState(isSupplyChain()))
         && "warehouse".equals(product.getStatus()) && !editForm && !"offShelf".equals(product.getOperation())) {
       throw new org.springframework.security.access.AccessDeniedException("下架必须使用下架操作");
     }
     if (isSupplyChain()) {
       if (editForm) {
-        permissionGuard.requirePermission(permission(scope(existing.getSourceStatus()), "edit"));
+        permissionGuard.requirePermission(permission(scope(existing.effectiveState(true)), "edit"));
       }
       if (!java.util.Objects.equals(existing.getSourceStatus(),product.getStatus())) {
         boolean editToWarehouse = editForm && "selling".equals(existing.getSourceStatus()) && "warehouse".equals(product.getStatus());
         String action = editToWarehouse ? "off-shelf" : transitionAction(existing.getSourceStatus(),product.getStatus());
-        permissionGuard.requireAnyPermission(permission(scope(existing.getSourceStatus()),action),permission(scope(existing.getSourceStatus()),"batch-"+action));
+        permissionGuard.requireAnyPermission(permission(scope(existing.effectiveState(true)),action),permission(scope(existing.effectiveState(true)),"batch-"+action));
         if (editToWarehouse || (editForm && "warehouse".equals(existing.getSourceStatus()) && "selling".equals(product.getStatus()))) {
           return ApiResponse.ok(visiblePrices(service.updateWithDetails(id, product, true)));
         }
-        if("selling".equals(product.getStatus()) && permissionGuard.hasPermission(permission(scope(existing.getSourceStatus()),"edit"))) { return ApiResponse.ok(visiblePrices(service.updateWithDetails(id,product))); }
+        if("selling".equals(product.getStatus()) && permissionGuard.hasPermission(permission(scope(existing.effectiveState(true)),"edit"))) { return ApiResponse.ok(visiblePrices(service.updateWithDetails(id,product))); }
         return ApiResponse.ok(visiblePrices(service.sourceTransition(id,"offShelf".equals(product.getOperation()) ? "offShelf" : product.getStatus(),product.getOffShelfReason(),product.getOffShelfDetail())));
       }
-      permissionGuard.requirePermission(permission(scope(existing.getSourceStatus()),"edit"));
+      permissionGuard.requirePermission(permission(scope(existing.effectiveState(true)),"edit"));
       return ApiResponse.ok(visiblePrices(editForm
           ? service.updateWithDetails(id, product, true)
           : service.updateWithDetails(id, product)));
     }
-    if (existing.isSourceUnavailable() || Boolean.TRUE.equals(existing.getOperationsDeleted())) {
-      throw new IllegalArgumentException("该商品已被供应链删除或运营已彻底删除，不能执行此操作");
+    if (Boolean.TRUE.equals(existing.getOperationsDeleted())) {
+      throw new IllegalArgumentException("运营商品已被彻底删除，不能执行此操作");
     }
-    String source = scope(existing.getStatus());
+    String source = scope(existing.effectiveState(false));
     if (!java.util.Objects.equals(existing.getStatus(), product.getStatus())) {
       String action = transitionAction(existing.getStatus(), product.getStatus());
       permissionGuard.requireAnyPermission(permission(source, action), permission(source, "batch-" + action));
@@ -249,7 +249,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
       throw new IllegalArgumentException("成品现货不存在或已被删除");
     }
     permissionGuard.requireData(existing);
-    String scope = scope(existing.getSourceStatus());
+    String scope = scope(existing.effectiveState(true));
     permissionGuard.requirePermission(permission(scope, "edit"));
     if (!List.of("warehouse", "selling").contains(scope)) {
       throw new IllegalArgumentException("当前状态不能修改成本价");
@@ -267,6 +267,13 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
     return ApiResponse.ok(visiblePrices(service.updateSourceCosts(id, costs)));
   }
 
+  @DeleteMapping("/recycle")
+  public ApiResponse<OperationsBatchShelfService.Result> clearRecycle() {
+    permissionGuard.requirePermission(permission("recycle", "clear"));
+    permissionGuard.requireDataPermission();
+    return ApiResponse.ok(service.clearRecycle());
+  }
+
   @Override
   @DeleteMapping("/{id}")
   public ApiResponse<Boolean> delete(@PathVariable Long id) {
@@ -274,7 +281,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
         permission("recycle", "purge"), permission("recycle", "batch-purge"), permission("recycle", "clear"));
     permissionGuard.requireDataPermission();
     FinishedProduct product = service.getById(id);
-    if (product == null || (isSupplyChain() ? !"recycle".equals(product.getSourceStatus()) : (Boolean.TRUE.equals(product.getOperationsDeleted()) || (!"recycle".equals(product.getStatus()) && !product.isSourceUnavailable())))) {
+    if (product == null || (!"recycle".equals(product.effectiveState(isSupplyChain())) || (!isSupplyChain() && Boolean.TRUE.equals(product.getOperationsDeleted())))) {
       throw new IllegalArgumentException("只有回收站中的成品现货可以彻底删除");
     }
     permissionGuard.requireData(product);

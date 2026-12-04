@@ -117,12 +117,14 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99408,99408,'规格A',1,20)");
     jdbc.update("INSERT INTO accessory_product_guide_prices (accessory_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES (99408,99408,'规格A',3,20,999)");
     authenticateDirectService();
+    jdbc.update("UPDATE accessory_products SET total_stock=1 WHERE id=99408");
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> lifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY, 99408L))
+        .hasMessageContaining("本端回收站");
+    jdbc.update("UPDATE accessory_products SET status='recycle' WHERE id=99408");
     lifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY, 99408L);
-    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM accessory_products WHERE id=99408", Boolean.class)).isFalse();
-    assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=99408", String.class)).isEqualTo("warehouse");
-    assertThat(jdbc.queryForObject("SELECT operations_invalidated_reason FROM accessory_products WHERE id=99408", String.class)).isNull();
-    assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99408", BigDecimal.class)).isEqualByComparingTo("60");
-    assertThat(jdbc.queryForList("SELECT operation_type FROM accessory_operation_logs WHERE product_id=99408 AND business_client_code='admin' ORDER BY id", String.class)).containsExactly("PURGE", "SOURCE_SHELF");
+    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM accessory_products WHERE id=99408", Boolean.class)).isTrue();
+    assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99408", BigDecimal.class)).isEqualByComparingTo("999");
+    assertThat(jdbc.queryForList("SELECT operation_type FROM accessory_operation_logs WHERE product_id=99408 AND business_client_code='admin' ORDER BY id", String.class)).containsExactly("PURGE");
   }
 
   @Test
@@ -146,7 +148,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products (id,name,sku,source_status,status,operations_deleted,created_by_account_id) VALUES (99407,'停用后新配件','disabled-still-served','selling','warehouse',FALSE,1)");
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99471,99407,'规格A',1,20)");
     authenticateSupplyChain();
-    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, 99407L, false);
+    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, 99407L);
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99407 AND store_level_id=99407", BigDecimal.class))
         .isEqualByComparingTo("30");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stores store JOIN accessory_product_prices price ON price.store_level_id=store.store_level_id WHERE store.id=1 AND price.accessory_product_id=99407", Long.class))
@@ -248,34 +250,20 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY,99202L,"selling");
     assertThat(jdbc.queryForObject("SELECT source_block_reason FROM accessory_products WHERE id=99202",String.class)).isNull();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain' AND operation_type='SHELF'",Long.class)).isEqualTo(2);
-    assertThat(jdbc.queryForObject("SELECT operations_invalidated_at FROM accessory_products WHERE id=99202",java.sql.Timestamp.class)).isNotNull();
-    assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=99202",String.class)).isEqualTo("selling");
-    assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99202",BigDecimal.class)).isEqualByComparingTo("123");
-    assertThat(jdbc.queryForObject("SELECT operation_summary FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='admin' ORDER BY id DESC LIMIT 1",String.class))
-        .isEqualTo("供应链已下架该商品");
-    assertThat(jdbc.queryForObject("SELECT before_status FROM accessory_operation_logs WHERE id=?",String.class,firstId)).isNull();
-    assertThat(jdbc.queryForObject("SELECT before_status FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='admin' ORDER BY id DESC LIMIT 1",String.class)).isEqualTo("selling");
-    // Existing records are normalized for reading and filtering, without rewriting history.
+    assertThat(jdbc.queryForObject("SELECT operations_invalidated_at FROM accessory_products WHERE id=99202", java.sql.Timestamp.class)).isNull();
+    assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=99202", String.class)).isEqualTo("selling");
+    assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99202", BigDecimal.class)).isEqualByComparingTo("123");
     jdbc.update("UPDATE accessory_operation_logs SET operation_type='SOURCE_SYNC',before_status='warehouse',operation_summary='旧入仓文案' WHERE id=?",firstId);
     authenticateDirectService();
-    var page=logs.listPage("上架日志商品","SOURCE_SHELF",null,null,null,1,20);
-    assertThat(page.total()).isEqualTo(1);
-    assertThat(page.records()).allMatch(log -> "SOURCE_SHELF".equals(log.getOperationType()));
-    assertThat(logs.detail(firstId).getBeforeStatus()).isNull();
+    assertThat(logs.listPage("上架日志商品","SOURCE_SYNC",null,null,null,1,20).records()).singleElement()
+        .satisfies(log -> assertThat(log.getOperationSummary()).isEqualTo("旧入仓文案"));
+    assertThat(logs.detail(firstId).getBeforeStatus()).isEqualTo("warehouse");
     assertThat(logs.detail(firstId).getAfterStatus()).isEqualTo("warehouse");
-    assertThat(logs.detail(firstId).getOperationSummary()).isEqualTo(AccessoryOperationLogService.SOURCE_SHELF_SUMMARY);
-    assertThat(logs.listPage("上架日志商品","SOURCE_SYNC",null,null,null,1,20).total()).isZero();
-    assertThat(logs.listPage("上架日志商品",null,null,null,null,1,20).total()).isEqualTo(2);
-    assertThat(logs.listPage("上架日志商品","SOURCE_OFF_SHELF",null,null,null,1,20).records())
-        .singleElement().satisfies(log -> assertThat(log.getOperationSummary()).isEqualTo("供应链已下架该商品"));
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain' AND operation_type='RESTORE'",Long.class)).isZero();
-    assertThat(jdbc.queryForObject("SELECT operation_type FROM accessory_operation_logs WHERE id=?",String.class,firstId)).isEqualTo("SOURCE_SYNC");
     org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
         new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(identity,null,List.of()));
-    long expectedOperationsLogs = 2;
+    long expectedOperationsLogs = 1;
     for (String target : List.of("offShelf", "recycle", "warehouse", "selling", "recycle", "purged")) {
       lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY,99202L,target,"调整",null);
-      if (List.of("offShelf", "recycle", "purged").contains(target)) { expectedOperationsLogs++; }
       assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='admin'",Long.class))
           .as("运营日志数量：%s", target).isEqualTo(expectedOperationsLogs);
       assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=99202",String.class)).isEqualTo("selling");
@@ -283,7 +271,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     }
     assertThat(jdbc.queryForList("SELECT operation_type FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain' ORDER BY id",String.class))
         .containsExactly("SHELF", "OFF_SHELF", "SHELF", "OFF_SHELF", "DELETE_TO_RECYCLE", "RESTORE", "SHELF", "DELETE_TO_RECYCLE", "PURGE");
-    assertThat(jdbc.queryForObject("SELECT operation_type FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='admin' ORDER BY id DESC LIMIT 1",String.class)).isEqualTo("SOURCE_PURGE");
+    assertThat(jdbc.queryForObject("SELECT operation_type FROM accessory_operation_logs WHERE product_id=99202 AND business_client_code='admin' ORDER BY id DESC LIMIT 1",String.class)).isEqualTo("SOURCE_SYNC");
   }
 
   @Test
@@ -297,20 +285,15 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     }
     authenticateDirectService();
     var page = logs.listPage("旧供应链日志",null,null,null,null,1,2);
-    assertThat(page.total()).isEqualTo(4);
-    assertThat(page.records()).hasSize(2).allMatch(log -> !"SOURCE_SYNC".equals(log.getOperationType()));
-    assertThat(logs.listPage("旧供应链日志","SOURCE_SHELF",null,null,null,1,20).total()).isEqualTo(1);
-    var offShelf = logs.listPage("旧供应链日志","SOURCE_OFF_SHELF",null,null,null,1,20).records().getFirst();
-    assertThat(logs.detail(offShelf.getId()).getOperationType()).isEqualTo("SOURCE_OFF_SHELF");
-    assertThat(logs.detail(offShelf.getId()).getOperationSummary()).isEqualTo("供应链已下架该商品");
-    var deleted = logs.listPage("旧供应链日志","SOURCE_PURGE",null,null,null,1,20);
-    assertThat(deleted.total()).isEqualTo(1);
-    assertThat(logs.detail(deleted.records().getFirst().getId()).getOperationSummary()).isEqualTo("供应链已彻底删除该商品");
-    assertThat(logs.listPage("旧供应链日志","SOURCE_DELETE_TO_RECYCLE",null,null,null,1,20).total()).isEqualTo(1);
-    for (Long hidden : jdbc.queryForList("SELECT id FROM accessory_operation_logs WHERE product_id=99302 AND JSON_UNQUOTE(JSON_EXTRACT(change_details, '$.\"来源状态\".after')) = 'warehouse'",Long.class)) {
-      org.assertj.core.api.Assertions.assertThatThrownBy(() -> logs.detail(hidden)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(page.total()).isEqualTo(5);
+    assertThat(page.records()).hasSize(2).allMatch(log -> "SOURCE_SYNC".equals(log.getOperationType()));
+    var historical = logs.listPage("旧供应链日志","SOURCE_SYNC",null,null,null,1,20);
+    assertThat(historical.records()).hasSize(5);
+    for (var row : historical.records()) {
+      var detail = logs.detail(row.getId());
+      assertThat(detail.getOperationSummary()).isEqualTo("旧笼统文案");
+      assertThat(detail.getChangeDetails()).contains("来源状态");
     }
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99302 AND operation_type='SOURCE_SYNC'",Long.class)).isEqualTo(5);
   }
 
   @Test
@@ -332,13 +315,10 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     authenticateDirectService();
     assertThat(logs.listPage("删除日志边界",null,null,null,null,1,1).total()).isEqualTo(3);
     assertThat(logs.listPage("删除日志边界",null,null,null,null,2,1).records()).hasSize(1);
-    var deleted = logs.listPage("删除日志边界","SOURCE_PURGE",null,null,null,1,20);
-    assertThat(deleted.total()).isEqualTo(1);
-    assertThat(logs.detail(deleted.records().getFirst().getId()).getChangeDetails()).contains("purged");
+    var historical = logs.listPage("删除日志边界","SOURCE_DELETE",null,null,null,1,20);
+    assertThat(historical.total()).isEqualTo(2);
+    assertThat(historical.records()).allMatch(log -> "供应链已删除该商品".equals(log.getOperationSummary()));
     assertThat(logs.listPage("删除日志边界","DELETE_TO_RECYCLE",null,null,null,1,20).total()).isEqualTo(1);
-    var recycled = logs.listPage("删除日志边界","SOURCE_DELETE_TO_RECYCLE",null,null,null,1,20);
-    assertThat(recycled.total()).isEqualTo(1);
-    assertThat(logs.detail(recycled.records().getFirst().getId()).getOperationSummary()).isEqualTo("供应链已将该商品删除至回收站");
     var identity = new com.zdm.platform.security.CurrentIdentity(1L,1L,1L,null,"supply-chain",null,null,
         "供应链人员","all",List.of("SUPER_ADMIN"),List.of("all"));
     org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
@@ -350,7 +330,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     // Slab source recycle is visible as its own downstream action too.
     jdbc.update("INSERT INTO slab_inventory (id,name,serial_no,source_status,status,operations_deleted) VALUES (99303,'大板日志边界','slab-log-boundary','warehouse','selling',FALSE)");
     lifecycle.sourceTransition(AccessoryLifecycleService.Kind.SLAB,99303L,"recycle");
-    assertThat(jdbc.queryForObject("SELECT operation_type FROM slab_operation_logs WHERE slab_id=99303 AND business_client_code='admin'",String.class)).isEqualTo("SOURCE_DELETE_TO_RECYCLE");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99303 AND business_client_code='admin'",Long.class)).isZero();
     assertThat(AccessoryLifecycleService.sourceBlockMessage("recycle", null))
         .isEqualTo("该商品已被供应链删除至回收站");
     assertThat(AccessoryLifecycleService.sourceBlockMessage("purged", null))
@@ -372,10 +352,10 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(page.total()).isEqualTo(5);
     assertThat(page.records()).extracting(AccessoryOperationLog::getBeforeStatus).containsExactlyInAnyOrderElementsOf(states);
     for (AccessoryOperationLog row : page.records()) {
-      assertThat(row.getAfterStatus()).isEqualTo("purged");
+      assertThat(row.getAfterStatus()).isNull();
       AccessoryOperationLog detail = logs.detail(row.getId());
       assertThat(detail.getBeforeStatus()).isEqualTo(row.getBeforeStatus());
-      assertThat(detail.getAfterStatus()).isEqualTo("purged");
+      assertThat(detail.getAfterStatus()).isNull();
     }
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99304 AND after_status IS NULL",Long.class)).isEqualTo(5);
   }
@@ -445,7 +425,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
                (99404,99442,'规格B',99404,'手工定价级别',2.5,10,25,'manual')
         """);
     authenticateSupplyChain();
-    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,99404L,true);
+    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,99404L);
     var repriced = prices.listPrices(99404L);
     assertThat(repriced).hasSize(2).allSatisfy(price -> assertThat(price.getPriceSource()).isEqualTo("manual"));
     var first = repriced.stream().filter(price -> price.getSkuId().equals(99441L)).findFirst().orElseThrow();
@@ -469,7 +449,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_product_prices (accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source,source_configuration_id) VALUES (99405,99451,'规格A',99405,'已停用四级',1.2,10,12,'auto',99405)");
 
     authenticateSupplyChain();
-    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,99405L,false);
+    lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,99405L);
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99405",BigDecimal.class))
         .isEqualByComparingTo("12");
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99406",BigDecimal.class))

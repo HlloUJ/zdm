@@ -71,9 +71,9 @@ public class OperationsBatchShelfService {
         lifecycle.lock(ProductLifecycleService.Kind.FINISHED, id);
         FinishedProduct item = finished.getById(id);
         guard.requireData(item);
-        requireStateView(prefix, item.getStatus());
+        requireStateView(prefix, item.effectiveState(false));
         lifecycle.requireFinishedOperational(item);
-        requireWarehouse(item.getStatus());
+        requireWarehouse(item.effectiveState(false));
         FinishedProduct request = new FinishedProduct(); request.setStatus("selling");
         finished.updateOperationWithDetails(id, request, false);
       }
@@ -81,9 +81,9 @@ public class OperationsBatchShelfService {
         accessoryLifecycle.lock(AccessoryLifecycleService.Kind.ACCESSORY, id);
         AccessoryProduct item = accessory.getById(id);
         guard.requireData(item);
-        requireStateView(prefix, item.getStatus());
+        requireStateView(prefix, item.effectiveState(false));
         accessoryLifecycle.requireAccessoryOperational(item);
-        requireWarehouse(item.getStatus());
+        requireWarehouse(item.effectiveState(false));
         AccessoryProduct request = new AccessoryProduct(); request.setStatus("selling");
         accessory.updateOperationWithDetails(id, request, false);
       }
@@ -91,9 +91,9 @@ public class OperationsBatchShelfService {
         lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
         SlabInventory item = slabs.getById(id);
         guard.requireData(item);
-        requireStateView(prefix, item.getStatus());
+        requireStateView(prefix, item.effectiveState(false));
         lifecycle.requireSlabOperational(item);
-        requireWarehouse(item.getStatus());
+        requireWarehouse(item.effectiveState(false));
         slabs.updateStatuses(List.of(id), "selling", null, null);
       }
       default -> throw new IllegalArgumentException("商品模块不正确");

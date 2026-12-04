@@ -20,30 +20,23 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperationLogMapper, AccessoryOperationLog> {
-  static final String SOURCE_SHELF_SUMMARY = "供应链已上架，商品进入运营管理平台仓库";
+  static final String SOURCE_SHELF_SUMMARY = ProductUpstreamState.receiptSummary(false);
   @org.springframework.beans.factory.annotation.Autowired
   private AccessoryStateActivityService stateActivities;
   private final JdbcTemplate jdbc;
   private final ObjectMapper json;
   private final CurrentIdentityProvider identities;
   private final MediaHistoryService history;
-  private final StoreAccessoryUpstreamLogService storeUpstreamLogs;
 
   @org.springframework.beans.factory.annotation.Autowired
   public AccessoryOperationLogService(JdbcTemplate jdbc, ObjectMapper json,
-      CurrentIdentityProvider identities, MediaHistoryService history,
-      StoreAccessoryUpstreamLogService storeUpstreamLogs) {
+      CurrentIdentityProvider identities, MediaHistoryService history) {
     this.jdbc = jdbc;
     this.json = json;
     this.identities = identities;
     this.history = history;
-    this.storeUpstreamLogs = storeUpstreamLogs;
   }
 
-  AccessoryOperationLogService(JdbcTemplate jdbc, ObjectMapper json,
-      CurrentIdentityProvider identities, MediaHistoryService history) {
-    this(jdbc, json, identities, history, null);
-  }
 
   @org.springframework.beans.factory.annotation.Autowired
   private AccessorySupplyEditAuditService supplyEditAudit;
@@ -52,8 +45,8 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     return supplyEditAudit.prepare(product, snapshot(product, false));
   }
 
-  void recordSupplyEdit(AccessoryProduct product, AccessorySupplyEditAuditService.EditContext context) {
-    supplyEditAudit.record(product, context, snapshot(product, false));
+  void recordSupplyEdit(AccessoryProduct product, AccessorySupplyEditAuditService.EditContext context, boolean logSourceEdit) {
+    supplyEditAudit.record(product, context, snapshot(product, false), logSourceEdit);
   }
 
   public Map<String, Object> snapshot(AccessoryProduct product) {
@@ -231,10 +224,6 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("商品操作日志保存失败", error); }
     save(log);
     stateActivities.record("accessory",log.getBusinessClientCode(),product.getId(),log.getBeforeStatus(),log.getAfterStatus(),log.getOperatorAccountId(),log.getOperatorClientCode(),log.getOperationType(),log.getStandardReason(),log.getDetailReason());
-    if ("admin".equals(identity.clientCode()) && storeUpstreamLogs != null
-        && List.of("SHELF", "OFF_SHELF", "DELETE_TO_RECYCLE").contains(type)) {
-      storeUpstreamLogs.operationsChange(product.getId(), type, previousStatus, nextStatus);
-    }
     Map<String, Long> references = new LinkedHashMap<>();
     retainMedia(before, "before", references);
     retainMedia(after, "after", references);
@@ -279,10 +268,10 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     log.setProductName(product.getName());
     log.setMerchantCode(product.getSku());
     log.setPublisherType(product.getPublisherType());
-    log.setOperationType("SOURCE_SHELF");
-    log.setOperationSummary(SOURCE_SHELF_SUMMARY);
+    log.setOperationType(reentry ? "REENTRY" : "SOURCE_SHELF");
+    log.setOperationSummary(ProductUpstreamState.receiptSummary(reentry));
     log.setAfterStatus(product.getStatus());
-    log.setOperationSource(reentry ? "MANUAL" : "SUPPLY_CHAIN");
+    log.setOperationSource("SUPPLY_CHAIN");
     log.setOperatorName(identity.displayName());
     log.setOperatorAccountId(identity.accountId());
     log.setOperatedAt(LocalDateTime.now());
@@ -419,23 +408,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
       conditions.add("(product_name LIKE ? OR merchant_code LIKE ? OR CAST(product_id AS CHAR) LIKE ?)");
       for (int i = 0; i < 3; i++) { args.add("%" + keyword.trim() + "%"); }
     }
-    String sourceTarget = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(change_details, '$.\"来源状态\".after')), '')";
-    String visibleType = "CASE WHEN business_client_code='admin' AND operation_type='REENTRY' THEN 'SOURCE_SHELF' WHEN business_client_code='admin' AND operation_type='SOURCE_DELETE' THEN CASE "
-        + sourceTarget + " WHEN 'recycle' THEN 'SOURCE_DELETE_TO_RECYCLE' ELSE 'SOURCE_PURGE' END "
-        + "WHEN business_client_code='admin' AND operation_type='SOURCE_SYNC' THEN CASE "
-        + sourceTarget + " WHEN 'selling' THEN 'SOURCE_SHELF' WHEN 'offShelf' THEN 'SOURCE_OFF_SHELF'"
-        + " WHEN 'recycle' THEN 'SOURCE_DELETE_TO_RECYCLE' WHEN 'purged' THEN 'SOURCE_PURGE'"
-        + " ELSE 'SOURCE_INTERNAL' END "
-        + "WHEN operation_type='PRICE_UPDATE' AND operation_source='MANUAL' THEN 'UPDATE' "
-        + "ELSE operation_type END";
-    conditions.add("(" + visibleType + ")<>'SOURCE_INTERNAL'");
-    if (type != null && !type.isBlank()) {
-      if ("RESTORE".equals(type)) {
-        conditions.add("(" + visibleType + ") IN ('RESTORE','RESTORE_WAREHOUSE','RESTORE_RECYCLE')");
-      } else {
-        conditions.add("(" + visibleType + ")=?"); args.add(type);
-      }
-    }
+    ProductLogTypeFilter.add(conditions, args, type);
     if (operator != null && !operator.isBlank()) { conditions.add("operator_name LIKE ?"); args.add("%" + operator.trim() + "%"); }
     if (start != null) { conditions.add("operated_at>=?"); args.add(start.atStartOfDay()); }
     if (end != null) { conditions.add("operated_at<?"); args.add(end.plusDays(1).atStartOfDay()); }
@@ -445,7 +418,6 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     args.add((page - 1) * size);
     List<AccessoryOperationLog> records = jdbc.query("SELECT * FROM accessory_operation_logs" + where
         + " ORDER BY operated_at DESC,id DESC LIMIT ? OFFSET ?", BeanPropertyRowMapper.newInstance(AccessoryOperationLog.class), args.toArray());
-    records.forEach(this::normalizeOperation);
     return new AccessoryOperationLogPage(records, count == null ? 0 : count, page, size);
   }
 
@@ -454,13 +426,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     if (log == null || !identities.require().clientCode().equals(log.getBusinessClientCode())) { throw new IllegalArgumentException("操作日志不存在"); }
     com.zdm.platform.security.DataScope.requireAccess(identities.require(), log.getProductCreatedByAccountId());
     try {
-      ObjectNode changes = (ObjectNode) json.readTree(log.getChangeDetails());
-      String sourceTarget = changes.path("来源状态").path("after").asText();
-      if ("admin".equals(log.getBusinessClientCode())
-          && "SOURCE_SYNC".equals(log.getOperationType())
-          && !List.of("selling", "offShelf", "recycle", "purged").contains(sourceTarget)) {
-        throw new IllegalArgumentException("操作日志不存在");
-      }
+      ObjectNode changes = log.getChangeDetails() == null ? json.createObjectNode() : (ObjectNode) json.readTree(log.getChangeDetails());
       resolveLegacyCategory(changes, log.getProductId());
       if (!changes.has("销售属性名称") && changes.has("销售规格")) {
         ObjectNode names = changes.putObject("销售属性名称");
@@ -488,50 +454,6 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
       }
       log.setChangeDetails(json.writeValueAsString(changes));
     } catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("操作日志读取失败", error); }
-    normalizeOperation(log);
     return log;
-  }
-
-  private void normalizeOperation(AccessoryOperationLog log) {
-    if ("admin".equals(log.getBusinessClientCode()) && "REENTRY".equals(log.getOperationType())) {
-      log.setOperationType("SOURCE_SHELF");
-      log.setOperationSummary(SOURCE_SHELF_SUMMARY);
-    }
-    if ("PRICE_UPDATE".equals(log.getOperationType()) && "MANUAL".equals(log.getOperationSource())) {
-      log.setOperationType("UPDATE");
-      log.setOperationSummary("编辑商品");
-    }
-    if ("admin".equals(log.getBusinessClientCode()) && "PURGE".equals(log.getOperationType())
-        && (log.getAfterStatus() == null || log.getAfterStatus().isBlank())) {
-      log.setAfterStatus("purged");
-    }
-    if (!"admin".equals(log.getBusinessClientCode()) || !List.of("SOURCE_SYNC", "SOURCE_SHELF", "SOURCE_OFF_SHELF", "SOURCE_DELETE", "SOURCE_DELETE_TO_RECYCLE", "SOURCE_PURGE").contains(log.getOperationType())) { return; }
-    try {
-      JsonNode changes = json.readTree(log.getChangeDetails());
-      if (changes == null) { return; }
-      String target = changes.path("来源状态").path("after").asText();
-      if ("SOURCE_SYNC".equals(log.getOperationType())) {
-        log.setOperationType(switch (target) {
-          case "selling" -> "SOURCE_SHELF";
-          case "offShelf" -> "SOURCE_OFF_SHELF";
-          case "recycle" -> "SOURCE_DELETE_TO_RECYCLE";
-          case "purged" -> "SOURCE_PURGE";
-          default -> "SOURCE_INTERNAL";
-        });
-      }
-      if ("SOURCE_DELETE".equals(log.getOperationType())) {
-        log.setOperationType("recycle".equals(target) ? "SOURCE_DELETE_TO_RECYCLE" : "SOURCE_PURGE");
-      }
-      if ("SOURCE_OFF_SHELF".equals(log.getOperationType())) { log.setOperationSummary("供应链已下架该商品"); }
-      if ("SOURCE_DELETE_TO_RECYCLE".equals(log.getOperationType())) { log.setOperationSummary("供应链已将该商品删除至回收站"); }
-      if ("SOURCE_PURGE".equals(log.getOperationType())) { log.setOperationSummary("供应链已彻底删除该商品"); }
-      if ("SOURCE_SHELF".equals(log.getOperationType()) && (changes.has("入仓价格") || changes.has("销售规格") && changes.has("商品ID"))) {
-        log.setOperationSummary(SOURCE_SHELF_SUMMARY);
-        log.setBeforeStatus(null);
-        log.setAfterStatus("warehouse");
-      }
-    } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
-      throw new IllegalStateException("操作日志读取失败", error);
-    }
   }
 }

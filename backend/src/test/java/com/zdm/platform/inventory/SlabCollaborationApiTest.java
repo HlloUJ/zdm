@@ -173,7 +173,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO slab_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     fixture("warehouse", "selling", false, 1L);
     identity("supply-chain", "all", "all");
-    lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L,false);
+    lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L);
     assertThat(slabs.getById(99601L).getOperationsDeleted()).isFalse();
     assertThat(slabs.getById(99601L).getStatus()).isEqualTo("warehouse");
     assertThat(prices.listPrices(99601L)).isEmpty();
@@ -190,7 +190,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     assertThat(prices.listPrices(99601L).getFirst().getPriceSource()).isEqualTo("manual");
     jdbc.update("UPDATE slab_inventory SET cost_price=20 WHERE id=99601");
     sqlSession.clearCache();
-    lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L,false);
+    lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L);
     assertThat(prices.listPrices(99601L).getFirst().getPriceCoefficient()).isEqualByComparingTo("1.5");
     assertThat(prices.listPrices(99601L).getFirst().getPrice()).isEqualByComparingTo("30");
   }
@@ -200,16 +200,20 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   void operationsPurgeRecordsTerminalStatusAndReadsLegacyLogs(String beforeStatus) {
     fixture(beforeStatus, "offShelf", false, 1L);
     identity("admin", "all", "all");
+    if (!"recycle".equals(beforeStatus)) {
+      assertThatThrownBy(() -> slabs.removeById(99601L)).hasMessageContaining("本端回收站");
+      slabs.deleteFromManagement(99601L,null,null);
+    }
     slabs.removeById(99601L);
     assertThat(jdbc.queryForObject("SELECT after_status FROM slab_operation_logs WHERE slab_id=99601 AND operation_type='PURGE'", String.class))
         .isEqualTo("purged");
     var recorded = logs.listPage("SLAB-COLLAB", "PURGE", null, null, null, 1, 10).records().getFirst();
-    assertThat(recorded.getBeforeStatus()).isEqualTo(beforeStatus);
+    assertThat(recorded.getBeforeStatus()).isEqualTo("recycle");
     assertThat(recorded.getAfterStatus()).isEqualTo("purged");
     jdbc.update("UPDATE slab_operation_logs SET after_status=NULL WHERE slab_id=99601 AND operation_type='PURGE'");
     var legacy = logs.listPage("SLAB-COLLAB", "PURGE", null, null, null, 1, 10).records().getFirst();
-    assertThat(legacy.getBeforeStatus()).isEqualTo(beforeStatus);
-    assertThat(legacy.getAfterStatus()).isEqualTo("purged");
+    assertThat(legacy.getBeforeStatus()).isEqualTo("recycle");
+    assertThat(legacy.getAfterStatus()).isNull();
     assertThat(jdbc.queryForObject("SELECT after_status FROM slab_operation_logs WHERE slab_id=99601 AND operation_type='PURGE'", String.class)).isNull();
   }
 
@@ -335,14 +339,14 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO slab_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     fixture("warehouse", "selling", false, 1L);
     identity("supply-chain", "all", "all");
-    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, 99601L, false);
+    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, 99601L);
     identity("admin", "all", "all");
     storeLevels.updateStatus(99619L, "disabled");
     assertThat(prices.listPrices(99601L)).singleElement().satisfies(price ->
         assertThat(price.getPrice()).isEqualByComparingTo("14"));
     jdbc.update("INSERT INTO slab_inventory (id,name,serial_no,status,source_status,operations_deleted,created_by_account_id,stock,cost_price) VALUES (99602,'停用后新大板','SLAB-DISABLED-LEVEL','warehouse','selling',FALSE,1,2,20)");
     identity("supply-chain", "all", "all");
-    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, 99602L, false);
+    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, 99602L);
     assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=99602 AND store_level_id=99619", BigDecimal.class))
         .isEqualByComparingTo("28");
     prices.requireCompletePrices(99602L);
@@ -389,12 +393,12 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     var json=new com.fasterxml.jackson.databind.ObjectMapper();
     for(var record:records) {
       var details=json.readTree(record.getChangeDetails());
-      assertThat(record.getBeforeStatus()).isNull();
-      assertThat(record.getOperationSummary()).isEqualTo(FinishedOperationLogService.SOURCE_SHELF_SUMMARY);
+      assertThat(record.getOperationSummary()).isEqualTo(jdbc.queryForObject("SELECT operation_summary FROM slab_operation_logs WHERE id=?",String.class,record.getId()));
+      assertThat(record.getBeforeStatus()).isEqualTo(jdbc.queryForObject("SELECT before_status FROM slab_operation_logs WHERE id=?",String.class,record.getId()));
       assertThat(details.path("长度").path("after").asInt()).isEqualTo(2000);
       assertThat(details.path("面积").path("after").decimalValue()).isEqualByComparingTo("3.6");
       assertThat(details.path("成本价").path("after").asInt()).isEqualTo(10);
-      assertThat(details.has("入仓价格")).isFalse();
+      assertThat(details.has("入仓价格")).isEqualTo("SOURCE_SYNC".equals(record.getOperationType()));
       assertThat(details.has("1:1主图")).isTrue();
     }
   }
@@ -428,49 +432,26 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     mvc.perform(get("/api/admin/slabs")).andExpect(jsonPath("$.data[?(@.id == 99601)]").isEmpty());
   }
 
-  @Test void sourceActionsLogBothSidesAndKeepPurgedSourceReadableUntilOperationsPurge() throws Exception {
+  @Test void sourceActionsLogLocallyAndKeepPurgedSourceReadableByOperations() throws Exception {
     fixture("selling", "selling", false, 1L);
     identity("supply-chain", "all", "all");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "offShelf", "库存异常", "待核对库存");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "recycle");
     slabs.removeById(99601L);
-    for (String client : List.of("admin", "supply-chain")) {
-      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code=?", Integer.class, client)).isEqualTo(3);
-    }
-    assertThat(jdbc.queryForList("SELECT JSON_UNQUOTE(JSON_EXTRACT(change_details,'$.\"来源状态\".after')) FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='admin' ORDER BY id", String.class))
-        .containsExactly("warehouse", "recycle", "purged");
-    assertThat(jdbc.queryForObject("SELECT standard_reason FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='admin' ORDER BY id LIMIT 1", String.class)).isNull();
-    assertThat(jdbc.queryForObject("SELECT detail_reason FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='admin' ORDER BY id LIMIT 1", String.class)).isNull();
-    assertThat(jdbc.queryForObject("SELECT standard_reason FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='supply-chain' AND operation_type='OFF_SHELF'", String.class)).isEqualTo("库存异常");
-    jdbc.update("UPDATE slab_operation_logs SET standard_reason='旧原因',detail_reason='旧说明',change_details=JSON_SET(change_details,'$.\"下架原因\"',JSON_OBJECT('before','','after','旧原因')) WHERE slab_id=99601 AND business_client_code='admin' AND operation_type='SOURCE_OFF_SHELF'");
+    assertThat(jdbc.queryForList("SELECT operation_type FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='supply-chain' ORDER BY id",String.class))
+        .containsExactly("OFF_SHELF","DELETE_TO_RECYCLE","PURGE");
+    assertThat(jdbc.queryForObject("SELECT standard_reason FROM slab_operation_logs WHERE slab_id=99601 AND operation_type='OFF_SHELF'",String.class)).isEqualTo("库存异常");
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isBadRequest());
-    identity("admin", "all", "all");
-    assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).records())
-        .extracting(SlabOperationLog::getOperationType).containsExactly("SOURCE_PURGE", "SOURCE_DELETE_TO_RECYCLE", "SOURCE_OFF_SHELF");
-    assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).records())
-        .extracting(SlabOperationLog::getOperationSummary).containsExactly("该商品已被供应链彻底删除", "该商品已被供应链删除至回收站", "该商品已被供应链下架");
-    for (var log : logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).records()) {
-      assertThat(log.getStandardReason()).isNull();
-      assertThat(log.getDetailReason()).isNull();
-      assertThat(new com.fasterxml.jackson.databind.ObjectMapper().readTree(log.getChangeDetails()).size()).isEqualTo(1);
-      assertThat(log.getChangeDetails()).contains("来源状态").doesNotContain("下架原因", "详细说明");
-    }
-    // New down-shelf events keep their explicit type even though the resulting source state is warehouse.
-    assertThat(logs.listPage("SLAB-COLLAB", "SOURCE_OFF_SHELF", null, null, null, 1, 10).total()).isEqualTo(1);
-    assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).records())
-        .extracting(SlabOperationLog::getOperationType).containsExactly("SOURCE_PURGE", "SOURCE_DELETE_TO_RECYCLE", "SOURCE_OFF_SHELF");
+    identity("admin","all","all");
+    assertThat(logs.listPage("SLAB-COLLAB",null,null,null,null,1,10).total()).isZero();
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.sourceStatus").value("purged"))
-        .andExpect(jsonPath("$.data.sourceUnavailable").value(true))
-        .andExpect(jsonPath("$.data.sourceMessage").value("该商品已被供应链彻底删除"))
-        .andExpect(jsonPath("$.data.status").value("selling"))
+        .andExpect(jsonPath("$.data.upstreamStates[0].state").value("purged"))
+        .andExpect(jsonPath("$.data.effectiveStatus").value("selling"))
         .andExpect(jsonPath("$.data.sourceOffShelfRecords[0].standardReason").value("库存异常"));
-    mvc.perform(put("/api/admin/slabs/batch-status").contentType("application/json")
-        .content("{\"ids\":[99601],\"status\":\"warehouse\",\"operation\":\"offShelf\",\"reason\":\"库存异常\"}"))
-        .andExpect(status().isBadRequest());
+    slabs.deleteFromManagement(99601L,null,null);
     slabs.removeById(99601L);
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isBadRequest());
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601", Integer.class)).isEqualTo(7);
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=99601",String.class)).isEqualTo("purged");
   }
 
   @ParameterizedTest
@@ -491,58 +472,31 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES (99601,99609,'失效价格级别',9,10,90,'manual')");
     identity("supply-chain", "all", "all");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "offShelf", "库存异常", "失效回归");
-    String frozen = jdbc.queryForObject("SELECT operations_invalidated_snapshot FROM slab_inventory WHERE id=99601", String.class);
-    assertThat(frozen).contains("协同大板");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain='SLAB_OPERATIONS_INVALIDATION' AND business_id=99601", Integer.class)).isEqualTo(3);
-    lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "recycle");
-    identity("admin", "all", "all");
+    assertThat(jdbc.queryForObject("SELECT operations_invalidated_snapshot FROM slab_inventory WHERE id=99601",String.class)).isNull();
+    lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB,99601L,"recycle");
+    identity("admin","all","all");
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.sourceMessage").value("该商品已被供应链删除至回收站"));
-    if (purgeBeforeSourceRestore) { slabs.removeById(99601L); }
+        .andExpect(jsonPath("$.data.upstreamStates[0].state").value("recycle"));
+    if (purgeBeforeSourceRestore) {
+      slabs.deleteFromManagement(99601L,null,null);
+      slabs.removeById(99601L);
+    }
     identity("supply-chain", "all", "all");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "warehouse");
     jdbc.update("UPDATE slab_inventory SET name='新的来源名称',cost_price=? WHERE id=99601", newCost);
     sqlSession.clearCache();
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "selling");
     identity("admin", "all", "all");
-    if (!purgeBeforeSourceRestore) {
-      mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.sourceStatus").value("selling"))
-          .andExpect(jsonPath("$.data.sourceUnavailable").value(true))
-          .andExpect(jsonPath("$.data.status").value("selling"))
-          .andExpect(jsonPath("$.data.name").value("协同大板"))
-          .andExpect(jsonPath("$.data.costPrice").value(10))
-          .andExpect(jsonPath("$.data.markupPrices[0].price").value(90))
-          .andExpect(jsonPath("$.data.sourceMessage").value("该商品已被供应链删除至回收站"));
-      mvc.perform(get("/api/admin/slabs")).andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[0].sourceUnavailable").value(true))
-          .andExpect(jsonPath("$.data[0].name").value("协同大板"))
-          .andExpect(jsonPath("$.data[0].markupPrices[0].price").value(90));
-      mvc.perform(put("/api/admin/slabs/99601").contentType("application/json")
-          .content("{\"name\":\"尝试编辑失效大板\",\"costPrice\":30,\"markupPrices\":[]}"))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.message").value("该商品已被供应链删除至回收站"));
-      assertThat(logs.listPage("SLAB-COLLAB", "SOURCE_SHELF", null, null, null, 1, 10).total()).isZero();
-      mvc.perform(put("/api/admin/slabs/batch-status").contentType("application/json")
-          .content("{\"ids\":[99601],\"status\":\"warehouse\",\"operation\":\"offShelf\",\"reason\":\"库存异常\"}"))
-          .andExpect(status().isBadRequest());
-      assertThatThrownBy(() -> slabs.checkAction(List.of(99601L), "shelf"))
-          .isInstanceOf(IllegalArgumentException.class);
-      slabs.removeById(99601L);
-    }
-    assertThat(logs.listPage("SLAB-COLLAB", "PURGE", null, null, null, 1, 10).records())
-        .extracting(SlabOperationLog::getSlabName).containsExactly("协同大板");
-    SlabInventory fresh = slabs.visibleDetail(99601L);
-    assertThat(fresh.isSourceUnavailable()).isFalse();
-    assertThat(fresh.getOperationsInvalidatedAt()).isNull();
-    assertThat(fresh.getName()).isEqualTo("新的来源名称");
-    assertThat(fresh.getStatus()).isEqualTo("warehouse");
-    assertThat(fresh.getMarkupPrices().stream().filter(price -> price.getStoreLevelId().equals(99609L)).findFirst().orElseThrow().getPrice()).isEqualByComparingTo(BigDecimal.valueOf(newCost).multiply(new BigDecimal("1.4")));
-    assertThat(logs.listPage("SLAB-COLLAB", "SOURCE_SHELF", null, null, null, 1, 10).total()).isEqualTo(1);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='admin' AND operation_type='REENTRY'", Long.class)).isZero();
-    assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 20).records())
-        .extracting(SlabOperationLog::getOperationType).contains("PURGE", "SOURCE_OFF_SHELF", "SOURCE_DELETE_TO_RECYCLE");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain='SLAB_OPERATIONS_INVALIDATION' AND business_id=99601", Integer.class)).isZero();
+    var current=slabs.visibleDetail(99601L);
+    assertThat(current.isSourceUnavailable()).isFalse();
+    assertThat(current.getName()).isEqualTo("新的来源名称");
+    assertThat(current.getEffectiveStatus()).isEqualTo(purgeBeforeSourceRestore ? "warehouse" : "selling");
+    assertThat(current.getUpstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"));
+    BigDecimal expected = purgeBeforeSourceRestore ? BigDecimal.valueOf(newCost).multiply(new BigDecimal("1.4")) : new BigDecimal("90");
+    assertThat(current.getMarkupPrices().stream().filter(price -> price.getStoreLevelId().equals(99609L)).findFirst().orElseThrow().getPrice()).isEqualByComparingTo(expected);
+    var receipts = logs.listPage("SLAB-COLLAB","SOURCE_SHELF",null,null,null,1,10);
+    assertThat(receipts.total()).isEqualTo(purgeBeforeSourceRestore ? 1 : 0);
+    if (purgeBeforeSourceRestore) { assertThat(receipts.records().getFirst().getOperationSummary()).isEqualTo(ProductUpstreamState.receiptSummary(true)); }
   }
 
   @Test void frozenDetailsKeepOperationsOffShelfHistorySeparateFromSource() throws Exception {
@@ -570,8 +524,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     SlabMarkupConfiguration changed = new SlabMarkupConfiguration();
     changed.setPriceCoefficient(new BigDecimal("3"));
     priceConfigurations.updateConfiguration(99609L, changed);
-    assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=99601 AND store_level_id=99609", BigDecimal.class)).isEqualByComparingTo("20");
-    assertThat(slabs.visibleDetail(99601L).getCostPrice()).isEqualByComparingTo("10");
+    assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=99601 AND store_level_id=99609", BigDecimal.class)).isEqualByComparingTo("90");
+    assertThat(slabs.visibleDetail(99601L).getCostPrice()).isEqualByComparingTo("30");
   }
 
   @Test void sourceOnlyRecordDoesNotCreateOperationsOrOperationsLogs() {
@@ -589,7 +543,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("admin", "all", "all");
     assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).total()).isZero();
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.sourceUnavailable").value(true))
+        .andExpect(jsonPath("$.data.upstreamStates[0].state").value("warehouse"))
         .andExpect(jsonPath("$.data.status").value("warehouse"));
   }
 
@@ -598,9 +552,9 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", "all");
     slabs.deleteFromManagement(99601L, "图片不清晰", "请重新采集扫描图");
     assertThat(jdbc.queryForList("SELECT standard_reason FROM slab_operation_logs WHERE slab_id=99601 ORDER BY id", String.class))
-        .containsExactly("图片不清晰", "图片不清晰");
+        .containsExactly("图片不清晰");
     assertThat(jdbc.queryForList("SELECT detail_reason FROM slab_operation_logs WHERE slab_id=99601 ORDER BY id", String.class))
-        .containsExactly("请重新采集扫描图", "请重新采集扫描图");
+        .containsExactly("请重新采集扫描图");
   }
 
   @Test void invalidRepeatDoesNotDuplicateLogs() {
@@ -609,7 +563,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "offShelf", "库存异常", null);
     assertThatThrownBy(() -> lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "offShelf", "库存异常", null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601", Integer.class)).isEqualTo(2);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601", Integer.class)).isOne();
   }
   @Test void operationsShelfValidatesExistingSupplyChainMediaWithoutTreatingItAsANewUpload() {
     fixture("warehouse", "selling", false, 1L);
@@ -645,7 +599,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE slab_inventory SET source_status='recycle' WHERE id=99601");
     sqlSession.clearCache();
     mvc.perform(post("/api/admin/slabs/action-check").contentType("application/json").content(body))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=99601",Integer.class)).isZero();
   }
 
   @ParameterizedTest

@@ -28,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SlabInventoryService extends CreatorAwareService<SlabInventoryMapper, SlabInventory> {
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.jdbc.core.JdbcTemplate jdbc;
   private static final String DUPLICATE_SKU_MESSAGE = "大板编号已存在";
   private static final String PLATFORM_PUBLISHER = "平台发布";
   private static final String API_PUBLISHER = "接口获取";
@@ -35,7 +37,6 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       "warehouse", "selling", "soldOut", "recycle");
 
   private final ProductLifecycleService lifecycle;
-  private final SlabInvalidationSnapshotService invalidationSnapshots;
   private final SlabInventoryReferenceService referenceCatalog;
   private final SlabPriceService priceService;
   private final SlabOffShelfRecordService offShelfRecordService;
@@ -53,8 +54,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       MediaCleanupService mediaCleanupService,
       MediaReferenceService mediaReferenceService,
       SlabOperationLogService operationLogService,
-      CurrentIdentityProvider identityProvider, ProductLifecycleService lifecycle, SlabInvalidationSnapshotService invalidationSnapshots) {
-    this.invalidationSnapshots = invalidationSnapshots;
+      CurrentIdentityProvider identityProvider, ProductLifecycleService lifecycle) {
     this.lifecycle = lifecycle;
     this.referenceCatalog = referenceCatalog;
     this.priceService = priceService;
@@ -77,7 +77,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     if (!lifecycle.isSupplyChain()) {
       item.setSourceOffShelfRecords(offShelfRecordService.listSourceBySlabId(id));
     }
-    return stateActivities.attach("slab",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(creatorNames.attach(lifecycle.isSupplyChain() ? item : invalidationSnapshots.render(item)))).getFirst();
+    return stateActivities.attach("slab",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(creatorNames.attach(item))).getFirst();
   }
 
   @org.springframework.beans.factory.annotation.Autowired
@@ -99,13 +99,14 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       item.setMarkupPrices(pricesBySlabId.getOrDefault(item.getId(), List.of()));
       item.setOffShelfRecords(recordsBySlabId.getOrDefault(item.getId(), List.of()));
     });
-    return stateActivities.attach("slab",lifecycle.isSupplyChain()?"supply-chain":"admin",creatorNames.attachAll(lifecycle.isSupplyChain() ? inventory : inventory.stream().map(invalidationSnapshots::render).toList()));
+    return stateActivities.attach("slab",lifecycle.isSupplyChain()?"supply-chain":"admin",creatorNames.attachAll(inventory));
   }
 
   @Transactional
   public SlabInventory createWithPrices(SlabInventory inventory) {
     lifecycle.requireSupplyChain();
     if ("offShelf".equals(inventory.getStatus())) { throw new IllegalArgumentException("已下架状态已取消"); }
+    boolean initiallySoldOut="soldOut".equals(inventory.getStatus());
     boolean publishNow="selling".equals(inventory.getStatus()) && !API_PUBLISHER.equals(inventory.getPublisherType());
     inventory.setStatus("warehouse");
     inventory.setSourceStatus("warehouse");
@@ -113,7 +114,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setGuidePrice(null);
     inventory.setGuidePriceCoefficient(null);
     if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
-    if (inventory.getStock() == null) { inventory.setStock("soldOut".equals(inventory.getStatus()) ? 0 : 1); }
+    if (inventory.getStock() == null) { inventory.setStock(initiallySoldOut ? 0 : 1); }
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
     validateReferences(inventory);
     if (!lifecycle.isSupplyChain()) { validateGuidePrice(inventory); }
@@ -125,9 +126,6 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       });
     } catch (DuplicateKeyException exception) {
       throw new FieldValidationException("serialNo", DUPLICATE_SKU_MESSAGE, exception);
-    }
-    if(inventory.getStock()==0) {
-      lambdaUpdate().eq(SlabInventory::getId,inventory.getId()).set(SlabInventory::getSourceStatus,"soldOut").update();
     }
     if(publishNow) { lifecycle.shelfDuringCreation(ProductLifecycleService.Kind.SLAB,inventory.getId()); }
     if ("selling".equals(inventory.getStatus())) {
@@ -172,14 +170,15 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setCreatedByAccountId(existing.getCreatedByAccountId());
     inventory.setCreatedAt(existing.getCreatedAt());
     inventory.setPublisherType(existing.getPublisherType());
-    inventory.setSourceStatus(inventory.getStock() == 0 ? "soldOut" : existing.getSourceStatus());
-    inventory.setStatus(inventory.getStock() == 0 && existing.getOperationsInvalidatedAt() == null && !"recycle".equals(existing.getStatus()) ? "soldOut" : existing.getStatus());
+    inventory.setSourceStatus(existing.getSourceStatus());
+    inventory.setStatus(existing.getStatus());
+    ProductStockState.SLAB.changing(jdbc, id, existing.getStock(), inventory.getStock());
     try {
       updateById(inventory);
     } catch (DuplicateKeyException exception) {
       throw new FieldValidationException("serialNo", DUPLICATE_SKU_MESSAGE, exception);
     }
-    if (costChanged) { lifecycle.reprice(ProductLifecycleService.Kind.SLAB,id,true); }
+    if (costChanged) { lifecycle.reprice(ProductLifecycleService.Kind.SLAB,id); }
     syncMediaReferences(inventory, existing);
     SlabInventory updated = attachPrices(getById(id));
     Map<String, Object> changes = collectChanges(existing, existingPrices, updated);
@@ -221,7 +220,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     }
     List<SlabPrice> beforePrices = priceService.listPrices(id);
     lambdaUpdate().eq(SlabInventory::getId, id).set(SlabInventory::getCostPrice, costPrice).update();
-    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, id, true);
+    lifecycle.reprice(ProductLifecycleService.Kind.SLAB, id);
     SlabInventory updated = attachPrices(getById(id));
     Map<String, Object> changes = collectChanges(existing, beforePrices, updated);
     if (!changes.isEmpty()) {
@@ -241,12 +240,10 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public boolean removeById(Serializable id) {
     Long productId = Long.valueOf(id.toString());
-    boolean release = lifecycle.isSupplyChain()
-        ? lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB,productId,"purged")
-        : lifecycle.purgeOperations(ProductLifecycleService.Kind.SLAB,productId);
-    if (release) {
-      super.removeById(id);
-      mediaReferenceService.removeBusiness("SLAB",productId,"两端商品均已彻底删除");
+    if (lifecycle.isSupplyChain()) {
+      lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, productId, "purged");
+    } else {
+      lifecycle.purgeOperations(ProductLifecycleService.Kind.SLAB, productId);
     }
     return true;
   }
@@ -256,7 +253,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   }
   private SlabInventory updateOperationsPrice(SlabInventory existing,SlabInventory requested) {
     lifecycle.requireSlabOperational(existing);
-    if (!List.of("warehouse","selling").contains(existing.getStatus())) { throw new IllegalArgumentException("当前状态不能编辑价格"); }
+    if (!List.of("warehouse","selling").contains(existing.effectiveState(false))) { throw new IllegalArgumentException("当前状态不能编辑价格"); }
     if(requested.getCostPrice()==null || existing.getCostPrice().compareTo(requested.getCostPrice())!=0
         || requested.getMarkupPrices()==null || requested.getMarkupPrices().stream().anyMatch(p -> p.getCostPrice()==null || existing.getCostPrice().compareTo(p.getCostPrice())!=0)) {
       throw new org.springframework.security.access.AccessDeniedException("运营端不能修改来源商品成本价");
@@ -311,7 +308,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     List<SlabInventory> inventory = listByIds(normalizedIds);
     inventory.forEach(item -> com.zdm.platform.security.DataScope.requireAccess(identityProvider.require(), item.getCreatedByAccountId()));
     if (inventory.size() != normalizedIds.size()
-        || inventory.stream().anyMatch(item -> lifecycle.isSupplyChain() ? !"recycle".equals(item.getSourceStatus()) : (Boolean.TRUE.equals(item.getOperationsDeleted()) || (!"recycle".equals(item.getStatus()) && !item.isSourceUnavailable())))) {
+        || inventory.stream().anyMatch(item -> lifecycle.isSupplyChain() ? !"recycle".equals(item.getSourceStatus()) : (Boolean.TRUE.equals(item.getOperationsDeleted()) || !"recycle".equals(item.getStatus())))) {
       throw new IllegalArgumentException("只有回收站中的大板可以彻底删除");
     }
     purgeRecycleItems(inventory);
@@ -321,6 +318,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public int clearRecycle() {
     List<SlabInventory> inventory = lambdaQuery()
+        .gt(SlabInventory::getStock, 0)
         .eq(lifecycle.isSupplyChain(),SlabInventory::getSourceStatus,"recycle")
         .eq(!lifecycle.isSupplyChain(),SlabInventory::getStatus,"recycle")
         .eq(!lifecycle.isSupplyChain(),SlabInventory::getOperationsDeleted,false)
@@ -342,7 +340,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     if (inventory == null) {
       throw new OperationBlockedException("大板不存在或已被删除");
     }
-    if (!Set.of("warehouse", "selling").contains(inventory.getStatus())) {
+    if (!Set.of("warehouse", "selling").contains(inventory.effectiveState(false))) {
       throw new OperationBlockedException("只有仓库中或已上架的大板可以删除");
     }
     return inventory;
@@ -351,6 +349,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public void checkClearRecycle() {
     List<SlabInventory> items = lambdaQuery()
+        .gt(SlabInventory::getStock, 0)
         .eq(lifecycle.isSupplyChain(), SlabInventory::getSourceStatus, "recycle")
         .eq(!lifecycle.isSupplyChain(), SlabInventory::getStatus, "recycle")
         .eq(!lifecycle.isSupplyChain(), SlabInventory::getOperationsDeleted, false)
@@ -366,11 +365,11 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     for (Long id : ids.stream().distinct().sorted().toList()) {
       lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
       SlabInventory item = getById(id);
-      String state = lifecycle.isSupplyChain() ? item.getSourceStatus() : item.getStatus();
+      String state = item.effectiveState(lifecycle.isSupplyChain());
       if ("purge".equals(action)) {
         if (lifecycle.isSupplyChain() ? !"recycle".equals(state)
-            : Boolean.TRUE.equals(item.getOperationsDeleted()) || (!"recycle".equals(state) && !item.isSourceUnavailable())) {
-          throw new OperationBlockedException("只有回收站或来源已删除的大板可以彻底删除");
+            : Boolean.TRUE.equals(item.getOperationsDeleted()) || !"recycle".equals(state)) {
+          throw new OperationBlockedException("只有本端回收站中的大板可以彻底删除");
         }
         continue;
       }
@@ -520,7 +519,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   }
 
   private void validateStatusTransition(SlabInventory inventory, String targetStatus) {
-    String currentStatus = inventory.getStatus();
+    String currentStatus = inventory.effectiveState(false);
     boolean allowed = switch (currentStatus) {
       case "warehouse" -> "selling".equals(targetStatus);
       case "selling" -> "offShelf".equals(targetStatus);
@@ -540,7 +539,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     // Loaded under the business lock and data scope check: these are existing references,
     // not newly selected uploads owned by the current operating client.
     validateMedia(inventory, inventory);
-    referenceCatalog.validateSelectableReferences(inventory, null);
+    referenceCatalog.validateShelfReferences(inventory);
     if (inventory.getSupplierId() == null
         || inventory.getVarietyId() == null
         || inventory.getOriginId() == null

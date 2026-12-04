@@ -1,3 +1,5 @@
+import type { ProductUpstreamState } from '@/services/productUpstreamStates';
+import type { BatchShelfResult } from './operationsBatchShelf';
 import type { WarehouseEntryInformation } from './warehouseEntry';
 import { request } from './http';
 import type { ProductCategoryRecord } from './productCategories';
@@ -67,6 +69,10 @@ export interface FinishedProductRecord extends WarehouseEntryInformation {
   stateOperatedAt?: string;
 
   sourceStatus?: 'warehouse' | 'selling' | 'soldOut' | 'recycle' | 'purged';
+  upstreamStates?: ProductUpstreamState[];
+  effectiveStatus?: string;
+  localStatus?: string;
+  supplierName?: string;
   sourceUnavailable?: boolean;
   sourceMessage?: string;
   operationsDeleted?: boolean;
@@ -169,6 +175,8 @@ export function updateFinishedProductSourceCosts(id: number, variants: { skuId: 
     body: JSON.stringify({ variants }),
   });
 }
+
+export const clearProductRecycle = () => request<BatchShelfResult>('/admin/finished-products/recycle', { method: 'DELETE' });
 
 export function deleteFinishedProduct(id: number) {
   return request<boolean>(`/admin/finished-products/${id}`, {

@@ -8,5 +8,7 @@ public interface SlabSupplierOptionProvider {
 
   boolean isSelectableSlabSupplier(Long supplierId);
 
+  boolean isArchivedPlatformSupplier(Long supplierId);
+
   record Option(Long id, String label, String status) {}
 }

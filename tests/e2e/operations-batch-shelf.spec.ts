@@ -8,7 +8,7 @@ const surfaces = [
 ] as const;
 for (const surface of surfaces)
   for (const tab of ['all', 'warehouse']) {
-    test(`${surface.path} ${tab} uses one batch request, grouped failures and refreshed invalidation masks`, async ({
+    test(`${surface.path} ${tab} uses one batch request, grouped failures and updated source labels`, async ({
       page,
     }) => {
       await (surface.resource === 'accessory-products' ? installAccessoryApiMocks : installAdminApiMocks)(page);
@@ -68,7 +68,7 @@ for (const surface of surfaces)
         for (const id of [73, 75])
           Object.assign(
             products.find((p) => p.id === id)!,
-            { sourceStatus: 'warehouse', sourceUnavailable: true, sourceMessage: '该商品已被供应链下架' },
+            { sourceStatus: 'warehouse', upstreamStates: [{source:'supply-chain',state:'warehouse'}] },
           );
         const failures = ids
           .filter((id) => id !== 71)
@@ -80,7 +80,7 @@ for (const surface of surfaces)
                 ? '已处于上架状态，不能重复上架'
                 : id === 74
                   ? '缺少指导价配置，无法上架'
-                  : '该商品已被供应链下架',
+                  : '商品资料不完整',
           }));
         return route.fulfill({
           json: { code: 0, data: { total: ids.length, successCount: 1, failureCount: failures.length, failures } },
@@ -97,7 +97,7 @@ for (const surface of surfaces)
       const result = page.locator('.t-dialog:visible').filter({ hasText: '批量上架结果' });
       await expect(result).toContainText(`成功上架1件，失败${tab === 'all' ? 4 : 3}件。`);
       await expect(result.getByRole('columnheader')).toHaveText(['商品ID', '失败原因']);
-      const sourceFailure = result.getByRole('row').filter({ hasText: '该商品已被供应链下架' });
+      const sourceFailure = result.getByRole('row').filter({ hasText: '商品资料不完整' });
       await expect(sourceFailure).toHaveCount(1);
       await expect(sourceFailure).toContainText('73');
       await expect(sourceFailure).toContainText('75');
@@ -106,8 +106,8 @@ for (const surface of surfaces)
       expect(requests).toBe(1);
       await result.getByRole('button', { name: '确认', exact: true }).click();
       await expect(result).toBeHidden();
-      await expect(main.locator('.source-unavailable-overlay')).toHaveCount(2);
-      await expect(main.locator('.source-unavailable-overlay').first()).toContainText('该商品已被供应链下架');
+      await expect(main.getByText('该商品已被供应链放入仓库',{exact:true})).toHaveCount(2);
+      await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
       await expect(main.locator('tbody input[type="checkbox"]:checked')).toHaveCount(0);
       await expect(batch).toBeDisabled();
       expect(requests).toBe(1);

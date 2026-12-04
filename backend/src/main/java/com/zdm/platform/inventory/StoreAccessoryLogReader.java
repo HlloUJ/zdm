@@ -110,11 +110,10 @@ final class StoreAccessoryLogReader {
 
   private LogEntry logEntry(ResultSet row) throws SQLException {
     String operationType = row.getString("operation_type");
-    boolean legacyPriceEdit = "PRICE_UPDATE".equals(operationType);
     return new LogEntry(row.getLong("id"), row.getObject("listing_id", Long.class),
         row.getLong("accessory_product_id"), row.getString("product_name"),
-        legacyPriceEdit ? "UPDATE" : operationType,
-        legacyPriceEdit ? "编辑商品" : row.getString("operation_summary"),
+        operationType,
+        row.getString("operation_summary"),
         row.getString("before_status"), row.getString("after_status"),
         snapshots.withoutSupplier(row.getString("change_details")), row.getString("operator_name"),
         row.getObject("operated_at", LocalDateTime.class));
