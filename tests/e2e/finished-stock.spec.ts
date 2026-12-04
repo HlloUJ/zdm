@@ -526,6 +526,29 @@ test('edits an initially empty rich product description with real toolbar action
   await expect(paragraph).toHaveCSS('text-align', 'center');
   await expect(videoBlock).toHaveAttribute('data-product-video-align', 'left');
 
+  await editable.press('ControlOrMeta+A');
+  const expectMixedAlignment = async (alignment: string) => {
+    const imageParagraphs = await editable.locator('p:has(img)').all();
+    expect(imageParagraphs).toHaveLength(3);
+    for (const imageParagraph of imageParagraphs) {
+      await expect(imageParagraph).toHaveCSS('text-align', alignment);
+    }
+    await expect(paragraph).toHaveCSS('text-align', alignment);
+    await expect(editable.locator(`[data-product-video-align="${alignment}"]`)).toHaveCount(3);
+  };
+  for (const [command, alignment] of [
+    ['justifyCenter', 'center'],
+    ['justifyRight', 'right'],
+    ['justifyLeft', 'left'],
+  ]) {
+    const button = rich.locator(`.w-e-toolbar button[data-menu-key="${command}"]`);
+    await expect(button).not.toHaveClass(/disabled/);
+    await button.click();
+    await expectMixedAlignment(alignment);
+  }
+  await editable.press('ControlOrMeta+z');
+  await expectMixedAlignment('right');
+
   const savedProduct = {
     ...productAttributeVersionFixture({ categoryId: 5 }),
     id: 1,
@@ -1178,7 +1201,8 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
     mainImageUrls: ['/test-product.png'],
     videoMediaId: 2,
     videoUrl: '/test-product.mp4',
-    detail: '<p>保留详情</p><div data-w-e-type="video" data-w-e-is-void>' +
+    detail: '<p>保留详情</p><p><img src="/api/open/media/rich-photo" alt="正文商品图"></p>' +
+      '<div data-w-e-type="video" data-w-e-is-void>' +
       '<video src="/api/open/media/rich-video" controls></video></div>',
     totalStock: 2,
     attributes: [{ attributeId: 1, attributeName: 'E2E 共享属性', value: 'E2E 共享属性值' }],
@@ -1260,18 +1284,25 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
   const rich = editor.getByTestId('product-rich-editor');
   const thumbnail = rich.locator('.w-e-textarea-video-container');
   await expect(thumbnail).toHaveCSS('margin-left', '0px');
-  await thumbnail.click({ position: { x: 4, y: 5 } });
-  await expect(thumbnail).toHaveAttribute('data-selected', 'true');
+  const editable = rich.locator('[contenteditable="true"]');
+  const textParagraph = editable.locator('p').filter({ hasText: '保留详情' });
+  const imageParagraph = editable.locator('p:has(img[alt="正文商品图"])');
+  await textParagraph.click();
+  await editable.press('ControlOrMeta+A');
   const alignRight = rich.locator('.w-e-toolbar button[data-menu-key="justifyRight"]');
   await expect(alignRight).not.toHaveClass(/disabled/);
   await alignRight.click();
   await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
+  await expect(textParagraph).toHaveCSS('text-align', 'right');
+  await expect(imageParagraph).toHaveCSS('text-align', 'right');
   await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
   await page.reload();
   await page.getByText('编辑', { exact: true }).click();
   await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
+  await expect(textParagraph).toHaveCSS('text-align', 'right');
+  await expect(imageParagraph).toHaveCSS('text-align', 'right');
   await expect(thumbnail).toHaveCSS('margin-right', '0px');
 });
 

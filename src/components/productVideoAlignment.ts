@@ -2,18 +2,19 @@ import {
   Boot,
   DomEditor,
   SlateEditor,
+  SlateElement,
   SlateNode,
   SlateRange,
   SlateTransforms,
   type IDomEditor,
-  type SlateElement,
   type SlatePath,
   type Toolbar,
 } from '@wangeditor/editor';
 import videoModule from '@wangeditor/video-module';
 
 type VideoAlignment = 'left' | 'center' | 'right';
-type AlignedVideo = SlateElement & { videoAlignment?: VideoAlignment };
+type AlignedBlock = SlateElement & { textAlign?: VideoAlignment | 'justify'; videoAlignment?: VideoAlignment };
+const isVideo = (node: SlateNode) => DomEditor.getNodeType(node) === 'video';
 
 const alignedVideoType = 'aligned-product-video';
 const videoBlock = 'div[data-w-e-type="video"]';
@@ -28,7 +29,7 @@ Boot.registerRenderElem({
   ...videoRenderer,
   renderElem(node, children, editor) {
     const vnode = videoRenderer.renderElem(node, children, editor);
-    const { videoAlignment } = node as AlignedVideo;
+    const { videoAlignment } = node as AlignedBlock;
     if (videoAlignment) {
       vnode.data = { ...vnode.data, attrs: { ...vnode.data?.attrs, 'data-product-video-align': videoAlignment } };
     }
@@ -42,7 +43,7 @@ Boot.registerParseElemHtml({
     const node = videoParser.parseElemHtml(element, children, editor);
     const alignment = element.querySelector('video')?.style.textAlign;
     if (!Array.isArray(node) && isAlignment(alignment)) {
-      (node as AlignedVideo).videoAlignment = alignment;
+      (node as AlignedBlock).videoAlignment = alignment;
     }
     return node;
   },
@@ -52,7 +53,7 @@ Boot.registerElemToHtml({
   ...videoSerializer,
   elemToHtml(node, children, editor) {
     const html = videoSerializer.elemToHtml(node, children, editor);
-    const { videoAlignment } = node as AlignedVideo;
+    const { videoAlignment } = node as AlignedBlock;
     if (!videoAlignment || typeof html !== 'string') return html;
 
     // The existing rich-text allowlist preserves text-align. On the video element
@@ -81,11 +82,31 @@ export function prepareSavedVideoAlignment(body: HTMLElement, enabled: boolean) 
 function selectedVideo(editor: IDomEditor, clickedPath: SlatePath | null | undefined) {
   if (clickedPath && SlateEditor.hasPath(editor, clickedPath)) {
     const node = SlateNode.get(editor, clickedPath);
-    if (DomEditor.getNodeType(node) === 'video') return [node, clickedPath] as const;
+    if (isVideo(node)) return [node, clickedPath] as const;
   }
   if (!editor.selection || !SlateRange.isCollapsed(editor.selection)) return;
   const entry = SlateEditor.void(editor);
-  if (entry && DomEditor.getNodeType(entry[0]) === 'video') return entry;
+  if (entry && isVideo(entry[0])) return entry;
+}
+
+function alignmentTargets(editor: IDomEditor, clickedPath: SlatePath | null | undefined) {
+  const { selection } = editor;
+  if (selection && SlateRange.isExpanded(selection)) {
+    const blocks = Array.from(SlateEditor.nodes(editor, {
+      at: selection,
+      mode: 'lowest',
+      voids: true,
+      match: (node) => {
+        if (!SlateElement.isElement(node) || editor.isInline(node)) return false;
+        const type = DomEditor.getNodeType(node);
+        return type === 'video' || (!editor.isVoid(node) && type !== 'pre' && type !== 'code');
+      },
+    }));
+    // Keep the native paragraph operation for selections without video.
+    return blocks.some(([node]) => isVideo(node)) ? blocks : [];
+  }
+  const video = selectedVideo(editor, clickedPath);
+  return video ? [video] : [];
 }
 
 export function enableVideoAlignmentMenus(toolbar: Toolbar, clickedVideoPath: () => SlatePath | null | undefined) {
@@ -99,15 +120,25 @@ export function enableVideoAlignmentMenus(toolbar: Toolbar, clickedVideoPath: ()
     const isDisabled = menu.isDisabled.bind(menu);
     const isActive = menu.isActive.bind(menu);
     const exec = menu.exec.bind(menu);
-    menu.isDisabled = (editor) => !selectedVideo(editor, clickedVideoPath()) && isDisabled(editor);
+    menu.isDisabled = (editor) => !alignmentTargets(editor, clickedVideoPath()).length && isDisabled(editor);
     menu.isActive = (editor) => {
-      const video = selectedVideo(editor, clickedVideoPath());
-      return video ? ((video[0] as AlignedVideo).videoAlignment ?? 'left') === alignment : isActive(editor);
+      const targets = alignmentTargets(editor, clickedVideoPath());
+      if (!targets.length) return isActive(editor);
+      return targets.every(([node]) => {
+        const { textAlign, videoAlignment } = node as AlignedBlock;
+        return ((isVideo(node) ? videoAlignment : textAlign) ?? 'left') === alignment;
+      });
     };
     menu.exec = (editor, value) => {
-      const video = selectedVideo(editor, clickedVideoPath());
-      if (!video) return exec(editor, value);
-      SlateTransforms.setNodes<AlignedVideo>(editor, { videoAlignment: alignment }, { at: video[1], voids: true });
+      const targets = alignmentTargets(editor, clickedVideoPath());
+      if (!targets.length) return exec(editor, value);
+      SlateEditor.withoutNormalizing(editor, () => {
+        for (const [node, path] of targets) {
+          // An inline image follows its paragraph's alignment. Videos are independent blocks.
+          const properties = isVideo(node) ? { videoAlignment: alignment } : { textAlign: alignment };
+          SlateTransforms.setNodes<AlignedBlock>(editor, properties, { at: path, voids: true });
+        }
+      });
     };
   }
   toolbar.changeToolbarState();
