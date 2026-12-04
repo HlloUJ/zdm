@@ -263,4 +263,18 @@ onBeforeUnmount(() => {
 .product-rich-editor__content {
   height: 500px;
 }
+.product-rich-editor--media-thumbnails {
+  --media-thumbnail-max-height: 120px;
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] :is(.w-e-image-container, .w-e-textarea-video-container)) {
+  max-width: min(100%, 192px);
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] .w-e-image-container) {
+  max-height: var(--media-thumbnail-max-height);
+}
+.product-rich-editor--media-thumbnails :deep([data-slate-editor] :is(img, video)) {
+  max-width: 100%;
+  max-height: var(--media-thumbnail-max-height);
+  object-fit: contain;
+}
 </style>

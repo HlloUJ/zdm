@@ -3498,7 +3498,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 71,
+      "patchCount": 72,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3810,6 +3810,10 @@
         {
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
+        },
+        {
+          "before": ":class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\"",
+          "after": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\""
         }
       ]
     },

@@ -315,7 +315,10 @@
                 >
                   <ProductRichEditor
                     v-model="productForm.detail"
-                    :class="{ 'required-content-error': requiredFieldStatus(productForm.detail) }"
+                    :class="{
+                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',
+                      'required-content-error': requiredFieldStatus(productForm.detail),
+                    }"
                     :aria-invalid="Boolean(requiredFieldStatus(productForm.detail))"
                     :upload="uploadProductMedia"
                     :release="releasePendingProductMedia"

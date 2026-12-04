@@ -7676,6 +7676,11 @@
           "reason": "2026-10-15 user authorized global migration of existing query areas to accepted adaptive-query-grid-v1: layout only; preserve fields, labels, values, conditions, permissions and all handlers.",
           "before": "<t-form class=\"zdm-admin-filter-form\" label-width=\"80px\" :data=\"currentFilter\" colon>",
           "after": "<t-form class=\"zdm-admin-filter-form zdm-standard-query\" label-width=\"80px\" :data=\"currentFilter\" colon>"
+        },
+        {
+          "reason": "028 供应链成品现货新增和编辑页的宝贝详情媒体缩略图样式",
+          "before": ":class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\"",
+          "after": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\""
         }
       ],
       "approvedPlaceholderPatches": [
