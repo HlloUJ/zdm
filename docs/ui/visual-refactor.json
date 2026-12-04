@@ -538,6 +538,90 @@
           "reason": "用户确认：仅修复供应链成品现货/配件富文本连续媒体上传与光标落点，或清理运营端同两模块无效创建流程；保留价格编辑、只读详情、上传接口及媒体生命周期。",
           "before": "watch(\n  () => props.modelValue,\n  (value) => {\n    if (!editor) return;\n    const current = editor.isEmpty() ? '' : cleanHtml(editor.getHtml());\n    if (current !== value) editor.setHtml(initialHtml(value));\n  },\n);\n\nonBeforeUnmount(() => {\n  editor?.destroy();\n  editor = undefined;\n});\n",
           "after": "watch(\n  () => props.modelValue,\n  (value) => {\n    if (!editor || value === lastEmittedValue) return;\n    lastEmittedValue = undefined;\n    clearAutomaticLanding();\n    const current = editor.isEmpty() ? '' : cleanHtml(editor.getHtml());\n    if (current !== value) editor.setHtml(initialHtml(value));\n  },\n);\n\nonBeforeUnmount(() => {\n  clearAutomaticLanding();\n  editor?.destroy();\n  editor = undefined;\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "<template>\n  <section class=\"product-rich-editor\" data-testid=\"product-rich-editor\">\n    <div ref=\"toolbarElement\" class=\"product-rich-editor__toolbar\" />\n    <div ref=\"editorElement\" class=\"product-rich-editor__content\" />\n  </section>\n",
+          "after": "<template>\n  <section\n    class=\"product-rich-editor\"\n    :class=\"{ 'product-rich-editor--media-thumbnails': mediaThumbnails }\"\n    data-testid=\"product-rich-editor\"\n  >\n    <div ref=\"toolbarElement\" class=\"product-rich-editor__toolbar\" />\n    <div\n      ref=\"editorElement\"\n      class=\"product-rich-editor__content\"\n      @click=\"selectVideoForAlignment\"\n      @keydown=\"clearVideoSelection\"\n    />\n  </section>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "import { adminFeedback, type AdminMediaValue } from '@/components/foundation';\n",
+          "after": "import { adminFeedback, type AdminMediaValue } from '@/components/foundation';\nimport { enableVideoAlignmentMenus, prepareSavedVideoAlignment } from './productVideoAlignment';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "  modelValue: string;\n  upload: (file: File, type: 'image' | 'video') => Promise<AdminMediaValue>;\n",
+          "after": "  modelValue: string;\n  mediaThumbnails?: boolean;\n  upload: (file: File, type: 'image' | 'video') => Promise<AdminMediaValue>;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "let lastEmittedValue: string | undefined;\n",
+          "after": "let lastEmittedValue: string | undefined;\nlet videoSelection: ReturnType<typeof SlateEditor.pathRef> | undefined;\n\nconst clearVideoSelection = () => {\n  videoSelection?.unref();\n  videoSelection = undefined;\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "\nconst cleanHtml = (html: string) => {\n  const clean = DOMPurify.sanitize(html, {\n",
+          "after": "\nconst selectVideoForAlignment = (event: MouseEvent) => {\n  clearVideoSelection();\n  if (!props.mediaThumbnails || !editor || !(event.target instanceof Element)) return;\n  const thumbnail = event.target.closest('.w-e-textarea-video-container');\n  if (!thumbnail) return;\n  const instance = editor;\n  const video = DomEditor.toSlateNode(instance, thumbnail);\n  const selection = SlateEditor.pathRef(instance, DomEditor.findPath(instance, video));\n  videoSelection = selection;\n  if (!instance.isFocused()) instance.focus();\n  requestAnimationFrame(() => {\n    if (editor !== instance || videoSelection !== selection || !selection.current) return;\n    SlateTransforms.select(instance, SlateEditor.start(instance, selection.current));\n  });\n};\n\nconst cleanHtml = (html: string, forEditor = false) => {\n  const clean = DOMPurify.sanitize(html, {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "  });\n  return doc.body.innerHTML;\n",
+          "after": "  });\n  if (forEditor) prepareSavedVideoAlignment(doc.body, Boolean(props.mediaThumbnails));\n  return doc.body.innerHTML;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "  if (!value) return '';\n  if (/<[a-z][\\s\\S]*>/i.test(value)) return cleanHtml(value);\n  const paragraph = document.createElement('p');\n",
+          "after": "  if (!value) return '';\n  if (/<[a-z][\\s\\S]*>/i.test(value)) return cleanHtml(value, true);\n  const paragraph = document.createElement('p');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "        event.preventDefault();\n        instance.dangerouslyInsertHtml(cleanHtml(html));\n        return false;\n",
+          "after": "        event.preventDefault();\n        instance.dangerouslyInsertHtml(cleanHtml(html, true));\n        return false;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "  });\n  createToolbar({\n    editor,\n",
+          "after": "  });\n  const toolbar = createToolbar({\n    editor,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "  });\n});\n",
+          "after": "  });\n  if (props.mediaThumbnails) {\n    const instance = editor;\n    // wangEditor initializes the native toolbar menus in a microtask.\n    queueMicrotask(() => {\n      if (editor === instance) enableVideoAlignmentMenus(toolbar, () => videoSelection?.current);\n    });\n  }\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "    lastEmittedValue = undefined;\n    clearAutomaticLanding();\n",
+          "after": "    lastEmittedValue = undefined;\n    clearVideoSelection();\n    clearAutomaticLanding();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "028",
+          "reason": "成品现货编辑器复用视频节点和文字对齐菜单，保存后恢复视频对齐",
+          "before": "onBeforeUnmount(() => {\n  clearAutomaticLanding();\n",
+          "after": "onBeforeUnmount(() => {\n  clearVideoSelection();\n  clearAutomaticLanding();\n"
         }
       ]
     },
@@ -7681,6 +7765,11 @@
           "reason": "028 供应链成品现货新增和编辑页的宝贝详情媒体缩略图样式",
           "before": ":class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\"",
           "after": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\""
+        },
+        {
+          "reason": "028 仅在供应链成品现货的宝贝详情编辑器启用视频对齐",
+          "before": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\"",
+          "after": ":media-thumbnails=\"commodity.scope === 'finished'\"\n                    :class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\""
         }
       ],
       "approvedPlaceholderPatches": [

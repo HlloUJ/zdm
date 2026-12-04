@@ -497,6 +497,35 @@ test('edits an initially empty rich product description with real toolbar action
   await expect(page.getByText('媒体上传失败', { exact: true })).toBeVisible();
   expect(await mediaBlocks()).toEqual(blocksBeforeFailure);
 
+  const videoThumbnail = editable.locator('.w-e-textarea-video-container').first();
+  await expect(videoThumbnail).toHaveCSS('margin-left', '0px');
+  await videoThumbnail.click({ position: { x: 4, y: 5 } });
+  const videoBlock = videoThumbnail.locator('..');
+  for (const [command, alignment] of [
+    ['justifyCenter', 'center'],
+    ['justifyRight', 'right'],
+    ['justifyLeft', 'left'],
+  ]) {
+    const button = rich.locator(`.w-e-toolbar button[data-menu-key="${command}"]`);
+    await expect(button).not.toHaveClass(/disabled/);
+    await button.click();
+    await expect(videoBlock).toHaveAttribute('data-product-video-align', alignment);
+    const { left, right } = await videoThumbnail.evaluate((element) => {
+      const inner = element.getBoundingClientRect();
+      const outer = element.parentElement!.getBoundingClientRect();
+      return { left: inner.left - outer.left, right: outer.right - inner.right };
+    });
+    if (alignment === 'center') expect(left).toBeCloseTo(right, 0);
+    else expect(alignment === 'left' ? left : right).toBeCloseTo(0, 0);
+  }
+  const paragraph = editable.locator('p').first();
+  await paragraph.click();
+  const alignCenter = rich.locator('.w-e-toolbar button[data-menu-key="justifyCenter"]');
+  await expect(alignCenter).not.toHaveClass(/disabled/);
+  await alignCenter.click();
+  await expect(paragraph).toHaveCSS('text-align', 'center');
+  await expect(videoBlock).toHaveAttribute('data-product-video-align', 'left');
+
   const savedProduct = {
     ...productAttributeVersionFixture({ categoryId: 5 }),
     id: 1,
@@ -1149,7 +1178,8 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
     mainImageUrls: ['/test-product.png'],
     videoMediaId: 2,
     videoUrl: '/test-product.mp4',
-    detail: '<p>保留详情</p>',
+    detail: '<p>保留详情</p><div data-w-e-type="video" data-w-e-is-void>' +
+      '<video src="/api/open/media/rich-video" controls></video></div>',
     totalStock: 2,
     attributes: [{ attributeId: 1, attributeName: 'E2E 共享属性', value: 'E2E 共享属性值' }],
     variants: [{ id: 821, variantLabel: longSpec, displayMode: 'single', stock: 2, costPrice: 10 }],
@@ -1179,6 +1209,9 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
     expect(payload.variants[0].costPrice).toBe(15);
     expect(payload.guidePrices).toBeUndefined();
     expect(payload.markupPrices).toBeUndefined();
+    expect(payload.detail).toMatch(/<video[^>]*style="text-align:\s*right;"/);
+    expect(payload.detail).not.toContain('aligned-product-video');
+    product.detail = payload.detail;
     await route.fulfill({
       json: { code: 0, data: { ...product, variants: [{ ...product.variants[0], costPrice: 15 }] } },
     });
@@ -1224,9 +1257,22 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
   await expect(cost).toBeEnabled();
   await expect(cost).toHaveValue('10.00');
   await cost.fill('15');
+  const rich = editor.getByTestId('product-rich-editor');
+  const thumbnail = rich.locator('.w-e-textarea-video-container');
+  await expect(thumbnail).toHaveCSS('margin-left', '0px');
+  await thumbnail.click({ position: { x: 4, y: 5 } });
+  await expect(thumbnail).toHaveAttribute('data-selected', 'true');
+  const alignRight = rich.locator('.w-e-toolbar button[data-menu-key="justifyRight"]');
+  await expect(alignRight).not.toHaveClass(/disabled/);
+  await alignRight.click();
+  await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
   await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
+  await page.reload();
+  await page.getByText('编辑', { exact: true }).click();
+  await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
+  await expect(thumbnail).toHaveCSS('margin-right', '0px');
 });
 
 test('supply-chain edit can select temporarily not shelved for a selling product', async ({ page }) => {

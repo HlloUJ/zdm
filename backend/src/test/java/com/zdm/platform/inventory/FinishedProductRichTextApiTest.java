@@ -97,7 +97,7 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
     payload.put("detail", """
         <h2><strong>详情标题</strong></h2><p><span style="font-family:Arial;font-size:24px;color:red">材质</span>
         <a href="https://example.com">商品链接</a></p><img src="%s">
-        <div data-w-e-type="video" data-w-e-is-void><video controls><source src="%s" type="video/mp4"></video></div>
+        <div data-w-e-type="video" data-w-e-is-void><video controls style="text-align: right;"><source src="%s" type="video/mp4"></video></div>
         <table><tbody><tr><td>规格</td></tr></tbody></table>
         """.formatted(images.get(5).path("url").asText(), video.path("url").asText()));
     payload.put("sku", "   ");
@@ -190,14 +190,15 @@ class FinishedProductRichTextApiTest extends SpringContainerTestSupport {
     assertThat(LocalDateTime.parse(created.path("createdAt").asText()))
         .isBetween(beforeCreate, LocalDateTime.now().plusSeconds(1));
     String stored = jdbc.queryForObject("SELECT detail FROM finished_products WHERE id = ?", String.class, id);
-    assertThat(stored).contains("media:" + images.get(5).path("id").asLong()).doesNotContain("/api/open/media/");
+    assertThat(stored).contains("media:" + images.get(5).path("id").asLong(), "text-align:right;")
+        .doesNotContain("/api/open/media/");
     JsonNode reloaded = data(mvc.perform(get("/api/admin/finished-products").header("Authorization", token))).get(0);
     assertThat(reloaded.path("variants").get(0).path("salesAttributes").path("attribute_99001").asText()).isEqualTo("胡桃木");
     assertThat(reloaded.path("variants").get(0).path("salesAttributes").path("attribute_99002").asText()).isEqualTo("大号");
     ((ObjectNode) payload.path("variants").get(0).path("salesAttributes")).put("attribute_99001", "橡木");
     assertThat(reloaded.path("mainImageMediaIds").toString()).isEqualTo(payload.path("mainImageMediaIds").toString());
     assertThat(reloaded.path("detail").asText()).contains("font-family:Arial", "font-size:24px", "<strong>",
-        "https://example.com", "<table>", images.get(5).path("url").asText(), video.path("url").asText());
+        "https://example.com", "<table>", "text-align:right;", images.get(5).path("url").asText(), video.path("url").asText());
     assertThat(referenceCount(id, "detailMedia%")).isEqualTo(2);
     payload.put("detail", "<p><em>更新后的详情</em></p>");
     payload.put("status", "warehouse");

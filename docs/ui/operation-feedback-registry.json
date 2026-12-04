@@ -289,8 +289,11 @@
       "actions": {}
     },
     "src/components/ProductRichEditor.vue": {
-      "script": "e45d14e1d212543aad8f6cf9c2ddd5f14db748cf3e74a17683aaaf7d3a2ac9c9",
-      "actions": {}
+      "script": "67ea0f55c600108ad1f82d162c6edad997f00eaa2256d1c877380c9f0670bae7",
+      "actions": {
+        "click → selectVideoForAlignment": "view",
+        "keydown → clearVideoSelection": "view"
+      }
     },
     "src/components/WarehouseEntryInformation.vue": {
       "script": "6babc7f472cef7be0ae9dc042f903806ce5641da6c2b1617b5df8aa8ebc7d7e3",
@@ -1945,6 +1948,64 @@
         }
       ]
     },
+    "src/components/ProductRichEditor.vue": {
+      "baseSha256": "4fe0cc2108dcab207b1abbb17222da8cd926ab2897c3dd2895e299ff46d84180",
+      "patchCount": 13,
+      "patches": [
+        {
+          "before": "<template>\n  <section class=\"product-rich-editor\" data-testid=\"product-rich-editor\">\n    <div ref=\"toolbarElement\" class=\"product-rich-editor__toolbar\" />\n    <div ref=\"editorElement\" class=\"product-rich-editor__content\" />\n  </section>\n",
+          "after": "<template>\n  <section\n    class=\"product-rich-editor\"\n    :class=\"{ 'product-rich-editor--media-thumbnails': mediaThumbnails }\"\n    data-testid=\"product-rich-editor\"\n  >\n    <div ref=\"toolbarElement\" class=\"product-rich-editor__toolbar\" />\n    <div\n      ref=\"editorElement\"\n      class=\"product-rich-editor__content\"\n      @click=\"selectVideoForAlignment\"\n      @keydown=\"clearVideoSelection\"\n    />\n  </section>\n"
+        },
+        {
+          "before": "import { adminFeedback, type AdminMediaValue } from '@/components/foundation';\n",
+          "after": "import { adminFeedback, type AdminMediaValue } from '@/components/foundation';\nimport { enableVideoAlignmentMenus, prepareSavedVideoAlignment } from './productVideoAlignment';\n"
+        },
+        {
+          "before": "  modelValue: string;\n  upload: (file: File, type: 'image' | 'video') => Promise<AdminMediaValue>;\n",
+          "after": "  modelValue: string;\n  mediaThumbnails?: boolean;\n  upload: (file: File, type: 'image' | 'video') => Promise<AdminMediaValue>;\n"
+        },
+        {
+          "before": "let lastEmittedValue: string | undefined;\n",
+          "after": "let lastEmittedValue: string | undefined;\nlet videoSelection: ReturnType<typeof SlateEditor.pathRef> | undefined;\n\nconst clearVideoSelection = () => {\n  videoSelection?.unref();\n  videoSelection = undefined;\n};\n"
+        },
+        {
+          "before": "\nconst cleanHtml = (html: string) => {\n  const clean = DOMPurify.sanitize(html, {\n",
+          "after": "\nconst selectVideoForAlignment = (event: MouseEvent) => {\n  clearVideoSelection();\n  if (!props.mediaThumbnails || !editor || !(event.target instanceof Element)) return;\n  const thumbnail = event.target.closest('.w-e-textarea-video-container');\n  if (!thumbnail) return;\n  const instance = editor;\n  const video = DomEditor.toSlateNode(instance, thumbnail);\n  const selection = SlateEditor.pathRef(instance, DomEditor.findPath(instance, video));\n  videoSelection = selection;\n  if (!instance.isFocused()) instance.focus();\n  requestAnimationFrame(() => {\n    if (editor !== instance || videoSelection !== selection || !selection.current) return;\n    SlateTransforms.select(instance, SlateEditor.start(instance, selection.current));\n  });\n};\n\nconst cleanHtml = (html: string, forEditor = false) => {\n  const clean = DOMPurify.sanitize(html, {\n"
+        },
+        {
+          "before": "  });\n  return doc.body.innerHTML;\n",
+          "after": "  });\n  if (forEditor) prepareSavedVideoAlignment(doc.body, Boolean(props.mediaThumbnails));\n  return doc.body.innerHTML;\n"
+        },
+        {
+          "before": "  if (!value) return '';\n  if (/<[a-z][\\s\\S]*>/i.test(value)) return cleanHtml(value);\n  const paragraph = document.createElement('p');\n",
+          "after": "  if (!value) return '';\n  if (/<[a-z][\\s\\S]*>/i.test(value)) return cleanHtml(value, true);\n  const paragraph = document.createElement('p');\n"
+        },
+        {
+          "before": "        event.preventDefault();\n        instance.dangerouslyInsertHtml(cleanHtml(html));\n        return false;\n",
+          "after": "        event.preventDefault();\n        instance.dangerouslyInsertHtml(cleanHtml(html, true));\n        return false;\n"
+        },
+        {
+          "before": "  });\n  createToolbar({\n    editor,\n",
+          "after": "  });\n  const toolbar = createToolbar({\n    editor,\n"
+        },
+        {
+          "before": "  });\n});\n",
+          "after": "  });\n  if (props.mediaThumbnails) {\n    const instance = editor;\n    // wangEditor initializes the native toolbar menus in a microtask.\n    queueMicrotask(() => {\n      if (editor === instance) enableVideoAlignmentMenus(toolbar, () => videoSelection?.current);\n    });\n  }\n});\n"
+        },
+        {
+          "before": "    lastEmittedValue = undefined;\n    clearAutomaticLanding();\n",
+          "after": "    lastEmittedValue = undefined;\n    clearVideoSelection();\n    clearAutomaticLanding();\n"
+        },
+        {
+          "before": "onBeforeUnmount(() => {\n  clearAutomaticLanding();\n",
+          "after": "onBeforeUnmount(() => {\n  clearVideoSelection();\n  clearAutomaticLanding();\n"
+        },
+        {
+          "before": "}\n.product-rich-editor--media-thumbnails :deep([data-slate-editor] .w-e-image-container) {\n",
+          "after": "}\n.product-rich-editor--media-thumbnails :deep(.w-e-textarea-video-container) {\n  margin-inline: 0 auto;\n}\n.product-rich-editor--media-thumbnails :deep([data-product-video-align='center'] .w-e-textarea-video-container) {\n  margin-inline: auto;\n}\n.product-rich-editor--media-thumbnails :deep([data-product-video-align='right'] .w-e-textarea-video-container) {\n  margin-inline: auto 0;\n}\n.product-rich-editor--media-thumbnails :deep([data-slate-editor] .w-e-image-container) {\n"
+        }
+      ]
+    },
     "src/components/foundation/AdminConfirmDialog.vue": {
       "baseSha256": "9701b819bd50b96ecff87d470f68fdd5bd61658288c8348419cb50cd21cf23a8",
       "patchCount": 6,
@@ -3498,7 +3559,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 72,
+      "patchCount": 73,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3814,6 +3875,10 @@
         {
           "before": ":class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\"",
           "after": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\""
+        },
+        {
+          "before": ":class=\"{\n                      'product-rich-editor--media-thumbnails': commodity.scope === 'finished',\n                      'required-content-error': requiredFieldStatus(productForm.detail),\n                    }\"",
+          "after": ":media-thumbnails=\"commodity.scope === 'finished'\"\n                    :class=\"{ 'required-content-error': requiredFieldStatus(productForm.detail) }\""
         }
       ]
     },
