@@ -8,15 +8,36 @@ export function registerStoreSpecChangeCase(
   fixture: (overrides?: Record<string, unknown>) => { id: number; skus: { skuId: number; label: string }[] },
 ) {
   test('store handles one removed SKU independently from pricing another', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 820 });
     await login(page);
     const pending = { skuId: 101, state: 'pricing' };
-    const deleted = { skuId: 102, state: 'removed', snapshot: { variant: { variantLabel: '1.5米', salePrice: 125 } } };
+    const specDimensions = [
+      { key: 'attribute_2', name: '材质', values: ['原木'] },
+      { key: 'attribute_3', name: '颜色', values: ['原色'] },
+      { key: 'attribute_4', name: '长度', values: ['1.8米', '1.5米'] },
+    ];
+    const layeredSpec = (length: string) => ({
+      displayMode: 'layered',
+      salesAttributes: {
+        attribute_2: '原木',
+        attribute_3: '原色',
+        attribute_4: length,
+        attribute_5: '销售属性1',
+        attribute_6: '销售属性2',
+        attribute_7: '销售属性3',
+      },
+    });
+    const deleted = {
+      skuId: 102,
+      state: 'removed',
+      snapshot: { variant: { ...layeredSpec('1.5米'), variantLabel: '1.5米', salePrice: 125 } },
+    };
     let tasks = [pending, deleted];
     let revision = 3;
     let writes = 0;
     const record = () => fixture({
-      specChanges: tasks, specRevision: revision,
-      skus: [{ ...fixture().skus[0], label: '1.8米', salePrice: 150, priceMode: 'manual', saleCoefficient: 1.5 }],
+      specChanges: tasks, specRevision: revision, specDimensions,
+      skus: [{ ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', salePrice: 150, priceMode: 'manual', saleCoefficient: 1.5 }],
     });
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route('**/api/admin/' + api, route => route.fulfill({ json: ok([record()]) }));
@@ -43,6 +64,7 @@ export function registerStoreSpecChangeCase(
     await expect(page.locator('.product-list-identity').getByText('规格变更')).toHaveCount(1);
     const edit = page.getByText('编辑', { exact: true }).first();
     const table = page.locator('.inline-removed-spec-table');
+    const viewport = table.locator('.t-table__content');
     const historical = table.locator('tr.supplier-removed');
     const footer = page.locator('.form-submit-bar');
     const stage = async () => {
@@ -52,7 +74,7 @@ export function registerStoreSpecChangeCase(
       await expect(popup).toBeVisible();
       const [rowBox, tableBox, popupBox] = await Promise.all([
         historical.boundingBox(),
-        table.locator('.t-table__content').boundingBox(),
+        viewport.boundingBox(),
         popup.boundingBox(),
       ]);
       expect(popupBox!.y).toBeGreaterThanOrEqual(rowBox!.y + rowBox!.height - 1);
@@ -66,6 +88,34 @@ export function registerStoreSpecChangeCase(
     await edit.click();
     await expect(historical).toContainText('125.00');
     await expect(historical.locator('input')).toHaveCount(0);
+    await expect(table.locator('td.shared-dimension[rowspan="2"]')).toHaveCount(2);
+    const maxScroll = await viewport.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(maxScroll).toBeGreaterThan(0);
+    for (const scrollLeft of [0, maxScroll / 2, maxScroll, 0]) {
+      await viewport.evaluate((element, offset) => { element.scrollLeft = offset; }, scrollLeft);
+      await expect.poll(() => historical.evaluate((element) => {
+        const row = element as HTMLTableRowElement;
+        const view = row.closest<HTMLElement>('.t-table__content')!;
+        const fixedCell = row.querySelector('td.t-table__cell--fixed-left-last')!;
+        const lastCell = row.cells[row.cells.length - 1];
+        const style = getComputedStyle(row, '::after');
+        const viewportLeft = view.getBoundingClientRect().left + view.clientLeft;
+        const start = Math.max(fixedCell.getBoundingClientRect().left, viewportLeft);
+        const end = Math.min(lastCell.getBoundingClientRect().right, viewportLeft + view.clientWidth);
+        const lineLeft = row.getBoundingClientRect().left + parseFloat(style.left);
+        const lineRight = lineLeft + parseFloat(style.width);
+        const inset = parseFloat(getComputedStyle(row).getPropertyValue('--td-comp-paddingLR-m'));
+        return {
+          left: Math.abs(lineLeft - start - inset),
+          right: Math.abs(end - lineRight - inset),
+          thickness: style.height,
+        };
+      })).toEqual({
+        left: expect.closeTo(0, 0),
+        right: expect.closeTo(0, 0),
+        thickness: '1px',
+      });
+    }
     await stage();
     expect(writes).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();

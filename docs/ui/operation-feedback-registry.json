@@ -1825,7 +1825,7 @@
       }
     },
     "src/pages/finished-stock/shared/InlineRemovedSpecAction.vue": {
-      "script": "54e72c0e7986e50f7483ea9553fbd18f1c0aebeefc5094779d0aabc7369f5d4d",
+      "script": "b0438bef52685705a080c5e27672e5976a2e50045770da36d83352f8a31e24c1",
       "actions": {
         "click → remove": "form",
         "focusout → handleLeave": "view",

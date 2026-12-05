@@ -90,6 +90,7 @@ export function registerOperationsSpecChangeCase(
     await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
     await expect(historical).toContainText('25.00');
     await expect(historical.locator('input')).toHaveCount(0);
+    await expect.poll(() => historical.evaluate((row) => getComputedStyle(row, '::after').height)).toBe('1px');
     await stage();
     expect(attempts).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();

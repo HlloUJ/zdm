@@ -100,15 +100,54 @@ function remove() {
 
 watch(anchor, (element, _previous, onCleanup) => {
   const target = element?.closest('tr');
-  if (!target) return;
+  const tableViewport = target?.closest<HTMLElement>('.t-table__content');
+  if (!target || !tableViewport) return;
   row = target;
-  viewport.value = target.closest<HTMLElement>('.t-table__content') ?? undefined;
+  viewport.value = tableViewport;
+
+  const positionStrike = () => {
+    const cells = target.querySelectorAll(':scope > td:not(.shared-dimension, [rowspan]:not([rowspan="1"]))');
+    const firstCell = cells[0];
+    const lastCell = cells[cells.length - 1];
+    if (!firstCell || !lastCell) return;
+
+    const viewportLeft = tableViewport.getBoundingClientRect().left + tableViewport.clientLeft;
+    const fixedEdge = firstCell.classList.contains('t-table__cell--fixed-left')
+      ? viewportLeft
+      : tableViewport.querySelector('thead .t-table__cell--fixed-left-last')?.getBoundingClientRect().right ?? viewportLeft;
+    const start = Math.max(firstCell.getBoundingClientRect().left, fixedEdge, viewportLeft);
+    const end = Math.min(lastCell.getBoundingClientRect().right, viewportLeft + tableViewport.clientWidth);
+    target.style.setProperty('--spec-removal-strike-start', `${start - target.getBoundingClientRect().left}px`);
+    target.style.setProperty('--spec-removal-strike-span', `${end - start}px`);
+  };
+
+  let scheduledFrame = 0;
+  const scheduleStrike = () => {
+    if (scheduledFrame) return;
+    scheduledFrame = requestAnimationFrame(() => {
+      scheduledFrame = 0;
+      positionStrike();
+    });
+  };
+
+  const resize = new ResizeObserver(scheduleStrike);
+  resize.observe(tableViewport);
+  resize.observe(target);
+  for (const cell of target.cells) resize.observe(cell);
+  tableViewport.addEventListener('scroll', scheduleStrike, { passive: true });
+  positionStrike();
+
   target.addEventListener('mouseenter', open);
   target.addEventListener('focus', open);
   target.addEventListener('mouseleave', handleLeave);
   target.addEventListener('blur', handleLeave);
   target.addEventListener('keydown', handleRowKey);
   onCleanup(() => {
+    cancelAnimationFrame(scheduledFrame);
+    resize.disconnect();
+    tableViewport.removeEventListener('scroll', scheduleStrike);
+    target.style.removeProperty('--spec-removal-strike-start');
+    target.style.removeProperty('--spec-removal-strike-span');
     target.removeEventListener('mouseenter', open);
     target.removeEventListener('focus', open);
     target.removeEventListener('mouseleave', handleLeave);
