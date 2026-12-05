@@ -2,7 +2,7 @@
   <t-space size="small" align="center">
     <t-tag v-for="label in states" :key="label.source" size="small"
       :theme="label.state === 'selling' ? 'success' : label.state === 'purged' ? 'danger' : 'warning'"
-      :variant="label.state === 'recycle' ? 'dark' : 'light'">
+      :variant="label.state === 'recycle' || label.state === 'purged' ? 'dark' : 'light'">
       {{ upstreamStateText(label) }}
     </t-tag>
   </t-space>

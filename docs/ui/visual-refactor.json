@@ -3050,6 +3050,20 @@
           "stage": "before-migrations",
           "before": "    expect(wrapper.text()).toContain('库存：0');\n  });\n});\n",
           "after": "    expect(wrapper.text()).toContain('库存：0');\n  });\n});\n\nit('warns for legacy arrival logs and hides the warning for complete snapshots', async () => {\n  vi.mocked(getLoginUser).mockReturnValue({ clientCode: 'admin' } as ReturnType<typeof getLoginUser>);\n  const log = { id: 5, productName: '历史商品', operationType: 'SOURCE_SHELF', changeDetails: '{}' };\n  vi.mocked(getFinishedOperationLog).mockResolvedValueOnce(log as any);\n  const wrapper = mount(FinishedOperationLogs, { props: { visible: false }, shallow: true });\n  const vm = wrapper.vm as unknown as { showDetail: (id: number) => Promise<void>; legacyArrivalPrices: boolean };\n  await vm.showDetail(5);\n  expect(vm.legacyArrivalPrices).toBe(true);\n  vi.mocked(getFinishedOperationLog).mockResolvedValueOnce({\n    ...log,\n    changeDetails: JSON.stringify({ 层级价格: { before: null, after: [], complete: true } }),\n  } as any);\n  await vm.showDetail(5);\n  expect(vm.legacyArrivalPrices).toBe(false);\n  vi.mocked(getFinishedOperationLog).mockResolvedValueOnce({ ...log, beforeStatus: 'warehouse' } as any);\n  await vm.showDetail(5);\n  expect(vm.legacyArrivalPrices).toBe(false);\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "}));\ndescribe('finished operation logs', () => {\n  it('keeps supplier source filters on operations only', () => {\n    const optionValues = (clientCode: 'admin' | 'supply-chain') => {\n      vi.mocked(getLoginUser).mockReturnValue({ clientCode } as ReturnType<typeof getLoginUser>);\n",
+          "after": "}));\ndescribe('finished operation logs', () => {\n  it('offers only the automatic receipt filter for operations', () => {\n    const optionValues = (clientCode: 'admin' | 'supply-chain') => {\n      vi.mocked(getLoginUser).mockReturnValue({ clientCode } as ReturnType<typeof getLoginUser>);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "      );\n    };\n    const sourceTypes = ['SOURCE_SHELF', 'SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'];\n    const supplyOptions = optionValues('supply-chain');\n    for (const type of sourceTypes) expect(supplyOptions).not.toContain(type);\n    expect(optionValues('admin')).toEqual(expect.arrayContaining(sourceTypes));\n  });\n  it('loads on opening and reads persisted details without editable fields', async () => {\n",
+          "after": "      );\n    };\n    expect(optionValues('supply-chain').filter((type) => type.startsWith('SOURCE_'))).toEqual([]);\n    expect(optionValues('admin').filter((type) => type.startsWith('SOURCE_'))).toEqual(['SOURCE_SHELF']);\n  });\n  it('loads on opening and reads persisted details without editable fields', async () => {\n"
         }
       ]
     },
@@ -3159,6 +3173,41 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !!changes.value['入仓价格'],\n",
           "after": "    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import {\n  finishedProductOperationSummary,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n",
+          "after": "import {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "const preview = ref<Resource | null>(null);\nconst typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin', true),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n",
+          "after": "const preview = ref<Resource | null>(null);\nconst typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  }\n});\nconst fullSnapshot = computed(\n  () =>\n    detail.value?.operationType === 'CREATE' ||\n    (['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n      !!changes.value['商品ID'] &&\n      !!changes.value['销售规格']),\n",
+          "after": "  }\n});\nconst isArrival = computed(() => canonicalProductOperationType(detail.value?.operationType || '') === 'SOURCE_SHELF');\nconst fullSnapshot = computed(\n  () =>\n    detail.value?.operationType === 'CREATE' ||\n    (isArrival.value &&\n      !!changes.value['商品ID'] &&\n      !!changes.value['销售规格']),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !detail.value?.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
+          "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !detail.value?.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n);\n",
+          "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\n"
         }
       ]
     },
@@ -7345,6 +7394,20 @@
           "reason": "门店成品现货和配件的入库列表头单行完整显示",
           "before": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]\n",
           "after": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "      :status-label=\"stateLabel\"\n      :format-time=\"time\"\n      :source-label=\"logSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateLogFilter\"\n",
+          "after": "      :status-label=\"stateLabel\"\n      :format-time=\"time\"\n      :source-label=\"() => '合伙人门店'\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateLogFilter\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "after": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n"
         }
       ]
     },
@@ -7729,11 +7792,64 @@
     },
     "src/pages/finished-stock/store/storeOperationLog.test.ts": {
       "content": "4c2672a9ae5695dca2202ccac47eb78018d77b5ed5eb80be1012f0040b5a4ec7",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import { describe, expect, it } from 'vitest';\nimport type { StoreFinishedLog } from '@/services/storeFinishedStock';\nimport {\n  isStoreStatusOperation,\n  parseStoreOperationLogChanges,\n  storeOperationLogSourceLabel,\n  toStoreOperationLogRow,\n} from './storeOperationLog';\n\nconst log = (operationType: string): StoreFinishedLog => ({\n",
+          "after": "import { describe, expect, it } from 'vitest';\nimport type { StoreFinishedLog } from '@/services/storeFinishedStock';\nimport { isStoreStatusOperation, parseStoreOperationLogChanges, toStoreOperationLogRow } from './storeOperationLog';\n\nconst log = (operationType: string): StoreFinishedLog => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "\ndescribe('store finished-stock operation log', () => {\n  it('preserves historical store statuses for store and upstream operations', () => {\n    const source = toStoreOperationLogRow(log('SOURCE_SHELF'));\n    const operations = toStoreOperationLogRow(log('OPERATIONS_SHELF'));\n    const store = toStoreOperationLogRow(log('SHELF'));\n\n    expect(source.beforeStatus).toBe('warehouse');\n    expect(source.afterStatus).toBe('selling');\n    expect(operations.beforeStatus).toBe('warehouse');\n    expect(operations.afterStatus).toBe('selling');\n    expect(store.beforeStatus).toBe('warehouse');\n    expect(storeOperationLogSourceLabel(source)).toBe('供应链协同系统');\n    expect(storeOperationLogSourceLabel(operations)).toBe('运营管理平台');\n    expect(storeOperationLogSourceLabel(store)).toBe('合伙人门店');\n  });\n\n  it('presents both upstream status fields as source status while preserving local status wording', () => {\n    const label = (value?: string | null) => (value === 'selling' ? '已上架' : '已下架');\n    for (const field of ['来源状态', '运营状态']) {\n      expect(\n        parseStoreOperationLogChanges(\n          JSON.stringify({\n            [field]: { before: 'selling', after: 'offShelf' },\n            状态: { before: 'selling', after: 'offShelf' },\n          }),\n          label,\n        ),\n      ).toEqual({\n        来源状态: { before: '已上架', after: '已下架' },\n        状态: { before: '已上架', after: '已下架' },\n      });\n    }\n  });\n\n",
+          "after": "\ndescribe('store finished-stock operation log', () => {\n  it('preserves the statuses recorded for a store shelf action', () => {\n    const store = toStoreOperationLogRow(log('SHELF'));\n    expect(store.beforeStatus).toBe('warehouse');\n    expect(store.afterStatus).toBe('selling');\n  });\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "      expect(isStoreStatusOperation(type)).toBe(true);\n    }\n    for (const type of ['SELECT', 'UPDATE', 'PRICE_UPDATE', 'SOURCE_OFF_SHELF', 'OPERATIONS_OFF_SHELF']) {\n      expect(isStoreStatusOperation(type)).toBe(false);\n    }\n",
+          "after": "      expect(isStoreStatusOperation(type)).toBe(true);\n    }\n    for (const type of ['SELECT', 'UPDATE', 'PRICE_UPDATE']) {\n      expect(isStoreStatusOperation(type)).toBe(false);\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "});\n\nit('exposes supply edit automatic off-shelf reason without losing the sales snapshot', () => {\n  const row = toStoreOperationLogRow({\n    ...log('SOURCE_UPDATE'),\n    beforeStatus: 'selling',\n    afterStatus: 'offShelf',\n    changeDetails: JSON.stringify({ 下架原因: { before: null, after: '供应链修改销售规格，商品售价待补齐' } }),\n  });\n  expect(row.beforeStatus).toBe('selling');\n  expect(row.afterStatus).toBe('offShelf');\n  expect(row.standardReason).toBe('供应链修改销售规格，商品售价待补齐');\n});\n",
+          "after": "});\n\nit('shows the reason for a store off-shelf action recorded by the system', () => {\n  const row = toStoreOperationLogRow({\n    ...log('OFF_SHELF'),\n    beforeStatus: 'selling',\n    afterStatus: 'warehouse',\n    changeDetails: JSON.stringify({ 下架原因: { before: null, after: '供应链修改销售规格，商品售价待补齐' } }),\n  });\n  expect(row.beforeStatus).toBe('selling');\n  expect(row.afterStatus).toBe('warehouse');\n  expect(row.standardReason).toBe('供应链修改销售规格，商品售价待补齐');\n});\n"
+        }
+      ]
     },
     "src/pages/finished-stock/store/storeOperationLog.ts": {
       "content": "1e869ae0affc7a9c41401b92b336e0d29e509a4e3c1522374b5d145bf913f97b",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "\nexport const toStoreOperationLogRow = (row: StoreFinishedLog): ProductOperationLogRow => {\n  const reasons = ['OFF_SHELF', 'SOURCE_UPDATE'].includes(row.operationType)\n    ? parseStoreOperationLogChanges(row.changeDetails, (value) => value || '')\n    : {};\n",
+          "after": "\nexport const toStoreOperationLogRow = (row: StoreFinishedLog): ProductOperationLogRow => {\n  const reasons = row.operationType === 'OFF_SHELF'\n    ? parseStoreOperationLogChanges(row.changeDetails, (value) => value || '')\n    : {};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "};\n\nexport const storeOperationLogSourceLabel = (row: ProductOperationLogRow) =>\n  row.operationType.startsWith('SOURCE_')\n    ? '供应链协同系统'\n    : row.operationType.startsWith('OPERATIONS_')\n      ? '运营管理平台'\n      : '合伙人门店';\n\nexport function parseStoreOperationLogChanges(\n  value: string | null | undefined,\n",
+          "after": "};\n\nexport function parseStoreOperationLogChanges(\n  value: string | null | undefined,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "            ? (entry as { before: unknown; after: unknown })\n            : { before: null, after: entry };\n        const displayField = field === '运营状态' ? '来源状态' : field;\n        const label = (status: unknown) =>\n          displayField === '来源状态' && status === 'selling' ? '已上架' : stateLabel(status as string);\n        return [\n          displayField,\n          ['状态', '来源状态', '运营状态'].includes(field)\n            ? { before: label(change.before), after: label(change.after) }\n            : change,\n        ];\n",
+          "after": "            ? (entry as { before: unknown; after: unknown })\n            : { before: null, after: entry };\n        return [\n          field,\n          field === '状态'\n            ? { before: stateLabel(change.before as string), after: stateLabel(change.after as string) }\n            : change,\n        ];\n"
+        }
+      ]
     },
     "src/pages/finished-stock/store/useStoreFinishedLogs.ts": {
       "content": "8d2b64f25022cd737ea9a84ad34a9253571172cabbd6d1c6de3cb9dd229cefd7",
@@ -7744,6 +7860,13 @@
           "after": "import { useCommodityModule } from '@/composables/useCommodityModule';\nimport { computed, reactive, ref } from 'vue';\nimport { adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { productLogFilterOptions } from '@/services/productOperationLog';\nimport { type StoreFinishedLog } from '@/services/storeFinishedStock';\nimport {\n  isStoreStatusOperation,\n  parseStoreOperationLogChanges,\n  toStoreOperationLogRow as toLogRow,\n} from './storeOperationLog';\n\n/** State and requests for the store-owned operation log, independent of the public product log. */\nexport function useStoreFinishedLogs(stateLabel: (value?: string | null) => string) {\n  const commodity = useCommodityModule();\n  const { getStoreFinishedLog, listStoreFinishedLogs } = commodity.store;\n  const logsVisible = ref(false);\n  const logs = ref<StoreFinishedLog[]>([]);\n  const logTotal = ref(0);\n  const logLoading = ref(false);\n  const logDetail = ref<StoreFinishedLog | null>(null);\n  const logDetailVisible = ref(false);\n  const logDetailRow = computed(() => logDetail.value && toLogRow(logDetail.value));\n  const logChanges = computed(() =>\n    logDetail.value && isStoreStatusOperation(logDetail.value.operationType)\n      ? {}\n",
           "reason": "2026-10-22 用户确认三端配件管理和独立配件价格配置，复用成品现货对应界面与业务规则",
           "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  const appliedLogFilter = reactive({ keyword: '', operationType: '', operatorName: '', dateRange: [] as string[] });\n  const logPagination = reactive({ current: 1, pageSize: 10 });\n  const logTypeOptions = productLogFilterOptions('store', true);\n  const logRows = computed(() => logs.value.map(toLogRow));\n\n",
+          "after": "  const appliedLogFilter = reactive({ keyword: '', operationType: '', operatorName: '', dateRange: [] as string[] });\n  const logPagination = reactive({ current: 1, pageSize: 10 });\n  const logTypeOptions = productLogFilterOptions('store');\n  const logRows = computed(() => logs.value.map(toLogRow));\n\n"
         }
       ]
     },
@@ -13311,6 +13434,34 @@
           "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "      :source-label=\"operationLogSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      :show-reason=\"operationLogShowReason\"\n      @filter-change=\"updateOperationLogFilter\"\n      @search=\"handleOperationLogSearch\"\n",
+          "after": "      :source-label=\"operationLogSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateOperationLogFilter\"\n      @search=\"handleOperationLogSearch\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import {\n  finishedProductOperationSummary,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n",
+          "after": "import {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "const operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst operationLogShowReason = (row: ProductOperationLogRow) =>\n  !['SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'].includes(row.operationType);\nconst {\n  mediaAfterFallback,\n",
+          "after": "const operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst {\n  mediaAfterFallback,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": ");\nconst legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n",
+          "after": ");\nconst legacyArrivalPrices = computed(() => {\n  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -13894,6 +14045,20 @@
           "stage": "before-migrations",
           "before": "    media?.message || (media ? '历史媒体已不可用' : '未填写');\n  const operationLogIsCreate = computed(() => {\n    const log = detail.value;\n    return log?.operationType === 'CREATE' || (log?.operationType === 'SOURCE_SHELF' && !log.beforeStatus);\n  });\n  const operationLogChangeRows = computed<OperationLogChangeRow[]>(() => {\n    const details = detail.value?.changeDetails;\n",
           "after": "    media?.message || (media ? '历史媒体已不可用' : '未填写');\n  const operationLogIsCreate = computed(() => {\n    const log = detail.value;\n    return (\n      log?.operationType === 'CREATE' ||\n      (['SOURCE_SHELF', 'REENTRY'].includes(log?.operationType || '') && !log?.beforeStatus)\n    );\n  });\n  const operationLogChangeRows = computed<OperationLogChangeRow[]>(() => {\n    const details = detail.value?.changeDetails;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import { computed, type Ref } from 'vue';\nimport type { SlabMarkupConfigurationRecord } from '@/services/slabMarkupConfigurations';\nimport type { SlabOperationLogRecord, SlabStatus } from '@/services/slabs';\n",
+          "after": "import { computed, type Ref } from 'vue';\nimport { canonicalProductOperationType } from '@/services/productOperationLog';\nimport type { SlabMarkupConfigurationRecord } from '@/services/slabMarkupConfigurations';\nimport type { SlabOperationLogRecord, SlabStatus } from '@/services/slabs';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "    return (\n      log?.operationType === 'CREATE' ||\n      (['SOURCE_SHELF', 'REENTRY'].includes(log?.operationType || '') && !log?.beforeStatus)\n    );\n  });\n",
+          "after": "    return (\n      log?.operationType === 'CREATE' ||\n      canonicalProductOperationType(log?.operationType || '') === 'SOURCE_SHELF'\n    );\n  });\n"
         }
       ]
     },
@@ -18305,6 +18470,41 @@
           "stage": "before-migrations",
           "before": "  expect(productLogFilterOptions('supply-chain', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n  expect(productLogFilterOptions('admin').some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n});\n",
           "after": "  expect(productLogFilterOptions('supply-chain', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n  expect(productLogFilterOptions('admin').some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n});\n\nit('offers reentry only in operations and keeps its real trigger summary', () => {\n  const reason = '运营端删除失效记录后，根据已重新上架的供应链商品自动重新入仓';\n  expect(productOperationTypeLabel('REENTRY')).toBe('重新入仓');\n  expect(productLogFilterOptions('admin')).toContainEqual({ value: 'REENTRY', label: '重新入仓' });\n  expect(productLogFilterOptions('supply-chain').some((item) => item.value === 'REENTRY')).toBe(false);\n  expect(productLogFilterOptions('store').some((item) => item.value === 'REENTRY')).toBe(false);\n  expect(productOperationSummary({ operationType: 'REENTRY', operationSummary: reason })).toBe(reason);\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "import { describe, expect, it } from 'vitest';\nimport {\n  finishedProductOperationSummary,\n  productOperationSummary,\n  productLogFilterOptions,\n",
+          "after": "import { describe, expect, it } from 'vitest';\nimport {\n  productOperationSummary,\n  productLogFilterOptions,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "    );\n    expect(productOperationTypeLabel('PRICE_UPDATE')).toBe('编辑商品');\n    expect(productOperationTypeLabel('OPERATIONS_OFF_SHELF')).toBe('运营管理平台下架');\n  });\n\n  it.each([\n    ['SOURCE_OFF_SHELF', '该商品已被供应链下架'],\n    ['SOURCE_DELETE_TO_RECYCLE', '该商品已被供应链删除至回收站'],\n    ['SOURCE_PURGE', '该商品已被供应链彻底删除'],\n    ['OPERATIONS_OFF_SHELF', '该商品已被运营管理平台下架'],\n    ['OPERATIONS_DELETE_TO_RECYCLE', '该商品已被运营管理平台删除至回收站'],\n    ['OPERATIONS_PURGE', '该商品已被运营管理平台彻底删除'],\n  ])('aligns finished-stock %s summaries without rewriting unrelated product logs', (operationType, expected) => {\n    const row = { operationType, operationSummary: '旧日志文案' };\n    expect(finishedProductOperationSummary(row)).toBe(row.operationSummary);\n    expect(productOperationSummary(row)).not.toBe(expected);\n  });\n\n",
+          "after": "    );\n    expect(productOperationTypeLabel('PRICE_UPDATE')).toBe('编辑商品');\n  });\n\n  it.each([\n    ['SOURCE_SHELF', '供应链已上架该商品，首次进入运营仓库'],\n    ['REENTRY', '供应链已上架该商品，重新进入运营仓库'],\n    ['SOURCE_SYNC', '历史自动入仓摘要'],\n  ])('shows a uniform receipt type while preserving the %s summary', (operationType, operationSummary) => {\n    expect(productOperationTypeLabel(operationType)).toBe('供应链上架');\n    expect(productOperationSummary({ operationType, operationSummary })).toBe(operationSummary);\n  });\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "});\n\nit('keeps supply edit summaries and exposes the finished-only upstream edit filter', () => {\n  expect(productOperationTypeLabel('SOURCE_UPDATE')).toBe('供应链编辑商品');\n  expect(productOperationSummary({ operationType: 'UPDATE', operationSummary: '该商品销售规格已被修改' })).toBe(\n    '该商品销售规格已被修改',\n  );\n  expect(productLogFilterOptions('admin', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(true);\n  expect(productLogFilterOptions('supply-chain', true).some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n  expect(productLogFilterOptions('admin').some((option) => option.value === 'SOURCE_UPDATE')).toBe(false);\n});\n\n",
+          "after": "});\n\nit('keeps the actual supply-chain edit summary', () => {\n  expect(productOperationSummary({ operationType: 'UPDATE', operationSummary: '该商品销售规格已被修改' })).toBe(\n    '该商品销售规格已被修改',\n  );\n});\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "});\n\nit('removes only obsolete upstream shelf filters from store products', () => {\n  for (const finished of [true, false]) {\n    const store = productLogFilterOptions('store', finished).map((item) => item.value);\n    expect(store).not.toContain('SOURCE_SHELF');\n    expect(store).toContain('OPERATIONS_SHELF');\n    expect(store).toContain('SHELF');\n    expect(store).toContain('SOURCE_OFF_SHELF');\n    expect(store).toContain('OPERATIONS_OFF_SHELF');\n    expect(store).toContain('SOURCE_DELETE_TO_RECYCLE');\n    expect(store).toContain('SOURCE_PURGE');\n    expect(store).toContain('OPERATIONS_DELETE_TO_RECYCLE');\n    expect(store).toContain('OPERATIONS_PURGE');\n    expect(productLogFilterOptions('admin', finished).map((item) => item.value)).toContain('SOURCE_SHELF');\n  }\n});\n",
+          "after": "});\n\nit('offers local actions and only the operations warehouse receipt as an inbound filter', () => {\n  const crossClientOptions = (client: Parameters<typeof productLogFilterOptions>[0]) =>\n    productLogFilterOptions(client).filter(({ value }) => /^(SOURCE_|OPERATIONS_|REENTRY$)/.test(value));\n  expect(crossClientOptions('admin')).toEqual([{ value: 'SOURCE_SHELF', label: '供应链上架' }]);\n  expect(crossClientOptions('store')).toEqual([]);\n  expect(crossClientOptions('supply-chain')).toEqual([]);\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SELECT', label: '放入仓库' });\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
+          "before": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n",
+          "after": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SOLD_OUT', label: '售完' });\n"
         }
       ]
     },
@@ -18353,6 +18553,48 @@
           "stage": "before-migrations",
           "before": "    ...(client === 'supply-chain'\n      ? ['CREATE', 'UPDATE', ...commonActions]\n      : client === 'admin'\n        ? [...commonActions, ...upstreamActions]\n        : ['SELECT', ...commonActions, ...upstreamActions, ...operationsEffects]),\n  ]);\n}\n",
           "after": "    ...(client === 'supply-chain'\n      ? ['CREATE', 'UPDATE', ...commonActions]\n      : client === 'admin'\n        ? [...commonActions, 'REENTRY', ...upstreamActions]\n        : ['SELECT', ...commonActions, ...upstreamActions, ...operationsEffects]),\n  ]);\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  SELECT: '放入仓库',\n  UPDATE: '编辑商品',\n  SOURCE_UPDATE: '供应链编辑商品',\n  PRICE_UPDATE: '编辑商品',\n  SHELF: '上架',\n",
+          "after": "  SELECT: '放入仓库',\n  UPDATE: '编辑商品',\n  PRICE_UPDATE: '编辑商品',\n  SHELF: '上架',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  STATUS_UPDATE: '状态变更',\n  SOURCE_SHELF: '供应链上架',\n  SOURCE_OFF_SHELF: '供应链下架',\n  SOURCE_DELETE: '供应链彻底删除',\n  SOURCE_DELETE_TO_RECYCLE: '供应链删除至回收站',\n  SOURCE_PURGE: '供应链彻底删除',\n  SOURCE_SYNC: '供应链状态同步',\n  SOURCE_INTERNAL: '供应链状态变更',\n  OPERATIONS_OFF_SHELF: '运营管理平台下架',\n  OPERATIONS_SHELF: '运营管理平台上架',\n  OPERATIONS_DELETE_TO_RECYCLE: '运营管理平台删除至回收站',\n  OPERATIONS_PURGE: '运营管理平台彻底删除',\n};\n\nconst fixedSummaries: Record<string, string> = {\n  CREATE: '发布商品',\n  SELECT: '从选品中心放入本店仓库',\n  UPDATE: '编辑商品',\n  PRICE_UPDATE: '编辑商品',\n",
+          "after": "  STATUS_UPDATE: '状态变更',\n  SOURCE_SHELF: '供应链上架',\n};\n\nconst fixedSummaries: Record<string, string> = {\n  CREATE: '发布商品',\n  SELECT: '从选品中心挑选放入本店仓库',\n  UPDATE: '编辑商品',\n  PRICE_UPDATE: '编辑商品',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  PHYSICAL_DELETE: '物理删除商品',\n  SOLD_OUT: '商品售罄',\n  SOURCE_OFF_SHELF: '供应链已下架该商品',\n  SOURCE_DELETE: '供应链已彻底删除该商品',\n  SOURCE_DELETE_TO_RECYCLE: '供应链已将该商品删除至回收站',\n  SOURCE_PURGE: '供应链已彻底删除该商品',\n  OPERATIONS_OFF_SHELF: '运营管理平台已下架该商品',\n  OPERATIONS_SHELF: '运营管理平台已重新上架该商品',\n  OPERATIONS_DELETE_TO_RECYCLE: '运营管理平台已将该商品删除至回收站',\n  OPERATIONS_PURGE: '运营管理平台已彻底删除该商品',\n};\n\n",
+          "after": "  PHYSICAL_DELETE: '物理删除商品',\n  SOLD_OUT: '商品售罄',\n};\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "\nexport function canonicalProductOperationType(type: string): string {\n  if (type === 'REENTRY') return 'SOURCE_SHELF';\n  if (type === 'PRICE_UPDATE') return 'UPDATE';\n  return ['RESTORE_WAREHOUSE', 'RESTORE_RECYCLE'].includes(type) ? 'RESTORE' : type;\n",
+          "after": "\nexport function canonicalProductOperationType(type: string): string {\n  if (type === 'REENTRY' || type === 'SOURCE_SYNC') return 'SOURCE_SHELF';\n  if (type === 'PRICE_UPDATE') return 'UPDATE';\n  return ['RESTORE_WAREHOUSE', 'RESTORE_RECYCLE'].includes(type) ? 'RESTORE' : type;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "}\n\nconst commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE', 'SOLD_OUT'];\nconst supplyEffects = ['SOURCE_SHELF', 'SOURCE_SYNC', 'SOURCE_DELETE', 'SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'];\nconst operationsEffects = ['OPERATIONS_SHELF', 'OPERATIONS_OFF_SHELF', 'OPERATIONS_DELETE_TO_RECYCLE', 'OPERATIONS_PURGE'];\n\nexport function productLogFilterOptions(client: 'supply-chain' | 'admin' | 'store', finished = false) {\n  const upstreamActions = supplyEffects.flatMap((type) =>\n    finished && type === 'SOURCE_OFF_SHELF' ? [type, 'SOURCE_UPDATE'] : [type],\n  );\n  return productOperationTypeOptions([\n    ...(client === 'supply-chain'\n      ? ['CREATE', 'UPDATE', ...commonActions]\n      : client === 'admin'\n        ? [...commonActions, ...upstreamActions]\n        : [\n            'SELECT',\n            ...commonActions,\n            ...upstreamActions.filter((type) => type !== 'SOURCE_SHELF'),\n            ...operationsEffects,\n          ]),\n  ]);\n}\n\n",
+          "after": "}\n\nconst commonActions = ['UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE'];\nconst actionsByClient = {\n  'supply-chain': ['CREATE', ...commonActions, 'SOLD_OUT'],\n  admin: [...commonActions, 'SOLD_OUT', 'SOURCE_SHELF'],\n  store: ['SELECT', ...commonActions],\n};\n\nexport function productLogFilterOptions(client: keyof typeof actionsByClient) {\n  return productOperationTypeOptions(actionsByClient[client]);\n}\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
+          "before": "  store: ['SELECT', ...commonActions],\n",
+          "after": "  store: ['SELECT', ...commonActions, 'SOLD_OUT'],\n"
         }
       ]
     },
@@ -18543,6 +18785,13 @@
           "stage": "before-migrations",
           "before": "  | 'PHYSICAL_DELETE'\n  | 'PURGE'\n  | 'STATUS_UPDATE'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_OFF_SHELF'\n  | 'SOURCE_DELETE'\n",
           "after": "  | 'PHYSICAL_DELETE'\n  | 'PURGE'\n  | 'STATUS_UPDATE'\n  | 'REENTRY'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_OFF_SHELF'\n  | 'SOURCE_DELETE'\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
+          "before": "  | 'REENTRY'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_OFF_SHELF'\n  | 'SOURCE_DELETE'\n  | 'SOURCE_DELETE_TO_RECYCLE'\n  | 'SOURCE_PURGE';\n\nexport interface SlabOperationChange {\n",
+          "after": "  | 'REENTRY'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_SYNC';\n\nexport interface SlabOperationChange {\n"
         }
       ]
     },
@@ -19260,6 +19509,34 @@
           "reason": "003 验收反馈：选品清单视图的白色背景铺满窗口，覆盖少量商品、空清单以及当前类型为空的状态。",
           "before": ".selection-center {\n  min-height: calc(100dvh - 56px);\n}\n",
           "after": ".selection-center {\n  min-height: calc(100dvh - 56px);\n}\n.selection-center[data-view='basket'] {\n  min-height: 100dvh;\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
+          "before": "}\n.basket-product > img {\n  width: 110px;\n  height: 84px;\n  object-fit: contain;\n  cursor: pointer;\n}\n.basket-product > div {\n",
+          "after": "}\n.basket-product > img {\n  flex: none;\n  width: 64px;\n  height: 64px;\n  border-radius: var(--td-radius-medium);\n  object-fit: cover;\n}\n.basket-product > div {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
+          "before": "}\n.basket-price {\n  font: var(--td-font-mark-medium);\n}\n.summary-line {\n",
+          "after": "}\n.basket-price {\n  font: var(--td-font-body-medium);\n}\n.summary-line {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
+          "before": "  font: var(--td-font-mark-medium);\n}\n.selection-center .price {\n  margin-top: 12px;\n",
+          "after": "  font: var(--td-font-mark-medium);\n}\n.selection-center .basket-product .product-name {\n  font: var(--td-font-body-medium);\n}\n.selection-center .price {\n  margin-top: 12px;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "027",
+          "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
+          "before": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-product > img {\n  width: 128px;\n  height: 92px;\n}\n.selection-center .basket-summary {\n",
+          "after": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-summary {\n"
         }
       ],
       "approvedBusinessPatches": [

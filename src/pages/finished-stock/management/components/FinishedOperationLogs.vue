@@ -73,6 +73,7 @@ import { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation'
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
 import {
   finishedProductOperationSummary,
+  canonicalProductOperationType,
   productLogFilterOptions,
   type ProductOperationLogRow,
 } from '@/services/productOperationLog';
@@ -110,7 +111,7 @@ type Resource = { available: boolean; url?: string; mediaType: string; message?:
 type Media = { field: string; mediaId: number; resource?: Resource };
 const preview = ref<Resource | null>(null);
 const typeOptions = computed(() =>
-  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin', true),
+  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),
 );
 const toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({
   id: row.id,
@@ -193,24 +194,25 @@ const changes = computed<Record<string, LoggedChange>>(() => {
     return {};
   }
 });
+const isArrival = computed(() => canonicalProductOperationType(detail.value?.operationType || '') === 'SOURCE_SHELF');
 const fullSnapshot = computed(
   () =>
     detail.value?.operationType === 'CREATE' ||
-    (['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&
+    (isArrival.value &&
       !!changes.value['商品ID'] &&
       !!changes.value['销售规格']),
 );
 const legacyArrivalPrices = computed(
   () =>
     getLoginUser().clientCode === 'admin' &&
-    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&
+    isArrival.value &&
     !detail.value?.beforeStatus &&
     !changes.value['层级价格']?.complete,
 );
 const initialWarehousePrice = computed(
   () =>
     getLoginUser().clientCode === 'admin' &&
-    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&
+    isArrival.value &&
     !!changes.value['入仓价格'],
 );
 const displayChanges = computed(() => {

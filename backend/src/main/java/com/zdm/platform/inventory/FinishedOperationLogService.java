@@ -398,11 +398,13 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     int size = Math.clamp(requestedSize, 1, 100);
     List<String> conditions = new ArrayList<>();
     List<Object> args = new ArrayList<>();
+    var identity = identities.require();
     conditions.add("business_client_code=?");
-    args.add(identities.require().clientCode());
-    if (!com.zdm.platform.security.DataScope.isAll(identities.require())) {
+    args.add(identity.clientCode());
+    if ("admin".equals(identity.clientCode())) { conditions.add(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+    if (!com.zdm.platform.security.DataScope.isAll(identity)) {
       conditions.add("product_created_by_account_id = ?");
-      args.add(identities.require().accountId());
+      args.add(identity.accountId());
     }
     if (keyword != null && !keyword.isBlank()) {
       conditions.add("(product_name LIKE ? OR merchant_code LIKE ? OR CAST(product_id AS CHAR) LIKE ?)");
@@ -422,9 +424,13 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
   }
 
   public FinishedOperationLog detail(Long id) {
-    FinishedOperationLog log = getById(id);
-    if (log == null || !identities.require().clientCode().equals(log.getBusinessClientCode())) { throw new IllegalArgumentException("操作日志不存在"); }
-    com.zdm.platform.security.DataScope.requireAccess(identities.require(), log.getProductCreatedByAccountId());
+    var identity = identities.require();
+    var query = lambdaQuery().eq(FinishedOperationLog::getId, id)
+        .eq(FinishedOperationLog::getBusinessClientCode, identity.clientCode());
+    if ("admin".equals(identity.clientCode())) { query.apply(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+    FinishedOperationLog log = query.one();
+    if (log == null) { throw new IllegalArgumentException("操作日志不存在"); }
+    com.zdm.platform.security.DataScope.requireAccess(identity, log.getProductCreatedByAccountId());
     try {
       ObjectNode changes = log.getChangeDetails() == null ? json.createObjectNode() : (ObjectNode) json.readTree(log.getChangeDetails());
       resolveLegacyCategory(changes, log.getProductId());

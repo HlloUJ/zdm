@@ -16,7 +16,7 @@ export const isStoreStatusOperation = (type: string) =>
   ].includes(type);
 
 export const toStoreOperationLogRow = (row: StoreFinishedLog): ProductOperationLogRow => {
-  const reasons = ['OFF_SHELF', 'SOURCE_UPDATE'].includes(row.operationType)
+  const reasons = row.operationType === 'OFF_SHELF'
     ? parseStoreOperationLogChanges(row.changeDetails, (value) => value || '')
     : {};
   return {
@@ -34,13 +34,6 @@ export const toStoreOperationLogRow = (row: StoreFinishedLog): ProductOperationL
   };
 };
 
-export const storeOperationLogSourceLabel = (row: ProductOperationLogRow) =>
-  row.operationType.startsWith('SOURCE_')
-    ? '供应链协同系统'
-    : row.operationType.startsWith('OPERATIONS_')
-      ? '运营管理平台'
-      : '合伙人门店';
-
 export function parseStoreOperationLogChanges(
   value: string | null | undefined,
   stateLabel: (status?: string | null) => string,
@@ -54,13 +47,10 @@ export function parseStoreOperationLogChanges(
           entry && typeof entry === 'object' && 'before' in entry && 'after' in entry
             ? (entry as { before: unknown; after: unknown })
             : { before: null, after: entry };
-        const displayField = field === '运营状态' ? '来源状态' : field;
-        const label = (status: unknown) =>
-          displayField === '来源状态' && status === 'selling' ? '已上架' : stateLabel(status as string);
         return [
-          displayField,
-          ['状态', '来源状态', '运营状态'].includes(field)
-            ? { before: label(change.before), after: label(change.after) }
+          field,
+          field === '状态'
+            ? { before: stateLabel(change.before as string), after: stateLabel(change.after as string) }
             : change,
         ];
       }),

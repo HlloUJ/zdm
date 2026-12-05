@@ -64,7 +64,7 @@ vi.mock('@/components/foundation', () => ({
   adminFeedback: { error: vi.fn() },
 }));
 describe('finished operation logs', () => {
-  it('keeps supplier source filters on operations only', () => {
+  it('offers only the automatic receipt filter for operations', () => {
     const optionValues = (clientCode: 'admin' | 'supply-chain') => {
       vi.mocked(getLoginUser).mockReturnValue({ clientCode } as ReturnType<typeof getLoginUser>);
       const wrapper = mount(FinishedOperationLogs, { props: { visible: false }, shallow: true });
@@ -72,10 +72,8 @@ describe('finished operation logs', () => {
         ({ value }) => value,
       );
     };
-    const sourceTypes = ['SOURCE_SHELF', 'SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'];
-    const supplyOptions = optionValues('supply-chain');
-    for (const type of sourceTypes) expect(supplyOptions).not.toContain(type);
-    expect(optionValues('admin')).toEqual(expect.arrayContaining(sourceTypes));
+    expect(optionValues('supply-chain').filter((type) => type.startsWith('SOURCE_'))).toEqual([]);
+    expect(optionValues('admin').filter((type) => type.startsWith('SOURCE_'))).toEqual(['SOURCE_SHELF']);
   });
   it('loads on opening and reads persisted details without editable fields', async () => {
     const wrapper = mount(FinishedOperationLogs, {

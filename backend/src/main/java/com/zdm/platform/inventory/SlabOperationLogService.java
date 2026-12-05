@@ -318,13 +318,9 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       case "PHYSICAL_DELETE" -> "物理删除大板";
       case "PURGE" -> "彻底删除商品";
       case "SOLD_OUT" -> "商品售罄";
-      case "SOURCE_OFF_SHELF" -> "该商品已被供应链下架";
-      case "SOURCE_DELETE_TO_RECYCLE" -> "该商品已被供应链删除至回收站";
-      case "SOURCE_PURGE" -> "该商品已被供应链彻底删除";
-      case "SOURCE_INTERNAL" -> "供应链状态变更";
       case "UPDATE" -> "编辑商品";
       case "PRICE_UPDATE" -> changes.containsKey("价格联动") ? "供应链成本变更，按当前系数重算售价" : "修改价格";
-      case "SOURCE_SHELF" -> beforeStatus == null ? "供应链已上架，商品进入运营管理平台仓库" : "来源重新上架，解除遮罩并保留运营状态";
+      case "SOURCE_SHELF" -> beforeStatus == null ? "供应链已上架，商品进入运营管理平台仓库" : "供应链上架，商品进入运营仓库";
       default -> "修改大板状态";
     };
   }
@@ -353,11 +349,13 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       LocalDate endDate,
       List<Object> parameters) {
     List<String> conditions = new ArrayList<>();
+    var identity = identityProvider.require();
     conditions.add("business_client_code=?");
-    parameters.add(identityProvider.require().clientCode());
-    if (!com.zdm.platform.security.DataScope.isAll(identityProvider.require())) {
+    parameters.add(identity.clientCode());
+    if ("admin".equals(identity.clientCode())) { conditions.add(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+    if (!com.zdm.platform.security.DataScope.isAll(identity)) {
       conditions.add("product_created_by_account_id = ?");
-      parameters.add(identityProvider.require().accountId());
+      parameters.add(identity.accountId());
     }
     if (keyword != null && !keyword.isBlank()) {
       String normalizedKeyword = "%" + keyword.trim() + "%";

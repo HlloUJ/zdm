@@ -13,6 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Persistent personal/store selection and independently committed joins, with durable request replay. */
 @Service
 public class StoreSelectionService {
+  static final String WAREHOUSE_LOG_SUMMARY = "从选品中心挑选放入本店仓库";
+
   public record Failure(String type, Long productId, String name, String code, String reason) {}
   public record Result(Long id, String status, long total, long successCount, long failureCount, List<Failure> failures) {
     public Result { failures = List.copyOf(failures); }

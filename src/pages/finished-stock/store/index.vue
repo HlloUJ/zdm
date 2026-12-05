@@ -288,7 +288,7 @@
       keyword-placeholder="商品名称/ID"
       :status-label="stateLabel"
       :format-time="time"
-      :source-label="logSourceLabel"
+      :source-label="() => '合伙人门店'"
       :summary-label="finishedProductOperationSummary"
       @filter-change="updateLogFilter"
       @search="searchLogs"
@@ -396,7 +396,6 @@ import type { PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { finishedStockActions } from '../shared/finishedStockActions';
-import { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';
 import { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';

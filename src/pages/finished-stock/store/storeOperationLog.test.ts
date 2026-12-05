@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoreFinishedLog } from '@/services/storeFinishedStock';
-import {
-  isStoreStatusOperation,
-  parseStoreOperationLogChanges,
-  storeOperationLogSourceLabel,
-  toStoreOperationLogRow,
-} from './storeOperationLog';
+import { isStoreStatusOperation, parseStoreOperationLogChanges, toStoreOperationLogRow } from './storeOperationLog';
 
 const log = (operationType: string): StoreFinishedLog => ({
   id: 1,
@@ -20,37 +15,10 @@ const log = (operationType: string): StoreFinishedLog => ({
 });
 
 describe('store finished-stock operation log', () => {
-  it('preserves historical store statuses for store and upstream operations', () => {
-    const source = toStoreOperationLogRow(log('SOURCE_SHELF'));
-    const operations = toStoreOperationLogRow(log('OPERATIONS_SHELF'));
+  it('preserves the statuses recorded for a store shelf action', () => {
     const store = toStoreOperationLogRow(log('SHELF'));
-
-    expect(source.beforeStatus).toBe('warehouse');
-    expect(source.afterStatus).toBe('selling');
-    expect(operations.beforeStatus).toBe('warehouse');
-    expect(operations.afterStatus).toBe('selling');
     expect(store.beforeStatus).toBe('warehouse');
-    expect(storeOperationLogSourceLabel(source)).toBe('供应链协同系统');
-    expect(storeOperationLogSourceLabel(operations)).toBe('运营管理平台');
-    expect(storeOperationLogSourceLabel(store)).toBe('合伙人门店');
-  });
-
-  it('presents both upstream status fields as source status while preserving local status wording', () => {
-    const label = (value?: string | null) => (value === 'selling' ? '已上架' : '已下架');
-    for (const field of ['来源状态', '运营状态']) {
-      expect(
-        parseStoreOperationLogChanges(
-          JSON.stringify({
-            [field]: { before: 'selling', after: 'offShelf' },
-            状态: { before: 'selling', after: 'offShelf' },
-          }),
-          label,
-        ),
-      ).toEqual({
-        来源状态: { before: '已上架', after: '已下架' },
-        状态: { before: '已上架', after: '已下架' },
-      });
-    }
+    expect(store.afterStatus).toBe('selling');
   });
 
   it('suppresses only store state comparisons and exposes off-shelf reasons', () => {
@@ -68,7 +36,7 @@ describe('store finished-stock operation log', () => {
     ]) {
       expect(isStoreStatusOperation(type)).toBe(true);
     }
-    for (const type of ['SELECT', 'UPDATE', 'PRICE_UPDATE', 'SOURCE_OFF_SHELF', 'OPERATIONS_OFF_SHELF']) {
+    for (const type of ['SELECT', 'UPDATE', 'PRICE_UPDATE']) {
       expect(isStoreStatusOperation(type)).toBe(false);
     }
     const changeDetails = JSON.stringify({ 下架原因: '商品信息调整', 详细说明: '调整规格后重新上架' });
@@ -109,14 +77,14 @@ it('renders recorded SKU edit fields as sales snapshots without consulting curre
   });
 });
 
-it('exposes supply edit automatic off-shelf reason without losing the sales snapshot', () => {
+it('shows the reason for a store off-shelf action recorded by the system', () => {
   const row = toStoreOperationLogRow({
-    ...log('SOURCE_UPDATE'),
+    ...log('OFF_SHELF'),
     beforeStatus: 'selling',
-    afterStatus: 'offShelf',
+    afterStatus: 'warehouse',
     changeDetails: JSON.stringify({ 下架原因: { before: null, after: '供应链修改销售规格，商品售价待补齐' } }),
   });
   expect(row.beforeStatus).toBe('selling');
-  expect(row.afterStatus).toBe('offShelf');
+  expect(row.afterStatus).toBe('warehouse');
   expect(row.standardReason).toBe('供应链修改销售规格，商品售价待补齐');
 });

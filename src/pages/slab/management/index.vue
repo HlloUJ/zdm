@@ -755,7 +755,6 @@
       :format-time="formatDateTime"
       :source-label="operationLogSourceLabel"
       :summary-label="finishedProductOperationSummary"
-      :show-reason="operationLogShowReason"
       @filter-change="updateOperationLogFilter"
       @search="handleOperationLogSearch"
       @reset="handleOperationLogReset"
@@ -1194,6 +1193,7 @@ import ProductOperationLogTemplate from '@/components/product-logs/ProductOperat
 import ProductLogFieldValue from '@/components/product-logs/ProductLogFieldValue.vue';
 import {
   finishedProductOperationSummary,
+  canonicalProductOperationType,
   productLogFilterOptions,
   type ProductOperationLogRow,
 } from '@/services/productOperationLog';
@@ -1386,8 +1386,6 @@ const operationLogRows = computed(() => operationLogs.value.map(toOperationLogRo
 const operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));
 const operationLogSourceLabel = (row: ProductOperationLogRow) =>
   operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);
-const operationLogShowReason = (row: ProductOperationLogRow) =>
-  !['SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'].includes(row.operationType);
 const {
   mediaAfterFallback,
   operationLogIsCreate,
@@ -1401,7 +1399,7 @@ const {
   () => operationStatusLabels,
 );
 const legacyArrivalPrices = computed(() => {
-  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;
+  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;
   try {
     return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;
   } catch {

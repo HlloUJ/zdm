@@ -165,10 +165,7 @@ export type SlabOperationType =
   | 'STATUS_UPDATE'
   | 'REENTRY'
   | 'SOURCE_SHELF'
-  | 'SOURCE_OFF_SHELF'
-  | 'SOURCE_DELETE'
-  | 'SOURCE_DELETE_TO_RECYCLE'
-  | 'SOURCE_PURGE';
+  | 'SOURCE_SYNC';
 
 export interface SlabOperationChange {
   before?: unknown;

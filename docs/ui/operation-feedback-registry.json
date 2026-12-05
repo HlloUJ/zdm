@@ -543,7 +543,7 @@
       "actions": {}
     },
     "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
-      "script": "c775b63865897541f4e588a27ac84c78f27e9e358daeba812a1117c35f33d5ed",
+      "script": "ab1f33e399d6b49a3ac32a44004a55979e460de445021cc699920d8ee69c5468",
       "actions": {
         "cancel → preview = null": "view",
         "close → preview = null": "view",
@@ -698,7 +698,7 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "445131d917d7bf0e42fcfc5f3342539165688a3661ba43e02a96b7f9daeb5fd0",
+      "script": "7faf70243598f462a4435157a130532af1e46276dc43645673bf750165afb492",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -1264,7 +1264,7 @@
       }
     },
     "src/pages/slab/management/index.vue": {
-      "script": "78528b6a400ad0590bd7da8a0baf2b88a8e6187b6d381639a865410a904b31cc",
+      "script": "6edab68e5f27936713bea00de50cdb294e9d3cb921cdb87430197d2d073a7ed0",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1857,11 +1857,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "c10b33140fd4888c0a6a0833bdf645f68b6edf1df438bae0f1618ba3414c31e0",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "be46b6ff490f4572e9cf2edd995885f539b8414998ed99f87368e4379bda893e",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "8319194ea4c9eb975adfd8a787c6f9aa142f26ee1101d4948c33371e1f912d49",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "71d6fb9bb745b421b83a1fcee6e8510c786b45a3aa9dec82783ccab5fdaeae20",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "b762662b57731c54781ea08f93384fa829a5f11caad19d592ff87ce4613c92f5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "f795a96591d015161b0773b3f503a116173e76d7da69ff277a80d263c7e600a1",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "56842e2a3e3f17b596fb36ac05e700aa819f26c0f1ff877dd54fc0889bc09e01",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "57e2c74f0c383b90cf44424369c41716fa578d1febc154fb1ba49d71cd8fb604",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -2900,7 +2900,7 @@
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 98,
+      "patchCount": 100,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3411,6 +3411,14 @@
         {
           "before": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 140 }]\n",
           "after": "        ? [{ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', width: 168, minWidth: 168, ellipsisTitle: true }]\n"
+        },
+        {
+          "before": "      :status-label=\"stateLabel\"\n      :format-time=\"time\"\n      :source-label=\"logSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateLogFilter\"\n",
+          "after": "      :status-label=\"stateLabel\"\n      :format-time=\"time\"\n      :source-label=\"() => '合伙人门店'\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateLogFilter\"\n"
+        },
+        {
+          "before": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n",
+          "after": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n"
         }
       ]
     },
@@ -5436,7 +5444,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 84,
+      "patchCount": 88,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5809,6 +5817,22 @@
         {
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
+        },
+        {
+          "before": "      :source-label=\"operationLogSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      :show-reason=\"operationLogShowReason\"\n      @filter-change=\"updateOperationLogFilter\"\n      @search=\"handleOperationLogSearch\"\n",
+          "after": "      :source-label=\"operationLogSourceLabel\"\n      :summary-label=\"finishedProductOperationSummary\"\n      @filter-change=\"updateOperationLogFilter\"\n      @search=\"handleOperationLogSearch\"\n"
+        },
+        {
+          "before": "import {\n  finishedProductOperationSummary,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n",
+          "after": "import {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n"
+        },
+        {
+          "before": "const operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst operationLogShowReason = (row: ProductOperationLogRow) =>\n  !['SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'].includes(row.operationType);\nconst {\n  mediaAfterFallback,\n",
+          "after": "const operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst {\n  mediaAfterFallback,\n"
+        },
+        {
+          "before": ");\nconst legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n",
+          "after": ");\nconst legacyArrivalPrices = computed(() => {\n  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n"
         }
       ]
     },
@@ -7599,7 +7623,7 @@
     },
     "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
       "baseSha256": "32cbda39d5d7b3d27bac990da54428218be354d430baace6e555f6a5444f5f97",
-      "patchCount": 2,
+      "patchCount": 7,
       "patches": [
         {
           "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !detail.value.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
@@ -7608,6 +7632,26 @@
         {
           "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !!changes.value['入仓价格'],\n",
           "after": "    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n"
+        },
+        {
+          "before": "import {\n  finishedProductOperationSummary,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n",
+          "after": "import {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n  productLogFilterOptions,\n  type ProductOperationLogRow,\n"
+        },
+        {
+          "before": "const preview = ref<Resource | null>(null);\nconst typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin', true),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n",
+          "after": "const preview = ref<Resource | null>(null);\nconst typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n"
+        },
+        {
+          "before": "  }\n});\nconst fullSnapshot = computed(\n  () =>\n    detail.value?.operationType === 'CREATE' ||\n    (['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n      !!changes.value['商品ID'] &&\n      !!changes.value['销售规格']),\n",
+          "after": "  }\n});\nconst isArrival = computed(() => canonicalProductOperationType(detail.value?.operationType || '') === 'SOURCE_SHELF');\nconst fullSnapshot = computed(\n  () =>\n    detail.value?.operationType === 'CREATE' ||\n    (isArrival.value &&\n      !!changes.value['商品ID'] &&\n      !!changes.value['销售规格']),\n"
+        },
+        {
+          "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !detail.value?.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
+          "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !detail.value?.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n"
+        },
+        {
+          "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n);\n",
+          "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\n"
         }
       ]
     },
