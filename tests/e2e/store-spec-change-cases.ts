@@ -13,6 +13,7 @@ export function registerStoreSpecChangeCase(
     const deleted = { skuId: 102, state: 'removed', snapshot: { variant: { variantLabel: '1.5米', salePrice: 125 } } };
     let tasks = [pending, deleted];
     let revision = 3;
+    let writes = 0;
     const record = () => fixture({
       specChanges: tasks, specRevision: revision,
       skus: [{ ...fixture().skus[0], label: '1.8米', salePrice: 150, priceMode: 'manual', saleCoefficient: 1.5 }],
@@ -23,6 +24,7 @@ export function registerStoreSpecChangeCase(
       route.fulfill({ json: ok([{ id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 1.5 }]) }));
     await page.route('**/api/admin/' + api + '/41', async route => {
       if (route.request().method() === 'PUT') {
+        writes++;
         const body = route.request().postDataJSON();
         expect(body.expectedSpecRevision).toBe(revision);
         if (revision === 3) {
@@ -39,11 +41,30 @@ export function registerStoreSpecChangeCase(
     });
     await page.goto(productWarehouseUrl(modulePath));
     await expect(page.locator('.product-list-identity').getByText('规格变更')).toHaveCount(1);
-    await page.getByText('编辑', { exact: true }).first().click();
-    const historical = page.getByRole('row').filter({ hasText: '供应链已删除' });
+    const edit = page.getByText('编辑', { exact: true }).first();
+    const table = page.locator('.inline-removed-spec-table');
+    const historical = table.locator('tr.supplier-removed');
+    const footer = page.locator('.form-submit-bar');
+    const stage = async () => {
+      await historical.hover();
+      await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
+      await expect(historical).toHaveCount(0);
+      await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
+    };
+
+    await edit.click();
     await expect(historical).toContainText('125.00');
-    await historical.getByText('删除', { exact: true }).click();
-    await page.locator('.t-popconfirm').getByText('确定', { exact: true }).click();
+    await expect(historical.locator('input')).toHaveCount(0);
+    await stage();
+    expect(writes).toBe(0);
+    await footer.getByRole('button', { name: '取消', exact: true }).click();
+    await edit.click();
+    await expect(historical).toHaveCount(1);
+    await stage();
+    await footer.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
+    expect(writes).toBe(1);
+    await edit.click();
     await expect(historical).toHaveCount(0);
     await expect(page.getByText('待定价', { exact: true })).toBeVisible();
     await page.getByText('保存该规格', { exact: true }).click();

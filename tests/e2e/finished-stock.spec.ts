@@ -1,3 +1,4 @@
+import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { fileURLToPath } from 'node:url';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
@@ -3193,3 +3194,5 @@ for (const mode of ['single', 'layered'] as const) {
 }
 
 registerAttributeFeedbackTests('finished-products', installFinishedMocks);
+
+registerOperationsSpecChangeCase('/finished-stock-management', 'finished-products', installFinishedMocks);

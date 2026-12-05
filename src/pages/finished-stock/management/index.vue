@@ -286,11 +286,14 @@
                         ])
                   "
                 >
-                  <div v-if="specRows.length" ref="specTableElement" class="spec-table-block">
+                  <div v-if="salesSpecRows.length" ref="specTableElement" class="spec-table-block">
                     <t-table
                       row-key="id"
-                      :data="specRows"
+                      class="inline-removed-spec-table"
+                      :data="salesSpecRows"
                       :columns="specColumns"
+                      :row-class-name="removedSpecRowClass"
+                      :row-attributes="removedSpecRowAttributes"
                       :rowspan-and-colspan="specRowspanAndColspan"
                       :table-content-width="specTableContentWidth"
                       bordered
@@ -302,11 +305,12 @@
                           <span>{{ row.specText || '-' }}</span>
                         </div>
                       </template>
-                      <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
+                      <template v-for="field in displaySalesFields" :key="field.key" #[field.key]="{ row }">
                         <span class="readonly-spec-value">{{ row[field.key] || '-' }}</span>
                       </template>
                       <template #cost="{ row }">
                         <span>{{ formatReadonlyPrice(row.cost) }}</span>
+                        <InlineRemovedSpecAction v-if="row.removedSpec" :disabled="saving" @remove="stageRemoval(row.skuId)" />
                       </template>
                       <template
                         v-for="configuration in productPriceLevels"
@@ -314,7 +318,11 @@
                         :key="configuration.id"
                       >
                         <div class="partner-price-cell">
-                          <div class="price-pair with-source">
+                          <div v-if="row.removedSpec" class="removed-spec-price">
+                            <span>{{ row.markupPrices[configuration.id].coefficient }}</span>
+                            <span>{{ row.markupPrices[configuration.id].price }}</span>
+                          </div>
+                          <div v-else class="price-pair with-source">
                             <SpecPriceInput
                               v-model="row.markupPrices[configuration.id].coefficient"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips"
@@ -344,7 +352,11 @@
                         </div>
                       </template>
                       <template #guide="{ row }">
-                        <div class="price-pair with-source">
+                        <div v-if="row.removedSpec" class="removed-spec-price">
+                          <span>{{ row.guideCoefficient }}</span>
+                          <span>{{ row.guide }}</span>
+                        </div>
+                        <div v-else class="price-pair with-source">
                           <SpecPriceInput
                             v-model="row.guideCoefficient"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips"
@@ -428,7 +440,7 @@
                         <span>{{ row.quantity ?? '-' }}</span>
                       </template>
                     </t-table>
-                    <div class="spec-table-actions">
+                    <div v-if="specRows.length" class="spec-table-actions">
                       <t-button :theme="buttonTheme('batch-fill')" variant="outline" @click="openPriceDrawer">
                         <template #icon><t-icon name="edit" /></template>
                         批量填写
@@ -437,7 +449,6 @@
                   </div>
                 </t-form-item>
                 <span v-if="!specRows.length && editingProduct?.firstShelved">暂无有效规格</span>
-                <RemovedSpecRows :tasks="editingProduct?.specChanges" :busy="saving" @remove="(id) => submitProductForm(undefined, id)" />
                 <t-form-item label="总库存">
                   <t-input-number :model-value="totalStock" theme="normal" :min="0" disabled />
                 </t-form-item>
@@ -721,7 +732,17 @@ import AdminTopNav from '@/components/AdminTopNav.vue';
 import { finishedStockActions } from '../shared/finishedStockActions';
 
 import PriceSourceToggle from './components/PriceSourceToggle.vue';
-import RemovedSpecRows from '../shared/RemovedSpecRows.vue';
+import InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';
+import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
+import {
+  dimensionsWithRemovedSpecs,
+  historicalSpecCoefficient,
+  historicalSpecPrice,
+  mergeRemovedSpecRows,
+  removedSpecRowAttributes,
+  removedSpecRowClass,
+  useRemovedSpecDraft,
+} from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from './components/SpecPriceInput.vue';
 import FinishedOperationLogs from './components/FinishedOperationLogs.vue';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
@@ -897,6 +918,21 @@ const confirmedLayeredFields = ref<LayeredSpecField[]>([]);
 const confirmedSpecDimensions = ref<FinishedSpecDimension[]>([]);
 
 const specRows = ref<SpecRow[]>([]);
+const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => editingProduct.value);
+const initialSpecPrices = new Map<number, string>();
+function specPriceDraft(row: SpecRow) {
+  const normalize = (value: string) => {
+    const trimmed = value.trim();
+    const numeric = Number(trimmed);
+    return trimmed && Number.isFinite(numeric) ? numeric : trimmed;
+  };
+  return JSON.stringify([
+    normalize(row.guide), normalize(row.guideCoefficient), row.guidePriceSource,
+    Object.entries(row.markupPrices).map(([id, price]) => [
+      id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,
+    ]),
+  ]);
+}
 const batchFillFilters = reactive<Record<BatchFilterField, string[]>>({
   specText: [],
   material: [],
@@ -1090,7 +1126,6 @@ const layeredFieldLabels = computed<Record<string, string>>(() => ({
   ...Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, field.label])),
 }));
 
-const salesAttributeByKey = (key: LayeredSpecField) => salesAttributeFields.value.find((field) => field.key === key);
 const reasonState = reactive<{
   product: StockItem | null;
   isBatch: boolean;
@@ -1435,6 +1470,52 @@ const formatReadonlyPrice = (value: unknown) =>
 const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
 const pendingPrices = computed(() => new Set(editingProduct.value?.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
+const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value));
+const displayLayeredFields = computed<string[]>(() => {
+  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;
+  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key);
+});
+const displaySalesFields = computed(() => {
+  const fields = new Map<string, { key: string; label: string }>(salesAttributeFields.value.map(({ key, label }) => [key, { key, label }]));
+  for (const { snapshot } of visibleRemovedSpecs.value) {
+    for (const key of Object.keys(snapshot?.variant?.salesAttributes ?? {})) {
+      if (!fields.has(key)) fields.set(key, { key, label: snapshot?.attributeNames?.[key] ?? key });
+    }
+  }
+  return [...fields.values()];
+});
+const salesSpecRows = computed<(SpecRow & { removedSpec?: CatalogSpecTask })[]>(() => {
+  if (!visibleRemovedSpecs.value.length) return specRows.value;
+  const historical = visibleRemovedSpecs.value.map((task) => {
+    const snapshot = task.snapshot;
+    const variant = snapshot?.variant;
+    const markupPrices = Object.fromEntries(productPriceLevels.value.map((level) => {
+      const tier = snapshot?.tiers?.find((price) => price.storeLevelId === level.id
+        || (price.storeLevelId == null && price.storeLevelName === level.name));
+      return [level.id, { coefficient: historicalSpecCoefficient(tier?.priceCoefficient), price: historicalSpecPrice(tier?.price) }];
+    }));
+    return {
+      ...createBaseSpecRow({
+        ...variant?.salesAttributes,
+        material: variant?.material ?? variant?.salesAttributes?.material ?? '',
+        length: variant?.lengthValue ?? variant?.salesAttributes?.length ?? '',
+        color: variant?.color ?? variant?.salesAttributes?.color ?? '',
+        size: variant?.sizeValue ?? variant?.salesAttributes?.size ?? '',
+        id: -task.skuId,
+        skuId: task.skuId,
+        specText: variant?.variantLabel ?? String(task.skuId),
+        cost: variant?.costPrice == null ? '' : String(variant.costPrice),
+        quantity: variant?.stock ?? null,
+        guide: historicalSpecPrice(snapshot?.guide?.price),
+        guideCoefficient: historicalSpecCoefficient(snapshot?.guide?.priceCoefficient),
+        markupPrices,
+      }),
+      removedSpec: task,
+    };
+  });
+  const rows = mergeRemovedSpecRows<SpecRow & { removedSpec?: CatalogSpecTask }>(specRows.value, historical, (row) => row.skuId);
+  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
+});
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'cost', title: '成本价', minWidth: 80 },
@@ -1446,19 +1527,21 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     })),
     { colKey: 'quantity', title: '数量', minWidth: 80 },
   ];
-  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({
-    colKey: field.key,
-    title: field.label,
+  const createSalesColumn = ({ key, label }: { key: string; label: string }): PrimaryTableCol<TableRowData> => ({
+    colKey: key,
+    title: label,
+    className: displayLayeredFields.value.slice(0, -1).includes(key) ? 'shared-dimension' : undefined,
   });
-  const orderedSpecColumns: PrimaryTableCol<TableRowData>[] =
-    confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.length
-      ? [{ colKey: 'specText', title: '商品规格', minWidth: 100 }]
-      : confirmedLayeredFields.value.map((key) => {
-          const field = salesAttributeByKey(key);
-          return field ? createSalesColumn(field) : { colKey: key, title: layeredFieldLabels.value[key] || key };
-        });
-  const remainingSalesColumns = salesAttributeFields.value
-    .filter((field) => confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.includes(field.key))
+  const orderedSpecColumns: PrimaryTableCol<TableRowData>[] = displayLayeredFields.value.length
+    ? displayLayeredFields.value.map((key) => createSalesColumn({
+        key,
+        label: displaySalesFields.value.find((field) => field.key === key)?.label
+          ?? displaySpecDimensions.value.find((dimension) => dimension.key === key)?.name
+          ?? layeredFieldLabels.value[key] ?? key,
+      }))
+    : [{ colKey: 'specText', title: '商品规格', minWidth: 100 }];
+  const remainingSalesColumns = displaySalesFields.value
+    .filter((field) => !displayLayeredFields.value.includes(field.key))
     .map(createSalesColumn);
   const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];
   return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];
@@ -1474,16 +1557,15 @@ const specRowspanAndColspan = ({
     colKey?: string;
   };
 }) => {
-  if (confirmedSpecMode.value !== 'layered') return {};
-  const fieldIndex = confirmedLayeredFields.value.findIndex((field) => field === col.colKey);
+  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);
   if (fieldIndex < 0) return {};
-  const parentFields = confirmedLayeredFields.value.slice(0, fieldIndex + 1);
-  const row = specRows.value[rowIndex];
+  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);
+  const row = salesSpecRows.value[rowIndex];
   if (!row) return {};
   const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);
-  if (rowIndex > 0 && sameGroup(specRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };
+  if (rowIndex > 0 && sameGroup(salesSpecRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };
   let rowspan = 1;
-  while (rowIndex + rowspan < specRows.value.length && sameGroup(specRows.value[rowIndex + rowspan])) rowspan += 1;
+  while (rowIndex + rowspan < salesSpecRows.value.length && sameGroup(salesSpecRows.value[rowIndex + rowspan])) rowspan += 1;
   return { rowspan, colspan: 1 };
 };
 const batchEditableSalesFields = computed(() =>
@@ -1623,7 +1705,7 @@ const handleRowAction = async (action: RowAction, row: StockItem) => {
 
 const createDraftId = () => Date.now() + Math.floor(Math.random() * 100000);
 
-const { createMarkupEditors, createEditSpecRows } = useFinishedStockSpecRows(
+const { createMarkupEditors, createBaseSpecRow, createEditSpecRows } = useFinishedStockSpecRows(
   createDraftId,
   () => confirmedSpecMode.value,
   () => guidePriceSettingCoefficient.value,
@@ -1638,6 +1720,8 @@ const openFormPage = (row: StockItem) => {
   activeFormSection.value = 'description';
   submitAttempted.value = false;
   resetProductForm(productForm, createEmptyProductForm());
+  resetRemovedSpecs();
+  initialSpecPrices.clear();
   specRows.value = [];
   confirmedSpecMode.value = 'single';
   confirmedLayeredFields.value = [];
@@ -1664,6 +1748,9 @@ const openFormPage = (row: StockItem) => {
       specRows.value = orderLayeredRows(specRows.value, confirmedSpecDimensions.value);
     }
     confirmedLayeredFields.value = operationsHistoricalLayeredFields(row);
+    for (const spec of specRows.value) {
+      if (spec.skuId != null) initialSpecPrices.set(spec.skuId, specPriceDraft(spec));
+    }
     if (confirmedSpecMode.value === 'layered' && !row.specDimensions?.length) {
       adminFeedback.warning('此商品缺少历史规格顺序，已保留原规格；如需调整规格，请在供应链端核对。');
     }
@@ -1893,11 +1980,17 @@ const priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () 
     ];
   }),
 ));
-const submitProductForm = async (skuId?: number, removedId?: number) => {
+const submitProductForm = async (skuId?: number) => {
   if (!editingProduct.value || saving.value) return;
-  const rows = removedId != null ? [] : skuId == null ? specRows.value : specRows.value.filter(row => row.skuId === skuId);
-  submitAttempted.value = true;
-  const issues = removedId == null ? validateProductForm(rows) : [];
+  const removals = skuId == null ? removedSkuIds.value : [];
+  const rows = skuId != null
+    ? specRows.value.filter((row) => row.skuId === skuId)
+    : removals.length
+      ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))
+      : specRows.value;
+  const removalOnly = removals.length > 0 && !rows.length;
+  submitAttempted.value = !removalOnly;
+  const issues = removalOnly ? [] : validateProductForm(rows);
   if (issues.length) return rejectProductForm(issues);
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
@@ -1905,11 +1998,17 @@ const submitProductForm = async (skuId?: number, removedId?: number) => {
     const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
       expectedSpecRevision: editingProduct.value.operationsSpecRevision,
-      removedSkuIds: removedId == null ? [] : [removedId],
+      removedSkuIds: removals,
     }));
-    if (skuId != null || removedId != null) editingProduct.value = updated;
-    else formPageVisible.value = false;
-    adminFeedback.actionSuccess({ action: '修改' });
+    if (skuId != null) {
+      editingProduct.value = updated;
+      if (rows[0]) initialSpecPrices.set(skuId, specPriceDraft(rows[0]));
+    } else {
+      resetRemovedSpecs();
+      formPageVisible.value = false;
+    }
+    if (removals.length) adminFeedback.success('保存成功');
+    else adminFeedback.actionSuccess({ action: '修改' });
   } catch (error) {
     if (await reportFieldError(error)) return;
     adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));

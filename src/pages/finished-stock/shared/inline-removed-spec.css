@@ -1,0 +1,36 @@
+.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1'])) {
+  background: var(--td-bg-color-secondarycontainer);
+  vertical-align: middle;
+}
+
+.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1']), .t-table__cell--fixed-left, .t-table__cell--fixed-right) {
+  position: relative;
+}
+
+.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1']))::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-inline: var(--td-comp-paddingLR-m) -1px;
+  inset-block-start: 50%;
+  block-size: 1px;
+  background: var(--td-text-color-placeholder);
+  pointer-events: none;
+}
+
+.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1']))
+  ~ td:not(.shared-dimension, [rowspan]:not([rowspan='1']))::after {
+  inset-inline-start: 0;
+}
+
+.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1'])):last-child::after {
+  inset-inline-end: var(--td-comp-paddingLR-m);
+}
+
+.inline-removed-spec-table .removed-spec-price {
+  display: grid;
+  grid-template-columns: 64px 88px;
+  gap: var(--td-comp-margin-xxs);
+  align-items: center;
+  min-block-size: calc(var(--td-comp-size-m) + 2 * var(--td-comp-margin-m));
+}

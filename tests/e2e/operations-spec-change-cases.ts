@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+import { productAttributeVersionFixture } from './product-attribute-version-fixture';
+import { productWarehouseUrl } from './product-test-navigation';
+
+export function registerOperationsSpecChangeCase(
+  pagePath: string,
+  api: string,
+  installMocks: (page: Page, client: string) => Promise<void>,
+) {
+  test('operations saves inline removed specifications with edited prices', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
+    await installMocks(page, 'admin');
+    const endpoint = '**/api/admin/' + api;
+    const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
+    await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
+    const variant = (id: number, size: string) => ({
+      id, displayMode: 'layered' as const, variantLabel: size, costPrice: 10, stock: 1,
+      salesAttributes: { attribute_2: '同组规格', attribute_3: size },
+    });
+    const variants = [variant(11, '1.4米'), variant(13, '1.8米')];
+    const specDimensions = [
+      { key: 'attribute_2', name: '组别', values: ['同组规格'] },
+      { key: 'attribute_3', name: '规格', values: ['1.4米', '1.5米', '1.8米'] },
+    ];
+    const historicalVariant = variant(12, '1.5米');
+    const removed = {
+      skuId: 12, state: 'removed',
+      snapshot: { variant: historicalVariant, guide: { price: 25, priceCoefficient: 2.5 } },
+    };
+    let attempts = 0;
+    let saved = false;
+    const product = () => ({
+      ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
+      id: 1, name: '供应链规格删除测试商品', categoryId: 5, supplierId: 2,
+      status: 'warehouse', sourceStatus: 'selling', totalStock: 2, firstShelved: true,
+      attributes: [], variants, specDimensions, markupPrices: [],
+      guidePrices: variants.map((row) => ({
+        skuId: row.id, price: saved && row.id === 11 ? 28 : 20, priceCoefficient: saved && row.id === 11 ? 2.8 : 2,
+        costPrice: 10, priceSource: 'manual',
+      })),
+      specChanges: saved ? [] : [removed], operationsSpecRevision: saved ? 5 : 4,
+    });
+    await page.route(endpoint, (route) => route.fulfill({ json: ok([product()]) }));
+    await page.route(endpoint + '/1', async (route) => {
+      if (route.request().method() === 'PUT') {
+        attempts++;
+        expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
+          expectedSpecRevision: 4,
+          removedSkuIds: [12],
+          guidePrices: [expect.objectContaining({ skuId: 11, price: 28 })],
+        }));
+        if (attempts === 1) {
+          return route.fulfill({ status: 400, json: { code: 400, message: '请稍后再保存规格' } });
+        }
+        saved = true;
+      }
+      return route.fulfill({ json: ok(product()) });
+    });
+
+    await page.goto(productWarehouseUrl(pagePath));
+    const edit = page.getByText('编辑', { exact: true }).first();
+    const table = page.locator('.inline-removed-spec-table');
+    const historical = table.locator('tr.supplier-removed');
+    const footer = page.locator('.form-submit-bar');
+    const stage = async () => {
+      await historical.hover();
+      await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
+      await expect(historical).toHaveCount(0);
+      await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
+    };
+
+    await edit.click();
+    await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
+    await expect(historical).toContainText('25.00');
+    await expect(historical.locator('input')).toHaveCount(0);
+    await stage();
+    expect(attempts).toBe(0);
+    await footer.getByRole('button', { name: '取消', exact: true }).click();
+
+    await edit.click();
+    await expect(historical).toHaveCount(1);
+    await table.getByRole('row').filter({ hasText: '1.4米' }).getByPlaceholder('请输入价格', { exact: true }).fill('28');
+    await stage();
+    expect(attempts).toBe(0);
+    const save = footer.getByRole('button', { name: '确认保存', exact: true });
+    await save.click();
+    await expect(page.getByText('请稍后再保存规格', { exact: true })).toBeVisible();
+    await expect(historical).toHaveCount(0);
+    await save.click();
+    await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
+    await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
+    expect(attempts).toBe(2);
+  });
+}

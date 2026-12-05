@@ -38,17 +38,51 @@ import { computed, ref } from 'vue';
 import { AdminMediaPreviewDialog } from '@/components/foundation';
 import ProductDetail from '../management/components/ProductDetail.vue';
 import type { StoreFinishedProduct } from '@/services/storeFinishedStock';
-import type { FinishedProductGuidePrice } from '@/services/finishedProducts';
+import type { FinishedProductGuidePrice, FinishedProductVariant } from '@/services/finishedProducts';
+import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
+import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows } from './inlineRemovedSpecs';
 
-const props = defineProps<{ product: StoreFinishedProduct; editorLayout?: boolean }>();
+const props = defineProps<{ product: StoreFinishedProduct; editorLayout?: boolean; removedSpecs?: CatalogSpecTask[] }>();
 const preview = ref<{ url: string; kind: 'image' | 'video' } | null>(null);
+const removedSpecs = computed(() => props.editorLayout ? props.removedSpecs ?? [] : []);
 const attributeNames = computed(() => ({
+  ...Object.assign({}, ...removedSpecs.value.map((task) => task.snapshot?.attributeNames)),
   ...Object.fromEntries([
     ...props.product.specDimensions.map((item) => [item.key, item.name]),
     ...props.product.attributes.map((item) => [`attribute_${item.attributeId}`, item.attributeName]),
   ]),
   ...props.product.attributeNames,
 }));
+const displayVariants = computed(() => {
+  const active = props.product.skus.map((sku): FinishedProductVariant => ({
+    id: sku.skuId,
+    variantLabel: sku.label,
+    displayMode: sku.displayMode || 'single',
+    salesAttributes: sku.salesAttributes,
+    material: sku.material,
+    lengthValue: sku.lengthValue,
+    color: sku.color,
+    sizeValue: sku.sizeValue,
+    stock: sku.stock,
+    costPrice: sku.costPrice ?? undefined,
+  }));
+  const historical = removedSpecs.value.map((task): FinishedProductVariant => {
+    const variant = task.snapshot?.variant;
+    return {
+      id: task.skuId,
+      variantLabel: variant?.variantLabel ?? String(task.skuId),
+      displayMode: variant?.displayMode ?? (task.snapshot?.dimensions?.length ? 'layered' : 'single'),
+      salesAttributes: variant?.salesAttributes,
+      material: variant?.material ?? variant?.salesAttributes?.material,
+      lengthValue: variant?.lengthValue ?? variant?.salesAttributes?.length,
+      color: variant?.color ?? variant?.salesAttributes?.color,
+      sizeValue: variant?.sizeValue ?? variant?.salesAttributes?.size,
+      stock: variant?.stock ?? 0,
+      costPrice: task.snapshot?.tiers?.[0]?.price ?? variant?.costPrice ?? undefined,
+    };
+  });
+  return mergeRemovedSpecRows(active, historical, (variant) => variant.id);
+});
 const detail = computed(() => ({
   id: props.product.productId,
   name: props.product.name,
@@ -66,31 +100,23 @@ const detail = computed(() => ({
   detail: props.product.detail || '',
   attributes: props.product.attributes,
   attributeDisplayOrder: props.product.attributeDisplayOrder,
-  specDimensions: props.product.specDimensions,
-  variants: props.product.skus.map((sku) => ({
-    id: sku.skuId,
-    variantLabel: sku.label,
-    displayMode: sku.displayMode || 'single',
-    salesAttributes: sku.salesAttributes,
-    material: sku.material,
-    lengthValue: sku.lengthValue,
-    color: sku.color,
-    sizeValue: sku.sizeValue,
-    stock: sku.stock,
-    costPrice: sku.costPrice ?? undefined,
-  })),
-  guidePrices: props.product.skus.flatMap((sku): FinishedProductGuidePrice[] =>
-    sku.guidePrice == null
-      ? []
-      : [
-          {
+  specDimensions: dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value),
+  variants: displayVariants.value,
+  guidePrices: [
+    ...props.product.skus.flatMap((sku): FinishedProductGuidePrice[] =>
+      sku.guidePrice == null
+        ? []
+        : [{
             skuId: sku.skuId,
             price: sku.guidePrice,
             priceCoefficient: 0,
             costPrice: sku.costPrice ?? 0,
-          },
-        ],
-  ),
+          }],
+    ),
+    ...removedSpecs.value.flatMap((task) => task.snapshot?.guide?.price == null
+      ? []
+      : [{ skuId: task.skuId, price: task.snapshot.guide.price }]),
+  ],
   salePrices: props.product.skus.map((sku) => ({ skuId: sku.skuId, price: sku.salePrice, mode: sku.priceMode })),
 }));
 </script>
