@@ -1,3 +1,4 @@
+import type { CatalogSpecHistory } from './catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from './warehouseEntry';
 import { request } from './http';
@@ -22,7 +23,7 @@ export interface StoreSkuPrice {
   sizeValue?: string;
 }
 
-export interface StoreFinishedProduct extends WarehouseEntryInformation {
+export interface StoreFinishedProduct extends WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
@@ -127,7 +128,9 @@ export const listStoreFinishedEditCategories = (id: number) =>
 export const saveStoreFinishedEdit = (
   id: number,
   payload: {
-    storeCategoryId: number;
+    storeCategoryId?: number | null;
+    expectedSpecRevision?: number;
+    removedSkuIds?: number[];
     skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];
   },
 ) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });

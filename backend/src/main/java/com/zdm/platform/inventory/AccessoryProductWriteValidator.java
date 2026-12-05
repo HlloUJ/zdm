@@ -161,7 +161,7 @@ final class AccessoryProductWriteValidator {
 
   private void normalizeVariants(AccessoryProduct product) {
     List<AccessoryProductVariant> variants = product.getVariants() == null ? List.of() : product.getVariants();
-    if (variants.isEmpty()) {
+    if (variants.isEmpty() && (!product.isFirstShelved() || product.getVariants() == null)) {
       throw new FieldValidationException("variants", "请至少配置一条商品规格");
     }
     Set<Long> ids = new LinkedHashSet<>();

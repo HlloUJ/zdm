@@ -37,8 +37,9 @@ public class StoreAccessoryProductController {
       ids = ids == null ? null : Collections.unmodifiableList(new ArrayList<>(ids));
     }
   }
-  public record EditRequest(Long storeCategoryId, @NotNull List<StoreAccessoryProductService.SalePriceInput> skus) {
-    public EditRequest { skus = skus == null ? null : Collections.unmodifiableList(new ArrayList<>(skus)); }
+  public record EditRequest(Long storeCategoryId, @NotNull List<StoreAccessoryProductService.SalePriceInput> skus,
+      Long expectedSpecRevision, List<Long> removedSkuIds) {
+    public EditRequest { removedSkuIds = removedSkuIds == null ? List.of() : List.copyOf(removedSkuIds); skus = skus == null ? null : Collections.unmodifiableList(new ArrayList<>(skus)); }
   }
 
   private static final String PREFIX = "store.accessory-management";
@@ -187,7 +188,7 @@ public class StoreAccessoryProductController {
   @PutMapping("/{id}")
   public ApiResponse<StoreAccessoryProductService.ProductView> edit(@PathVariable Long id, @Valid @RequestBody EditRequest request) {
     guard.requireDataPermission(); requireEdit(service.detail(id));
-    return ApiResponse.ok(service.saveEdit(id, request.storeCategoryId(), request.skus()));
+    return ApiResponse.ok(service.saveEdit(id, request.storeCategoryId(), request.skus(), request.expectedSpecRevision(), request.removedSkuIds()));
   }
 
   @GetMapping("/operation-logs")

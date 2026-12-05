@@ -414,7 +414,7 @@
                   v-bind="
                     productFieldErrors.field('variants').status
                       ? productFieldErrors.field('variants')
-                      : !specRows.length
+                      : !specRows.length && !editingProduct?.firstShelved
                       ? fieldFeedback(submitAttempted, '请创建销售规格')
                       : salesSpecificationFeedback.field('specifications', [
                           confirmedSpecMode,
@@ -423,6 +423,7 @@
                         ])
                   "
                 >
+                  <span v-if="!specRows.length && editingProduct?.firstShelved">暂无有效规格</span>
                   <t-button
                     v-if="!specRows.length && !isOperationsEdit"
                     :theme="buttonTheme('create')"
@@ -1843,6 +1844,10 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
   const publisherType = normalizePublisherType(record.publisherType);
   return {
     id: record.id,
+    firstShelved: record.firstShelved,
+    specRevision: record.specRevision,
+    operationsSpecRevision: record.operationsSpecRevision,
+    specChanges: record.specChanges,
     upstreamStates: record.upstreamStates,
     sourceStatus: record.sourceStatus,
     sourceMessage: record.sourceMessage,
@@ -1889,6 +1894,7 @@ const toProductPayload = (
 ): FinishedProductPayload => {
   const nextItem = { ...item, ...patch };
   return {
+    expectedSpecRevision: nextItem.specRevision,
     templateVersionId: nextItem.templateVersionId,
     templateRevision: nextItem.templateRevision,
     categoryId: nextItem.categoryId,
@@ -2738,6 +2744,7 @@ const specVariantLabel = (row: SpecRow) =>
 const buildProductPayloadFromForm = (): FinishedProductPayload => ({
   templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,
   templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,
+  expectedSpecRevision: editingProduct.value?.specRevision,
   ...buildFinishedProductPayload({
     totalStock: totalStock.value,
     form: productForm,

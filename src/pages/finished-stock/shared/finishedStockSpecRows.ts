@@ -95,6 +95,7 @@ export const useFinishedStockSpecRows = (
         });
       });
     }
+    if (row.firstShelved) return [];
     return [
       createBaseSpecRow({
         id: row.id * 10 + 1,

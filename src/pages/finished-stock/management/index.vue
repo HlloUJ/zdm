@@ -189,6 +189,7 @@
                     <template #product="{ row }">
                       <ProductListIdentity
                         :name="row.name"
+                        :spec-changed="Boolean(row.specChanges?.length)"
                         :product-id="row.id"
                         :status="activeTab === 'all' ? row.status : undefined"
                         :upstream-states="row.upstreamStates"
@@ -417,6 +418,12 @@
                           />
                         </div>
                       </template>
+                      <template #specTask="{ row }">
+                        <t-space v-if="pendingPrices.has(row.skuId)" align="center">
+                          <t-tag theme="warning" variant="light">待定价</t-tag>
+                          <t-link theme="primary" :disabled="saving" @click="submitProductForm(row.skuId)">保存该规格</t-link>
+                        </t-space>
+                      </template>
                       <template #quantity="{ row }">
                         <span>{{ row.quantity ?? '-' }}</span>
                       </template>
@@ -429,6 +436,8 @@
                     </div>
                   </div>
                 </t-form-item>
+                <span v-if="!specRows.length && editingProduct?.firstShelved">暂无有效规格</span>
+                <RemovedSpecRows :tasks="editingProduct?.specChanges" :busy="saving" @remove="(id) => submitProductForm(undefined, id)" />
                 <t-form-item label="总库存">
                   <t-input-number :model-value="totalStock" theme="normal" :min="0" disabled />
                 </t-form-item>
@@ -436,7 +445,7 @@
             </AdminSectionCard>
 
             <AdminSectionCard class="form-submit-bar">
-              <t-button data-loading-button :theme="buttonTheme('submit')" :disabled="saving" :loading="saveIndicator" @click="submitProductForm">
+              <t-button data-loading-button :theme="buttonTheme('submit')" :disabled="saving" :loading="saveIndicator" @click="submitProductForm()">
                 <template #icon><t-icon name="check" /></template>
                 {{ formConfirmationText('edit') }}
               </t-button>
@@ -712,6 +721,7 @@ import AdminTopNav from '@/components/AdminTopNav.vue';
 import { finishedStockActions } from '../shared/finishedStockActions';
 
 import PriceSourceToggle from './components/PriceSourceToggle.vue';
+import RemovedSpecRows from '../shared/RemovedSpecRows.vue';
 import SpecPriceInput from './components/SpecPriceInput.vue';
 import FinishedOperationLogs from './components/FinishedOperationLogs.vue';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
@@ -1157,6 +1167,10 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
   const publisherType = normalizePublisherType(record.publisherType);
   return {
     id: record.id,
+    firstShelved: record.firstShelved,
+    specRevision: record.specRevision,
+    operationsSpecRevision: record.operationsSpecRevision,
+    specChanges: record.specChanges,
     upstreamStates: record.upstreamStates,
     sourceStatus: record.sourceStatus,
     sourceMessage: record.sourceMessage,
@@ -1203,6 +1217,7 @@ const toProductPayload = (
 ): FinishedProductPayload => {
   const nextItem = { ...item, ...patch };
   return {
+    expectedSpecRevision: nextItem.specRevision,
     templateVersionId: nextItem.templateVersionId,
     templateRevision: nextItem.templateRevision,
     categoryId: nextItem.categoryId,
@@ -1419,6 +1434,7 @@ const formatReadonlyPrice = (value: unknown) =>
   value == null || String(value).trim() === '' ? '-' : Number(value).toFixed(2);
 const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
+const pendingPrices = computed(() => new Set(editingProduct.value?.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'cost', title: '成本价', minWidth: 80 },
@@ -1444,7 +1460,8 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const remainingSalesColumns = salesAttributeFields.value
     .filter((field) => confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.includes(field.key))
     .map(createSalesColumn);
-  return [...orderedSpecColumns, ...priceColumnsBase, ...remainingSalesColumns];
+  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];
+  return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];
 });
 const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();
 const specColumns = computed(() => fitColumns(baseSpecColumns.value));
@@ -1794,7 +1811,7 @@ const savePriceDrawer = () => {
   closePriceDrawer();
 };
 
-const validateProductForm = () => {
+const validateProductForm = (rows: SpecRow[]) => {
   const issues = finishedStockFormIssues({
     commodityLabel: commodity.shortLabel,
     client: 'admin',
@@ -1802,7 +1819,7 @@ const validateProductForm = () => {
     specMode: confirmedSpecMode.value,
     specDimensionsCount: confirmedSpecDimensions.value.length,
     layeredFields: confirmedLayeredFields.value,
-    specRows: specRows.value,
+    specRows: rows,
     priceLevelIds: productPriceLevels.value.map((level) => level.id),
     form: productForm,
     attributeFields: attributeFields.value,
@@ -1835,14 +1852,14 @@ const specVariantLabel = (row: SpecRow) =>
     .join(' / ') ||
   '未命名规格';
 
-const buildOperationsPricePayload = (): Pick<
+const buildOperationsPricePayload = (rows: SpecRow[]): Pick<
   FinishedProductPayload,
   'name' | 'status' | 'guidePrices' | 'markupPrices'
 > =>
   buildFinishedOperationsPricePayload({
     name: editingProduct.value!.name,
     status: editingProduct.value!.status,
-    specRows: specRows.value,
+    specRows: rows,
     priceLevels: productPriceLevels.value,
     variantLabel: specVariantLabel,
   });
@@ -1876,16 +1893,22 @@ const priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () 
     ];
   }),
 ));
-const submitProductForm = async () => {
-  if (!editingProduct.value) return;
+const submitProductForm = async (skuId?: number, removedId?: number) => {
+  if (!editingProduct.value || saving.value) return;
+  const rows = removedId != null ? [] : skuId == null ? specRows.value : specRows.value.filter(row => row.skuId === skuId);
   submitAttempted.value = true;
-  const issues = validateProductForm();
+  const issues = removedId == null ? validateProductForm(rows) : [];
   if (issues.length) return rejectProductForm(issues);
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
-    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));
-    formPageVisible.value = false;
+    const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {
+      ...buildOperationsPricePayload(rows),
+      expectedSpecRevision: editingProduct.value.operationsSpecRevision,
+      removedSkuIds: removedId == null ? [] : [removedId],
+    }));
+    if (skuId != null || removedId != null) editingProduct.value = updated;
+    else formPageVisible.value = false;
     adminFeedback.actionSuccess({ action: '修改' });
   } catch (error) {
     if (await reportFieldError(error)) return;

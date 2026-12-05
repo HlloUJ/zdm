@@ -52,7 +52,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
       );
     return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];
   }
-  if (input.specMode === 'layered') {
+  if (input.specMode === 'layered' && specRows.length) {
     if (!input.specDimensionsCount) {
       issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });
     }
@@ -104,7 +104,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     },
     { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },
     { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },
-    { valid: specRows.length > 0, tab: 'sales', message: '请创建销售规格' },
+    { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },
     {
       valid: specRows.every((row) =>
         client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),

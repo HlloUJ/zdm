@@ -165,6 +165,9 @@
     },
     "accessory_products": {
       "columns": [
+        "first_shelved",
+        "operations_spec_revision",
+        "spec_revision",
         "attribute_display_order",
         "attribute_template_snapshot",
         "category_id",
@@ -459,6 +462,9 @@
     },
     "finished_products": {
       "columns": [
+        "first_shelved",
+        "operations_spec_revision",
+        "spec_revision",
         "attribute_display_order",
         "attribute_template_snapshot",
         "category_id",
@@ -493,6 +499,16 @@
       ],
       "disposition": "shared",
       "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
+    },
+    "catalog_spec_history_review": {
+      "columns": ["product_kind", "product_id"],
+      "disposition": "shared",
+      "basis": "供应链商品的首次上架历史核对记录由商品维护模块保留。"
+    },
+    "catalog_spec_tasks": {
+      "columns": ["listing_id", "product_id", "product_kind", "sku_id", "snapshot", "store_id", "task_state", "tenant_id"],
+      "disposition": "module",
+      "basis": "规格变更待办按租户及门店归属清理，运营待办和其他门店待办独立保存。"
     },
     "catalog_id_migration": {
       "columns": ["applied", "minute_source", "new_id", "old_id", "type_code"],
@@ -954,6 +970,7 @@
     },
     "store_accessory_products": {
       "columns": [
+        "spec_revision",
         "accessory_product_id",
         "created_at",
         "id",
@@ -1118,6 +1135,7 @@
     },
     "store_finished_products": {
       "columns": [
+        "spec_revision",
         "created_at",
         "finished_product_id",
         "id",

@@ -442,6 +442,24 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(64, coverage.verify().length());
   }
 
+  @Test void catalogSpecTasksAreRemovedOnlyForTheExitingStore() {
+    long target = store(), other = store(), product = IDS.incrementAndGet();
+    for (String kind : List.of("finished", "accessory")) {
+      jdbc.update("""
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state)
+          VALUES (?,?,0,NULL,NULL,1,'pricing'), (?,?,?,1,?,1,'removed'), (?,?,?,1,?,1,'pricing')
+          """, kind,product,kind,product,target,target,kind,product,other,other);
+    }
+    var preview = stores.previewDelete(target);
+    assertTrue(preview.eligible(), preview.blockers().toString());
+    assertEquals("CLEARED", stores.deleteStore(target, preview.planHash()).databaseStatus());
+    for (String kind : List.of("finished", "accessory")) {
+      assertEquals(List.of(0L, other), jdbc.queryForList("""
+          SELECT listing_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? ORDER BY listing_id
+          """, Long.class, kind, product));
+    }
+  }
+
   @Test void allCustomerStatesAndPaymentHistoryAreRemovedWithoutTouchingAnotherStore() {
     long target = store(); long other = store();
     for (long id : List.of(target, other)) {

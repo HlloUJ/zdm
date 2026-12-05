@@ -29,6 +29,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
 
   private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
       .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+  @org.springframework.beans.factory.annotation.Autowired
+  private CatalogSpecChanges specChanges;
+  private static final CatalogSpecChanges.Kind SPEC_KIND = CatalogSpecChanges.Kind.ACCESSORY;
   private final AccessoryLifecycleService lifecycle;
   private final AccessoryProductPriceService priceService;
   private final AccessoryProductGuidePriceService guidePriceService;
@@ -112,6 +115,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         .orderByDesc(AccessoryProduct::getCreatedAt)
         .orderByDesc(AccessoryProduct::getId)
         .list();
+    if (!lifecycle.isSupplyChain()) attachOperationsChanges(products);
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",supplierNames.attach(listDetails.attach(products)));
   }
 
@@ -128,11 +132,32 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
   public AccessoryProduct withDetails(AccessoryProduct product) {
     var rendered = attachDetails(product);
     if (rendered == null) { return null; }
+    if ("admin".equals(identityProvider.require().clientCode())) attachOperationsChanges(List.of(rendered));
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(rendered)).getFirst();
   }
 
   List<AccessoryProduct> withListDetails(List<AccessoryProduct> products) {
-    return creatorNames.attachAll(listDetails.attach(products));
+    return forStoreCatalog(creatorNames.attachAll(listDetails.attach(products)));
+  }
+
+  private void attachOperationsChanges(List<AccessoryProduct> products) {
+    var tasks = specChanges.tasks(SPEC_KIND, products.stream().map(AccessoryProduct::getId).toList(), List.of(0L));
+    products.forEach(p -> p.presentChanges(tasks.getOrDefault(new CatalogSpecChanges.Owner(p.getId(),0),List.of())));
+  }
+
+  List<AccessoryProduct> forStoreCatalog(List<AccessoryProduct> products) {
+    var tasks = specChanges.tasks(SPEC_KIND, products.stream().map(AccessoryProduct::getId).toList(),List.of(0L));
+    for (var p : products) {
+      var hidden = CatalogSpecChanges.pricing(tasks.getOrDefault(new CatalogSpecChanges.Owner(p.getId(),0),List.of()));
+      if (hidden.isEmpty()) continue;
+      var visible = p.getVariants().stream().filter(v -> !hidden.contains(v.getId())).toList();
+      p.setVariants(visible);
+      p.setGuidePrices(p.getGuidePrices().stream().filter(v -> !hidden.contains(v.getSkuId())).toList());
+      p.setMarkupPrices(p.getMarkupPrices().stream().filter(v -> !hidden.contains(v.getSkuId())).toList());
+      p.setSpecDimensions(CatalogSpecChanges.visibleDimensions(p.getSpecDimensions(),visible,
+          (dim,values) -> new AccessorySpecDimension(dim.key(),dim.name(),values)));
+    }
+    return products;
   }
 
   @Transactional
@@ -200,13 +225,20 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setStatus(existing.getStatus());
     product.setSourceStatus(existing.getSourceStatus());
     product.setOperationsDeleted(existing.getOperationsDeleted());
-    boolean costChanged = !sourceCosts(existing).equals(sourceCosts(product));
+    CatalogSpecChanges.checkRevision(product.getExpectedSpecRevision(), existing.getSpecRevision());
+    product.retainShelfHistory(existing.isFirstShelved());
+    var oldCosts = sourceCosts(existing);
+    var removed = new LinkedHashSet<>(oldCosts.keySet());
+    var changedCosts = new LinkedHashSet<Long>();
     ProductAttributeVersionService.requireBinding(product.getTemplateVersionId(), product.getTemplateRevision(), existing.getTemplateVersionId(), existing.getTemplateRevision(), existing.getAttributeTemplateSnapshot());
     product.setTemplateVersionId(existing.getTemplateVersionId());
     product.setTemplateRevision(existing.getTemplateRevision());
     product.setAttributeTemplateSnapshot(existing.getAttributeTemplateSnapshot());
     attributeVersions.validate(existing.getAttributeTemplateSnapshot(), product, attachDetails(existing));
     var unchangedAttributeValues = attributeVersions.unchangedProductAttributes(product, existing);
+    if (existing.isFirstShelved() && product.getVariants() != null) {
+      CatalogSpecChanges.validateIdentity(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
+    }
     writeValidator.validateAndNormalize(product, existing.getSupplierId());
     if (product.getAttributes() != null) {
       product.getAttributes().forEach(entry -> {
@@ -221,7 +253,19 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     ProductStockState.ACCESSORY.changing(jdbcTemplate, id, existing.getTotalStock(), product.getTotalStock());
     updateById(product);
     replaceDetails(product);
-    if (costChanged) { lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY, id); }
+    var added = new LinkedHashSet<Long>();
+    for (var v : product.getVariants()) {
+      removed.remove(v.getId());
+      if (!oldCosts.containsKey(v.getId())) added.add(v.getId());
+      else if (!java.util.Objects.equals(oldCosts.get(v.getId()), v.getCostPrice() == null ? null
+          : v.getCostPrice().setScale(2,java.math.RoundingMode.HALF_UP))) changedCosts.add(v.getId());
+    }
+    specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
+        editAudit.before(),editAudit.stores());
+    if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
+      changedCosts.addAll(added);
+      lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,id,changedCosts);
+    }
     syncMediaReferences(product);
     AccessoryProduct updated = attachDetails(getById(id));
     boolean statusChanged = lifecycle.isSupplyChain() && !requestedStatus.equals(existing.getSourceStatus());
@@ -319,6 +363,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         throw new OperationBlockedException("请完善每条规格的指导价后再上架");
       }
     }
+    if (!CatalogSpecChanges.pricing(specChanges.tasks(SPEC_KIND,product.getId(),0)).isEmpty()) {
+      throw new OperationBlockedException("请完善新增规格价格后再上架");
+    }
     priceService.requireCompletePrices(product.getId(), product.getVariants());
   }
 
@@ -334,16 +381,33 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     Map<String,Object> before = operationLogs.snapshot(existing);
     if (priceOnly) {
-      Map<Long,java.math.BigDecimal> costs = sourceCosts(existing);
-      if (request.getGuidePrices() == null || request.getMarkupPrices() == null) { throw new IllegalArgumentException("请完善价格"); }
-      request.getGuidePrices().forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
-      request.getMarkupPrices().forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
-      existing.setGuidePrices(request.getGuidePrices());
-      existing.setMarkupPrices(request.getMarkupPrices());
-      writeValidator.validatePrices(existing);
-      priceService.replacePrices(id, existing.getMarkupPrices());
-      guidePriceService.replacePrices(id, existing.getGuidePrices());
-      lambdaUpdate().eq(AccessoryProduct::getId,id).set(AccessoryProduct::getGuidePrice,existing.getGuidePrice()).update();
+      CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(),existing.getOperationsSpecRevision());
+      var tasks = specChanges.tasks(SPEC_KIND,id,CatalogSpecChanges.OPERATIONS);
+      var costs = sourceCosts(existing);
+      var guides = request.getGuidePrices();
+      var tiers = request.getMarkupPrices();
+      if (guides == null || tiers == null) throw new IllegalArgumentException("请完善价格");
+      var priced = guides.stream().map(AccessoryProductGuidePrice::getSkuId).collect(java.util.stream.Collectors.toSet());
+      boolean hasRemoval = !request.getRemovedSkuIds().isEmpty();
+      if ((!hasRemoval && priced.isEmpty()) || !costs.keySet().containsAll(priced)
+          || (!tiers.isEmpty() && !tiers.stream().map(AccessoryProductPrice::getSkuId).collect(java.util.stream.Collectors.toSet()).equals(priced))
+          || (tasks.isEmpty() && !priced.equals(costs.keySet()))) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
+      if (!priced.isEmpty()) {
+        guides.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
+        tiers.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
+        existing.setVariants(existing.getVariants().stream().filter(v -> priced.contains(v.getId())).toList());
+        existing.setGuidePrices(guides);
+        existing.setMarkupPrices(tiers);
+        writeValidator.validatePrices(existing);
+        priceService.replacePrices(id,tiers);
+        guidePriceService.replacePrices(id,guides);
+        if (!java.util.Collections.disjoint(priced,CatalogSpecChanges.pricing(tasks))) {
+          priceService.requireCompletePrices(id,existing.getVariants());
+        }
+        jdbcTemplate.update("UPDATE accessory_products SET guide_price=(SELECT g.price FROM accessory_product_guide_prices g "
+            + "JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
+      }
+      specChanges.finishOperations(SPEC_KIND,id,priced,request.getRemovedSkuIds());
     } else {
       String current = existing.getStatus();
       String target = request.getStatus();
@@ -374,6 +438,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     AccessoryProduct updated = attachDetails(getById(id));
     if ("offShelf".equals(request.getOperation())) { updated.setOffShelfReason(request.getOffShelfReason()); updated.setOffShelfDetail(request.getOffShelfDetail()); }
+    attachOperationsChanges(List.of(updated));
     operationLogs.recordOperation(updated, before, operationLogs.snapshot(updated), "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }

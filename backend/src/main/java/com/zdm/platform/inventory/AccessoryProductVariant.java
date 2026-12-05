@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 @TableName(value = "accessory_product_variants", autoResultMap = true)
-public class AccessoryProductVariant extends BaseEntity {
+public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVariant {
   @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
   private java.math.BigDecimal costPrice;
   public java.math.BigDecimal getCostPrice() { return costPrice; }

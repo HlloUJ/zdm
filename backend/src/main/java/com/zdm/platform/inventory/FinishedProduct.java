@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 @TableName(value = "finished_products", autoResultMap = true)
-public class FinishedProduct extends ManagedCatalogProduct implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
+public class FinishedProduct extends SpecManagedProduct implements com.zdm.platform.security.CreatorOwned, com.zdm.platform.account.NamedCreatorOwned, StateActivityAware {
   @Override
   protected Integer inventoryQuantity() { return getTotalStock(); }
 

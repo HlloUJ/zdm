@@ -1,3 +1,4 @@
+import type { CatalogSpecHistory } from './catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { BatchShelfResult } from './operationsBatchShelf';
 import type { WarehouseEntryInformation } from './warehouseEntry';
@@ -64,7 +65,7 @@ export interface FinishedProductVariant {
   stock: number;
 }
 
-export interface FinishedProductRecord extends WarehouseEntryInformation {
+export interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
@@ -109,6 +110,8 @@ export interface FinishedProductRecord extends WarehouseEntryInformation {
 }
 
 export interface FinishedProductPayload {
+  expectedSpecRevision?: number;
+  removedSkuIds?: number[];
   templateVersionId?: number;
   templateRevision?: number;
   categoryId?: number;
@@ -154,7 +157,7 @@ export function releaseTemporaryFinishedProductMedia(mediaId: MediaResource['id'
 
 export function updateFinishedProduct(
   id: number,
-  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices'>,
+  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices' | 'expectedSpecRevision' | 'removedSkuIds'>,
 ) {
   return request<FinishedProductRecord>(`/admin/finished-products/${id}`, {
     method: 'PUT',

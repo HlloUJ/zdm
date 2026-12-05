@@ -5485,6 +5485,97 @@
           "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n",
+          "after": "                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :spec-changed=\"Boolean(row.specChanges?.length)\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                          />\n                        </div>\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span>{{ row.quantity ?? '-' }}</span>\n                      </template>\n",
+          "after": "                          />\n                        </div>\n                      </template>\n                      <template #specTask=\"{ row }\">\n                        <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                          <t-tag theme=\"warning\" variant=\"light\">待定价</t-tag>\n                          <t-link theme=\"primary\" :disabled=\"saving\" @click=\"submitProductForm(row.skuId)\">保存该规格</t-link>\n                        </t-space>\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span>{{ row.quantity ?? '-' }}</span>\n                      </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                    </div>\n                  </div>\n                </t-form-item>\n                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n",
+          "after": "                    </div>\n                  </div>\n                </t-form-item>\n                <span v-if=\"!specRows.length && editingProduct?.firstShelved\">暂无有效规格</span>\n                <RemovedSpecRows :tasks=\"editingProduct?.specChanges\" :busy=\"saving\" @remove=\"(id) => submitProductForm(undefined, id)\" />\n                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "            </AdminSectionCard>\n\n            <AdminSectionCard class=\"form-submit-bar\">\n              <t-button data-loading-button :theme=\"buttonTheme('submit')\" :disabled=\"saving\" :loading=\"saveIndicator\" @click=\"submitProductForm\">\n                <template #icon><t-icon name=\"check\" /></template>\n                {{ formConfirmationText('edit') }}\n              </t-button>\n",
+          "after": "            </AdminSectionCard>\n\n            <AdminSectionCard class=\"form-submit-bar\">\n              <t-button data-loading-button :theme=\"buttonTheme('submit')\" :disabled=\"saving\" :loading=\"saveIndicator\" @click=\"submitProductForm()\">\n                <template #icon><t-icon name=\"check\" /></template>\n                {{ formConfirmationText('edit') }}\n              </t-button>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "import { finishedStockActions } from '../shared/finishedStockActions';\n\nimport PriceSourceToggle from './components/PriceSourceToggle.vue';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\nimport FinishedOperationLogs from './components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\n",
+          "after": "import { finishedStockActions } from '../shared/finishedStockActions';\n\nimport PriceSourceToggle from './components/PriceSourceToggle.vue';\nimport RemovedSpecRows from '../shared/RemovedSpecRows.vue';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\nimport FinishedOperationLogs from './components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n",
+          "after": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    firstShelved: record.firstShelved,\n    specRevision: record.specRevision,\n    operationsSpecRevision: record.operationsSpecRevision,\n    specChanges: record.specChanges,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "): FinishedProductPayload => {\n  const nextItem = { ...item, ...patch };\n  return {\n    templateVersionId: nextItem.templateVersionId,\n    templateRevision: nextItem.templateRevision,\n    categoryId: nextItem.categoryId,\n",
+          "after": "): FinishedProductPayload => {\n  const nextItem = { ...item, ...patch };\n  return {\n    expectedSpecRevision: nextItem.specRevision,\n    templateVersionId: nextItem.templateVersionId,\n    templateRevision: nextItem.templateRevision,\n    categoryId: nextItem.categoryId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  value == null || String(value).trim() === '' ? '-' : Number(value).toFixed(2);\nconst requiredColumnTitle = (label: string) => () =>\n  h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);\nconst baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价', minWidth: 80 },\n",
+          "after": "  value == null || String(value).trim() === '' ? '-' : Number(value).toFixed(2);\nconst requiredColumnTitle = (label: string) => () =>\n  h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);\nconst pendingPrices = computed(() => new Set(editingProduct.value?.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价', minWidth: 80 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  const remainingSalesColumns = salesAttributeFields.value\n    .filter((field) => confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  return [...orderedSpecColumns, ...priceColumnsBase, ...remainingSalesColumns];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\n",
+          "after": "  const remainingSalesColumns = salesAttributeFields.value\n    .filter((field) => confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  closePriceDrawer();\n};\n\nconst validateProductForm = () => {\n  const issues = finishedStockFormIssues({\n    commodityLabel: commodity.shortLabel,\n    client: 'admin',\n",
+          "after": "  closePriceDrawer();\n};\n\nconst validateProductForm = (rows: SpecRow[]) => {\n  const issues = finishedStockFormIssues({\n    commodityLabel: commodity.shortLabel,\n    client: 'admin',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    specMode: confirmedSpecMode.value,\n    specDimensionsCount: confirmedSpecDimensions.value.length,\n    layeredFields: confirmedLayeredFields.value,\n    specRows: specRows.value,\n    priceLevelIds: productPriceLevels.value.map((level) => level.id),\n    form: productForm,\n    attributeFields: attributeFields.value,\n",
+          "after": "    specMode: confirmedSpecMode.value,\n    specDimensionsCount: confirmedSpecDimensions.value.length,\n    layeredFields: confirmedLayeredFields.value,\n    specRows: rows,\n    priceLevelIds: productPriceLevels.value.map((level) => level.id),\n    form: productForm,\n    attributeFields: attributeFields.value,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    .join(' / ') ||\n  '未命名规格';\n\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n  'name' | 'status' | 'guidePrices' | 'markupPrices'\n> =>\n  buildFinishedOperationsPricePayload({\n    name: editingProduct.value!.name,\n    status: editingProduct.value!.status,\n    specRows: specRows.value,\n    priceLevels: productPriceLevels.value,\n    variantLabel: specVariantLabel,\n  });\n",
+          "after": "    .join(' / ') ||\n  '未命名规格';\n\nconst buildOperationsPricePayload = (rows: SpecRow[]): Pick<\n  FinishedProductPayload,\n  'name' | 'status' | 'guidePrices' | 'markupPrices'\n> =>\n  buildFinishedOperationsPricePayload({\n    name: editingProduct.value!.name,\n    status: editingProduct.value!.status,\n    specRows: rows,\n    priceLevels: productPriceLevels.value,\n    variantLabel: specVariantLabel,\n  });\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    ];\n  }),\n));\nconst submitProductForm = async () => {\n  if (!editingProduct.value) return;\n  submitAttempted.value = true;\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));\n    formPageVisible.value = false;\n    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n",
+          "after": "    ];\n  }),\n));\nconst submitProductForm = async (skuId?: number, removedId?: number) => {\n  if (!editingProduct.value || saving.value) return;\n  const rows = removedId != null ? [] : skuId == null ? specRows.value : specRows.value.filter(row => row.skuId === skuId);\n  submitAttempted.value = true;\n  const issues = removedId == null ? validateProductForm(rows) : [];\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removedId == null ? [] : [removedId],\n    }));\n    if (skuId != null || removedId != null) editingProduct.value = updated;\n    else formPageVisible.value = false;\n    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n"
         }
       ]
     },
@@ -5729,6 +5820,20 @@
           "after": "      message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',\n    },\n    {\n      valid: !missingSalesAttribute,\n      tab: 'sales',\n      message: `请填写每条规格的${missingSalesAttribute?.label ?? '必填销售属性'}`,\n    },\n    {\n      valid: client !== 'admin' || input.editingProduct || input.guidePriceSettingCoefficient != null,\n      tab: 'sales',\n      message: `请先配置${input.commodityLabel ?? '成品'}指导价默认系数`,\n      operation: true,\n    },\n    {\n      valid: pricesComplete,\n      tab: 'sales',\n      message: client === 'admin' ? '请完善每条规格的成本价和指导价' : '请完善每条规格的成本价',\n    },\n    { valid: client !== 'admin' || Boolean(input.form.shelfNow), tab: 'sales', message: '请选择上架方式' },\n  ];\n  return [\n",
           "reason": "2026-10-22 用户确认三端配件管理和独立配件价格配置，复用成品现货对应界面与业务规则",
           "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "      );\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];\n  }\n  if (input.specMode === 'layered') {\n    if (!input.specDimensionsCount) {\n      issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });\n    }\n",
+          "after": "      );\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];\n  }\n  if (input.specMode === 'layered' && specRows.length) {\n    if (!input.specDimensionsCount) {\n      issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0, tab: 'sales', message: '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n",
+          "after": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n"
         }
       ]
     },
@@ -5855,6 +5960,20 @@
           "stage": "before-migrations",
           "before": "  label: string;\n  theme: 'primary' | 'default' | 'danger' | 'warning';\n}\n",
           "after": "  label: string;\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "import type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from '@/services/warehouseEntry';\nimport type { TableRowData } from 'tdesign-vue-next';\n",
+          "after": "import type { CatalogSpecHistory } from '@/services/catalogSpecChanges';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from '@/services/warehouseEntry';\nimport type { TableRowData } from 'tdesign-vue-next';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  current: number;\n  pageSize: number;\n}\nexport interface StockItem extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n",
+          "after": "  current: number;\n  pageSize: number;\n}\nexport interface StockItem extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n"
         }
       ]
     },
@@ -5963,6 +6082,13 @@
           "after": "          color: variant.color || '',\n          size: variant.sizeValue || '',\n          costCoefficient: '1',\n          cost: String(variant.costPrice ?? guidePrice?.costPrice ?? markupPrices[0]?.costPrice ?? ''),\n          guideCoefficient: guidePrice == null ? '' : String(Number(guidePrice.priceCoefficient)),\n          guide: guidePrice == null ? '' : String(guidePrice.price),\n          guidePriceSource: guidePrice\n            ? (guidePrice.priceSource ?? 'manual')\n            : getGuideCoefficient() == null\n              ? 'manual'\n              : 'auto',\n          quantity: variant.stock,\n          skuId: variant.id,\n          markupPrices: createMarkupEditors(markupPrices),\n        });\n      });\n    }\n",
           "reason": "用户确认运营成品现货/配件指导价跟随或手动；仅登记对应模式字段、保存与编辑辅助逻辑，保留其他业务。",
           "stage": "before-migrations"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "        });\n      });\n    }\n    return [\n      createBaseSpecRow({\n        id: row.id * 10 + 1,\n",
+          "after": "        });\n      });\n    }\n    if (row.firstShelved) return [];\n    return [\n      createBaseSpecRow({\n        id: row.id * 10 + 1,\n"
         }
       ]
     },
@@ -6347,6 +6473,83 @@
           "reason": "验收反馈：移除商品详情关联套装展示和查询。",
           "before": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport RelatedBundles from '@/pages/store-bundles/RelatedBundles.vue';\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
           "after": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                    hover\n                    table-layout=\"auto\"\n                  >\n                    <template #label=\"{ row }\"\n                      ><div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n",
+          "after": "                    hover\n                    table-layout=\"auto\"\n                  >\n                    <template #specTask=\"{ row }\">\n                      <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                        <t-tag theme=\"warning\" variant=\"light\">待定价</t-tag>\n                        <t-link theme=\"primary\" :disabled=\"saving\" @click=\"save(row.skuId)\">保存该规格</t-link>\n                      </t-space>\n                    </template>\n                    <template #label=\"{ row }\"\n                      ><div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                    >\n                    <template\n                      v-for=\"column in columns.filter(\n                        (item) => !['label', 'cost', 'guide', 'sale', 'stock'].includes(String(item.colKey)),\n                      )\"\n                      :key=\"column.colKey\"\n                      #[String(column.colKey)]=\"{ row }\"\n",
+          "after": "                    >\n                    <template\n                      v-for=\"column in columns.filter(\n                        (item) => !['label', 'cost', 'guide', 'sale', 'stock', 'specTask'].includes(String(item.colKey)),\n                      )\"\n                      :key=\"column.colKey\"\n                      #[String(column.colKey)]=\"{ row }\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                      </div>\n                    </template>\n                  </t-table>\n                  <div class=\"spec-table-actions\">\n                    <t-button\n                      :theme=\"buttonTheme('batch-fill')\"\n",
+          "after": "                      </div>\n                    </template>\n                  </t-table>\n                  <span v-if=\"!product.skus.length\">暂无有效规格</span>\n                  <RemovedSpecRows :tasks=\"product.specChanges\" store :busy=\"saving\" @remove=\"removeSku\" />\n                  <div class=\"spec-table-actions\">\n                    <t-button\n                      :theme=\"buttonTheme('batch-fill')\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "      </StoreProductDetail>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n      <t-button data-loading-button :theme=\"buttonTheme('submit')\" :disabled=\"saving || !selectedLeaf\" :loading=\"saveIndicator\" @click=\"save\"\n        ><template #icon><t-icon name=\"check\" /></template>{{ formConfirmationText('edit') }}</t-button\n      >\n      <t-button :theme=\"buttonTheme('cancel')\" variant=\"base\" :disabled=\"saving\" @click=\"emit('cancel')\">取消</t-button>\n",
+          "after": "      </StoreProductDetail>\n    </div>\n    <AdminSectionCard class=\"form-submit-bar\">\n      <t-button data-loading-button :theme=\"buttonTheme('submit')\" :disabled=\"saving || !selectedLeaf\" :loading=\"saveIndicator\" @click=\"save()\"\n        ><template #icon><t-icon name=\"check\" /></template>{{ formConfirmationText('edit') }}</t-button\n      >\n      <t-button :theme=\"buttonTheme('cancel')\" variant=\"base\" :disabled=\"saving\" @click=\"emit('cancel')\">取消</t-button>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport { storeCategoryTree } from './storeCategoryTree';\nimport PriceSourceToggle from '../management/components/PriceSourceToggle.vue';\n",
+          "after": "} from '@/services/storeFinishedStock';\nconst { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.store;\nimport StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';\nimport RemovedSpecRows from '../shared/RemovedSpecRows.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport { storeCategoryTree } from './storeCategoryTree';\nimport PriceSourceToggle from '../management/components/PriceSourceToggle.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  editDraftCoefficient,\n} from './salePriceDraft';\nconst props = defineProps<{ product: StoreFinishedProduct }>();\nconst emit = defineEmits<{ saved: [product: StoreFinishedProduct]; cancel: [] }>();\nconst formAnchorSlot = ref<HTMLElement>();\nconst formAnchorNav = ref<HTMLElement>();\nconst readonlyFields = ref<HTMLElement>();\n",
+          "after": "  editDraftCoefficient,\n} from './salePriceDraft';\nconst props = defineProps<{ product: StoreFinishedProduct }>();\nconst emit = defineEmits<{ saved: [product: StoreFinishedProduct]; updated: [product: StoreFinishedProduct]; cancel: [] }>();\nconst formAnchorSlot = ref<HTMLElement>();\nconst formAnchorNav = ref<HTMLElement>();\nconst readonlyFields = ref<HTMLElement>();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    behavior: 'smooth',\n  });\n}\nfunction editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {\n  return columns.map((column) => {\n    if (column.colKey === 'label') return { ...column, minWidth: 100 };\n    if (column.colKey === 'stock') return { ...column, title: '数量', minWidth: 80 };\n    if (column.colKey === 'cost') return { ...column, minWidth: 80 };\n",
+          "after": "    behavior: 'smooth',\n  });\n}\nconst pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nfunction editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];\n  return [...columns, ...taskColumns].map((column) => {\n    if (column.colKey === 'label') return { ...column, minWidth: 100 };\n    if (column.colKey === 'stock') return { ...column, title: '数量', minWidth: 80 };\n    if (column.colKey === 'cost') return { ...column, minWidth: 80 };\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  }\n  return fields;\n});\nasync function save() {\n  if (saving.value || !ready.value || !selectedLeaf.value) return;\n  const current = formOperation.capture();\n  let reportFieldError: ReturnType<typeof serverFeedback.begin> | undefined;\n",
+          "after": "  }\n  return fields;\n});\nasync function removeSku(id: number) {\n  if (saving.value) return;\n  const current = formOperation.capture();\n  saving.value = true;\n  try {\n    const updated = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: props.product.storeCategoryId, skus: [],\n      removedSkuIds: [id], expectedSpecRevision: props.product.specRevision,\n    });\n    if (current()) {\n      emit('updated', updated);\n      adminFeedback.actionSuccess({ action: '删除' });\n    }\n  } catch (error) {\n    if (current()) adminFeedback.error(getSafeErrorMessage(error, '删除规格失败'));\n  } finally {\n    if (current()) saving.value = false;\n  }\n}\nasync function save(skuId?: number) {\n  if (saving.value || !ready.value || !selectedLeaf.value) return;\n  const current = formOperation.capture();\n  let reportFieldError: ReturnType<typeof serverFeedback.begin> | undefined;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    if (valid !== true) return rejectFormSubmission(productFormRoot.value);\n    const category = selectedLeaf.value;\n    if (!category) return;\n    if (\n      props.product.skus.some(\n        (item) =>\n          !mayCarryIncomplete(item) &&\n          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),\n",
+          "after": "    if (valid !== true) return rejectFormSubmission(productFormRoot.value);\n    const category = selectedLeaf.value;\n    if (!category) return;\n    const rows = skuId == null ? props.product.skus : props.product.skus.filter(item => item.skuId === skuId);\n    if (\n      rows.some(\n        (item) =>\n          !mayCarryIncomplete(item) &&\n          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: category.id,\n      skus: props.product.skus.map((item) => ({\n        skuId: item.skuId,\n        ...(category.id !== props.product.storeCategoryId &&\n          drafts[item.skuId].mode === item.priceMode &&\n",
+          "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: category.id,\n      expectedSpecRevision: props.product.specRevision,\n      skus: rows.map((item) => ({\n        skuId: item.skuId,\n        ...(category.id !== props.product.storeCategoryId &&\n          drafts[item.skuId].mode === item.priceMode &&\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "    });\n    if (!current()) return;\n    adminFeedback.actionSuccess({ action: '修改', target: '商品' });\n    emit('saved', product);\n  } catch (error) {\n    if (!current()) return;\n    if (await reportFieldError?.(error)) return;\n",
+          "after": "    });\n    if (!current()) return;\n    adminFeedback.actionSuccess({ action: '修改', target: '商品' });\n    if (skuId == null) emit('saved', product);\n    else emit('updated', product);\n  } catch (error) {\n    if (!current()) return;\n    if (await reportFieldError?.(error)) return;\n"
         }
       ]
     },
@@ -7408,6 +7611,27 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { storeOperationLogSourceLabel as logSourceLabel } from './storeOperationLog';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n",
           "after": "import AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport { AdminConfirmDialog, AdminDialog, AdminMediaPreviewDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "          :product=\"current\"\n          @cancel=\"closeEdit\"\n          @saved=\"finishEdit\"\n        />\n        <t-loading v-else-if=\"editingId\" :loading=\"contentLoading\" />\n        <AdminListLayout v-else-if=\"tabs.length\" class=\"finished-list-layout\">\n",
+          "after": "          :product=\"current\"\n          @cancel=\"closeEdit\"\n          @saved=\"finishEdit\"\n          @updated=\"updateEditedProduct\"\n        />\n        <t-loading v-else-if=\"editingId\" :loading=\"contentLoading\" />\n        <AdminListLayout v-else-if=\"tabs.length\" class=\"finished-list-layout\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n",
+          "after": "                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                        :spec-changed=\"Boolean(row.specChanges?.length)\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "function closeEdit() {\n  return router.push({ name: commodity.storeListRoute });\n}\nasync function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
+          "after": "function closeEdit() {\n  return router.push({ name: commodity.storeListRoute });\n}\nfunction updateEditedProduct(product: StoreFinishedProduct) {\n  current.value = product;\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n}\nasync function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n"
         }
       ]
     },
@@ -9792,6 +10016,41 @@
           "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', minWidth: 220 },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                  v-bind=\"\n                    productFieldErrors.field('variants').status\n                      ? productFieldErrors.field('variants')\n                      : !specRows.length\n                      ? fieldFeedback(submitAttempted, '请创建销售规格')\n                      : salesSpecificationFeedback.field('specifications', [\n                          confirmedSpecMode,\n",
+          "after": "                  v-bind=\"\n                    productFieldErrors.field('variants').status\n                      ? productFieldErrors.field('variants')\n                      : !specRows.length && !editingProduct?.firstShelved\n                      ? fieldFeedback(submitAttempted, '请创建销售规格')\n                      : salesSpecificationFeedback.field('specifications', [\n                          confirmedSpecMode,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "                        ])\n                  \"\n                >\n                  <t-button\n                    v-if=\"!specRows.length && !isOperationsEdit\"\n                    :theme=\"buttonTheme('create')\"\n",
+          "after": "                        ])\n                  \"\n                >\n                  <span v-if=\"!specRows.length && editingProduct?.firstShelved\">暂无有效规格</span>\n                  <t-button\n                    v-if=\"!specRows.length && !isOperationsEdit\"\n                    :theme=\"buttonTheme('create')\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n",
+          "after": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    firstShelved: record.firstShelved,\n    specRevision: record.specRevision,\n    operationsSpecRevision: record.operationsSpecRevision,\n    specChanges: record.specChanges,\n    upstreamStates: record.upstreamStates,\n    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "): FinishedProductPayload => {\n  const nextItem = { ...item, ...patch };\n  return {\n    templateVersionId: nextItem.templateVersionId,\n    templateRevision: nextItem.templateRevision,\n    categoryId: nextItem.categoryId,\n",
+          "after": "): FinishedProductPayload => {\n  const nextItem = { ...item, ...patch };\n  return {\n    expectedSpecRevision: nextItem.specRevision,\n    templateVersionId: nextItem.templateVersionId,\n    templateRevision: nextItem.templateRevision,\n    categoryId: nextItem.categoryId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "const buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n",
+          "after": "const buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n"
         }
       ]
     },
@@ -17695,6 +17954,34 @@
           "stage": "before-migrations",
           "before": "export interface FinishedProductRecord {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n  stateOperatorClientCode?: string;\n\n  sourceStatus?: 'warehouse' | 'selling' | 'offShelf' | 'soldOut' | 'recycle' | 'purged';\n  sourceUnavailable?: boolean;\n",
           "after": "export interface FinishedProductRecord {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n  sourceStatus?: 'warehouse' | 'selling' | 'offShelf' | 'soldOut' | 'recycle' | 'purged';\n  sourceUnavailable?: boolean;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "import type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { BatchShelfResult } from './operationsBatchShelf';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\n",
+          "after": "import type { CatalogSpecHistory } from './catalogSpecChanges';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { BatchShelfResult } from './operationsBatchShelf';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  stock: number;\n}\n\nexport interface FinishedProductRecord extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n",
+          "after": "  stock: number;\n}\n\nexport interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "}\n\nexport interface FinishedProductPayload {\n  templateVersionId?: number;\n  templateRevision?: number;\n  categoryId?: number;\n",
+          "after": "}\n\nexport interface FinishedProductPayload {\n  expectedSpecRevision?: number;\n  removedSkuIds?: number[];\n  templateVersionId?: number;\n  templateRevision?: number;\n  categoryId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "\nexport function updateFinishedProduct(\n  id: number,\n  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices'>,\n) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}`, {\n    method: 'PUT',\n",
+          "after": "\nexport function updateFinishedProduct(\n  id: number,\n  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices' | 'expectedSpecRevision' | 'removedSkuIds'>,\n) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}`, {\n    method: 'PUT',\n"
         }
       ]
     },
@@ -18862,6 +19149,27 @@
           "stage": "before-migrations",
           "before": "export interface StoreFinishedProduct {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n  stateOperatorClientCode?: string;\n\n  attributeNames?: Record<string, string>;\n  storeLevelName?: string | null;\n",
           "after": "export interface StoreFinishedProduct {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n  attributeNames?: Record<string, string>;\n  storeLevelName?: string | null;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "import type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\nimport { request } from './http';\n",
+          "after": "import type { CatalogSpecHistory } from './catalogSpecChanges';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\nimport { request } from './http';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "  sizeValue?: string;\n}\n\nexport interface StoreFinishedProduct extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n",
+          "after": "  sizeValue?: string;\n}\n\nexport interface StoreFinishedProduct extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
+          "before": "export const saveStoreFinishedEdit = (\n  id: number,\n  payload: {\n    storeCategoryId: number;\n    skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];\n  },\n) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });\n",
+          "after": "export const saveStoreFinishedEdit = (\n  id: number,\n  payload: {\n    storeCategoryId?: number | null;\n    expectedSpecRevision?: number;\n    removedSkuIds?: number[];\n    skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];\n  },\n) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });\n"
         }
       ]
     },

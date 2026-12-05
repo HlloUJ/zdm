@@ -67,7 +67,8 @@ public class AccessoryProductGuidePriceService {
       throw new IllegalArgumentException("同一配件规格只能填写一条指导价");
     }
     mapper.delete(Wrappers.<AccessoryProductGuidePrice>lambdaQuery()
-        .eq(AccessoryProductGuidePrice::getAccessoryProductId, productId));
+        .eq(AccessoryProductGuidePrice::getAccessoryProductId, productId)
+        .in(AccessoryProductGuidePrice::getSkuId, normalized.stream().map(AccessoryProductGuidePrice::getSkuId).toList()));
     normalized.forEach(mapper::insert);
   }
 

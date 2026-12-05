@@ -1,3 +1,4 @@
+import { registerStoreSpecChangeCase } from './store-spec-change-cases';
 import { registerStoreBatchSalePriceTests } from './store-batch-sale-price-cases';
 import { registerStoreCategoryAdjustmentTests } from './store-category-adjustment-cases';
 import { productWarehouseUrl } from './product-test-navigation';
@@ -1548,3 +1549,5 @@ test('single off shelf marks the existing required reason and keeps details opti
 
 registerStoreBatchSalePriceTests('finished-stock-management', storeLogin, product());
 registerStoreCategoryAdjustmentTests('finished-stock-management', storeLogin, product);
+
+registerStoreSpecChangeCase('/store/finished-stock-management', 'store-finished-products', storeLogin, product);

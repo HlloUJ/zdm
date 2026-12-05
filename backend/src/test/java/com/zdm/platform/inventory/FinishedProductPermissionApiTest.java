@@ -318,12 +318,16 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(operationRecord(productId).path("guidePrices").get(0).path("skuId").asLong()).isEqualTo(skuId);
     ((ObjectNode) product.path("variants").get(0)).put("variantLabel", "修改后的规格").put("stock", 7);
     fullIdentity("supply-chain");
+    mvc.perform(put("/api/admin/finished-products/{id}", productId).contentType("application/json")
+        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(CatalogSpecChanges.LOCKED));
+    ((ObjectNode)product.path("variants").get(0)).put("variantLabel","单规格");
     ObjectNode updated = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}", productId)
         .contentType("application/json").content(json.writeValueAsBytes(product))));
     assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
     assertThat(updated.path("guidePrices").size()).isZero();
     assertThat(operationRecord(productId).path("guidePrices").get(0).path("skuId").asLong()).isEqualTo(skuId);
-    assertThat(operationRecord(productId).path("guidePrices").get(0).path("variantLabel").asText()).isEqualTo("修改后的规格");
+    assertThat(operationRecord(productId).path("guidePrices").get(0).path("variantLabel").asText()).isEqualTo("单规格");
     // New rows receive fresh IDs without replacing existing rows.
     ObjectNode added = updated.withArray("variants").addObject();
     added.put("variantLabel", "新增规格").put("displayMode", "single").put("stock", 2).put("costPrice", 20);
@@ -337,6 +341,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(operationRecord(productId).path("guidePrices").size()).isEqualTo(2);
     assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
     updated.put("status", "selling");
+    updated.put("expectedSpecRevision",updated.path("specRevision").asLong());
     ObjectNode invalid = updated.deepCopy();
     ((ObjectNode)invalid.path("variants").get(1)).put("id", skuId);
     fullIdentity("supply-chain");
@@ -362,6 +367,80 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     removed.put("status", "warehouse");
     mvc.perform(put("/api/admin/finished-products/{id}", productId).contentType("application/json")
         .content(json.writeValueAsBytes(removed))).andExpect(status().isBadRequest());
+  }
+
+  @Test void partialOperationsPricingOpensOnlyConfirmedSkuAndUnpublishedRemovalCancelsItsTask() throws Exception {
+    var source = sourceFixture("平台发布","selling");
+    long id = source.path("id").asLong();
+    long original = source.path("variants").get(0).path("id").asLong();
+    jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99550,'新规格测试层级',1,'enabled')");
+    jdbc.update("INSERT INTO finished_markup_configurations (id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES (99550,'新规格测试层级',99550,1.5,'enabled',false,1)");
+    jdbc.update("UPDATE finished_product_guide_prices SET price=37,price_coefficient=3.7,price_source='manual' WHERE sku_id=?",original);
+    for (String label : List.of("1.8米","2米")) {
+      source.withArray("variants").addObject().put("variantLabel",label).put("displayMode","single").put("stock",2).put("costPrice",20);
+    }
+    source.put("status","selling");
+    var supplied = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}",id)
+        .contentType("application/json").content(json.writeValueAsBytes(source))));
+    long first = supplied.path("variants").get(1).path("id").asLong();
+    long second = supplied.path("variants").get(2).path("id").asLong();
+    var operations = operationRecord(id);
+    assertThat(operations.path("specChanges").size()).isEqualTo(2);
+    ObjectNode price = json.createObjectNode().put("name","跨端商品").put("status","warehouse")
+        .put("expectedSpecRevision",operations.path("operationsSpecRevision").asLong());
+    var guides = price.putArray("guidePrices");
+    operations.path("guidePrices").forEach(row -> { if (row.path("skuId").asLong() == first) guides.add(row); });
+    var tiers = price.putArray("markupPrices");
+    mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(price)))
+        .andExpect(status().isBadRequest());
+    assertThat(operationRecord(id).path("specChanges").size()).isEqualTo(2);
+    operations.path("markupPrices").forEach(row -> { if (row.path("skuId").asLong() == first) tiers.add(row); });
+    var saved = data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json")
+        .content(json.writeValueAsBytes(price))));
+    assertThat(saved.path("specChanges").size()).isEqualTo(1);
+    assertThat(saved.path("specChanges").get(0).path("skuId").asLong()).isEqualTo(second);
+    assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE sku_id=?",java.math.BigDecimal.class,original))
+        .isEqualByComparingTo("37");
+    supplied.withArray("variants").remove(2);
+    supplied.withArray("variants").remove(1);
+    supplied.put("status","selling").put("expectedSpecRevision",supplied.path("specRevision").asLong());
+    fullIdentity("supply-chain");
+    var removed = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json")
+        .content(json.writeValueAsBytes(supplied))));
+    var remaining = operationRecord(id).path("specChanges");
+    assertThat(remaining.size()).isEqualTo(1);
+    assertThat(remaining.get(0).path("skuId").asLong()).isEqualTo(first);
+    assertThat(remaining.get(0).path("state").asText()).isEqualTo("removed");
+    assertThat(remaining.get(0).path("snapshot").path("guide").path("price").asInt()).isEqualTo(40);
+    fullIdentity("supply-chain");
+    removed.put("status","selling").put("expectedSpecRevision",removed.path("specRevision").asLong());
+    removed.withArray("variants").addObject().put("variantLabel","1.8米").put("displayMode","single").put("stock",2).put("costPrice",20);
+    var again = data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(removed))));
+    assertThat(again.path("variants").get(1).path("id").asLong()).isNotIn(first,second);
+    assertThat(operationRecord(id).path("specChanges").size()).isEqualTo(2);
+  }
+
+  @Test void draftCanBeRenamedButReturningToWarehouseKeepsShelfHistory() throws Exception {
+    ObjectNode draft = sourceFixture("平台发布","warehouse");
+    long id = draft.path("id").asLong();
+    ((ObjectNode)draft.path("variants").get(0)).put("variantLabel","1.5米");
+    assertThat(data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json")
+        .content(json.writeValueAsBytes(draft)))).path("firstShelved").asBoolean()).isFalse();
+    sourceStatus(id,"selling");
+    sourceStatus(id,"offShelf");
+    var old = sourceRecord(id);
+    assertThat(old.path("firstShelved").asBoolean()).isTrue();
+    ((ObjectNode)old.path("variants").get(0)).put("variantLabel","1.8米");
+    mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(old)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(CatalogSpecChanges.LOCKED));
+    old.withArray("variants").removeAll();
+    JsonNode empty = data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json")
+        .content(json.writeValueAsBytes(old))));
+    assertThat(empty.path("variants").isEmpty()).isTrue();
+    assertThat(empty.path("effectiveStatus").asText()).isEqualTo("soldOut");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=?",String.class,id)).isEqualTo("warehouse");
+    mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(old)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(CatalogSpecChanges.STALE));
   }
 
   @org.junit.jupiter.params.ParameterizedTest

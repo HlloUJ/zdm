@@ -1,3 +1,4 @@
+import type { CatalogSpecHistory } from '@/services/catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from '@/services/warehouseEntry';
 import type { TableRowData } from 'tdesign-vue-next';
@@ -69,7 +70,7 @@ export interface PaginationState {
   current: number;
   pageSize: number;
 }
-export interface StockItem extends WarehouseEntryInformation {
+export interface StockItem extends WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
