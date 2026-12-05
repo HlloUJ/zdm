@@ -46,7 +46,18 @@ export function registerStoreSpecChangeCase(
     const historical = table.locator('tr.supplier-removed');
     const footer = page.locator('.form-submit-bar');
     const stage = async () => {
+      await historical.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await historical.hover();
+      const popup = page.locator('.spec-removal-popup > .t-popup__content');
+      await expect(popup).toBeVisible();
+      const [rowBox, tableBox, popupBox] = await Promise.all([
+        historical.boundingBox(),
+        table.locator('.t-table__content').boundingBox(),
+        popup.boundingBox(),
+      ]);
+      expect(popupBox!.y).toBeGreaterThanOrEqual(rowBox!.y + rowBox!.height - 1);
+      expect(popupBox!.y + popupBox!.height).toBeGreaterThan(tableBox!.y + tableBox!.height);
+      expect(Math.abs(popupBox!.x + popupBox!.width / 2 - tableBox!.x - tableBox!.width / 2)).toBeLessThanOrEqual(1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
       await expect(historical).toHaveCount(0);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);

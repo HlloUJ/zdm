@@ -17,7 +17,7 @@ const content = computed(() => {
     DOMPurify.sanitize(props.html, { ADD_TAGS: ['video'], ADD_ATTR: ['controls'] }),
     'text/html',
   );
-  document.querySelectorAll('img,video').forEach((element) => {
+  document.querySelectorAll<HTMLImageElement | HTMLVideoElement>('img,video').forEach((element) => {
     const url = element.getAttribute('src') || '';
     const index = resources.value.findIndex((item) => item.available && item.url === url && url !== '');
     if (index < 0) {
@@ -34,6 +34,10 @@ const content = computed(() => {
     const thumbnail = document.createElement(resource.mediaType === 'video' ? 'video' : 'img');
     thumbnail.setAttribute('src', url);
     if (resource.mediaType === 'video') {
+      const alignment = element.tagName === 'VIDEO' ? element.style.textAlign : '';
+      if (alignment === 'left' || alignment === 'center' || alignment === 'right') {
+        button.dataset.productVideoAlign = alignment;
+      }
       thumbnail.setAttribute('preload', 'metadata');
       thumbnail.setAttribute('muted', '');
     } else {
@@ -98,6 +102,16 @@ function openPreview(event: MouseEvent) {
   background: var(--td-bg-color-container);
   cursor: pointer;
   vertical-align: top;
+}
+.historical-rich-text :deep(.history-rich-preview[data-product-video-align]) {
+  display: flex;
+  inline-size: fit-content;
+}
+.historical-rich-text :deep(.history-rich-preview[data-product-video-align='center']) {
+  margin-inline: auto;
+}
+.historical-rich-text :deep(.history-rich-preview[data-product-video-align='right']) {
+  margin-left: auto;
 }
 .historical-rich-text :deep(.history-rich-preview img),
 .historical-rich-text :deep(.history-rich-preview video) {

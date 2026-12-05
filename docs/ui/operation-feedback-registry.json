@@ -567,7 +567,7 @@
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
-      "script": "bcfb8681a78665048a25cbfc6fa7fc27c8a9c09e7f4ada665d8a86daba0f7d9d",
+      "script": "69d78b86d26c781d9673ffea4763f186f6838d2f1da5d2d9815ddc4ebb9c5c38",
       "actions": {
         "click → openPreview": "view"
       }
@@ -1825,7 +1825,7 @@
       }
     },
     "src/pages/finished-stock/shared/InlineRemovedSpecAction.vue": {
-      "script": "86a717689554ea9af9feb26746ccd66d22e879a615e85a54bddf596c94328bbf",
+      "script": "54e72c0e7986e50f7483ea9553fbd18f1c0aebeefc5094779d0aabc7369f5d4d",
       "actions": {
         "click → remove": "form",
         "focusout → handleLeave": "view",

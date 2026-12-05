@@ -42,13 +42,14 @@ const anchor = ref<HTMLElement>();
 const content = ref<HTMLElement>();
 const viewport = shallowRef<HTMLElement>();
 const visible = ref(false);
+const lastRow = ref(false);
 let row: HTMLTableRowElement | null = null;
 
 const popperOptions = computed(() => ({
   modifiers: [
     { name: 'offset', options: { offset: centerOffset } },
-    { name: 'flip', options: { boundary: viewport.value } },
-    { name: 'preventOverflow', options: { boundary: viewport.value, tether: false, altAxis: true } },
+    { name: 'flip', options: { boundary: lastRow.value ? undefined : viewport.value } },
+    { name: 'preventOverflow', options: { boundary: viewport.value, tether: false, altAxis: !lastRow.value } },
   ],
 }));
 
@@ -61,6 +62,7 @@ function centerOffset(): [number, number] {
 }
 
 function open() {
+  lastRow.value = row?.nextElementSibling === null;
   visible.value = true;
 }
 

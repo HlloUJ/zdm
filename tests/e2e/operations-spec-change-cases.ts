@@ -13,6 +13,7 @@ export function registerOperationsSpecChangeCase(
     const endpoint = '**/api/admin/' + api;
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
+    await page.route('**/api/open/media/centered-video', (route) => route.fulfill({ status: 204 }));
     const variant = (id: number, size: string) => ({
       id, displayMode: 'layered' as const, variantLabel: size, costPrice: 10, stock: 1,
       salesAttributes: { attribute_2: '同组规格', attribute_3: size },
@@ -34,6 +35,7 @@ export function registerOperationsSpecChangeCase(
       id: 1, name: '供应链规格删除测试商品', categoryId: 5, supplierId: 2,
       status: 'warehouse', sourceStatus: 'selling', totalStock: 2, firstShelved: true,
       attributes: [], variants, specDimensions, markupPrices: [],
+      detail: '<div data-w-e-type="video"><video src="/api/open/media/centered-video" style="text-align: center"></video></div>',
       guidePrices: variants.map((row) => ({
         skuId: row.id, price: saved && row.id === 11 ? 28 : 20, priceCoefficient: saved && row.id === 11 ? 2.8 : 2,
         costPrice: 10, priceSource: 'manual',
@@ -63,13 +65,28 @@ export function registerOperationsSpecChangeCase(
     const historical = table.locator('tr.supplier-removed');
     const footer = page.locator('.form-submit-bar');
     const stage = async () => {
+      await historical.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await historical.hover();
+      const popup = page.locator('.spec-removal-popup > .t-popup__content');
+      await expect(popup).toBeVisible();
+      const [tableBox, popupBox] = await Promise.all([
+        table.locator('.t-table__content').boundingBox(),
+        popup.boundingBox(),
+      ]);
+      expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(tableBox!.y + tableBox!.height + 1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
       await expect(historical).toHaveCount(0);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
     await edit.click();
+    const videoPreview = page.locator('.historical-rich-text').getByRole('button', { name: '点击播放视频', exact: true });
+    await expect(videoPreview).toHaveAttribute('data-product-video-align', 'center');
+    const [buttonBox, videoBlockBox] = await Promise.all([
+      videoPreview.boundingBox(),
+      videoPreview.locator('..').boundingBox(),
+    ]);
+    expect(Math.abs(buttonBox!.x + buttonBox!.width / 2 - videoBlockBox!.x - videoBlockBox!.width / 2)).toBeLessThanOrEqual(1);
     await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
     await expect(historical).toContainText('25.00');
     await expect(historical.locator('input')).toHaveCount(0);

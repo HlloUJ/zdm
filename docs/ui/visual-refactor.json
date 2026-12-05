@@ -3305,7 +3305,30 @@
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
       "script": "80b745502e2a3403b002543d152e2cf352e0b8a54098a1bf34fd6edd8660f673",
       "template": "afed7fa4729de4c15a49973275352a7e0fbe1957cea819fb6b01863ec8dd1356",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "按验收反馈保留已保存的左、中、右视频对齐，沿用已有缩略图、地址校验和播放入口。",
+          "before": "const content = computed(() => {\n  const document = new DOMParser().parseFromString(\n    DOMPurify.sanitize(props.html, { ADD_TAGS: ['video'], ADD_ATTR: ['controls'] }),\n    'text/html',\n  );\n  document.querySelectorAll('img,video').forEach((element) => {\n    const url = element.getAttribute('src') || '';\n    const index = resources.value.findIndex((item) => item.available && item.url === url && url !== '');\n    if (index < 0) {\n      const placeholder = document.createElement('span');\n      placeholder.textContent = '历史媒体已不可用';\n",
+          "after": "const content = computed(() => {\n  const document = new DOMParser().parseFromString(\n    DOMPurify.sanitize(props.html, { ADD_TAGS: ['video'], ADD_ATTR: ['controls'] }),\n    'text/html',\n  );\n  document.querySelectorAll<HTMLImageElement | HTMLVideoElement>('img,video').forEach((element) => {\n    const url = element.getAttribute('src') || '';\n    const index = resources.value.findIndex((item) => item.available && item.url === url && url !== '');\n    if (index < 0) {\n      const placeholder = document.createElement('span');\n      placeholder.textContent = '历史媒体已不可用';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "按验收反馈保留已保存的左、中、右视频对齐，沿用已有缩略图、地址校验和播放入口。",
+          "before": "    button.dataset.historyPreview = String(index);\n    button.className = 'history-rich-preview';\n    const thumbnail = document.createElement(resource.mediaType === 'video' ? 'video' : 'img');\n    thumbnail.setAttribute('src', url);\n    if (resource.mediaType === 'video') {\n      thumbnail.setAttribute('preload', 'metadata');\n      thumbnail.setAttribute('muted', '');\n    } else {\n      thumbnail.setAttribute('alt', '详情图片');\n    }\n",
+          "after": "    button.dataset.historyPreview = String(index);\n    button.className = 'history-rich-preview';\n    const thumbnail = document.createElement(resource.mediaType === 'video' ? 'video' : 'img');\n    thumbnail.setAttribute('src', url);\n    if (resource.mediaType === 'video') {\n      const alignment = element.tagName === 'VIDEO' ? element.style.textAlign : '';\n      if (alignment === 'left' || alignment === 'center' || alignment === 'right') {\n        button.dataset.productVideoAlign = alignment;\n      }\n      thumbnail.setAttribute('preload', 'metadata');\n      thumbnail.setAttribute('muted', '');\n    } else {\n      thumbnail.setAttribute('alt', '详情图片');\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "按验收反馈保留已保存的左、中、右视频对齐，沿用已有缩略图、地址校验和播放入口。",
+          "before": "  border-radius: var(--td-radius-default);\n  background: var(--td-bg-color-container);\n  cursor: pointer;\n  vertical-align: top;\n}\n.historical-rich-text :deep(.history-rich-preview img),\n.historical-rich-text :deep(.history-rich-preview video) {\n  width: 160px;\n  height: 100px;\n  object-fit: contain;\n",
+          "after": "  border-radius: var(--td-radius-default);\n  background: var(--td-bg-color-container);\n  cursor: pointer;\n  vertical-align: top;\n}\n.historical-rich-text :deep(.history-rich-preview[data-product-video-align]) {\n  display: flex;\n  inline-size: fit-content;\n}\n.historical-rich-text :deep(.history-rich-preview[data-product-video-align='center']) {\n  margin-inline: auto;\n}\n.historical-rich-text :deep(.history-rich-preview[data-product-video-align='right']) {\n  margin-left: auto;\n}\n.historical-rich-text :deep(.history-rich-preview img),\n.historical-rich-text :deep(.history-rich-preview video) {\n  width: 160px;\n  height: 100px;\n  object-fit: contain;\n"
+        }
+      ]
     },
     "src/pages/finished-stock/management/components/PriceSourceToggle.vue": {
       "script": "f910777424dcd9ead92800ea82e34c1e5743cd3a4c4718344495674085da0f58",
