@@ -779,7 +779,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "75da2b3fb4be4f45040e01c7bff170316a34e81230825f353cf59fbb3be131d8",
+      "script": "57f3169073837e181c7ee70f17d8a18a66cbba0d57a2b4c91cf74cc219c2b2c3",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -1361,7 +1361,7 @@
       }
     },
     "src/pages/slab/supply-chain/index.vue": {
-      "script": "3a122540b3eb4d6d3280831f3b35cfd41a6242426f72732ab0d72fe64b68029b",
+      "script": "785429756fa8b54a91f283df5ee4947aeef57b0c39e7f93396474da9b3d0a2f1",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1839,18 +1839,18 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "6e8bf9e306f9a2566a7f453b86a4cd8424ccec308a11c2cfb5db19db8192d5b2",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "29be46f6598b51d688f33f0ec231c41ccf5d6c94e35ac96da8768d340f2487f7",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "8f0ccb601fce238112b13d250ef50e5bb5b7922a013410aef7a069afc4d738c9",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "7f54c0a41b6383bfc9e9a91ea992d0519e828b4ab6a31d1a895dcafa4fbd6464",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "837c20aba21d8d0ad2d1a28ea66e495e6a6a18e9f2e9e6077396c091ae216d25",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "2861a21c9f0449ea8cc9871b435bb77cf9da6becdaa6d1d3db3653a2f8061005",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "3af8416d5d1d43dc2e22b971c018241e0fdd22f5fde29a200f108dabccb13b03",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7594841b654541e5c0a96fd7c268626351fba5186a8d3e12460edee0dfabc6e8",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "2daa2b90955ce3ce1645fe1ece2ec7b0dedb037a1e2e4f360d566623f22a4075",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "833c9404042f445812fc76fdb5199149c82a051f7d3a55936316be2e667e7617",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "a182546388bd83689dcd270a3f7bb14f311b99399ae78ec6c40765e0213f476e",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "4792be6747296683ea6b3f614bd799e47636a382810959761f2fde063310295f",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -1858,7 +1858,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeMapper.java": "fb48836f63f7fead46cfebe362e5ae00e59d6446621358703b38f67a3fb79154",
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeService.java": "879479b9e9fb5f8701949a57448de696affe8d90c817ad87e643d81899561485",
     "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryReferenceService.java": "f3cd395e4d14c6297f8dac2f955b766b28cb67c4e9d471c1c981153fe40aadd4",
-    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "b29fc8c9957cde4c80ddde9b6596a76fdc95b97d6d0569ceb6cd5a59a4695106",
+    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "959feadd4f8589b29fd7a5c94c9d6488e2373ee8ac64eafea2088dec87155b35",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginController.java": "7f002b7825ec4a8d0bf1d1a86dcb3a575ff7f6c3da1db97b7ef8dc55c9e17f51",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginService.java": "40533b0d192f4e3d3921bf5ac093e6e5fa95583e504b539afe3dd56d67f5f594",
     "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "3146af045835f71450375d935429d74e4aeaa391238d29099ba3011aac4f7b2d",
@@ -1892,9 +1892,9 @@
     "src/pages/order/prototype/model.ts": "4654bbcfe84a5ac3f4a0dba6f63fe418277c4236fc1e1f988f91954d78f77b15",
     "src/router/index.ts": "5428996fcf233344b94b1d87838d075917d75be23dcfaed8bdbefd0d404450b4",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
-    "src/services/accessoryProducts.ts": "1ea936e93bc098e98a03173b9ad6255ad4dea24f5b87884ed4bc67bc2a20d90d",
+    "src/services/accessoryProducts.ts": "7e0624ec78fc1ab7fb1f83d4969c92c55c274189da715f8bc96369509febb404",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "e8d9570b0870231c459d661f94a3dfa43900f364e998611b4710e9e954da0375",
+    "src/services/finishedProducts.ts": "592ada6bc789077d9c58fcf5357c6f4784f1652e170b610b4a343c456c9e676c",
     "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "e0a375da8e7ec5e5a5120af9eba54c22c86d38276cfee61d689f5f1275828fd9",
@@ -3770,7 +3770,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 93,
+      "patchCount": 98,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4230,6 +4230,41 @@
           "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
           "before": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value)\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n",
           "after": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"!isOperationsEdit && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\" :disabled=\"!canChooseShelfNow\">立刻上架</t-radio>\n                    <t-radio value=\"later\" :disabled=\"!canChooseShelfLater\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n",
+          "after": "                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"formPageMode === 'create' && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\">立刻上架</t-radio>\n                    <t-radio value=\"later\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst canChooseShelfNow = computed(() => editingProduct.value?.status === 'selling' || canSetShelfStatus.value);\nconst canChooseShelfLater = computed(\n  () =>\n    !editingProduct.value ||\n    editingProduct.value.status === 'warehouse' ||\n    (editingProduct.value.status === 'selling' &&\n      (hasFinishedAction('off-shelf', 'selling') || hasFinishedAction('batch-off-shelf', 'selling'))),\n);\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\nconst productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\nconst productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n      productForm[`attribute_${attribute.attributeId}`] = attribute.value;\n",
+          "after": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n      productForm[`attribute_${attribute.attributeId}`] = attribute.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    .filter(Boolean)\n    .join(' / ') ||\n  '未命名规格';\nconst buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n",
+          "after": "    .filter(Boolean)\n    .join(' / ') ||\n  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct(payload);\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n",
+          "after": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n"
         }
       ]
     },
@@ -6280,7 +6315,7 @@
     },
     "src/pages/slab/supply-chain/index.vue": {
       "baseSha256": "0181b2543f11c694d882f3f565779c2f0b3c3a3332a24d2277acbf6009ce93d6",
-      "patchCount": 63,
+      "patchCount": 70,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6569,6 +6604,55 @@
         {
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"isProductFormPage && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\" :disabled=\"!canPublishToShelf\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\" :disabled=\"productMode === 'edit' && editingSourceStatus === 'selling'\"\n                    >暂不上架</t-radio\n                  >\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n",
+          "after": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"productMode === 'create' && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\">暂不上架</t-radio>\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  resolveSlabPublishTargetStatus,\n  uploadSlabImage,\n  updateSlab,\n  updateSlabSourceCost,\n",
+          "after": "  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n  updateSlabSourceCost,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst editingSourceStatus = computed(() => tableData.value.find((row) => row.id === editingRowId.value)?.status);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst canPublishToShelf = computed(() => editingSourceStatus.value === 'selling' || canSetShelfStatus.value);\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst priceDrawerRoot = ref<HTMLElement>();\n",
+          "after": "const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst priceDrawerRoot = ref<HTMLElement>();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));\n  }\n  productMode.value = mode;\n  publishTargetStatus.value =\n    mode === 'create'\n      ? 'warehouse'\n      : resolveSlabPublishTargetStatus(row?.status || (activeTab.value === 'all' ? 'warehouse' : activeTab.value));\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n  resetProductForm();\n",
+          "after": "    void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));\n  }\n  productMode.value = mode;\n  publishTargetStatus.value = 'warehouse';\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n  resetProductForm();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  const lengthMm = toNumber(productForm.length);\n  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: SlabPayload = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n",
+          "after": "  const lengthMm = toNumber(productForm.length);\n  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n    markupPrices: undefined,\n    status: publishTargetStatus.value,\n  };\n  saving.value = true;\n  const reportFieldError = productErrors.begin();\n",
+          "after": "    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n    markupPrices: undefined,\n  };\n  saving.value = true;\n  const reportFieldError = productErrors.begin();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab(payload));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n",
+          "after": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n"
         }
       ]
     },

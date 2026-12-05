@@ -212,6 +212,9 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     if (existing == null) {
       throw new IllegalArgumentException("成品现货不存在或已被删除");
     }
+    if (!java.util.Objects.equals(product.getStatus(), existing.getSourceStatus())) {
+      throw new OperationBlockedException("商品状态已变化，请刷新后重试");
+    }
     if (!java.util.Objects.equals(existing.getCategoryId(), product.getCategoryId())) {
       throw new IllegalArgumentException("编辑商品不能切换分类");
     }
@@ -221,7 +224,6 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       product.setSpecDimensions(existing.getSpecDimensions());
     }
     if (product.getAttributeDisplayOrder() == null) { product.setAttributeDisplayOrder(existing.getAttributeDisplayOrder()); }
-    String requestedStatus=product.getStatus();
     product.setStatus(existing.getStatus());
     product.setSourceStatus(existing.getSourceStatus());
     product.setOperationsDeleted(existing.getOperationsDeleted());
@@ -268,17 +270,8 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     syncMediaReferences(product);
     FinishedProduct updated = attachDetails(getById(id));
-    boolean statusChanged = lifecycle.isSupplyChain() && !requestedStatus.equals(existing.getSourceStatus());
-    if (editForm && statusChanged) {
-      lifecycle.sourceTransitionDuringEdit(ProductLifecycleService.Kind.FINISHED, id, requestedStatus);
-      updated = attachDetails(getById(id));
-    }
     if (!editForm) { operationLogs.record(updated, before, operationLogs.snapshot(updated)); }
     operationLogs.recordSupplyEdit(updated, editAudit, editForm);
-    if (!editForm && statusChanged) {
-      lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,id,requestedStatus);
-      updated=attachDetails(getById(id));
-    }
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 

@@ -26,10 +26,9 @@ interface ProductPayloadContext {
   variantLabel: (row: SpecRow) => string;
 }
 
-export const buildFinishedProductPayload = (context: ProductPayloadContext): FinishedProductPayload => {
+export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
   const stock = context.totalStock || Number(context.form.totalStock || 0);
   const guidePrice = Number(context.specRows[0]?.guide || 0);
-  const status = context.form.shelfNow === 'now' ? 'selling' : 'warehouse';
   return {
     categoryId: context.categoryId,
     supplierId: context.supplierId,
@@ -94,7 +93,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Fin
         ...editable,
       };
     }),
-    status,
   };
 };
 

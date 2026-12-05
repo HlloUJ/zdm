@@ -611,14 +611,14 @@
                   <t-input-number :model-value="totalStock" theme="normal" :min="0" disabled />
                 </t-form-item>
                 <t-form-item
-                  v-if="!isOperationsEdit && canSetShelfStatus"
+                  v-if="formPageMode === 'create' && canSetShelfStatus"
                   label="上架"
                   v-bind="requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)"
                   required-mark
                 >
                   <t-radio-group v-model="productForm.shelfNow">
-                    <t-radio value="now" :disabled="!canChooseShelfNow">立刻上架</t-radio>
-                    <t-radio value="later" :disabled="!canChooseShelfLater">暂不上架</t-radio>
+                    <t-radio value="now">立刻上架</t-radio>
+                    <t-radio value="later">暂不上架</t-radio>
                   </t-radio-group>
                 </t-form-item>
               </t-form>
@@ -1970,14 +1970,6 @@ watch(activeTab, (tab) => {
 const selectedKeySet = computed(() => new Set(selectedKeys.value));
 const formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));
 const canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));
-const canChooseShelfNow = computed(() => editingProduct.value?.status === 'selling' || canSetShelfStatus.value);
-const canChooseShelfLater = computed(
-  () =>
-    !editingProduct.value ||
-    editingProduct.value.status === 'warehouse' ||
-    (editingProduct.value.status === 'selling' &&
-      (hasFinishedAction('off-shelf', 'selling') || hasFinishedAction('batch-off-shelf', 'selling'))),
-);
 const totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));
 const detailMediaUploading = ref(false);
 const productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);
@@ -2423,7 +2415,6 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
     productForm.merchantCode = row.code;
     productForm.totalStock = row.stock;
     productForm.supplier = row.supplier;
-    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';
     productForm.detail = row.detail;
     row.attributes.forEach((attribute) => {
       productForm[`attribute_${attribute.attributeId}`] = attribute.value;
@@ -2754,7 +2745,7 @@ const specVariantLabel = (row: SpecRow) =>
     .filter(Boolean)
     .join(' / ') ||
   '未命名规格';
-const buildProductPayloadFromForm = (): FinishedProductPayload => ({
+const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({
   templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,
   templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,
   expectedSpecRevision: editingProduct.value?.specRevision,
@@ -2858,7 +2849,10 @@ const submitProductForm = async () => {
       const updated = await editFinishedProduct(editingProduct.value.id, payload);
       upsertStockItem(updated);
     } else {
-      const created = await createFinishedProduct(payload);
+      const created = await createFinishedProduct({
+        ...payload,
+        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',
+      });
       upsertStockItem(created);
     }
     pendingUploadedMediaIds.forEach((mediaId) => {

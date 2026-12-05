@@ -652,51 +652,43 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     }
   }
 
-  @Test
-  void editingAndShelvingRecordsOneEditWithStatusChange() throws Exception {
-    long id = sourceFixture("平台发布", "warehouse").path("id").asLong();
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"warehouse", "selling"})
+  void sourceEditSavesInformationOnlyAndListChangesStatusSeparately(String initialStatus) throws Exception {
+    long id = sourceFixture("平台发布", initialStatus).path("id").asLong();
+    boolean offShelf = "selling".equals(initialStatus);
+    String target = offShelf ? "warehouse" : "selling";
+    String path = "/api/admin/finished-products/{id}";
     ObjectNode edited = sourceRecord(id);
-    edited.put("name", "编辑后商品").put("status", "selling");
-    data(mvc.perform(put("/api/admin/finished-products/{id}/edit", id)
-        .contentType("application/json").content(json.writeValueAsBytes(edited))));
+    edited.put("name", "编辑后商品").put("status", target);
+    if (offShelf) { edited.put("operation", "offShelf").put("offShelfReason", "库存异常"); }
 
-    assertThat(jdbc.queryForList("SELECT operation_type FROM finished_operation_logs WHERE product_id=? AND business_client_code='supply-chain' ORDER BY id", String.class, id))
-        .containsExactly("CREATE", "UPDATE");
-    var editLog = jdbc.queryForMap("SELECT before_status,after_status,change_details FROM finished_operation_logs WHERE product_id=? AND business_client_code='supply-chain' AND operation_type='UPDATE'", id);
-    assertThat(editLog.get("before_status")).isEqualTo("warehouse");
-    assertThat(editLog.get("after_status")).isEqualTo("selling");
-    JsonNode changes = json.readTree((String) editLog.get("change_details"));
-    assertThat(changes.path("状态").path("before").asText()).isEqualTo("warehouse");
-    assertThat(changes.path("状态").path("after").asText()).isEqualTo("selling");
-    assertThat(changes.path("商品名称").path("after").asText()).isEqualTo("编辑后商品");
-    assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=?", String.class, id))
-        .isEqualTo("selling");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=? AND business_client_code='admin' AND operation_type='SOURCE_SHELF'", Long.class, id))
-        .isEqualTo(1L);
-  }
+    mvc.perform(put(path + "/edit", id).contentType("application/json").content(json.writeValueAsBytes(edited)))
+        .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("请在商品列表执行上架或下架"));
+    assertThat(sourceRecord(id).path("name").asText()).isEqualTo("跨端商品");
 
-  @Test
-  void editingSellingProductToWarehouseRecordsOnlyOneEdit() throws Exception {
-    long id = sourceFixture("平台发布", "selling").path("id").asLong();
-    ObjectNode edited = sourceRecord(id);
-    edited.put("name", "暂不上架商品").put("status", "warehouse");
-    mvc.perform(put("/api/admin/finished-products/{id}", id)
-        .contentType("application/json").content(json.writeValueAsBytes(edited))).andExpect(status().isForbidden());
-    data(mvc.perform(put("/api/admin/finished-products/{id}/edit", id)
-        .contentType("application/json").content(json.writeValueAsBytes(edited))));
+    edited.remove(List.of("status", "operation", "offShelfReason"));
+    var saved = data(mvc.perform(put(path + "/edit", id).contentType("application/json").content(json.writeValueAsBytes(edited))));
+    assertThat(saved.path("name").asText()).isEqualTo("编辑后商品");
+    assertThat(saved.path("sourceStatus").asText()).isEqualTo(initialStatus);
+    var editLog = jdbc.queryForMap("""
+        SELECT before_status,after_status,change_details FROM finished_operation_logs
+        WHERE product_id=? AND business_client_code='supply-chain' AND operation_type='UPDATE'
+        """, id);
+    assertThat(editLog.get("before_status")).isEqualTo(initialStatus);
+    assertThat(editLog.get("after_status")).isEqualTo(initialStatus);
+    JsonNode editChanges = json.readTree((String) editLog.get("change_details"));
+    assertThat(editChanges.has("状态")).isFalse();
+    assertThat(editChanges.path("商品名称").path("after").asText()).isEqualTo("编辑后商品");
 
-    assertThat(jdbc.queryForList("SELECT operation_type FROM finished_operation_logs WHERE product_id=? AND business_client_code='supply-chain' ORDER BY id", String.class, id))
-        .containsExactly("CREATE", "UPDATE");
-    var editLog = jdbc.queryForMap("SELECT before_status,after_status,change_details FROM finished_operation_logs WHERE product_id=? AND business_client_code='supply-chain' AND operation_type='UPDATE'", id);
-    assertThat(editLog.get("before_status")).isEqualTo("selling");
-    assertThat(editLog.get("after_status")).isEqualTo("warehouse");
-    JsonNode changes = json.readTree((String) editLog.get("change_details"));
-    assertThat(changes.path("状态").path("before").asText()).isEqualTo("selling");
-    assertThat(changes.path("状态").path("after").asText()).isEqualTo("warehouse");
-    assertThat(changes.path("商品名称").path("after").asText()).isEqualTo("暂不上架商品");
-    assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=?", String.class, id))
-        .isEqualTo("warehouse");
-    assertThat(operationRecord(id).path("sourceUnavailable").asBoolean()).isFalse();
+    ObjectNode statusAction = sourceRecord(id).put("status", target).put("name", "状态操作不写入的名称");
+    if (offShelf) { statusAction.put("operation", "offShelf").put("offShelfReason", "库存异常"); }
+    var transitioned = data(mvc.perform(put(path, id).contentType("application/json").content(json.writeValueAsBytes(statusAction))));
+    assertThat(transitioned.path("sourceStatus").asText()).isEqualTo(target);
+    assertThat(transitioned.path("name").asText()).isEqualTo("编辑后商品");
+    assertThat(jdbc.queryForList("""
+        SELECT operation_type FROM finished_operation_logs WHERE product_id=? AND business_client_code='supply-chain' ORDER BY id
+        """, String.class, id)).containsExactly("CREATE", "UPDATE", offShelf ? "OFF_SHELF" : "SHELF");
   }
 
   private ObjectNode sourceFixture(String publisher,String status) throws Exception {

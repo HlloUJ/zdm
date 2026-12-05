@@ -164,7 +164,7 @@ export function updateFinishedProduct(
   });
 }
 
-export function editFinishedProduct(id: number, payload: FinishedProductPayload) {
+export function editFinishedProduct(id: number, payload: Omit<FinishedProductPayload, 'status' | 'operation'>) {
   return request<FinishedProductRecord>(`/admin/accessory-products/${id}/edit`, {
     method: 'PUT',
     body: JSON.stringify(payload),

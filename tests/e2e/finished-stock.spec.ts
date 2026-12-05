@@ -1307,7 +1307,7 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
   await expect(thumbnail).toHaveCSS('margin-right', '0px');
 });
 
-test('supply-chain edit can select temporarily not shelved for a selling product', async ({ page }) => {
+test('supply-chain edit saves selling product information without a shelf field or status', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
   await installFinishedMocks(page);
   const product = {
@@ -1332,13 +1332,25 @@ test('supply-chain edit can select temporarily not shelved for a selling product
   };
   await page.route('**/api/admin/finished-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
   await page.route('**/api/admin/finished-products/74', (route) => route.fulfill({ json: { code: 0, data: product } }));
+  await page.route('**/api/admin/finished-products/74/edit', (route) =>
+    route.fulfill({ json: { code: 0, data: { ...product, ...route.request().postDataJSON() } } }),
+  );
   await page.goto(productWarehouseUrl('/supply-chain/finished-stock-management'));
   await page.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '已上架' }).click();
   await page.getByText('编辑', { exact: true }).click();
-  const later = page.getByRole('radio', { name: '暂不上架' });
-  await expect(later).toBeEnabled();
-  await page.locator('.t-radio').filter({ hasText: '暂不上架' }).click();
-  await expect(later).toBeChecked();
+  const form = page.locator('.form-shell');
+  await expect(form.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
+  await expect(form.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
+  await form.locator('.spec-table-block').getByPlaceholder('请输入价格', { exact: true }).fill('20');
+  const save = page.waitForRequest((request) =>
+    request.method() === 'PUT' && new URL(request.url()).pathname === '/api/admin/finished-products/74/edit',
+  );
+  await form.getByRole('button', { name: '确认保存', exact: true }).click();
+  const body = (await save).postDataJSON();
+  expect(body).not.toHaveProperty('status');
+  expect(body.variants).toEqual([expect.objectContaining({ id: 841, costPrice: 20 })]);
+  await expect(form).not.toBeVisible();
+  await expect(page.getByText('已上架商品', { exact: true })).toBeVisible();
 });
 
 test('supply-chain layered product edit exposes cost for each specification', async ({ page }) => {

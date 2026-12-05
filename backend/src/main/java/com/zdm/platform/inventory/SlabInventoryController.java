@@ -131,12 +131,12 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     String scope = statusScope(existing.effectiveState(isSupplyChain()));
     if (!List.of("warehouse","selling").contains(scope)) { throw new IllegalArgumentException("当前状态不能编辑"); }
     permissionGuard.requirePermission(permission(scope,"edit"));
-    if (isSupplyChain() && !Objects.equals(existing.getSourceStatus(), inventory.getStatus())) {
-      if ("warehouse".equals(existing.getSourceStatus()) && "selling".equals(inventory.getStatus())) {
-        permissionGuard.requireAnyPermission(permission("warehouse", "shelf"), permission("warehouse", "batch-shelf"));
-      } else {
-        throw new org.springframework.security.access.AccessDeniedException("请使用对应状态操作修改商品状态");
+    if (isSupplyChain()) {
+      String sourceStatus = existing.getSourceStatus();
+      if (inventory.getStatus() != null && !Objects.equals(sourceStatus, inventory.getStatus())) {
+        throw new org.springframework.security.access.AccessDeniedException("请在商品列表执行上架或下架");
       }
+      inventory.setStatus(sourceStatus);
     }
     return ApiResponse.ok(visiblePrices(service.updateWithPrices(id, inventory)));
   }

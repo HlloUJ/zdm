@@ -533,6 +533,39 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     assertThat(slabs.visibleDetail(99601L).getCostPrice()).isEqualByComparingTo("30");
   }
 
+  @Test void sourceEditChangesSlabInformationAndOffShelfRequiresTheStatusAction() throws Exception {
+    fixture("warehouse", "selling", false, 1L);
+    for (long id : new long[]{99701L, 99702L, 99703L}) {
+      jdbc.update("""
+          INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code,status)
+          VALUES (?,UUID(),?,'image','image/png','supply-chain','active')
+          """, id, "slab-edit-" + id);
+    }
+    jdbc.update("""
+        UPDATE slab_inventory SET main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703
+        WHERE id=99601
+        """);
+    identity("supply-chain", "all", "supply-chain.slab-management.selling.edit", "supply-chain.slab-management.selling.off-shelf");
+    String details = """
+        "name":"调整后的大板","serialNo":"SLAB-COLLAB","costPrice":10,
+        "mainImageMediaId":99701,"scanImageMediaId":99702,"designImageMediaId":99703
+        """;
+    mvc.perform(put("/api/admin/slabs/99601").contentType("application/json")
+        .content("{" + details + ",\"status\":\"warehouse\"}"))
+        .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("请在商品列表执行上架或下架"));
+    assertThat(jdbc.queryForObject("SELECT name FROM slab_inventory WHERE id=99601", String.class)).isEqualTo("协同大板");
+    mvc.perform(put("/api/admin/slabs/99601").contentType("application/json").content("{" + details + "}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("调整后的大板"))
+        .andExpect(jsonPath("$.data.sourceStatus").value("selling"));
+    mvc.perform(put("/api/admin/slabs/batch-status").contentType("application/json").content("""
+        {"ids":[99601],"status":"warehouse","operation":"offShelf","reason":"库存异常"}
+        """)).andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=99601", String.class)).isEqualTo("warehouse");
+    assertThat(jdbc.queryForList("""
+        SELECT operation_type FROM slab_operation_logs WHERE slab_id=99601 AND business_client_code='supply-chain' ORDER BY id
+        """, String.class)).containsExactly("UPDATE", "OFF_SHELF");
+  }
+
   @Test void sourceOnlyRecordDoesNotCreateOperationsOrOperationsLogs() {
     fixture("warehouse", "selling", true, 1L);
     identity("supply-chain", "all", "all");

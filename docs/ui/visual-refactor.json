@@ -6035,6 +6035,20 @@
           "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
           "before": "          context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),\n      ),\n    specDimensions: context.specMode === 'layered' ? context.specDimensions : [],\n    variants: context.specRows.map((row) => ({\n      id: row.skuId,\n      variantLabel: context.variantLabel(row),\n      displayMode: row.mode,\n      salesAttributes: Object.fromEntries(\n        context.salesAttributeFields\n          .map((field) => [\n            field.key,\n            templateAttributeValue(\n              context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)\n                ? { ...field, valueType: 'text' }\n                : field,\n              row[field.key],\n              context.previousProduct?.variants.find((variant) => variant.id === row.skuId)?.salesAttributes?.[\n                field.key\n              ],\n            ),\n          ])\n          .filter(\n            ([key, value]) =>\n              value ||\n              !context.previousProduct?.variants.some((variant) => variant.id === row.skuId) ||\n              Object.hasOwn(\n                context.previousProduct.variants.find((variant) => variant.id === row.skuId)?.salesAttributes ?? {},\n                key!,\n              ),\n          ),\n      ),\n      material: row.material || undefined,\n      lengthValue: row.length || undefined,\n      color: row.color || undefined,\n      sizeValue: row.size || undefined,\n      costPrice: Number(row.cost),\n      stock: Number(row.quantity || 0),\n    })),\n    status,\n  };\n};\n",
           "after": "          context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),\n      ),\n    specDimensions: context.specMode === 'layered' ? context.specDimensions : [],\n    variants: context.specRows.map((row) => {\n      const previous =\n        row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);\n      const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };\n      if (context.previousProduct?.firstShelved && previous) {\n        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue } = previous;\n        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, ...editable };\n      }\n      return {\n        id: row.skuId,\n        variantLabel: context.variantLabel(row),\n        displayMode: row.mode,\n        salesAttributes: Object.fromEntries(\n          context.salesAttributeFields\n            .map((field) => [\n              field.key,\n              templateAttributeValue(\n                context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)\n                  ? { ...field, valueType: 'text' }\n                  : field,\n                row[field.key],\n                previous?.salesAttributes?.[field.key],\n              ),\n            ])\n            .filter(([key, value]) => value || !previous || Object.hasOwn(previous.salesAttributes ?? {}, key!)),\n        ),\n        material: row.material || undefined,\n        lengthValue: row.length || undefined,\n        color: row.color || undefined,\n        sizeValue: row.size || undefined,\n        ...editable,\n      };\n    }),\n    status,\n  };\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  variantLabel: (row: SpecRow) => string;\n}\n\nexport const buildFinishedProductPayload = (context: ProductPayloadContext): FinishedProductPayload => {\n  const stock = context.totalStock || Number(context.form.totalStock || 0);\n  const guidePrice = Number(context.specRows[0]?.guide || 0);\n  const status = context.form.shelfNow === 'now' ? 'selling' : 'warehouse';\n  return {\n    categoryId: context.categoryId,\n    supplierId: context.supplierId,\n",
+          "after": "  variantLabel: (row: SpecRow) => string;\n}\n\nexport const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {\n  const stock = context.totalStock || Number(context.form.totalStock || 0);\n  const guidePrice = Number(context.specRows[0]?.guide || 0);\n  return {\n    categoryId: context.categoryId,\n    supplierId: context.supplierId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "        ...editable,\n      };\n    }),\n    status,\n  };\n};\n\n",
+          "after": "        ...editable,\n      };\n    }),\n  };\n};\n\n"
         }
       ]
     },
@@ -10198,6 +10212,41 @@
           "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
           "before": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value)\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n",
           "after": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"!isOperationsEdit && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\" :disabled=\"!canChooseShelfNow\">立刻上架</t-radio>\n                    <t-radio value=\"later\" :disabled=\"!canChooseShelfLater\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n",
+          "after": "                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"formPageMode === 'create' && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\">立刻上架</t-radio>\n                    <t-radio value=\"later\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst canChooseShelfNow = computed(() => editingProduct.value?.status === 'selling' || canSetShelfStatus.value);\nconst canChooseShelfLater = computed(\n  () =>\n    !editingProduct.value ||\n    editingProduct.value.status === 'warehouse' ||\n    (editingProduct.value.status === 'selling' &&\n      (hasFinishedAction('off-shelf', 'selling') || hasFinishedAction('batch-off-shelf', 'selling'))),\n);\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\nconst productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\nconst productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n      productForm[`attribute_${attribute.attributeId}`] = attribute.value;\n",
+          "after": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n      productForm[`attribute_${attribute.attributeId}`] = attribute.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    .filter(Boolean)\n    .join(' / ') ||\n  '未命名规格';\nconst buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n",
+          "after": "    .filter(Boolean)\n    .join(' / ') ||\n  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct(payload);\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n",
+          "after": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n"
         }
       ]
     },
@@ -15616,6 +15665,55 @@
           "reason": "商品列最小宽度344px，名称单行省略并向下提示，来源标签置于ID下方",
           "before": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', minWidth: 220 },\n    { colKey: 'variety', title: '品种', width: 140 },\n",
           "after": "    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"isProductFormPage && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\" :disabled=\"!canPublishToShelf\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\" :disabled=\"productMode === 'edit' && editingSourceStatus === 'selling'\"\n                    >暂不上架</t-radio\n                  >\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n",
+          "after": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"productMode === 'create' && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\">暂不上架</t-radio>\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  resolveSlabPublishTargetStatus,\n  uploadSlabImage,\n  updateSlab,\n  updateSlabSourceCost,\n",
+          "after": "  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n  updateSlabSourceCost,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst editingSourceStatus = computed(() => tableData.value.find((row) => row.id === editingRowId.value)?.status);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst canPublishToShelf = computed(() => editingSourceStatus.value === 'selling' || canSetShelfStatus.value);\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst priceDrawerRoot = ref<HTMLElement>();\n",
+          "after": "const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst priceDrawerRoot = ref<HTMLElement>();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));\n  }\n  productMode.value = mode;\n  publishTargetStatus.value =\n    mode === 'create'\n      ? 'warehouse'\n      : resolveSlabPublishTargetStatus(row?.status || (activeTab.value === 'all' ? 'warehouse' : activeTab.value));\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n  resetProductForm();\n",
+          "after": "    void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));\n  }\n  productMode.value = mode;\n  publishTargetStatus.value = 'warehouse';\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n  resetProductForm();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  const lengthMm = toNumber(productForm.length);\n  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: SlabPayload = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n",
+          "after": "  const lengthMm = toNumber(productForm.length);\n  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n    markupPrices: undefined,\n    status: publishTargetStatus.value,\n  };\n  saving.value = true;\n  const reportFieldError = productErrors.begin();\n",
+          "after": "    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n    markupPrices: undefined,\n  };\n  saving.value = true;\n  const reportFieldError = productErrors.begin();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab(payload));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n",
+          "after": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -18129,6 +18227,13 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "\nexport function updateFinishedProduct(\n  id: number,\n  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices'>,\n) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}`, {\n    method: 'PUT',\n",
           "after": "\nexport function updateFinishedProduct(\n  id: number,\n  payload: FinishedProductPayload | Pick<FinishedProductPayload, 'name' | 'status' | 'guidePrices' | 'markupPrices' | 'expectedSpecRevision' | 'removedSkuIds'>,\n) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}`, {\n    method: 'PUT',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  });\n}\n\nexport function editFinishedProduct(id: number, payload: FinishedProductPayload) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}/edit`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n",
+          "after": "  });\n}\n\nexport function editFinishedProduct(id: number, payload: Omit<FinishedProductPayload, 'status' | 'operation'>) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}/edit`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n"
         }
       ]
     },
@@ -19226,6 +19331,13 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "  | 'REENTRY'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_OFF_SHELF'\n  | 'SOURCE_DELETE'\n  | 'SOURCE_DELETE_TO_RECYCLE'\n  | 'SOURCE_PURGE';\n\nexport interface SlabOperationChange {\n",
           "after": "  | 'REENTRY'\n  | 'SOURCE_SHELF'\n  | 'SOURCE_SYNC';\n\nexport interface SlabOperationChange {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
+          "before": "  return releaseTemporaryMedia('/admin/slabs/images', mediaId);\n}\n\nexport function updateSlab(id: number, payload: SlabPayload) {\n  return request<SlabRecord>(`/admin/slabs/${id}`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n",
+          "after": "  return releaseTemporaryMedia('/admin/slabs/images', mediaId);\n}\n\nexport function updateSlab(id: number, payload: Omit<SlabPayload, 'status'> & { status?: SlabStatus }) {\n  return request<SlabRecord>(`/admin/slabs/${id}`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n"
         }
       ]
     },
