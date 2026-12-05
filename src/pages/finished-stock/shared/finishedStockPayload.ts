@@ -61,41 +61,39 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Fin
           context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),
       ),
     specDimensions: context.specMode === 'layered' ? context.specDimensions : [],
-    variants: context.specRows.map((row) => ({
-      id: row.skuId,
-      variantLabel: context.variantLabel(row),
-      displayMode: row.mode,
-      salesAttributes: Object.fromEntries(
-        context.salesAttributeFields
-          .map((field) => [
-            field.key,
-            templateAttributeValue(
-              context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)
-                ? { ...field, valueType: 'text' }
-                : field,
-              row[field.key],
-              context.previousProduct?.variants.find((variant) => variant.id === row.skuId)?.salesAttributes?.[
-                field.key
-              ],
-            ),
-          ])
-          .filter(
-            ([key, value]) =>
-              value ||
-              !context.previousProduct?.variants.some((variant) => variant.id === row.skuId) ||
-              Object.hasOwn(
-                context.previousProduct.variants.find((variant) => variant.id === row.skuId)?.salesAttributes ?? {},
-                key!,
+    variants: context.specRows.map((row) => {
+      const previous =
+        row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);
+      const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
+      if (context.previousProduct?.firstShelved && previous) {
+        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue } = previous;
+        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, ...editable };
+      }
+      return {
+        id: row.skuId,
+        variantLabel: context.variantLabel(row),
+        displayMode: row.mode,
+        salesAttributes: Object.fromEntries(
+          context.salesAttributeFields
+            .map((field) => [
+              field.key,
+              templateAttributeValue(
+                context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)
+                  ? { ...field, valueType: 'text' }
+                  : field,
+                row[field.key],
+                previous?.salesAttributes?.[field.key],
               ),
-          ),
-      ),
-      material: row.material || undefined,
-      lengthValue: row.length || undefined,
-      color: row.color || undefined,
-      sizeValue: row.size || undefined,
-      costPrice: Number(row.cost),
-      stock: Number(row.quantity || 0),
-    })),
+            ])
+            .filter(([key, value]) => value || !previous || Object.hasOwn(previous.salesAttributes ?? {}, key!)),
+        ),
+        material: row.material || undefined,
+        lengthValue: row.length || undefined,
+        color: row.color || undefined,
+        sizeValue: row.size || undefined,
+        ...editable,
+      };
+    }),
     status,
   };
 };

@@ -1,3 +1,4 @@
+import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
@@ -2006,7 +2007,9 @@ async function openSpecConversionFixture(
   extraAttributes: Record<string, string> = {},
   versionOptions?: {
     skuFlags?: Record<number, boolean>;
-    latestAttributes: { id: number; name: string; skuFlag: boolean }[];
+    latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
+    firstShelved?: boolean;
+    status?: 'warehouse' | 'selling';
   },
 ) {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
@@ -2040,7 +2043,9 @@ async function openSpecConversionFixture(
     categoryId: 5,
     supplierId: 2,
     name: '规格转换商品',
-    status: 'warehouse',
+    status: versionOptions?.status ?? 'warehouse',
+    sourceStatus: versionOptions?.status ?? 'warehouse',
+    firstShelved: versionOptions?.firstShelved,
     totalStock: 5,
     mainImageMediaId: 1,
     mainImageMediaIds: [1],
@@ -2096,7 +2101,7 @@ async function openSpecConversionFixture(
         code: 0,
         data: [
           {
-            versionId: versionOptions ? 2 : 1,
+            versionId: versionOptions?.latestAttributes ? 2 : 1,
             revision: 0,
             categoryId: 5,
             content: (
@@ -2116,11 +2121,19 @@ async function openSpecConversionFixture(
       },
     }),
   );
-  await page.goto(productWarehouseUrl('/supply-chain/accessory-management'));
+  const path = '/supply-chain/accessory-management';
+  await page.goto(versionOptions?.status === 'selling' ? path + '?tab=selling' : productWarehouseUrl(path));
   await page.getByText('编辑', { exact: true }).first().click();
   await page.getByRole('button', { name: '编辑规格', exact: true }).click();
   return page.locator('.spec-dialog');
 }
+
+registerPublishedSpecEditTests((page, mode) =>
+  openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
+    firstShelved: true,
+    status: mode === 'layered' ? 'selling' : 'warehouse',
+  }),
+);
 
 async function switchSpecMode(page: Page, mode: 'single' | 'layered', expectConfirmation = mode === 'layered') {
   const label = mode === 'single' ? '单层展示：自定义填写规格' : '分层展示：选择标准属性构建规格';

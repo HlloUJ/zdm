@@ -6028,6 +6028,13 @@
           "after": "      sizeValue: row.size || undefined,\n      costPrice: Number(row.cost),\n      stock: Number(row.quantity || 0),\n    })),\n    status,\n  };\n};\n\n",
           "stage": "before-migrations",
           "reason": "用户确认V1.2通用入库信息及状态时间排序：按真实入库途径展示标签和说明，四类时间增加双向排序，保留其余页面、权限、历史日志及业务流程。"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "          context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),\n      ),\n    specDimensions: context.specMode === 'layered' ? context.specDimensions : [],\n    variants: context.specRows.map((row) => ({\n      id: row.skuId,\n      variantLabel: context.variantLabel(row),\n      displayMode: row.mode,\n      salesAttributes: Object.fromEntries(\n        context.salesAttributeFields\n          .map((field) => [\n            field.key,\n            templateAttributeValue(\n              context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)\n                ? { ...field, valueType: 'text' }\n                : field,\n              row[field.key],\n              context.previousProduct?.variants.find((variant) => variant.id === row.skuId)?.salesAttributes?.[\n                field.key\n              ],\n            ),\n          ])\n          .filter(\n            ([key, value]) =>\n              value ||\n              !context.previousProduct?.variants.some((variant) => variant.id === row.skuId) ||\n              Object.hasOwn(\n                context.previousProduct.variants.find((variant) => variant.id === row.skuId)?.salesAttributes ?? {},\n                key!,\n              ),\n          ),\n      ),\n      material: row.material || undefined,\n      lengthValue: row.length || undefined,\n      color: row.color || undefined,\n      sizeValue: row.size || undefined,\n      costPrice: Number(row.cost),\n      stock: Number(row.quantity || 0),\n    })),\n    status,\n  };\n};\n",
+          "after": "          context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),\n      ),\n    specDimensions: context.specMode === 'layered' ? context.specDimensions : [],\n    variants: context.specRows.map((row) => {\n      const previous =\n        row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);\n      const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };\n      if (context.previousProduct?.firstShelved && previous) {\n        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue } = previous;\n        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, ...editable };\n      }\n      return {\n        id: row.skuId,\n        variantLabel: context.variantLabel(row),\n        displayMode: row.mode,\n        salesAttributes: Object.fromEntries(\n          context.salesAttributeFields\n            .map((field) => [\n              field.key,\n              templateAttributeValue(\n                context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)\n                  ? { ...field, valueType: 'text' }\n                  : field,\n                row[field.key],\n                previous?.salesAttributes?.[field.key],\n              ),\n            ])\n            .filter(([key, value]) => value || !previous || Object.hasOwn(previous.salesAttributes ?? {}, key!)),\n        ),\n        material: row.material || undefined,\n        lengthValue: row.length || undefined,\n        color: row.color || undefined,\n        sizeValue: row.size || undefined,\n        ...editable,\n      };\n    }),\n    status,\n  };\n};\n"
         }
       ]
     },
@@ -6254,6 +6261,41 @@
           "stage": "before-migrations",
           "before": "  });\n  return {\n    specModeChanged,\n    openSpecDialog,\n",
           "after": "  });\n  return {\n    specFormMode,\n    specModeChanged,\n    openSpecDialog,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "  validateAttributeDrafts?: () => boolean;\n  validateAttributeRows?: (rows: SpecRow[], fields: LayeredSpecField[]) => boolean;\n  validatedSpecDraftIds: Ref<Set<number>>;\n  specRows: Ref<SpecRow[]>;\n  specMode: Ref<SpecMode>;\n  singleSpecs: Ref<SingleSpecItem[]>;\n",
+          "after": "  validateAttributeDrafts?: () => boolean;\n  validateAttributeRows?: (rows: SpecRow[], fields: LayeredSpecField[]) => boolean;\n  validatedSpecDraftIds: Ref<Set<number>>;\n  lockSavedSpecs: Readonly<Ref<boolean>>;\n  specRows: Ref<SpecRow[]>;\n  specMode: Ref<SpecMode>;\n  singleSpecs: Ref<SingleSpecItem[]>;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "  salesAttributeByKey: (key: LayeredSpecField) => SalesField | undefined;\n}\n\n/** Shared specification draft lifecycle for admin and supply-chain product editors. */\nexport function useFinishedStockSpecDialog({\n  onValidationFailed,\n  validateAttributeDrafts,\n  validateAttributeRows,\n  validatedSpecDraftIds,\n  specRows,\n  specMode,\n  singleSpecs,\n",
+          "after": "  salesAttributeByKey: (key: LayeredSpecField) => SalesField | undefined;\n}\n\n/** Specification drafts used by both supply-chain product editors. */\nexport function useFinishedStockSpecDialog({\n  onValidationFailed,\n  validateAttributeDrafts,\n  validateAttributeRows,\n  validatedSpecDraftIds,\n  lockSavedSpecs,\n  specRows,\n  specMode,\n  singleSpecs,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "    specDialogVisible.value = false;\n  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const useLinkedLayeredDrafts = ref(false);\n  const linkedSpecStructure = ref('');\n  const currentSpecStructure = () =>\n",
+          "after": "    specDialogVisible.value = false;\n  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));\n  const lockedLayeredValueIds = computed(() => {\n    if (!lockSavedSpecs.value) return new Set<number>();\n    return new Set(\n      layeredSpecDrafts.value\n        .filter((draft) => draft.sourceRow.skuId != null)\n        .flatMap((draft) => Object.values(draft.valueIds))\n        .filter((id) => id !== undefined),\n    );\n  });\n  const useLinkedLayeredDrafts = ref(false);\n  const linkedSpecStructure = ref('');\n  const currentSpecStructure = () =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "      specDraftError.value = '规格组合不能重复，请修改后再确认创建';\n      return onValidationFailed();\n    }\n    confirmedSpecDimensions.value =\n      specMode.value === 'layered'\n        ? selectedSpecGroups.value.map((group) => ({\n            key: group.field,\n            name: group.name,\n            values: group.values.map((item) => normalizeLayeredValue(group.field, item.value)),\n          }))\n        : [];\n",
+          "after": "      specDraftError.value = '规格组合不能重复，请修改后再确认创建';\n      return onValidationFailed();\n    }\n    const savedDimensionNames = new Map(\n      specStructureLocked.value ? confirmedSpecDimensions.value.map((dimension) => [dimension.key, dimension.name]) : [],\n    );\n    confirmedSpecDimensions.value =\n      specMode.value === 'layered'\n        ? selectedSpecGroups.value.map((group) => ({\n            key: group.field,\n            name: savedDimensionNames.get(group.field) ?? group.name,\n            values: group.values.map((item) => normalizeLayeredValue(group.field, item.value)),\n          }))\n        : [];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "    isSpecGroupDisabled,\n    toggleSpecGroup,\n    resetSpecDialog,\n    confirmCreateSpec,\n    specToPriceRow,\n  };\n",
+          "after": "    isSpecGroupDisabled,\n    toggleSpecGroup,\n    resetSpecDialog,\n    specStructureLocked,\n    lockedLayeredValueIds,\n    confirmCreateSpec,\n    specToPriceRow,\n  };\n"
         }
       ]
     },
@@ -10051,6 +10093,111 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "const buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n",
           "after": "const buildProductPayloadFromForm = (): FinishedProductPayload => ({\n  templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,\n  templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,\n  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n    totalStock: totalStock.value,\n    form: productForm,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "                        >\n                          {{ row[field.key] || '-' }}\n                        </span>\n                        <span v-else-if=\"isOperationsEdit\" class=\"readonly-spec-value\">{{\n                          row[field.key] || '-'\n                        }}</span>\n                        <t-select\n",
+          "after": "                        >\n                          {{ row[field.key] || '-' }}\n                        </span>\n                        <span v-else-if=\"isOperationsEdit || isSavedSpec(row)\" class=\"readonly-spec-value\">{{\n                          row[field.key] || '-'\n                        }}</span>\n                        <t-select\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "      @close=\"closeSpecDialog\"\n    >\n      <div ref=\"specFormRoot\" class=\"spec-dialog\">\n        <t-radio-group :value=\"specMode\" @change=\"requestSpecModeChange\">\n          <t-radio value=\"single\">单层展示：自定义填写规格</t-radio>\n          <t-radio value=\"layered\">分层展示：选择标准属性构建规格</t-radio>\n        </t-radio-group>\n",
+          "after": "      @close=\"closeSpecDialog\"\n    >\n      <div ref=\"specFormRoot\" class=\"spec-dialog\">\n        <span v-if=\"specStructureLocked\" class=\"readonly-spec-value\">{{ specMode === 'single' ? '单层展示' : '分层展示' }}</span>\n        <t-radio-group v-else :value=\"specMode\" @change=\"requestSpecModeChange\">\n          <t-radio value=\"single\">单层展示：自定义填写规格</t-radio>\n          <t-radio value=\"layered\">分层展示：选择标准属性构建规格</t-radio>\n        </t-radio-group>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div v-for=\"(item, index) in singleSpecs\" :key=\"item.id\" class=\"single-spec-row\">\n              <t-input\n                v-model=\"item.text\"\n                v-bind=\"\n                  fieldFeedback(\n",
+          "after": "          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div v-for=\"(item, index) in singleSpecs\" :key=\"item.id\" class=\"single-spec-row\">\n              <span v-if=\"isSavedSpec(item.sourceRow)\" class=\"readonly-spec-value\">{{ item.text }}</span>\n              <t-input\n                v-else\n                v-model=\"item.text\"\n                v-bind=\"\n                  fieldFeedback(\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "        </div>\n\n        <div v-else class=\"layered-spec-editor\">\n          <div class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n",
+          "after": "        </div>\n\n        <div v-else class=\"layered-spec-editor\">\n          <div v-if=\"!specStructureLocked\" class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              class=\"spec-group-head\"\n              draggable=\"true\"\n              title=\"拖拽调整属性顺序\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon name=\"move\" />\n                <span v-if=\"salesAttributeByKey(group.field)?.required\" style=\"color: var(--td-error-color)\">* </span\n                >{{ group.name }}\n              </div>\n",
+          "after": "            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              :class=\"{ 'spec-group-head': !specStructureLocked }\"\n              :draggable=\"!specStructureLocked\"\n              :title=\"specStructureLocked ? undefined : '拖拽调整属性顺序'\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon v-if=\"!specStructureLocked\" name=\"move\" />\n                <span v-if=\"salesAttributeByKey(group.field)?.required\" style=\"color: var(--td-error-color)\">* </span\n                >{{ group.name }}\n              </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "                >\n                  <t-icon name=\"move\" />\n                </span>\n                <t-select\n                  v-if=\"salesAttributeByKey(group.field)?.type === 'select'\"\n                  :value=\"value.value\"\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  clearable\n",
+          "after": "                >\n                  <t-icon name=\"move\" />\n                </span>\n                <span v-if=\"lockedLayeredValueIds.has(value.id)\" class=\"readonly-spec-value\">{{ value.value }}</span>\n                <t-select\n                  v-else-if=\"salesAttributeByKey(group.field)?.type === 'select'\"\n                  :value=\"value.value\"\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  clearable\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "        </t-card>\n\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions\n            ><t-typography-text theme=\"secondary\">留空的字段不会覆盖原规格数据</t-typography-text></template\n          >\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n              <SpecPriceInput\n",
+          "after": "        </t-card>\n\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">\n              留空的字段不会覆盖原规格数据<span\n                v-if=\"batchEditableSalesFields.length && batchFillMatchedRows.some(isSavedSpec)\"\n              >，销售属性仅填充新增规格</span>\n            </t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n              <SpecPriceInput\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "const imagePreviewVisible = ref(false);\nconst detailProduct = ref<StockItem | null>(null);\nconst editingProduct = ref<StockItem | null>(null);\nconst imagePreviewSrc = ref('');\nconst imagePreviewTitle = ref('商品主图');\nconst productPreviewType = ref<'image' | 'video'>('image');\n",
+          "after": "const imagePreviewVisible = ref(false);\nconst detailProduct = ref<StockItem | null>(null);\nconst editingProduct = ref<StockItem | null>(null);\nconst lockSavedSpecs = computed(() => editingProduct.value?.firstShelved === true);\nconst isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;\nconst imagePreviewSrc = ref('');\nconst imagePreviewTitle = ref('商品主图');\nconst productPreviewType = ref<'image' | 'video'>('image');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "};\nconst validateAttributeRows = (rows: SpecRow[], fields: LayeredSpecField[]) => {\n  let valid = true;\n  for (const row of rows)\n    for (const key of fields) {\n      const field = salesAttributeByKey(key);\n      if (!field) continue;\n",
+          "after": "};\nconst validateAttributeRows = (rows: SpecRow[], fields: LayeredSpecField[]) => {\n  let valid = true;\n  for (const row of rows.filter((row) => !isSavedSpec(row)))\n    for (const key of fields) {\n      const field = salesAttributeByKey(key);\n      if (!field) continue;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "  while (rowIndex + rowspan < specRows.value.length && sameGroup(specRows.value[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchEditableSalesFields = computed(() =>\n  editableSalesFields(\n    salesAttributeFields.value,\n    confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [],\n  ),\n);\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n",
+          "after": "  while (rowIndex + rowspan < specRows.value.length && sameGroup(specRows.value[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "    }),\n  ),\n);\nconst tabLabel = (tab: TabConfig) => {\n  const count = countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n",
+          "after": "    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\nconst tabLabel = (tab: TabConfig) => {\n  const count = countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "  isSpecGroupDisabled,\n  toggleSpecGroup,\n  resetSpecDialog,\n  confirmCreateSpec: confirmSpecDraft,\n  specToPriceRow,\n} = useFinishedStockSpecDialog({\n",
+          "after": "  isSpecGroupDisabled,\n  toggleSpecGroup,\n  resetSpecDialog,\n  specStructureLocked,\n  lockedLayeredValueIds,\n  confirmCreateSpec: confirmSpecDraft,\n  specToPriceRow,\n} = useFinishedStockSpecDialog({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "  validateAttributeDrafts,\n  validateAttributeRows,\n  validatedSpecDraftIds,\n  specRows,\n  specMode,\n  singleSpecs,\n",
+          "after": "  validateAttributeDrafts,\n  validateAttributeRows,\n  validatedSpecDraftIds,\n  lockSavedSpecs,\n  specRows,\n  specMode,\n  singleSpecs,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "      adminFeedback.warning('当前条件下没有可批量填写的规格');\n      return;\n    }\n    specRows.value = specRows.value.map((row) => {\n      return matchedIds.has(row.id)\n        ? {\n            ...row,\n            ...Object.fromEntries(\n              batchEditableSalesFields.value\n                .filter((field) => batchSalesAttributes.value[field.key]?.trim())\n                .map((field) => [field.key, formatAttributeInput(field, batchSalesAttributes.value[field.key])]),\n            ),\n            markupPrices: Object.fromEntries(\n              productPriceLevels.value.map((level) => {\n                const original = row.markupPrices[level.id];\n",
+          "after": "      adminFeedback.warning('当前条件下没有可批量填写的规格');\n      return;\n    }\n    const attributes = Object.fromEntries(\n      batchEditableSalesFields.value\n        .filter((field) => batchSalesAttributes.value[field.key]?.trim())\n        .map((field) => [field.key, formatAttributeInput(field, batchSalesAttributes.value[field.key])]),\n    );\n    specRows.value = specRows.value.map((row) => {\n      return matchedIds.has(row.id)\n        ? {\n            ...row,\n            ...(isSavedSpec(row) ? {} : attributes),\n            markupPrices: Object.fromEntries(\n              productPriceLevels.value.map((level) => {\n                const original = row.markupPrices[level.id];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
+          "before": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value)\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n",
+          "after": "    const message = attributeMessage(field, productForm[field.key]);\n    if (message) issues.push({ kind: 'warning', message, tab: 'base' });\n  }\n  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))\n    for (const field of salesAttributeFields.value) {\n      const message = attributeMessage(field, row[field.key], row);\n      if (message) issues.push({ kind: 'warning', message, tab: 'sales' });\n"
         }
       ]
     },

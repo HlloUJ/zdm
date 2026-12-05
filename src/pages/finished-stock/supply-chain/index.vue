@@ -460,7 +460,7 @@
                         >
                           {{ row[field.key] || '-' }}
                         </span>
-                        <span v-else-if="isOperationsEdit" class="readonly-spec-value">{{
+                        <span v-else-if="isOperationsEdit || isSavedSpec(row)" class="readonly-spec-value">{{
                           row[field.key] || '-'
                         }}</span>
                         <t-select
@@ -686,7 +686,8 @@
       @close="closeSpecDialog"
     >
       <div ref="specFormRoot" class="spec-dialog">
-        <t-radio-group :value="specMode" @change="requestSpecModeChange">
+        <span v-if="specStructureLocked" class="readonly-spec-value">{{ specMode === 'single' ? '单层展示' : '分层展示' }}</span>
+        <t-radio-group v-else :value="specMode" @change="requestSpecModeChange">
           <t-radio value="single">单层展示：自定义填写规格</t-radio>
           <t-radio value="layered">分层展示：选择标准属性构建规格</t-radio>
         </t-radio-group>
@@ -696,7 +697,9 @@
           <div class="spec-section-title">商品规格</div>
           <div class="single-spec-list">
             <div v-for="(item, index) in singleSpecs" :key="item.id" class="single-spec-row">
+              <span v-if="isSavedSpec(item.sourceRow)" class="readonly-spec-value">{{ item.text }}</span>
               <t-input
+                v-else
                 v-model="item.text"
                 v-bind="
                   fieldFeedback(
@@ -725,7 +728,7 @@
         </div>
 
         <div v-else class="layered-spec-editor">
-          <div class="selected-tags">
+          <div v-if="!specStructureLocked" class="selected-tags">
             <button
               v-for="group in specGroups"
               :key="group.field"
@@ -754,14 +757,14 @@
             @drop.prevent="dropSpecGroup(group.field)"
           >
             <div
-              class="spec-group-head"
-              draggable="true"
-              title="拖拽调整属性顺序"
+              :class="{ 'spec-group-head': !specStructureLocked }"
+              :draggable="!specStructureLocked"
+              :title="specStructureLocked ? undefined : '拖拽调整属性顺序'"
               @dragstart="startSpecGroupDrag($event, group.field)"
               @dragend="draggedSpecField = null"
             >
               <div class="spec-group-title">
-                <t-icon name="move" />
+                <t-icon v-if="!specStructureLocked" name="move" />
                 <span v-if="salesAttributeByKey(group.field)?.required" style="color: var(--td-error-color)">* </span
                 >{{ group.name }}
               </div>
@@ -784,8 +787,9 @@
                 >
                   <t-icon name="move" />
                 </span>
+                <span v-if="lockedLayeredValueIds.has(value.id)" class="readonly-spec-value">{{ value.value }}</span>
                 <t-select
-                  v-if="salesAttributeByKey(group.field)?.type === 'select'"
+                  v-else-if="salesAttributeByKey(group.field)?.type === 'select'"
                   :value="value.value"
                   v-bind="specAttributeFeedback(group, value)"
                   clearable
@@ -904,9 +908,13 @@
         </t-card>
 
         <t-card class="batch-section" title="填写字段">
-          <template #actions
-            ><t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text></template
-          >
+          <template #actions>
+            <t-typography-text theme="secondary">
+              留空的字段不会覆盖原规格数据<span
+                v-if="batchEditableSalesFields.length && batchFillMatchedRows.some(isSavedSpec)"
+              >，销售属性仅填充新增规格</span>
+            </t-typography-text>
+          </template>
           <div class="batch-field-grid">
             <t-form-item v-if="!isOperationsEdit" label="成本价">
               <SpecPriceInput
@@ -1335,6 +1343,8 @@ const detailDialogVisible = ref(false);
 const imagePreviewVisible = ref(false);
 const detailProduct = ref<StockItem | null>(null);
 const editingProduct = ref<StockItem | null>(null);
+const lockSavedSpecs = computed(() => editingProduct.value?.firstShelved === true);
+const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;
 const imagePreviewSrc = ref('');
 const imagePreviewTitle = ref('商品主图');
 const productPreviewType = ref<'image' | 'video'>('image');
@@ -1697,7 +1707,7 @@ const validateAttributeDrafts = () => {
 };
 const validateAttributeRows = (rows: SpecRow[], fields: LayeredSpecField[]) => {
   let valid = true;
-  for (const row of rows)
+  for (const row of rows.filter((row) => !isSavedSpec(row)))
     for (const key of fields) {
       const field = salesAttributeByKey(key);
       if (!field) continue;
@@ -2175,12 +2185,6 @@ const specRowspanAndColspan = ({
   while (rowIndex + rowspan < specRows.value.length && sameGroup(specRows.value[rowIndex + rowspan])) rowspan += 1;
   return { rowspan, colspan: 1 };
 };
-const batchEditableSalesFields = computed(() =>
-  editableSalesFields(
-    salesAttributeFields.value,
-    confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [],
-  ),
-);
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2201,6 +2205,11 @@ const batchFillMatchedRows = computed(() =>
     }),
   ),
 );
+const batchEditableSalesFields = computed(() => {
+  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];
+  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];
+  return editableSalesFields(salesAttributeFields.value, layeredFields);
+});
 const tabLabel = (tab: TabConfig) => {
   const count = countByStatus.value[tab.value];
   return `${tab.label}（${count}）`;
@@ -2523,6 +2532,8 @@ const {
   isSpecGroupDisabled,
   toggleSpecGroup,
   resetSpecDialog,
+  specStructureLocked,
+  lockedLayeredValueIds,
   confirmCreateSpec: confirmSpecDraft,
   specToPriceRow,
 } = useFinishedStockSpecDialog({
@@ -2530,6 +2541,7 @@ const {
   validateAttributeDrafts,
   validateAttributeRows,
   validatedSpecDraftIds,
+  lockSavedSpecs,
   specRows,
   specMode,
   singleSpecs,
@@ -2611,15 +2623,16 @@ const savePriceDrawer = () => {
       adminFeedback.warning('当前条件下没有可批量填写的规格');
       return;
     }
+    const attributes = Object.fromEntries(
+      batchEditableSalesFields.value
+        .filter((field) => batchSalesAttributes.value[field.key]?.trim())
+        .map((field) => [field.key, formatAttributeInput(field, batchSalesAttributes.value[field.key])]),
+    );
     specRows.value = specRows.value.map((row) => {
       return matchedIds.has(row.id)
         ? {
             ...row,
-            ...Object.fromEntries(
-              batchEditableSalesFields.value
-                .filter((field) => batchSalesAttributes.value[field.key]?.trim())
-                .map((field) => [field.key, formatAttributeInput(field, batchSalesAttributes.value[field.key])]),
-            ),
+            ...(isSavedSpec(row) ? {} : attributes),
             markupPrices: Object.fromEntries(
               productPriceLevels.value.map((level) => {
                 const original = row.markupPrices[level.id];
@@ -2713,7 +2726,7 @@ const validateProductForm = () => {
     const message = attributeMessage(field, productForm[field.key]);
     if (message) issues.push({ kind: 'warning', message, tab: 'base' });
   }
-  for (const row of specRows.value)
+  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))
     for (const field of salesAttributeFields.value) {
       const message = attributeMessage(field, row[field.key], row);
       if (message) issues.push({ kind: 'warning', message, tab: 'sales' });
