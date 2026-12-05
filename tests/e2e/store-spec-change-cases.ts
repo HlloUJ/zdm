@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectRemovedSpecRowStyle, expectSpecTableTextFits } from './price-table-feedback';
+import { expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productWarehouseUrl } from './product-test-navigation';
 
 export function registerStoreSpecChangeCase(
@@ -96,6 +96,9 @@ export function registerStoreSpecChangeCase(
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
     await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 2400, height: 820 });
+    await expectSpecTableFitsContent(table);
+    await page.setViewportSize({ width: 1200, height: 820 });
     await stage();
     expect(writes).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();

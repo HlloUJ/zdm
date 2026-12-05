@@ -18,6 +18,30 @@ export async function expectRemovedSpecRowStyle(row: Locator) {
   expect(await row.evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
 }
 
+export async function expectSpecTableFitsContent(table: Locator) {
+  await expect.poll(() => table.evaluate((root) => {
+    const block = root.closest('.spec-table-block')!;
+    const viewport = root.querySelector('.t-table__content')!;
+    const grid = viewport.querySelector('table')!;
+    const pair = grid.querySelector('.price-pair.with-source')!;
+    const cell = pair.closest('td')!;
+    const style = getComputedStyle(cell);
+    const insets = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+      + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const standardPadding = parseFloat(style.getPropertyValue('--td-comp-paddingLR-l'));
+    const standardCellPadding = [...grid.querySelectorAll('th, td')].every((element) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(element);
+      return parseFloat(paddingLeft) === standardPadding && parseFloat(paddingRight) === standardPadding;
+    });
+    return {
+      compact: root.getBoundingClientRect().width < block.getBoundingClientRect().width - 1,
+      borderFitsTable: Math.abs(viewport.clientWidth - grid.getBoundingClientRect().width) <= 1,
+      priceFitsControls: Math.abs(cell.getBoundingClientRect().width - pair.getBoundingClientRect().width - insets) <= 1,
+      standardCellPadding,
+    };
+  })).toEqual({ compact: true, borderFitsTable: true, priceFitsControls: true, standardCellPadding: true });
+}
+
 /** Compare coordinates inside the real table so validation's page scrolling cannot mask cell movement. */
 export async function priceTableGeometry(table: Locator) {
   return table.locator('tbody tr').evaluateAll((rows) =>

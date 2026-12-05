@@ -6874,6 +6874,20 @@
           "reason": "任务 029 本轮验收反馈，规格表列宽按标题和内容自动确定，使用浅灰背景和深灰文字识别历史规格。",
           "before": "      };\n    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const { title } = column;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n",
           "after": "      };\n    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "用户指定门店成品现货和配件编辑页销售规格表中商品售价列的紧凑空值占位。",
+          "before": "                          class=\"store-sale-coefficient-input\"\n                          placeholder=\"请输入系数\"\n",
+          "after": "                          class=\"store-sale-coefficient-input\"\n                          placeholder=\"系数\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "029",
+          "reason": "用户指定门店成品现货和配件编辑页销售规格表中商品售价列的紧凑空值占位。",
+          "before": "                          label=\"商品售价\"\n                          placeholder=\"请输入商品售价\"\n",
+          "after": "                          label=\"商品售价\"\n                          placeholder=\"售价\"\n"
         }
       ]
     },

@@ -1,5 +1,6 @@
-.inline-removed-spec-table > .t-table__content > table {
-  min-inline-size: 100%;
+.t-table.inline-removed-spec-table {
+  inline-size: fit-content;
+  max-inline-size: 100%;
 }
 
 .inline-removed-spec-table :is(th, td) {
