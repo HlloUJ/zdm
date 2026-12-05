@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectRemovedSpecRowStyle, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
 
@@ -8,19 +9,22 @@ export function registerOperationsSpecChangeCase(
   installMocks: (page: Page, client: string) => Promise<void>,
 ) {
   test('operations saves inline removed specifications with edited prices', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 820 });
     await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
     await installMocks(page, 'admin');
     const endpoint = '**/api/admin/' + api;
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
     await page.route('**/api/open/media/centered-video', (route) => route.fulfill({ status: 204 }));
+    const longTitle = '供应链销售属性组别完整名称需要在较窄窗口下单行展示';
+    const longValue = '天然石材荔枝面浅灰色防渗透耐磨表面处理加厚定制款';
     const variant = (id: number, size: string) => ({
       id, displayMode: 'layered' as const, variantLabel: size, costPrice: 10, stock: 1,
-      salesAttributes: { attribute_2: '同组规格', attribute_3: size },
+      salesAttributes: { attribute_2: '同组规格', attribute_3: size, attribute_4: longValue },
     });
     const variants = [variant(11, '1.4米'), variant(13, '1.8米')];
     const specDimensions = [
-      { key: 'attribute_2', name: '组别', values: ['同组规格'] },
+      { key: 'attribute_2', name: longTitle, values: ['同组规格'] },
       { key: 'attribute_3', name: '规格', values: ['1.4米', '1.5米', '1.8米'] },
     ];
     const historicalVariant = variant(12, '1.5米');
@@ -90,7 +94,12 @@ export function registerOperationsSpecChangeCase(
     await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
     await expect(historical).toContainText('25.00');
     await expect(historical.locator('input')).toHaveCount(0);
-    await expect.poll(() => historical.evaluate((row) => getComputedStyle(row, '::after').height)).toBe('1px');
+    await expectRemovedSpecRowStyle(historical);
+    await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
+    await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
+    await expect.poll(() => table.locator('.t-table__content').evaluate(
+      (element) => element.scrollWidth - element.clientWidth,
+    )).toBeGreaterThan(0);
     await stage();
     expect(attempts).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();

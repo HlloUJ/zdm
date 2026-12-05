@@ -1,5 +1,23 @@
 import { expect, type Locator } from '@playwright/test';
 
+export async function expectSpecTableTextFits(text: Locator) {
+  await expect.poll(() => text.evaluate((element) => {
+    const cell = element.closest('th, td')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const lines = [...new Set(Array.from(range.getClientRects(), (rect) => rect.top))];
+    const bounds = range.getBoundingClientRect();
+    return lines.length === 1 && bounds.left >= cell.left - 1 && bounds.right <= cell.right + 1;
+  })).toBe(true);
+}
+
+export async function expectRemovedSpecRowStyle(row: Locator) {
+  const cell = row.locator('td').first();
+  await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+  await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  expect(await row.evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
+}
+
 /** Compare coordinates inside the real table so validation's page scrolling cannot mask cell movement. */
 export async function priceTableGeometry(table: Locator) {
   return table.locator('tbody tr').evaluateAll((rows) =>

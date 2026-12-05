@@ -59,7 +59,7 @@
                     :row-class-name="removedSpecRowClass"
                     :row-attributes="removedSpecRowAttributes"
                     :rowspan-and-colspan="span"
-                    table-content-width="100%"
+                    table-content-width="max-content"
                     bordered
                     hover
                     table-layout="auto"
@@ -255,7 +255,6 @@ const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.sto
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';
 import {
-  dimensionsWithRemovedSpecs,
   historicalSpecCoefficient,
   historicalSpecPrice,
   removedSpecRowAttributes,
@@ -337,20 +336,11 @@ function storeSalesSpecRows(rows: TableRowData[]) {
   });
 }
 function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
-  const taskColumns: PrimaryTableCol[] = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];
-  const sharedDimensions = dimensionsWithRemovedSpecs(props.product.specDimensions, visibleRemovedSpecs.value).slice(0, -1);
-  return [...columns, ...taskColumns].map((column) => {
-    if (column.fixed && sharedDimensions.some((dimension) => dimension.key === column.colKey)) {
-      column = { ...column, className: 'shared-dimension' };
-    }
-    if (column.colKey === 'label') return { ...column, minWidth: 100 };
-    if (column.colKey === 'stock') return { ...column, title: '数量', minWidth: 80 };
-    if (column.colKey === 'cost') return { ...column, minWidth: 80 };
-    if (column.colKey === 'guide') return { ...column, minWidth: 148 };
+  const taskColumns: PrimaryTableCol[] = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
+  return [...columns, ...taskColumns].map(({ width: _width, minWidth: _minWidth, ...column }) => {
     if (column.colKey === 'sale')
       return {
         ...column,
-        minWidth: 176,
         title: () =>
           h('span', [
             h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'),
@@ -358,7 +348,7 @@ function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
           ]),
       };
     // TDesign treats a string title matching a cell slot as a header slot, which has no row.
-    const { title } = column;
+    const title = column.colKey === 'stock' ? '数量' : column.title;
     return typeof title === 'string' ? { ...column, title: () => title } : column;
   });
 }

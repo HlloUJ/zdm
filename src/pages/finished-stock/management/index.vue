@@ -286,7 +286,7 @@
                         ])
                   "
                 >
-                  <div v-if="salesSpecRows.length" ref="specTableElement" class="spec-table-block">
+                  <div v-if="salesSpecRows.length" class="spec-table-block">
                     <t-table
                       row-key="id"
                       class="inline-removed-spec-table"
@@ -295,7 +295,7 @@
                       :row-class-name="removedSpecRowClass"
                       :row-attributes="removedSpecRowAttributes"
                       :rowspan-and-colspan="specRowspanAndColspan"
-                      :table-content-width="specTableContentWidth"
+                      table-content-width="max-content"
                       bordered
                       hover
                       table-layout="auto"
@@ -686,7 +686,6 @@ import ProductListIdentity, { productIdentityColumnWidth } from '@/components/Pr
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
-import { useSpecTableLayout } from '../shared/useSpecTableLayout';
 import { useCommodityModule } from '@/composables/useCommodityModule';
 const commodity = useCommodityModule();
 
@@ -1516,21 +1515,19 @@ const salesSpecRows = computed<(SpecRow & { removedSpec?: CatalogSpecTask })[]>(
   const rows = mergeRemovedSpecRows<SpecRow & { removedSpec?: CatalogSpecTask }>(specRows.value, historical, (row) => row.skuId);
   return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
 });
-const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
-  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'cost', title: '成本价', minWidth: 80 },
-    { colKey: 'guide', title: requiredColumnTitle('指导价'), minWidth: 176 },
+const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
+  const priceColumns: PrimaryTableCol<TableRowData>[] = [
+    { colKey: 'cost', title: '成本价' },
+    { colKey: 'guide', title: requiredColumnTitle('指导价') },
     ...productPriceLevels.value.map((item) => ({
       colKey: `markup-${item.id}`,
       title: requiredColumnTitle(item.name),
-      minWidth: 176,
     })),
-    { colKey: 'quantity', title: '数量', minWidth: 80 },
+    { colKey: 'quantity', title: '数量' },
   ];
   const createSalesColumn = ({ key, label }: { key: string; label: string }): PrimaryTableCol<TableRowData> => ({
     colKey: key,
     title: label,
-    className: displayLayeredFields.value.slice(0, -1).includes(key) ? 'shared-dimension' : undefined,
   });
   const orderedSpecColumns: PrimaryTableCol<TableRowData>[] = displayLayeredFields.value.length
     ? displayLayeredFields.value.map((key) => createSalesColumn({
@@ -1539,15 +1536,13 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
           ?? displaySpecDimensions.value.find((dimension) => dimension.key === key)?.name
           ?? layeredFieldLabels.value[key] ?? key,
       }))
-    : [{ colKey: 'specText', title: '商品规格', minWidth: 100 }];
+    : [{ colKey: 'specText', title: '商品规格' }];
   const remainingSalesColumns = displaySalesFields.value
     .filter((field) => !displayLayeredFields.value.includes(field.key))
     .map(createSalesColumn);
-  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];
-  return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];
+  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
+  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];
 });
-const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();
-const specColumns = computed(() => fitColumns(baseSpecColumns.value));
 const specRowspanAndColspan = ({
   rowIndex,
   col,

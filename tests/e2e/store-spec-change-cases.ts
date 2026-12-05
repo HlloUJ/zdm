@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectRemovedSpecRowStyle, expectSpecTableTextFits } from './price-table-feedback';
 import { productWarehouseUrl } from './product-test-navigation';
 
 export function registerStoreSpecChangeCase(
@@ -11,6 +12,8 @@ export function registerStoreSpecChangeCase(
     await page.setViewportSize({ width: 1200, height: 820 });
     await login(page);
     const pending = { skuId: 101, state: 'pricing' };
+    const longTitle = '销售属性完整名称需要在较窄窗口下单行显示';
+    const longValue = '天然石材荔枝面浅灰色防渗透耐磨表面处理加厚定制款';
     const specDimensions = [
       { key: 'attribute_2', name: '材质', values: ['原木'] },
       { key: 'attribute_3', name: '颜色', values: ['原色'] },
@@ -23,7 +26,7 @@ export function registerStoreSpecChangeCase(
         attribute_3: '原色',
         attribute_4: length,
         attribute_5: '销售属性1',
-        attribute_6: '销售属性2',
+        attribute_6: longValue,
         attribute_7: '销售属性3',
       },
     });
@@ -36,7 +39,7 @@ export function registerStoreSpecChangeCase(
     let revision = 3;
     let writes = 0;
     const record = () => fixture({
-      specChanges: tasks, specRevision: revision, specDimensions,
+      specChanges: tasks, specRevision: revision, specDimensions, attributeNames: { attribute_7: longTitle },
       skus: [{ ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', salePrice: 150, priceMode: 'manual', saleCoefficient: 1.5 }],
     });
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
@@ -88,34 +91,11 @@ export function registerStoreSpecChangeCase(
     await edit.click();
     await expect(historical).toContainText('125.00');
     await expect(historical.locator('input')).toHaveCount(0);
-    await expect(table.locator('td.shared-dimension[rowspan="2"]')).toHaveCount(2);
-    const maxScroll = await viewport.evaluate((element) => element.scrollWidth - element.clientWidth);
-    expect(maxScroll).toBeGreaterThan(0);
-    for (const scrollLeft of [0, maxScroll / 2, maxScroll, 0]) {
-      await viewport.evaluate((element, offset) => { element.scrollLeft = offset; }, scrollLeft);
-      await expect.poll(() => historical.evaluate((element) => {
-        const row = element as HTMLTableRowElement;
-        const view = row.closest<HTMLElement>('.t-table__content')!;
-        const fixedCell = row.querySelector('td.t-table__cell--fixed-left-last')!;
-        const lastCell = row.cells[row.cells.length - 1];
-        const style = getComputedStyle(row, '::after');
-        const viewportLeft = view.getBoundingClientRect().left + view.clientLeft;
-        const start = Math.max(fixedCell.getBoundingClientRect().left, viewportLeft);
-        const end = Math.min(lastCell.getBoundingClientRect().right, viewportLeft + view.clientWidth);
-        const lineLeft = row.getBoundingClientRect().left + parseFloat(style.left);
-        const lineRight = lineLeft + parseFloat(style.width);
-        const inset = parseFloat(getComputedStyle(row).getPropertyValue('--td-comp-paddingLR-m'));
-        return {
-          left: Math.abs(lineLeft - start - inset),
-          right: Math.abs(end - lineRight - inset),
-          thickness: style.height,
-        };
-      })).toEqual({
-        left: expect.closeTo(0, 0),
-        right: expect.closeTo(0, 0),
-        thickness: '1px',
-      });
-    }
+    await expect(table.locator('td[rowspan="2"]')).toHaveCount(2);
+    await expectRemovedSpecRowStyle(historical);
+    await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
+    await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
+    await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
     await stage();
     expect(writes).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();

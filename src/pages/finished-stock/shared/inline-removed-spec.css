@@ -1,32 +1,20 @@
-.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1'])) {
+.inline-removed-spec-table > .t-table__content > table {
+  min-inline-size: 100%;
+}
+
+.inline-removed-spec-table :is(th, td) {
+  white-space: nowrap;
+}
+
+.inline-removed-spec-table .supplier-removed > td:not([rowspan]:not([rowspan='1'])) {
   background: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-secondary);
   vertical-align: middle;
-}
-
-.inline-removed-spec-table .supplier-removed > td:not(.shared-dimension, [rowspan]:not([rowspan='1']), .t-table__cell--fixed-left, .t-table__cell--fixed-right) {
-  position: relative;
-}
-
-.inline-removed-spec-table .supplier-removed {
-  position: relative;
-}
-
-.inline-removed-spec-table .supplier-removed::after {
-  content: '';
-  position: absolute;
-  /* The line spans the fixed specification cell and the scrolling price cells. */
-  z-index: 32;
-  left: calc(var(--spec-removal-strike-start, 0px) + var(--td-comp-paddingLR-m));
-  inset-block-start: 50%;
-  inline-size: max(0px, calc(var(--spec-removal-strike-span, 0px) - 2 * var(--td-comp-paddingLR-m)));
-  block-size: 1px;
-  background: var(--td-text-color-placeholder);
-  pointer-events: none;
 }
 
 .inline-removed-spec-table .removed-spec-price {
   display: grid;
-  grid-template-columns: 64px 88px;
+  grid-template-columns: minmax(64px, max-content) minmax(88px, max-content);
   gap: var(--td-comp-margin-xxs);
   align-items: center;
   min-block-size: calc(var(--td-comp-size-m) + 2 * var(--td-comp-margin-m));
