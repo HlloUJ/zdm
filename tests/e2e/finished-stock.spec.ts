@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
@@ -399,6 +400,18 @@ test('edits an initially empty rich product description with real toolbar action
     }),
   );
   await expect(rich.locator('.w-e-toolbar button[data-menu-key="uploadImage"]')).not.toHaveClass(/disabled/);
+  await page.route('**/api/open/media/rich-photo', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600"/></svg>',
+    }),
+  );
+  await page.route('**/api/open/media/rich-video', (route) =>
+    route.fulfill({
+      contentType: 'video/webm',
+      path: fileURLToPath(new URL('./fixtures/portrait-preview.webm', import.meta.url)),
+    }),
+  );
   const fileChooser = page.waitForEvent('filechooser');
   await rich.locator('.w-e-toolbar button[data-menu-key="uploadImage"]').click();
   await (
@@ -415,6 +428,17 @@ test('edits an initially empty rich product description with real toolbar action
     await videoChooser
   ).setFiles({ name: 'detail.webm', mimeType: 'video/webm', buffer: Buffer.from('detail-video') });
   await expect(editable.locator('video source')).toHaveAttribute('src', '/api/open/media/rich-video');
+  const expectMediaThumbnails = async (imageBoxHeight: string) => {
+    const image = editable.locator('img');
+    await expect(image).toHaveCSS('width', '192px');
+    await expect(image).toHaveCSS('height', imageBoxHeight);
+    await expect(image).toHaveCSS('object-fit', 'contain');
+    const video = editable.locator('video');
+    await expect(video).toHaveCSS('max-height', '120px');
+    await expect(video).toHaveCSS('object-fit', 'contain');
+    await expect(video.locator('..')).toHaveCSS('width', '192px');
+  };
+  await expectMediaThumbnails('96px');
   const mediaBlocks = () =>
     editable.evaluate((element) =>
       Array.from(element.children).map((block) =>
@@ -472,6 +496,77 @@ test('edits an initially empty rich product description with real toolbar action
   await (await failedChooser).setFiles({ name: 'failed.png', mimeType: 'image/png', buffer: Buffer.from('failed') });
   await expect(page.getByText('媒体上传失败', { exact: true })).toBeVisible();
   expect(await mediaBlocks()).toEqual(blocksBeforeFailure);
+
+  const videoThumbnail = editable.locator('.w-e-textarea-video-container').first();
+  await expect(videoThumbnail).toHaveCSS('margin-left', '0px');
+  await videoThumbnail.click({ position: { x: 4, y: 5 } });
+  const videoBlock = videoThumbnail.locator('..');
+  for (const [command, alignment] of [
+    ['justifyCenter', 'center'],
+    ['justifyRight', 'right'],
+    ['justifyLeft', 'left'],
+  ]) {
+    const button = rich.locator(`.w-e-toolbar button[data-menu-key="${command}"]`);
+    await expect(button).not.toHaveClass(/disabled/);
+    await button.click();
+    await expect(videoBlock).toHaveAttribute('data-product-video-align', alignment);
+    const { left, right } = await videoThumbnail.evaluate((element) => {
+      const inner = element.getBoundingClientRect();
+      const outer = element.parentElement!.getBoundingClientRect();
+      return { left: inner.left - outer.left, right: outer.right - inner.right };
+    });
+    if (alignment === 'center') expect(left).toBeCloseTo(right, 0);
+    else expect(alignment === 'left' ? left : right).toBeCloseTo(0, 0);
+  }
+  const paragraph = editable.locator('p').first();
+  await paragraph.click();
+  const alignCenter = rich.locator('.w-e-toolbar button[data-menu-key="justifyCenter"]');
+  await expect(alignCenter).not.toHaveClass(/disabled/);
+  await alignCenter.click();
+  await expect(paragraph).toHaveCSS('text-align', 'center');
+  await expect(videoBlock).toHaveAttribute('data-product-video-align', 'left');
+
+  await editable.press('ControlOrMeta+A');
+  const expectMixedAlignment = async (alignment: string) => {
+    const imageParagraphs = await editable.locator('p:has(img)').all();
+    expect(imageParagraphs).toHaveLength(3);
+    for (const imageParagraph of imageParagraphs) {
+      await expect(imageParagraph).toHaveCSS('text-align', alignment);
+    }
+    await expect(paragraph).toHaveCSS('text-align', alignment);
+    await expect(editable.locator(`[data-product-video-align="${alignment}"]`)).toHaveCount(3);
+  };
+  for (const [command, alignment] of [
+    ['justifyCenter', 'center'],
+    ['justifyRight', 'right'],
+    ['justifyLeft', 'left'],
+  ]) {
+    const button = rich.locator(`.w-e-toolbar button[data-menu-key="${command}"]`);
+    await expect(button).not.toHaveClass(/disabled/);
+    await button.click();
+    await expectMixedAlignment(alignment);
+  }
+  await editable.press('ControlOrMeta+z');
+  await expectMixedAlignment('right');
+
+  const savedProduct = {
+    ...productAttributeVersionFixture({ categoryId: 5 }),
+    id: 1,
+    categoryId: 5,
+    name: '已保存图文商品',
+    status: 'warehouse',
+    detail:
+      '<p>已保存正文</p><p><img src="/api/open/media/rich-photo" style="width: 1200px; height: 600px"></p>' +
+      '<div data-w-e-type="video" data-w-e-is-void><video src="/api/open/media/rich-video" controls></video></div>',
+  };
+  await page.route('**/api/admin/finished-products', (route) =>
+    route.fulfill({ json: { code: 0, data: [savedProduct] } }),
+  );
+  await page.goto(productWarehouseUrl('/supply-chain/finished-stock-management'));
+  await page.getByText('编辑', { exact: true }).click();
+  await expect(page).toHaveURL(/form=edit/);
+  await expect(editable).toContainText('已保存正文');
+  await expectMediaThumbnails('120px');
 });
 
 test('shows every publish section and navigates anchors without losing form input', async ({ page }) => {
@@ -1106,7 +1201,9 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
     mainImageUrls: ['/test-product.png'],
     videoMediaId: 2,
     videoUrl: '/test-product.mp4',
-    detail: '<p>保留详情</p>',
+    detail: '<p>保留详情</p><p><img src="/api/open/media/rich-photo" alt="正文商品图"></p>' +
+      '<div data-w-e-type="video" data-w-e-is-void>' +
+      '<video src="/api/open/media/rich-video" controls></video></div>',
     totalStock: 2,
     attributes: [{ attributeId: 1, attributeName: 'E2E 共享属性', value: 'E2E 共享属性值' }],
     variants: [{ id: 821, variantLabel: longSpec, displayMode: 'single', stock: 2, costPrice: 10 }],
@@ -1136,6 +1233,9 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
     expect(payload.variants[0].costPrice).toBe(15);
     expect(payload.guidePrices).toBeUndefined();
     expect(payload.markupPrices).toBeUndefined();
+    expect(payload.detail).toMatch(/<video[^>]*style="text-align:\s*right;"/);
+    expect(payload.detail).not.toContain('aligned-product-video');
+    product.detail = payload.detail;
     await route.fulfill({
       json: { code: 0, data: { ...product, variants: [{ ...product.variants[0], costPrice: 15 }] } },
     });
@@ -1181,9 +1281,29 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
   await expect(cost).toBeEnabled();
   await expect(cost).toHaveValue('10.00');
   await cost.fill('15');
+  const rich = editor.getByTestId('product-rich-editor');
+  const thumbnail = rich.locator('.w-e-textarea-video-container');
+  await expect(thumbnail).toHaveCSS('margin-left', '0px');
+  const editable = rich.locator('[contenteditable="true"]');
+  const textParagraph = editable.locator('p').filter({ hasText: '保留详情' });
+  const imageParagraph = editable.locator('p:has(img[alt="正文商品图"])');
+  await textParagraph.click();
+  await editable.press('ControlOrMeta+A');
+  const alignRight = rich.locator('.w-e-toolbar button[data-menu-key="justifyRight"]');
+  await expect(alignRight).not.toHaveClass(/disabled/);
+  await alignRight.click();
+  await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
+  await expect(textParagraph).toHaveCSS('text-align', 'right');
+  await expect(imageParagraph).toHaveCSS('text-align', 'right');
   await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
+  await page.reload();
+  await page.getByText('编辑', { exact: true }).click();
+  await expect(thumbnail.locator('..')).toHaveAttribute('data-product-video-align', 'right');
+  await expect(textParagraph).toHaveCSS('text-align', 'right');
+  await expect(imageParagraph).toHaveCSS('text-align', 'right');
+  await expect(thumbnail).toHaveCSS('margin-right', '0px');
 });
 
 test('supply-chain edit can select temporarily not shelved for a selling product', async ({ page }) => {
