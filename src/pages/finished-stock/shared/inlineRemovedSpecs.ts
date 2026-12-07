@@ -65,10 +65,8 @@ type SpecEditorSpan = (cell: SpecEditorCell) => { rowspan?: number } | undefined
 
 export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[]) {
   const values = rows.map((row) => fields.map((key) => String(row[key] ?? '')));
-  // Each restoration draft has its own editable inputs.
-  const editableGroups = rows.map((row) => row.reactivatedFromSkuId ?? 'shared');
   return ({ rowIndex, col }: SpecEditorCell) =>
-    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey), editableGroups);
+    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey));
 }
 
 export function withSpecEditorCellStyles(columns: PrimaryTableCol[], rows: TableRowData[], span: SpecEditorSpan) {

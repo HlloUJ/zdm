@@ -94,13 +94,15 @@ export function useFinishedStockSpecDialog({
     specDialogVisible.value = false;
   };
   const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);
-  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));
-  const isSavedSingleSpec = (item: SingleSpecItem) => specStructureLocked.value && item.sourceRow?.skuId != null;
+  const hasLockedSpecStructure = (row: SpecRow) =>
+    (lockSavedSpecs.value && row.skuId != null) || (row.mode === 'layered' && row.reactivatedFromSkuId != null);
+  const specStructureLocked = computed(() => specRows.value.some(hasLockedSpecStructure));
+  const isSavedSingleSpec = (item: SingleSpecItem) => lockSavedSpecs.value && item.sourceRow?.skuId != null;
   const lockedLayeredValueIds = computed(() => {
     if (!specStructureLocked.value) return new Set<number>();
     return new Set(
       layeredSpecDrafts.value
-        .filter((draft) => draft.sourceRow.skuId != null)
+        .filter((draft) => hasLockedSpecStructure(draft.sourceRow))
         .flatMap((draft) => Object.values(draft.valueIds))
         .filter((id) => id !== undefined),
     );

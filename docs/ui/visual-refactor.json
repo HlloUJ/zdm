@@ -5842,6 +5842,13 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: string[]) =>\n    row.slice(0, fieldIndex + 1).every((value, index) => candidate[index] === value);\n  if (rowIndex > 0 && sameGroup(values[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < values.length && sameGroup(values[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n}\n",
           "after": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number, groups?: readonly (string | number)[]) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: number) =>\n    groups?.[candidate] === groups?.[rowIndex] &&\n    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);\n  if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < values.length && sameGroup(rowIndex + rowspan)) rowspan += 1;\n  return { rowspan, colspan: 1 };\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number, groups?: readonly (string | number)[]) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: number) =>\n    groups?.[candidate] === groups?.[rowIndex] &&\n    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);\n  if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n",
+          "after": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: number) =>\n    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);\n  if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n"
         }
       ]
     },
@@ -6267,6 +6274,13 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "}\nexport interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n",
           "after": "}\nexport interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  reactivatedFromSkuId?: number;\n  reactivatedAttributes?: Record<string, string>;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "export interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  reactivatedFromSkuId?: number;\n  reactivatedAttributes?: Record<string, string>;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n",
+          "after": "export interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  reactivatedFromSkuId?: number;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n"
         }
       ]
     },
@@ -6680,6 +6694,13 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "    selectedSpecGroups,\n    addSingleSpec,\n    removeSingleSpec,\n    isDuplicateSingleSpec,\n    isDuplicateSpecValue,\n    isSpecOptionSelected,\n",
           "after": "    selectedSpecGroups,\n    addSingleSpec,\n    removeSingleSpec,\n    isSavedSingleSpec,\n    isDuplicateSingleSpec,\n    isDuplicateSpecValue,\n    isSpecOptionSelected,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "    specDialogVisible.value = false;\n  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));\n  const isSavedSingleSpec = (item: SingleSpecItem) => specStructureLocked.value && item.sourceRow?.skuId != null;\n  const lockedLayeredValueIds = computed(() => {\n    if (!specStructureLocked.value) return new Set<number>();\n    return new Set(\n      layeredSpecDrafts.value\n        .filter((draft) => draft.sourceRow.skuId != null)\n        .flatMap((draft) => Object.values(draft.valueIds))\n        .filter((id) => id !== undefined),\n    );\n",
+          "after": "    specDialogVisible.value = false;\n  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const hasLockedSpecStructure = (row: SpecRow) =>\n    (lockSavedSpecs.value && row.skuId != null) || (row.mode === 'layered' && row.reactivatedFromSkuId != null);\n  const specStructureLocked = computed(() => specRows.value.some(hasLockedSpecStructure));\n  const isSavedSingleSpec = (item: SingleSpecItem) => lockSavedSpecs.value && item.sourceRow?.skuId != null;\n  const lockedLayeredValueIds = computed(() => {\n    if (!specStructureLocked.value) return new Set<number>();\n    return new Set(\n      layeredSpecDrafts.value\n        .filter((draft) => hasLockedSpecStructure(draft.sourceRow))\n        .flatMap((draft) => Object.values(draft.valueIds))\n        .filter((id) => id !== undefined),\n    );\n"
         }
       ]
     },
@@ -10925,6 +10946,41 @@
           "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
           "before": "  ];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n",
           "after": "  ];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst specColumns = computed(() =>\n  fitColumns(withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value)),\n);\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"displayLayeredFields.includes(field.key) && row.reactivatedFromSkuId == null\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"displayLayeredFields.includes(field.key)\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "    return { ...dimension, values: [...new Set([...dimension.values, ...values])] };\n  });\n});\nconst displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(activeSpecDimensions.value, archivedSpecs.value));\nconst displayLayeredFields = computed<LayeredSpecField[]>(() => {\n  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;\n  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n",
+          "after": "    return { ...dimension, values: [...new Set([...dimension.values, ...values])] };\n  });\n});\nconst displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value));\nconst displayLayeredFields = computed<LayeredSpecField[]>(() => {\n  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;\n  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "  }\n  return Array.from(fields, ([key, label]) => ({ key, label }));\n});\nconst salesSpecRows = computed(() => {\n  const active = specRows.value;\n  const activeSkuIds = new Set(active.map((row) => row.skuId));\n",
+          "after": "  }\n  return Array.from(fields, ([key, label]) => ({ key, label }));\n});\nconst sourceSkuOrder = (row: SpecRow) => row.skuId ?? row.reactivatedFromSkuId;\nconst salesSpecRows = computed(() => {\n  const active = specRows.value;\n  const activeSkuIds = new Set(active.map((row) => row.skuId));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;\n  const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);\n  if (!displayLayeredFields.value.length) return rows;\n  const dimensionOrder = dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value);\n  return orderLayeredRows(rows.map((row) => ({\n    row,\n    ...Object.fromEntries(displayLayeredFields.value.map((field) => [\n      field, row.reactivatedAttributes?.[field] ?? row[field],\n    ])),\n  })), dimensionOrder).map(({ row }) => row);\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n",
+          "after": "  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，重新启用沿用原规格行和原分层，构建规格所用属性只读。",
+          "before": "  if (!specRows.value.length) {\n    confirmedSpecMode.value = row.mode;\n    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {\n      confirmedSpecDimensions.value = copySpecDimensions(row.removedSpec.snapshot?.dimensions);\n      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n    }\n  }\n  const mode = confirmedSpecMode.value;\n  specRows.value.push(createBaseSpecRow({\n    ...row,\n    id: createDraftId(),\n    skuId: undefined,\n    removedSpec: undefined,\n    reactivatedFromSkuId: row.skuId,\n    reactivatedAttributes: Object.fromEntries(confirmedLayeredFields.value.map((field) => [field, String(row[field] ?? '')])),\n    mode,\n    specText: mode === 'single' ? row.specText : '',\n  }));\n};\nconst validateProductForm = () => {\n  if (\n",
+          "after": "  if (!specRows.value.length) {\n    confirmedSpecMode.value = row.mode;\n    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {\n      confirmedSpecDimensions.value = copySpecDimensions(displaySpecDimensions.value);\n      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n    }\n  }\n  const mode = confirmedSpecMode.value;\n  const restored: SpecRow = {\n    ...row,\n    skuId: undefined,\n    removedSpec: undefined,\n    reactivatedFromSkuId: row.skuId,\n    mode,\n    specText: mode === 'single' ? row.specText : '',\n  };\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\nconst validateProductForm = () => {\n  if (\n"
         }
       ]
     },

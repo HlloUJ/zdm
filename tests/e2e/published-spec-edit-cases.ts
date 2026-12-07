@@ -3,7 +3,7 @@ import { expectRemovedSpecRowStyle } from './price-table-feedback';
 
 type SpecMode = 'single' | 'layered';
 
-export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3) => Promise<Locator>) {
+export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean) => Promise<Locator>) {
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
       const dialog = await openEditor(page, 'layered', depth);
@@ -27,6 +27,29 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(rows).toHaveCount(4);
     });
   }
+  test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', undefined, true);
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    const table = page.locator('.spec-table-block .t-table');
+    const rows = table.locator('tbody tr');
+    const original = rows.first();
+    await expect(original).toHaveClass(/spec-removal-handled/);
+    await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
+    await original.getByText('重新启用', { exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(original).toHaveAttribute('data-test-original-row', 'yes');
+    await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
+    await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
+    await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('10.00');
+    await page.getByRole('button', { name: '编辑规格', exact: true }).click();
+    const color = dialog.getByPlaceholder('请输入颜色', { exact: true }).first();
+    const size = dialog.getByPlaceholder('请输入尺寸', { exact: true }).first();
+    await expect(color).toHaveValue('白色');
+    await expect(color).toBeDisabled();
+    await expect(size).toHaveValue('大号');
+    await expect(size).toBeDisabled();
+  });
+
   for (const mode of ['single', 'layered'] as const) {
     test(`published ${mode} specification deletion keeps table and column widths stable`, async ({ page }) => {
       await page.setViewportSize({ width: 1694, height: 900 });
@@ -61,22 +84,37 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(table.getByText('重新启用', { exact: true })).toHaveCount(1);
     });
 
-    test(`published ${mode} can reactivate a staged removal with editable values`, async ({ page }) => {
+    test(`published ${mode} reactivates a staged removal in its original row`, async ({ page }) => {
       const dialog = await openEditor(page, mode);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const table = page.locator('.spec-table-block .t-table');
-      await table.getByText('删除', { exact: true }).last().click();
-      const deleted = table.locator('tr.spec-removal-handled');
-      await expect(deleted).toContainText('20.00');
-      await deleted.getByText('重新启用', { exact: true }).click();
-      await expect(deleted).toHaveCount(0);
-      const cost = table.getByPlaceholder('请输入价格', { exact: true });
-      const stock = table.locator('.quantity-editor input');
-      const attribute = table.getByPlaceholder(mode === 'single' ? '请输入商品规格' : '请输入颜色', { exact: true });
-      await expect(cost).toHaveValue('20.00');
-      await expect(stock).toHaveValue('3');
-      await expect(attribute).toHaveValue(mode === 'single' ? '加长款' : '黑色');
-      await attribute.fill('恢复值');
+      const rows = table.locator('tbody tr');
+      const original = rows.first();
+      await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
+      await original.getByText('删除', { exact: true }).click();
+      await expect(original).toHaveClass(/spec-removal-handled/);
+      await expect(original).toContainText('10.00');
+      await original.getByText('重新启用', { exact: true }).click();
+      await expect(rows).toHaveCount(2);
+      await expect(original).toHaveAttribute('data-test-original-row', 'yes');
+      await expect(original).not.toHaveClass(/spec-removal-handled/);
+      const cost = original.getByPlaceholder('请输入价格', { exact: true });
+      const stock = original.locator('.quantity-editor input');
+      const note = original.getByPlaceholder('请输入说明', { exact: true });
+      await expect(cost).toHaveValue('10.00');
+      await expect(stock).toHaveValue('2');
+      await expect(note).toHaveValue('原规格说明');
+      if (mode === 'layered') {
+        await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
+        await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
+        await expect(original.getByPlaceholder('请输入颜色', { exact: true })).toHaveCount(0);
+        await expect(original.getByPlaceholder('请输入尺寸', { exact: true })).toHaveCount(0);
+      } else {
+        const name = original.getByPlaceholder('请输入商品规格', { exact: true });
+        await expect(name).toHaveValue('标准款');
+        await name.fill('恢复值');
+      }
+      await note.fill('恢复说明');
       await cost.fill('23');
       await stock.fill('4');
       const request = page.waitForRequest((candidate) =>
@@ -84,14 +122,17 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const payload = (await request).postDataJSON();
       expect(payload.variants).toHaveLength(2);
-      expect(payload.variants.find((row: { reactivatedFromSkuId?: number }) => row.reactivatedFromSkuId === 952))
+      expect(payload.variants.find((row: { reactivatedFromSkuId?: number }) => row.reactivatedFromSkuId === 951))
         .toEqual(expect.objectContaining({
-          reactivatedFromSkuId: 952,
+          reactivatedFromSkuId: 951,
           costPrice: 23,
           stock: 4,
-          variantLabel: mode === 'single' ? '恢复值' : '恢复值 / 小号',
+          variantLabel: mode === 'single' ? '恢复值' : '白色 / 大号',
+          salesAttributes: mode === 'single'
+            ? { attribute_2: '', attribute_3: '', attribute_4: '恢复说明' }
+            : { attribute_2: '白色', attribute_3: '大号', attribute_4: '恢复说明' },
         }));
-      expect(payload.variants.some((row: { id?: number }) => row.id === 952)).toBe(false);
+      expect(payload.variants.some((row: { id?: number }) => row.id === 951)).toBe(false);
     });
 
     test(`published ${mode} specifications keep their identity during add, delete and batch fill`, async ({ page }) => {

@@ -466,7 +466,7 @@
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <span
-                          v-if="displayLayeredFields.includes(field.key) && row.reactivatedFromSkuId == null"
+                          v-if="displayLayeredFields.includes(field.key)"
                           :class="{ 'readonly-spec-value': isOperationsEdit }"
                         >
                           {{ row[field.key] || '-' }}
@@ -2428,7 +2428,7 @@ const activeSpecDimensions = computed(() => {
     return { ...dimension, values: [...new Set([...dimension.values, ...values])] };
   });
 });
-const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(activeSpecDimensions.value, archivedSpecs.value));
+const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value));
 const displayLayeredFields = computed<LayeredSpecField[]>(() => {
   if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;
   return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);
@@ -2442,6 +2442,7 @@ const archivedSalesFields = computed(() => {
   }
   return Array.from(fields, ([key, label]) => ({ key, label }));
 });
+const sourceSkuOrder = (row: SpecRow) => row.skuId ?? row.reactivatedFromSkuId;
 const salesSpecRows = computed(() => {
   const active = specRows.value;
   const activeSkuIds = new Set(active.map((row) => row.skuId));
@@ -2457,15 +2458,8 @@ const salesSpecRows = computed(() => {
   const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]
     .filter((row) => !restoredIds.has(row.skuId));
   if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;
-  const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);
-  if (!displayLayeredFields.value.length) return rows;
-  const dimensionOrder = dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value);
-  return orderLayeredRows(rows.map((row) => ({
-    row,
-    ...Object.fromEntries(displayLayeredFields.value.map((field) => [
-      field, row.reactivatedAttributes?.[field] ?? row[field],
-    ])),
-  })), dimensionOrder).map(({ row }) => row);
+  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
+  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
 });
 const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   formPageMode.value = mode;
@@ -2771,21 +2765,20 @@ const reactivateSpec = (row: SpecRow) => {
   if (!specRows.value.length) {
     confirmedSpecMode.value = row.mode;
     if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {
-      confirmedSpecDimensions.value = copySpecDimensions(row.removedSpec.snapshot?.dimensions);
+      confirmedSpecDimensions.value = copySpecDimensions(displaySpecDimensions.value);
       confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);
     }
   }
   const mode = confirmedSpecMode.value;
-  specRows.value.push(createBaseSpecRow({
+  const restored: SpecRow = {
     ...row,
-    id: createDraftId(),
     skuId: undefined,
     removedSpec: undefined,
     reactivatedFromSkuId: row.skuId,
-    reactivatedAttributes: Object.fromEntries(confirmedLayeredFields.value.map((field) => [field, String(row[field] ?? '')])),
     mode,
     specText: mode === 'single' ? row.specText : '',
-  }));
+  };
+  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);
 };
 const validateProductForm = () => {
   if (

@@ -2020,6 +2020,7 @@ async function openSpecConversionFixture(
   extraAttributes: Record<string, string> = {},
   versionOptions?: {
     groupedDepth?: 2 | 3;
+    archivedFirst?: boolean;
     skuFlags?: Record<number, boolean>;
     latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
     firstShelved?: boolean;
@@ -2135,6 +2136,13 @@ async function openSpecConversionFixture(
       },
     }),
   );
+  if (versionOptions?.archivedFirst) {
+    const variant = product.variants.shift()!;
+    Object.assign(product, {
+      totalStock: product.variants.reduce((sum, item) => sum + item.stock, 0),
+      specChanges: [{ skuId: variant.id, state: 'removed', handled: true, snapshot: { variant } }],
+    });
+  }
   if (versionOptions?.groupedDepth) {
     const depth = versionOptions.groupedDepth;
     if (depth === 3) product.specDimensions.push({ key: 'attribute_4', name: '说明', values: ['甲', '乙'] });
@@ -2157,10 +2165,11 @@ async function openSpecConversionFixture(
   return page.locator('.spec-dialog');
 }
 
-registerPublishedSpecEditTests((page, mode, groupedDepth) =>
+registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
     firstShelved: true,
     groupedDepth,
+    archivedFirst,
     status: mode === 'layered' ? 'selling' : 'warehouse',
   }),
 );
