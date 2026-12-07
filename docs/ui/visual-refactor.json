@@ -3560,6 +3560,20 @@
           "reason": "按已确认的商品状态规则展示来源标签和本端操作",
           "before": "}\nconst sourceMessage = computed(() => props.product.sourceMessage || '上游商品不可用');\nconst dimensions = computed(() => props.product.specDimensions ?? []);\n",
           "after": "}\nconst dimensions = computed(() => props.product.specDimensions ?? []);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  sales?: (props: {\n    rows: TableRowData[];\n    columns: PrimaryTableCol[];\n    span: (data: { rowIndex: number; col: PrimaryTableCol }) => { rowspan?: number; colspan?: number } | undefined;\n  }) => VNode[];\n}>();\nconst emit = defineEmits<{ preview: [media: { url: string }, type: 'image' | 'video'] }>();\n",
+          "after": "  sales?: (props: {\n    rows: TableRowData[];\n    columns: PrimaryTableCol[];\n    span: (data: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) => { rowspan?: number; colspan?: number } | undefined;\n  }) => VNode[];\n}>();\nconst emit = defineEmits<{ preview: [media: { url: string }, type: 'image' | 'video'] }>();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>\n  layeredCellSpan(\n    rows.value.map((row) =>\n      layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n    ),\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n</script>\n\n",
+          "after": "  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    groups,\n  );\n</script>\n\n"
         }
       ]
     },
@@ -5732,16 +5746,62 @@
           "reason": "任务 029 本轮验收反馈，规格表列宽按标题和内容自动确定，使用浅灰背景和深灰文字识别历史规格。",
           "before": "          ?? layeredFieldLabels.value[key] ?? key,\n      }))\n    : [{ colKey: 'specText', title: '商品规格', minWidth: 100 }];\n  const remainingSalesColumns = displaySalesFields.value\n    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = ({\n  rowIndex,\n",
           "after": "          ?? layeredFieldLabels.value[key] ?? key,\n      }))\n    : [{ colKey: 'specText', title: '商品规格' }];\n  const remainingSalesColumns = displaySalesFields.value\n    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = ({\n  rowIndex,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                        <div class=\"spec-name-cell\">\n                          <span>{{ row.specText || '-' }}</span>\n                        </div>\n                      </template>\n                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n",
+          "after": "                        <div class=\"spec-name-cell\">\n                          <span>{{ row.specText || '-' }}</span>\n                        </div>\n                        <t-tag v-if=\"pendingPrices.has(row.skuId)\" theme=\"warning\" variant=\"light\">供应链新增</t-tag>\n                      </template>\n                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        <div v-if=\"field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)\">\n                          <t-tag theme=\"warning\" variant=\"light\">供应链新增</t-tag>\n                        </div>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                      </template>\n                      <template #specTask=\"{ row }\">\n                        <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                          <t-tag theme=\"warning\" variant=\"light\">待定价</t-tag>\n                          <t-link theme=\"primary\" :disabled=\"saving\" @click=\"submitProductForm(row.skuId)\">保存该规格</t-link>\n                        </t-space>\n                      </template>\n",
+          "after": "                      </template>\n                      <template #specTask=\"{ row }\">\n                        <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                          <t-link theme=\"primary\" :disabled=\"saving\" @click=\"submitProductForm(row.skuId)\">保存该规格</t-link>\n                        </t-space>\n                      </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n",
+          "after": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = ({\n  rowIndex,\n  col,\n}: {\n  rowIndex: number;\n  col: {\n    colKey?: string;\n  };\n}) => {\n  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);\n  if (fieldIndex < 0) return {};\n  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);\n  const row = salesSpecRows.value[rowIndex];\n  if (!row) return {};\n  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);\n  if (rowIndex > 0 && sameGroup(salesSpecRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < salesSpecRows.value.length && sameGroup(salesSpecRows.value[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchEditableSalesFields = computed(() =>\n  editableSalesFields(\n    salesAttributeFields.value,\n",
+          "after": "  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n  editableSalesFields(\n    salesAttributeFields.value,\n"
         }
       ]
     },
     "src/pages/finished-stock/management/layeredSpecs.test.ts": {
       "content": "2412ee03460ff2409c9736fbc4d14d891763cbc368085fc1a3bdf9ee94ab150f",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    expect(layeredCellSpan(values, 0, -1)).toEqual({});\n  });\n});\n",
+          "after": "    expect(layeredCellSpan(values, 0, -1)).toEqual({});\n  });\n});\n\ndescribe('规格删除状态对分层合并的影响', () => {\n  const dimensions = [['选项2', '5623', '甲'], ['选项2', '5623', '乙'], ['选项2', '5624', '甲'], ['选项2', '5624', '乙']];\n\n  it.each([2, 3])('第 %i 层表格按状态切开混合组，同状态合并单元格仍可铺满颜色', (layers) => {\n    const values = dimensions.map((row) => row.slice(0, layers));\n    const groups = ['handled', 'handled', 'pending', 'active'];\n    expect(layeredCellSpan(values, 0, 0, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 0, 1, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 1, 1, groups)).toEqual({ rowspan: 0, colspan: 0 });\n    expect(layeredCellSpan(values, 2, 0, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    expect(layeredCellSpan(values, 3, 1, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    if (layers === 3) expect(layeredCellSpan(values, 0, 2, groups)).toEqual({ rowspan: 1, colspan: 1 });\n  });\n\n  it('单层展示没有需要合并的列', () => {\n    expect(layeredCellSpan([[], []], 0, -1, ['handled', 'active'])).toEqual({});\n  });\n});\n"
+        }
+      ]
     },
     "src/pages/finished-stock/management/layeredSpecs.ts": {
       "content": "05ca5e7829705805c52509a7312925161f6bcc902335e364d04023e3c62715e9",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: string[]) =>\n    row.slice(0, fieldIndex + 1).every((value, index) => candidate[index] === value);\n  if (rowIndex > 0 && sameGroup(values[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < values.length && sameGroup(values[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n}\n",
+          "after": "  return fields.filter((field) => !layeredKeys.includes(field.key));\n}\n\nexport function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number, groups?: readonly (string | number)[]) {\n  if (fieldIndex < 0 || !values[rowIndex]) return {};\n  const row = values[rowIndex];\n  const sameGroup = (candidate: number) =>\n    groups?.[candidate] === groups?.[rowIndex] &&\n    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);\n  if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < values.length && sameGroup(rowIndex + rowspan)) rowspan += 1;\n  return { rowspan, colspan: 1 };\n}\n"
+        }
+      ]
     },
     "src/pages/finished-stock/management/offShelfSorting.test.ts": {
       "content": "50fa807fb692004d40754821f5e0cc29dea8dd47ed7ead3ce3a9e465470c1077",
@@ -6004,6 +6064,20 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0, tab: 'sales', message: '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n",
           "after": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "      );\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];\n  }\n  if (input.specMode === 'layered' && specRows.length) {\n    if (!input.specDimensionsCount) {\n      issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });\n    }\n",
+          "after": "      );\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];\n  }\n  const reactivatedRows = specRows.filter((row) => row.reactivatedFromSkuId != null);\n  if (input.specMode === 'single' && reactivatedRows.length) {\n    const names = specRows.map((row) => row.specText.trim());\n    if (reactivatedRows.some((row) => !row.specText.trim())) {\n      issues.push({ kind: 'warning', tab: 'sales', message: '请输入商品规格' });\n    } else if (new Set(names).size !== names.length) {\n      issues.push({ kind: 'error', message: '商品规格名称不能重复' });\n    }\n  }\n  if (input.specMode === 'layered' && specRows.length) {\n    if (reactivatedRows.some((row) => input.layeredFields.some((key) => !String(row[key] ?? '').trim()))) {\n      issues.push({ kind: 'error', message: '请补充每条规格的属性值' });\n    }\n    if (!input.specDimensionsCount) {\n      issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? locked(row) || isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n",
+          "after": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n    { valid: specRows.length > 0, tab: 'sales', message: input.editingProduct ? '至少保留一个规格' : '请创建销售规格' },\n    {\n      valid: specRows.every((row) =>\n        client === 'supply-chain' ? locked(row) || isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),\n"
         }
       ]
     },
@@ -6144,6 +6218,13 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "  current: number;\n  pageSize: number;\n}\nexport interface StockItem extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n",
           "after": "  current: number;\n  pageSize: number;\n}\nexport interface StockItem extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "}\nexport interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n",
+          "after": "}\nexport interface SpecRow extends TableRowData {\n  removedSpec?: CatalogSpecTask;\n  reactivatedFromSkuId?: number;\n  reactivatedAttributes?: Record<string, string>;\n  _specOriginFields?: LayeredSpecField[];\n  _specValueIds?: Partial<Record<LayeredSpecField, number>>;\n  id: number;\n"
         }
       ]
     },
@@ -6219,6 +6300,13 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "        ...editable,\n      };\n    }),\n    status,\n  };\n};\n\n",
           "after": "        ...editable,\n      };\n    }),\n  };\n};\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "      }\n      return {\n        id: row.skuId,\n        variantLabel: context.variantLabel(row),\n        displayMode: row.mode,\n        salesAttributes: Object.fromEntries(\n",
+          "after": "      }\n      return {\n        id: row.skuId,\n        reactivatedFromSkuId: row.reactivatedFromSkuId,\n        variantLabel: context.variantLabel(row),\n        displayMode: row.mode,\n        salesAttributes: Object.fromEntries(\n"
         }
       ]
     },
@@ -6480,6 +6568,76 @@
           "reason": "任务 029 验收反馈，首次上架后已有规格直接显示文本，新规格和可维护字段分开处理。",
           "before": "    isSpecGroupDisabled,\n    toggleSpecGroup,\n    resetSpecDialog,\n    confirmCreateSpec,\n    specToPriceRow,\n  };\n",
           "after": "    isSpecGroupDisabled,\n    toggleSpecGroup,\n    resetSpecDialog,\n    specStructureLocked,\n    lockedLayeredValueIds,\n    confirmCreateSpec,\n    specToPriceRow,\n  };\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));\n  const lockedLayeredValueIds = computed(() => {\n    if (!lockSavedSpecs.value) return new Set<number>();\n    return new Set(\n      layeredSpecDrafts.value\n        .filter((draft) => draft.sourceRow.skuId != null)\n",
+          "after": "  };\n  const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);\n  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));\n  const isSavedSingleSpec = (item: SingleSpecItem) => specStructureLocked.value && item.sourceRow?.skuId != null;\n  const lockedLayeredValueIds = computed(() => {\n    if (!specStructureLocked.value) return new Set<number>();\n    return new Set(\n      layeredSpecDrafts.value\n        .filter((draft) => draft.sourceRow.skuId != null)\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  const specModeConfirmMessage =\n    '您正在从【单层展示】切换至【分层展示】。本次切换将清空已填写的规格数据，请按分层结构重新配置。点击下方「重置」可恢复本次打开时的配置。';\n  const requestSpecModeChange = (value: unknown) => {\n    if ((value !== 'single' && value !== 'layered') || value === specMode.value) return;\n    if (value === 'layered' && singleSpecs.value.some((item) => item.text.trim())) {\n      pendingSpecMode.value = value;\n      specModeConfirmVisible.value = true;\n",
+          "after": "  const specModeConfirmMessage =\n    '您正在从【单层展示】切换至【分层展示】。本次切换将清空已填写的规格数据，请按分层结构重新配置。点击下方「重置」可恢复本次打开时的配置。';\n  const requestSpecModeChange = (value: unknown) => {\n    if (specStructureLocked.value || (value !== 'single' && value !== 'layered') || value === specMode.value) return;\n    if (value === 'layered' && singleSpecs.value.some((item) => item.text.trim())) {\n      pendingSpecMode.value = value;\n      specModeConfirmVisible.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    id: number;\n  } | null>(null);\n  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField, id: number) => {\n    draggedSpecField.value = null;\n    draggedSpecValue.value = { field, id };\n    if (event.dataTransfer) {\n",
+          "after": "    id: number;\n  } | null>(null);\n  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField, id: number) => {\n    if (lockedLayeredValueIds.value.has(id)) return;\n    draggedSpecField.value = null;\n    draggedSpecValue.value = { field, id };\n    if (event.dataTransfer) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    if (!source) return;\n    event.stopPropagation();\n    draggedSpecValue.value = null;\n    if (source.field !== group.field) return;\n    const sourceIndex = group.values.findIndex((value) => value.id === source.id);\n    const targetIndex = group.values.findIndex((value) => value.id === targetId);\n    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;\n",
+          "after": "    if (!source) return;\n    event.stopPropagation();\n    draggedSpecValue.value = null;\n    if (source.field !== group.field || lockedLayeredValueIds.value.has(targetId)) return;\n    const sourceIndex = group.values.findIndex((value) => value.id === source.id);\n    const targetIndex = group.values.findIndex((value) => value.id === targetId);\n    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  };\n  const draggedSpecField = ref<LayeredSpecField | null>(null);\n  const startSpecGroupDrag = (event: DragEvent, field: LayeredSpecField) => {\n    draggedSpecValue.value = null;\n    draggedSpecField.value = field;\n    if (event.dataTransfer) {\n",
+          "after": "  };\n  const draggedSpecField = ref<LayeredSpecField | null>(null);\n  const startSpecGroupDrag = (event: DragEvent, field: LayeredSpecField) => {\n    if (specStructureLocked.value) return;\n    draggedSpecValue.value = null;\n    draggedSpecField.value = field;\n    if (event.dataTransfer) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    }\n  };\n  const dropSpecGroup = (targetField: LayeredSpecField) => {\n    const sourceIndex = specGroups.findIndex((group) => group.field === draggedSpecField.value);\n    const targetIndex = specGroups.findIndex((group) => group.field === targetField);\n    draggedSpecField.value = null;\n",
+          "after": "    }\n  };\n  const dropSpecGroup = (targetField: LayeredSpecField) => {\n    if (specStructureLocked.value) return;\n    const sourceIndex = specGroups.findIndex((group) => group.field === draggedSpecField.value);\n    const targetIndex = specGroups.findIndex((group) => group.field === targetField);\n    draggedSpecField.value = null;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    singleSpecs.value.push(createSingleSpecItem());\n  };\n  const removeSingleSpec = (index: number) => {\n    if (singleSpecs.value.length <= 1) {\n      adminFeedback.warning('至少需要输入一个商品规格');\n      return;\n",
+          "after": "    singleSpecs.value.push(createSingleSpecItem());\n  };\n  const removeSingleSpec = (index: number) => {\n    const item = singleSpecs.value[index];\n    if (!item || isSavedSingleSpec(item)) return;\n    if (singleSpecs.value.length <= 1) {\n      adminFeedback.warning('至少需要输入一个商品规格');\n      return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  };\n  const removeSpecValue = (name: string, index: number) => {\n    const group = specGroups.find((item) => item.name === name);\n    if (!group) return;\n    if (group.values.length <= 1) {\n      adminFeedback.warning('至少需要输入一个属性值');\n      return;\n",
+          "after": "  };\n  const removeSpecValue = (name: string, index: number) => {\n    const group = specGroups.find((item) => item.name === name);\n    const item = group?.values[index];\n    if (!group || !item || lockedLayeredValueIds.value.has(item.id)) return;\n    if (group.values.length <= 1) {\n      adminFeedback.warning('至少需要输入一个属性值');\n      return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  };\n  const MAX_SPEC_GROUPS = 3;\n  const isSpecGroupDisabled = (group: SpecGroup) =>\n    !group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS;\n  const toggleSpecGroup = (group: SpecGroup) => {\n    if (isSpecGroupDisabled(group)) return;\n    group.selected = !group.selected;\n",
+          "after": "  };\n  const MAX_SPEC_GROUPS = 3;\n  const isSpecGroupDisabled = (group: SpecGroup) =>\n    specStructureLocked.value || (!group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS);\n  const toggleSpecGroup = (group: SpecGroup) => {\n    if (isSpecGroupDisabled(group)) return;\n    group.selected = !group.selected;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    selectedSpecGroups,\n    addSingleSpec,\n    removeSingleSpec,\n    isDuplicateSingleSpec,\n    isDuplicateSpecValue,\n    isSpecOptionSelected,\n",
+          "after": "    selectedSpecGroups,\n    addSingleSpec,\n    removeSingleSpec,\n    isSavedSingleSpec,\n    isDuplicateSingleSpec,\n    isDuplicateSpecValue,\n    isSpecOptionSelected,\n"
         }
       ]
     },
@@ -6888,6 +7046,27 @@
           "reason": "用户指定门店成品现货和配件编辑页销售规格表中商品售价列的紧凑空值占位。",
           "before": "                          label=\"商品售价\"\n                          placeholder=\"请输入商品售价\"\n",
           "after": "                          label=\"商品售价\"\n                          placeholder=\"售价\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                    :columns=\"editorColumns(columns)\"\n                    :row-class-name=\"removedSpecRowClass\"\n                    :row-attributes=\"removedSpecRowAttributes\"\n                    :rowspan-and-colspan=\"span\"\n                    table-content-width=\"max-content\"\n                    bordered\n                    hover\n",
+          "after": "                    :columns=\"editorColumns(columns)\"\n                    :row-class-name=\"removedSpecRowClass\"\n                    :row-attributes=\"removedSpecRowAttributes\"\n                    :rowspan-and-colspan=\"(context: Parameters<typeof span>[0]) => span(context, storeSalesSpecRows(rows).map(specEditorRowGroup))\"\n                    table-content-width=\"max-content\"\n                    bordered\n                    hover\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                      <InlineRemovedSpecAction\n                        v-if=\"key === 'cost' && row.removedSpec && !row.removedSpec.handled\"\n                        :disabled=\"saving\"\n                        @remove=\"stageRemoval(row.skuId)\"\n                      />\n                    </template>\n",
+          "after": "                      <InlineRemovedSpecAction\n                        v-if=\"key === 'cost' && row.removedSpec && !row.removedSpec.handled\"\n                        :disabled=\"saving\"\n                        :message=\"removedSpecMessage(row.removedSpec)\"\n                        @remove=\"stageRemoval(row.skuId)\"\n                      />\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  historicalSpecPrice,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
+          "after": "  historicalSpecPrice,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  specEditorRowGroup,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
         }
       ]
     },
@@ -10529,6 +10708,153 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct(payload);\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n",
           "after": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                  v-bind=\"\n                    productFieldErrors.field('variants').status\n                      ? productFieldErrors.field('variants')\n                      : !specRows.length && !editingProduct?.firstShelved\n                      ? fieldFeedback(submitAttempted, '请创建销售规格')\n                      : salesSpecificationFeedback.field('specifications', [\n                          confirmedSpecMode,\n                          confirmedSpecDimensions,\n",
+          "after": "                  v-bind=\"\n                    productFieldErrors.field('variants').status\n                      ? productFieldErrors.field('variants')\n                      : !specRows.length\n                      ? fieldFeedback(submitAttempted, editingProduct ? '至少保留一个规格' : '请创建销售规格')\n                      : salesSpecificationFeedback.field('specifications', [\n                          confirmedSpecMode,\n                          confirmedSpecDimensions,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                        ])\n                  \"\n                >\n                  <span v-if=\"!specRows.length && editingProduct?.firstShelved\">暂无有效规格</span>\n                  <t-button\n                    v-if=\"!specRows.length && !isOperationsEdit\"\n                    :theme=\"buttonTheme('create')\"\n                    variant=\"outline\"\n                    @click=\"openSpecDialog\"\n                  >\n                    <template #icon><t-icon name=\"add\" /></template>\n                    创建规格\n                  </t-button>\n                  <div\n                    v-if=\"salesSpecRows.length\"\n                    ref=\"specTableElement\"\n",
+          "after": "                        ])\n                  \"\n                >\n                  <t-space v-if=\"!salesSpecRows.length\" align=\"center\">\n                    <span v-if=\"editingProduct?.firstShelved\">暂无有效规格</span>\n                    <t-button\n                      v-if=\"!isOperationsEdit\"\n                      :theme=\"buttonTheme('create')\"\n                      variant=\"outline\"\n                      @click=\"openSpecDialog\"\n                    >\n                      <template #icon><t-icon name=\"add\" /></template>\n                      创建规格\n                    </t-button>\n                  </t-space>\n                  <div\n                    v-if=\"salesSpecRows.length\"\n                    ref=\"specTableElement\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                    >\n                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <span>{{ row.specText || '-' }}</span>\n                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"displayLayeredFields.includes(field.key)\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n",
+          "after": "                    >\n                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <t-input\n                            v-if=\"row.reactivatedFromSkuId != null\"\n                            v-model=\"row.specText\"\n                            placeholder=\"请输入商品规格\"\n                            v-bind=\"requiredFieldFeedback(row.specText, '商品规格', specSubmitted)\"\n                          />\n                          <span v-else>{{ row.specText || '-' }}</span>\n                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"displayLayeredFields.includes(field.key) && row.reactivatedFromSkuId == null\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div v-if=\"!row.removedSpec\" class=\"table-actions\">\n                          <t-link :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                        </div>\n                      </template>\n                    </t-table>\n                    <div v-if=\"specRows.length\" class=\"spec-table-actions\">\n                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n",
+          "after": "                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions spec-row-action\">\n                          <t-link v-if=\"row.removedSpec\" theme=\"primary\" hover=\"color\" @click=\"reactivateSpec(row)\">\n                            重新启用\n                          </t-link>\n                          <t-link v-else :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                        </div>\n                      </template>\n                    </t-table>\n                    <div v-if=\"!specRows.length\" class=\"spec-table-actions\">\n                      <span>暂无有效规格</span>\n                      <t-button :theme=\"buttonTheme('create')\" variant=\"outline\" @click=\"openSpecDialog\">\n                        <template #icon><t-icon name=\"add\" /></template>\n                        创建规格\n                      </t-button>\n                    </div>\n                    <div v-else class=\"spec-table-actions\">\n                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "      @close=\"closeSpecDialog\"\n    >\n      <div ref=\"specFormRoot\" class=\"spec-dialog\">\n        <span v-if=\"specStructureLocked\" class=\"readonly-spec-value\">{{ specMode === 'single' ? '单层展示' : '分层展示' }}</span>\n        <t-radio-group v-else :value=\"specMode\" @change=\"requestSpecModeChange\">\n          <t-radio value=\"single\">单层展示：自定义填写规格</t-radio>\n          <t-radio value=\"layered\">分层展示：选择标准属性构建规格</t-radio>\n        </t-radio-group>\n",
+          "after": "      @close=\"closeSpecDialog\"\n    >\n      <div ref=\"specFormRoot\" class=\"spec-dialog\">\n        <t-radio-group :value=\"specMode\" :disabled=\"specStructureLocked\" @change=\"requestSpecModeChange\">\n          <t-radio value=\"single\">单层展示：自定义填写规格</t-radio>\n          <t-radio value=\"layered\">分层展示：选择标准属性构建规格</t-radio>\n        </t-radio-group>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div v-for=\"(item, index) in singleSpecs\" :key=\"item.id\" class=\"single-spec-row\">\n              <span v-if=\"isSavedSpec(item.sourceRow)\" class=\"readonly-spec-value\">{{ item.text }}</span>\n              <t-input\n                v-else\n                v-model=\"item.text\"\n                v-bind=\"\n                  fieldFeedback(\n                    isDuplicateSingleSpec(item) || specDraftFieldStatus(item.text, item.id),\n",
+          "after": "          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div v-for=\"(item, index) in singleSpecs\" :key=\"item.id\" class=\"single-spec-row\">\n              <t-input\n                v-model=\"item.text\"\n                :disabled=\"isSavedSingleSpec(item)\"\n                v-bind=\"\n                  fieldFeedback(\n                    isDuplicateSingleSpec(item) || specDraftFieldStatus(item.text, item.id),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                \"\n                placeholder=\"请输入商品规格\"\n              />\n              <t-button shape=\"square\" variant=\"text\" :theme=\"buttonTheme('delete')\" aria-label=\"删除规格项\" title=\"删除规格项\" @click=\"removeSingleSpec(index)\">\n                <t-icon name=\"delete\" />\n              </t-button>\n              <t-button\n",
+          "after": "                \"\n                placeholder=\"请输入商品规格\"\n              />\n              <t-button shape=\"square\" variant=\"text\" :theme=\"buttonTheme('delete')\" aria-label=\"删除规格项\" title=\"删除规格项\" :disabled=\"isSavedSingleSpec(item)\" @click=\"removeSingleSpec(index)\">\n                <t-icon name=\"delete\" />\n              </t-button>\n              <t-button\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "        </div>\n\n        <div v-else class=\"layered-spec-editor\">\n          <div v-if=\"!specStructureLocked\" class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n              type=\"button\"\n              :draggable=\"!isSpecGroupDisabled(group)\"\n              :disabled=\"isSpecGroupDisabled(group)\"\n              :title=\"isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'\"\n              :class=\"['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragover.prevent\n",
+          "after": "        </div>\n\n        <div v-else class=\"layered-spec-editor\">\n          <div class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n              type=\"button\"\n              :draggable=\"!isSpecGroupDisabled(group)\"\n              :disabled=\"isSpecGroupDisabled(group)\"\n              :title=\"specStructureLocked ? undefined : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'\"\n              :class=\"['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragover.prevent\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              :class=\"{ 'spec-group-head': !specStructureLocked }\"\n              :draggable=\"!specStructureLocked\"\n              :title=\"specStructureLocked ? undefined : '拖拽调整属性顺序'\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon v-if=\"!specStructureLocked\" name=\"move\" />\n                <span v-if=\"salesAttributeByKey(group.field)?.required\" style=\"color: var(--td-error-color)\">* </span\n                >{{ group.name }}\n              </div>\n",
+          "after": "            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              class=\"spec-group-head\"\n              :draggable=\"!specStructureLocked\"\n              :title=\"specStructureLocked ? undefined : '拖拽调整属性顺序'\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon name=\"move\" />\n                <span v-if=\"salesAttributeByKey(group.field)?.required\" style=\"color: var(--td-error-color)\">* </span\n                >{{ group.name }}\n              </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "              >\n                <span\n                  class=\"spec-value-drag-handle\"\n                  draggable=\"true\"\n                  title=\"拖拽调整属性值顺序\"\n                  aria-label=\"拖拽调整属性值顺序\"\n                  @dragstart.stop=\"startSpecValueDrag($event, group.field, value.id)\"\n",
+          "after": "              >\n                <span\n                  class=\"spec-value-drag-handle\"\n                  :draggable=\"!lockedLayeredValueIds.has(value.id)\"\n                  title=\"拖拽调整属性值顺序\"\n                  aria-label=\"拖拽调整属性值顺序\"\n                  @dragstart.stop=\"startSpecValueDrag($event, group.field, value.id)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                >\n                  <t-icon name=\"move\" />\n                </span>\n                <span v-if=\"lockedLayeredValueIds.has(value.id)\" class=\"readonly-spec-value\">{{ value.value }}</span>\n                <t-select\n                  v-else-if=\"salesAttributeByKey(group.field)?.type === 'select'\"\n                  :value=\"value.value\"\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  clearable\n                  :placeholder=\"controlPlaceholder(group.name, 'select')\"\n",
+          "after": "                >\n                  <t-icon name=\"move\" />\n                </span>\n                <t-select\n                  v-if=\"salesAttributeByKey(group.field)?.type === 'select'\"\n                  :value=\"value.value\"\n                  :disabled=\"lockedLayeredValueIds.has(value.id)\"\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  clearable\n                  :placeholder=\"controlPlaceholder(group.name, 'select')\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                  :is=\"salesAttributeByKey(group.field)?.valueType === 'number' ? DecimalInput : 't-input'\"\n                  v-else\n                  v-model=\"value.value\"\n                  :plain=\"true\"\n                  large-number\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  :placeholder=\"controlPlaceholder(group.name, 'input')\"\n                  @blur=\"normalizeSpecAttribute(group, value)\"\n                />\n                <t-button\n                  shape=\"square\"\n",
+          "after": "                  :is=\"salesAttributeByKey(group.field)?.valueType === 'number' ? DecimalInput : 't-input'\"\n                  v-else\n                  v-model=\"value.value\"\n                  :disabled=\"lockedLayeredValueIds.has(value.id)\"\n                  :plain=\"true\"\n                  large-number\n                  v-bind=\"specAttributeFeedback(group, value)\"\n                  :placeholder=\"controlPlaceholder(group.name, 'input')\"\n                  @blur=\"!lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)\"\n                />\n                <t-button\n                  shape=\"square\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "                  :theme=\"buttonTheme('delete')\"\n                  aria-label=\"删除属性值\"\n                  title=\"删除属性值\"\n                  @click=\"removeSpecValue(group.name, index)\"\n                >\n                  <t-icon name=\"delete\" />\n",
+          "after": "                  :theme=\"buttonTheme('delete')\"\n                  aria-label=\"删除属性值\"\n                  title=\"删除属性值\"\n                  :disabled=\"lockedLayeredValueIds.has(value.id)\"\n                  @click=\"removeSpecValue(group.name, index)\"\n                >\n                  <t-icon name=\"delete\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n",
+          "after": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = ({\n  rowIndex,\n  col,\n}: {\n  rowIndex: number;\n  col: {\n    colKey?: string;\n  };\n}) => {\n  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);\n  if (fieldIndex < 0) return {};\n  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);\n  const rows = salesSpecRows.value;\n  const row = rows[rowIndex];\n  if (!row) return {};\n  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);\n  if (rowIndex > 0 && sameGroup(rows[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < rows.length && sameGroup(rows[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n",
+          "after": "});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  () => productPriceLevels.value,\n);\nconst archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);\nconst displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value));\nconst displayLayeredFields = computed<LayeredSpecField[]>(() => {\n  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;\n  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n",
+          "after": "  () => productPriceLevels.value,\n);\nconst archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);\nconst activeSpecDimensions = computed(() => {\n  if (!specRows.value.some((row) => row.reactivatedFromSkuId != null)) return confirmedSpecDimensions.value;\n  return confirmedSpecDimensions.value.map((dimension) => {\n    const values = specRows.value.map((row) => String(row[dimension.key] ?? '').trim()).filter(Boolean);\n    return { ...dimension, values: [...new Set([...dimension.values, ...values])] };\n  });\n});\nconst displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(activeSpecDimensions.value, archivedSpecs.value));\nconst displayLayeredFields = computed<LayeredSpecField[]>(() => {\n  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;\n  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "        }]\n      : [],\n  );\n  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged];\n  if (!historical.length) return active;\n  const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n",
+          "after": "        }]\n      : [],\n  );\n  const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));\n  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;\n  const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);\n  if (!displayLayeredFields.value.length) return rows;\n  const dimensionOrder = dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value);\n  return orderLayeredRows(rows.map((row) => ({\n    row,\n    ...Object.fromEntries(displayLayeredFields.value.map((field) => [\n      field, row.reactivatedAttributes?.[field] ?? row[field],\n    ])),\n  })), dimensionOrder).map(({ row }) => row);\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  selectedSpecGroups,\n  addSingleSpec,\n  removeSingleSpec,\n  isDuplicateSingleSpec,\n  isDuplicateSpecValue,\n  isSpecOptionSelected,\n",
+          "after": "  selectedSpecGroups,\n  addSingleSpec,\n  removeSingleSpec,\n  isSavedSingleSpec,\n  isDuplicateSingleSpec,\n  isDuplicateSpecValue,\n  isSpecOptionSelected,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  closePriceDrawer();\n};\nconst deleteSpec = (id: number) => {\n  const skuId = specRows.value.find((row) => row.id === id)?.skuId;\n  if (skuId != null) stagedRemovedSkuIds.value.add(skuId);\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst validateProductForm = () => {\n  if (\n",
+          "after": "  closePriceDrawer();\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n  if (!row) return;\n  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  if (row.skuId != null) stagedRemovedSkuIds.value.add(row.skuId);\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst reactivateSpec = (row: SpecRow) => {\n  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {\n    confirmedSpecMode.value = row.mode;\n    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {\n      confirmedSpecDimensions.value = copySpecDimensions(row.removedSpec.snapshot?.dimensions);\n      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n    }\n  }\n  const mode = confirmedSpecMode.value;\n  specRows.value.push(createBaseSpecRow({\n    ...row,\n    id: createDraftId(),\n    skuId: undefined,\n    removedSpec: undefined,\n    reactivatedFromSkuId: row.skuId,\n    reactivatedAttributes: Object.fromEntries(confirmedLayeredFields.value.map((field) => [field, String(row[field] ?? '')])),\n    mode,\n    specText: mode === 'single' ? row.specText : '',\n  }));\n};\nconst validateProductForm = () => {\n  if (\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "  return issues;\n};\nconst specVariantLabel = (row: SpecRow) =>\n  row.specText ||\n  (confirmedSpecMode.value === 'layered'\n    ? confirmedLayeredFields.value\n    : salesAttributeFields.value.map((field) => field.key)\n",
+          "after": "  return issues;\n};\nconst specVariantLabel = (row: SpecRow) =>\n  row.specText.trim() ||\n  (confirmedSpecMode.value === 'layered'\n    ? confirmedLayeredFields.value\n    : salesAttributeFields.value.map((field) => field.key)\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "    attributeFields: attributeFields.value,\n    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: confirmedSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n  }),\n",
+          "after": "    attributeFields: attributeFields.value,\n    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n  }),\n"
         }
       ]
     },
@@ -18516,6 +18842,13 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "  });\n}\n\nexport function editFinishedProduct(id: number, payload: FinishedProductPayload) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}/edit`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n",
           "after": "  });\n}\n\nexport function editFinishedProduct(id: number, payload: Omit<FinishedProductPayload, 'status' | 'operation'>) {\n  return request<FinishedProductRecord>(`/admin/finished-products/${id}/edit`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
+          "before": "}\n\nexport interface FinishedProductVariant {\n  costPrice?: number;\n  id?: number;\n  variantLabel: string;\n",
+          "after": "}\n\nexport interface FinishedProductVariant {\n  reactivatedFromSkuId?: number;\n  costPrice?: number;\n  id?: number;\n  variantLabel: string;\n"
         }
       ]
     },
