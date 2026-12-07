@@ -446,9 +446,10 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     long target = store(), other = store(), product = IDS.incrementAndGet();
     for (String kind : List.of("finished", "accessory")) {
       jdbc.update("""
-          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state)
-          VALUES (?,?,0,NULL,NULL,1,'pricing'), (?,?,?,1,?,1,'removed'), (?,?,?,1,?,1,'pricing')
-          """, kind,product,kind,product,target,target,kind,product,other,other);
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state,handled)
+          VALUES (?,?,0,NULL,NULL,1,'pricing',FALSE), (?,?,?,1,?,1,'removed',FALSE),
+                 (?,?,?,1,?,2,'removed',TRUE), (?,?,?,1,?,1,'pricing',FALSE)
+          """, kind,product,kind,product,target,target,kind,product,target,target,kind,product,other,other);
     }
     var preview = stores.previewDelete(target);
     assertTrue(preview.eligible(), preview.blockers().toString());

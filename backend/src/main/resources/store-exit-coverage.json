@@ -148,6 +148,7 @@
         "color",
         "cost_price",
         "created_at",
+        "deleted_snapshot",
         "display_mode",
         "id",
         "length_value",
@@ -155,6 +156,7 @@
         "sales_attributes",
         "size_value",
         "sku_order",
+        "spec_deleted",
         "status",
         "stock",
         "updated_at",
@@ -444,6 +446,7 @@
         "color",
         "cost_price",
         "created_at",
+        "deleted_snapshot",
         "display_mode",
         "finished_product_id",
         "id",
@@ -452,6 +455,7 @@
         "sales_attributes",
         "size_value",
         "sku_order",
+        "spec_deleted",
         "status",
         "stock",
         "updated_at",
@@ -506,9 +510,9 @@
       "basis": "供应链商品的首次上架历史核对记录由商品维护模块保留。"
     },
     "catalog_spec_tasks": {
-      "columns": ["listing_id", "product_id", "product_kind", "sku_id", "snapshot", "store_id", "task_state", "tenant_id"],
+      "columns": ["handled", "listing_id", "product_id", "product_kind", "sku_id", "snapshot", "store_id", "task_state", "tenant_id"],
       "disposition": "module",
-      "basis": "规格变更待办按租户及门店归属清理，运营待办和其他门店待办独立保存。"
+      "basis": "规格处理记录按租户及门店归属清理，包含待办和已完成的规格快照。运营和其他门店的记录独立保存。"
     },
     "catalog_id_migration": {
       "columns": ["applied", "minute_source", "new_id", "old_id", "type_code"],
