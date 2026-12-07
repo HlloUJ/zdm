@@ -1143,8 +1143,14 @@ for (const width of [1440, 640]) {
     expect(offsets[0]).toBeLessThanOrEqual(1);
     expect(offsets[1]).toBeLessThanOrEqual(1);
     await expect(drawer.locator('.media-thumb img').nth(0)).toHaveCSS('object-position', '50% 50%');
-    await drawer.getByLabel('查看商品图片1', { exact: true }).click();
-    await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
+    const stage = drawer.locator('.media-stage');
+    await expect(stage).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+    for (const imageNumber of [1, 2]) {
+      await drawer.getByLabel(`查看商品图片${imageNumber}`, { exact: true }).click();
+      const image = stage.locator('img');
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      await expect(image).toHaveCSS('object-position', '50% 50%');
+    }
     await expect(playIcon).toHaveCSS('color', 'rgb(255, 255, 255)');
     await drawer.getByLabel('播放商品视频', { exact: true }).click();
     await expect(drawer.locator('.media-stage > video')).toHaveCount(1);
