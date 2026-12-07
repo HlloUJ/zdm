@@ -262,6 +262,20 @@
   white-space: nowrap;
 }
 
+/* Give the supplier's table a full line when the empty-state actions appear. */
+:deep(.t-form__controls-content:has(> .spec-table-block--stable-feedback)) {
+  flex-wrap: wrap;
+}
+
+.spec-table-block--stable-feedback {
+  flex: 0 0 100%;
+  order: -1;
+}
+
+:deep(.spec-table-block--stable-feedback > .t-table) {
+  inline-size: 100%;
+}
+
 /* Short table feedback uses the price row's existing reserved space. */
 :deep(.spec-table-block--stable-feedback .t-input__tips) {
   margin-bottom: calc(-1 * var(--td-line-height-body-small));

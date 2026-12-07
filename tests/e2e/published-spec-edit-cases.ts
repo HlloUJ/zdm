@@ -4,6 +4,36 @@ type SpecMode = 'single' | 'layered';
 
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode) => Promise<Locator>) {
   for (const mode of ['single', 'layered'] as const) {
+    test(`published ${mode} specification deletion keeps table and column widths stable`, async ({ page }) => {
+      await page.setViewportSize({ width: 1694, height: 900 });
+      const dialog = await openEditor(page, mode);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      const table = page.locator('.spec-table-block .t-table');
+
+      for (const deleted of [1, 2]) {
+        const widths = await table.getByText('删除', { exact: true }).first().evaluate(async (button) => {
+          const grid = button.closest('.t-table')!;
+          const measure = () => [grid, ...grid.querySelectorAll('thead th')]
+            .map((element) => Math.round(element.getBoundingClientRect().width));
+          const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          await nextFrame();
+          await nextFrame();
+          const before = measure();
+          (button as HTMLElement).click();
+          const after: number[][] = [];
+          for (let frame = 0; frame < 5; frame++) {
+            await nextFrame();
+            after.push(measure());
+          }
+          return { before, after };
+        });
+
+        await expect(table.locator('tr.supplier-removed')).toHaveCount(deleted);
+        expect(widths.after).toEqual(Array.from({ length: 5 }, () => widths.before));
+      }
+      await expect(page.getByText('暂无有效规格', { exact: true })).toBeVisible();
+    });
+
     test(`published ${mode} specifications keep their identity during add, delete and batch fill`, async ({ page }) => {
       const dialog = await openEditor(page, mode);
       const table = page.locator('.spec-table-block');
