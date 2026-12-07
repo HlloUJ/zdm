@@ -99,7 +99,9 @@ export function registerStoreSpecChangeCase(
     await edit.click();
     await expect(historical).toContainText('125.00');
     await expect(historical.locator('input')).toHaveCount(0);
-    await expect(table.locator('td[rowspan="2"]')).toHaveCount(0);
+    await expect(table.locator('td.spec-mixed-shared-cell[rowspan="2"]')).toHaveCount(2);
+    await expect(table.getByRole('cell', { name: '原木', exact: true })).toHaveCount(1);
+    await expect(table.getByRole('cell', { name: '原色', exact: true })).toHaveCount(1);
     await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));

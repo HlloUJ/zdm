@@ -3574,6 +3574,20 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>\n  layeredCellSpan(\n    rows.value.map((row) =>\n      layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n    ),\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n</script>\n\n",
           "after": "  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    groups,\n  );\n</script>\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  sales?: (props: {\n    rows: TableRowData[];\n    columns: PrimaryTableCol[];\n    span: (data: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) => { rowspan?: number; colspan?: number } | undefined;\n  }) => VNode[];\n}>();\nconst emit = defineEmits<{ preview: [media: { url: string }, type: 'image' | 'video'] }>();\n",
+          "after": "  sales?: (props: {\n    rows: TableRowData[];\n    columns: PrimaryTableCol[];\n    span: (data: { rowIndex: number; col: PrimaryTableCol }) => { rowspan?: number; colspan?: number } | undefined;\n  }) => VNode[];\n}>();\nconst emit = defineEmits<{ preview: [media: { url: string }, type: 'image' | 'video'] }>();\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "const layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    groups,\n  );\n</script>\n\n",
+          "after": "const layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n</script>\n\n"
         }
       ]
     },
@@ -5774,6 +5788,20 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = ({\n  rowIndex,\n  col,\n}: {\n  rowIndex: number;\n  col: {\n    colKey?: string;\n  };\n}) => {\n  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);\n  if (fieldIndex < 0) return {};\n  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);\n  const row = salesSpecRows.value[rowIndex];\n  if (!row) return {};\n  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);\n  if (rowIndex > 0 && sameGroup(salesSpecRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < salesSpecRows.value.length && sameGroup(salesSpecRows.value[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchEditableSalesFields = computed(() =>\n  editableSalesFields(\n    salesAttributeFields.value,\n",
           "after": "  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n  editableSalesFields(\n    salesAttributeFields.value,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n",
+          "after": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  withSpecEditorCellStyles,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n",
+          "after": "    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return withSpecEditorCellStyles(\n    [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns],\n    salesSpecRows.value,\n    specRowspanAndColspan.value,\n  );\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n"
         }
       ]
     },
@@ -5787,6 +5815,20 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "    expect(layeredCellSpan(values, 0, -1)).toEqual({});\n  });\n});\n",
           "after": "    expect(layeredCellSpan(values, 0, -1)).toEqual({});\n  });\n});\n\ndescribe('规格删除状态对分层合并的影响', () => {\n  const dimensions = [['选项2', '5623', '甲'], ['选项2', '5623', '乙'], ['选项2', '5624', '甲'], ['选项2', '5624', '乙']];\n\n  it.each([2, 3])('第 %i 层表格按状态切开混合组，同状态合并单元格仍可铺满颜色', (layers) => {\n    const values = dimensions.map((row) => row.slice(0, layers));\n    const groups = ['handled', 'handled', 'pending', 'active'];\n    expect(layeredCellSpan(values, 0, 0, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 0, 1, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 1, 1, groups)).toEqual({ rowspan: 0, colspan: 0 });\n    expect(layeredCellSpan(values, 2, 0, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    expect(layeredCellSpan(values, 3, 1, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    if (layers === 3) expect(layeredCellSpan(values, 0, 2, groups)).toEqual({ rowspan: 1, colspan: 1 });\n  });\n\n  it('单层展示没有需要合并的列', () => {\n    expect(layeredCellSpan([[], []], 0, -1, ['handled', 'active'])).toEqual({});\n  });\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "import { describe, expect, it } from 'vitest';\nimport { reactive } from 'vue';\nimport { copySpecDimensions, editableSalesFields, layeredCellSpan, orderLayeredRows } from './layeredSpecs';\n\n",
+          "after": "import { describe, expect, it } from 'vitest';\nimport { createSpecEditorCellSpan, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';\nimport { reactive } from 'vue';\nimport { copySpecDimensions, editableSalesFields, layeredCellSpan, orderLayeredRows } from './layeredSpecs';\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  });\n});\n\ndescribe('规格删除状态对分层合并的影响', () => {\n  const dimensions = [['选项2', '5623', '甲'], ['选项2', '5623', '乙'], ['选项2', '5624', '甲'], ['选项2', '5624', '乙']];\n\n  it.each([2, 3])('第 %i 层表格按状态切开混合组，同状态合并单元格仍可铺满颜色', (layers) => {\n    const values = dimensions.map((row) => row.slice(0, layers));\n    const groups = ['handled', 'handled', 'pending', 'active'];\n    expect(layeredCellSpan(values, 0, 0, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 0, 1, groups)).toEqual({ rowspan: 2, colspan: 1 });\n    expect(layeredCellSpan(values, 1, 1, groups)).toEqual({ rowspan: 0, colspan: 0 });\n    expect(layeredCellSpan(values, 2, 0, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    expect(layeredCellSpan(values, 3, 1, groups)).toEqual({ rowspan: 1, colspan: 1 });\n    if (layers === 3) expect(layeredCellSpan(values, 0, 2, groups)).toEqual({ rowspan: 1, colspan: 1 });\n  });\n\n  it('单层展示没有需要合并的列', () => {\n    expect(layeredCellSpan([[], []], 0, -1, ['handled', 'active'])).toEqual({});\n  });\n});\n",
+          "after": "  });\n});\n\ndescribe('分层规格的共用单元格', () => {\n  const fields = ['group', 'subgroup', 'option'];\n  const rows = [\n    { group: '选项2', subgroup: '5623', option: '甲', removedSpec: { handled: true } },\n    { group: '选项2', subgroup: '5623', option: '乙', removedSpec: { handled: true } },\n    { group: '选项2', subgroup: '5624', option: '甲', removedSpec: { handled: false } },\n    { group: '选项2', subgroup: '5624', option: '乙' },\n  ];\n  const column = (colKey: string) => ({ colKey });\n\n  it.each([2, 3])('%i 层规格沿用原合并范围，共用单元格与实际删除行分别着色', (layers) => {\n    const span = createSpecEditorCellSpan(rows, fields.slice(0, layers));\n    expect(span({ rowIndex: 0, col: column('group') })).toEqual({ rowspan: 4, colspan: 1 });\n    expect(span({ rowIndex: 0, col: column('subgroup') })).toEqual({ rowspan: 2, colspan: 1 });\n    expect(span({ rowIndex: 1, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });\n    expect(span({ rowIndex: 2, col: column('group') })).toEqual({ rowspan: 0, colspan: 0 });\n    expect(span({ rowIndex: 3, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });\n    if (layers === 3) expect(span({ rowIndex: 0, col: column('option') })).toEqual({ rowspan: 1, colspan: 1 });\n\n    const columns = withSpecEditorCellStyles(fields.map(column), rows, span);\n    function cellClass(colIndex: number, rowIndex: number) {\n      const col = columns[colIndex];\n      const classes = col.className;\n      if (!Array.isArray(classes) || typeof classes.at(-1) !== 'function') throw new Error('缺少规格列样式');\n      const classify = classes.at(-1) as (cell: { rowIndex: number; col: typeof col }) => string;\n      return classify({ rowIndex, col });\n    }\n    expect(cellClass(0, 0)).toBe('spec-mixed-shared-cell');\n    expect(cellClass(1, 0)).toBe('');\n    expect(cellClass(1, 2)).toBe('spec-mixed-shared-cell');\n    expect(cellClass(2, 0)).toBe('');\n  });\n\n  it('单层展示按规格行排列', () => {\n    const span = createSpecEditorCellSpan(rows, []);\n    expect(span({ rowIndex: 0, col: column('group') })).toEqual({});\n  });\n});\n"
         }
       ]
     },
@@ -7067,6 +7109,20 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "  historicalSpecPrice,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
           "after": "  historicalSpecPrice,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  specEditorRowGroup,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "                    row-key=\"key\"\n                    class=\"inline-removed-spec-table\"\n                    :data=\"storeSalesSpecRows(rows)\"\n                    :columns=\"editorColumns(columns)\"\n                    :row-class-name=\"removedSpecRowClass\"\n                    :row-attributes=\"removedSpecRowAttributes\"\n                    :rowspan-and-colspan=\"(context: Parameters<typeof span>[0]) => span(context, storeSalesSpecRows(rows).map(specEditorRowGroup))\"\n                    table-content-width=\"max-content\"\n                    bordered\n                    hover\n",
+          "after": "                    row-key=\"key\"\n                    class=\"inline-removed-spec-table\"\n                    :data=\"storeSalesSpecRows(rows)\"\n                    :columns=\"withSpecEditorCellStyles(editorColumns(columns), storeSalesSpecRows(rows), span)\"\n                    :row-class-name=\"removedSpecRowClass\"\n                    :row-attributes=\"removedSpecRowAttributes\"\n                    :rowspan-and-colspan=\"span\"\n                    table-content-width=\"max-content\"\n                    bordered\n                    hover\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  specEditorRowGroup,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
+          "after": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  withSpecEditorCellStyles,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
         }
       ]
     },
@@ -10855,6 +10911,20 @@
           "reason": "任务 030 的商品规格删除、重新启用、编辑控件或分层合并调整与对应回归。",
           "before": "    attributeFields: attributeFields.value,\n    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: confirmedSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n  }),\n",
           "after": "    attributeFields: attributeFields.value,\n    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n  }),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n",
+          "after": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  withSpecEditorCellStyles,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "030",
+          "reason": "030 验收反馈，撤回按删除状态拆分分层规格，共用属性保留原分层显示。",
+          "before": "  ];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n",
+          "after": "  ];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst specColumns = computed(() =>\n  fitColumns(withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value)),\n);\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n);\n"
         }
       ]
     },

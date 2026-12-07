@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createSpecEditorCellSpan, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';
 import { reactive } from 'vue';
 import { copySpecDimensions, editableSalesFields, layeredCellSpan, orderLayeredRows } from './layeredSpecs';
 
@@ -61,21 +62,41 @@ describe('价格编辑器分层单元格', () => {
   });
 });
 
-describe('规格删除状态对分层合并的影响', () => {
-  const dimensions = [['选项2', '5623', '甲'], ['选项2', '5623', '乙'], ['选项2', '5624', '甲'], ['选项2', '5624', '乙']];
+describe('分层规格的共用单元格', () => {
+  const fields = ['group', 'subgroup', 'option'];
+  const rows = [
+    { group: '选项2', subgroup: '5623', option: '甲', removedSpec: { handled: true } },
+    { group: '选项2', subgroup: '5623', option: '乙', removedSpec: { handled: true } },
+    { group: '选项2', subgroup: '5624', option: '甲', removedSpec: { handled: false } },
+    { group: '选项2', subgroup: '5624', option: '乙' },
+  ];
+  const column = (colKey: string) => ({ colKey });
 
-  it.each([2, 3])('第 %i 层表格按状态切开混合组，同状态合并单元格仍可铺满颜色', (layers) => {
-    const values = dimensions.map((row) => row.slice(0, layers));
-    const groups = ['handled', 'handled', 'pending', 'active'];
-    expect(layeredCellSpan(values, 0, 0, groups)).toEqual({ rowspan: 2, colspan: 1 });
-    expect(layeredCellSpan(values, 0, 1, groups)).toEqual({ rowspan: 2, colspan: 1 });
-    expect(layeredCellSpan(values, 1, 1, groups)).toEqual({ rowspan: 0, colspan: 0 });
-    expect(layeredCellSpan(values, 2, 0, groups)).toEqual({ rowspan: 1, colspan: 1 });
-    expect(layeredCellSpan(values, 3, 1, groups)).toEqual({ rowspan: 1, colspan: 1 });
-    if (layers === 3) expect(layeredCellSpan(values, 0, 2, groups)).toEqual({ rowspan: 1, colspan: 1 });
+  it.each([2, 3])('%i 层规格沿用原合并范围，共用单元格与实际删除行分别着色', (layers) => {
+    const span = createSpecEditorCellSpan(rows, fields.slice(0, layers));
+    expect(span({ rowIndex: 0, col: column('group') })).toEqual({ rowspan: 4, colspan: 1 });
+    expect(span({ rowIndex: 0, col: column('subgroup') })).toEqual({ rowspan: 2, colspan: 1 });
+    expect(span({ rowIndex: 1, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });
+    expect(span({ rowIndex: 2, col: column('group') })).toEqual({ rowspan: 0, colspan: 0 });
+    expect(span({ rowIndex: 3, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });
+    if (layers === 3) expect(span({ rowIndex: 0, col: column('option') })).toEqual({ rowspan: 1, colspan: 1 });
+
+    const columns = withSpecEditorCellStyles(fields.map(column), rows, span);
+    function cellClass(colIndex: number, rowIndex: number) {
+      const col = columns[colIndex];
+      const classes = col.className;
+      if (!Array.isArray(classes) || typeof classes.at(-1) !== 'function') throw new Error('缺少规格列样式');
+      const classify = classes.at(-1) as (cell: { rowIndex: number; col: typeof col }) => string;
+      return classify({ rowIndex, col });
+    }
+    expect(cellClass(0, 0)).toBe('spec-mixed-shared-cell');
+    expect(cellClass(1, 0)).toBe('');
+    expect(cellClass(1, 2)).toBe('spec-mixed-shared-cell');
+    expect(cellClass(2, 0)).toBe('');
   });
 
-  it('单层展示没有需要合并的列', () => {
-    expect(layeredCellSpan([[], []], 0, -1, ['handled', 'active'])).toEqual({});
+  it('单层展示按规格行排列', () => {
+    const span = createSpecEditorCellSpan(rows, []);
+    expect(span({ rowIndex: 0, col: column('group') })).toEqual({});
   });
 });

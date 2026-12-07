@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue';
-import type { TableRowData } from 'tdesign-vue-next';
+import type { PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { FinishedSpecDimension } from '@/services/finishedProducts';
 import { layeredCellSpan } from '../management/layeredSpecs';
@@ -55,16 +55,38 @@ export function removedSpecMessage(task: CatalogSpecTask) {
   return '供应链已删除此规格';
 }
 
-export function specEditorRowGroup(row: TableRowData): string | number {
-  if (row.removedSpec) return row.removedSpec.handled ? 'handled' : 'pending';
-  return row.reactivatedFromSkuId ?? 'active';
+function specRemovalState(row: TableRowData) {
+  if (!row.removedSpec) return;
+  return row.removedSpec.handled ? 'handled' : 'pending';
 }
+
+type SpecEditorCell = { rowIndex: number; col: PrimaryTableCol };
+type SpecEditorSpan = (cell: SpecEditorCell) => { rowspan?: number } | undefined;
 
 export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[]) {
   const values = rows.map((row) => fields.map((key) => String(row[key] ?? '')));
-  const groups = rows.map(specEditorRowGroup);
-  return ({ rowIndex, col }: { rowIndex: number; col: { colKey?: string } }) =>
-    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey), groups);
+  // Each restoration draft has its own editable inputs.
+  const editableGroups = rows.map((row) => row.reactivatedFromSkuId ?? 'shared');
+  return ({ rowIndex, col }: SpecEditorCell) =>
+    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey), editableGroups);
+}
+
+export function withSpecEditorCellStyles(columns: PrimaryTableCol[], rows: TableRowData[], span: SpecEditorSpan) {
+  const states = rows.map(specRemovalState);
+  if (!states.some(Boolean)) return columns;
+  const sharedCellClass = ({ rowIndex, col }: SpecEditorCell) => {
+    const rowspan = span({ rowIndex, col })?.rowspan ?? 0;
+    return rowspan > 1 && states.slice(rowIndex + 1, rowIndex + rowspan).some((state) => state !== states[rowIndex])
+      ? 'spec-mixed-shared-cell'
+      : '';
+  };
+  return columns.map((column) => ({
+    ...column,
+    className: [
+      ...(Array.isArray(column.className) ? column.className : column.className ? [column.className] : []),
+      sharedCellClass,
+    ],
+  }));
 }
 
 export function removedSpecRowClass({ row }: { row: TableRowData }) {

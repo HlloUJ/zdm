@@ -55,10 +55,10 @@
                     row-key="key"
                     class="inline-removed-spec-table"
                     :data="storeSalesSpecRows(rows)"
-                    :columns="editorColumns(columns)"
+                    :columns="withSpecEditorCellStyles(editorColumns(columns), storeSalesSpecRows(rows), span)"
                     :row-class-name="removedSpecRowClass"
                     :row-attributes="removedSpecRowAttributes"
-                    :rowspan-and-colspan="(context: Parameters<typeof span>[0]) => span(context, storeSalesSpecRows(rows).map(specEditorRowGroup))"
+                    :rowspan-and-colspan="span"
                     table-content-width="max-content"
                     bordered
                     hover
@@ -261,7 +261,7 @@ import {
   removedSpecRowAttributes,
   removedSpecRowClass,
   removedSpecMessage,
-  specEditorRowGroup,
+  withSpecEditorCellStyles,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from '../management/components/SpecPriceInput.vue';

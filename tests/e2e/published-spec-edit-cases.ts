@@ -15,11 +15,16 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await rows.nth(1).getByText('删除', { exact: true }).click();
       await page.mouse.move(0, 0);
       const first = rows.nth(0);
-      await expect(first.locator('td[rowspan="2"]')).toHaveCount(depth - 1);
+      const group = table.getByRole('cell', { name: '白色', exact: true });
+      await expect(group).toHaveCount(1);
+      await expect(group).toHaveAttribute('rowspan', '3');
+      await expect(group).toHaveClass(/spec-mixed-shared-cell/);
+      await expect(group).not.toHaveCSS('background-color', 'rgb(243, 243, 243)');
+      await expect(first.locator('td[rowspan="2"]')).toHaveCount(depth - 2);
       await expectRemovedSpecRowStyle(first);
       await expectRemovedSpecRowStyle(rows.nth(1));
       await expect(rows.nth(2)).not.toHaveClass(/spec-removal-handled/);
-      await expect(rows.nth(2).getByText('白色', { exact: true })).toBeVisible();
+      await expect(rows).toHaveCount(4);
     });
   }
   for (const mode of ['single', 'layered'] as const) {

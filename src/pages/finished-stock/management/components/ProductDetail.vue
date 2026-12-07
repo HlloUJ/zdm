@@ -232,7 +232,7 @@ defineSlots<{
   sales?: (props: {
     rows: TableRowData[];
     columns: PrimaryTableCol[];
-    span: (data: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) => { rowspan?: number; colspan?: number } | undefined;
+    span: (data: { rowIndex: number; col: PrimaryTableCol }) => { rowspan?: number; colspan?: number } | undefined;
   }) => VNode[];
 }>();
 const emit = defineEmits<{ preview: [media: { url: string }, type: 'image' | 'video'] }>();
@@ -393,12 +393,11 @@ const rows = computed(() => {
 const layeredValues = computed(() => rows.value.map((row) =>
   layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),
 ));
-const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }, groups?: readonly (string | number)[]) =>
+const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>
   layeredCellSpan(
     layeredValues.value,
     rowIndex,
     layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),
-    groups,
   );
 </script>
 

@@ -7,13 +7,13 @@
   white-space: nowrap;
 }
 
-.inline-removed-spec-table .spec-removal-handled > td {
+.inline-removed-spec-table .spec-removal-handled > td:not(.spec-mixed-shared-cell) {
   background: var(--td-bg-color-secondarycontainer);
   color: var(--td-text-color-secondary);
   vertical-align: middle;
 }
 
-.inline-removed-spec-table .spec-removal-pending > td {
+.inline-removed-spec-table .spec-removal-pending > td:not(.spec-mixed-shared-cell) {
   color: var(--td-error-color);
   vertical-align: middle;
 }

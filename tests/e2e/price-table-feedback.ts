@@ -12,7 +12,7 @@ export async function expectSpecTableTextFits(text: Locator) {
 }
 
 export async function expectRemovedSpecRowStyle(row: Locator) {
-  for (const cell of await row.locator('td').all()) {
+  for (const cell of await row.locator('td:not(.spec-mixed-shared-cell)').all()) {
     await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
     await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
   }
@@ -21,7 +21,7 @@ export async function expectRemovedSpecRowStyle(row: Locator) {
 
 export async function expectPendingSpecRemovalStyle(row: Locator, activeRow: Locator) {
   const background = await activeRow.locator('td').first().evaluate((cell) => getComputedStyle(cell).backgroundColor);
-  for (const cell of await row.locator('td').all()) {
+  for (const cell of await row.locator('td:not(.spec-mixed-shared-cell)').all()) {
     await expect(cell).toHaveCSS('background-color', background);
     await expect.poll(() => cell.evaluate((element) => {
       const style = getComputedStyle(element);

@@ -1164,6 +1164,7 @@ import {
   removedSpecRowAttributes,
   removedSpecRowClass,
   createSpecEditorCellSpan,
+  withSpecEditorCellStyles,
 } from '../shared/inlineRemovedSpecs';
 import '../shared/inline-removed-spec.css';
 import { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';
@@ -2201,8 +2202,10 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
 });
 const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();
-const specColumns = computed(() => fitColumns(baseSpecColumns.value));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
+const specColumns = computed(() =>
+  fitColumns(withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value)),
+);
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );

@@ -744,6 +744,7 @@ import {
   removedSpecRowAttributes,
   removedSpecRowClass,
   createSpecEditorCellSpan,
+  withSpecEditorCellStyles,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from './components/SpecPriceInput.vue';
@@ -1532,7 +1533,11 @@ const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     .filter((field) => !displayLayeredFields.value.includes(field.key))
     .map(createSalesColumn);
   const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
-  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];
+  return withSpecEditorCellStyles(
+    [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns],
+    salesSpecRows.value,
+    specRowspanAndColspan.value,
+  );
 });
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const batchEditableSalesFields = computed(() =>
