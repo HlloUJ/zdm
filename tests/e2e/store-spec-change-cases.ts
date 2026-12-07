@@ -33,9 +33,10 @@ export function registerStoreSpecChangeCase(
     const deleted = {
       skuId: 102,
       state: 'removed',
+      handled: false,
       snapshot: { variant: { ...layeredSpec('1.5米'), variantLabel: '1.5米', salePrice: 125 } },
     };
-    let tasks = [pending, deleted];
+    let tasks: (typeof pending | typeof deleted)[] = [pending, deleted];
     let revision = 3;
     let writes = 0;
     const record = () => fixture({
@@ -54,10 +55,10 @@ export function registerStoreSpecChangeCase(
         if (revision === 3) {
           expect(body.removedSkuIds).toEqual([102]);
           expect(body.skus).toEqual([]);
-          tasks = [pending];
+          tasks = [pending, { ...deleted, handled: true }];
         } else {
           expect(body.skus.map((sku: { skuId: number }) => sku.skuId)).toEqual([101]);
-          tasks = [];
+          tasks = [{ ...deleted, handled: true }];
         }
         revision++;
       }
@@ -84,7 +85,7 @@ export function registerStoreSpecChangeCase(
       expect(popupBox!.y + popupBox!.height).toBeGreaterThan(tableBox!.y + tableBox!.height);
       expect(Math.abs(popupBox!.x + popupBox!.width / 2 - tableBox!.x - tableBox!.width / 2)).toBeLessThanOrEqual(1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
-      await expect(historical).toHaveCount(0);
+      await expect(historical).toHaveCount(1);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -109,7 +110,9 @@ export function registerStoreSpecChangeCase(
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
     expect(writes).toBe(1);
     await edit.click();
-    await expect(historical).toHaveCount(0);
+    await expect(historical).toContainText('125.00');
+    await historical.hover();
+    await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);
     await expect(page.getByText('待定价', { exact: true })).toBeVisible();
     await page.getByText('保存该规格', { exact: true }).click();
     await expect(page.getByText('待定价', { exact: true })).toHaveCount(0);

@@ -607,7 +607,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "98b69066b675aa7215e5019ada992041ef58a1512b8f48ac7986fc66dadc6ca6",
+      "script": "ae1a8effd0e817f4b69e16d8ce49f41421dc1434a4af5d53f7446dc12eaaa6c2",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -702,7 +702,7 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "11ff12e09087defa7f910473c036a67a7d053cc04b691fc3a5275f4f1bc31e03",
+      "script": "7d6be14cf3d0d472dd1da493704b71c8be60c819683e49e63f5c507b74933959",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -779,7 +779,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "57f3169073837e181c7ee70f17d8a18a66cbba0d57a2b4c91cf74cc219c2b2c3",
+      "script": "68fef215cc86f485520e1b168a9c03434c59c5d9c30dab2521dd2a30d497d1c0",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -1841,18 +1841,18 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "29be46f6598b51d688f33f0ec231c41ccf5d6c94e35ac96da8768d340f2487f7",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "e3da52672afa9875cd6deb1bce9a5718b120de785a4d02b7b2980078cfe8c0b3",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "7f54c0a41b6383bfc9e9a91ea992d0519e828b4ab6a31d1a895dcafa4fbd6464",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "2861a21c9f0449ea8cc9871b435bb77cf9da6becdaa6d1d3db3653a2f8061005",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "d2515d29d6133c2cc945f5a4d6c341e3221b404fe6ecae20a3047f5be07175ff",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7594841b654541e5c0a96fd7c268626351fba5186a8d3e12460edee0dfabc6e8",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "a182546388bd83689dcd270a3f7bb14f311b99399ae78ec6c40765e0213f476e",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "4792be6747296683ea6b3f614bd799e47636a382810959761f2fde063310295f",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "b639a0cb35f57895fd3d788951065c0b9b971dedf3fd40e58ec1f4838ba59438",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -1870,11 +1870,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "9b22f319b0eb0c219c919ef482e2be37a6d84d5179844efbcc977eb1bdada6b7",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "148dbcc5a11efa51313e06b6022da0a4848a3e8473757d998caef6c7749ee376",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "4770407ca0a1390be181dbc977ee0cf80442eb20126423339d53908e7c88433b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "e15fc05f44467c0e9ca005da253635e0fa4942e7b6a6810d0bb2150e919f10fe",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "5ffe378d906027a29af888bdb705ea651bed7aae3d38eae8cb334899b07c5225",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "adc816145f01c98abaa824e3e19cb1b7af1db7a6126e8b011f1c6f362540653c",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "1a5f0514227f6359adc2837d09821e4b417ca73f3c006275192df4df143189e0",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1923,9 +1923,9 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "509b8629ead8203ceece3c1acaf36db89912cf7c8359e05f79758ca298282b42",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "3dc13c2a1f24f2997a88287cafec6f0a0316f5b4d89b2b5f1980450f619fdc96",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "cbef2f129e8ce34157e7fa049b7e7febbbca706753f78b72afefab3253571d9f",
-    "src/services/catalogSpecChanges.ts": "1192d7ae8659613648b37dc5fb27f2333766016cba7da7849b3ef53f363b42b8"
+    "src/services/catalogSpecChanges.ts": "1f6a57dbdbd8f6052416125958bcf9a313e5749092b84c7d9bc21b4c2d0da608"
   },
   "approvedChanges": {
     "src/components/AdminTopNav.vue": {
@@ -2393,7 +2393,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 108,
+      "patchCount": 114,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2964,12 +2964,36 @@
           "reason": "任务 029 本轮验收反馈，规格表列宽按标题和内容自动确定，使用浅灰背景和深灰文字识别历史规格。",
           "before": "          ?? layeredFieldLabels.value[key] ?? key,\n      }))\n    : [{ colKey: 'specText', title: '商品规格', minWidth: 100 }];\n  const remainingSalesColumns = displaySalesFields.value\n    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理', minWidth: 148 }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumnsBase, ...remainingSalesColumns];\n});\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();\nconst specColumns = computed(() => fitColumns(baseSpecColumns.value));\nconst specRowspanAndColspan = ({\n  rowIndex,\n",
           "after": "          ?? layeredFieldLabels.value[key] ?? key,\n      }))\n    : [{ colKey: 'specText', title: '商品规格' }];\n  const remainingSalesColumns = displaySalesFields.value\n    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = ({\n  rowIndex,\n"
+        },
+        {
+          "before": "                    </template>\n                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :spec-changed=\"Boolean(row.specChanges?.length)\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n                      />\n",
+          "after": "                    </template>\n                    <template #product=\"{ row }\">\n                      <ProductListIdentity\n                        :name=\"row.name\"\n                        :spec-changed=\"hasPendingCatalogSpecChanges(row)\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n                      />\n"
+        },
+        {
+          "before": "                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n                      <template\n                        v-for=\"configuration in productPriceLevels\"\n                        #[`markup-${configuration.id}`]=\"{ row }\"\n",
+          "after": "                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n                      <template\n                        v-for=\"configuration in productPriceLevels\"\n                        #[`markup-${configuration.id}`]=\"{ row }\"\n"
+        },
+        {
+          "before": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { useDialogLoading } from '@/composables/useDialogLoading';\nimport { usePendingAction } from '@/composables/usePendingAction';\n",
+          "after": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { useDialogLoading } from '@/composables/useDialogLoading';\nimport { usePendingAction } from '@/composables/usePendingAction';\n"
+        },
+        {
+          "before": "import { finishedStockActions } from '../shared/finishedStockActions';\n\nimport PriceSourceToggle from './components/PriceSourceToggle.vue';\nimport InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';\nimport type { CatalogSpecTask } from '@/services/catalogSpecChanges';\nimport {\n  dimensionsWithRemovedSpecs,\n  historicalSpecCoefficient,\n  historicalSpecPrice,\n",
+          "after": "import { finishedStockActions } from '../shared/finishedStockActions';\n\nimport PriceSourceToggle from './components/PriceSourceToggle.vue';\nimport InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';\nimport {\n  dimensionsWithRemovedSpecs,\n  historicalSpecCoefficient,\n  historicalSpecPrice,\n"
+        },
+        {
+          "before": "    }\n  }\n  return [...fields.values()];\n});\nconst salesSpecRows = computed<(SpecRow & { removedSpec?: CatalogSpecTask })[]>(() => {\n  if (!visibleRemovedSpecs.value.length) return specRows.value;\n  const historical = visibleRemovedSpecs.value.map((task) => {\n    const snapshot = task.snapshot;\n    const variant = snapshot?.variant;\n    const markupPrices = Object.fromEntries(productPriceLevels.value.map((level) => {\n      const tier = snapshot?.tiers?.find((price) => price.storeLevelId === level.id\n        || (price.storeLevelId == null && price.storeLevelName === level.name));\n      return [level.id, { coefficient: historicalSpecCoefficient(tier?.priceCoefficient), price: historicalSpecPrice(tier?.price) }];\n    }));\n    return {\n      ...createBaseSpecRow({\n        ...variant?.salesAttributes,\n        material: variant?.material ?? variant?.salesAttributes?.material ?? '',\n        length: variant?.lengthValue ?? variant?.salesAttributes?.length ?? '',\n        color: variant?.color ?? variant?.salesAttributes?.color ?? '',\n        size: variant?.sizeValue ?? variant?.salesAttributes?.size ?? '',\n        id: -task.skuId,\n        skuId: task.skuId,\n        specText: variant?.variantLabel ?? String(task.skuId),\n        cost: variant?.costPrice == null ? '' : String(variant.costPrice),\n        quantity: variant?.stock ?? null,\n        guide: historicalSpecPrice(snapshot?.guide?.price),\n        guideCoefficient: historicalSpecCoefficient(snapshot?.guide?.priceCoefficient),\n        markupPrices,\n      }),\n      removedSpec: task,\n    };\n  });\n  const rows = mergeRemovedSpecRows<SpecRow & { removedSpec?: CatalogSpecTask }>(specRows.value, historical, (row) => row.skuId);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n",
+          "after": "    }\n  }\n  return [...fields.values()];\n});\nconst salesSpecRows = computed<SpecRow[]>(() => {\n  if (!visibleRemovedSpecs.value.length) return specRows.value;\n  const historical = visibleRemovedSpecs.value.map((task) => {\n    const snapshot = task.snapshot;\n    const markupPrices = Object.fromEntries(productPriceLevels.value.map((level) => {\n      const tier = snapshot?.tiers?.find((price) => price.storeLevelId === level.id\n        || (price.storeLevelId == null && price.storeLevelName === level.name));\n      return [level.id, { coefficient: historicalSpecCoefficient(tier?.priceCoefficient), price: historicalSpecPrice(tier?.price) }];\n    }));\n    return {\n      ...createHistoricalSpecRow(task),\n      guide: historicalSpecPrice(snapshot?.guide?.price),\n      guideCoefficient: historicalSpecCoefficient(snapshot?.guide?.priceCoefficient),\n      markupPrices,\n    };\n  });\n  const rows = mergeRemovedSpecRows(specRows.value, historical, (row) => row.skuId);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n"
+        },
+        {
+          "before": "};\n\nconst createDraftId = () => Date.now() + Math.floor(Math.random() * 100000);\n\nconst { createMarkupEditors, createBaseSpecRow, createEditSpecRows } = useFinishedStockSpecRows(\n  createDraftId,\n  () => confirmedSpecMode.value,\n  () => guidePriceSettingCoefficient.value,\n  () => productPriceLevels.value,\n",
+          "after": "};\n\nconst createDraftId = () => Date.now() + Math.floor(Math.random() * 100000);\n\nconst { createMarkupEditors, createEditSpecRows, createHistoricalSpecRow } = useFinishedStockSpecRows(\n  createDraftId,\n  () => confirmedSpecMode.value,\n  () => guidePriceSettingCoefficient.value,\n  () => productPriceLevels.value,\n"
         }
       ]
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 57,
+      "patchCount": 58,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3324,12 +3348,16 @@
           "reason": "用户指定门店成品现货和配件编辑页销售规格表中商品售价列的紧凑空值占位。",
           "before": "                          label=\"商品售价\"\n                          placeholder=\"请输入商品售价\"\n",
           "after": "                          label=\"商品售价\"\n                          placeholder=\"售价\"\n"
+        },
+        {
+          "before": "                    >\n                    <template v-for=\"key in ['cost', 'guide']\" :key=\"key\" #[key]=\"{ row }\">\n                      <span>{{ readonlyPrice(row[key]) || '-' }}</span>\n                      <InlineRemovedSpecAction\n                        v-if=\"key === 'cost' && row.removedSpec\"\n                        :disabled=\"saving\"\n                        @remove=\"stageRemoval(row.skuId)\"\n                      />\n                    </template>\n",
+          "after": "                    >\n                    <template v-for=\"key in ['cost', 'guide']\" :key=\"key\" #[key]=\"{ row }\">\n                      <span>{{ readonlyPrice(row[key]) || '-' }}</span>\n                      <InlineRemovedSpecAction\n                        v-if=\"key === 'cost' && row.removedSpec && !row.removedSpec.handled\"\n                        :disabled=\"saving\"\n                        @remove=\"stageRemoval(row.skuId)\"\n                      />\n                    </template>\n"
         }
       ]
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 103,
+      "patchCount": 105,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3869,6 +3897,14 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "function closeEdit() {\n  return router.push({ name: commodity.storeListRoute });\n}\nasync function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
           "after": "function closeEdit() {\n  return router.push({ name: commodity.storeListRoute });\n}\nfunction updateEditedProduct(product: StoreFinishedProduct) {\n  current.value = product;\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n}\nasync function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n"
+        },
+        {
+          "before": "                  /></template>\n                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                        :spec-changed=\"Boolean(row.specChanges?.length)\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                    />\n",
+          "after": "                  /></template>\n                  <template #product=\"{ row }\">\n                    <ProductListIdentity\n                      :name=\"row.name\"\n                        :spec-changed=\"hasPendingCatalogSpecChanges(row)\"\n                      :product-id=\"row.productId\"\n                      :status=\"activeTab === 'all' ? row.effectiveStatus : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                    />\n"
+        },
+        {
+          "before": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\nimport { useDelayedLoading } from '@/composables/useDelayedLoading';\n",
+          "after": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\nimport { useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\nimport { useDelayedLoading } from '@/composables/useDelayedLoading';\n"
         }
       ]
     },
@@ -4017,7 +4053,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 98,
+      "patchCount": 114,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4512,6 +4548,70 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct(payload);\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n",
           "after": "      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n    }\n    pendingUploadedMediaIds.forEach((mediaId) => {\n"
+        },
+        {
+          "before": "                    <template #icon><t-icon name=\"add\" /></template>\n                    创建规格\n                  </t-button>\n                  <div\n                    v-if=\"specRows.length\"\n                    ref=\"specTableElement\"\n                    class=\"spec-table-block spec-table-block--stable-feedback\"\n                  >\n                    <t-table\n                      row-key=\"id\"\n                      :data=\"specRows\"\n                      :columns=\"specColumns\"\n                      :rowspan-and-colspan=\"specRowspanAndColspan\"\n                      :table-content-width=\"specTableContentWidth\"\n                      bordered\n                      hover\n",
+          "after": "                    <template #icon><t-icon name=\"add\" /></template>\n                    创建规格\n                  </t-button>\n                  <div\n                    v-if=\"salesSpecRows.length\"\n                    ref=\"specTableElement\"\n                    class=\"spec-table-block spec-table-block--stable-feedback\"\n                  >\n                    <t-table\n                      row-key=\"id\"\n                      :class=\"{ 'inline-removed-spec-table': salesSpecRows.length > specRows.length }\"\n                      :data=\"salesSpecRows\"\n                      :columns=\"specColumns\"\n                      :row-class-name=\"removedSpecRowClass\"\n                      :row-attributes=\"removedSpecRowAttributes\"\n                      :rowspan-and-colspan=\"specRowspanAndColspan\"\n                      :table-content-width=\"specTableContentWidth\"\n                      bordered\n                      hover\n"
+        },
+        {
+          "before": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"confirmedSpecMode === 'layered' && confirmedLayeredFields.includes(field.key)\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n                        </span>\n                        <span v-else-if=\"isOperationsEdit || isSavedSpec(row)\" class=\"readonly-spec-value\">{{\n                          row[field.key] || '-'\n                        }}</span>\n                        <t-select\n                          v-else-if=\"field.type === 'select'\"\n",
+          "after": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span\n                          v-if=\"displayLayeredFields.includes(field.key)\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n                        </span>\n                        <span v-else-if=\"row.removedSpec || isOperationsEdit || isSavedSpec(row)\" class=\"readonly-spec-value\">{{\n                          row[field.key] || '-'\n                        }}</span>\n                        <t-select\n                          v-else-if=\"field.type === 'select'\"\n"
+        },
+        {
+          "before": "                          :placeholder=\"controlPlaceholder(field.label, 'input')\"\n                          @blur=\"row[field.key] = normalizeAttribute(field, row[field.key], row)\"\n                        />\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <SpecPriceInput\n                          v-model=\"row.cost\"\n                          class=\"decimal-input\"\n                          placeholder=\"请输入价格\"\n                          label=\"价格\"\n",
+          "after": "                          :placeholder=\"controlPlaceholder(field.label, 'input')\"\n                          @blur=\"row[field.key] = normalizeAttribute(field, row[field.key], row)\"\n                        />\n                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span>{{ row[field.key] || '-' }}</span>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost === '' ? undefined : Number(row.cost))\n                        }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          class=\"decimal-input\"\n                          placeholder=\"请输入价格\"\n                          label=\"价格\"\n"
+        },
+        {
+          "before": "                          />\n                        </div>\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <div class=\"quantity-editor\">\n                          <DecimalInput\n                            v-model=\"row.quantity\"\n                            :decimal-places=\"0\"\n                            :disabled=\"isOperationsEdit\"\n",
+          "after": "                          />\n                        </div>\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{ row.quantity ?? '-' }}</span>\n                        <div v-else class=\"quantity-editor\">\n                          <DecimalInput\n                            v-model=\"row.quantity\"\n                            :decimal-places=\"0\"\n                            :disabled=\"isOperationsEdit\"\n"
+        },
+        {
+          "before": "                          />\n                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions\">\n                          <t-link :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                        </div>\n                      </template>\n                    </t-table>\n                    <div class=\"spec-table-actions\">\n                      <t-button :theme=\"buttonTheme('batch-fill')\" variant=\"outline\" @click=\"openPriceDrawer\">\n                        <template #icon><t-icon name=\"edit\" /></template>\n                        批量填写\n                      </t-button>\n                      <t-button\n",
+          "after": "                          />\n                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div v-if=\"!row.removedSpec\" class=\"table-actions\">\n                          <t-link :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                        </div>\n                      </template>\n                    </t-table>\n                    <div v-if=\"specRows.length\" class=\"spec-table-actions\">\n                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n                        :disabled=\"!isOperationsEdit && specRows.every(isSavedSpec)\"\n                        @click=\"openPriceDrawer\"\n                      >\n                        <template #icon><t-icon name=\"edit\" /></template>\n                        批量填写\n                      </t-button>\n                      <t-button\n"
+        },
+        {
+          "before": "        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">\n              留空的字段不会覆盖原规格数据<span\n                v-if=\"batchEditableSalesFields.length && batchFillMatchedRows.some(isSavedSpec)\"\n              >，销售属性仅填充新增规格</span>\n            </t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n",
+          "after": "        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">\n              留空的字段不会覆盖原规格数据<span\n                v-if=\"lockSavedSpecs\"\n              >，首次上架后仅填充新增规格</span>\n            </t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n"
+        },
+        {
+          "before": "import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\nimport type {\n  FinishedStockToolbarAction,\n  FinishedStockRowAction,\n",
+          "after": "import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport {\n  dimensionsWithRemovedSpecs,\n  historicalSpecPrice,\n  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\nimport type {\n  FinishedStockToolbarAction,\n  FinishedStockRowAction,\n"
+        },
+        {
+          "before": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n",
+          "after": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovedSkuIds = ref(new Set<number>());\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n"
+        },
+        {
+          "before": "  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n  const orderedSpecColumns: PrimaryTableCol<TableRowData>[] =\n    confirmedSpecMode.value === 'single'\n      ? [{ colKey: 'specText', title: '商品规格', minWidth: 100 }]\n      : confirmedLayeredFields.value.map((key) => {\n          const field = salesAttributeByKey(key);\n          return field\n            ? { ...createSalesColumn(field), title: field.label }\n            : { colKey: key, title: layeredFieldLabels.value[key] || key };\n        });\n  const remainingSalesColumns = salesAttributeFields.value\n    .filter((field) => confirmedSpecMode.value === 'single' || !confirmedLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  return [\n    ...orderedSpecColumns,\n    ...priceColumnsBase.filter((col) => !String(col.colKey).startsWith('markup-') && col.colKey !== 'guide'),\n    ...remainingSalesColumns,\n",
+          "after": "  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n  const orderedSpecColumns: PrimaryTableCol<TableRowData>[] = displayLayeredFields.value.length\n    ? displayLayeredFields.value.map((key) => {\n        const field = salesAttributeByKey(key);\n        const title = field?.label ?? displaySpecDimensions.value.find((dimension) => dimension.key === key)?.name\n          ?? layeredFieldLabels.value[key] ?? key;\n        return { colKey: key, title };\n      })\n    : [{ colKey: 'specText', title: '商品规格', minWidth: 100 }];\n  const remainingSalesColumns = [\n    ...salesAttributeFields.value.filter((field) => !displayLayeredFields.value.includes(field.key)).map(createSalesColumn),\n    ...archivedSalesFields.value.filter((field) => !displayLayeredFields.value.some((key) => key === field.key))\n      .map(({ key, label }) => ({ colKey: key, title: label })),\n  ];\n  return [\n    ...orderedSpecColumns,\n    ...priceColumnsBase.filter((col) => !String(col.colKey).startsWith('markup-') && col.colKey !== 'guide'),\n    ...remainingSalesColumns,\n"
+        },
+        {
+          "before": "  col: {\n    colKey?: string;\n  };\n}) => {\n  if (confirmedSpecMode.value !== 'layered') return {};\n  const fieldIndex = confirmedLayeredFields.value.findIndex((field) => field === col.colKey);\n  if (fieldIndex < 0) return {};\n  const parentFields = confirmedLayeredFields.value.slice(0, fieldIndex + 1);\n  const row = specRows.value[rowIndex];\n  if (!row) return {};\n  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);\n  if (rowIndex > 0 && sameGroup(specRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < specRows.value.length && sameGroup(specRows.value[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n",
+          "after": "  col: {\n    colKey?: string;\n  };\n}) => {\n  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);\n  if (fieldIndex < 0) return {};\n  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);\n  const rows = salesSpecRows.value;\n  const row = rows[rowIndex];\n  if (!row) return {};\n  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);\n  if (rowIndex > 0 && sameGroup(rows[rowIndex - 1])) return { rowspan: 0, colspan: 0 };\n  let rowspan = 1;\n  while (rowIndex + rowspan < rows.length && sameGroup(rows[rowIndex + rowspan])) rowspan += 1;\n  return { rowspan, colspan: 1 };\n};\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n"
+        },
+        {
+          "before": "const isBatchFilterValueSelected = (field: BatchFilterField, value: string) =>\n  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n",
+          "after": "const isBatchFilterValueSelected = (field: BatchFilterField, value: string) =>\n  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n"
+        },
+        {
+          "before": "  id: createDraftId(),\n  value,\n  imageUploaded,\n});\nconst { createMarkupEditors, createBaseSpecRow, createEditSpecRows } = useFinishedStockSpecRows(\n  createDraftId,\n  () => confirmedSpecMode.value,\n  () => guidePriceSettingCoefficient.value,\n  () => productPriceLevels.value,\n);\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n  formPageVisible.value = true;\n  editingProduct.value = row || null;\n",
+          "after": "  id: createDraftId(),\n  value,\n  imageUploaded,\n});\nconst { createMarkupEditors, createBaseSpecRow, createEditSpecRows, createHistoricalSpecRow } = useFinishedStockSpecRows(\n  createDraftId,\n  () => confirmedSpecMode.value,\n  () => guidePriceSettingCoefficient.value,\n  () => productPriceLevels.value,\n);\nconst archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);\nconst displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value));\nconst displayLayeredFields = computed<LayeredSpecField[]>(() => {\n  if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;\n  return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n});\nconst archivedSalesFields = computed(() => {\n  const fields = new Map<string, string>();\n  for (const { snapshot } of archivedSpecs.value) {\n    for (const [key, label] of Object.entries(snapshot?.attributeNames ?? {})) {\n      if (!salesAttributeFields.value.some((field) => field.key === key)) fields.set(key, label);\n    }\n  }\n  return Array.from(fields, ([key, label]) => ({ key, label }));\n});\nconst salesSpecRows = computed(() => {\n  const active = specRows.value;\n  const activeSkuIds = new Set(active.map((row) => row.skuId));\n  const staged = originalSpecRows.value.flatMap((row): SpecRow[] =>\n    row.skuId != null && stagedRemovedSkuIds.value.has(row.skuId) && !activeSkuIds.has(row.skuId)\n      ? [{\n          ...row,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n        }]\n      : [],\n  );\n  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged];\n  if (!historical.length) return active;\n  const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n  formPageVisible.value = true;\n  editingProduct.value = row || null;\n"
+        },
+        {
+          "before": "  submitAttempted.value = false;\n  newSpecsAwaitingSubmit.value = false;\n  resetProductForm(productForm, createEmptyProductForm());\n  specRows.value = [];\n  priceRows.value = [];\n  confirmedSpecMode.value = 'single';\n  confirmedLayeredFields.value = [];\n  confirmedSpecDimensions.value = [];\n",
+          "after": "  submitAttempted.value = false;\n  newSpecsAwaitingSubmit.value = false;\n  resetProductForm(productForm, createEmptyProductForm());\n  specRows.value = [];\n  originalSpecRows.value = [];\n  stagedRemovedSkuIds.value.clear();\n  priceRows.value = [];\n  confirmedSpecMode.value = 'single';\n  confirmedLayeredFields.value = [];\n  confirmedSpecDimensions.value = [];\n"
+        },
+        {
+          "before": "    if (confirmedSpecMode.value === 'layered' && !row.specDimensions?.length) {\n      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    confirmedImageField.value = null;\n    priceRows.value = specRows.value.map(specToPriceRow);\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n    mainImageSlots.value = Array.from({ length: 5 }, (_, index) =>\n      imageIds[index]\n",
+          "after": "    if (confirmedSpecMode.value === 'layered' && !row.specDimensions?.length) {\n      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    confirmedImageField.value = null;\n    originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));\n    priceRows.value = specRows.value.map(specToPriceRow);\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n    mainImageSlots.value = Array.from({ length: 5 }, (_, index) =>\n      imageIds[index]\n"
+        },
+        {
+          "before": "    specRows.value = specRows.value.map((row) => {\n      return matchedIds.has(row.id)\n        ? {\n            ...row,\n            ...(isSavedSpec(row) ? {} : attributes),\n            markupPrices: Object.fromEntries(\n              productPriceLevels.value.map((level) => {\n                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n",
+          "after": "    specRows.value = specRows.value.map((row) => {\n      return matchedIds.has(row.id)\n        ? {\n            ...row,\n            ...attributes,\n            markupPrices: Object.fromEntries(\n              productPriceLevels.value.map((level) => {\n                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n"
+        },
+        {
+          "before": "  }\n  closePriceDrawer();\n};\nconst deleteSpec = (id: number) => {\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst validateProductForm = () => {\n  if (\n",
+          "after": "  }\n  closePriceDrawer();\n};\nconst deleteSpec = (id: number) => {\n  const skuId = specRows.value.find((row) => row.id === id)?.skuId;\n  if (skuId != null) stagedRemovedSkuIds.value.add(skuId);\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst validateProductForm = () => {\n  if (\n"
         }
       ]
     },

@@ -38,6 +38,7 @@ export const isValidSpecQuantity = (value: unknown) =>
 export function finishedStockFormIssues(input: FinishedStockValidationInput): FormIssue[] {
   const issues: FormIssue[] = [];
   const { client, specRows, priceLevelIds } = input;
+  const locked = (row: SpecRow) => client === 'supply-chain' && input.previousProduct?.firstShelved === true && row.skuId != null;
   const priceLevelsComplete = (row: SpecRow) =>
     priceLevelIds.every((id) => {
       const editor = row.markupPrices[id];
@@ -63,7 +64,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
   }
   const pricesComplete = specRows.every(
     (row) =>
-      isValidSpecPriceNumber(row.cost) &&
+      (locked(row) || isValidSpecPriceNumber(row.cost)) &&
       (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&
       priceLevelsComplete(row),
   );
@@ -107,7 +108,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },
     {
       valid: specRows.every((row) =>
-        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),
+        client === 'supply-chain' ? locked(row) || isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),
       ),
       tab: 'sales',
       message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',

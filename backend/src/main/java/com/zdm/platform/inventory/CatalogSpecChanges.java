@@ -2,6 +2,8 @@ package com.zdm.platform.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -24,13 +26,14 @@ public class CatalogSpecChanges {
     final String key;
     Kind(String key) { this.key = key; }
     String products() { return key + "_products"; }
+    String variants() { return key + "_product_variants"; }
     String listings() { return "store_" + products(); }
     String productKey() { return key + "_product_id"; }
   }
   static final String STALE = "商品规格已变化，请刷新后重试";
   static final String LOCKED = "已上架规格不能修改，请删除原规格后新增";
   static final long OPERATIONS = 0;
-  public record Task(long skuId, String state, JsonNode snapshot) {}
+  public record Task(long skuId, String state, JsonNode snapshot, boolean handled) {}
   record Owner(long product, long listing) {}
   interface Dimension {
     String key();
@@ -60,7 +63,7 @@ public class CatalogSpecChanges {
     if ((expected == null ? 0L : expected.longValue()) != actual) throw new IllegalArgumentException(STALE);
   }
 
-  static void validateIdentity(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted,
+  static void validateSavedVariants(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted,
       List<? extends Dimension> before, List<? extends Dimension> after) {
     var existing = previous.stream().collect(Collectors.toMap(CatalogSpecVariant::getId, Function.identity()));
     for (var row : submitted) {
@@ -74,6 +77,12 @@ public class CatalogSpecChanges {
           || !Objects.equals(old.getLengthValue(), row.getLengthValue()) || !Objects.equals(old.getSizeValue(), row.getSizeValue())
           || ("layered".equals(row.getDisplayMode()) && !dimensionKeys(before).equals(dimensionKeys(after)))) {
         throw new IllegalArgumentException(LOCKED);
+      }
+      BigDecimal cost = old.getCostPrice();
+      BigDecimal submittedCost = row.getCostPrice();
+      boolean sameCost = cost == null ? submittedCost == null : submittedCost != null && cost.compareTo(submittedCost) == 0;
+      if (!sameCost || !Objects.equals(old.getStock(), row.getStock())) {
+        throw new IllegalArgumentException("已上架规格的成本价和数量不能修改");
       }
     }
   }
@@ -98,24 +107,61 @@ public class CatalogSpecChanges {
   }
 
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> listings) {
+    return tasks(kind, products, listings, false);
+  }
+
+  private Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> listings, boolean includeHandled) {
     Map<Owner,List<Task>> result = new HashMap<>();
     if (products.isEmpty() || listings.isEmpty()) return result;
-    named.query("SELECT product_id,listing_id,sku_id,task_state,snapshot FROM catalog_spec_tasks "
-        + "WHERE product_kind=:kind AND product_id IN (:products) AND listing_id IN (:listings) ORDER BY sku_id",
+    named.query("SELECT product_id,listing_id,sku_id,task_state,snapshot,handled FROM catalog_spec_tasks "
+        + "WHERE product_kind=:kind AND product_id IN (:products) AND listing_id IN (:listings)"
+        + (includeHandled ? "" : " AND handled=FALSE") + " ORDER BY sku_id",
         Map.of("kind",kind.key,"products",products,"listings",listings), row -> {
-          String snapshot = row.getString("snapshot");
-          JsonNode data = null;
-          try { if (snapshot != null) data = json.readTree(snapshot); }
-          catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("规格快照读取失败", e); }
-          result.computeIfAbsent(new Owner(row.getLong("product_id"),row.getLong("listing_id")), key -> new ArrayList<>())
-              .add(new Task(row.getLong("sku_id"),row.getString("task_state"),data));
+          var owner = new Owner(row.getLong("product_id"), row.getLong("listing_id"));
+          result.computeIfAbsent(owner, key -> new ArrayList<>()).add(new Task(row.getLong("sku_id"),
+              row.getString("task_state"), readSnapshot(row.getString("snapshot")), row.getBoolean("handled")));
         });
     return result;
   }
 
   List<Task> tasks(Kind kind, long product, long listing) {
-    return tasks(kind,List.of(product),List.of(listing)).getOrDefault(new Owner(product,listing),List.of());
+    return tasks(kind, List.of(product), List.of(listing)).getOrDefault(new Owner(product, listing), List.of());
   }
+
+  List<Task> editorTasks(Kind kind, long product, long listing) {
+    return tasks(kind, List.of(product), List.of(listing), true).getOrDefault(new Owner(product, listing), List.of());
+  }
+
+  List<Task> sourceHistory(Kind kind, long product) {
+    return sourceHistory(kind, List.of(product)).getOrDefault(product, List.of());
+  }
+
+  Map<Long,List<Task>> sourceHistory(Kind kind, Collection<Long> products) {
+    Map<Long,List<Task>> result = new HashMap<>();
+    if (products.isEmpty()) return result;
+    named.query("SELECT id," + kind.productKey() + " AS product_id,deleted_snapshot FROM " + kind.variants()
+        + " WHERE " + kind.productKey() + " IN (:products) AND spec_deleted=TRUE ORDER BY sku_order,id",
+        Map.of("products", products), row -> {
+          result.computeIfAbsent(row.getLong("product_id"), key -> new ArrayList<>())
+              .add(new Task(row.getLong("id"), "removed", readSnapshot(row.getString("deleted_snapshot")), true));
+        });
+    return result;
+  }
+
+  long lastSkuOrder(Kind kind, long product) {
+    return jdbc.queryForObject("SELECT COALESCE(MAX(sku_order),0) FROM " + kind.variants()
+        + " WHERE " + kind.productKey() + "=?", Long.class, product);
+  }
+
+  private JsonNode readSnapshot(String snapshot) {
+    if (snapshot == null) return null;
+    try {
+      return json.readTree(snapshot);
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalStateException("规格快照读取失败", e);
+    }
+  }
+
   static Set<Long> pricing(List<Task> tasks) {
     return tasks.stream().filter(t -> t.state().equals("pricing")).map(Task::skuId).collect(Collectors.toSet());
   }
@@ -123,28 +169,45 @@ public class CatalogSpecChanges {
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, JsonNode before, List<? extends StoreHistory> stores) {
     if (added.isEmpty() && removed.isEmpty()) return;
-    jdbc.update("UPDATE " + kind.products() + " SET spec_revision=spec_revision+1 WHERE id=?",product);
+    var removedSnapshots = new HashMap<Long, ObjectNode>();
+    for (long sku : removed) {
+      var previous = snapshot(before, sku);
+      removedSnapshots.put(sku, previous);
+      archiveSourceSku(kind, product, sku, previous);
+    }
+    jdbc.update("UPDATE " + kind.products() + " SET spec_revision=spec_revision+1 WHERE id=?", product);
     session.clearCache();
     if (!published) return;
-    var hidden = pricing(tasks(kind,product,OPERATIONS));
-    for (long sku : added) put(kind,product,OPERATIONS,sku,"pricing",null);
+    var hidden = pricing(tasks(kind, product, OPERATIONS));
+    for (long sku : added) put(kind, product, OPERATIONS, sku, "pricing", null, false);
     for (long sku : removed) {
-      if (hidden.contains(sku)) {
-        clear(kind,product,OPERATIONS,sku,"pricing");
-        continue;
-      }
-      if (held) put(kind,product,OPERATIONS,sku,"removed",snapshot(before,sku));
+      boolean awaitingOperationsPrice = hidden.contains(sku);
+      if (held) put(kind, product, OPERATIONS, sku, "removed", removedSnapshots.get(sku), awaitingOperationsPrice);
+      else if (awaitingOperationsPrice) clear(kind, product, OPERATIONS, sku, "pricing");
+      if (awaitingOperationsPrice) continue;
       for (var store : stores) {
-        put(kind,product,store.id(),sku,"removed",snapshot(store.snapshot(),sku));
+        put(kind, product, store.id(), sku, "removed", snapshot(store.snapshot(), sku), false);
       }
     }
     if (removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
-      for (var store : stores) bumpListing(kind,product,store.id());
+      for (var store : stores) bumpListing(kind, product, store.id());
     }
-    bumpOperations(kind,product);
+    bumpOperations(kind, product);
   }
 
-  private JsonNode snapshot(JsonNode source, long sku) {
+  private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before) {
+    var supplierSnapshot = before.deepCopy();
+    supplierSnapshot.remove(List.of("guide", "tiers"));
+    int updated = jdbc.update("UPDATE " + kind.variants() + " SET spec_deleted=TRUE, deleted_snapshot=?"
+        + " WHERE " + kind.productKey() + "=? AND id=? AND spec_deleted=FALSE", supplierSnapshot.toString(), product, sku);
+    if (updated != 1) throw new IllegalArgumentException(STALE);
+    // Clear the live price projections. Each client's historical prices were captured before this update.
+    jdbc.update("DELETE FROM " + kind.key + "_product_guide_prices WHERE " + kind.productKey() + "=? AND sku_id=?", product, sku);
+    jdbc.update("DELETE FROM " + kind.key + "_product_prices WHERE " + kind.productKey() + "=? AND sku_id=?", product, sku);
+    jdbc.update("DELETE FROM store_" + kind.key + "_sale_prices WHERE sku_id=?", sku);
+  }
+
+  private ObjectNode snapshot(JsonNode source, long sku) {
     var result = json.createObjectNode();
     for (var variant : source.path("销售规格")) {
       if (variant.path("skuId").asLong() == sku) { result.set("variant",variant); break; }
@@ -184,7 +247,7 @@ public class CatalogSpecChanges {
           + " WHERE " + kind.productKey() + "=:product AND store_id IN (:stores) ORDER BY id FOR UPDATE",
           Map.of("product",product,"stores",writable),Long.class);
       for (long listing : listings) {
-        for (long sku : opened) put(kind,product,listing,sku,"pricing",null);
+        for (long sku : opened) put(kind, product, listing, sku, "pricing", null, false);
         bumpListing(kind,product,listing);
       }
     }
@@ -200,7 +263,9 @@ public class CatalogSpecChanges {
 
   private boolean acknowledgeRemovals(Kind kind, long product, long listing, Collection<Long> removed) {
     for (long sku : removed) {
-      if (!clear(kind,product,listing,sku,"removed")) throw new IllegalArgumentException(STALE);
+      int updated = jdbc.update("UPDATE catalog_spec_tasks SET handled=TRUE WHERE product_kind=? AND product_id=? "
+          + "AND listing_id=? AND sku_id=? AND task_state='removed' AND handled=FALSE", kind.key, product, listing, sku);
+      if (updated != 1) throw new IllegalArgumentException(STALE);
     }
     return !removed.isEmpty();
   }
@@ -208,15 +273,16 @@ public class CatalogSpecChanges {
     return jdbc.update("DELETE FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=? "
         + "AND sku_id=? AND task_state=?",kind.key,product,listing,sku,state) == 1;
   }
-  private void put(Kind kind, long product, long listing, long sku, String state, JsonNode snapshot) {
-    String columns = "INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,sku_id,task_state,snapshot,tenant_id,store_id) ";
-    String update = " ON DUPLICATE KEY UPDATE task_state=VALUES(task_state),snapshot=VALUES(snapshot)";
+  private void put(Kind kind, long product, long listing, long sku, String state, JsonNode snapshot, boolean handled) {
+    String columns = "INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,sku_id,task_state,snapshot,handled,tenant_id,store_id) ";
+    String update = " ON DUPLICATE KEY UPDATE task_state=VALUES(task_state),snapshot=VALUES(snapshot),handled=VALUES(handled)";
     String data = snapshot == null ? null : snapshot.toString();
     if (listing == OPERATIONS) {
-      jdbc.update(columns + "VALUES(?,?,?,?,?,?,NULL,NULL)" + update,kind.key,product,listing,sku,state,data);
+      jdbc.update(columns + "VALUES(?,?,?,?,?,?,?,NULL,NULL)" + update, kind.key, product, listing, sku, state, data, handled);
     } else {
-      jdbc.update(columns + "SELECT ?,?,?,?,?,?,l.tenant_id,l.store_id FROM " + kind.listings()
-          + " l WHERE l.id=? AND l." + kind.productKey() + "=?" + update,kind.key,product,listing,sku,state,data,listing,product);
+      jdbc.update(columns + "SELECT ?,?,?,?,?,?,?,l.tenant_id,l.store_id FROM " + kind.listings()
+          + " l WHERE l.id=? AND l." + kind.productKey() + "=?" + update,
+          kind.key, product, listing, sku, state, data, handled, listing, product);
     }
   }
   private void bumpOperations(Kind kind, long product) {

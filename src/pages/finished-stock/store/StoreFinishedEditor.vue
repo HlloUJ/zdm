@@ -78,7 +78,7 @@
                     <template v-for="key in ['cost', 'guide']" :key="key" #[key]="{ row }">
                       <span>{{ readonlyPrice(row[key]) || '-' }}</span>
                       <InlineRemovedSpecAction
-                        v-if="key === 'cost' && row.removedSpec"
+                        v-if="key === 'cost' && row.removedSpec && !row.removedSpec.handled"
                         :disabled="saving"
                         @remove="stageRemoval(row.skuId)"
                       />

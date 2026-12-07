@@ -759,7 +759,7 @@ public class StoreFinishedProductService {
         : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId());
     var pricing = salePrices.context(store.storeId(), List.of(number(listing.get("id"))));
     return renderView(listing, product, source, categoryName, attributeNames, storeLevelName, pricing,
-        specChanges.tasks(SPEC_KIND,productId,number(listing.get("id"))),
+        specChanges.editorTasks(SPEC_KIND,productId,number(listing.get("id"))),
         variant -> skuPrice(store, listing, product, variant, pricing));
   }
 

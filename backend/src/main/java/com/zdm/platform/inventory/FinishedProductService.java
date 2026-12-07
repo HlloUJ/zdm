@@ -115,7 +115,12 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         .orderByDesc(FinishedProduct::getCreatedAt)
         .orderByDesc(FinishedProduct::getId)
         .list();
-    if (!lifecycle.isSupplyChain()) attachOperationsChanges(products);
+    if (lifecycle.isSupplyChain()) {
+      var history = specChanges.sourceHistory(SPEC_KIND, products.stream().map(FinishedProduct::getId).toList());
+      products.forEach(p -> p.presentChanges(history.getOrDefault(p.getId(), List.of())));
+    } else {
+      attachOperationsChanges(products);
+    }
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",supplierNames.attach(listDetails.attach(products)));
   }
 
@@ -132,7 +137,11 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
   public FinishedProduct withDetails(FinishedProduct product) {
     var rendered = attachDetails(product);
     if (rendered == null) { return null; }
-    if ("admin".equals(identityProvider.require().clientCode())) attachOperationsChanges(List.of(rendered));
+    if (lifecycle.isSupplyChain()) {
+      rendered.presentChanges(specChanges.sourceHistory(SPEC_KIND, rendered.getId()));
+    } else if ("admin".equals(identityProvider.require().clientCode())) {
+      rendered.presentChanges(specChanges.editorTasks(SPEC_KIND, rendered.getId(), CatalogSpecChanges.OPERATIONS));
+    }
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(rendered)).getFirst();
   }
 
@@ -239,7 +248,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     attributeVersions.validate(existing.getAttributeTemplateSnapshot(), product, attachDetails(existing));
     var unchangedAttributeValues = attributeVersions.unchangedProductAttributes(product, existing);
     if (existing.isFirstShelved() && product.getVariants() != null) {
-      CatalogSpecChanges.validateIdentity(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
+      CatalogSpecChanges.validateSavedVariants(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
     }
     writeValidator.validateAndNormalize(product, existing.getSupplierId());
     if (product.getAttributes() != null) {
@@ -272,6 +281,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     FinishedProduct updated = attachDetails(getById(id));
     if (!editForm) { operationLogs.record(updated, before, operationLogs.snapshot(updated)); }
     operationLogs.recordSupplyEdit(updated, editAudit, editForm);
+    updated.presentChanges(specChanges.sourceHistory(SPEC_KIND, id));
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 
@@ -299,7 +309,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     Map<String, Object> before = operationLogs.snapshot(existing);
     requested.forEach((skuId, cost) -> {
       int updated = jdbcTemplate.update(
-          "UPDATE finished_product_variants SET cost_price=? WHERE id=? AND finished_product_id=?",
+          "UPDATE finished_product_variants SET cost_price=? WHERE id=? AND finished_product_id=? AND spec_deleted=FALSE",
           cost, skuId, id);
       if (updated != 1) { throw new IllegalArgumentException("商品规格已变化，请刷新后重试"); }
     });
@@ -431,7 +441,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     FinishedProduct updated = attachDetails(getById(id));
     if ("offShelf".equals(request.getOperation())) { updated.setOffShelfReason(request.getOffShelfReason()); updated.setOffShelfDetail(request.getOffShelfDetail()); }
-    attachOperationsChanges(List.of(updated));
+    updated.presentChanges(specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS));
     operationLogs.recordOperation(updated, before, operationLogs.snapshot(updated), "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
@@ -492,15 +502,13 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         Wrappers.lambdaQuery(FinishedProductVariant.class)
             .eq(FinishedProductVariant::getFinishedProductId, productId)).stream()
         .collect(java.util.stream.Collectors.toMap(FinishedProductVariant::getId, java.util.function.Function.identity()));
-    Set<Long> retained = new LinkedHashSet<>();
     // Validate every supplied ID before applying any SKU changes.
     for (FinishedProductVariant variant : product.getVariants()) {
       if (variant.getId() != null && !existing.containsKey(variant.getId())) {
         throw new IllegalArgumentException("SKU 不属于当前商品");
       }
     }
-    long lastOrder = existing.values().stream().map(FinishedProductVariant::getSkuOrder)
-        .filter(java.util.Objects::nonNull).mapToLong(Long::longValue).max().orElse(0);
+    long lastOrder = specChanges.lastSkuOrder(SPEC_KIND, productId);
     for (FinishedProductVariant variant : product.getVariants()) {
       variant.setFinishedProductId(productId);
       if (variant.getId() == null) {
@@ -515,13 +523,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         variant.setStatus(existing.get(variant.getId()).getStatus());
         variantMapper.updateById(variant);
       }
-      retained.add(variant.getId());
     }
-    existing.keySet().stream().filter(id -> !retained.contains(id)).forEach(id -> {
-      // Store sale prices belong to the live SKU; historical logs keep their own snapshots.
-      jdbcTemplate.update("DELETE FROM store_finished_sale_prices WHERE sku_id=?", id);
-      variantMapper.deleteById(id);
-    });
     // Labels are snapshots in price rows; keep them aligned when a SKU is renamed.
     product.getVariants().forEach(variant -> {
       jdbcTemplate.update("UPDATE finished_product_guide_prices SET variant_label=? WHERE finished_product_id=? AND sku_id=?",

@@ -44,7 +44,7 @@ export function registerOperationsSpecChangeCase(
         skuId: row.id, price: saved && row.id === 11 ? 28 : 20, priceCoefficient: saved && row.id === 11 ? 2.8 : 2,
         costPrice: 10, priceSource: 'manual',
       })),
-      specChanges: saved ? [] : [removed], operationsSpecRevision: saved ? 5 : 4,
+      specChanges: [{ ...removed, handled: saved }], operationsSpecRevision: saved ? 5 : 4,
     });
     await page.route(endpoint, (route) => route.fulfill({ json: ok([product()]) }));
     await page.route(endpoint + '/1', async (route) => {
@@ -79,7 +79,7 @@ export function registerOperationsSpecChangeCase(
       ]);
       expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(tableBox!.y + tableBox!.height + 1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
-      await expect(historical).toHaveCount(0);
+      await expect(historical).toHaveCount(1);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -115,10 +115,14 @@ export function registerOperationsSpecChangeCase(
     const save = footer.getByRole('button', { name: '确认保存', exact: true });
     await save.click();
     await expect(page.getByText('请稍后再保存规格', { exact: true })).toBeVisible();
-    await expect(historical).toHaveCount(0);
+    await expect(historical).toHaveCount(1);
     await save.click();
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
+    await edit.click();
+    await expect(historical).toContainText('25.00');
+    await historical.hover();
+    await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);
     expect(attempts).toBe(2);
   });
 }

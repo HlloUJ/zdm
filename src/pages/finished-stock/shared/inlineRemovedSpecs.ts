@@ -6,11 +6,14 @@ import type { FinishedSpecDimension } from '@/services/finishedProducts';
 export function useRemovedSpecDraft(product: () => { id: number; specChanges?: CatalogSpecTask[] } | null) {
   const removedSpecs = computed(() => product()?.specChanges?.filter((task) => task.state === 'removed') ?? []);
   const staged = ref<number[]>([]);
-  const removedSkuIds = computed(() => staged.value.filter((id) => removedSpecs.value.some((task) => task.skuId === id)));
-  const visibleRemovedSpecs = computed(() => removedSpecs.value.filter((task) => !staged.value.includes(task.skuId)));
+  const pending = computed(() => removedSpecs.value.filter((task) => !task.handled));
+  const removedSkuIds = computed(() => staged.value.filter((id) => pending.value.some((task) => task.skuId === id)));
+  const visibleRemovedSpecs = computed(() =>
+    removedSpecs.value.map((task) => removedSkuIds.value.includes(task.skuId) ? { ...task, handled: true } : task),
+  );
 
   function stageRemoval(id: number) {
-    if (visibleRemovedSpecs.value.some((task) => task.skuId === id)) staged.value = [...staged.value, id];
+    if (visibleRemovedSpecs.value.some((task) => task.skuId === id && !task.handled)) staged.value = [...staged.value, id];
   }
 
   function resetRemovedSpecs() {
@@ -51,7 +54,7 @@ export function removedSpecRowClass({ row }: { row: TableRowData }) {
 export function removedSpecRowAttributes({ row }: { row: TableRowData }) {
   if (!row.removedSpec) return {};
   return {
-    tabindex: 0,
+    tabindex: row.removedSpec.handled ? undefined : 0,
     'aria-label': `${row.removedSpec.snapshot?.variant?.variantLabel || row.skuId}，供应链已删除此规格`,
   };
 }

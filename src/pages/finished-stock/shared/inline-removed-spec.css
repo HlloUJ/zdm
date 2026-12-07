@@ -20,3 +20,9 @@
   align-items: center;
   min-block-size: calc(var(--td-comp-size-m) + 2 * var(--td-comp-margin-m));
 }
+
+.spec-readonly-cell {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--td-comp-size-m);
+}

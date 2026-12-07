@@ -65,8 +65,8 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);
       const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
       if (context.previousProduct?.firstShelved && previous) {
-        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue } = previous;
-        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, ...editable };
+        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
+        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock };
       }
       return {
         id: row.skuId,

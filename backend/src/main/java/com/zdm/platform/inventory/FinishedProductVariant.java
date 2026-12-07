@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import java.util.Map;
@@ -16,6 +17,10 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
   public java.math.BigDecimal getCostPrice() { return costPrice; }
   public void setCostPrice(java.math.BigDecimal value) { costPrice = value; }
   private Long finishedProductId;
+
+  @TableLogic(value = "0", delval = "1")
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private Boolean specDeleted;
 
   @com.fasterxml.jackson.annotation.JsonIgnore
   private Long skuOrder;

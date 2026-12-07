@@ -321,7 +321,16 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     mvc.perform(put("/api/admin/finished-products/{id}", productId).contentType("application/json")
         .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value(CatalogSpecChanges.LOCKED));
-    ((ObjectNode)product.path("variants").get(0)).put("variantLabel","单规格");
+    ObjectNode published = (ObjectNode) product.path("variants").get(0);
+    published.put("variantLabel", "单规格");
+    mvc.perform(put("/api/admin/finished-products/{id}/edit", productId).contentType("application/json")
+        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("已上架规格的成本价和数量不能修改"));
+    published.put("stock", 5).put("costPrice", 11);
+    mvc.perform(put("/api/admin/finished-products/{id}/edit", productId).contentType("application/json")
+        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("已上架规格的成本价和数量不能修改"));
+    published.put("costPrice", new BigDecimal("10.000"));
     ObjectNode updated = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}", productId)
         .contentType("application/json").content(json.writeValueAsBytes(product))));
     assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
@@ -354,7 +363,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     mvc.perform(put("/api/admin/finished-products/{id}", productId).contentType("application/json")
         .content(json.writeValueAsBytes(invalid))).andExpect(status().isBadRequest());
     assertThat(jdbc.queryForObject("SELECT finished_product_id FROM finished_product_variants WHERE id=99199",Long.class)).isEqualTo(99199);
-    // Removing a SKU removes only its prices, keeping the remaining SKU identity.
+    // A deleted SKU remains stored and leaves the active variants and pricing data.
     updated.withArray("variants").remove(1);
     fullIdentity("supply-chain");
     ObjectNode removed = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}", productId)
@@ -362,6 +371,12 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(removed.path("variants").size()).isEqualTo(1);
     assertThat(removed.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_guide_prices WHERE sku_id=?",Long.class,newSkuId)).isZero();
+    assertThat(jdbc.queryForObject("SELECT spec_deleted FROM finished_product_variants WHERE id=?", Boolean.class, newSkuId)).isTrue();
+    assertThat(removed.path("totalStock").asInt()).isEqualTo(5);
+    JsonNode historical = sourceRecord(productId).path("specChanges").get(0);
+    assertThat(historical.path("skuId").asLong()).isEqualTo(newSkuId);
+    assertThat(historical.path("snapshot").path("variant").path("variantLabel").asText()).isEqualTo("新增规格");
+    assertThat(historical.path("snapshot").path("guide").isMissingNode()).isTrue();
     fullIdentity("admin");
     ((ObjectNode)removed.withArray("guidePrices").addObject()).put("skuId",99199);
     removed.put("status", "warehouse");
@@ -412,12 +427,29 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(remaining.get(0).path("skuId").asLong()).isEqualTo(first);
     assertThat(remaining.get(0).path("state").asText()).isEqualTo("removed");
     assertThat(remaining.get(0).path("snapshot").path("guide").path("price").asInt()).isEqualTo(40);
+
+    JsonNode beforeAck = data(mvc.perform(get("/api/admin/finished-products/{id}", id)));
+    assertThat(beforeAck.path("specChanges").size()).isEqualTo(2);
+    ObjectNode ack = json.createObjectNode().put("name", "跨端商品").put("status", "warehouse")
+        .put("expectedSpecRevision", beforeAck.path("operationsSpecRevision").asLong());
+    ack.putArray("removedSkuIds").add(first);
+    ack.putArray("guidePrices");
+    ack.putArray("markupPrices");
+    JsonNode acknowledged = data(mvc.perform(put("/api/admin/finished-products/{id}", id)
+        .contentType("application/json").content(json.writeValueAsBytes(ack))));
+    assertThat(acknowledged.path("specChanges").size()).isEqualTo(2);
+    acknowledged.path("specChanges").forEach(task -> assertThat(task.path("handled").asBoolean()).isTrue());
+    assertThat(operationRecord(id).path("specChanges").isEmpty()).isTrue();
+    ack.put("expectedSpecRevision", acknowledged.path("operationsSpecRevision").asLong());
+    mvc.perform(put("/api/admin/finished-products/{id}", id).contentType("application/json").content(json.writeValueAsBytes(ack)))
+        .andExpect(status().isBadRequest());
+
     fullIdentity("supply-chain");
     removed.put("status","selling").put("expectedSpecRevision",removed.path("specRevision").asLong());
     removed.withArray("variants").addObject().put("variantLabel","1.8米").put("displayMode","single").put("stock",2).put("costPrice",20);
     var again = data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(removed))));
     assertThat(again.path("variants").get(1).path("id").asLong()).isNotIn(first,second);
-    assertThat(operationRecord(id).path("specChanges").size()).isEqualTo(2);
+    assertThat(operationRecord(id).path("specChanges").size()).isEqualTo(1);
   }
 
   @Test void draftCanBeRenamedButReturningToWarehouseKeepsShelfHistory() throws Exception {
@@ -470,7 +502,6 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain='FINISHED_PRODUCT_LOG' AND business_id=? AND reference_kind='HISTORY'", Integer.class, logId)).isEqualTo(2);
     ObjectNode changed = sourceRecord(id);
     changed.put("status", "selling").put("name", "修改后的商品").put("detail", "<p>修改后的详情</p>");
-    ((ObjectNode) changed.path("variants").get(0)).put("costPrice", 30);
     data(mvc.perform(put("/api/admin/finished-products/{id}", id).contentType("application/json").content(json.writeValueAsBytes(changed))));
     jdbc.update("UPDATE suppliers SET name='修改后的供应商' WHERE id=99010");
     assertThat(jdbc.queryForObject("SELECT change_details FROM finished_operation_logs WHERE id=?", String.class, logId)).isEqualTo(saved);
@@ -733,6 +764,14 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     for(JsonNode row:data(mvc.perform(get("/api/admin/finished-products")))) if(row.path("id").asLong()==id) return row;
     return null;
   }
+  private void updateCostOutsideEditor(long id, long skuId, int cost) throws Exception {
+    fullIdentity("supply-chain");
+    ObjectNode request = json.createObjectNode();
+    request.putArray("variants").addObject().put("skuId", skuId).put("costPrice", cost);
+    data(mvc.perform(put("/api/admin/finished-products/{id}/source-costs", id)
+        .contentType("application/json").content(json.writeValueAsBytes(request))));
+  }
+
   private void sourceStatus(long id,String target) throws Exception {
     ObjectNode row=sourceRecord(id);row.put("status","offShelf".equals(target) ? "warehouse" : target).put("operation", "offShelf".equals(target) ? "offShelf" : null).put("offShelfReason","库存异常");
     data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(row))));
@@ -792,15 +831,14 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content("{\"name\":\"跨端商品\",\"status\":\"recycle\"}")));
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/finished-products/{id}",id)));
     assertThat(operationRecord(id)).isNull();
-    ObjectNode row=sourceRecord(id);row.put("status","warehouse");((ObjectNode)row.path("variants").get(0)).put("costPrice",30);
-    data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(row))));
+    long originalSkuId = sourceRecord(id).path("variants").get(0).path("id").asLong();
+    updateCostOutsideEditor(id, originalSkuId, 30);
     assertThat(operationRecord(id)).isNull();
     sourceStatus(id,"recycle");sourceStatus(id,"warehouse");assertThat(operationRecord(id)).isNull();
     sourceStatus(id,"selling");
     assertThat(operationRecord(id).path("status").asText()).isEqualTo("warehouse");
     assertThat(operationRecord(id).path("guidePrices").get(0).path("price").asInt()).isEqualTo(60);
-    ObjectNode edited=sourceRecord(id);edited.put("status","selling");((ObjectNode)edited.path("variants").get(0)).put("costPrice",40);
-    data(mvc.perform(put("/api/admin/finished-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(edited))));
+    updateCostOutsideEditor(id, originalSkuId, 40);
     assertThat(operationRecord(id).path("guidePrices").get(0).path("price").asInt()).isEqualTo(80);
     sourceStatus(id,"offShelf");sourceStatus(id,"recycle");fullIdentity("supply-chain");
     data(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/finished-products/{id}",id)));

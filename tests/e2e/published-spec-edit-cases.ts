@@ -19,12 +19,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(2);
       await expect(table.getByPlaceholder(explanationInput, { exact: true })).toHaveCount(0);
-      await expect(table.getByPlaceholder('请输入价格', { exact: true }).first()).toBeEditable();
-      await expect(table.locator('.quantity-editor input').first()).toBeEditable();
-
-      await batch.click();
-      await expect(drawer.getByPlaceholder(explanationInput, { exact: true })).toHaveCount(0);
-      await drawer.getByRole('button', { name: '取消', exact: true }).click();
+      await expect(table.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(0);
+      await expect(table.locator('.quantity-editor input')).toHaveCount(0);
+      await expect(batch).toBeDisabled();
 
       await edit.click();
       if (mode === 'single') {
@@ -42,14 +39,16 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         .filter({ hasText: '原规格说明' })
         .filter({ hasText: mode === 'single' ? '加长款' : '小号' });
       await removed.getByText('删除', { exact: true }).click();
+      await expect(removed).toHaveClass(/supplier-removed/);
+      await expect(removed.locator('input')).toHaveCount(0);
 
       await batch.click();
-      await expect(drawer.getByText('销售属性仅填充新增规格', { exact: false })).toBeVisible();
+      await expect(drawer.getByText('首次上架后仅填充新增规格', { exact: false })).toBeVisible();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('新规格说明');
       await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('35');
       await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('4');
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
-      await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(1);
+      await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(2);
 
       const saved = page.waitForRequest((request) =>
         request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
@@ -65,8 +64,8 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
             ...(mode === 'layered' ? { attribute_2: '白色', attribute_3: '大号' } : {}),
             attribute_4: '原规格说明',
           },
-          costPrice: 35,
-          stock: 4,
+          costPrice: 10,
+          stock: 2,
         }),
       ]);
       expect(variants.filter((row: { id?: number }) => row.id == null)).toEqual(

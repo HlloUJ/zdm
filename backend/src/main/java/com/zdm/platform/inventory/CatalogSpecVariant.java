@@ -13,4 +13,5 @@ interface CatalogSpecVariant {
   String getColor();
   String getSizeValue();
   BigDecimal getCostPrice();
+  Integer getStock();
 }

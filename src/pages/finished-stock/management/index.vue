@@ -189,7 +189,7 @@
                     <template #product="{ row }">
                       <ProductListIdentity
                         :name="row.name"
-                        :spec-changed="Boolean(row.specChanges?.length)"
+                        :spec-changed="hasPendingCatalogSpecChanges(row)"
                         :product-id="row.id"
                         :status="activeTab === 'all' ? row.status : undefined"
                         :upstream-states="row.upstreamStates"
@@ -310,7 +310,7 @@
                       </template>
                       <template #cost="{ row }">
                         <span>{{ formatReadonlyPrice(row.cost) }}</span>
-                        <InlineRemovedSpecAction v-if="row.removedSpec" :disabled="saving" @remove="stageRemoval(row.skuId)" />
+                        <InlineRemovedSpecAction v-if="row.removedSpec && !row.removedSpec.handled" :disabled="saving" @remove="stageRemoval(row.skuId)" />
                       </template>
                       <template
                         v-for="configuration in productPriceLevels"
@@ -666,6 +666,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
 import { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -732,7 +733,6 @@ import { finishedStockActions } from '../shared/finishedStockActions';
 
 import PriceSourceToggle from './components/PriceSourceToggle.vue';
 import InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';
-import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import {
   dimensionsWithRemovedSpecs,
   historicalSpecCoefficient,
@@ -1483,36 +1483,23 @@ const displaySalesFields = computed(() => {
   }
   return [...fields.values()];
 });
-const salesSpecRows = computed<(SpecRow & { removedSpec?: CatalogSpecTask })[]>(() => {
+const salesSpecRows = computed<SpecRow[]>(() => {
   if (!visibleRemovedSpecs.value.length) return specRows.value;
   const historical = visibleRemovedSpecs.value.map((task) => {
     const snapshot = task.snapshot;
-    const variant = snapshot?.variant;
     const markupPrices = Object.fromEntries(productPriceLevels.value.map((level) => {
       const tier = snapshot?.tiers?.find((price) => price.storeLevelId === level.id
         || (price.storeLevelId == null && price.storeLevelName === level.name));
       return [level.id, { coefficient: historicalSpecCoefficient(tier?.priceCoefficient), price: historicalSpecPrice(tier?.price) }];
     }));
     return {
-      ...createBaseSpecRow({
-        ...variant?.salesAttributes,
-        material: variant?.material ?? variant?.salesAttributes?.material ?? '',
-        length: variant?.lengthValue ?? variant?.salesAttributes?.length ?? '',
-        color: variant?.color ?? variant?.salesAttributes?.color ?? '',
-        size: variant?.sizeValue ?? variant?.salesAttributes?.size ?? '',
-        id: -task.skuId,
-        skuId: task.skuId,
-        specText: variant?.variantLabel ?? String(task.skuId),
-        cost: variant?.costPrice == null ? '' : String(variant.costPrice),
-        quantity: variant?.stock ?? null,
-        guide: historicalSpecPrice(snapshot?.guide?.price),
-        guideCoefficient: historicalSpecCoefficient(snapshot?.guide?.priceCoefficient),
-        markupPrices,
-      }),
-      removedSpec: task,
+      ...createHistoricalSpecRow(task),
+      guide: historicalSpecPrice(snapshot?.guide?.price),
+      guideCoefficient: historicalSpecCoefficient(snapshot?.guide?.priceCoefficient),
+      markupPrices,
     };
   });
-  const rows = mergeRemovedSpecRows<SpecRow & { removedSpec?: CatalogSpecTask }>(specRows.value, historical, (row) => row.skuId);
+  const rows = mergeRemovedSpecRows(specRows.value, historical, (row) => row.skuId);
   return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
 });
 const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
@@ -1700,7 +1687,7 @@ const handleRowAction = async (action: RowAction, row: StockItem) => {
 
 const createDraftId = () => Date.now() + Math.floor(Math.random() * 100000);
 
-const { createMarkupEditors, createBaseSpecRow, createEditSpecRows } = useFinishedStockSpecRows(
+const { createMarkupEditors, createEditSpecRows, createHistoricalSpecRow } = useFinishedStockSpecRows(
   createDraftId,
   () => confirmedSpecMode.value,
   () => guidePriceSettingCoefficient.value,

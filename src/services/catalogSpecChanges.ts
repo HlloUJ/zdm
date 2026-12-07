@@ -1,6 +1,7 @@
 export interface CatalogSpecTask {
   skuId: number;
   state: 'pricing' | 'removed';
+  handled?: boolean;
   snapshot?: {
     variant?: {
       variantLabel: string;
@@ -27,4 +28,8 @@ export interface CatalogSpecHistory {
   specRevision?: number;
   operationsSpecRevision?: number;
   specChanges?: CatalogSpecTask[];
+}
+
+export function hasPendingCatalogSpecChanges(product: CatalogSpecHistory) {
+  return product.specChanges?.some((task) => !task.handled) ?? false;
 }

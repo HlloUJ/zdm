@@ -1079,7 +1079,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
-  void deletingSkuClearsItsStoreSalePricesButPreservesOtherSkusAndLogs() {
+  void archivingSkuClearsItsStoreSalePricesButPreservesOtherSkusAndLogs() {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("auto"));
     identity(99602L);
@@ -1089,9 +1089,9 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     upstreamIdentity("supply-chain");
     FinishedProductService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(finishedProducts);
     FinishedProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", finishedProducts.getById(99601L));
-    product.setVariants(product.getVariants().stream().filter(sku -> sku.getId().equals(99602L)).toList());
-    org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "replaceDetails", product);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_variants WHERE id=99601", Integer.class)).isZero();
+    var before = supplyEditAudit.prepare(product, finishedLogs.snapshot(product, false));
+    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L), true, true, before.before(), before.stores());
+    assertThat(jdbc.queryForObject("SELECT spec_deleted FROM finished_product_variants WHERE id=99601", Boolean.class)).isTrue();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_sale_prices WHERE sku_id=99601", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT sale_price FROM store_finished_sale_prices WHERE listing_id=? AND sku_id=99602", BigDecimal.class, listing)).isEqualByComparingTo("300");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_prices WHERE sku_id=99601", Integer.class)).isZero();
@@ -1245,10 +1245,16 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(removed.snapshot().path("variant").path("salePrice").decimalValue()).isEqualByComparingTo("125");
     assertThat(removed.snapshot().path("variant").has("costPrice")).isFalse();
     var result = products.saveEdit(first,null,List.of(),local.specRevision(),List.of(99601L));
-    assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99603L);
+    assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
+    assertThat(result.specChanges().getFirst().handled()).isTrue();
+    assertThat(products.detail(first).specChanges().getFirst().handled()).isTrue();
+    assertThat(result.skus()).extracting(sku -> sku.skuId()).doesNotContain(99601L);
+    assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99601L)))
+        .hasMessage(CatalogSpecChanges.STALE);
     identity(99602L);
     var other = products.detail(second);
     assertThat(other.specChanges()).hasSize(2);
+    assertThat(other.specChanges().getFirst().handled()).isFalse();
     assertThat(other.specChanges().getFirst().snapshot().path("variant").path("salePrice").isNull()).isTrue();
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99603L)))
         .isInstanceOf(IllegalArgumentException.class);

@@ -184,7 +184,7 @@ public class AccessoryLifecycleService {
     if(!(row.get(kind==Kind.SLAB?"stock":"total_stock") instanceof Number stock) || stock.intValue()<=0) { throw new OperationBlockedException("请完善库存后再上架"); }
     List<String> required=kind==Kind.SLAB ? List.of("supplier_id","variety_id","origin_id","texture_id","color_id","grade_id","length_mm","width_mm","thickness_mm","main_image_media_id","scan_image_media_id","design_image_media_id") : List.of("supplier_id","category_id","name","detail","main_image_media_id","video_media_id");
     if(required.stream().anyMatch(key -> row.get(key)==null || row.get(key).toString().isBlank())) { throw new OperationBlockedException("请完善商品信息后再上架"); }
-    var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM accessory_product_variants WHERE accessory_product_id=?",id);
+    var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE",id);
     if(variants.isEmpty() || variants.stream().anyMatch(v -> !(v.get("cost_price") instanceof BigDecimal cost) || cost.signum()<0)) { throw new OperationBlockedException("请完善成本价后再上架"); }
   }
   @Transactional
@@ -230,7 +230,7 @@ public class AccessoryLifecycleService {
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
     var levels=jdbc.queryForList("SELECT l.id,l.name,c.id AS configuration_id,c.price_coefficient,c.status AS configuration_status FROM store_levels l LEFT JOIN "+kind.config+"_markup_configurations c ON c.store_level_id=l.id WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id) ORDER BY l.id");
-    var variants=kind==Kind.ACCESSORY ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM accessory_product_variants WHERE accessory_product_id=? ORDER BY sku_order,id",id):List.of(row);
+    var variants=kind==Kind.ACCESSORY ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE ORDER BY sku_order,id",id):List.of(row);
     if (changedSkus != null) {
       variants = variants.stream().filter(v -> changedSkus.contains((Long)v.get("sku_id"))).toList();
     } else if (variants.isEmpty()) {

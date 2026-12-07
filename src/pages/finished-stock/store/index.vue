@@ -141,7 +141,7 @@
                   <template #product="{ row }">
                     <ProductListIdentity
                       :name="row.name"
-                        :spec-changed="Boolean(row.specChanges?.length)"
+                        :spec-changed="hasPendingCatalogSpecChanges(row)"
                       :product-id="row.productId"
                       :status="activeTab === 'all' ? row.effectiveStatus : undefined"
                       :upstream-states="row.upstreamStates"
@@ -351,6 +351,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
 import { useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';

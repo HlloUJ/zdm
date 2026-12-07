@@ -1,3 +1,4 @@
+import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { CatalogSpecHistory } from '@/services/catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from '@/services/warehouseEntry';
@@ -133,6 +134,7 @@ export interface ProductForm {
   [key: string]: string | number;
 }
 export interface SpecRow extends TableRowData {
+  removedSpec?: CatalogSpecTask;
   _specOriginFields?: LayeredSpecField[];
   _specValueIds?: Partial<Record<LayeredSpecField, number>>;
   id: number;
