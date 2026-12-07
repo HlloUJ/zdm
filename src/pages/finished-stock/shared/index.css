@@ -364,11 +364,6 @@
   gap: 18px;
 }
 
-.spec-dialog .readonly-spec-value {
-  color: var(--td-text-color-primary);
-  font: var(--td-font-body-medium);
-}
-
 .single-spec-editor,
 .layered-spec-editor,
 .spec-group {
@@ -410,19 +405,8 @@
 /* These compact grids have no FormItem spacing to carry a feedback line. */
 .single-spec-row > :deep(.t-input__wrap),
 .layered-value-row > :deep(.t-input__wrap),
-.layered-value-row > :deep(.t-select__wrap),
-.single-spec-row > .readonly-spec-value,
-.layered-value-row > .readonly-spec-value {
+.layered-value-row > :deep(.t-select__wrap) {
   padding-bottom: var(--td-line-height-body-small);
-}
-
-.single-spec-row > .readonly-spec-value,
-.layered-value-row > .readonly-spec-value {
-  display: flex;
-  align-items: center;
-  min-block-size: calc(var(--td-comp-size-m) + var(--td-line-height-body-small));
-  padding-inline: calc(var(--td-comp-paddingLR-s) + 1px);
-  overflow-wrap: anywhere;
 }
 
 .spec-value-drag-handle {

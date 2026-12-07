@@ -11,12 +11,11 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const edit = page.getByRole('button', { name: '编辑规格', exact: true });
       const batch = page.getByRole('button', { name: '批量填写', exact: true });
       const explanationInput = '请输入说明';
-      const existingValue = dialog.getByText(mode === 'single' ? '标准款' : '白色', { exact: true });
 
       await expect(dialog.getByText(mode === 'single' ? '单层展示' : '分层展示', { exact: true })).toBeVisible();
       await expect(dialog.getByRole('radio')).toHaveCount(0);
       await expect(dialog.getByRole('textbox')).toHaveCount(0);
-      await expect(existingValue).toBeVisible();
+      await expect(dialog.getByText(mode === 'single' ? '标准款' : '白色', { exact: true })).toBeVisible();
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(2);
       await expect(table.getByPlaceholder(explanationInput, { exact: true })).toHaveCount(0);
@@ -38,34 +37,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         await color.getByRole('button', { name: '新增属性值', exact: true }).click();
         await color.getByPlaceholder('请输入颜色', { exact: true }).fill('蓝色');
       }
-      const newValue = dialog.getByPlaceholder(mode === 'single' ? '请输入商品规格' : '请输入颜色', { exact: true });
-      const [existingLayout, inputLayout] = await Promise.all([
-        existingValue.evaluate((element) => {
-          const row = element.closest('.single-spec-row, .layered-value-row')!;
-          const style = getComputedStyle(element);
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          const text = range.getBoundingClientRect();
-          const button = row.querySelector('button[aria-label^="删除"]')!.getBoundingClientRect();
-          return {
-            height: row.getBoundingClientRect().height,
-            inset: parseFloat(style.paddingInlineStart),
-            color: style.color,
-            centerDifference: Math.abs(text.top + text.height / 2 - button.top - button.height / 2),
-          };
-        }),
-        newValue.evaluate((element) => {
-          const row = element.closest('.single-spec-row, .layered-value-row')!;
-          const style = getComputedStyle(element.closest('.t-input')!);
-          return {
-            height: row.getBoundingClientRect().height,
-            inset: parseFloat(style.paddingInlineStart) + parseFloat(style.borderInlineStartWidth),
-            color: style.color,
-          };
-        }),
-      ]);
-      expect(existingLayout).toMatchObject(inputLayout);
-      expect(existingLayout.centerDifference).toBeLessThanOrEqual(2);
       await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
       const removed = table.locator('tbody tr')
         .filter({ hasText: '原规格说明' })
