@@ -465,13 +465,30 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     ((ObjectNode)old.path("variants").get(0)).put("variantLabel","1.8米");
     mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(old)))
         .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(CatalogSpecChanges.LOCKED));
+    long originalSku = old.path("variants").get(0).path("id").asLong();
+    long originalRevision = old.path("specRevision").asLong();
     old.withArray("variants").removeAll();
-    JsonNode empty = data(mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json")
-        .content(json.writeValueAsBytes(old))));
-    assertThat(empty.path("variants").isEmpty()).isTrue();
-    assertThat(empty.path("effectiveStatus").asText()).isEqualTo("soldOut");
-    assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?",String.class,id)).isEqualTo("warehouse");
-    mvc.perform(put("/api/admin/accessory-products/{id}",id).contentType("application/json").content(json.writeValueAsBytes(old)))
+    mvc.perform(put("/api/admin/accessory-products/{id}", id).contentType("application/json")
+        .content(json.writeValueAsBytes(old)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("至少保留一个规格"));
+    ObjectNode retained = sourceRecord(id);
+    assertThat(retained.path("specRevision").asLong()).isEqualTo(originalRevision);
+    assertThat(retained.path("variants").size()).isEqualTo(1);
+    assertThat(retained.path("variants").get(0).path("id").asLong()).isEqualTo(originalSku);
+    assertThat(retained.path("variants").get(0).path("variantLabel").asText()).isEqualTo("1.5米");
+    assertThat(retained.path("totalStock").asInt()).isEqualTo(5);
+    assertThat(retained.path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM accessory_products WHERE id=?", String.class, id)).isEqualTo("warehouse");
+
+    retained.put("expectedSpecRevision", originalRevision);
+    retained.putArray("variants").addObject().put("variantLabel", "1.8米").put("displayMode", "single")
+        .put("stock", 5).put("costPrice", 10);
+    JsonNode replaced = data(mvc.perform(put("/api/admin/accessory-products/{id}", id).contentType("application/json")
+        .content(json.writeValueAsBytes(retained))));
+    assertThat(replaced.path("variants").size()).isEqualTo(1);
+    assertThat(replaced.path("variants").get(0).path("id").asLong()).isNotEqualTo(originalSku);
+    mvc.perform(put("/api/admin/accessory-products/{id}", id).contentType("application/json")
+        .content(json.writeValueAsBytes(retained)))
         .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(CatalogSpecChanges.STALE));
   }
 
