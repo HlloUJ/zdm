@@ -2136,6 +2136,7 @@ async function openSpecConversionFixture(
   dimensions = ['颜色', '尺寸'],
   extraAttributes: Record<string, string> = {},
   versionOptions?: {
+    groupedDepth?: 2 | 3;
     skuFlags?: Record<number, boolean>;
     latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
     firstShelved?: boolean;
@@ -2251,6 +2252,21 @@ async function openSpecConversionFixture(
       },
     }),
   );
+  if (versionOptions?.groupedDepth) {
+    const depth = versionOptions.groupedDepth;
+    if (depth === 3) product.specDimensions.push({ key: 'attribute_4', name: '说明', values: ['甲', '乙'] });
+    const combinations = [
+      { attribute_2: '白色', attribute_3: '大号', attribute_4: '甲' },
+      { attribute_2: '白色', attribute_3: depth === 3 ? '大号' : '小号', attribute_4: '乙' },
+      { attribute_2: '白色', attribute_3: depth === 3 ? '小号' : '中号', attribute_4: '甲' },
+      { attribute_2: '黑色', attribute_3: '小号', attribute_4: '乙' },
+    ];
+    if (depth === 2) product.specDimensions[1].values.push('中号');
+    product.variants = combinations.map((salesAttributes, index) => ({
+      id: 951 + index, variantLabel: String(index), displayMode: 'layered',
+      costPrice: 10, stock: 2, salesAttributes,
+    }));
+  }
   const path = '/supply-chain/finished-stock-management';
   await page.goto(versionOptions?.status === 'selling' ? path + '?tab=selling' : productWarehouseUrl(path));
   await page.getByText('编辑', { exact: true }).first().click();
@@ -2258,9 +2274,10 @@ async function openSpecConversionFixture(
   return page.locator('.spec-dialog');
 }
 
-registerPublishedSpecEditTests((page, mode) =>
+registerPublishedSpecEditTests((page, mode, groupedDepth) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
     firstShelved: true,
+    groupedDepth,
     status: mode === 'layered' ? 'selling' : 'warehouse',
   }),
 );

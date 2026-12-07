@@ -58,7 +58,7 @@
                     :columns="editorColumns(columns)"
                     :row-class-name="removedSpecRowClass"
                     :row-attributes="removedSpecRowAttributes"
-                    :rowspan-and-colspan="span"
+                    :rowspan-and-colspan="(context: Parameters<typeof span>[0]) => span(context, storeSalesSpecRows(rows).map(specEditorRowGroup))"
                     table-content-width="max-content"
                     bordered
                     hover
@@ -80,6 +80,7 @@
                       <InlineRemovedSpecAction
                         v-if="key === 'cost' && row.removedSpec && !row.removedSpec.handled"
                         :disabled="saving"
+                        :message="removedSpecMessage(row.removedSpec)"
                         @remove="stageRemoval(row.skuId)"
                       />
                     </template>
@@ -259,6 +260,8 @@ import {
   historicalSpecPrice,
   removedSpecRowAttributes,
   removedSpecRowClass,
+  removedSpecMessage,
+  specEditorRowGroup,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from '../management/components/SpecPriceInput.vue';

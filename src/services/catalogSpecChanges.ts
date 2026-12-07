@@ -2,6 +2,8 @@ export interface CatalogSpecTask {
   skuId: number;
   state: 'pricing' | 'removed';
   handled?: boolean;
+  supplierRemoved?: boolean;
+  operationsRemoved?: boolean;
   snapshot?: {
     variant?: {
       variantLabel: string;

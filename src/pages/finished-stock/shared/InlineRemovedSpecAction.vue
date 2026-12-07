@@ -17,7 +17,7 @@
         @keydown.esc.stop="dismiss"
       >
         <t-space size="small" align="center">
-          <span>供应链已删除此规格</span>
+          <span>{{ message || '供应链已删除此规格' }}</span>
           <t-button
             class="spec-removal-button"
             theme="danger"
@@ -36,7 +36,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import './inline-removed-spec.css';
 
-const props = defineProps<{ disabled?: boolean }>();
+const props = defineProps<{ disabled?: boolean; message?: string }>();
 const emit = defineEmits<{ remove: [] }>();
 const anchor = ref<HTMLElement>();
 const content = ref<HTMLElement>();

@@ -304,9 +304,13 @@
                         <div class="spec-name-cell">
                           <span>{{ row.specText || '-' }}</span>
                         </div>
+                        <t-tag v-if="pendingPrices.has(row.skuId)" theme="warning" variant="light">供应链新增</t-tag>
                       </template>
                       <template v-for="field in displaySalesFields" :key="field.key" #[field.key]="{ row }">
                         <span class="readonly-spec-value">{{ row[field.key] || '-' }}</span>
+                        <div v-if="field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)">
+                          <t-tag theme="warning" variant="light">供应链新增</t-tag>
+                        </div>
                       </template>
                       <template #cost="{ row }">
                         <span>{{ formatReadonlyPrice(row.cost) }}</span>
@@ -432,7 +436,6 @@
                       </template>
                       <template #specTask="{ row }">
                         <t-space v-if="pendingPrices.has(row.skuId)" align="center">
-                          <t-tag theme="warning" variant="light">待定价</t-tag>
                           <t-link theme="primary" :disabled="saving" @click="submitProductForm(row.skuId)">保存该规格</t-link>
                         </t-space>
                       </template>
@@ -740,6 +743,7 @@ import {
   mergeRemovedSpecRows,
   removedSpecRowAttributes,
   removedSpecRowClass,
+  createSpecEditorCellSpan,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from './components/SpecPriceInput.vue';
@@ -1530,26 +1534,7 @@ const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
   return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];
 });
-const specRowspanAndColspan = ({
-  rowIndex,
-  col,
-}: {
-  rowIndex: number;
-  col: {
-    colKey?: string;
-  };
-}) => {
-  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);
-  if (fieldIndex < 0) return {};
-  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);
-  const row = salesSpecRows.value[rowIndex];
-  if (!row) return {};
-  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);
-  if (rowIndex > 0 && sameGroup(salesSpecRows.value[rowIndex - 1])) return { rowspan: 0, colspan: 0 };
-  let rowspan = 1;
-  while (rowIndex + rowspan < salesSpecRows.value.length && sameGroup(salesSpecRows.value[rowIndex + rowspan])) rowspan += 1;
-  return { rowspan, colspan: 1 };
-};
+const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const batchEditableSalesFields = computed(() =>
   editableSalesFields(
     salesAttributeFields.value,

@@ -22,13 +22,14 @@ export function editableSalesFields<T extends { key: string }>(fields: T[], laye
   return fields.filter((field) => !layeredKeys.includes(field.key));
 }
 
-export function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {
+export function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number, groups?: readonly (string | number)[]) {
   if (fieldIndex < 0 || !values[rowIndex]) return {};
   const row = values[rowIndex];
-  const sameGroup = (candidate: string[]) =>
-    row.slice(0, fieldIndex + 1).every((value, index) => candidate[index] === value);
-  if (rowIndex > 0 && sameGroup(values[rowIndex - 1])) return { rowspan: 0, colspan: 0 };
+  const sameGroup = (candidate: number) =>
+    groups?.[candidate] === groups?.[rowIndex] &&
+    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);
+  if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };
   let rowspan = 1;
-  while (rowIndex + rowspan < values.length && sameGroup(values[rowIndex + rowspan])) rowspan += 1;
+  while (rowIndex + rowspan < values.length && sameGroup(rowIndex + rowspan)) rowspan += 1;
   return { rowspan, colspan: 1 };
 }

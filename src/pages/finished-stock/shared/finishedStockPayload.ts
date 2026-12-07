@@ -70,6 +70,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
       }
       return {
         id: row.skuId,
+        reactivatedFromSkuId: row.reactivatedFromSkuId,
         variantLabel: context.variantLabel(row),
         displayMode: row.mode,
         salesAttributes: Object.fromEntries(

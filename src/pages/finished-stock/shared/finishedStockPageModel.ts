@@ -135,6 +135,8 @@ export interface ProductForm {
 }
 export interface SpecRow extends TableRowData {
   removedSpec?: CatalogSpecTask;
+  reactivatedFromSkuId?: number;
+  reactivatedAttributes?: Record<string, string>;
   _specOriginFields?: LayeredSpecField[];
   _specValueIds?: Partial<Record<LayeredSpecField, number>>;
   id: number;

@@ -75,6 +75,47 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     }
     return p;
   }
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void reactivatingCreatesNewSkuWhileSourceRejectsRemovingLastSku(String scope) throws Exception {
+    var request = fixture(scope);
+    var variants = (com.fasterxml.jackson.databind.node.ArrayNode) request.path("variants");
+    variants.add(((ObjectNode) variants.get(0)).deepCopy().put("variantLabel", "将删除的规格"));
+    var original = create(scope, request);
+    long id = original.path("id").asLong();
+    jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
+    var remove = original.deepCopy();
+    var archived = (ObjectNode) ((com.fasterxml.jackson.databind.node.ArrayNode) remove.path("variants")).remove(1);
+    long archivedId = archived.path("id").asLong();
+    var removed = updateSource(scope, id, remove, 0);
+    assertThat(removed.path("specChanges").get(0).path("skuId").asLong()).isEqualTo(archivedId);
+    archived.remove("id");
+    archived.put("reactivatedFromSkuId", archivedId).put("variantLabel", "重新启用的规格").put("stock", 4).put("costPrice", 19);
+    ((com.fasterxml.jackson.databind.node.ArrayNode) removed.path("variants")).add(archived);
+    var restored = updateSource(scope, id, removed, 1);
+    var newSku = restored.path("variants").get(1);
+    long newId = newSku.path("id").asLong();
+    assertThat(newId).isNotEqualTo(archivedId);
+    assertThat(newSku.path("costPrice").decimalValue()).isEqualByComparingTo("19");
+    assertThat(newSku.path("stock").asInt()).isEqualTo(4);
+    assertThat(restored.path("specChanges").size()).isZero();
+    assertThat(jdbc.queryForObject("SELECT spec_deleted FROM " + scope + "_product_variants WHERE id=?", Boolean.class, archivedId)).isTrue();
+    assertThat(jdbc.queryForObject("SELECT task_state FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=0 AND sku_id=?",
+        String.class, scope, id, newId)).isEqualTo("pricing");
+    restored.putArray("variants");
+    restored.put("expectedSpecRevision", 2);
+    mvc.perform(put(endpoint(scope) + "/{id}/edit", id).contentType("application/json").content(json.writeValueAsBytes(restored)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("至少保留一个规格"));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_product_variants WHERE " + scope + "_product_id=? AND spec_deleted=FALSE",
+        Long.class, id)).isEqualTo(2L);
+  }
+
+  private ObjectNode updateSource(String scope, long id, ObjectNode request, long revision) throws Exception {
+    request.put("expectedSpecRevision", revision);
+    var result = mvc.perform(put(endpoint(scope) + "/{id}/edit", id).contentType("application/json").content(json.writeValueAsBytes(request)))
+        .andExpect(status().isOk()).andReturn();
+    return (ObjectNode) json.readTree(result.getResponse().getContentAsByteArray()).path("data");
+  }
+
   private ObjectNode create(String scope,ObjectNode payload) throws Exception {
     return (ObjectNode)json.readTree(mvc.perform(post(endpoint(scope)).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("data");
   }

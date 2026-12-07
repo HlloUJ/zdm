@@ -1242,6 +1242,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var local = products.detail(first);
     assertThat(local.specChanges()).hasSize(2);
     var removed = local.specChanges().stream().filter(t -> t.skuId()==99601).findFirst().orElseThrow();
+    assertThat(removed.supplierRemoved()).isTrue();
+    assertThat(removed.operationsRemoved()).isTrue();
     assertThat(removed.snapshot().path("variant").path("salePrice").decimalValue()).isEqualByComparingTo("125");
     assertThat(removed.snapshot().path("variant").has("costPrice")).isFalse();
     var result = products.saveEdit(first,null,List.of(),local.specRevision(),List.of(99601L));

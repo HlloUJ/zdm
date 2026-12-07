@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
+import { expectPendingSpecRemovalStyle, expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productWarehouseUrl } from './product-test-navigation';
 
 export function registerStoreSpecChangeCase(
@@ -34,6 +34,8 @@ export function registerStoreSpecChangeCase(
       skuId: 102,
       state: 'removed',
       handled: false,
+      supplierRemoved: true,
+      operationsRemoved: false,
       snapshot: { variant: { ...layeredSpec('1.5米'), variantLabel: '1.5米', salePrice: 125 } },
     };
     let tasks: (typeof pending | typeof deleted)[] = [pending, deleted];
@@ -76,6 +78,9 @@ export function registerStoreSpecChangeCase(
       await historical.hover();
       const popup = page.locator('.spec-removal-popup > .t-popup__content');
       await expect(popup).toBeVisible();
+      await expect(popup.getByText(deleted.operationsRemoved
+        ? deleted.supplierRemoved ? '供应链、运营均已删除此规格' : '运营已删除此规格'
+        : '供应链已删除此规格', { exact: true })).toBeVisible();
       const [rowBox, tableBox, popupBox] = await Promise.all([
         historical.boundingBox(),
         viewport.boundingBox(),
@@ -86,14 +91,16 @@ export function registerStoreSpecChangeCase(
       expect(Math.abs(popupBox!.x + popupBox!.width / 2 - tableBox!.x - tableBox!.width / 2)).toBeLessThanOrEqual(1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
       await expect(historical).toHaveCount(1);
+      await page.mouse.move(0, 0);
+      await expectRemovedSpecRowStyle(historical);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
     await edit.click();
     await expect(historical).toContainText('125.00');
     await expect(historical.locator('input')).toHaveCount(0);
-    await expect(table.locator('td[rowspan="2"]')).toHaveCount(2);
-    await expectRemovedSpecRowStyle(historical);
+    await expect(table.locator('td[rowspan="2"]')).toHaveCount(0);
+    await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
     await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
@@ -103,6 +110,13 @@ export function registerStoreSpecChangeCase(
     await stage();
     expect(writes).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();
+    deleted.supplierRemoved = false;
+    deleted.operationsRemoved = true;
+    await edit.click();
+    await stage();
+    expect(writes).toBe(0);
+    await footer.getByRole('button', { name: '取消', exact: true }).click();
+    deleted.supplierRemoved = true;
     await edit.click();
     await expect(historical).toHaveCount(1);
     await stage();

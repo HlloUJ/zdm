@@ -95,8 +95,9 @@ export function useFinishedStockSpecDialog({
   };
   const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);
   const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));
+  const isSavedSingleSpec = (item: SingleSpecItem) => specStructureLocked.value && item.sourceRow?.skuId != null;
   const lockedLayeredValueIds = computed(() => {
-    if (!lockSavedSpecs.value) return new Set<number>();
+    if (!specStructureLocked.value) return new Set<number>();
     return new Set(
       layeredSpecDrafts.value
         .filter((draft) => draft.sourceRow.skuId != null)
@@ -149,7 +150,7 @@ export function useFinishedStockSpecDialog({
   const specModeConfirmMessage =
     '您正在从【单层展示】切换至【分层展示】。本次切换将清空已填写的规格数据，请按分层结构重新配置。点击下方「重置」可恢复本次打开时的配置。';
   const requestSpecModeChange = (value: unknown) => {
-    if ((value !== 'single' && value !== 'layered') || value === specMode.value) return;
+    if (specStructureLocked.value || (value !== 'single' && value !== 'layered') || value === specMode.value) return;
     if (value === 'layered' && singleSpecs.value.some((item) => item.text.trim())) {
       pendingSpecMode.value = value;
       specModeConfirmVisible.value = true;
@@ -190,6 +191,7 @@ export function useFinishedStockSpecDialog({
     id: number;
   } | null>(null);
   const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField, id: number) => {
+    if (lockedLayeredValueIds.value.has(id)) return;
     draggedSpecField.value = null;
     draggedSpecValue.value = { field, id };
     if (event.dataTransfer) {
@@ -202,7 +204,7 @@ export function useFinishedStockSpecDialog({
     if (!source) return;
     event.stopPropagation();
     draggedSpecValue.value = null;
-    if (source.field !== group.field) return;
+    if (source.field !== group.field || lockedLayeredValueIds.value.has(targetId)) return;
     const sourceIndex = group.values.findIndex((value) => value.id === source.id);
     const targetIndex = group.values.findIndex((value) => value.id === targetId);
     if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
@@ -211,6 +213,7 @@ export function useFinishedStockSpecDialog({
   };
   const draggedSpecField = ref<LayeredSpecField | null>(null);
   const startSpecGroupDrag = (event: DragEvent, field: LayeredSpecField) => {
+    if (specStructureLocked.value) return;
     draggedSpecValue.value = null;
     draggedSpecField.value = field;
     if (event.dataTransfer) {
@@ -219,6 +222,7 @@ export function useFinishedStockSpecDialog({
     }
   };
   const dropSpecGroup = (targetField: LayeredSpecField) => {
+    if (specStructureLocked.value) return;
     const sourceIndex = specGroups.findIndex((group) => group.field === draggedSpecField.value);
     const targetIndex = specGroups.findIndex((group) => group.field === targetField);
     draggedSpecField.value = null;
@@ -232,6 +236,8 @@ export function useFinishedStockSpecDialog({
     singleSpecs.value.push(createSingleSpecItem());
   };
   const removeSingleSpec = (index: number) => {
+    const item = singleSpecs.value[index];
+    if (!item || isSavedSingleSpec(item)) return;
     if (singleSpecs.value.length <= 1) {
       adminFeedback.warning('至少需要输入一个商品规格');
       return;
@@ -260,7 +266,8 @@ export function useFinishedStockSpecDialog({
   };
   const removeSpecValue = (name: string, index: number) => {
     const group = specGroups.find((item) => item.name === name);
-    if (!group) return;
+    const item = group?.values[index];
+    if (!group || !item || lockedLayeredValueIds.value.has(item.id)) return;
     if (group.values.length <= 1) {
       adminFeedback.warning('至少需要输入一个属性值');
       return;
@@ -272,7 +279,7 @@ export function useFinishedStockSpecDialog({
   };
   const MAX_SPEC_GROUPS = 3;
   const isSpecGroupDisabled = (group: SpecGroup) =>
-    !group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS;
+    specStructureLocked.value || (!group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS);
   const toggleSpecGroup = (group: SpecGroup) => {
     if (isSpecGroupDisabled(group)) return;
     group.selected = !group.selected;
@@ -492,6 +499,7 @@ export function useFinishedStockSpecDialog({
     selectedSpecGroups,
     addSingleSpec,
     removeSingleSpec,
+    isSavedSingleSpec,
     isDuplicateSingleSpec,
     isDuplicateSpecValue,
     isSpecOptionSelected,

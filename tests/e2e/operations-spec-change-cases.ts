@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
+import { expectPendingSpecRemovalStyle, expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
 
@@ -34,6 +34,7 @@ export function registerOperationsSpecChangeCase(
     };
     let attempts = 0;
     let saved = false;
+    let priced = false;
     const product = () => ({
       ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
       id: 1, name: '供应链规格删除测试商品', categoryId: 5, supplierId: 2,
@@ -44,11 +45,24 @@ export function registerOperationsSpecChangeCase(
         skuId: row.id, price: saved && row.id === 11 ? 28 : 20, priceCoefficient: saved && row.id === 11 ? 2.8 : 2,
         costPrice: 10, priceSource: 'manual',
       })),
-      specChanges: [{ ...removed, handled: saved }], operationsSpecRevision: saved ? 5 : 4,
+      specChanges: [
+        { ...removed, handled: saved },
+        ...(!priced ? [{ skuId: 13, state: 'pricing' }] : []),
+      ],
+      operationsSpecRevision: priced ? 6 : saved ? 5 : 4,
     });
     await page.route(endpoint, (route) => route.fulfill({ json: ok([product()]) }));
     await page.route(endpoint + '/1', async (route) => {
       if (route.request().method() === 'PUT') {
+        if (saved) {
+          expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
+            expectedSpecRevision: 5,
+            removedSkuIds: [],
+            guidePrices: [expect.objectContaining({ skuId: 13, price: 20 })],
+          }));
+          priced = true;
+          return route.fulfill({ json: ok(product()) });
+        }
         attempts++;
         expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
           expectedSpecRevision: 4,
@@ -80,6 +94,8 @@ export function registerOperationsSpecChangeCase(
       expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(tableBox!.y + tableBox!.height + 1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
       await expect(historical).toHaveCount(1);
+      await page.mouse.move(0, 0);
+      await expectRemovedSpecRowStyle(historical);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -94,7 +110,7 @@ export function registerOperationsSpecChangeCase(
     await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
     await expect(historical).toContainText('25.00');
     await expect(historical.locator('input')).toHaveCount(0);
-    await expectRemovedSpecRowStyle(historical);
+    await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
     await expect.poll(() => table.locator('.t-table__content').evaluate(
@@ -118,8 +134,12 @@ export function registerOperationsSpecChangeCase(
     await expect(historical).toHaveCount(1);
     await save.click();
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
-    await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(1);
     await edit.click();
+    const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });
+    await expect(newSpec.getByText('供应链新增', { exact: true })).toBeVisible();
+    await newSpec.getByText('保存该规格', { exact: true }).click();
+    await expect(newSpec.getByText('供应链新增', { exact: true })).toHaveCount(0);
     await expect(historical).toContainText('25.00');
     await historical.hover();
     await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);

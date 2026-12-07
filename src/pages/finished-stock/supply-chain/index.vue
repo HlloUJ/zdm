@@ -414,8 +414,8 @@
                   v-bind="
                     productFieldErrors.field('variants').status
                       ? productFieldErrors.field('variants')
-                      : !specRows.length && !editingProduct?.firstShelved
-                      ? fieldFeedback(submitAttempted, '请创建销售规格')
+                      : !specRows.length
+                      ? fieldFeedback(submitAttempted, editingProduct ? '至少保留一个规格' : '请创建销售规格')
                       : salesSpecificationFeedback.field('specifications', [
                           confirmedSpecMode,
                           confirmedSpecDimensions,
@@ -423,16 +423,18 @@
                         ])
                   "
                 >
-                  <span v-if="!specRows.length && editingProduct?.firstShelved">暂无有效规格</span>
-                  <t-button
-                    v-if="!specRows.length && !isOperationsEdit"
-                    :theme="buttonTheme('create')"
-                    variant="outline"
-                    @click="openSpecDialog"
-                  >
-                    <template #icon><t-icon name="add" /></template>
-                    创建规格
-                  </t-button>
+                  <t-space v-if="!salesSpecRows.length" align="center">
+                    <span v-if="editingProduct?.firstShelved">暂无有效规格</span>
+                    <t-button
+                      v-if="!isOperationsEdit"
+                      :theme="buttonTheme('create')"
+                      variant="outline"
+                      @click="openSpecDialog"
+                    >
+                      <template #icon><t-icon name="add" /></template>
+                      创建规格
+                    </t-button>
+                  </t-space>
                   <div
                     v-if="salesSpecRows.length"
                     ref="specTableElement"
@@ -453,12 +455,18 @@
                     >
                       <template #specText="{ row }">
                         <div class="spec-name-cell">
-                          <span>{{ row.specText || '-' }}</span>
+                          <t-input
+                            v-if="row.reactivatedFromSkuId != null"
+                            v-model="row.specText"
+                            placeholder="请输入商品规格"
+                            v-bind="requiredFieldFeedback(row.specText, '商品规格', specSubmitted)"
+                          />
+                          <span v-else>{{ row.specText || '-' }}</span>
                         </div>
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <span
-                          v-if="displayLayeredFields.includes(field.key)"
+                          v-if="displayLayeredFields.includes(field.key) && row.reactivatedFromSkuId == null"
                           :class="{ 'readonly-spec-value': isOperationsEdit }"
                         >
                           {{ row[field.key] || '-' }}
@@ -596,12 +604,22 @@
                         </div>
                       </template>
                       <template v-if="!isOperationsEdit" #operation="{ row }">
-                        <div v-if="!row.removedSpec" class="table-actions">
-                          <t-link :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
+                        <div class="table-actions spec-row-action">
+                          <t-link v-if="row.removedSpec" theme="primary" hover="color" @click="reactivateSpec(row)">
+                            重新启用
+                          </t-link>
+                          <t-link v-else :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
                         </div>
                       </template>
                     </t-table>
-                    <div v-if="specRows.length" class="spec-table-actions">
+                    <div v-if="!specRows.length" class="spec-table-actions">
+                      <span>暂无有效规格</span>
+                      <t-button :theme="buttonTheme('create')" variant="outline" @click="openSpecDialog">
+                        <template #icon><t-icon name="add" /></template>
+                        创建规格
+                      </t-button>
+                    </div>
+                    <div v-else class="spec-table-actions">
                       <t-button
                         :theme="buttonTheme('batch-fill')"
                         variant="outline"
@@ -702,8 +720,7 @@
       @close="closeSpecDialog"
     >
       <div ref="specFormRoot" class="spec-dialog">
-        <span v-if="specStructureLocked" class="readonly-spec-value">{{ specMode === 'single' ? '单层展示' : '分层展示' }}</span>
-        <t-radio-group v-else :value="specMode" @change="requestSpecModeChange">
+        <t-radio-group :value="specMode" :disabled="specStructureLocked" @change="requestSpecModeChange">
           <t-radio value="single">单层展示：自定义填写规格</t-radio>
           <t-radio value="layered">分层展示：选择标准属性构建规格</t-radio>
         </t-radio-group>
@@ -713,10 +730,9 @@
           <div class="spec-section-title">商品规格</div>
           <div class="single-spec-list">
             <div v-for="(item, index) in singleSpecs" :key="item.id" class="single-spec-row">
-              <span v-if="isSavedSpec(item.sourceRow)" class="readonly-spec-value">{{ item.text }}</span>
               <t-input
-                v-else
                 v-model="item.text"
+                :disabled="isSavedSingleSpec(item)"
                 v-bind="
                   fieldFeedback(
                     isDuplicateSingleSpec(item) || specDraftFieldStatus(item.text, item.id),
@@ -725,7 +741,7 @@
                 "
                 placeholder="请输入商品规格"
               />
-              <t-button shape="square" variant="text" :theme="buttonTheme('delete')" aria-label="删除规格项" title="删除规格项" @click="removeSingleSpec(index)">
+              <t-button shape="square" variant="text" :theme="buttonTheme('delete')" aria-label="删除规格项" title="删除规格项" :disabled="isSavedSingleSpec(item)" @click="removeSingleSpec(index)">
                 <t-icon name="delete" />
               </t-button>
               <t-button
@@ -744,14 +760,14 @@
         </div>
 
         <div v-else class="layered-spec-editor">
-          <div v-if="!specStructureLocked" class="selected-tags">
+          <div class="selected-tags">
             <button
               v-for="group in specGroups"
               :key="group.field"
               type="button"
               :draggable="!isSpecGroupDisabled(group)"
               :disabled="isSpecGroupDisabled(group)"
-              :title="isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'"
+              :title="specStructureLocked ? undefined : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'"
               :class="['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]"
               @dragstart="startSpecGroupDrag($event, group.field)"
               @dragover.prevent
@@ -773,14 +789,14 @@
             @drop.prevent="dropSpecGroup(group.field)"
           >
             <div
-              :class="{ 'spec-group-head': !specStructureLocked }"
+              class="spec-group-head"
               :draggable="!specStructureLocked"
               :title="specStructureLocked ? undefined : '拖拽调整属性顺序'"
               @dragstart="startSpecGroupDrag($event, group.field)"
               @dragend="draggedSpecField = null"
             >
               <div class="spec-group-title">
-                <t-icon v-if="!specStructureLocked" name="move" />
+                <t-icon name="move" />
                 <span v-if="salesAttributeByKey(group.field)?.required" style="color: var(--td-error-color)">* </span
                 >{{ group.name }}
               </div>
@@ -795,7 +811,7 @@
               >
                 <span
                   class="spec-value-drag-handle"
-                  draggable="true"
+                  :draggable="!lockedLayeredValueIds.has(value.id)"
                   title="拖拽调整属性值顺序"
                   aria-label="拖拽调整属性值顺序"
                   @dragstart.stop="startSpecValueDrag($event, group.field, value.id)"
@@ -803,10 +819,10 @@
                 >
                   <t-icon name="move" />
                 </span>
-                <span v-if="lockedLayeredValueIds.has(value.id)" class="readonly-spec-value">{{ value.value }}</span>
                 <t-select
-                  v-else-if="salesAttributeByKey(group.field)?.type === 'select'"
+                  v-if="salesAttributeByKey(group.field)?.type === 'select'"
                   :value="value.value"
+                  :disabled="lockedLayeredValueIds.has(value.id)"
                   v-bind="specAttributeFeedback(group, value)"
                   clearable
                   :placeholder="controlPlaceholder(group.name, 'select')"
@@ -824,11 +840,12 @@
                   :is="salesAttributeByKey(group.field)?.valueType === 'number' ? DecimalInput : 't-input'"
                   v-else
                   v-model="value.value"
+                  :disabled="lockedLayeredValueIds.has(value.id)"
                   :plain="true"
                   large-number
                   v-bind="specAttributeFeedback(group, value)"
                   :placeholder="controlPlaceholder(group.name, 'input')"
-                  @blur="normalizeSpecAttribute(group, value)"
+                  @blur="!lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)"
                 />
                 <t-button
                   shape="square"
@@ -836,6 +853,7 @@
                   :theme="buttonTheme('delete')"
                   aria-label="删除属性值"
                   title="删除属性值"
+                  :disabled="lockedLayeredValueIds.has(value.id)"
                   @click="removeSpecValue(group.name, index)"
                 >
                   <t-icon name="delete" />
@@ -1145,6 +1163,7 @@ import {
   mergeRemovedSpecRows,
   removedSpecRowAttributes,
   removedSpecRowClass,
+  createSpecEditorCellSpan,
 } from '../shared/inlineRemovedSpecs';
 import '../shared/inline-removed-spec.css';
 import { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';
@@ -2183,27 +2202,7 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
 });
 const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();
 const specColumns = computed(() => fitColumns(baseSpecColumns.value));
-const specRowspanAndColspan = ({
-  rowIndex,
-  col,
-}: {
-  rowIndex: number;
-  col: {
-    colKey?: string;
-  };
-}) => {
-  const fieldIndex = displayLayeredFields.value.findIndex((field) => field === col.colKey);
-  if (fieldIndex < 0) return {};
-  const parentFields = displayLayeredFields.value.slice(0, fieldIndex + 1);
-  const rows = salesSpecRows.value;
-  const row = rows[rowIndex];
-  if (!row) return {};
-  const sameGroup = (candidate: SpecRow) => parentFields.every((field) => candidate[field] === row[field]);
-  if (rowIndex > 0 && sameGroup(rows[rowIndex - 1])) return { rowspan: 0, colspan: 0 };
-  let rowspan = 1;
-  while (rowIndex + rowspan < rows.length && sameGroup(rows[rowIndex + rowspan])) rowspan += 1;
-  return { rowspan, colspan: 1 };
-};
+const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2419,7 +2418,14 @@ const { createMarkupEditors, createBaseSpecRow, createEditSpecRows, createHistor
   () => productPriceLevels.value,
 );
 const archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);
-const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value));
+const activeSpecDimensions = computed(() => {
+  if (!specRows.value.some((row) => row.reactivatedFromSkuId != null)) return confirmedSpecDimensions.value;
+  return confirmedSpecDimensions.value.map((dimension) => {
+    const values = specRows.value.map((row) => String(row[dimension.key] ?? '').trim()).filter(Boolean);
+    return { ...dimension, values: [...new Set([...dimension.values, ...values])] };
+  });
+});
+const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(activeSpecDimensions.value, archivedSpecs.value));
 const displayLayeredFields = computed<LayeredSpecField[]>(() => {
   if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;
   return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);
@@ -2444,10 +2450,19 @@ const salesSpecRows = computed(() => {
         }]
       : [],
   );
-  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged];
-  if (!historical.length) return active;
+  const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));
+  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]
+    .filter((row) => !restoredIds.has(row.skuId));
+  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;
   const rows = mergeRemovedSpecRows(active, historical, (row) => row.skuId);
-  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
+  if (!displayLayeredFields.value.length) return rows;
+  const dimensionOrder = dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, archivedSpecs.value);
+  return orderLayeredRows(rows.map((row) => ({
+    row,
+    ...Object.fromEntries(displayLayeredFields.value.map((field) => [
+      field, row.reactivatedAttributes?.[field] ?? row[field],
+    ])),
+  })), dimensionOrder).map(({ row }) => row);
 });
 const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   formPageMode.value = mode;
@@ -2575,6 +2590,7 @@ const {
   selectedSpecGroups,
   addSingleSpec,
   removeSingleSpec,
+  isSavedSingleSpec,
   isDuplicateSingleSpec,
   isDuplicateSpecValue,
   isSpecOptionSelected,
@@ -2738,9 +2754,35 @@ const savePriceDrawer = () => {
   closePriceDrawer();
 };
 const deleteSpec = (id: number) => {
-  const skuId = specRows.value.find((row) => row.id === id)?.skuId;
-  if (skuId != null) stagedRemovedSkuIds.value.add(skuId);
+  const row = specRows.value.find((item) => item.id === id);
+  if (!row) return;
+  if (specRows.value.length === 1) {
+    adminFeedback.warning('至少保留一个规格');
+    return;
+  }
+  if (row.skuId != null) stagedRemovedSkuIds.value.add(row.skuId);
   specRows.value = specRows.value.filter((item) => item.id !== id);
+};
+const reactivateSpec = (row: SpecRow) => {
+  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;
+  if (!specRows.value.length) {
+    confirmedSpecMode.value = row.mode;
+    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {
+      confirmedSpecDimensions.value = copySpecDimensions(row.removedSpec.snapshot?.dimensions);
+      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);
+    }
+  }
+  const mode = confirmedSpecMode.value;
+  specRows.value.push(createBaseSpecRow({
+    ...row,
+    id: createDraftId(),
+    skuId: undefined,
+    removedSpec: undefined,
+    reactivatedFromSkuId: row.skuId,
+    reactivatedAttributes: Object.fromEntries(confirmedLayeredFields.value.map((field) => [field, String(row[field] ?? '')])),
+    mode,
+    specText: mode === 'single' ? row.specText : '',
+  }));
 };
 const validateProductForm = () => {
   if (
@@ -2799,7 +2841,7 @@ const validateProductForm = () => {
   return issues;
 };
 const specVariantLabel = (row: SpecRow) =>
-  row.specText ||
+  row.specText.trim() ||
   (confirmedSpecMode.value === 'layered'
     ? confirmedLayeredFields.value
     : salesAttributeFields.value.map((field) => field.key)
@@ -2824,7 +2866,7 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     attributeFields: attributeFields.value,
     salesAttributeFields: salesAttributeFields.value,
     specMode: confirmedSpecMode.value,
-    specDimensions: confirmedSpecDimensions.value,
+    specDimensions: activeSpecDimensions.value,
     variantLabel: specVariantLabel,
     previousProduct: editingProduct.value ?? undefined,
   }),

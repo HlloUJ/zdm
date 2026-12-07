@@ -7,10 +7,19 @@
   white-space: nowrap;
 }
 
-.inline-removed-spec-table .supplier-removed > td:not([rowspan]:not([rowspan='1'])) {
+.inline-removed-spec-table .spec-removal-handled > td {
   background: var(--td-bg-color-secondarycontainer);
   color: var(--td-text-color-secondary);
   vertical-align: middle;
+}
+
+.inline-removed-spec-table .spec-removal-pending > td {
+  color: var(--td-error-color);
+  vertical-align: middle;
+}
+
+.inline-removed-spec-table .supplier-removed .readonly-spec-value {
+  color: inherit;
 }
 
 .inline-removed-spec-table .removed-spec-price {

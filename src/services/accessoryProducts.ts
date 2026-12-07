@@ -52,6 +52,7 @@ export interface FinishedSpecDimension {
 }
 
 export interface FinishedProductVariant {
+  reactivatedFromSkuId?: number;
   costPrice?: number;
   id?: number;
   variantLabel: string;

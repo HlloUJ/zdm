@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue';
 import type { TableRowData } from 'tdesign-vue-next';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { FinishedSpecDimension } from '@/services/finishedProducts';
+import { layeredCellSpan } from '../management/layeredSpecs';
 
 export function useRemovedSpecDraft(product: () => { id: number; specChanges?: CatalogSpecTask[] } | null) {
   const removedSpecs = computed(() => product()?.specChanges?.filter((task) => task.state === 'removed') ?? []);
@@ -47,15 +48,35 @@ export function dimensionsWithRemovedSpecs(dimensions: FinishedSpecDimension[], 
   });
 }
 
+export function removedSpecMessage(task: CatalogSpecTask) {
+  if (task.operationsRemoved) {
+    return task.supplierRemoved === false ? '运营已删除此规格' : '供应链、运营均已删除此规格';
+  }
+  return '供应链已删除此规格';
+}
+
+export function specEditorRowGroup(row: TableRowData): string | number {
+  if (row.removedSpec) return row.removedSpec.handled ? 'handled' : 'pending';
+  return row.reactivatedFromSkuId ?? 'active';
+}
+
+export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[]) {
+  const values = rows.map((row) => fields.map((key) => String(row[key] ?? '')));
+  const groups = rows.map(specEditorRowGroup);
+  return ({ rowIndex, col }: { rowIndex: number; col: { colKey?: string } }) =>
+    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey), groups);
+}
+
 export function removedSpecRowClass({ row }: { row: TableRowData }) {
-  return row.removedSpec ? 'supplier-removed' : '';
+  if (!row.removedSpec) return '';
+  return row.removedSpec.handled ? 'supplier-removed spec-removal-handled' : 'supplier-removed spec-removal-pending';
 }
 
 export function removedSpecRowAttributes({ row }: { row: TableRowData }) {
   if (!row.removedSpec) return {};
   return {
     tabindex: row.removedSpec.handled ? undefined : 0,
-    'aria-label': `${row.removedSpec.snapshot?.variant?.variantLabel || row.skuId}，供应链已删除此规格`,
+    'aria-label': `${row.removedSpec.snapshot?.variant?.variantLabel || row.skuId}，${removedSpecMessage(row.removedSpec)}`,
   };
 }
 

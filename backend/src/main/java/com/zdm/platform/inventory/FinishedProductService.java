@@ -187,6 +187,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     product.setTemplateRevision(binding.revision());
     product.setAttributeTemplateSnapshot(binding.content());
     attributeVersions.validate(binding.content(), product, null);
+    CatalogSpecChanges.validateReactivationRequests(product.getVariants(), false);
     writeValidator.validateAndNormalize(product);
     CurrentIdentity identity = identityProvider.require();
     product.setId(null);
@@ -238,6 +239,10 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     product.setOperationsDeleted(existing.getOperationsDeleted());
     CatalogSpecChanges.checkRevision(product.getExpectedSpecRevision(), existing.getSpecRevision());
     product.retainShelfHistory(existing.isFirstShelved());
+    if (product.getVariants() != null && product.getVariants().isEmpty()) {
+      throw new IllegalArgumentException("至少保留一个规格");
+    }
+    CatalogSpecChanges.validateReactivationRequests(product.getVariants(), true);
     var oldCosts = sourceCosts(existing);
     var removed = new LinkedHashSet<>(oldCosts.keySet());
     var changedCosts = new LinkedHashSet<Long>();
@@ -273,6 +278,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
         editAudit.before(),editAudit.stores());
+    specChanges.recordReactivations(SPEC_KIND, id, product.getVariants());
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,id,changedCosts);

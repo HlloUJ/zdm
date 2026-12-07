@@ -12,10 +12,28 @@ export async function expectSpecTableTextFits(text: Locator) {
 }
 
 export async function expectRemovedSpecRowStyle(row: Locator) {
-  const cell = row.locator('td').first();
-  await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
-  await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  for (const cell of await row.locator('td').all()) {
+    await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+    await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  }
   expect(await row.evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
+}
+
+export async function expectPendingSpecRemovalStyle(row: Locator, activeRow: Locator) {
+  const background = await activeRow.locator('td').first().evaluate((cell) => getComputedStyle(cell).backgroundColor);
+  for (const cell of await row.locator('td').all()) {
+    await expect(cell).toHaveCSS('background-color', background);
+    await expect.poll(() => cell.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // Compare with the theme's error token in the same cell cascade.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--td-error-color)';
+      element.append(probe);
+      const error = getComputedStyle(probe).color;
+      probe.remove();
+      return style.color === error;
+    })).toBe(true);
+  }
 }
 
 export async function expectSpecTableFitsContent(table: Locator) {

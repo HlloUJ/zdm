@@ -33,7 +33,8 @@ public class CatalogSpecChanges {
   static final String STALE = "商品规格已变化，请刷新后重试";
   static final String LOCKED = "已上架规格不能修改，请删除原规格后新增";
   static final long OPERATIONS = 0;
-  public record Task(long skuId, String state, JsonNode snapshot, boolean handled) {}
+  public record Task(long skuId, String state, JsonNode snapshot, boolean handled,
+      boolean supplierRemoved, boolean operationsRemoved) {}
   record Owner(long product, long listing) {}
   interface Dimension {
     String key();
@@ -61,6 +62,17 @@ public class CatalogSpecChanges {
 
   static void checkRevision(Long expected, long actual) {
     if ((expected == null ? 0L : expected.longValue()) != actual) throw new IllegalArgumentException(STALE);
+  }
+
+  static void validateReactivationRequests(List<? extends CatalogSpecVariant> submitted, boolean editing) {
+    if (submitted == null) return;
+    var restored = new HashSet<Long>();
+    for (var row : submitted) {
+      Long source = row.getReactivatedFromSkuId();
+      if (source != null && (!editing || row.getId() != null || !restored.add(source))) {
+        throw new IllegalArgumentException(STALE);
+      }
+    }
   }
 
   static void validateSavedVariants(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted,
@@ -113,13 +125,22 @@ public class CatalogSpecChanges {
   private Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> listings, boolean includeHandled) {
     Map<Owner,List<Task>> result = new HashMap<>();
     if (products.isEmpty() || listings.isEmpty()) return result;
-    named.query("SELECT product_id,listing_id,sku_id,task_state,snapshot,handled FROM catalog_spec_tasks "
-        + "WHERE product_kind=:kind AND product_id IN (:products) AND listing_id IN (:listings)"
-        + (includeHandled ? "" : " AND handled=FALSE") + " ORDER BY sku_id",
+    named.query("""
+        SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,t.snapshot,t.handled,
+          t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
+          t.task_state='removed' AND COALESCE(ops.handled,FALSE) AS operations_removed
+        FROM catalog_spec_tasks t
+        LEFT JOIN %s v ON v.%s=t.product_id AND v.id=t.sku_id
+        LEFT JOIN catalog_spec_tasks ops ON t.listing_id<>0 AND ops.product_kind=t.product_kind
+          AND ops.product_id=t.product_id AND ops.listing_id=0 AND ops.sku_id=t.sku_id AND ops.task_state='removed'
+        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND t.listing_id IN (:listings)
+        """.formatted(kind.variants(), kind.productKey())
+        + (includeHandled ? "" : " AND t.handled=FALSE") + " ORDER BY t.sku_id",
         Map.of("kind",kind.key,"products",products,"listings",listings), row -> {
           var owner = new Owner(row.getLong("product_id"), row.getLong("listing_id"));
           result.computeIfAbsent(owner, key -> new ArrayList<>()).add(new Task(row.getLong("sku_id"),
-              row.getString("task_state"), readSnapshot(row.getString("snapshot")), row.getBoolean("handled")));
+              row.getString("task_state"), readSnapshot(row.getString("snapshot")), row.getBoolean("handled"),
+              row.getBoolean("supplier_removed"), row.getBoolean("operations_removed")));
         });
     return result;
   }
@@ -140,10 +161,11 @@ public class CatalogSpecChanges {
     Map<Long,List<Task>> result = new HashMap<>();
     if (products.isEmpty()) return result;
     named.query("SELECT id," + kind.productKey() + " AS product_id,deleted_snapshot FROM " + kind.variants()
-        + " WHERE " + kind.productKey() + " IN (:products) AND spec_deleted=TRUE ORDER BY sku_order,id",
+        + " WHERE " + kind.productKey() + " IN (:products) AND spec_deleted=TRUE"
+        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY sku_order,id",
         Map.of("products", products), row -> {
           result.computeIfAbsent(row.getLong("product_id"), key -> new ArrayList<>())
-              .add(new Task(row.getLong("id"), "removed", readSnapshot(row.getString("deleted_snapshot")), true));
+              .add(new Task(row.getLong("id"), "removed", readSnapshot(row.getString("deleted_snapshot")), true, true, false));
         });
     return result;
   }
@@ -193,6 +215,21 @@ public class CatalogSpecChanges {
       for (var store : stores) bumpListing(kind, product, store.id());
     }
     bumpOperations(kind, product);
+  }
+
+  void recordReactivations(Kind kind, long product, List<? extends CatalogSpecVariant> submitted) {
+    for (var row : submitted) {
+      Long archivedSku = row.getReactivatedFromSkuId();
+      if (archivedSku != null) linkReactivatedSku(kind, product, archivedSku, row.getId());
+    }
+  }
+
+  private void linkReactivatedSku(Kind kind, long product, long archivedSku, long newSku) {
+    int updated = jdbc.update("UPDATE " + kind.variants()
+        + " SET deleted_snapshot=JSON_SET(COALESCE(deleted_snapshot,JSON_OBJECT()),'$.reactivatedAsSkuId',?)"
+        + " WHERE " + kind.productKey() + "=? AND id=? AND spec_deleted=TRUE"
+        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL", newSku, product, archivedSku);
+    if (updated != 1) throw new IllegalArgumentException(STALE);
   }
 
   private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before) {

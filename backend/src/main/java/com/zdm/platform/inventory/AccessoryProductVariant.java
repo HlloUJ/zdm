@@ -24,6 +24,13 @@ public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVa
 
   @com.fasterxml.jackson.annotation.JsonIgnore
   private Long skuOrder;
+
+  @TableField(exist = false)
+  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+  private Long reactivatedFromSkuId;
+
+  public Long getReactivatedFromSkuId() { return reactivatedFromSkuId; }
+  public void setReactivatedFromSkuId(Long value) { reactivatedFromSkuId = value; }
   public Long getSkuOrder() { return skuOrder; }
   public void setSkuOrder(Long value) { skuOrder = value; }
 

@@ -60,3 +60,22 @@ describe('价格编辑器分层单元格', () => {
     expect(layeredCellSpan(values, 0, -1)).toEqual({});
   });
 });
+
+describe('规格删除状态对分层合并的影响', () => {
+  const dimensions = [['选项2', '5623', '甲'], ['选项2', '5623', '乙'], ['选项2', '5624', '甲'], ['选项2', '5624', '乙']];
+
+  it.each([2, 3])('第 %i 层表格按状态切开混合组，同状态合并单元格仍可铺满颜色', (layers) => {
+    const values = dimensions.map((row) => row.slice(0, layers));
+    const groups = ['handled', 'handled', 'pending', 'active'];
+    expect(layeredCellSpan(values, 0, 0, groups)).toEqual({ rowspan: 2, colspan: 1 });
+    expect(layeredCellSpan(values, 0, 1, groups)).toEqual({ rowspan: 2, colspan: 1 });
+    expect(layeredCellSpan(values, 1, 1, groups)).toEqual({ rowspan: 0, colspan: 0 });
+    expect(layeredCellSpan(values, 2, 0, groups)).toEqual({ rowspan: 1, colspan: 1 });
+    expect(layeredCellSpan(values, 3, 1, groups)).toEqual({ rowspan: 1, colspan: 1 });
+    if (layers === 3) expect(layeredCellSpan(values, 0, 2, groups)).toEqual({ rowspan: 1, colspan: 1 });
+  });
+
+  it('单层展示没有需要合并的列', () => {
+    expect(layeredCellSpan([[], []], 0, -1, ['handled', 'active'])).toEqual({});
+  });
+});
