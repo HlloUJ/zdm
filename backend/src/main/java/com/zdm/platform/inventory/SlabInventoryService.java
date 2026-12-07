@@ -154,7 +154,9 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     }
     if (!lifecycle.isSupplyChain()) { return updateOperationsPrice(existing,inventory); }
     if (!List.of("warehouse","selling").contains(existing.getSourceStatus())) { throw new IllegalArgumentException("只有供应链仓库中或已上架的大板可以编辑"); }
-    String requestedStatus=inventory.getStatus();
+    if (!Objects.equals(inventory.getStatus(), existing.getSourceStatus())) {
+      throw new OperationBlockedException("商品状态已变化，请刷新后重试");
+    }
     if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
     boolean costChanged = existing.getCostPrice() == null ? inventory.getCostPrice() != null : inventory.getCostPrice() == null || existing.getCostPrice().compareTo(inventory.getCostPrice()) != 0;
     inventory.setSourceStatus(existing.getSourceStatus());
@@ -192,10 +194,6 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
           null,
           "MANUAL",
           changes);
-    }
-    if(!requestedStatus.equals(existing.getSourceStatus())) {
-      lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB,id,requestedStatus);
-      updated=attachPrices(getById(id));
     }
     return stateActivities.attach("slab",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }

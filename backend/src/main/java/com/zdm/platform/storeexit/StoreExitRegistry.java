@@ -28,10 +28,12 @@ public final class StoreExitRegistry {
     all.add(sql("payment", List.of("store_payment_name_events", "store_payment_names")));
     all.add(indirect("customer-followups", "store_customer_followups", "customer_id", "store_customers"));
     all.add(sql("customers", List.of("store_customers"), List.of("customer-followups")));
+    all.add(new SqlModule("catalog-spec-tasks", List.of("catalog_spec_tasks"), List.of(),
+        scope -> new Clause("tenant_id=? AND store_id=?", new Object[]{scope.tenantId(), scope.storeId()})));
     all.add(indirect("finished-prices", "store_finished_sale_prices", "listing_id", "store_finished_products"));
-    all.add(sql("finished-listings", List.of("store_finished_products"), List.of("finished-prices", "store-product-state")));
+    all.add(sql("finished-listings", List.of("store_finished_products"), List.of("finished-prices", "store-product-state", "catalog-spec-tasks")));
     all.add(indirect("accessory-prices", "store_accessory_sale_prices", "listing_id", "store_accessory_products"));
-    all.add(sql("accessory-listings", List.of("store_accessory_products"), List.of("accessory-prices", "store-product-state")));
+    all.add(sql("accessory-listings", List.of("store_accessory_products"), List.of("accessory-prices", "store-product-state", "catalog-spec-tasks")));
     all.add(new SqlModule("store-product-state", List.of("product_state_activity"), List.of(), scope -> {
       List<Object> args = new ArrayList<>();
       List<String> predicates = new ArrayList<>();

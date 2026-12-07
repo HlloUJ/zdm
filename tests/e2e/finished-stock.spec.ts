@@ -1,3 +1,5 @@
+import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
+import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { fileURLToPath } from 'node:url';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
@@ -1306,7 +1308,7 @@ test('supply-chain product edit exposes cost and excludes operations prices', as
   await expect(thumbnail).toHaveCSS('margin-right', '0px');
 });
 
-test('supply-chain edit can select temporarily not shelved for a selling product', async ({ page }) => {
+test('supply-chain edit saves selling product information without a shelf field or status', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
   await installFinishedMocks(page);
   const product = {
@@ -1331,13 +1333,25 @@ test('supply-chain edit can select temporarily not shelved for a selling product
   };
   await page.route('**/api/admin/finished-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
   await page.route('**/api/admin/finished-products/74', (route) => route.fulfill({ json: { code: 0, data: product } }));
+  await page.route('**/api/admin/finished-products/74/edit', (route) =>
+    route.fulfill({ json: { code: 0, data: { ...product, ...route.request().postDataJSON() } } }),
+  );
   await page.goto(productWarehouseUrl('/supply-chain/finished-stock-management'));
   await page.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '已上架' }).click();
   await page.getByText('编辑', { exact: true }).click();
-  const later = page.getByRole('radio', { name: '暂不上架' });
-  await expect(later).toBeEnabled();
-  await page.locator('.t-radio').filter({ hasText: '暂不上架' }).click();
-  await expect(later).toBeChecked();
+  const form = page.locator('.form-shell');
+  await expect(form.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
+  await expect(form.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
+  await form.locator('.spec-table-block').getByPlaceholder('请输入价格', { exact: true }).fill('20');
+  const save = page.waitForRequest((request) =>
+    request.method() === 'PUT' && new URL(request.url()).pathname === '/api/admin/finished-products/74/edit',
+  );
+  await form.getByRole('button', { name: '确认保存', exact: true }).click();
+  const body = (await save).postDataJSON();
+  expect(body).not.toHaveProperty('status');
+  expect(body.variants).toEqual([expect.objectContaining({ id: 841, costPrice: 20 })]);
+  await expect(form).not.toBeVisible();
+  await expect(page.getByText('已上架商品', { exact: true })).toBeVisible();
 });
 
 test('supply-chain layered product edit exposes cost for each specification', async ({ page }) => {
@@ -2123,7 +2137,9 @@ async function openSpecConversionFixture(
   extraAttributes: Record<string, string> = {},
   versionOptions?: {
     skuFlags?: Record<number, boolean>;
-    latestAttributes: { id: number; name: string; skuFlag: boolean }[];
+    latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
+    firstShelved?: boolean;
+    status?: 'warehouse' | 'selling';
   },
 ) {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
@@ -2157,7 +2173,9 @@ async function openSpecConversionFixture(
     categoryId: 5,
     supplierId: 2,
     name: '规格转换商品',
-    status: 'warehouse',
+    status: versionOptions?.status ?? 'warehouse',
+    sourceStatus: versionOptions?.status ?? 'warehouse',
+    firstShelved: versionOptions?.firstShelved,
     totalStock: 5,
     mainImageMediaId: 1,
     mainImageMediaIds: [1],
@@ -2213,7 +2231,7 @@ async function openSpecConversionFixture(
         code: 0,
         data: [
           {
-            versionId: versionOptions ? 2 : 1,
+            versionId: versionOptions?.latestAttributes ? 2 : 1,
             revision: 0,
             categoryId: 5,
             content: (
@@ -2233,11 +2251,19 @@ async function openSpecConversionFixture(
       },
     }),
   );
-  await page.goto(productWarehouseUrl('/supply-chain/finished-stock-management'));
+  const path = '/supply-chain/finished-stock-management';
+  await page.goto(versionOptions?.status === 'selling' ? path + '?tab=selling' : productWarehouseUrl(path));
   await page.getByText('编辑', { exact: true }).first().click();
   await page.getByRole('button', { name: '编辑规格', exact: true }).click();
   return page.locator('.spec-dialog');
 }
+
+registerPublishedSpecEditTests((page, mode) =>
+  openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
+    firstShelved: true,
+    status: mode === 'layered' ? 'selling' : 'warehouse',
+  }),
+);
 
 async function switchSpecMode(page: Page, mode: 'single' | 'layered', expectConfirmation = mode === 'layered') {
   const label = mode === 'single' ? '单层展示：自定义填写规格' : '分层展示：选择标准属性构建规格';
@@ -3168,3 +3194,5 @@ for (const mode of ['single', 'layered'] as const) {
 }
 
 registerAttributeFeedbackTests('finished-products', installFinishedMocks);
+
+registerOperationsSpecChangeCase('/finished-stock-management', 'finished-products', installFinishedMocks);

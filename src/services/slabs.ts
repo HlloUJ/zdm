@@ -239,7 +239,7 @@ export function releaseTemporarySlabMedia(mediaId: MediaResource['id']) {
   return releaseTemporaryMedia('/admin/slabs/images', mediaId);
 }
 
-export function updateSlab(id: number, payload: SlabPayload) {
+export function updateSlab(id: number, payload: Omit<SlabPayload, 'status'> & { status?: SlabStatus }) {
   return request<SlabRecord>(`/admin/slabs/${id}`, {
     method: 'PUT',
     body: JSON.stringify(payload),

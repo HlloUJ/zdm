@@ -21,6 +21,7 @@ interface SpecDialogContext {
   validateAttributeDrafts?: () => boolean;
   validateAttributeRows?: (rows: SpecRow[], fields: LayeredSpecField[]) => boolean;
   validatedSpecDraftIds: Ref<Set<number>>;
+  lockSavedSpecs: Readonly<Ref<boolean>>;
   specRows: Ref<SpecRow[]>;
   specMode: Ref<SpecMode>;
   singleSpecs: Ref<SingleSpecItem[]>;
@@ -39,12 +40,13 @@ interface SpecDialogContext {
   salesAttributeByKey: (key: LayeredSpecField) => SalesField | undefined;
 }
 
-/** Shared specification draft lifecycle for admin and supply-chain product editors. */
+/** Specification drafts used by both supply-chain product editors. */
 export function useFinishedStockSpecDialog({
   onValidationFailed,
   validateAttributeDrafts,
   validateAttributeRows,
   validatedSpecDraftIds,
+  lockSavedSpecs,
   specRows,
   specMode,
   singleSpecs,
@@ -92,6 +94,16 @@ export function useFinishedStockSpecDialog({
     specDialogVisible.value = false;
   };
   const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);
+  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));
+  const lockedLayeredValueIds = computed(() => {
+    if (!lockSavedSpecs.value) return new Set<number>();
+    return new Set(
+      layeredSpecDrafts.value
+        .filter((draft) => draft.sourceRow.skuId != null)
+        .flatMap((draft) => Object.values(draft.valueIds))
+        .filter((id) => id !== undefined),
+    );
+  });
   const useLinkedLayeredDrafts = ref(false);
   const linkedSpecStructure = ref('');
   const currentSpecStructure = () =>
@@ -387,11 +399,14 @@ export function useFinishedStockSpecDialog({
       specDraftError.value = '规格组合不能重复，请修改后再确认创建';
       return onValidationFailed();
     }
+    const savedDimensionNames = new Map(
+      specStructureLocked.value ? confirmedSpecDimensions.value.map((dimension) => [dimension.key, dimension.name]) : [],
+    );
     confirmedSpecDimensions.value =
       specMode.value === 'layered'
         ? selectedSpecGroups.value.map((group) => ({
             key: group.field,
-            name: group.name,
+            name: savedDimensionNames.get(group.field) ?? group.name,
             values: group.values.map((item) => normalizeLayeredValue(group.field, item.value)),
           }))
         : [];
@@ -486,6 +501,8 @@ export function useFinishedStockSpecDialog({
     isSpecGroupDisabled,
     toggleSpecGroup,
     resetSpecDialog,
+    specStructureLocked,
+    lockedLayeredValueIds,
     confirmCreateSpec,
     specToPriceRow,
   };

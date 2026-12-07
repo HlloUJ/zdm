@@ -513,12 +513,10 @@
                   />
                 </t-form-item>
               </div>
-              <t-form-item v-if="isProductFormPage && canSetShelfStatus" label="上架" required-mark>
+              <t-form-item v-if="productMode === 'create' && canSetShelfStatus" label="上架" required-mark>
                 <t-radio-group v-model="publishTargetStatus">
-                  <t-radio value="selling" :disabled="!canPublishToShelf">立刻上架</t-radio>
-                  <t-radio value="warehouse" :disabled="productMode === 'edit' && editingSourceStatus === 'selling'"
-                    >暂不上架</t-radio
-                  >
+                  <t-radio value="selling">立刻上架</t-radio>
+                  <t-radio value="warehouse">暂不上架</t-radio>
                 </t-radio-group>
               </t-form-item>
             </t-form>
@@ -1014,7 +1012,6 @@ import {
   getSlabDetail,
   removeSlab,
   releaseTemporarySlabMedia,
-  resolveSlabPublishTargetStatus,
   uploadSlabImage,
   updateSlab,
   updateSlabSourceCost,
@@ -1099,9 +1096,7 @@ const productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();
 const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');
 const productTab = ref('images');
 const editingRowId = ref<number | null>(null);
-const editingSourceStatus = computed(() => tableData.value.find((row) => row.id === editingRowId.value)?.status);
 const canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));
-const canPublishToShelf = computed(() => editingSourceStatus.value === 'selling' || canSetShelfStatus.value);
 const productFormRef = ref<FormInstanceFunctions>();
 const salesFormRef = ref<FormInstanceFunctions>();
 const priceDrawerRoot = ref<HTMLElement>();
@@ -1788,10 +1783,7 @@ const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
     void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));
   }
   productMode.value = mode;
-  publishTargetStatus.value =
-    mode === 'create'
-      ? 'warehouse'
-      : resolveSlabPublishTargetStatus(row?.status || (activeTab.value === 'all' ? 'warehouse' : activeTab.value));
+  publishTargetStatus.value = 'warehouse';
   productTab.value = mode === 'view' ? 'sales' : 'images';
   editingRowId.value = row?.id ?? null;
   resetProductForm();
@@ -1982,7 +1974,7 @@ const handleProductSubmit = async () => {
   const lengthMm = toNumber(productForm.length);
   const widthMm = toNumber(productForm.width);
   const thicknessMm = toNumber(productForm.height);
-  const payload: SlabPayload = {
+  const payload: Omit<SlabPayload, 'status'> = {
     stock: Number(normalizedStock),
     supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,
     varietyId: varietyIdByName(productForm.variety),
@@ -2016,7 +2008,6 @@ const handleProductSubmit = async () => {
     guidePrice: undefined,
     guidePriceCoefficient: undefined,
     markupPrices: undefined,
-    status: publishTargetStatus.value,
   };
   saving.value = true;
   const reportFieldError = productErrors.begin();
@@ -2024,7 +2015,7 @@ const handleProductSubmit = async () => {
     if (productMode.value === 'edit' && editingItem) {
       upsertSlabItem(await updateSlab(editingItem.id, payload));
     } else {
-      upsertSlabItem(await createSlab(payload));
+      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));
       if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;
       paginations[publishTargetStatus.value].current = 1;
     }

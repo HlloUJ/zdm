@@ -108,7 +108,8 @@ public class AccessoryProductPriceService {
     });
     mapper.delete(Wrappers.<AccessoryProductPrice>lambdaQuery()
         .eq(AccessoryProductPrice::getAccessoryProductId, productId)
-        .in(AccessoryProductPrice::getStoreLevelId, expectedIds));
+        .in(AccessoryProductPrice::getStoreLevelId, expectedIds)
+        .in(AccessoryProductPrice::getSkuId, byVariant.keySet()));
     normalized.forEach(mapper::insert);
   }
 

@@ -10,6 +10,7 @@
           :product="current"
           @cancel="closeEdit"
           @saved="finishEdit"
+          @updated="updateEditedProduct"
         />
         <t-loading v-else-if="editingId" :loading="contentLoading" />
         <AdminListLayout v-else-if="tabs.length" class="finished-list-layout">
@@ -140,6 +141,7 @@
                   <template #product="{ row }">
                     <ProductListIdentity
                       :name="row.name"
+                        :spec-changed="hasPendingCatalogSpecChanges(row)"
                       :product-id="row.productId"
                       :status="activeTab === 'all' ? row.effectiveStatus : undefined"
                       :upstream-states="row.upstreamStates"
@@ -349,6 +351,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
 import { useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { usePendingAction } from '@/composables/usePendingAction';
@@ -891,6 +894,10 @@ function closeProductDetail() {
 }
 function closeEdit() {
   return router.push({ name: commodity.storeListRoute });
+}
+function updateEditedProduct(product: StoreFinishedProduct) {
+  current.value = product;
+  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));
 }
 async function finishEdit(product: StoreFinishedProduct) {
   rows.value = rows.value.map((item) => (item.id === product.id ? product : item));

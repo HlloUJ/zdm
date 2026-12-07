@@ -83,30 +83,33 @@ class AccessoryProductPermissionTest {
     controller("recycle.purge").delete(1L);
     verify(service).removeById(1L);
   }
-  @Test void sourceEditingAndShelvingRequiresBothPermissions() {
-    AccessoryProduct existing=product("warehouse"); existing.setSourceStatus("warehouse");
+  @Test void shelfPermissionControlsListTransitionAndEditCannotShelf() {
+    AccessoryProduct existing = product("warehouse");
+    existing.setSourceStatus("warehouse");
     when(service.getById(1L)).thenReturn(existing);
-    AccessoryProduct request=product("selling");
-    sourceController("warehouse.edit","warehouse.shelf").update(1L,request);
-    verify(service).updateWithDetails(1L,request);
-    assertThatThrownBy(() -> sourceController("warehouse.edit").update(1L,request)).isInstanceOf(AccessDeniedException.class);
-    sourceController("warehouse.edit", "warehouse.shelf").edit(1L, request);
-    verify(service).updateWithDetails(1L, request, true);
-    assertThatThrownBy(() -> sourceController("warehouse.shelf").edit(1L, request))
+    AccessoryProduct request = product("selling");
+
+    assertThatThrownBy(() -> sourceController("warehouse.edit").update(1L, request)).isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> sourceController("warehouse.edit", "warehouse.shelf").edit(1L, request))
         .isInstanceOf(AccessDeniedException.class);
+    sourceController("warehouse.shelf").update(1L, request);
+    verify(service).sourceTransition(1L, "selling", null, null);
+    verify(service, never()).updateWithDetails(any(), any());
+    verify(service, never()).updateWithDetails(any(), any(), anyBoolean());
   }
 
-  @Test void returningSellingProductToWarehouseRequiresEditAndOffShelfPermissions() {
-    AccessoryProduct existing = product("selling");
-    when(service.getById(1L)).thenReturn(existing);
-    AccessoryProduct request = product("warehouse");
-    sourceController("selling.edit", "selling.off-shelf").edit(1L, request);
-    verify(service).updateWithDetails(1L, request, true);
-    assertThatThrownBy(() -> sourceController("selling.edit").edit(1L, request))
+  @Test void editRequiresEditPermissionAndCannotOffShelfEvenWhenAuthorizedForBothActions() {
+    when(service.getById(1L)).thenReturn(product("selling"));
+    AccessoryProduct details = product(null);
+    assertThatThrownBy(() -> sourceController("selling.off-shelf").edit(1L, details)).isInstanceOf(AccessDeniedException.class);
+    sourceController("selling.edit").edit(1L, details);
+    verify(service).updateWithDetails(1L, details, true);
+
+    AccessoryProduct offShelf = product("warehouse");
+    assertThatThrownBy(() -> sourceController("selling.edit", "selling.off-shelf").edit(1L, offShelf))
         .isInstanceOf(AccessDeniedException.class);
-    assertThatThrownBy(() -> sourceController("selling.off-shelf").edit(1L, request))
+    assertThatThrownBy(() -> sourceController("selling.edit", "selling.off-shelf").update(1L, offShelf))
         .isInstanceOf(AccessDeniedException.class);
-    assertThatThrownBy(() -> sourceController("selling.edit", "selling.off-shelf").update(1L, request))
-        .isInstanceOf(AccessDeniedException.class);
+    verify(service, never()).sourceTransition(any(), any(), any(), any());
   }
 }

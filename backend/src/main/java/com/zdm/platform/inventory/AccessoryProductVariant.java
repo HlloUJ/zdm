@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import java.util.Map;
@@ -10,12 +11,16 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 @TableName(value = "accessory_product_variants", autoResultMap = true)
-public class AccessoryProductVariant extends BaseEntity {
+public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVariant {
   @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
   private java.math.BigDecimal costPrice;
   public java.math.BigDecimal getCostPrice() { return costPrice; }
   public void setCostPrice(java.math.BigDecimal value) { costPrice = value; }
   private Long accessoryProductId;
+
+  @TableLogic(value = "0", delval = "1")
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private Boolean specDeleted;
 
   @com.fasterxml.jackson.annotation.JsonIgnore
   private Long skuOrder;

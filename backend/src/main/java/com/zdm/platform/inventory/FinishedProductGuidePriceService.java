@@ -67,7 +67,8 @@ public class FinishedProductGuidePriceService {
       throw new IllegalArgumentException("同一成品规格只能填写一条指导价");
     }
     mapper.delete(Wrappers.<FinishedProductGuidePrice>lambdaQuery()
-        .eq(FinishedProductGuidePrice::getFinishedProductId, productId));
+        .eq(FinishedProductGuidePrice::getFinishedProductId, productId)
+        .in(FinishedProductGuidePrice::getSkuId, normalized.stream().map(FinishedProductGuidePrice::getSkuId).toList()));
     normalized.forEach(mapper::insert);
   }
 

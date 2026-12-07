@@ -123,19 +123,6 @@ public class ProductLifecycleService {
     sourceTransition(kind, id, "selling", null, null, false);
   }
 
-  @Transactional
-  public boolean sourceTransitionDuringEdit(Kind kind, Long id, String target) {
-    if (kind == Kind.FINISHED && "warehouse".equals(target)) {
-      requireSupplyChain();
-      var row = lock(kind, id);
-      if (!"selling".equals(row.get("source_status"))) { throw new IllegalArgumentException("当前供应链状态不允许此操作"); }
-      jdbc.update("UPDATE finished_products SET source_status='warehouse',source_block_reason=NULL WHERE id=?", id);
-      sqlSession.clearCache();
-      return false;
-    }
-    return sourceTransition(kind, id, target, null, null, false);
-  }
-
   private boolean sourceTransition(Kind kind, Long id, String target, String reason, String detail, boolean recordSourceLog) {
     requireSupplyChain();
     var row=lock(kind,id);
@@ -159,6 +146,9 @@ public class ProductLifecycleService {
     }
     if("offShelf".equals(target)) {
       if(kind==Kind.SLAB) { jdbc.update("INSERT INTO slab_off_shelf_records (slab_id,business_client_code,standard_reason,detail_reason,off_shelved_at,off_shelved_by_name,off_shelved_by_account_id) VALUES (?,'supply-chain',?,?,NOW(),?,?)",id,reason,detail,identities.require().displayName(),identities.require().accountId()); }
+    }
+    if (publish && kind == Kind.FINISHED) {
+      jdbc.update("UPDATE finished_products SET first_shelved=TRUE WHERE id=? AND first_shelved=FALSE", id);
     }
     if(recreate) {
       jdbc.update("UPDATE "+kind.table+" SET operations_deleted=FALSE, operations_received=TRUE, status='warehouse' WHERE id=?", id);
@@ -194,7 +184,7 @@ public class ProductLifecycleService {
     if(!(row.get(kind==Kind.SLAB?"stock":"total_stock") instanceof Number stock) || stock.intValue()<=0) { throw new OperationBlockedException("请完善库存后再上架"); }
     List<String> required=kind==Kind.SLAB ? List.of("supplier_id","variety_id","origin_id","texture_id","color_id","grade_id","length_mm","width_mm","thickness_mm","main_image_media_id","scan_image_media_id","design_image_media_id") : List.of("supplier_id","category_id","name","detail","main_image_media_id","video_media_id");
     if(required.stream().anyMatch(key -> row.get(key)==null || row.get(key).toString().isBlank())) { throw new OperationBlockedException("请完善商品信息后再上架"); }
-    var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM finished_product_variants WHERE finished_product_id=?",id);
+    var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM finished_product_variants WHERE finished_product_id=? AND spec_deleted=FALSE",id);
     if(variants.isEmpty() || variants.stream().anyMatch(v -> !(v.get("cost_price") instanceof BigDecimal cost) || cost.signum()<0)) { throw new OperationBlockedException("请完善成本价后再上架"); }
   }
   @Transactional
@@ -207,6 +197,9 @@ public class ProductLifecycleService {
     }
     record(kind, row, "admin", "PURGE", kind == Kind.FINISHED ? "彻底删除运营商品" : null,
         "recycle", "purged", Map.of());
+    if (kind == Kind.FINISHED) {
+      jdbc.update("DELETE FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=0 AND task_state='removed'","finished",id);
+    }
     // Retained stores still price their own SKUs against these tier and guide prices.
     jdbc.update("UPDATE "+kind.table+" SET operations_deleted=TRUE, operations_received=TRUE WHERE id=?", id);
     sqlSession.clearCache();
@@ -226,17 +219,31 @@ public class ProductLifecycleService {
   /** Recompute with current configured coefficients, including prices previously set manually. */
   @Transactional
   public void reprice(Kind kind, Long id) {
+    reprice(kind,id,null);
+  }
+
+  @Transactional
+  public void reprice(Kind kind, Long id, java.util.Set<Long> changedSkus) {
     var row=lock(kind,id);
     if(deleted(row)) { return; }
     var before=priceSnapshot(kind,id);
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
     var levels=jdbc.queryForList("SELECT l.id,l.name,c.id AS configuration_id,c.price_coefficient,c.status AS configuration_status FROM store_levels l LEFT JOIN "+kind.config+"_markup_configurations c ON c.store_level_id=l.id WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id) ORDER BY l.id");
-    var variants=kind==Kind.FINISHED ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM finished_product_variants WHERE finished_product_id=? ORDER BY sku_order,id",id):List.of(row);
-    if(variants.isEmpty()) { throw new IllegalArgumentException("请完善商品规格与成本价"); }
-    jdbc.update("DELETE FROM "+kind.prices+" WHERE "+kind.priceKey+"=? AND store_level_id IN (SELECT l.id FROM store_levels l WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id))",id);
-    if(kind==Kind.FINISHED) { jdbc.update("DELETE FROM finished_product_guide_prices WHERE finished_product_id=?",id); }
-    for(var variant:variants) {
+    var variants=kind==Kind.FINISHED ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM finished_product_variants WHERE finished_product_id=? AND spec_deleted=FALSE ORDER BY sku_order,id",id):List.of(row);
+    if (changedSkus != null) {
+      variants = variants.stream().filter(v -> changedSkus.contains((Long)v.get("sku_id"))).toList();
+    } else if (variants.isEmpty()) {
+      throw new IllegalArgumentException("请完善商品规格与成本价");
+    }
+    for (var variant : variants) {
+      var args = kind == Kind.FINISHED ? new Object[]{id, variant.get("sku_id")} : new Object[]{id};
+      String skuFilter = kind == Kind.FINISHED ? " AND sku_id=?" : "";
+      jdbc.update("DELETE FROM "+kind.prices+" WHERE "+kind.priceKey+"=?" + skuFilter
+          + " AND store_level_id IN (SELECT l.id FROM store_levels l WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id))",args);
+      if (kind == Kind.FINISHED) {
+        jdbc.update("DELETE FROM finished_product_guide_prices WHERE finished_product_id=? AND sku_id=?",args);
+      }
       BigDecimal cost=(BigDecimal)variant.get("cost_price");
       if(cost==null || cost.signum()<0) { throw new IllegalArgumentException("请完善商品成本价"); }
       if(kind==Kind.FINISHED) {
@@ -265,8 +272,8 @@ public class ProductLifecycleService {
         new SimpleJdbcInsert(jdbc).withTableName(kind.prices).usingColumns(price.keySet().toArray(String[]::new)).execute(price);
       }
     }
-    BigDecimal cost=(BigDecimal)variants.getFirst().get("cost_price");
-    BigDecimal guidePrice=guide==null ? null : amount(cost,guide);
+    BigDecimal cost=variants.isEmpty() ? null : (BigDecimal)variants.getFirst().get("cost_price");
+    BigDecimal guidePrice=guide==null || cost==null ? null : amount(cost,guide);
     if (kind == Kind.FINISHED) {
       var savedGuide = jdbc.queryForList("SELECT g.price FROM finished_product_guide_prices g JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? ORDER BY v.sku_order,v.id LIMIT 1", BigDecimal.class, id);
       guidePrice = savedGuide.isEmpty() ? null : savedGuide.getFirst();

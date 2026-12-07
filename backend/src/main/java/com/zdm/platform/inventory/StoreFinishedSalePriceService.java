@@ -54,6 +54,8 @@ public class StoreFinishedSalePriceService {
   }
   @org.springframework.beans.factory.annotation.Autowired
   private com.zdm.platform.storeexit.StoreExitTargetService exitTargets;
+  @org.springframework.beans.factory.annotation.Autowired
+  private CatalogSpecChanges specChanges;
   private final JdbcTemplate jdbc;
   public StoreFinishedSalePriceService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
   public void lockCategories(Long storeId) {
@@ -115,9 +117,18 @@ public class StoreFinishedSalePriceService {
           sku.path("priceMode").asText("manual"), coefficient.isNumber() ? coefficient.decimalValue() : null));
     }
     BigDecimal categoryCoefficient = context.coefficient(categoryId);
+    long product = ((Number)listing.get("finished_product_id")).longValue();
+    var pending = new HashSet<>(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.FINISHED,product,0)));
+    pending.addAll(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.FINISHED,product,listingId)));
+    var beforeBasis = StoreSalePriceBasis.from(before,level);
+    var afterBasis = StoreSalePriceBasis.from(snapshot,level);
+    boolean structural = !beforeBasis.skus().equals(afterBasis.skus());
     boolean missing = false;
     for (JsonNode sku : snapshot.path("销售规格")) {
       long skuId = sku.path("skuId").asLong();
+      if (pending.contains(skuId)) continue;
+      if (structural && (!beforeBasis.skus().contains(skuId)
+          || Objects.equals(beforeBasis.partnerPrices().get(skuId),afterBasis.partnerPrices().get(skuId)))) continue;
       BigDecimal partner = null;
       for (JsonNode price : snapshot.path("层级价格")) {
         if (price.path("skuId").asLong() == skuId && level != null && price.path("storeLevelId").asLong() == level && price.path("price").isNumber()) {
@@ -138,8 +149,10 @@ public class StoreFinishedSalePriceService {
     }
     String status = (String) listing.get("status");
     // Empty/fully sold stock retains the existing sold-out lifecycle handling.
-    boolean offShelf = missing && "selling".equals(status) && snapshot.path("总库存").asInt() > 0 && snapshot.path("销售规格").size() > 0;
-    jdbc.update("UPDATE store_finished_products SET sale_price_attention=? WHERE id=?", missing, listingId);
+    boolean offShelf = !structural && missing && "selling".equals(status) && snapshot.path("总库存").asInt() > 0 && snapshot.path("销售规格").size() > 0;
+    if (!structural) {
+      jdbc.update("UPDATE store_finished_products SET sale_price_attention=? WHERE id=?", missing, listingId);
+    }
     if (offShelf) {
       jdbc.update("UPDATE store_finished_products SET status='warehouse' WHERE id=?", listingId);
       return "warehouse";

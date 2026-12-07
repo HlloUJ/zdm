@@ -26,10 +26,9 @@ interface ProductPayloadContext {
   variantLabel: (row: SpecRow) => string;
 }
 
-export const buildFinishedProductPayload = (context: ProductPayloadContext): FinishedProductPayload => {
+export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
   const stock = context.totalStock || Number(context.form.totalStock || 0);
   const guidePrice = Number(context.specRows[0]?.guide || 0);
-  const status = context.form.shelfNow === 'now' ? 'selling' : 'warehouse';
   return {
     categoryId: context.categoryId,
     supplierId: context.supplierId,
@@ -61,42 +60,39 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Fin
           context.previousProduct?.attributes.some((entry) => entry.attributeId === attribute.attributeId),
       ),
     specDimensions: context.specMode === 'layered' ? context.specDimensions : [],
-    variants: context.specRows.map((row) => ({
-      id: row.skuId,
-      variantLabel: context.variantLabel(row),
-      displayMode: row.mode,
-      salesAttributes: Object.fromEntries(
-        context.salesAttributeFields
-          .map((field) => [
-            field.key,
-            templateAttributeValue(
-              context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)
-                ? { ...field, valueType: 'text' }
-                : field,
-              row[field.key],
-              context.previousProduct?.variants.find((variant) => variant.id === row.skuId)?.salesAttributes?.[
-                field.key
-              ],
-            ),
-          ])
-          .filter(
-            ([key, value]) =>
-              value ||
-              !context.previousProduct?.variants.some((variant) => variant.id === row.skuId) ||
-              Object.hasOwn(
-                context.previousProduct.variants.find((variant) => variant.id === row.skuId)?.salesAttributes ?? {},
-                key!,
+    variants: context.specRows.map((row) => {
+      const previous =
+        row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);
+      const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
+      if (context.previousProduct?.firstShelved && previous) {
+        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
+        return { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock };
+      }
+      return {
+        id: row.skuId,
+        variantLabel: context.variantLabel(row),
+        displayMode: row.mode,
+        salesAttributes: Object.fromEntries(
+          context.salesAttributeFields
+            .map((field) => [
+              field.key,
+              templateAttributeValue(
+                context.specMode === 'layered' && context.specDimensions.some((dimension) => dimension.key === field.key)
+                  ? { ...field, valueType: 'text' }
+                  : field,
+                row[field.key],
+                previous?.salesAttributes?.[field.key],
               ),
-          ),
-      ),
-      material: row.material || undefined,
-      lengthValue: row.length || undefined,
-      color: row.color || undefined,
-      sizeValue: row.size || undefined,
-      costPrice: Number(row.cost),
-      stock: Number(row.quantity || 0),
-    })),
-    status,
+            ])
+            .filter(([key, value]) => value || !previous || Object.hasOwn(previous.salesAttributes ?? {}, key!)),
+        ),
+        material: row.material || undefined,
+        lengthValue: row.length || undefined,
+        color: row.color || undefined,
+        sizeValue: row.size || undefined,
+        ...editable,
+      };
+    }),
   };
 };
 

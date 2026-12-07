@@ -17,8 +17,19 @@ describe('historical rich text media', () => {
     expect(wrapper.find('video').attributes('controls')).toBeUndefined();
     const buttons = wrapper.findAll('button');
     expect(buttons).toHaveLength(2);
+    expect(buttons[1].attributes('data-product-video-align')).toBeUndefined();
     await buttons[0].trigger('click');
     await buttons[1].trigger('click');
     expect(wrapper.emitted('preview')).toEqual([[image], [video]]);
+  });
+  it.each(['left', 'center', 'right'])('uses saved %s alignment for the video preview button', (alignment) => {
+    const url = '/api/open/media/aligned-video';
+    const wrapper = mount(HistoricalRichText, {
+      props: {
+        html: `<div data-w-e-type="video"><video src="${url}" style="text-align: ${alignment}"></video></div>`,
+        media: [{ resource: { available: true, mediaType: 'video', url } }],
+      },
+    });
+    expect(wrapper.get('button').attributes('data-product-video-align')).toBe(alignment);
   });
 });

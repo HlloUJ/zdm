@@ -1,16 +1,19 @@
 <template>
   <div class="product-list-identity">
-    <t-tooltip v-model:visible="nameTipVisible" :content="name" placement="bottom-left" :popper-options="belowName">
-      <span
-        ref="nameElement"
-        class="product-name"
-        :aria-label="name"
-        :tabindex="displayName !== name ? 0 : undefined"
-        @focus="nameTipVisible = true"
-        @blur="nameTipVisible = false"
-        @keydown.esc="nameTipVisible = false"
-      >{{ displayName }}</span>
-    </t-tooltip>
+    <div class="identity-name-line">
+      <t-tag v-if="specChanged" theme="warning" variant="light" class="spec-change-label">规格变更</t-tag>
+      <t-tooltip v-model:visible="nameTipVisible" :content="name" placement="bottom-left" :popper-options="belowName">
+        <span
+          ref="nameElement"
+          class="product-name"
+          :aria-label="name"
+          :tabindex="displayName !== name ? 0 : undefined"
+          @focus="nameTipVisible = true"
+          @blur="nameTipVisible = false"
+          @keydown.esc="nameTipVisible = false"
+        >{{ displayName }}</span>
+      </t-tooltip>
+    </div>
     <div class="product-code" :class="{ 'slab-code': slabCode !== undefined }">
       ID：{{ productId }} <ProductListStatusTag v-if="status" :status="status" />
     </div>
@@ -38,6 +41,7 @@ const props = defineProps<{
   status?: string;
   upstreamStates?: ProductUpstreamState[];
   slabCode?: string;
+  specChanged?: boolean;
 }>();
 const nameElement = ref<HTMLElement>();
 const displayName = ref(props.name);
@@ -74,7 +78,18 @@ watch(() => props.name, fitName, { flush: 'post' });
   grid-template-columns: minmax(0, 1fr);
   gap: var(--td-size-2);
 }
+.identity-name-line {
+  display: flex;
+  align-items: center;
+  gap: var(--td-size-2);
+}
+.identity-name-line .spec-change-label {
+  flex: none;
+  font: var(--td-font-body-small);
+}
 .product-name {
+  flex: 1;
+  min-width: 0;
   display: block;
   overflow: hidden;
   white-space: nowrap;

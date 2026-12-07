@@ -196,20 +196,20 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
       throw new org.springframework.security.access.AccessDeniedException("下架必须使用下架操作");
     }
     if (isSupplyChain()) {
-      if (editForm) {
-        permissionGuard.requirePermission(permission(scope(existing.effectiveState(true)), "edit"));
+      String sourceStatus = existing.getSourceStatus();
+      String permissionScope = scope(existing.effectiveState(true));
+      boolean differentStatus = !java.util.Objects.equals(sourceStatus, product.getStatus());
+      if (!editForm && differentStatus) {
+        String action = transitionAction(sourceStatus, product.getStatus());
+        permissionGuard.requireAnyPermission(permission(permissionScope, action), permission(permissionScope, "batch-" + action));
+        String target = "offShelf".equals(product.getOperation()) ? "offShelf" : product.getStatus();
+        return ApiResponse.ok(visiblePrices(service.sourceTransition(id, target, product.getOffShelfReason(), product.getOffShelfDetail())));
       }
-      if (!java.util.Objects.equals(existing.getSourceStatus(),product.getStatus())) {
-        boolean editToWarehouse = editForm && "selling".equals(existing.getSourceStatus()) && "warehouse".equals(product.getStatus());
-        String action = editToWarehouse ? "off-shelf" : transitionAction(existing.getSourceStatus(),product.getStatus());
-        permissionGuard.requireAnyPermission(permission(scope(existing.effectiveState(true)),action),permission(scope(existing.effectiveState(true)),"batch-"+action));
-        if (editToWarehouse || (editForm && "warehouse".equals(existing.getSourceStatus()) && "selling".equals(product.getStatus()))) {
-          return ApiResponse.ok(visiblePrices(service.updateWithDetails(id, product, true)));
-        }
-        if("selling".equals(product.getStatus()) && permissionGuard.hasPermission(permission(scope(existing.effectiveState(true)),"edit"))) { return ApiResponse.ok(visiblePrices(service.updateWithDetails(id,product))); }
-        return ApiResponse.ok(visiblePrices(service.sourceTransition(id,"offShelf".equals(product.getOperation()) ? "offShelf" : product.getStatus(),product.getOffShelfReason(),product.getOffShelfDetail())));
+      permissionGuard.requirePermission(permission(permissionScope, "edit"));
+      if (product.getOperation() != null || (differentStatus && product.getStatus() != null)) {
+        throw new org.springframework.security.access.AccessDeniedException("请在商品列表执行上架或下架");
       }
-      permissionGuard.requirePermission(permission(scope(existing.effectiveState(true)),"edit"));
+      product.setStatus(sourceStatus);
       return ApiResponse.ok(visiblePrices(editForm
           ? service.updateWithDetails(id, product, true)
           : service.updateWithDetails(id, product)));

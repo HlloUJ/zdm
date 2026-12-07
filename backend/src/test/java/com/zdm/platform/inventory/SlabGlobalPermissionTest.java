@@ -33,16 +33,17 @@ class SlabGlobalPermissionTest {
       verify(service).createWithPrices(selling);
     }
   }
-  @Test void editingPreservesSellingAndDoesNotImplicitlyAuthorizeTransition() {
+  @Test void editingCannotChangeSourceStatusEvenWhenBothPermissionsAreGranted() {
     when(service.getById(1L)).thenReturn(product("selling"));
-    var selling = product("selling");
-    controller("selling.edit").update(1L, selling);
-    verify(service).updateWithPrices(1L, selling);
-    assertThatThrownBy(() -> controller("publish").update(1L, selling)).isInstanceOf(AccessDeniedException.class);
-    assertThatThrownBy(() -> controller("selling.edit").update(1L, product("warehouse"))).isInstanceOf(AccessDeniedException.class);
+    var details = product(null);
+    controller("selling.edit").update(1L, details);
+    verify(service).updateWithPrices(1L, details);
+    assertThatThrownBy(() -> controller("publish").update(1L, details)).isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> controller("selling.edit", "selling.off-shelf").update(1L, product("warehouse")))
+        .isInstanceOf(AccessDeniedException.class);
     when(service.getById(1L)).thenReturn(product("warehouse"));
-    assertThatThrownBy(() -> controller("warehouse.edit", "edit").update(1L, selling)).isInstanceOf(AccessDeniedException.class);
-    controller("warehouse.edit", "warehouse.shelf").update(1L, selling);
-    verify(service, times(2)).updateWithPrices(1L, selling);
+    assertThatThrownBy(() -> controller("warehouse.edit", "warehouse.shelf").update(1L, product("selling")))
+        .isInstanceOf(AccessDeniedException.class);
+    verify(service, times(1)).updateWithPrices(any(), any());
   }
 }

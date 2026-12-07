@@ -1,0 +1,39 @@
+package com.zdm.platform.inventory;
+
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/** Server-owned history and optimistic revisions shared by finished goods and accessories. */
+public abstract class SpecManagedProduct extends ManagedCatalogProduct {
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private boolean firstShelved;
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private long specRevision;
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private long operationsSpecRevision;
+  @TableField(exist = false)
+  private Long expectedSpecRevision;
+  @TableField(exist = false)
+  private List<Long> removedSkuIds = List.of();
+  @TableField(exist = false)
+  private List<CatalogSpecChanges.Task> specChanges = List.of();
+
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public boolean isFirstShelved() { return firstShelved; }
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public long getSpecRevision() { return specRevision; }
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public long getOperationsSpecRevision() { return operationsSpecRevision; }
+  void retainShelfHistory(boolean value) { firstShelved = value; }
+  public Long getExpectedSpecRevision() { return expectedSpecRevision; }
+  public void setExpectedSpecRevision(Long value) { expectedSpecRevision = value; }
+  public List<Long> getRemovedSkuIds() { return removedSkuIds; }
+  public void setRemovedSkuIds(List<Long> value) { removedSkuIds = value == null ? List.of() : List.copyOf(value); }
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public List<CatalogSpecChanges.Task> getSpecChanges() { return specChanges; }
+  void presentChanges(List<CatalogSpecChanges.Task> value) {
+    specChanges = List.of("warehouse", "selling").contains(effectiveState(false)) ? List.copyOf(value) : List.of();
+  }
+}

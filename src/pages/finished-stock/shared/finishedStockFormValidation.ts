@@ -38,6 +38,7 @@ export const isValidSpecQuantity = (value: unknown) =>
 export function finishedStockFormIssues(input: FinishedStockValidationInput): FormIssue[] {
   const issues: FormIssue[] = [];
   const { client, specRows, priceLevelIds } = input;
+  const locked = (row: SpecRow) => client === 'supply-chain' && input.previousProduct?.firstShelved === true && row.skuId != null;
   const priceLevelsComplete = (row: SpecRow) =>
     priceLevelIds.every((id) => {
       const editor = row.markupPrices[id];
@@ -52,7 +53,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
       );
     return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];
   }
-  if (input.specMode === 'layered') {
+  if (input.specMode === 'layered' && specRows.length) {
     if (!input.specDimensionsCount) {
       issues.push({ kind: 'error', message: '请先编辑并确认分层规格，补齐属性顺序' });
     }
@@ -63,7 +64,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
   }
   const pricesComplete = specRows.every(
     (row) =>
-      isValidSpecPriceNumber(row.cost) &&
+      (locked(row) || isValidSpecPriceNumber(row.cost)) &&
       (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&
       priceLevelsComplete(row),
   );
@@ -104,10 +105,10 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     },
     { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },
     { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },
-    { valid: specRows.length > 0, tab: 'sales', message: '请创建销售规格' },
+    { valid: specRows.length > 0 || input.previousProduct?.firstShelved === true, tab: 'sales', message: '请创建销售规格' },
     {
       valid: specRows.every((row) =>
-        client === 'supply-chain' ? isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),
+        client === 'supply-chain' ? locked(row) || isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),
       ),
       tab: 'sales',
       message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',

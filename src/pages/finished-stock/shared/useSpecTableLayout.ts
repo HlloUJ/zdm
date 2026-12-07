@@ -21,7 +21,7 @@ export function useSpecTableLayout() {
     return JSON.stringify([
       Array.from(element?.querySelectorAll('thead th') ?? [], (header) => header.textContent),
       element?.querySelectorAll('tbody tr').length,
-      Array.from(element?.querySelectorAll('.spec-name-cell') ?? [], (cell) => cell.textContent),
+      Array.from(element?.querySelectorAll('.spec-name-cell') ?? [], (cell) => cell.textContent).sort(),
     ]);
   };
   const measure = async () => {

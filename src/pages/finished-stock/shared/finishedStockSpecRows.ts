@@ -1,4 +1,5 @@
 import type { FinishedProductPrice } from '@/services/finishedProducts';
+import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { SpecMode, SpecRow, StockItem } from './finishedStockPageModel';
 
 interface PriceLevel {
@@ -95,6 +96,7 @@ export const useFinishedStockSpecRows = (
         });
       });
     }
+    if (row.firstShelved) return [];
     return [
       createBaseSpecRow({
         id: row.id * 10 + 1,
@@ -107,5 +109,23 @@ export const useFinishedStockSpecRows = (
       }),
     ];
   };
-  return { createMarkupEditors, createBaseSpecRow, createEditSpecRows };
+  const createHistoricalSpecRow = (task: CatalogSpecTask): SpecRow => {
+    const snapshot = task.snapshot;
+    const variant = snapshot?.variant;
+    return createBaseSpecRow({
+      ...variant?.salesAttributes,
+      material: variant?.material ?? variant?.salesAttributes?.material ?? '',
+      length: variant?.lengthValue ?? variant?.salesAttributes?.length ?? '',
+      color: variant?.color ?? variant?.salesAttributes?.color ?? '',
+      size: variant?.sizeValue ?? variant?.salesAttributes?.size ?? '',
+      id: -task.skuId,
+      skuId: task.skuId,
+      specText: variant?.variantLabel ?? String(task.skuId),
+      mode: variant?.displayMode ?? (snapshot?.dimensions?.length ? 'layered' : 'single'),
+      cost: variant?.costPrice == null ? '' : String(variant.costPrice),
+      quantity: variant?.stock ?? null,
+      removedSpec: task,
+    });
+  };
+  return { createMarkupEditors, createBaseSpecRow, createEditSpecRows, createHistoricalSpecRow };
 };

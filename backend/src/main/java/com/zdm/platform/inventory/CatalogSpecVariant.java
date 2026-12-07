@@ -1,0 +1,17 @@
+package com.zdm.platform.inventory;
+
+import java.math.BigDecimal;
+import java.util.Map;
+
+interface CatalogSpecVariant {
+  Long getId();
+  String getVariantLabel();
+  String getDisplayMode();
+  Map<String,String> getSalesAttributes();
+  String getMaterial();
+  String getLengthValue();
+  String getColor();
+  String getSizeValue();
+  BigDecimal getCostPrice();
+  Integer getStock();
+}

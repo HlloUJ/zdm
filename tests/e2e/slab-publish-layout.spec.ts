@@ -133,6 +133,8 @@ test('供应链编辑复用发布页三段表单并回填数据', async ({ page 
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   await dialog.getByRole('link', { name: '销售信息', exact: true }).click();
   await expect(dialog.locator('.t-form-item__cost input')).toHaveValue('6800.00');
+  await expect(dialog.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
   await expect(dialog.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
   await expect(dialog.getByText('价格系数', { exact: true })).toHaveCount(0);
 });

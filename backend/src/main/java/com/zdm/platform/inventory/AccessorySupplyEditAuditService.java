@@ -35,7 +35,7 @@ public class AccessorySupplyEditAuditService {
     this.jdbc = jdbc; this.json = json; this.identities = identities; this.history = history; this.salePrices = salePrices;
   }
 
-  record StoreSnapshot(long id, long tenantId, long storeId, String status, JsonNode snapshot) {}
+  record StoreSnapshot(long id, long tenantId, long storeId, String status, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
   record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores) {}
 
   EditContext prepare(AccessoryProduct product, Map<String, Object> before) {
