@@ -64,17 +64,15 @@
                     hover
                     table-layout="auto"
                   >
-                    <template #specTask="{ row }">
-                      <t-space v-if="pendingPrices.has(row.skuId)" align="center">
-                        <t-tag theme="warning" variant="light">待定价</t-tag>
-                        <t-link theme="primary" :disabled="saving" @click="save(row.skuId)">保存该规格</t-link>
-                      </t-space>
-                    </template>
-                    <template #label="{ row }"
-                      ><div class="spec-name-cell">
+                    <template #label="{ row }">
+                      <div class="spec-name-cell">
                         <span>{{ row.label || '—' }}</span>
-                      </div></template
-                    >
+                      </div>
+                      <div class="spec-removed-label" v-if="row.removedSpec?.handled">
+                        <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                      </div>
+                      <t-tag v-else-if="pendingPrices.has(row.skuId)" theme="primary" variant="light" size="small">供应链新增</t-tag>
+                    </template>
                     <template v-for="key in ['cost', 'guide']" :key="key" #[key]="{ row }">
                       <span>{{ readonlyPrice(row[key]) || '-' }}</span>
                       <InlineRemovedSpecAction
@@ -89,12 +87,18 @@
                     >
                     <template
                       v-for="column in columns.filter(
-                        (item) => !['label', 'cost', 'guide', 'sale', 'stock', 'specTask'].includes(String(item.colKey)),
+                        (item) => !['label', 'cost', 'guide', 'sale', 'stock'].includes(String(item.colKey)),
                       )"
                       :key="column.colKey"
                       #[String(column.colKey)]="{ row }"
                     >
                       <span class="readonly-spec-value">{{ row[String(column.colKey)] || '-' }}</span>
+                      <div class="spec-removed-label" v-if="row.removedSpec?.handled && column.colKey === lastSpecDimensionKey">
+                        <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                      </div>
+                      <div v-else-if="column.colKey === lastSpecDimensionKey && pendingPrices.has(row.skuId)">
+                        <t-tag theme="primary" variant="light" size="small">供应链新增</t-tag>
+                      </div>
                     </template>
                     <template #sale="{ row }">
                       <div v-if="row.removedSpec" class="removed-spec-price">
@@ -256,6 +260,7 @@ const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.sto
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';
 import {
+  dimensionsWithRemovedSpecs,
   historicalSpecCoefficient,
   historicalSpecPrice,
   removedSpecRowAttributes,
@@ -277,7 +282,7 @@ import {
   editDraftCoefficient,
 } from './salePriceDraft';
 const props = defineProps<{ product: StoreFinishedProduct }>();
-const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; updated: [product: StoreFinishedProduct]; cancel: [] }>();
+const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; cancel: [] }>();
 const formAnchorSlot = ref<HTMLElement>();
 const formAnchorNav = ref<HTMLElement>();
 const readonlyFields = ref<HTMLElement>();
@@ -331,6 +336,9 @@ function scrollToFormSection(key: string) {
 }
 const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
 const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);
+const lastSpecDimensionKey = computed(() =>
+  dimensionsWithRemovedSpecs(props.product.specDimensions, visibleRemovedSpecs.value).at(-1)?.key,
+);
 const removedSpecsBySku = computed(() => new Map(visibleRemovedSpecs.value.map((task) => [task.skuId, task])));
 function storeSalesSpecRows(rows: TableRowData[]) {
   return rows.map((row) => {
@@ -339,8 +347,7 @@ function storeSalesSpecRows(rows: TableRowData[]) {
   });
 }
 function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
-  const taskColumns: PrimaryTableCol[] = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
-  return [...columns, ...taskColumns].map(({ width: _width, minWidth: _minWidth, ...column }) => {
+  return columns.map(({ width: _width, minWidth: _minWidth, ...column }) => {
     if (column.colKey === 'sale')
       return {
         ...column,
@@ -470,9 +477,9 @@ const serverFeedback = useBoundServerFields(ready, productFormRoot, () => {
   }
   return fields;
 });
-async function save(skuId?: number) {
-  const removals = skuId == null ? removedSkuIds.value : [];
-  const removeOnly = skuId == null && removalOnly.value;
+async function save() {
+  const removals = removedSkuIds.value;
+  const removeOnly = removalOnly.value;
   if (saving.value || (!removeOnly && (!ready.value || !selectedLeaf.value))) return;
   const current = formOperation.capture();
   let reportFieldError: ReturnType<typeof serverFeedback.begin> | undefined;
@@ -486,11 +493,7 @@ async function save(skuId?: number) {
     }
     const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;
     if (categoryId === undefined) return;
-    const rows = skuId != null
-      ? props.product.skus.filter((item) => item.skuId === skuId)
-      : removals.length && !categoryChanged.value
-        ? changedPriceRows.value
-        : props.product.skus;
+    const rows = removals.length && !categoryChanged.value ? changedPriceRows.value : props.product.skus;
     if (
       rows.some(
         (item) =>
@@ -518,10 +521,8 @@ async function save(skuId?: number) {
     if (!current()) return;
     if (removals.length) adminFeedback.success('保存成功');
     else adminFeedback.actionSuccess({ action: '修改', target: '商品' });
-    if (skuId == null) {
-      resetRemovedSpecs();
-      emit('saved', product);
-    } else emit('updated', product);
+    resetRemovedSpecs();
+    emit('saved', product);
   } catch (error) {
     if (!current()) return;
     if (await reportFieldError?.(error)) return;

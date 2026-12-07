@@ -93,6 +93,7 @@ export function registerStoreSpecChangeCase(
       await expect(historical).toHaveCount(1);
       await page.mouse.move(0, 0);
       await expectRemovedSpecRowStyle(historical);
+      await expect(historical.getByRole('cell', { name: '1.5米 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -103,6 +104,7 @@ export function registerStoreSpecChangeCase(
     await expect(table.getByRole('cell', { name: '原木', exact: true })).toHaveCount(1);
     await expect(table.getByRole('cell', { name: '原色', exact: true })).toHaveCount(1);
     await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
+    await expect(historical.getByText('已删除', { exact: true })).toHaveCount(0);
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
     await expect.poll(() => viewport.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
@@ -129,10 +131,10 @@ export function registerStoreSpecChangeCase(
     await expect(historical).toContainText('125.00');
     await historical.hover();
     await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);
-    await expect(page.getByText('待定价', { exact: true })).toBeVisible();
-    await page.getByText('保存该规格', { exact: true }).click();
-    await expect(page.getByText('待定价', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: '返回列表' }).click();
+    await expect(table.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
+    await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
+    await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
+    await footer.getByRole('button', { name: '确认保存', exact: true }).click();
     await expect(page.getByText('门店测试商品', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('规格变更', { exact: true })).toHaveCount(0);
   });

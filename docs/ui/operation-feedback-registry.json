@@ -607,7 +607,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "1965173b414b3a70f7f1a2ece11f651e6758de377d6664a20659e678ea968a4f",
+      "script": "63ee7f704125162459a912d8611b762b98dae519c45f5f9f22b169666f07294e",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -652,7 +652,6 @@
         "click → savePriceDrawer": "form",
         "click → scrollToFormSection(section.key)": "view",
         "click → submitProductForm()": "form",
-        "click → submitProductForm(row.skuId)": "form",
         "close → (id) => delete shelfErrors[id]": "view",
         "close → closeConfirmDialog": "view",
         "close → closeDetailDialog": "view",
@@ -683,7 +682,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "fb40a910912a03ef0791089730d08e1bbc5bf84f620b05081f9a7bca606b93bd",
+      "script": "2cb05c1ea7d35d125129e4aa4d90baa34690152259c3836b2bcf4238e6dd8821",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -695,14 +694,13 @@
         "click → emit('cancel')": "view",
         "click → openBatchSalePrice": "form",
         "click → save()": "form",
-        "click → save(row.skuId)": "form",
         "click → scrollToFormSection(section.key)": "view",
         "remove → stageRemoval(row.skuId)": "form",
         "toggle → toggleSource(row.skuId)": "view"
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "7d6be14cf3d0d472dd1da493704b71c8be60c819683e49e63f5c507b74933959",
+      "script": "11b04b5530b9938acb1e8eb33c74a54b6642de4281a78bf7f3505e2f327756e9",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -742,8 +740,7 @@
         "update:page-size → pageSize = $event": "query",
         "update:visible → !$event && (confirm = null)": "view",
         "update:visible → !$event && (imagePreview = null)": "view",
-        "update:visible → !$event && (logVideoPreview = null)": "view",
-        "updated → updateEditedProduct": "view"
+        "update:visible → !$event && (logVideoPreview = null)": "view"
       }
     },
     "src/pages/finished-stock/store/price-configuration.vue": {
@@ -779,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "8f3e9cdf2e17a21aac45278da84142b45b15acae64e96f8ac66ff370fe19845b",
+      "script": "99080d9dfed8b5bca75cbeeaeea5870ddc1e7628636fb1796e47a4cb6d9074eb",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -872,7 +869,8 @@
         "sort-change → onTimeSortChange": "query",
         "update:current → currentPagination.current = $event": "query",
         "update:page-size → currentPagination.pageSize = $event": "query",
-        "uploading → detailMediaUploading = $event": "form"
+        "uploading → detailMediaUploading = $event": "form",
+        "click → cancelSpecReactivation(row)": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -2394,7 +2392,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 120,
+      "patchCount": 128,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3013,12 +3011,44 @@
         {
           "before": "    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns];\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n",
           "after": "    .filter((field) => !displayLayeredFields.value.includes(field.key))\n    .map(createSalesColumn);\n  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return withSpecEditorCellStyles(\n    [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns],\n    salesSpecRows.value,\n    specRowspanAndColspan.value,\n  );\n});\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst batchEditableSalesFields = computed(() =>\n"
+        },
+        {
+          "before": "                        <t-tag v-if=\"pendingPrices.has(row.skuId)\" theme=\"warning\" variant=\"light\">供应链新增</t-tag>",
+          "after": "                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                        </div>\n                        <t-tag v-else-if=\"pendingPrices.has(row.skuId)\" theme=\"warning\" variant=\"light\">供应链新增</t-tag>"
+        },
+        {
+          "before": "                        <div v-if=\"field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)\">\n                          <t-tag theme=\"warning\" variant=\"light\">供应链新增</t-tag>\n                        </div>",
+          "after": "                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                        </div>\n                        <div v-else-if=\"field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)\">\n                          <t-tag theme=\"warning\" variant=\"light\">供应链新增</t-tag>\n                        </div>"
+        },
+        {
+          "before": "                      <template #specTask=\"{ row }\">\n                        <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                          <t-link theme=\"primary\" :disabled=\"saving\" @click=\"submitProductForm(row.skuId)\">保存该规格</t-link>\n                        </t-space>\n                      </template>\n                      <template #quantity=\"{ row }\">",
+          "after": "                      <template #quantity=\"{ row }\">"
+        },
+        {
+          "before": "  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return withSpecEditorCellStyles(\n    [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns],",
+          "after": "  return withSpecEditorCellStyles(\n    [...orderedSpecColumns, ...priceColumns, ...remainingSalesColumns],"
+        },
+        {
+          "before": "<t-tag v-else-if=\"pendingPrices.has(row.skuId)\" theme=\"warning\" variant=\"light\">供应链新增</t-tag>",
+          "after": "<t-tag v-else-if=\"pendingPrices.has(row.skuId)\" theme=\"primary\" variant=\"light\" size=\"small\">供应链新增</t-tag>"
+        },
+        {
+          "before": "                          <t-tag theme=\"warning\" variant=\"light\">供应链新增</t-tag>",
+          "after": "                          <t-tag theme=\"primary\" variant=\"light\" size=\"small\">供应链新增</t-tag>"
+        },
+        {
+          "before": "const submitProductForm = async (skuId?: number) => {\n  if (!editingProduct.value || saving.value) return;\n  const removals = skuId == null ? removedSkuIds.value : [];\n  const rows = skuId != null\n    ? specRows.value.filter((row) => row.skuId === skuId)\n    : removals.length\n      ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))\n      : specRows.value;",
+          "after": "const submitProductForm = async () => {\n  if (!editingProduct.value || saving.value) return;\n  const removals = removedSkuIds.value;\n  const rows = removals.length\n    ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))\n    : specRows.value;"
+        },
+        {
+          "before": "    const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n    if (skuId != null) {\n      editingProduct.value = updated;\n      if (rows[0]) initialSpecPrices.set(skuId, specPriceDraft(rows[0]));\n    } else {\n      resetRemovedSpecs();\n      formPageVisible.value = false;\n    }",
+          "after": "    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n    resetRemovedSpecs();\n    formPageVisible.value = false;"
         }
       ]
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 63,
+      "patchCount": 76,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3397,12 +3427,64 @@
         {
           "before": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  specEditorRowGroup,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n",
           "after": "  removedSpecRowAttributes,\n  removedSpecRowClass,\n  removedSpecMessage,\n  withSpecEditorCellStyles,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\n"
+        },
+        {
+          "before": "                    <template #label=\"{ row }\"\n                      ><div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n                      </div></template\n                    >",
+          "after": "                    <template #label=\"{ row }\">\n                      <div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n                      </div>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled\">\n                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                    </template>"
+        },
+        {
+          "before": "                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                    </template>\n                    <template #sale",
+          "after": "                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && column.colKey === lastSpecDimensionKey\">\n                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                    </template>\n                    <template #sale"
+        },
+        {
+          "before": "import {\n  historicalSpecCoefficient,\n  historicalSpecPrice,\n  removedSpecRowAttributes,",
+          "after": "import {\n  dimensionsWithRemovedSpecs,\n  historicalSpecCoefficient,\n  historicalSpecPrice,\n  removedSpecRowAttributes,"
+        },
+        {
+          "before": "const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst removedSpecsBySku",
+          "after": "const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n  dimensionsWithRemovedSpecs(props.product.specDimensions, visibleRemovedSpecs.value).at(-1)?.key,\n);\nconst removedSpecsBySku"
+        },
+        {
+          "before": "                    <template #specTask=\"{ row }\">\n                      <t-space v-if=\"pendingPrices.has(row.skuId)\" align=\"center\">\n                        <t-tag theme=\"warning\" variant=\"light\">待定价</t-tag>\n                        <t-link theme=\"primary\" :disabled=\"saving\" @click=\"save(row.skuId)\">保存该规格</t-link>\n                      </t-space>\n                    </template>\n                    <template #label=\"{ row }\">",
+          "after": "                    <template #label=\"{ row }\">"
+        },
+        {
+          "before": "                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                    </template>\n                    <template v-for=\"key in ['cost', 'guide']\"",
+          "after": "                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                      <t-tag v-else-if=\"pendingPrices.has(row.skuId)\" theme=\"primary\" variant=\"light\" size=\"small\">供应链新增</t-tag>\n                    </template>\n                    <template v-for=\"key in ['cost', 'guide']\""
+        },
+        {
+          "before": "['label', 'cost', 'guide', 'sale', 'stock', 'specTask']",
+          "after": "['label', 'cost', 'guide', 'sale', 'stock']"
+        },
+        {
+          "before": "                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                    </template>\n                    <template #sale",
+          "after": "                        <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                      </div>\n                      <div v-else-if=\"column.colKey === lastSpecDimensionKey && pendingPrices.has(row.skuId)\">\n                        <t-tag theme=\"primary\" variant=\"light\" size=\"small\">供应链新增</t-tag>\n                      </div>\n                    </template>\n                    <template #sale"
+        },
+        {
+          "before": "const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; updated: [product: StoreFinishedProduct]; cancel: [] }>();",
+          "after": "const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; cancel: [] }>();"
+        },
+        {
+          "before": "  const taskColumns: PrimaryTableCol[] = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];\n  return [...columns, ...taskColumns].map",
+          "after": "  return columns.map"
+        },
+        {
+          "before": "async function save(skuId?: number) {\n  const removals = skuId == null ? removedSkuIds.value : [];\n  const removeOnly = skuId == null && removalOnly.value;",
+          "after": "async function save() {\n  const removals = removedSkuIds.value;\n  const removeOnly = removalOnly.value;"
+        },
+        {
+          "before": "    const rows = skuId != null\n      ? props.product.skus.filter((item) => item.skuId === skuId)\n      : removals.length && !categoryChanged.value\n        ? changedPriceRows.value\n        : props.product.skus;",
+          "after": "    const rows = removals.length && !categoryChanged.value ? changedPriceRows.value : props.product.skus;"
+        },
+        {
+          "before": "    if (skuId == null) {\n      resetRemovedSpecs();\n      emit('saved', product);\n    } else emit('updated', product);",
+          "after": "    resetRemovedSpecs();\n    emit('saved', product);"
         }
       ]
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 105,
+      "patchCount": 107,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3950,6 +4032,14 @@
         {
           "before": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\nimport { useDelayedLoading } from '@/composables/useDelayedLoading';\n",
           "after": "  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\nimport { useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\nimport { useDelayedLoading } from '@/composables/useDelayedLoading';\n"
+        },
+        {
+          "before": "          @saved=\"finishEdit\"\n          @updated=\"updateEditedProduct\"\n",
+          "after": "          @saved=\"finishEdit\"\n"
+        },
+        {
+          "before": "function updateEditedProduct(product: StoreFinishedProduct) {\n  current.value = product;\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n}\nasync function finishEdit",
+          "after": "async function finishEdit"
         }
       ]
     },
@@ -4098,7 +4188,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 142,
+      "patchCount": 156,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4769,6 +4859,62 @@
         {
           "before": "  if (!specRows.value.length) {\n    confirmedSpecMode.value = row.mode;\n    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {\n      confirmedSpecDimensions.value = copySpecDimensions(row.removedSpec.snapshot?.dimensions);\n      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n    }\n  }\n  const mode = confirmedSpecMode.value;\n  specRows.value.push(createBaseSpecRow({\n    ...row,\n    id: createDraftId(),\n    skuId: undefined,\n    removedSpec: undefined,\n    reactivatedFromSkuId: row.skuId,\n    reactivatedAttributes: Object.fromEntries(confirmedLayeredFields.value.map((field) => [field, String(row[field] ?? '')])),\n    mode,\n    specText: mode === 'single' ? row.specText : '',\n  }));\n};\nconst validateProductForm = () => {\n  if (\n",
           "after": "  if (!specRows.value.length) {\n    confirmedSpecMode.value = row.mode;\n    if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {\n      confirmedSpecDimensions.value = copySpecDimensions(displaySpecDimensions.value);\n      confirmedLayeredFields.value = confirmedSpecDimensions.value.map((dimension) => dimension.key as LayeredSpecField);\n    }\n  }\n  const mode = confirmedSpecMode.value;\n  const restored: SpecRow = {\n    ...row,\n    skuId: undefined,\n    removedSpec: undefined,\n    reactivatedFromSkuId: row.skuId,\n    mode,\n    specText: mode === 'single' ? row.specText : '',\n  };\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\nconst validateProductForm = () => {\n  if (\n"
+        },
+        {
+          "before": ":class=\"{ 'inline-removed-spec-table': salesSpecRows.length > specRows.length }\"",
+          "after": ":class=\"{ 'inline-removed-spec-table': hasReactivatedSpecs || salesSpecRows.length > specRows.length }\""
+        },
+        {
+          "before": ":table-content-width=\"specTableContentWidth\"",
+          "after": ":table-content-width=\"hasReactivatedSpecs ? 'max-content' : specTableContentWidth\""
+        },
+        {
+          "before": "                          <t-link v-else :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>",
+          "after": "                          <t-link\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >\n                            取消\n                          </t-link>\n                          <t-link v-else :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>"
+        },
+        {
+          "before": "const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout(\n  () => hasReactivatedSpecs.value,\n);"
+        },
+        {
+          "before": "  if (!specRows.value.some((row) => row.reactivatedFromSkuId != null)) return confirmedSpecDimensions.value;",
+          "after": "  if (!hasReactivatedSpecs.value) return confirmedSpecDimensions.value;"
+        },
+        {
+          "before": "  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;",
+          "after": "  if (!historical.length && !hasReactivatedSpecs.value) return active;"
+        },
+        {
+          "before": "  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\nconst validateProductForm = () => {",
+          "after": "  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\nconst cancelSpecReactivation = (row: SpecRow) => {\n  if (specRows.value.length === 1 && stagedRemovedSkuIds.value.size) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  specRows.value = specRows.value.filter((item) => item.id !== row.id);\n};\nconst validateProductForm = () => {"
+        },
+        {
+          "before": "                          <span v-else>{{ row.specText || '-' }}</span>\n                        </div>\n                      </template>",
+          "after": "                          <span v-else>{{ row.specText || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                        </div>\n                      </template>"
+        },
+        {
+          "before": "                        <span\n                          v-if=\"displayLayeredFields.includes(field.key)\"\n                          :class=\"{ 'readonly-spec-value': isOperationsEdit }\"\n                        >\n                          {{ row[field.key] || '-' }}\n                        </span>",
+          "after": "                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <span :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n                        </template>"
+        },
+        {
+          "before": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span>{{ row[field.key] || '-' }}</span>\n                      </template>",
+          "after": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span>{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                        </div>\n                      </template>"
+        },
+        {
+          "before": "                      :table-content-width=\"hasReactivatedSpecs ? 'max-content' : specTableContentWidth\"\n                      bordered\n                      hover\n                      table-layout=\"auto\"",
+          "after": "                      :table-content-width=\"specTableContentWidth\"\n                      :table-layout=\"specFixedLayout ? 'fixed' : 'auto'\"\n                      bordered\n                      hover"
+        },
+        {
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout(\n  () => hasReactivatedSpecs.value,\n);\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst specColumns = computed(() =>\n  fitColumns(withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value)),\n);",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\nconst reactivationEditorWidths = computed(() => {\n  const widths = new Map<string, number>();\n  if (!hasReactivatedSpecs.value) return widths;\n  widths.set('specText', 144);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n  for (const field of salesAttributeFields.value) {\n    if (!displayLayeredFields.value.includes(field.key)) widths.set(field.key, field.type === 'select' ? 160 : 144);\n  }\n  return widths;\n});\nconst {\n  tableElement: specTableElement,\n  contentWidth: specTableContentWidth,\n  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout(styledSpecColumns, reactivationEditorWidths);"
+        },
+        {
+          "before": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout",
+          "after": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n  captureWidths: captureSpecColumnWidths,\n} = useSpecTableLayout"
+        },
+        {
+          "before": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {",
+          "after": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {"
         }
       ]
     },

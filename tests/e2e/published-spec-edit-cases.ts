@@ -28,13 +28,29 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     });
   }
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 900 });
     const dialog = await openEditor(page, 'layered', undefined, true);
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     const table = page.locator('.spec-table-block .t-table');
     const rows = table.locator('tbody tr');
     const original = rows.first();
     await expect(original).toHaveClass(/spec-removal-handled/);
+    await expect(original.getByRole('cell', { name: '大号 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
     await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
+    const measureDimensions = () => table.locator('thead th').evaluateAll((headers) =>
+      headers.slice(0, 2).map((header) => Math.round(header.getBoundingClientRect().width)),
+    );
+    await table.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const dimensionWidths = await measureDimensions();
+    await original.getByText('重新启用', { exact: true }).click();
+    const cancel = original.getByText('取消', { exact: true });
+    await expect(cancel).toHaveClass(/t-link--theme-default/);
+    await expect(original.getByText('删除', { exact: true })).toHaveCount(0);
+    await expect.poll(async () => (await measureDimensions()).every((width, index) => width + 1 >= dimensionWidths[index])).toBe(true);
+    await expect.poll(() => table.locator('.t-table__content').evaluate((container) => container.scrollWidth > container.clientWidth)).toBe(true);
+    await cancel.click();
+    await expect(original).toHaveClass(/spec-removal-handled/);
+    await expect(original).toHaveAttribute('data-test-original-row', 'yes');
     await original.getByText('重新启用', { exact: true }).click();
     await expect(rows).toHaveCount(2);
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
@@ -104,6 +120,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(cost).toHaveValue('10.00');
       await expect(stock).toHaveValue('2');
       await expect(note).toHaveValue('原规格说明');
+      await cost.fill('31');
+      await original.getByText('取消', { exact: true }).click();
+      await expect(original).toHaveClass(/spec-removal-handled/);
+      await expect(original).toContainText('10.00');
+      await original.getByText('重新启用', { exact: true }).click();
+      await expect(cost).toHaveValue('10.00');
       if (mode === 'layered') {
         await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
         await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();

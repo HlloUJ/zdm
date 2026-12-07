@@ -10,7 +10,6 @@
           :product="current"
           @cancel="closeEdit"
           @saved="finishEdit"
-          @updated="updateEditedProduct"
         />
         <t-loading v-else-if="editingId" :loading="contentLoading" />
         <AdminListLayout v-else-if="tabs.length" class="finished-list-layout">
@@ -894,10 +893,6 @@ function closeProductDetail() {
 }
 function closeEdit() {
   return router.push({ name: commodity.storeListRoute });
-}
-function updateEditedProduct(product: StoreFinishedProduct) {
-  current.value = product;
-  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));
 }
 async function finishEdit(product: StoreFinishedProduct) {
   rows.value = rows.value.map((item) => (item.id === product.id ? product : item));

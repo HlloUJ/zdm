@@ -442,16 +442,16 @@
                   >
                     <t-table
                       row-key="id"
-                      :class="{ 'inline-removed-spec-table': salesSpecRows.length > specRows.length }"
+                      :class="{ 'inline-removed-spec-table': hasReactivatedSpecs || salesSpecRows.length > specRows.length }"
                       :data="salesSpecRows"
                       :columns="specColumns"
                       :row-class-name="removedSpecRowClass"
                       :row-attributes="removedSpecRowAttributes"
                       :rowspan-and-colspan="specRowspanAndColspan"
                       :table-content-width="specTableContentWidth"
+                      :table-layout="specFixedLayout ? 'fixed' : 'auto'"
                       bordered
                       hover
-                      table-layout="auto"
                     >
                       <template #specText="{ row }">
                         <div class="spec-name-cell">
@@ -463,14 +463,17 @@
                           />
                           <span v-else>{{ row.specText || '-' }}</span>
                         </div>
+                        <div class="spec-removed-label" v-if="row.removedSpec?.handled">
+                          <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                        </div>
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
-                        <span
-                          v-if="displayLayeredFields.includes(field.key)"
-                          :class="{ 'readonly-spec-value': isOperationsEdit }"
-                        >
-                          {{ row[field.key] || '-' }}
-                        </span>
+                        <template v-if="displayLayeredFields.includes(field.key)">
+                          <span :class="{ 'readonly-spec-value': isOperationsEdit }">{{ row[field.key] || '-' }}</span>
+                          <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
+                            <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                          </div>
+                        </template>
                         <span v-else-if="row.removedSpec || isOperationsEdit || isSavedSpec(row)" class="readonly-spec-value">{{
                           row[field.key] || '-'
                         }}</span>
@@ -496,6 +499,9 @@
                       </template>
                       <template v-for="field in archivedSalesFields" :key="field.key" #[field.key]="{ row }">
                         <span>{{ row[field.key] || '-' }}</span>
+                        <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
+                          <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                        </div>
                       </template>
                       <template #cost="{ row }">
                         <span v-if="row.removedSpec || isSavedSpec(row)" class="spec-readonly-cell">{{
@@ -607,6 +613,14 @@
                         <div class="table-actions spec-row-action">
                           <t-link v-if="row.removedSpec" theme="primary" hover="color" @click="reactivateSpec(row)">
                             重新启用
+                          </t-link>
+                          <t-link
+                            v-else-if="row.reactivatedFromSkuId != null"
+                            :theme="buttonTheme('cancel')"
+                            hover="color"
+                            @click="cancelSpecReactivation(row)"
+                          >
+                            取消
                           </t-link>
                           <t-link v-else :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
                         </div>
@@ -2201,11 +2215,29 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     ...(!isOperationsEdit.value ? tailColumns : []),
   ];
 });
-const { tableElement: specTableElement, contentWidth: specTableContentWidth, fitColumns } = useSpecTableLayout();
+const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
-const specColumns = computed(() =>
-  fitColumns(withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value)),
+const styledSpecColumns = computed(() =>
+  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),
 );
+const reactivationEditorWidths = computed(() => {
+  const widths = new Map<string, number>();
+  if (!hasReactivatedSpecs.value) return widths;
+  widths.set('specText', 144);
+  widths.set('cost', 120);
+  widths.set('quantity', 120);
+  for (const field of salesAttributeFields.value) {
+    if (!displayLayeredFields.value.includes(field.key)) widths.set(field.key, field.type === 'select' ? 160 : 144);
+  }
+  return widths;
+});
+const {
+  tableElement: specTableElement,
+  contentWidth: specTableContentWidth,
+  columns: specColumns,
+  fixedLayout: specFixedLayout,
+  captureWidths: captureSpecColumnWidths,
+} = useSpecTableLayout(styledSpecColumns, reactivationEditorWidths);
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2422,7 +2454,7 @@ const { createMarkupEditors, createBaseSpecRow, createEditSpecRows, createHistor
 );
 const archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);
 const activeSpecDimensions = computed(() => {
-  if (!specRows.value.some((row) => row.reactivatedFromSkuId != null)) return confirmedSpecDimensions.value;
+  if (!hasReactivatedSpecs.value) return confirmedSpecDimensions.value;
   return confirmedSpecDimensions.value.map((dimension) => {
     const values = specRows.value.map((row) => String(row[dimension.key] ?? '').trim()).filter(Boolean);
     return { ...dimension, values: [...new Set([...dimension.values, ...values])] };
@@ -2457,7 +2489,7 @@ const salesSpecRows = computed(() => {
   const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));
   const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]
     .filter((row) => !restoredIds.has(row.skuId));
-  if (!historical.length && !active.some((row) => row.reactivatedFromSkuId != null)) return active;
+  if (!historical.length && !hasReactivatedSpecs.value) return active;
   const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
   return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
 });
@@ -2762,6 +2794,7 @@ const deleteSpec = (id: number) => {
 };
 const reactivateSpec = (row: SpecRow) => {
   if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;
+  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();
   if (!specRows.value.length) {
     confirmedSpecMode.value = row.mode;
     if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {
@@ -2779,6 +2812,13 @@ const reactivateSpec = (row: SpecRow) => {
     specText: mode === 'single' ? row.specText : '',
   };
   specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);
+};
+const cancelSpecReactivation = (row: SpecRow) => {
+  if (specRows.value.length === 1 && stagedRemovedSkuIds.value.size) {
+    adminFeedback.warning('至少保留一个规格');
+    return;
+  }
+  specRows.value = specRows.value.filter((item) => item.id !== row.id);
 };
 const validateProductForm = () => {
   if (

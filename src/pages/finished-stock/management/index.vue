@@ -304,12 +304,18 @@
                         <div class="spec-name-cell">
                           <span>{{ row.specText || '-' }}</span>
                         </div>
-                        <t-tag v-if="pendingPrices.has(row.skuId)" theme="warning" variant="light">供应链新增</t-tag>
+                        <div class="spec-removed-label" v-if="row.removedSpec?.handled">
+                          <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                        </div>
+                        <t-tag v-else-if="pendingPrices.has(row.skuId)" theme="primary" variant="light" size="small">供应链新增</t-tag>
                       </template>
                       <template v-for="field in displaySalesFields" :key="field.key" #[field.key]="{ row }">
                         <span class="readonly-spec-value">{{ row[field.key] || '-' }}</span>
-                        <div v-if="field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)">
-                          <t-tag theme="warning" variant="light">供应链新增</t-tag>
+                        <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
+                          <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                        </div>
+                        <div v-else-if="field.key === displayLayeredFields.at(-1) && pendingPrices.has(row.skuId)">
+                          <t-tag theme="primary" variant="light" size="small">供应链新增</t-tag>
                         </div>
                       </template>
                       <template #cost="{ row }">
@@ -433,11 +439,6 @@
                             @blur="formatDecimalValue(row, 'level3')"
                           />
                         </div>
-                      </template>
-                      <template #specTask="{ row }">
-                        <t-space v-if="pendingPrices.has(row.skuId)" align="center">
-                          <t-link theme="primary" :disabled="saving" @click="submitProductForm(row.skuId)">保存该规格</t-link>
-                        </t-space>
                       </template>
                       <template #quantity="{ row }">
                         <span>{{ row.quantity ?? '-' }}</span>
@@ -1532,9 +1533,8 @@ const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const remainingSalesColumns = displaySalesFields.value
     .filter((field) => !displayLayeredFields.value.includes(field.key))
     .map(createSalesColumn);
-  const taskColumns = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
   return withSpecEditorCellStyles(
-    [...orderedSpecColumns, ...taskColumns, ...priceColumns, ...remainingSalesColumns],
+    [...orderedSpecColumns, ...priceColumns, ...remainingSalesColumns],
     salesSpecRows.value,
     specRowspanAndColspan.value,
   );
@@ -1952,14 +1952,12 @@ const priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () 
     ];
   }),
 ));
-const submitProductForm = async (skuId?: number) => {
+const submitProductForm = async () => {
   if (!editingProduct.value || saving.value) return;
-  const removals = skuId == null ? removedSkuIds.value : [];
-  const rows = skuId != null
-    ? specRows.value.filter((row) => row.skuId === skuId)
-    : removals.length
-      ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))
-      : specRows.value;
+  const removals = removedSkuIds.value;
+  const rows = removals.length
+    ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))
+    : specRows.value;
   const removalOnly = removals.length > 0 && !rows.length;
   submitAttempted.value = !removalOnly;
   const issues = removalOnly ? [] : validateProductForm(rows);
@@ -1967,18 +1965,13 @@ const submitProductForm = async (skuId?: number) => {
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
-    const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {
+    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
       expectedSpecRevision: editingProduct.value.operationsSpecRevision,
       removedSkuIds: removals,
     }));
-    if (skuId != null) {
-      editingProduct.value = updated;
-      if (rows[0]) initialSpecPrices.set(skuId, specPriceDraft(rows[0]));
-    } else {
-      resetRemovedSpecs();
-      formPageVisible.value = false;
-    }
+    resetRemovedSpecs();
+    formPageVisible.value = false;
     if (removals.length) adminFeedback.success('保存成功');
     else adminFeedback.actionSuccess({ action: '修改' });
   } catch (error) {

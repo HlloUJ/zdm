@@ -35,3 +35,8 @@
   align-items: center;
   min-block-size: var(--td-comp-size-m);
 }
+
+/* A status tag must not widen a specification column. */
+.spec-removed-label {
+  contain: inline-size;
+}

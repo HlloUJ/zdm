@@ -58,7 +58,7 @@ export function registerOperationsSpecChangeCase(
           expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
             expectedSpecRevision: 5,
             removedSkuIds: [],
-            guidePrices: [expect.objectContaining({ skuId: 13, price: 20 })],
+            guidePrices: [expect.objectContaining({ skuId: 11, price: 28 }), expect.objectContaining({ skuId: 13, price: 20 })],
           }));
           priced = true;
           return route.fulfill({ json: ok(product()) });
@@ -96,6 +96,7 @@ export function registerOperationsSpecChangeCase(
       await expect(historical).toHaveCount(1);
       await page.mouse.move(0, 0);
       await expectRemovedSpecRowStyle(historical);
+      await expect(historical.getByRole('cell', { name: '1.5米 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -111,6 +112,7 @@ export function registerOperationsSpecChangeCase(
     await expect(historical).toContainText('25.00');
     await expect(historical.locator('input')).toHaveCount(0);
     await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
+    await expect(historical.getByText('已删除', { exact: true })).toHaveCount(0);
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
     await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
     await expect.poll(() => table.locator('.t-table__content').evaluate(
@@ -137,8 +139,12 @@ export function registerOperationsSpecChangeCase(
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(1);
     await edit.click();
     const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });
-    await expect(newSpec.getByText('供应链新增', { exact: true })).toBeVisible();
-    await newSpec.getByText('保存该规格', { exact: true }).click();
+    await expect(newSpec.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
+    await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
+    await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
+    await save.click();
+    await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
+    await edit.click();
     await expect(newSpec.getByText('供应链新增', { exact: true })).toHaveCount(0);
     await expect(historical).toContainText('25.00');
     await historical.hover();
