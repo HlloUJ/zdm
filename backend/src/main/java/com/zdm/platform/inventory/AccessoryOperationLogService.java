@@ -167,13 +167,24 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     record(product, before, after, type);
   }
 
+  void recordOperation(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after,
+      String type, boolean includeStock) {
+    record(product, before, after, type, includeStock);
+  }
+
   private void record(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after, String forcedType) {
+    record(product, before, after, forcedType, false);
+  }
+
+  private void record(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after,
+      String forcedType, boolean includeStock) {
     Map<String, Object> changes = new LinkedHashMap<>();
     Map<String, Object> source = after == null ? before : after;
     source.forEach((key, value) -> {
       Object old = before == null ? null : before.get(key);
       Object next = after == null ? null : value;
-      if (before == null || after == null || !Objects.equals(json.valueToTree(old), json.valueToTree(next))) {
+      if (before == null || after == null || (includeStock && "总库存".equals(key))
+          || !Objects.equals(json.valueToTree(old), json.valueToTree(next))) {
         Map<String, Object> change = new LinkedHashMap<>();
         change.put("before", old);
         change.put("after", next);
@@ -187,7 +198,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     String previousStatus = before == null ? null : (String) before.get("状态");
     String nextStatus = after == null ? null : (String) after.get("状态");
     String type = forcedType == null ? operationType(before, after, previousStatus, nextStatus, changes) : forcedType;
-    if (before != null && after != null) { retainChangedVariants(before, after, changes); }
+    if (before != null && after != null) { retainChangedVariants(before, after, changes, includeStock); }
     if (before != null && after != null && after.get("字段顺序") != null
         && List.of("商品属性", "销售规格", "指导价", "层级价格", "规格维度").stream().anyMatch(changes::containsKey)) {
       changes.put("字段顺序", Map.of("before", after.get("字段顺序"), "after", after.get("字段顺序")));
@@ -320,9 +331,13 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     return result;
   }
 
-  // Keep complete historical data only for variants whose data or prices changed.
   void retainChangedVariants(Map<String, Object> before, Map<String, Object> after,
       Map<String, Object> changes) {
+    retainChangedVariants(before, after, changes, false);
+  }
+
+  void retainChangedVariants(Map<String, Object> before, Map<String, Object> after,
+      Map<String, Object> changes, boolean includeSpecContext) {
     List<String> fields = List.of("销售规格", "指导价", "层级价格");
     if (fields.stream().noneMatch(changes::containsKey) && !changes.containsKey("规格维度")) { return; }
     Map<String, Map<String, JsonNode>> oldRows = variantBundles(before, fields);
@@ -331,7 +346,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     changed.addAll(newRows.keySet());
     boolean hasRemovalContext = CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(before.get("销售规格")))
         || CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(after.get("销售规格")));
-    if (!hasRemovalContext && !changes.containsKey("规格维度")) {
+    if (!includeSpecContext && !hasRemovalContext && !changes.containsKey("规格维度")) {
       changed.removeIf(key -> Objects.equals(oldRows.get(key), newRows.get(key)));
     }
     for (String field : fields) {

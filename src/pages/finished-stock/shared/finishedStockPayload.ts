@@ -24,6 +24,7 @@ interface ProductPayloadContext {
   specMode: SpecMode;
   specDimensions: FinishedSpecDimension[];
   variantLabel: (row: SpecRow) => string;
+  removalPeerSkuIds?: (row: SpecRow) => number[];
 }
 
 export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
@@ -76,8 +77,10 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         }
         return { ...saved, ...editable, salesAttributes: attributes };
       }
+      const peers = context.removalPeerSkuIds?.(row);
       return {
         id: row.skuId,
+        ...(peers?.length ? { removalPeerSkuIds: peers } : {}),
         reactivatedFromSkuId: row.reactivatedFromSkuId,
         variantLabel: context.variantLabel(row),
         displayMode: row.mode,

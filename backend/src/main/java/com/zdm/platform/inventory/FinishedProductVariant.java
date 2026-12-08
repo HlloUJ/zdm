@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import com.zdm.platform.common.BaseEntity;
@@ -29,6 +30,12 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
   @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
   private Long reactivatedFromSkuId;
 
+  @TableField(exist = false)
+  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+  private List<Long> removalPeerSkuIds = List.of();
+
+  public List<Long> getRemovalPeerSkuIds() { return removalPeerSkuIds; }
+  public void setRemovalPeerSkuIds(List<Long> value) { removalPeerSkuIds = value == null ? List.of() : value; }
   public Long getReactivatedFromSkuId() { return reactivatedFromSkuId; }
   public void setReactivatedFromSkuId(Long value) { reactivatedFromSkuId = value; }
   public Long getSkuOrder() { return skuOrder; }

@@ -148,18 +148,19 @@ public class CatalogSpecChanges {
     named.query("""
         SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,t.snapshot,t.handled,
           t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
-          t.task_state='removed' AND COALESCE(ops.handled,FALSE) AS operations_removed
+          t.task_state='removed' AND COALESCE(ops.handled,FALSE) AS operations_removed,
+          %s AS legacy_peer_ids
         FROM catalog_spec_tasks t
         LEFT JOIN %s v ON v.%s=t.product_id AND v.id=t.sku_id
         LEFT JOIN catalog_spec_tasks ops ON t.listing_id<>0 AND ops.product_kind=t.product_kind
           AND ops.product_id=t.product_id AND ops.listing_id=0 AND ops.sku_id=t.sku_id AND ops.task_state='removed'
         WHERE t.product_kind=:kind AND t.product_id IN (:products) AND t.listing_id IN (:listings)
-        """.formatted(kind.variants(), kind.productKey())
+        """.formatted(legacyPeers(kind, "t.snapshot"), kind.variants(), kind.productKey())
         + (includeHandled ? "" : " AND t.handled=FALSE") + " ORDER BY t.sku_id",
         Map.of("kind",kind.key,"products",products,"listings",listings), row -> {
           var owner = new Owner(row.getLong("product_id"), row.getLong("listing_id"));
           result.computeIfAbsent(owner, key -> new ArrayList<>()).add(new Task(row.getLong("sku_id"),
-              row.getString("task_state"), readSnapshot(row.getString("snapshot")), row.getBoolean("handled"),
+              row.getString("task_state"), archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids")), row.getBoolean("handled"),
               row.getBoolean("supplier_removed"), row.getBoolean("operations_removed")));
         });
     return result;
@@ -184,18 +185,49 @@ public class CatalogSpecChanges {
   Map<Long,List<Task>> sourceHistory(Kind kind, Collection<Long> products) {
     Map<Long,List<Task>> result = new HashMap<>();
     if (products.isEmpty()) return result;
-    named.query("SELECT id," + kind.productKey() + " AS product_id,deleted_snapshot FROM " + kind.variants()
-        + " WHERE " + kind.productKey() + " IN (:products) AND spec_deleted=TRUE"
-        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY sku_order,id",
+    named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,"
+        + legacyPeers(kind, "v.deleted_snapshot") + " AS legacy_peer_ids FROM " + kind.variants() + " v"
+        + " WHERE v." + kind.productKey() + " IN (:products) AND v.spec_deleted=TRUE"
+        + " AND JSON_EXTRACT(v.deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY v.sku_order,v.id",
         Map.of("products", products), row -> {
+          var snapshot = archivedSnapshot(row.getString("deleted_snapshot"), row.getString("legacy_peer_ids"));
           result.computeIfAbsent(row.getLong("product_id"), key -> new ArrayList<>())
-              .add(new Task(row.getLong("id"), "removed", readSnapshot(row.getString("deleted_snapshot")), true, true, false));
+              .add(new Task(row.getLong("id"), "removed", snapshot, true, true, false));
         });
     return result;
   }
 
+  // Old archives did not save their peers. Read the SKUs that could already have existed at deletion.
+  private String legacyPeers(Kind kind, String archive) {
+    return """
+        CASE WHEN v.spec_deleted=TRUE AND JSON_EXTRACT(%s,'$.peerSkuIds') IS NULL THEN (
+          SELECT COALESCE(JSON_ARRAYAGG(peer.id),JSON_ARRAY()) FROM %s peer
+          WHERE peer.%s=v.%s AND peer.id<>v.id
+            AND (peer.created_at<v.updated_at OR (peer.created_at=v.updated_at AND peer.sku_order<=v.sku_order))
+        ) END
+        """.formatted(archive, kind.variants(), kind.productKey(), kind.productKey()).strip();
+  }
+
+  private JsonNode archivedSnapshot(String data, String legacyPeers) {
+    JsonNode snapshot = readSnapshot(data);
+    if (snapshot instanceof ObjectNode archived && legacyPeers != null) {
+      archived.set("peerSkuIds", readSnapshot(legacyPeers));
+    }
+    return snapshot;
+  }
+
   private static List<Task> removedHistory(List<Task> tasks) {
     return tasks.stream().filter(task -> "removed".equals(task.state())).toList();
+  }
+
+  static Map<Long, Task> editableRemovals(List<Task> tasks, Collection<Long> staged) {
+    return tasks.stream().filter(task -> "removed".equals(task.state()) && !task.handled()
+        && task.snapshot() != null && task.snapshot().path("variant").isObject()
+        && !staged.contains(task.skuId())).collect(Collectors.toMap(Task::skuId, Function.identity()));
+  }
+
+  static BigDecimal decimal(JsonNode value) {
+    return value.isNumber() ? value.decimalValue() : null;
   }
 
   void includeHistoryInLog(Map<String, Object> snapshot, List<Task> tasks) {
@@ -231,6 +263,7 @@ public class CatalogSpecChanges {
         row.put("displayMode", archive.path("dimensions").isEmpty() ? "single" : "layered");
       }
       row.put("specRemoval", task.handled() ? "handled" : "pending");
+      if (archive.has("peerSkuIds")) row.set("peerSkuIds", archive.get("peerSkuIds"));
       int position = 0;
       while (position < specs.size() && specs.get(position).path("skuId").asLong() < task.skuId()) position++;
       if (position < specs.size() && specs.get(position).path("skuId").asLong() == task.skuId()) {
@@ -263,6 +296,27 @@ public class CatalogSpecChanges {
           .map(value -> value.path("variant").path("salesAttributes").path(key).asText(""))
           .filter(value -> !value.isEmpty() && known.add(value)).forEach(values::add);
     });
+  }
+
+  void recordEffectiveStock(Map<String, Object> snapshot, List<Task> tasks) {
+    Set<Long> pending = pricing(tasks);
+    long stock = 0;
+    for (JsonNode row : json.valueToTree(snapshot.get("销售规格"))) {
+      if (!"handled".equals(row.path("specRemoval").asText()) && !pending.contains(row.path("skuId").asLong())) {
+        stock += row.path("stock").asLong();
+      }
+    }
+    snapshot.put("总库存", stock);
+  }
+
+  void excludeSpecsFromLog(Map<String, Object> snapshot, Set<Long> skuIds) {
+    for (String field : List.of("销售规格", "指导价", "层级价格")) {
+      var visible = json.createArrayNode();
+      for (JsonNode row : json.valueToTree(snapshot.get(field))) {
+        if (!skuIds.contains(row.path("skuId").asLong())) visible.add(row);
+      }
+      snapshot.put(field, visible);
+    }
   }
 
   void markPendingPricingInLog(Map<String, Object> snapshot, Set<Long> skuIds) {
@@ -306,10 +360,16 @@ public class CatalogSpecChanges {
 
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores) {
+    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of());
+  }
+
+  void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
+      boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores,
+      List<? extends CatalogSpecVariant> newVariants) {
     if (added.isEmpty() && removed.isEmpty() && !updated) return;
     var removedSnapshots = new HashMap<Long, ObjectNode>();
     for (long sku : removed) {
-      var previous = snapshot(before, sku);
+      var previous = snapshot(before, sku, newVariants);
       removedSnapshots.put(sku, previous);
       archiveSourceSku(kind, product, sku, previous);
     }
@@ -324,7 +384,7 @@ public class CatalogSpecChanges {
       else if (awaitingOperationsPrice) clear(kind, product, OPERATIONS, sku, "pricing");
       if (awaitingOperationsPrice) continue;
       for (var store : stores) {
-        put(kind, product, store.id(), sku, "removed", snapshot(store.snapshot(), sku), false);
+        put(kind, product, store.id(), sku, "removed", snapshot(store.snapshot(), sku, newVariants), false);
       }
     }
     if (updated || removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
@@ -391,7 +451,7 @@ public class CatalogSpecChanges {
     jdbc.update("DELETE FROM store_" + kind.key + "_sale_prices WHERE sku_id=?", sku);
   }
 
-  private ObjectNode snapshot(JsonNode source, long sku) {
+  private ObjectNode snapshot(JsonNode source, long sku, List<? extends CatalogSpecVariant> newVariants) {
     var result = json.createObjectNode();
     for (var variant : source.path("销售规格")) {
       if (variant.path("skuId").asLong() == sku) { result.set("variant",variant); break; }
@@ -410,6 +470,20 @@ public class CatalogSpecChanges {
         saved.putArray("values").add(attributes.get(key).asText());
       }
     }
+    var peers = result.putArray("peerSkuIds");
+    String leaf = dimensions.path(dimensions.size() - 1).path("key").asText();
+    String value = attributes.path(leaf).asText("").trim();
+    if (!leaf.isEmpty() && !value.isEmpty()) {
+      for (var variant : source.path("销售规格")) {
+        long id = variant.path("skuId").asLong();
+        if (id > 0 && id != sku && value.equals(variant.path("salesAttributes").path(leaf).asText("").trim())) {
+          peers.add(id);
+        }
+      }
+      newVariants.stream().filter(variant -> variant.getRemovalPeerSkuIds().contains(sku)
+          && value.equals(Objects.toString(attributes(variant).get(leaf), "").trim()))
+          .forEach(variant -> peers.add(variant.getId()));
+    }
     for (var guide : source.path("指导价")) {
       if (guide.path("skuId").asLong() == sku) { result.set("guide",guide); break; }
     }
@@ -418,8 +492,29 @@ public class CatalogSpecChanges {
     return result;
   }
 
+  ObjectNode operationsPriceSnapshot(Kind kind, Task task, Object guide, List<?> tiers) {
+    ObjectNode archive = task.snapshot().deepCopy();
+    archive.set("guide", archivedPrice(kind, task, guide));
+    var tierRows = archive.putArray("tiers");
+    tiers.forEach(price -> tierRows.add(archivedPrice(kind, task, price)));
+    return archive;
+  }
+
+  private ObjectNode archivedPrice(Kind kind, Task task, Object price) {
+    ObjectNode row = json.valueToTree(price);
+    row.remove(List.of("id", kind.key + "ProductId", "createdAt", "updatedAt"));
+    row.set("variantLabel", task.snapshot().path("variant").get("variantLabel"));
+    return row;
+  }
+
   void finishOperations(Kind kind, long product, Collection<Long> priced, Collection<Long> removed) {
-    boolean changed = acknowledgeRemovals(kind,product,OPERATIONS,removed);
+    finishOperations(kind, product, priced, removed, Map.of());
+  }
+
+  void finishOperations(Kind kind, long product, Collection<Long> priced, Collection<Long> removed,
+      Map<Long, ObjectNode> editedArchives) {
+    boolean changed = saveRemovalEdits(kind, product, OPERATIONS, editedArchives);
+    changed |= acknowledgeRemovals(kind,product,OPERATIONS,removed);
     var opened = new HashSet<Long>();
     for (long sku : priced) {
       if (clear(kind,product,OPERATIONS,sku,"pricing")) opened.add(sku);
@@ -439,10 +534,22 @@ public class CatalogSpecChanges {
     session.clearCache();
   }
 
-  void finishStore(Kind kind, long product, long listing, Collection<Long> priced, Collection<Long> removed) {
-    boolean changed = acknowledgeRemovals(kind,product,listing,removed);
+  void finishStore(Kind kind, long product, long listing, Collection<Long> priced, Collection<Long> removed,
+      Map<Long, ObjectNode> editedArchives) {
+    boolean changed = saveRemovalEdits(kind, product, listing, editedArchives);
+    changed |= acknowledgeRemovals(kind,product,listing,removed);
     for (long sku : priced) changed |= clear(kind,product,listing,sku,"pricing");
     if (changed) bumpListing(kind,product,listing);
+  }
+
+  private boolean saveRemovalEdits(Kind kind, long product, long listing, Map<Long, ObjectNode> editedArchives) {
+    editedArchives.forEach((sku, archive) -> {
+      int count = jdbc.update("UPDATE catalog_spec_tasks SET snapshot=? WHERE product_kind=? AND product_id=? "
+          + "AND listing_id=? AND sku_id=? AND task_state='removed' AND handled=FALSE",
+          archive.toString(), kind.key, product, listing, sku);
+      if (count != 1) throw new IllegalArgumentException(STALE);
+    });
+    return !editedArchives.isEmpty();
   }
 
   private boolean acknowledgeRemovals(Kind kind, long product, long listing, Collection<Long> removed) {

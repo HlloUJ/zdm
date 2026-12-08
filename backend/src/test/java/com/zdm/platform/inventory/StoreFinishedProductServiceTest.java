@@ -1218,6 +1218,8 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("manual"));
     addSupplySku();
+    jdbc.update("UPDATE finished_product_variants SET stock=1 WHERE id=99603");
+    jdbc.update("UPDATE finished_products SET total_stock=4 WHERE id=99601");
     jdbc.update("UPDATE finished_product_prices SET price_coefficient=10 WHERE sku_id=99603");
     pricingLevels.listOperationalPricingLevels().stream().filter(level -> !level.id().equals(99601L)).forEach(level ->
         jdbc.update("""
@@ -1251,6 +1253,9 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(log.at("/指导价/before")).isEqualTo(log.at("/指导价/after"));
     assertThat(log.at("/层级价格/before")).isEqualTo(log.at("/层级价格/after"));
 
+    assertThat(log.at("/总库存/before").asLong()).isEqualTo(3);
+    assertThat(log.at("/总库存/after").asLong()).isEqualTo(4);
+
     identity(99601L);
     var pending = products.detail(listing);
     assertThat(pending.skus().getLast().salePrice()).isNull();
@@ -1260,6 +1265,12 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(updated.skus().getLast().priceMode()).isEqualTo("auto");
     assertThat(updated.skus().getLast().saleCoefficient()).isEqualByComparingTo("1.50");
     assertThat(updated.skus().getLast().salePrice()).isEqualByComparingTo("450.00");
+    var storeLog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("""
+        SELECT change_details FROM store_finished_operation_logs
+        WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        """, String.class, listing));
+    assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
+    assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(4);
   }
 
   record SupplySkuEvent(FinishedProduct product, FinishedSupplyEditAuditService.EditContext context, java.util.Map<String,Object> after) {}
@@ -1274,6 +1285,44 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", finishedProducts.getById(99601L));
     specChanges.sourceSaved(KIND,99601,java.util.Set.of(99603L),java.util.Set.of(),true,true,false,context.before(),context.stores());
     return new SupplySkuEvent(product, context, finishedLogs.snapshot(product, false));
+  }
+
+  @Test
+  @Transactional
+  void removedSpecsRetainPeersFromTheirOwnGenerationIncludingLegacyArchives() throws Exception {
+    salePriceFixture();
+    jdbc.update("""
+        UPDATE finished_product_variants SET display_mode='layered',sku_order=id-99600,
+          sales_attributes='{"size":"10003"}',created_at='2026-01-01 10:00:00' WHERE finished_product_id=99601
+        """);
+    var json = new com.fasterxml.jackson.databind.ObjectMapper();
+    var before = json.readTree("""
+        {"规格维度":[{"key":"size","name":"尺寸","values":["10003"]}],
+          "销售规格":[{"skuId":99601,"salesAttributes":{"size":"10003"}},
+                      {"skuId":99602,"salesAttributes":{"size":"10003"}}]}
+        """);
+    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L),
+        true, true, false, before, List.of());
+    assertThat(specChanges.sourceHistory(KIND, 99601L).getFirst().snapshot().path("peerSkuIds").toString())
+        .isEqualTo("[99602]");
+    jdbc.update("""
+        UPDATE finished_product_variants
+        SET deleted_snapshot=JSON_REMOVE(deleted_snapshot,'$.peerSkuIds'),updated_at='2026-01-01 11:00:00'
+        WHERE id=99601
+        """);
+    jdbc.update("""
+        UPDATE catalog_spec_tasks SET snapshot=JSON_REMOVE(snapshot,'$.peerSkuIds')
+        WHERE product_kind=? AND product_id=99601 AND sku_id=99601 AND listing_id=0
+        """, "finished");
+    jdbc.update("""
+        INSERT INTO finished_product_variants
+          (id,finished_product_id,variant_label,display_mode,sales_attributes,stock,sku_order,created_at)
+        VALUES(99603,99601,'10003','layered','{"size":"10003"}',1,3,'2026-01-01 12:00:00')
+        """);
+    assertThat(specChanges.sourceHistory(KIND, 99601L).getFirst().snapshot().path("peerSkuIds").toString())
+        .isEqualTo("[99602]");
+    assertThat(specChanges.editorTasks(KIND, 99601L, 0).getFirst().snapshot().path("peerSkuIds").toString())
+        .isEqualTo("[99602]");
   }
 
   @Test
@@ -1300,6 +1349,33 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(sourceLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
 
     upstreamIdentity("admin");
+    var editArchived = new FinishedProduct();
+    editArchived.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
+    var guide = new FinishedProductGuidePrice();
+    guide.setSkuId(99601L);
+    guide.setCostPrice(BigDecimal.TEN);
+    guide.setPriceCoefficient(new BigDecimal("3.2"));
+    guide.setPrice(new BigDecimal("32"));
+    guide.setPriceSource("manual");
+    editArchived.setGuidePrices(List.of(guide));
+    editArchived.setMarkupPrices(pricingLevels.listOperationalPricingLevels().stream().map(level -> {
+      var price = new FinishedProductPrice();
+      price.setSkuId(99601L);
+      price.setStoreLevelId(level.id());
+      price.setCostPrice(BigDecimal.TEN);
+      price.setPriceCoefficient(new BigDecimal("15"));
+      price.setPrice(new BigDecimal("150"));
+      price.setPriceSource("manual");
+      return price;
+    }).toList());
+    var editedOperations = finishedProducts.updateOperationWithDetails(99601L, editArchived, true);
+    var operationsArchive = editedOperations.getSpecChanges().getFirst();
+    assertThat(operationsArchive.handled()).isFalse();
+    assertThat(operationsArchive.snapshot().at("/guide/price").decimalValue()).isEqualByComparingTo("32");
+    assertThat(operationsArchive.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_guide_prices WHERE sku_id=99601",
+        Integer.class)).isZero();
+
     var request = new FinishedProduct();
     request.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
     request.setGuidePrices(List.of());
@@ -1312,7 +1388,12 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         """, String.class));
     assertThat(operationsLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
     assertThat(operationsLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
+    assertThat(operationsLog.at("/总库存/before").asLong()).isEqualTo(3);
+    assertThat(operationsLog.at("/总库存/after").asLong()).isEqualTo(1);
     assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
+    editArchived.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
+    assertThatThrownBy(() -> finishedProducts.updateOperationWithDetails(99601L, editArchived, true))
+        .hasMessage(CatalogSpecChanges.STALE);
     identity(99601L);
     var local = products.detail(first);
     assertThat(local.specChanges()).hasSize(2);
@@ -1321,7 +1402,15 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(removed.operationsRemoved()).isTrue();
     assertThat(removed.snapshot().path("variant").path("salePrice").decimalValue()).isEqualByComparingTo("125");
     assertThat(removed.snapshot().path("variant").has("costPrice")).isFalse();
-    var result = products.saveEdit(first,null,List.of(),local.specRevision(),List.of(99601L));
+    var storeEdit = new StoreFinishedProductService.SalePriceInput(
+        99601L, new BigDecimal("135"), "manual", new BigDecimal("1.35"));
+    var editedStore = products.saveEdit(first, 99601L, List.of(storeEdit), local.specRevision(), List.of());
+    var storeArchive = editedStore.specChanges().getFirst();
+    assertThat(storeArchive.handled()).isFalse();
+    assertThat(storeArchive.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("135");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_sale_prices WHERE listing_id=? AND sku_id=99601",
+        Integer.class, first)).isZero();
+    var result = products.saveEdit(first,null,List.of(),editedStore.specRevision(),List.of(99601L));
     assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
     assertThat(result.specChanges().getFirst().handled()).isTrue();
     var storeLog = json.readTree(jdbc.queryForObject("""
@@ -1331,6 +1420,10 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(storeLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
     assertThat(storeLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
     assertThat(storeLog.at("/销售规格/after/0").has("costPrice")).isFalse();
+    assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
+    assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(1);
+    assertThatThrownBy(() -> products.saveEdit(first,99601L,List.of(storeEdit),result.specRevision(),List.of()))
+        .hasMessage(CatalogSpecChanges.STALE);
     assertThat(products.detail(first).specChanges().getFirst().handled()).isTrue();
     assertThat(result.skus()).extracting(sku -> sku.skuId()).doesNotContain(99601L);
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99601L)))

@@ -39,15 +39,38 @@ export function mergeRemovedSpecRows<T>(
   return rows;
 }
 
-export function visibleSalesSpecRows<T>(
-  rows: T[], isRemoved: (row: T) => boolean, lastValue?: (row: T) => unknown,
-): T[] {
-  if (!rows.some(isRemoved)) return rows;
-  if (!lastValue) return rows.filter((row) => !isRemoved(row));
+type SpecVisibility = {
+  skuId?: number | string;
+  removed?: boolean;
+  dimensions: readonly unknown[];
+  peerSkuIds?: readonly (number | string)[];
+};
 
-  const valueOf = (row: T) => String(lastValue(row) ?? '').trim();
-  const remaining = new Set(rows.filter((row) => !isRemoved(row)).map(valueOf).filter(Boolean));
-  return rows.filter((row) => !isRemoved(row) || remaining.has(valueOf(row)));
+export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVisibility): T[] {
+  const entries = rows.map((row) => {
+    const spec = describe(row);
+    const values = spec.dimensions.map((value) => String(value ?? '').trim());
+    return { row, ...spec, leaf: values.at(-1), path: JSON.stringify(values) };
+  });
+  const presentPaths = new Set<string>();
+  const remainingByLeaf = new Map<string, Set<number | string>>();
+  for (const { removed, leaf, path, skuId } of entries) {
+    if (removed || !leaf) continue;
+    presentPaths.add(path);
+    if (skuId == null) continue;
+    const remaining = remainingByLeaf.get(leaf) ?? new Set<number | string>();
+    remaining.add(skuId);
+    remainingByLeaf.set(leaf, remaining);
+  }
+  return entries.filter(({ removed, leaf, path, peerSkuIds }) => {
+    if (!removed) return true;
+    if (!leaf || presentPaths.has(path)) return false;
+    const remaining = remainingByLeaf.get(leaf);
+    if (!remaining) return false;
+    return peerSkuIds != null
+      ? peerSkuIds.some((id) => remaining.has(id))
+      : [...remaining].some((id) => typeof id === 'number' || !id.startsWith('draft:'));
+  }).map(({ row }) => row);
 }
 
 export function dimensionsWithRemovedSpecs(dimensions: FinishedSpecDimension[], removed: CatalogSpecTask[]) {
@@ -111,10 +134,10 @@ export function removedSpecRowAttributes({ row }: { row: TableRowData }) {
   };
 }
 
-export function historicalSpecPrice(value?: number | null): string {
-  return value == null ? '—' : Number(value).toFixed(2);
+export function historicalSpecPrice(value?: number | string | null): string {
+  return value == null || value === '' ? '—' : Number(value).toFixed(2);
 }
 
-export function historicalSpecCoefficient(value?: number | null): string {
-  return value == null ? '—' : Number(value).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+export function historicalSpecCoefficient(value?: number | string | null): string {
+  return value == null || value === '' ? '—' : Number(value).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 }

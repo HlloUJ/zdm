@@ -1431,7 +1431,7 @@ const singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUplo
 const priceRows = ref<PriceRow[]>([]);
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
-const stagedRemovedSkuIds = ref(new Set<number>());
+const stagedRemovalPeers = ref(new Map<number, Set<number | string>>());
 const batchFillFilters = reactive<Record<BatchFilterField, string[]>>({
   specText: [],
   material: [],
@@ -2251,7 +2251,7 @@ const {
   columns: specColumns,
   fixedLayout: specFixedLayout,
   captureWidths: captureSpecColumnWidths,
-} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovedSkuIds.value.size > 0));
+} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0));
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2489,11 +2489,12 @@ const archivedSalesFields = computed(() => {
   return Array.from(fields, ([key, label]) => ({ key, label }));
 });
 const sourceSkuOrder = (row: SpecRow) => row.skuId ?? row.reactivatedFromSkuId;
+const sourceRowIdentity = (row: SpecRow) => sourceSkuOrder(row) ?? `draft:${row.id}`;
 const salesSpecRows = computed(() => {
   const active = specRows.value;
   const activeSkuIds = new Set(active.map((row) => row.skuId));
   const staged = originalSpecRows.value.flatMap((row): SpecRow[] =>
-    row.skuId != null && stagedRemovedSkuIds.value.has(row.skuId) && !activeSkuIds.has(row.skuId)
+    row.skuId != null && stagedRemovalPeers.value.has(row.skuId) && !activeSkuIds.has(row.skuId)
       ? [{
           ...row,
           removedSpec: { skuId: row.skuId, state: 'removed', handled: true },
@@ -2506,7 +2507,15 @@ const salesSpecRows = computed(() => {
   if (!historical.length && !hasReactivatedSpecs.value) return active;
   const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
   const leaf = displayLayeredFields.value.at(-1);
-  const visible = visibleSalesSpecRows(rows, (row) => row.removedSpec?.handled === true, leaf ? (row) => row[leaf] : undefined);
+  const visible = visibleSalesSpecRows(rows, (row) => {
+    const stagedPeers = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);
+    return {
+      skuId: sourceRowIdentity(row),
+      removed: row.removedSpec?.handled,
+      dimensions: displayLayeredFields.value.map((key) => row[key]),
+      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (stagedPeers && [...stagedPeers]),
+    };
+  });
   return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;
 });
 const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
@@ -2522,7 +2531,7 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   resetProductForm(productForm, createEmptyProductForm());
   specRows.value = [];
   originalSpecRows.value = [];
-  stagedRemovedSkuIds.value.clear();
+  stagedRemovalPeers.value.clear();
   priceRows.value = [];
   confirmedSpecMode.value = 'single';
   confirmedLayeredFields.value = [];
@@ -2805,7 +2814,12 @@ const deleteSpec = (id: number) => {
     adminFeedback.warning('至少保留一个规格');
     return;
   }
-  if (row.skuId != null) stagedRemovedSkuIds.value.add(row.skuId);
+  if (row.skuId != null) {
+    const leaf = confirmedLayeredFields.value.at(-1);
+    const peers = leaf == null ? [] : specRows.value.filter((item) =>
+      item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim());
+    stagedRemovalPeers.value.set(row.skuId, new Set(peers.map(sourceRowIdentity)));
+  }
   specRows.value = specRows.value.filter((item) => item.id !== id);
 };
 const editSpec = (row: SpecRow) => {
@@ -2838,7 +2852,7 @@ const reactivateSpec = (row: SpecRow) => {
   specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);
 };
 const cancelSpecReactivation = (row: SpecRow) => {
-  if (specRows.value.length === 1 && stagedRemovedSkuIds.value.size) {
+  if (specRows.value.length === 1 && stagedRemovalPeers.value.size) {
     adminFeedback.warning('至少保留一个规格');
     return;
   }
@@ -2929,6 +2943,9 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     specDimensions: activeSpecDimensions.value,
     variantLabel: specVariantLabel,
     previousProduct: editingProduct.value ?? undefined,
+    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]
+      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))
+      .map(([skuId]) => skuId),
   }),
 });
 const buildOperationsPricePayload = (): Pick<

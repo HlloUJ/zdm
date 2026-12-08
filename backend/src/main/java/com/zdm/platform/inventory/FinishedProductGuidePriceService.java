@@ -42,7 +42,16 @@ public class FinishedProductGuidePriceService {
     if (requestedPrices == null || requestedPrices.isEmpty()) {
       throw new IllegalArgumentException("请完善每个成品规格的指导价");
     }
-    var previous = listPrices(productId).stream().collect(Collectors.toMap(FinishedProductGuidePrice::getSkuId, java.util.function.Function.identity()));
+    var normalized = normalizePrices(productId, requestedPrices, listPrices(productId), false);
+    mapper.delete(Wrappers.<FinishedProductGuidePrice>lambdaQuery()
+        .eq(FinishedProductGuidePrice::getFinishedProductId, productId)
+        .in(FinishedProductGuidePrice::getSkuId, normalized.stream().map(FinishedProductGuidePrice::getSkuId).toList()));
+    normalized.forEach(mapper::insert);
+  }
+
+  List<FinishedProductGuidePrice> normalizePrices(Long productId, List<FinishedProductGuidePrice> requestedPrices,
+      List<FinishedProductGuidePrice> previousPrices, boolean preserveArchived) {
+    var previous = previousPrices.stream().collect(Collectors.toMap(FinishedProductGuidePrice::getSkuId, java.util.function.Function.identity()));
     var setting = settingMapper.selectById(1L);
     List<FinishedProductGuidePrice> normalized = requestedPrices.stream()
         .map(price -> {
@@ -53,6 +62,12 @@ public class FinishedProductGuidePriceService {
               : price.getPriceSource();
           if (!List.of("auto", "manual").contains(source)) {
             throw new IllegalArgumentException("指导价来源不正确");
+          }
+          if (preserveArchived && existing != null && source.equals(existing.getPriceSource())
+              && existing.getPriceCoefficient() != null && existing.getPrice() != null
+              && normalizedPrice.getPriceCoefficient().compareTo(existing.getPriceCoefficient()) == 0
+              && normalizedPrice.getPrice().compareTo(existing.getPrice()) == 0) {
+            return existing;
           }
           if ("auto".equals(source) && (setting == null
               || normalizedPrice.getPriceCoefficient().compareTo(setting.getPriceCoefficient()) != 0)) {
@@ -66,10 +81,7 @@ public class FinishedProductGuidePriceService {
     if (distinctVariants != normalized.size()) {
       throw new IllegalArgumentException("同一成品规格只能填写一条指导价");
     }
-    mapper.delete(Wrappers.<FinishedProductGuidePrice>lambdaQuery()
-        .eq(FinishedProductGuidePrice::getFinishedProductId, productId)
-        .in(FinishedProductGuidePrice::getSkuId, normalized.stream().map(FinishedProductGuidePrice::getSkuId).toList()));
-    normalized.forEach(mapper::insert);
+    return normalized;
   }
 
   private FinishedProductGuidePrice normalize(Long productId, FinishedProductGuidePrice price) {

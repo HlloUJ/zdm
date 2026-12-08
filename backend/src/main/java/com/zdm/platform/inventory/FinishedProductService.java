@@ -280,7 +280,8 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
           : v.getCostPrice().setScale(2,java.math.RoundingMode.HALF_UP))) changedCosts.add(v.getId());
     }
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
-        updatedSku,editAudit.before(),editAudit.stores());
+        updatedSku,editAudit.before(),editAudit.stores(),
+        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList());
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,id,changedCosts);
@@ -396,30 +397,41 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       ProductAttributeVersionService.requireBinding(request.getTemplateVersionId(), request.getTemplateRevision(), existing.getTemplateVersionId(), existing.getTemplateRevision(), existing.getAttributeTemplateSnapshot());
     }
     Map<String,Object> before = operationLogs.snapshot(existing);
+    boolean specActivatedOrRemoved = false;
     if (priceOnly) {
-      specChanges.includeHistoryInLog(before, specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS));
+      var tasks = specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS);
+      specChanges.includeHistoryInLog(before, tasks);
       CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(),existing.getOperationsSpecRevision());
-      var tasks = specChanges.tasks(SPEC_KIND,id,CatalogSpecChanges.OPERATIONS);
       var costs = sourceCosts(existing);
       var guides = request.getGuidePrices();
       var tiers = request.getMarkupPrices();
       if (guides == null || tiers == null) throw new IllegalArgumentException("请完善价格");
+      var removals = request.getRemovedSkuIds();
+      var archives = CatalogSpecChanges.editableRemovals(tasks, removals);
       var priced = guides.stream().map(FinishedProductGuidePrice::getSkuId).collect(java.util.stream.Collectors.toSet());
-      boolean hasRemoval = !request.getRemovedSkuIds().isEmpty();
-      if ((!hasRemoval && priced.isEmpty()) || !costs.keySet().containsAll(priced)
+      var activePrices = priced.stream().filter(costs::containsKey).collect(java.util.stream.Collectors.toSet());
+      var pricing = CatalogSpecChanges.pricing(tasks);
+      if ((removals.isEmpty() && priced.isEmpty()) || priced.stream().anyMatch(sku -> !costs.containsKey(sku) && !archives.containsKey(sku))
+          || guides.size() != priced.size()
           || (!tiers.isEmpty() && !tiers.stream().map(FinishedProductPrice::getSkuId).collect(java.util.stream.Collectors.toSet()).equals(priced))
-          || (tasks.isEmpty() && !priced.equals(costs.keySet()))) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
-      if (!priced.isEmpty()) {
-        guides.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
-        tiers.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
-        existing.setVariants(existing.getVariants().stream().filter(v -> priced.contains(v.getId())).toList());
-        existing.setGuidePrices(guides);
-        existing.setMarkupPrices(tiers);
+          || (archives.isEmpty() && pricing.isEmpty() && removals.isEmpty() && !activePrices.equals(costs.keySet()))) {
+        throw new IllegalArgumentException(CatalogSpecChanges.STALE);
+      }
+      var confirmed = new LinkedHashSet<>(activePrices);
+      confirmed.retainAll(pricing);
+      specActivatedOrRemoved = !confirmed.isEmpty() || !removals.isEmpty();
+      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(before, tasks);
+      if (!activePrices.isEmpty()) {
+        var activeGuides = guides.stream().filter(price -> activePrices.contains(price.getSkuId())).toList();
+        var activeTiers = tiers.stream().filter(price -> activePrices.contains(price.getSkuId())).toList();
+        activeGuides.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
+        activeTiers.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
+        existing.setVariants(existing.getVariants().stream().filter(v -> activePrices.contains(v.getId())).toList());
+        existing.setGuidePrices(activeGuides);
+        existing.setMarkupPrices(activeTiers);
         writeValidator.validatePrices(existing);
-        priceService.replacePrices(id,tiers);
-        guidePriceService.replacePrices(id,guides);
-        var confirmed = new LinkedHashSet<>(priced);
-        confirmed.retainAll(CatalogSpecChanges.pricing(tasks));
+        priceService.replacePrices(id,activeTiers);
+        guidePriceService.replacePrices(id,activeGuides);
         if (!confirmed.isEmpty()) {
           priceService.requireCompletePrices(id,existing.getVariants());
           specChanges.markPendingPricingInLog(before, confirmed);
@@ -427,7 +439,26 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         jdbcTemplate.update("UPDATE finished_products SET guide_price=(SELECT g.price FROM finished_product_guide_prices g "
             + "JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
       }
-      specChanges.finishOperations(SPEC_KIND,id,priced,request.getRemovedSkuIds());
+      var editedArchives = new LinkedHashMap<Long, com.fasterxml.jackson.databind.node.ObjectNode>();
+      for (var guide : guides) {
+        var task = archives.get(guide.getSkuId());
+        if (task == null) continue;
+        var saved = task.snapshot();
+        var cost = CatalogSpecChanges.decimal(saved.path("variant").path("costPrice"));
+        var requestedTiers = tiers.stream().filter(price -> price.getSkuId().equals(guide.getSkuId())).toList();
+        requireSourceCost(cost, guide.getCostPrice());
+        requestedTiers.forEach(price -> requireSourceCost(cost, price.getCostPrice()));
+        var previousGuide = saved.path("guide").isObject()
+            ? List.of(objectMapper.convertValue(saved.get("guide"), FinishedProductGuidePrice.class))
+            : List.<FinishedProductGuidePrice>of();
+        var previousTiers = new java.util.ArrayList<FinishedProductPrice>();
+        saved.path("tiers").forEach(price -> previousTiers.add(objectMapper.convertValue(price, FinishedProductPrice.class)));
+        var nextGuide = guidePriceService.normalizePrices(id, List.of(guide), previousGuide, true).getFirst();
+        var nextTiers = priceService.normalizePrices(id, requestedTiers, previousTiers, true);
+        var next = specChanges.operationsPriceSnapshot(SPEC_KIND, task, nextGuide, nextTiers);
+        if (!saved.equals(next)) editedArchives.put(task.skuId(), next);
+      }
+      specChanges.finishOperations(SPEC_KIND,id,activePrices,removals,editedArchives);
     } else {
       String current = existing.getStatus();
       String target = request.getStatus();
@@ -461,8 +492,12 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     var editorTasks = specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS);
     updated.presentChanges(editorTasks);
     var after = operationLogs.snapshot(updated);
-    if (priceOnly) specChanges.includeHistoryInLog(after, editorTasks);
-    operationLogs.recordOperation(updated, before, after, "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
+    if (priceOnly) {
+      specChanges.includeHistoryInLog(after, editorTasks);
+      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(after, editorTasks);
+    }
+    operationLogs.recordOperation(updated, before, after,
+        "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null, specActivatedOrRemoved);
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 

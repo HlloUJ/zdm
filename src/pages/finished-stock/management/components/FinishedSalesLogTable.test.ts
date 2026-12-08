@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { commodityScopeKey } from '@/composables/useCommodityModule';
 import { it, expect, vi, afterEach } from 'vitest';
 import FinishedSalesLogTable from './FinishedSalesLogTable.vue';
 const loginUser = vi.hoisted(() => ({ clientCode: 'admin' }));
@@ -311,4 +312,27 @@ it('keeps missing tier columns and shows the recorded reason for each SKU', () =
   expect(content.children[0].props.theme).toBe('error');
   expect(content.children[0].children.default()).toBe('未配置价格系数，未生成价格');
   expect(vm.rows[0].level_25.price).toBeUndefined();
+});
+
+it.each(['supply-chain', 'admin', 'store'])('shows a newly active accessory only in the after comparison for %s', (client) => {
+  loginUser.clientCode = client;
+  const kept = [
+    { skuId: 1, variantLabel: '原规格一', stock: 2, displayMode: 'single' },
+    { skuId: 2, variantLabel: '原规格二', stock: 1, displayMode: 'single' },
+  ];
+  const added = { skuId: 3, variantLabel: '新增规格', stock: 1, displayMode: 'single' };
+  const before = { 销售规格: client === 'admin' ? [...kept, { ...added, specPricingPending: true }] : kept };
+  const after = { 销售规格: [...kept, added] };
+  const comparison = (side: 'before' | 'after', snapshot: typeof before, other: typeof before) => {
+    const wrapper = mount(FinishedSalesLogTable, {
+      shallow: true,
+      global: { provide: { [commodityScopeKey as symbol]: 'accessory' } },
+      props: { side, snapshot, other, supplyEdit: client === 'supply-chain', storeMode: client === 'store' },
+    });
+    return (wrapper.vm as unknown as { rows: { skuId: number; specLogState: string }[] }).rows;
+  };
+  expect(comparison('before', before, after).map((row) => row.skuId)).toEqual([1, 2]);
+  const afterRows = comparison('after', after, before);
+  expect(afterRows.map((row) => row.skuId)).toEqual([1, 2, 3]);
+  expect(afterRows.map((row) => row.specLogState)).toEqual(['', '', 'added']);
 });

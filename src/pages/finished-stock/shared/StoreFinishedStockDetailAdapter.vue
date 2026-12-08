@@ -83,10 +83,17 @@ const displayVariants = computed(() => {
     };
   });
   const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);
-  const handled = new Set(removedSpecs.value.filter((task) => task.handled).map((task) => task.skuId));
-  const leaf = rows[0]?.displayMode === 'layered' ? displayDimensions.value.at(-1)?.key : undefined;
-  return visibleSalesSpecRows(rows, (variant) => variant.id != null && handled.has(variant.id),
-    leaf ? (variant) => variant.salesAttributes?.[leaf] : undefined);
+  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));
+  const fields = rows[0]?.displayMode === 'layered' ? displayDimensions.value : [];
+  return visibleSalesSpecRows(rows, (variant) => {
+    const archive = variant.id == null ? undefined : history.get(variant.id);
+    return {
+      skuId: variant.id,
+      removed: archive?.handled,
+      dimensions: fields.map((field) => variant.salesAttributes?.[field.key]),
+      peerSkuIds: archive?.snapshot?.peerSkuIds,
+    };
+  });
 });
 const detail = computed(() => ({
   id: props.product.productId,

@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { getLoginUser } from '@/services/auth';
+import { useCommodityModule } from '@/composables/useCommodityModule';
 import PriceSourceToggle from './PriceSourceToggle.vue';
 import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
@@ -62,9 +63,11 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
   priceMode?: string;
   specRemoval?: 'pending' | 'handled';
   specPricingPending?: boolean;
+  peerSkuIds?: number[];
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
+const accessory = useCommodityModule().scope === 'accessory';
 const isSupplyChain = computed(() => getLoginUser().clientCode === 'supply-chain');
 const showGuidePriceSource = computed(() => !props.storeMode && getLoginUser().clientCode === 'admin');
 function list<T>(field: string): T[] {
@@ -115,8 +118,19 @@ const variants = computed(() => {
         ...ownVariants.value.filter((row) => !otherBySku.value.has(variantIdentity(row))),
       ]
     : ownVariants.value;
-  const leaf = dimensions.value.at(-1)?.key;
-  return visibleSalesSpecRows(candidates, locallyRemoved, leaf ? (row) => row.salesAttributes?.[leaf] : undefined);
+  const previousSkuIds = otherVariants.value.flatMap((variant) => {
+    const id = variantIdentity(variant);
+    return typeof id === 'number' ? [id] : [];
+  });
+  const presented = accessory && props.side === 'before'
+    ? candidates.filter((row) => !row.specPricingPending)
+    : candidates;
+  return visibleSalesSpecRows(presented, (row) => ({
+    skuId: variantIdentity(row),
+    removed: locallyRemoved(row),
+    dimensions: dimensions.value.map((dimension) => row.salesAttributes?.[dimension.key]),
+    peerSkuIds: legacyRemoved(row) && previousSkuIds.length ? previousSkuIds : row.peerSkuIds,
+  }));
 });
 function variantState(variant: LoggedVariant) {
   const other = otherBySku.value.get(variantIdentity(variant));
@@ -124,7 +138,8 @@ function variantState(variant: LoggedVariant) {
   if (props.side === 'before' && (other?.specRemoval === 'handled' || (props.supplyEdit && !recordedHistory.value && !other))) {
     return 'removed';
   }
-  if (props.side === 'after' && props.supplyEdit && !other && !variant.specRemoval) return 'added';
+  if (props.side === 'after' && !variant.specRemoval &&
+      ((props.supplyEdit && !other) || (accessory && (!other || other.specPricingPending)))) return 'added';
   return '';
 }
 const rowState = (row: TableRowData) => row.specLogState as string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSpecEditorCellSpan, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';
+import { createSpecEditorCellSpan, visibleSalesSpecRows, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';
 import { reactive } from 'vue';
 import { copySpecDimensions, editableSalesFields, layeredCellSpan, orderLayeredRows } from './layeredSpecs';
 
@@ -75,10 +75,12 @@ describe('分层规格的共用单元格', () => {
   it.each([2, 3])('%i 层规格沿用原合并范围，共用单元格与实际删除行分别着色', (layers) => {
     const span = createSpecEditorCellSpan(rows, fields.slice(0, layers));
     expect(span({ rowIndex: 0, col: column('group') })).toEqual({ rowspan: 4, colspan: 1 });
-    expect(span({ rowIndex: 0, col: column('subgroup') })).toEqual({ rowspan: 2, colspan: 1 });
-    expect(span({ rowIndex: 1, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });
+    expect(span({ rowIndex: 0, col: column('subgroup') })).toEqual({ rowspan: layers === 3 ? 2 : 1, colspan: 1 });
+    expect(span({ rowIndex: 1, col: column('subgroup') })).toEqual(layers === 3
+      ? { rowspan: 0, colspan: 0 } : { rowspan: 1, colspan: 1 });
     expect(span({ rowIndex: 2, col: column('group') })).toEqual({ rowspan: 0, colspan: 0 });
-    expect(span({ rowIndex: 3, col: column('subgroup') })).toEqual({ rowspan: 0, colspan: 0 });
+    expect(span({ rowIndex: 3, col: column('subgroup') })).toEqual(layers === 3
+      ? { rowspan: 0, colspan: 0 } : { rowspan: 1, colspan: 1 });
     if (layers === 3) expect(span({ rowIndex: 0, col: column('option') })).toEqual({ rowspan: 1, colspan: 1 });
 
     const columns = withSpecEditorCellStyles(fields.map(column), rows, span);
@@ -91,12 +93,47 @@ describe('分层规格的共用单元格', () => {
     }
     expect(cellClass(0, 0)).toBe('spec-mixed-shared-cell');
     expect(cellClass(1, 0)).toBe('');
-    expect(cellClass(1, 2)).toBe('spec-mixed-shared-cell');
+    expect(cellClass(1, 2)).toBe(layers === 3 ? 'spec-mixed-shared-cell' : '');
     expect(cellClass(2, 0)).toBe('');
+  });
+
+  it.each([2, 3])('%i 层同名规格各占一行，只有上级属性可合并', (count) => {
+    const values = Array.from({ length: 2 }, () => fields.slice(0, count));
+    expect(layeredCellSpan(values, 0, 0)).toEqual({ rowspan: 2, colspan: 1 });
+    expect(layeredCellSpan(values, 0, count - 1)).toEqual({ rowspan: 1, colspan: 1 });
+    expect(layeredCellSpan(values, 1, count - 1)).toEqual({ rowspan: 1, colspan: 1 });
   });
 
   it('单层展示按规格行排列', () => {
     const span = createSpecEditorCellSpan(rows, []);
     expect(span({ rowIndex: 0, col: column('group') })).toEqual({});
+  });
+});
+
+describe('删除规格按原 SKU 关系保留展示', () => {
+  const archived = { skuId: 400, dimensions: ['选项1', '10003'], removed: true, peerSkuIds: [300] };
+  const originalPeer = { skuId: 300, dimensions: ['选项2', '10003'] };
+  const freshDraft = { dimensions: ['选项1', '10003'] };
+  const savedReplacement = { ...freshDraft, skuId: 250 };
+  const savedOtherBranch = { skuId: 200, dimensions: ['选项3', '10003'] };
+
+  it('原组还有规格时显示已删除行，重新创建同一组合时只显示新行', () => {
+    const partial = [archived, originalPeer];
+    expect(visibleSalesSpecRows(partial, (row) => row)).toEqual(partial);
+    expect(visibleSalesSpecRows([...partial, freshDraft], (row) => row)).toEqual([originalPeer, freshDraft]);
+    expect(visibleSalesSpecRows([...partial, savedReplacement], (row) => row)).toEqual([originalPeer, savedReplacement]);
+  });
+
+  it('整组删除后，同名草稿和不同分支的新 SKU 都不会带回旧行', () => {
+    expect(visibleSalesSpecRows([archived, freshDraft], (row) => row)).toEqual([freshDraft]);
+    expect(visibleSalesSpecRows([archived, savedOtherBranch], (row) => row)).toEqual([savedOtherBranch]);
+  });
+
+  it('有待确认的上游删除继续显示，且单层的本端已删除行隐藏', () => {
+    const pending = { ...archived, removed: false };
+    expect(visibleSalesSpecRows([pending, savedReplacement], (row) => row)).toEqual([pending, savedReplacement]);
+    const oldSingle = { ...archived, dimensions: [] };
+    expect(visibleSalesSpecRows([oldSingle, { ...savedReplacement, dimensions: [] }], (row) => row))
+      .toEqual([{ ...savedReplacement, dimensions: [] }]);
   });
 });

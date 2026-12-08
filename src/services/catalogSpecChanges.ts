@@ -15,13 +15,22 @@ export interface CatalogSpecTask {
       sizeValue?: string;
       stock?: number | null;
       costPrice?: number | null;
+      priceMode?: 'auto' | 'manual';
       salePrice?: number | null;
       saleCoefficient?: number | null;
     };
+    peerSkuIds?: number[];
     attributeNames?: Record<string, string>;
     dimensions?: { key: string; name: string; values: string[] }[];
-    guide?: { price?: number | null; priceCoefficient?: number | null };
-    tiers?: { storeLevelId?: number; storeLevelName?: string; price?: number | null; priceCoefficient?: number | null }[];
+    guide?: { price?: number | null; priceCoefficient?: number | null; priceSource?: 'auto' | 'manual' };
+    tiers?: {
+      storeLevelId?: number;
+      storeLevelName?: string;
+      price?: number | null;
+      priceCoefficient?: number | null;
+      priceSource?: 'auto' | 'manual';
+      sourceConfigurationId?: number;
+    }[];
   };
 }
 

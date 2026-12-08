@@ -25,6 +25,7 @@ export function editableSalesFields<T extends { key: string }>(fields: T[], laye
 export function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {
   if (fieldIndex < 0 || !values[rowIndex]) return {};
   const row = values[rowIndex];
+  if (fieldIndex === row.length - 1) return { rowspan: 1, colspan: 1 };
   const sameGroup = (candidate: number) =>
     row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);
   if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };

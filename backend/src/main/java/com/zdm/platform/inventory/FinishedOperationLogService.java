@@ -167,13 +167,24 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     record(product, before, after, type);
   }
 
+  void recordOperation(FinishedProduct product, Map<String, Object> before, Map<String, Object> after,
+      String type, boolean includeStock) {
+    record(product, before, after, type, includeStock);
+  }
+
   private void record(FinishedProduct product, Map<String, Object> before, Map<String, Object> after, String forcedType) {
+    record(product, before, after, forcedType, false);
+  }
+
+  private void record(FinishedProduct product, Map<String, Object> before, Map<String, Object> after,
+      String forcedType, boolean includeStock) {
     Map<String, Object> changes = new LinkedHashMap<>();
     Map<String, Object> source = after == null ? before : after;
     source.forEach((key, value) -> {
       Object old = before == null ? null : before.get(key);
       Object next = after == null ? null : value;
-      if (before == null || after == null || !Objects.equals(json.valueToTree(old), json.valueToTree(next))) {
+      if (before == null || after == null || (includeStock && "总库存".equals(key))
+          || !Objects.equals(json.valueToTree(old), json.valueToTree(next))) {
         Map<String, Object> change = new LinkedHashMap<>();
         change.put("before", old);
         change.put("after", next);

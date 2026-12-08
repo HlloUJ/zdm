@@ -70,7 +70,17 @@ public class AccessoryProductPriceService {
 
   @Transactional
   public void replacePrices(Long productId, List<AccessoryProductPrice> requestedPrices) {
-    List<AccessoryProductPrice> existingPrices = listPrices(productId);
+    var normalized = normalizePrices(productId, requestedPrices, listPrices(productId), false);
+    if (normalized.isEmpty()) return;
+    mapper.delete(Wrappers.<AccessoryProductPrice>lambdaQuery()
+        .eq(AccessoryProductPrice::getAccessoryProductId, productId)
+        .in(AccessoryProductPrice::getStoreLevelId, normalized.stream().map(AccessoryProductPrice::getStoreLevelId).distinct().toList())
+        .in(AccessoryProductPrice::getSkuId, normalized.stream().map(AccessoryProductPrice::getSkuId).distinct().toList()));
+    normalized.forEach(mapper::insert);
+  }
+
+  List<AccessoryProductPrice> normalizePrices(Long productId, List<AccessoryProductPrice> requestedPrices,
+      List<AccessoryProductPrice> existingPrices, boolean preserveArchived) {
     Map<Long, String> levelNames = new LinkedHashMap<>();
     storeLevelDirectory.listOperationalPricingLevels().forEach(level -> levelNames.put(level.id(), level.name()));
     existingPrices.forEach(price -> {
@@ -80,7 +90,7 @@ public class AccessoryProductPriceService {
     });
     Set<Long> expectedIds = levelNames.keySet();
     if (expectedIds.isEmpty() && (requestedPrices == null || requestedPrices.isEmpty())) {
-      return;
+      return List.of();
     }
     if (requestedPrices == null || requestedPrices.isEmpty()) {
       throw new IllegalArgumentException("请完善全部配件价格");
@@ -102,15 +112,19 @@ public class AccessoryProductPriceService {
         AccessoryProductPrice existing = existingPrices.stream().filter(item ->
             skuId.equals(item.getSkuId()) && price.getStoreLevelId().equals(item.getStoreLevelId()))
             .findFirst().orElse(null);
-        applySource(result, price, existing, configurations.get(price.getStoreLevelId()));
-        normalized.add(result);
+        if (preserveArchived && existing != null
+            && (price.getPriceSource() == null || price.getPriceSource().equals(existing.getPriceSource()))
+            && existing.getPriceCoefficient() != null && existing.getPrice() != null
+            && result.getPriceCoefficient().compareTo(existing.getPriceCoefficient()) == 0
+            && result.getPrice().compareTo(existing.getPrice()) == 0) {
+          normalized.add(existing);
+        } else {
+          applySource(result, price, existing, configurations.get(price.getStoreLevelId()));
+          normalized.add(result);
+        }
       });
     });
-    mapper.delete(Wrappers.<AccessoryProductPrice>lambdaQuery()
-        .eq(AccessoryProductPrice::getAccessoryProductId, productId)
-        .in(AccessoryProductPrice::getStoreLevelId, expectedIds)
-        .in(AccessoryProductPrice::getSkuId, byVariant.keySet()));
-    normalized.forEach(mapper::insert);
+    return normalized;
   }
 
   private AccessoryProductPrice normalize(Long productId, Long skuId, AccessoryProductPrice price,

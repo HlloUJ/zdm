@@ -5,12 +5,14 @@ import com.zdm.platform.common.OperationBlockedException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -577,6 +579,7 @@ public class StoreFinishedProductService {
     CatalogSpecChanges.checkRevision(revision,number(listing.get("spec_revision")));
     var tasks = specChanges.tasks(SPEC_KIND,number(source.get("id")),id);
     var pending = CatalogSpecChanges.pricing(tasks);
+    var archives = CatalogSpecChanges.editableRemovals(tasks, removed);
     boolean removalOnly = inputs != null && inputs.isEmpty() && !removed.isEmpty();
     if (removalOnly) categoryId = number(listing.get("store_category_id"));
     var context = salePrices.context(store.storeId(), List.of(id));
@@ -590,7 +593,7 @@ public class StoreFinishedProductService {
     var visible = variants.stream().map(FinishedProductVariant::getId).collect(java.util.stream.Collectors.toSet());
     if (inputs == null || inputs.stream().anyMatch(Objects::isNull)
         || inputs.stream().map(SalePriceInput::skuId).distinct().count() != inputs.size()
-        || !visible.containsAll(inputs.stream().map(SalePriceInput::skuId).toList())
+        || inputs.stream().anyMatch(input -> !visible.contains(input.skuId()) && !archives.containsKey(input.skuId()))
         || (tasks.isEmpty() && inputs.size() != visible.size())
         || (!tasks.isEmpty() && inputs.isEmpty() && !removalOnly)) {
       throw new IllegalArgumentException(CatalogSpecChanges.STALE);
@@ -603,11 +606,22 @@ public class StoreFinishedProductService {
     specChanges.includeHistoryInLog(beforeSales, beforeView.specChanges());
     if (product.getAttributeDisplayOrder() != null) { beforeSales.put("字段顺序", product.getAttributeDisplayOrder()); }
     boolean salesChanged = false;
+    var editedArchives = new LinkedHashMap<Long, ObjectNode>();
     Map<Long, StoreFinishedSalePriceService.Price> prepared = new LinkedHashMap<>();
     for (SalePriceInput input : inputs) {
       if (!List.of("auto", "manual").contains(Objects.toString(input.priceMode(), ""))) { throw new IllegalArgumentException("商品售价模式不正确"); }
-      BigDecimal partner = partnerPrice(store, product, input.skuId());
-      var before = context.effective(id, input.skuId(), previousCategory, partner);
+      var archived = archives.get(input.skuId());
+      BigDecimal partner;
+      StoreFinishedSalePriceService.Price before;
+      if (archived == null) {
+        partner = partnerPrice(store, product, input.skuId());
+        before = context.effective(id, input.skuId(), previousCategory, partner);
+      } else {
+        partner = CatalogSpecChanges.decimal(archived.snapshot().path("tiers").path(0).path("price"));
+        var variant = archived.snapshot().path("variant");
+        before = new StoreFinishedSalePriceService.Price(CatalogSpecChanges.decimal(variant.path("salePrice")),
+            variant.path("priceMode").asText("manual"), CatalogSpecChanges.decimal(variant.path("saleCoefficient")));
+      }
       StoreFinishedSalePriceService.Price next;
       String mode = input.preservePricing() ? before.mode() : input.priceMode();
       if ("auto".equals(mode)) {
@@ -641,21 +655,38 @@ public class StoreFinishedProductService {
       if (pending.contains(input.skuId()) && (next.amount() == null || next.coefficient() == null)) {
         throw new FieldValidationException("skus." + input.skuId() + ".salePrice","请完善商品售价和系数");
       }
-      if (!before.sameValues(next)) salesChanged = true;
-      prepared.put(input.skuId(), next);
+      boolean changed = !before.sameValues(next);
+      salesChanged |= changed;
+      if (archived == null) {
+        prepared.put(input.skuId(), next);
+      } else if (changed) {
+        ObjectNode updatedArchive = archived.snapshot().deepCopy();
+        var variant = (ObjectNode) updatedArchive.get("variant");
+        variant.put("salePrice", next.amount());
+        variant.put("saleCoefficient", next.coefficient());
+        variant.put("priceMode", next.mode());
+        editedArchives.put(input.skuId(), updatedArchive);
+      }
     }
+    var confirmed = new LinkedHashSet<>(prepared.keySet());
+    confirmed.retainAll(pending);
+    boolean specActivatedOrRemoved = !confirmed.isEmpty() || !removed.isEmpty();
+    if (specActivatedOrRemoved) specChanges.recordEffectiveStock(beforeSales, beforeView.specChanges());
+    if (!confirmed.isEmpty()) specChanges.markPendingPricingInLog(beforeSales, confirmed);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
-    specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed);
+    specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
     boolean complete = prepared.size() == visible.size() && !prepared.isEmpty() && prepared.values().stream().allMatch(price -> price.amount() != null && price.coefficient() != null);
     jdbc.update("UPDATE store_finished_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
         categoryId, complete, id, store.tenantId(), store.storeId());
     ProductView updated = detail(id);
-    if (salesChanged || !removed.isEmpty()) {
+    if (salesChanged || specActivatedOrRemoved) {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
       specChanges.includeHistoryInLog(afterSales, updated.specChanges());
+      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(afterSales, updated.specChanges());
       if (product.getAttributeDisplayOrder() != null) { afterSales.put("字段顺序", product.getAttributeDisplayOrder()); }
       beforeSales.forEach((field, beforeValue) -> {
-        if (!Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
+        if ((specActivatedOrRemoved && "总库存".equals(field))
+            || !Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
           changes.put(field, change(beforeValue, afterSales.get(field)));
         }
       });

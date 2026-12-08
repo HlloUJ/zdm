@@ -28,7 +28,7 @@ async function expectSpecCancelStyle(cancel: Locator, edit: Locator) {
   }).toBeCloseTo(0, 0);
 }
 
-export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean) => Promise<Locator>) {
+export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean) => Promise<Locator>) {
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
       const dialog = await openEditor(page, 'layered', depth);
@@ -68,6 +68,42 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(table.locator('tr.spec-removal-handled')).toHaveCount(1);
     });
   }
+  test('published same-name specification remains separate from retired SKUs after saving and reopening', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', undefined, false, false, true);
+    const sizes = dialog.locator('.spec-group').filter({ hasText: '尺寸' });
+    await sizes.getByRole('button', { name: '新增属性值', exact: true }).click();
+    await sizes.getByPlaceholder('请输入尺寸', { exact: true }).last().fill('10003');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+
+    const table = page.locator('.spec-table-block');
+    const rows = table.locator('tbody tr').filter({ has: page.getByRole('cell', { name: '10003', exact: true }) });
+    const expectOnlyNewRows = async () => {
+      await expect(rows).toHaveCount(2);
+      await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
+      await expect(table.getByText('91.25', { exact: true })).toHaveCount(0);
+      await expect(table.locator('tbody tr')).toHaveCount(4);
+    };
+    await expectOnlyNewRows();
+    for (const row of await rows.all()) {
+      await row.getByPlaceholder('请输入价格', { exact: true }).fill('33');
+      await row.locator('.quantity-editor input').fill('1');
+    }
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants } = (await saving).postDataJSON();
+    const newRows = variants.filter((row: { salesAttributes: Record<string, string> }) => row.salesAttributes.attribute_3 === '10003');
+    expect(newRows).toHaveLength(2);
+    for (const row of newRows) {
+      expect(row.id).toBeUndefined();
+      expect(row.reactivatedFromSkuId).toBeUndefined();
+    }
+    await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+    await page.getByText('编辑', { exact: true }).first().click();
+    await expectOnlyNewRows();
+  });
+
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 900 });
     const dialog = await openEditor(page, 'layered', undefined, true);

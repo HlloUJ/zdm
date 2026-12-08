@@ -101,7 +101,7 @@
                       </div>
                     </template>
                     <template #sale="{ row }">
-                      <div v-if="row.removedSpec" class="removed-spec-price">
+                      <div v-if="row.removedSpec && (row.removedSpec.handled || !drafts[row.skuId])" class="removed-spec-price">
                         <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient) }}</span>
                         <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice) }}</span>
                       </div>
@@ -114,7 +114,7 @@
                           placeholder="系数"
                           label="系数"
                           :submitted="submitted"
-                          :optional="mayCarryIncomplete(sku(row.skuId)) && sku(row.skuId).saleCoefficient == null"
+                          :optional="canLeaveBlank(sku(row.skuId), 'saleCoefficient')"
                           @change="editDraftCoefficient(drafts[row.skuId], $event, sku(row.skuId).costPrice)"
                         />
                         <SpecPriceInput
@@ -125,7 +125,7 @@
                           label="商品售价"
                           placeholder="售价"
                           :submitted="submitted"
-                          :optional="mayCarryIncomplete(sku(row.skuId)) && sku(row.skuId).salePrice == null"
+                          :optional="canLeaveBlank(sku(row.skuId), 'salePrice')"
                           @change="editDraftPrice(drafts[row.skuId], $event, sku(row.skuId).costPrice)"
                         />
                         <PriceSourceToggle
@@ -371,8 +371,30 @@ const categories = ref<StoreFinishedEditCategory[]>([]);
 const unpricedPending = new Set(props.product.skus
   .filter((item) => pendingPrices.value.has(item.skuId) && item.salePrice == null && item.saleCoefficient == null)
   .map((item) => item.skuId));
+const archivedSkus = (props.product.specChanges ?? []).flatMap((task): StoreSkuPrice[] => {
+  const snapshot = task.snapshot;
+  const variant = snapshot?.variant;
+  if (task.state !== 'removed' || task.handled || !variant) return [];
+  return [{
+    skuId: task.skuId,
+    label: variant.variantLabel,
+    stock: variant.stock ?? 0,
+    costPrice: snapshot?.tiers?.[0]?.price ?? null,
+    guidePrice: snapshot?.guide?.price ?? null,
+    salePrice: variant.salePrice ?? null,
+    saleCoefficient: variant.saleCoefficient ?? null,
+    priceMode: variant.priceMode ?? 'manual',
+    displayMode: variant.displayMode,
+    salesAttributes: variant.salesAttributes,
+  }];
+});
+const archivedIds = new Set(archivedSkus.map((item) => item.skuId));
+const pricingSkus = computed(() => [
+  ...props.product.skus,
+  ...archivedSkus.filter((item) => !removedSkuIds.value.includes(item.skuId)),
+]);
 const draftCoefficient = props.product.storeCategoryId == null ? null : props.product.categoryCoefficient ?? null;
-const drafts = reactive(Object.fromEntries(props.product.skus.map((item) => [
+const drafts = reactive(Object.fromEntries(pricingSkus.value.map((item) => [
   item.skuId, createSalePriceDraft(item, unpricedPending.has(item.skuId) ? draftCoefficient : undefined),
 ])));
 const submitted = ref(false);
@@ -394,11 +416,11 @@ const batchOptions = computed(() => {
     : [{ key: '__sku_label__', label: '商品规格' }];
   return fields.map((field) => ({
     ...field,
-    values: [...new Set(props.product.skus.map((item) => batchSkuValue(item, field.key)).filter(Boolean))],
+    values: [...new Set(pricingSkus.value.map((item) => batchSkuValue(item, field.key)).filter(Boolean))],
   }));
 });
 const batchSkus = computed(() =>
-  props.product.skus.filter((item) =>
+  pricingSkus.value.filter((item) =>
     batchOptions.value.every((field) => {
       const selected = batchFilters[field.key] ?? [];
       return !selected.length || selected.includes(batchSkuValue(item, field.key));
@@ -447,17 +469,21 @@ function mayCarryIncomplete(item: StoreSkuPrice) {
     carriesPrice(drafts[item.skuId], item);
 }
 const categoryChanged = computed(() => (form.categoryId ?? null) !== props.product.storeCategoryId);
-const changedPriceRows = computed(() => props.product.skus.filter((item) => {
+function canLeaveBlank(item: StoreSkuPrice, field: 'salePrice' | 'saleCoefficient') {
+  return item[field] == null && (mayCarryIncomplete(item) || (archivedIds.has(item.skuId) && !priceChanged(item)));
+}
+function priceChanged(item: StoreSkuPrice) {
   const draft = drafts[item.skuId];
   if (unpricedPending.has(item.skuId)) return draft.mode === 'manual';
   return draft.mode !== (item.priceMode || 'manual') || !carriesPrice(draft, item);
-}));
+}
+const changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));
 const removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);
 const coefficient = computed(() => selectedLeaf.value?.coefficient ?? null);
-const sku = (id: number) => props.product.skus.find((item) => item.skuId === id)!;
+const sku = (id: number) => pricingSkus.value.find((item) => item.skuId === id)!;
 const canFollow = (id: number) => ready.value && coefficient.value != null && sku(id).costPrice != null;
 function changeCategory() {
-  props.product.skus.forEach((item) =>
+  pricingSkus.value.forEach((item) =>
     changeDraftCategory(drafts[item.skuId], item, coefficient.value, unpricedPending.has(item.skuId)));
 }
 function toggleSource(id: number) {
@@ -505,7 +531,9 @@ async function save() {
     }
     const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;
     if (categoryId === undefined) return;
-    const rows = removals.length && !categoryChanged.value ? changedPriceRows.value : props.product.skus;
+    const rows = removals.length && !categoryChanged.value
+      ? changedPriceRows.value
+      : [...props.product.skus, ...changedPriceRows.value.filter((item) => archivedIds.has(item.skuId))];
     if (
       rows.some(
         (item) =>

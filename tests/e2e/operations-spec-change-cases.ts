@@ -106,8 +106,11 @@ export function registerOperationsSpecChangeCase(
     ]);
     expect(Math.abs(buttonBox!.x + buttonBox!.width / 2 - videoBlockBox!.x - videoBlockBox!.width / 2)).toBeLessThanOrEqual(1);
     await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
-    await expect(historical).toContainText('25.00');
-    await expect(historical.locator('input')).toHaveCount(0);
+    const archivedPrice = historical.getByPlaceholder('请输入价格', { exact: true });
+    await expect(archivedPrice).toHaveValue('25.00');
+    await archivedPrice.fill('30');
+    await archivedPrice.blur();
+    await expect(archivedPrice).toHaveValue('30.00');
     await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
     await expect(historical.getByText('已删除', { exact: true })).toHaveCount(0);
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
