@@ -283,10 +283,6 @@
   );
 }
 
-:deep(.spec-table-block--stable-feedback .t-table__content > table > tbody > tr > td) {
-  white-space: nowrap;
-}
-
 /* Short table feedback uses the price row's existing reserved space. */
 :deep(.spec-table-block--stable-feedback .t-input__tips) {
   margin-bottom: calc(-1 * var(--td-line-height-body-small));
