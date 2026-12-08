@@ -24,6 +24,8 @@ public class AccessorySupplyEditAuditService {
   @org.springframework.beans.factory.annotation.Autowired
   private AccessoryStateActivityService stateActivities;
   @org.springframework.beans.factory.annotation.Autowired
+  private CatalogSpecChanges specChanges;
+  @org.springframework.beans.factory.annotation.Autowired
   private com.zdm.platform.storeexit.StoreExitTargetService exitTargets;
   private final JdbcTemplate jdbc;
   private final ObjectMapper json;
@@ -36,7 +38,8 @@ public class AccessorySupplyEditAuditService {
   }
 
   record StoreSnapshot(long id, long tenantId, long storeId, String status, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
-  record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores) {}
+  record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores,
+      List<CatalogSpecChanges.Task> sourceHistory, Map<CatalogSpecChanges.Owner, List<CatalogSpecChanges.Task>> storeHistory) {}
 
   EditContext prepare(AccessoryProduct product, Map<String, Object> before) {
     JsonNode snapshot = json.valueToTree(before);
@@ -52,7 +55,10 @@ public class AccessorySupplyEditAuditService {
         ORDER BY listing.id FOR UPDATE
         """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("id"), row.getLong("tenant_id"), row.getLong("store_id"), row.getString("status"),
             storeSnapshot(snapshot, row.getLong("id"), row.getObject("store_level_id", Long.class))), product.getId());
-    return new EditContext(snapshot, product.getSourceStatus(), stores);
+    var storeHistory = specChanges.editorTasks(CatalogSpecChanges.Kind.ACCESSORY, product.getId(),
+        stores.stream().map(StoreSnapshot::id).toList());
+    return new EditContext(snapshot, product.getSourceStatus(), stores,
+        specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()), storeHistory);
   }
 
   void record(AccessoryProduct product, EditContext context, Map<String, Object> afterMap) {
@@ -87,6 +93,10 @@ public class AccessorySupplyEditAuditService {
     sourceBefore.put("状态", context.sourceStatus()); sourceAfter.put("状态", product.getSourceStatus());
     sourceBefore.remove(List.of("指导价", "层级价格")); sourceAfter.remove(List.of("指导价", "层级价格"));
     if (logSourceEdit) {
+      if (sales) {
+        specChanges.includeHistoryInLog(sourceBefore, context.sourceHistory());
+        specChanges.includeHistoryInLog(sourceAfter, specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()));
+      }
       writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }
     if (!sales) { return; }
@@ -96,8 +106,12 @@ public class AccessorySupplyEditAuditService {
       if (StoreSalePriceBasis.from(store.snapshot(), level).equals(StoreSalePriceBasis.from(after, level))) { continue; }
       String nextStatus = salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId());
       if (Objects.equals(store.status(), nextStatus)) { continue; }
-      JsonNode next = storeSnapshot(after, store.id(), level);
-      ObjectNode changes = changes(store.snapshot(), next, changed, sales, event);
+      ObjectNode previous = (ObjectNode) store.snapshot().deepCopy();
+      ObjectNode next = (ObjectNode) storeSnapshot(after, store.id(), level);
+      var owner = new CatalogSpecChanges.Owner(product.getId(), store.id());
+      specChanges.includeHistoryInLog(previous, context.storeHistory().getOrDefault(owner, List.of()));
+      specChanges.includeHistoryInLog(next, specChanges.editorTasks(CatalogSpecChanges.Kind.ACCESSORY, product.getId(), store.id()));
+      ObjectNode changes = changes(previous, next, changed, sales, event);
       changes.set("状态", json.createObjectNode().put("before", store.status()).put("after", nextStatus));
       changes.set("下架原因", json.createObjectNode().putNull("before").put("after", StoreAccessorySalePriceService.ATTENTION));
       changes.set("售价待补齐", json.createObjectNode().put("before", store.snapshot().path("售价待补齐").asBoolean()).put("after", next.path("售价待补齐").asBoolean()));

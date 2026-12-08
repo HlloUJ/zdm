@@ -173,35 +173,68 @@ it.each(['single', 'layered'])(
   },
 );
 
-it('marks additions and retains deleted rows with historical prices', () => {
+it.each([2, 3])('keeps %i-layer log rows in the recorded branches until the last occurrence is removed', (depth) => {
+  const dimensions = [
+    { key: 'color', name: '颜色', values: ['白', '黑'] },
+    ...(depth === 3 ? [{ key: 'material', name: '材质', values: ['木'] }] : []),
+    { key: 'size', name: '尺寸', values: ['10010', '10011'] },
+  ];
+  const variant = (skuId: number, color: string, size: string, specRemoval?: 'pending' | 'handled') => ({
+    skuId, variantLabel: size, specRemoval, displayMode: 'layered', stock: 1,
+    salesAttributes: { color, material: '木', size },
+  });
+  const before = { 规格维度: dimensions, 销售规格: [
+    variant(1, '白', '10010', 'pending'), variant(2, '白', '10011', 'handled'),
+    variant(3, '黑', '10010'), variant(4, '黑', '10011'),
+  ] };
+  const after = { ...before, 销售规格: [
+    variant(1, '白', '10010', 'handled'), variant(2, '白', '10011', 'handled'),
+    variant(3, '黑', '10010'), variant(4, '黑', '10011'),
+  ] };
   const wrapper = mount(FinishedSalesLogTable, {
     shallow: true,
-    props: {
-      supplyEdit: true,
-      side: 'after',
-      highlightChanges: true,
-      snapshot: {
-        销售规格: [
-          { skuId: 2, variantLabel: '保留', stock: 1 },
-          { skuId: 3, variantLabel: '新增', stock: 1 },
-        ],
-      },
-      other: {
-        销售规格: [
-          { skuId: 1, variantLabel: '删除', stock: 1 },
-          { skuId: 2, variantLabel: '保留', stock: 1 },
-        ],
-        指导价: [{ skuId: 1, price: 123 }],
-      },
-    },
+    props: { snapshot: before, other: after, side: 'before', highlightChanges: true },
   });
-  const vm = wrapper.vm as unknown as { rows: any[]; rowState: (row: any) => string };
-  expect(vm.rows.map((row) => row.skuId)).toEqual([1, 2, 3]);
-  expect(vm.rowState(vm.rows[0])).toBe('deleted');
-  expect(vm.rows[0].guide.price).toBe(123);
-  expect(vm.rowState(vm.rows[2])).toBe('added');
+  const vm = wrapper.vm as unknown as {
+    rows: Record<string, unknown>[];
+    rowState: (row: Record<string, unknown>) => string;
+    span: (cell: { rowIndex: number; col: { colKey: string } }) => { rowspan?: number };
+  };
+  expect(vm.rows.map((row) => row.skuId)).toEqual([1, 2, 3, 4]);
+  expect(vm.rowState(vm.rows[0])).toBe('removed');
+  expect(vm.rowState(vm.rows[1])).toBe('deleted');
+  expect(vm.span({ rowIndex: 0, col: { colKey: 'color' } }).rowspan).toBe(2);
+
+  return wrapper.setProps({ snapshot: after, other: before, side: 'after' }).then(async () => {
+    expect(vm.rows.map((row) => row.skuId)).toEqual([1, 2, 3, 4]);
+    expect(vm.rowState(vm.rows[0])).toBe('deleted');
+    expect(vm.span({ rowIndex: 0, col: { colKey: 'color' } }).rowspan).toBe(2);
+
+    const all10011Removed = { ...after, 销售规格: [...after.销售规格.slice(0, 3), variant(4, '黑', '10011', 'handled')] };
+    await wrapper.setProps({ snapshot: all10011Removed, other: after });
+    expect(vm.rows.map((row) => row.skuId)).toEqual([1, 3]);
+    expect(vm.rows.map((row) => row.color)).toEqual(['白', '黑']);
+  });
 });
-it('separates deleted rows when the historical structure differs', () => {
+
+it('shows a single-layer deletion in the before comparison and hides it afterward', async () => {
+  const first = { skuId: 1, variantLabel: '删除', displayMode: 'single' };
+  const second = { skuId: 2, variantLabel: '保留', displayMode: 'single' };
+  const before = { 销售规格: [first, second] };
+  const after = { 销售规格: [{ ...first, specRemoval: 'handled' }, second] };
+  const wrapper = mount(FinishedSalesLogTable, {
+    shallow: true,
+    props: { snapshot: before, other: after, side: 'before', highlightChanges: true },
+  });
+  const vm = wrapper.vm as unknown as { rows: Record<string, unknown>[]; rowState: (row: Record<string, unknown>) => string };
+  expect(vm.rows.map((row) => row.skuId)).toEqual([1, 2]);
+  expect(vm.rowState(vm.rows[0])).toBe('removed');
+  await wrapper.setProps({ snapshot: after, other: before, side: 'after' });
+  expect(vm.rows.map((row) => row.skuId)).toEqual([2]);
+  expect(wrapper.text()).not.toContain('已删除销售规格');
+});
+
+it('does not create a separate deletion table when the historical structure differs', () => {
   const wrapper = mount(FinishedSalesLogTable, {
     shallow: true,
     props: {
@@ -214,10 +247,9 @@ it('separates deleted rows when the historical structure differs', () => {
       other: { 销售规格: [{ skuId: 1, variantLabel: '删除', displayMode: 'single' }] },
     },
   });
-  const vm = wrapper.vm as unknown as { rows: any[]; separateDeleted: any[]; deletedSnapshot: any };
-  expect(vm.rows).toHaveLength(1);
-  expect(vm.separateDeleted[0].skuId).toBe(1);
-  expect(vm.deletedSnapshot['销售规格'][0].displayMode).toBe('single');
+  const vm = wrapper.vm as unknown as { rows: Record<string, unknown>[] };
+  expect(vm.rows.map((row) => row.skuId)).toEqual([2]);
+  expect(wrapper.text()).not.toContain('已删除销售规格');
 });
 
 it.each([

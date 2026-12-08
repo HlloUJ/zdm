@@ -5,6 +5,7 @@ import type { PrimaryTableCol } from 'tdesign-vue-next';
 export function useSpecTableLayout<T extends PrimaryTableCol>(
   baseColumns: ComputedRef<T[]>,
   editorWidths: ComputedRef<ReadonlyMap<string, number>>,
+  retainWidths: ComputedRef<boolean>,
 ) {
   const tableElement = ref<HTMLElement>();
   const widths = ref<number[]>([]);
@@ -70,7 +71,11 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
     { flush: 'post' },
   );
   onUpdated(() => {
-    if (tableElement.value && signature !== layoutSignature()) void measure();
+    if (!tableElement.value) return;
+    const nextSignature = layoutSignature();
+    if (signature === nextSignature) return;
+    if (retainWidths.value && measured.value) signature = nextSignature;
+    else void measure();
   });
   onBeforeUnmount(() => {
     disposed = true;

@@ -1227,7 +1227,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
-  void newSkuAndRemovedSnapshotAreHandledByEachStoreIndependently() {
+  void newSkuAndRemovedSnapshotAreHandledByEachStoreIndependently() throws Exception {
     Long first = salePriceFixture();
     products.saveEdit(first,99601L,saleInputs("manual"));
     identity(99602L);
@@ -1235,8 +1235,32 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var event = addSupplySku();
     supplyEditAudit.record(event.product(),event.context(),event.after());
     specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
-    specChanges.sourceSaved(KIND,99601,java.util.Set.of(),java.util.Set.of(99601L),true,true,false,event.context().before(),event.context().stores());
-    specChanges.finishOperations(KIND,99601,List.of(),List.of(99601L));
+    var removalAudit = supplyEditAudit.prepare(event.product(), event.after());
+    specChanges.sourceSaved(KIND,99601,java.util.Set.of(),java.util.Set.of(99601L),true,true,false,removalAudit.before(),removalAudit.stores());
+    var target = org.springframework.test.util.AopTestUtils.<AccessoryProductService>getUltimateTargetObject(accessoryProducts);
+    AccessoryProduct remaining = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
+    supplyEditAudit.record(remaining, removalAudit, accessoryLogs.snapshot(remaining, false));
+    var json = new com.fasterxml.jackson.databind.ObjectMapper();
+    var sourceLog = json.readTree(jdbc.queryForObject("""
+        SELECT change_details FROM accessory_operation_logs
+        WHERE product_id=99601 AND business_client_code='supply-chain' AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        """, String.class));
+    assertThat(sourceLog.at("/销售规格/before/0/skuId").asLong()).isEqualTo(99601L);
+    assertThat(sourceLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
+
+    upstreamIdentity("admin");
+    var request = new AccessoryProduct();
+    request.setExpectedSpecRevision(accessoryProducts.getById(99601L).getOperationsSpecRevision());
+    request.setGuidePrices(List.of());
+    request.setMarkupPrices(List.of());
+    request.setRemovedSkuIds(List.of(99601L));
+    accessoryProducts.updateOperationWithDetails(99601L, request, true);
+    var operationsLog = json.readTree(jdbc.queryForObject("""
+        SELECT change_details FROM accessory_operation_logs
+        WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        """, String.class));
+    assertThat(operationsLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
+    assertThat(operationsLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
     assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
     identity(99601L);
     var local = products.detail(first);
@@ -1249,6 +1273,13 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var result = products.saveEdit(first,null,List.of(),local.specRevision(),List.of(99601L));
     assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
     assertThat(result.specChanges().getFirst().handled()).isTrue();
+    var storeLog = json.readTree(jdbc.queryForObject("""
+        SELECT change_details FROM store_accessory_operation_logs
+        WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        """, String.class, first));
+    assertThat(storeLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
+    assertThat(storeLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
+    assertThat(storeLog.at("/销售规格/after/0").has("costPrice")).isFalse();
     assertThat(products.detail(first).specChanges().getFirst().handled()).isTrue();
     assertThat(result.skus()).extracting(sku -> sku.skuId()).doesNotContain(99601L);
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99601L)))

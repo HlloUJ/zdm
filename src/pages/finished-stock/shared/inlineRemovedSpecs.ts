@@ -39,6 +39,17 @@ export function mergeRemovedSpecRows<T>(
   return rows;
 }
 
+export function visibleSalesSpecRows<T>(
+  rows: T[], isRemoved: (row: T) => boolean, lastValue?: (row: T) => unknown,
+): T[] {
+  if (!rows.some(isRemoved)) return rows;
+  if (!lastValue) return rows.filter((row) => !isRemoved(row));
+
+  const valueOf = (row: T) => String(lastValue(row) ?? '').trim();
+  const remaining = new Set(rows.filter((row) => !isRemoved(row)).map(valueOf).filter(Boolean));
+  return rows.filter((row) => !isRemoved(row) || remaining.has(valueOf(row)));
+}
+
 export function dimensionsWithRemovedSpecs(dimensions: FinishedSpecDimension[], removed: CatalogSpecTask[]) {
   if (!removed.length) return dimensions;
   const basis = dimensions.length ? dimensions : removed.find((task) => task.snapshot?.dimensions?.length)?.snapshot?.dimensions ?? [];

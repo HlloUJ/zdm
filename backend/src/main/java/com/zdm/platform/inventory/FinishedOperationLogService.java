@@ -329,7 +329,9 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     Map<String, Map<String, JsonNode>> newRows = variantBundles(after, fields);
     java.util.Set<String> changed = new java.util.LinkedHashSet<>(oldRows.keySet());
     changed.addAll(newRows.keySet());
-    if (!changes.containsKey("规格维度")) {
+    boolean hasRemovalContext = CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(before.get("销售规格")))
+        || CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(after.get("销售规格")));
+    if (!hasRemovalContext && !changes.containsKey("规格维度")) {
       changed.removeIf(key -> Objects.equals(oldRows.get(key), newRows.get(key)));
     }
     for (String field : fields) {

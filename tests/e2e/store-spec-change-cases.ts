@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectPendingSpecRemovalStyle, expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
+import { expectPendingSpecRemovalStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productWarehouseUrl } from './product-test-navigation';
 
 export function registerStoreSpecChangeCase(
@@ -90,10 +90,7 @@ export function registerStoreSpecChangeCase(
       expect(popupBox!.y + popupBox!.height).toBeGreaterThan(tableBox!.y + tableBox!.height);
       expect(Math.abs(popupBox!.x + popupBox!.width / 2 - tableBox!.x - tableBox!.width / 2)).toBeLessThanOrEqual(1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
-      await expect(historical).toHaveCount(1);
-      await page.mouse.move(0, 0);
-      await expectRemovedSpecRowStyle(historical);
-      await expect(historical.getByRole('cell', { name: '1.5米 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
+      await expect(historical).toHaveCount(0);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -128,9 +125,7 @@ export function registerStoreSpecChangeCase(
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
     expect(writes).toBe(1);
     await edit.click();
-    await expect(historical).toContainText('125.00');
-    await historical.hover();
-    await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);
+    await expect(historical).toHaveCount(0);
     await expect(table.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
     await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
     await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);

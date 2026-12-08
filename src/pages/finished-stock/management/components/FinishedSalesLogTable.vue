@@ -8,15 +8,10 @@
       :data="rows"
       :columns="columns"
       :rowspan-and-colspan="span"
-      :row-class-name="rowClass"
       bordered
       table-layout="auto"
       table-content-width="100%"
     />
-    <template v-if="separateDeleted.length">
-      <h4>已删除销售规格</h4>
-      <FinishedSalesLogTable :snapshot="deletedSnapshot" :other="{}" :store-mode="storeMode" deleted-rows />
-    </template>
   </div>
 </template>
 <script setup lang="ts">
@@ -25,6 +20,7 @@ import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
 import { Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
+import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
 import type {
   FinishedSpecDimension,
   FinishedProductVariant,
@@ -40,7 +36,6 @@ const props = defineProps<{
   storeMode?: boolean;
   supplyEdit?: boolean;
   side?: 'before' | 'after';
-  deletedRows?: boolean;
 }>();
 // The dialog's zoom transform changes measured widths without resizing the
 // table's layout box. Recalculate native sticky offsets once that zoom ends.
@@ -65,6 +60,7 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
   saleCoefficient?: number;
   salePrice?: number;
   priceMode?: string;
+  specRemoval?: 'pending' | 'handled';
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
@@ -93,49 +89,44 @@ const ownVariants = computed(() => {
     ).values(),
   ];
 });
-const removed = computed(() =>
-  otherList<LoggedVariant>('销售规格').filter(
-    (row) => !ownVariants.value.some((next) => variantIdentity(next) === variantIdentity(row)),
-  ),
+const otherVariants = computed(() => otherList<LoggedVariant>('销售规格'));
+const ownBySku = computed(() => new Map(ownVariants.value.map((row) => [variantIdentity(row), row])));
+const otherBySku = computed(() => new Map(otherVariants.value.map((row) => [variantIdentity(row), row])));
+const recordedHistory = computed(() =>
+  [...ownVariants.value, ...otherVariants.value].some((row) => row.specRemoval != null),
 );
-const structureChanged = computed(
-  () =>
-    JSON.stringify(props.snapshot['规格维度']) !== JSON.stringify(props.other['规格维度']) ||
-    ownVariants.value[0]?.displayMode !== otherList<LoggedVariant>('销售规格')[0]?.displayMode ||
-    JSON.stringify(Object.keys(ownVariants.value[0]?.salesAttributes || {}).sort()) !==
-      JSON.stringify(Object.keys(otherList<LoggedVariant>('销售规格')[0]?.salesAttributes || {}).sort()),
+const snapshotMode = (variants: LoggedVariant[]) =>
+  (variants.find((row) => !row.specRemoval) ?? variants[0])?.displayMode;
+const dimensions = computed(() =>
+  snapshotMode(ownVariants.value) === 'layered' ? list<FinishedSpecDimension>('规格维度') : [],
 );
-const separateDeleted = computed(() =>
-  props.supplyEdit && props.side === 'after' && structureChanged.value ? removed.value : [],
-);
-const deletedSnapshot = computed(() => ({ ...props.other, 销售规格: separateDeleted.value }));
-const variants = computed(() =>
-  props.supplyEdit && props.side === 'after' && !structureChanged.value
+const legacyLayeredComparison = computed(() => props.supplyEdit && !recordedHistory.value
+  && dimensions.value.length > 0 && snapshotMode(otherVariants.value) === 'layered'
+  && dimensions.value.map((dimension) => dimension.key).join()
+    === otherList<FinishedSpecDimension>('规格维度').map((dimension) => dimension.key).join());
+const legacyRemoved = (variant: LoggedVariant) =>
+  props.side === 'after' && legacyLayeredComparison.value && !ownBySku.value.has(variantIdentity(variant));
+const locallyRemoved = (variant: LoggedVariant) => variant.specRemoval === 'handled' || legacyRemoved(variant);
+const variants = computed(() => {
+  const candidates = props.side === 'after' && legacyLayeredComparison.value
     ? [
-        ...otherList<LoggedVariant>('销售规格').map(
-          (old) => ownVariants.value.find((next) => variantIdentity(next) === variantIdentity(old)) || old,
-        ),
-        ...ownVariants.value.filter(
-          (next) => !otherList<LoggedVariant>('销售规格').some((old) => variantIdentity(old) === variantIdentity(next)),
-        ),
+        ...otherVariants.value.map((row) => ownBySku.value.get(variantIdentity(row)) ?? row),
+        ...ownVariants.value.filter((row) => !otherBySku.value.has(variantIdentity(row))),
       ]
-    : ownVariants.value,
-);
-function rowClass({ row }: { row: TableRowData }) {
-  return rowState(row) === 'deleted' ? 'sales-log-row-deleted' : '';
-}
-function rowState(row: TableRowData) {
-  if (props.deletedRows) return 'deleted';
-  if (!props.supplyEdit) return '';
-  if (props.side === 'after' && !ownVariants.value.some((value) => variantIdentity(value) === row.skuId))
-    return 'deleted';
-  if (!otherList<LoggedVariant>('销售规格').some((value) => variantIdentity(value) === row.skuId))
-    return props.side === 'after' ? 'added' : 'removed';
+    : ownVariants.value;
+  const leaf = dimensions.value.at(-1)?.key;
+  return visibleSalesSpecRows(candidates, locallyRemoved, leaf ? (row) => row.salesAttributes?.[leaf] : undefined);
+});
+function variantState(variant: LoggedVariant) {
+  const other = otherBySku.value.get(variantIdentity(variant));
+  if (locallyRemoved(variant)) return 'deleted';
+  if (props.side === 'before' && (other?.specRemoval === 'handled' || (props.supplyEdit && !recordedHistory.value && !other))) {
+    return 'removed';
+  }
+  if (props.side === 'after' && props.supplyEdit && !other && !variant.specRemoval) return 'added';
   return '';
 }
-const dimensions = computed(() =>
-  variants.value[0]?.displayMode === 'layered' ? list<FinishedSpecDimension>('规格维度') : [],
-);
+const rowState = (row: TableRowData) => row.specLogState as string;
 const guidePrices = computed(() => list<FinishedProductGuidePrice>('指导价'));
 const prices = computed(() => list<FinishedProductPrice>('层级价格'));
 const levels = computed(() => [
@@ -194,10 +185,7 @@ const priceCell = (coefficient?: number, price?: number, source?: string) =>
 const rows = computed(() =>
   orderLayeredRows(
     variants.value.map((variant, index) => {
-      const ghost =
-        props.supplyEdit &&
-        props.side === 'after' &&
-        !ownVariants.value.some((row) => variantIdentity(row) === variantIdentity(variant));
+      const ghost = legacyRemoved(variant);
       const view = ghost ? props.other : props.snapshot;
       const historicalGuides = ghost ? otherList<FinishedProductGuidePrice>('指导价') : guidePrices.value;
       const historicalPrices = ghost ? otherList<FinishedProductPrice>('层级价格') : prices.value;
@@ -207,6 +195,7 @@ const rows = computed(() =>
         rowKey: index,
         specText: variant.variantLabel,
         recordedSkuId: variant.skuId ?? variant.id,
+        specLogState: variantState(variant),
         cost: comparableCell(view, variant, 'cost'),
         guide,
         quantity: variant.stock,
@@ -360,15 +349,17 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
       cell: (render, context) => {
         const content =
           typeof column.cell === 'function' ? column.cell(render, context) : text(context.row[column.colKey!]);
+        const state = rowState(context.row);
+        const rowspan = span({ rowIndex: context.rowIndex, col: column }).rowspan ?? 0;
+        const shared = rowspan > 1 &&
+          rows.value.slice(context.rowIndex + 1, context.rowIndex + rowspan).some((row) => rowState(row) !== state);
         return h(
           'div',
           {
             class: {
-              'sales-value-changed':
-                rowState(context.row) === 'removed' ||
-                (!rowState(context.row) && changedCell(context.row, column.colKey!)),
-              'sales-value-added': rowState(context.row) === 'added',
-              'sales-value-deleted': rowState(context.row) === 'deleted',
+              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),
+              'sales-value-added': !shared && state === 'added',
+              'sales-value-deleted': !shared && state === 'deleted',
             },
           },
           [content],
@@ -378,11 +369,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
 );
 const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableRowData> }) =>
   layeredCellSpan(
-    rows.value.map((row) =>
-      dimensions.value.map(
-        (d) => `${props.supplyEdit ? rowState(row) : ''}:${String((row as TableRowData)[d.key] ?? '')}`,
-      ),
-    ),
+    rows.value.map((row) => dimensions.value.map((d) => String((row as TableRowData)[d.key] ?? ''))),
     rowIndex,
     dimensions.value.findIndex((d) => d.key === col.colKey),
   );
@@ -402,15 +389,6 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableR
 
 .sales-log-table :deep(.sales-value-added) {
   color: var(--td-brand-color-active);
-}
-.sales-log-table :deep(.sales-log-row-deleted > td) {
-  background-image: linear-gradient(
-    to bottom,
-    transparent calc(50% - 0.5px),
-    var(--td-text-color-disabled) calc(50% - 0.5px),
-    var(--td-text-color-disabled) calc(50% + 0.5px),
-    transparent calc(50% + 0.5px)
-  );
 }
 .sales-log-table :deep(.sales-value-deleted) {
   color: var(--td-text-color-disabled);

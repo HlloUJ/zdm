@@ -2021,6 +2021,7 @@ async function openSpecConversionFixture(
   versionOptions?: {
     groupedDepth?: 2 | 3;
     archivedFirst?: boolean;
+    sharedLeaf?: boolean;
     skuFlags?: Record<number, boolean>;
     latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
     firstShelved?: boolean;
@@ -2136,6 +2137,10 @@ async function openSpecConversionFixture(
       },
     }),
   );
+  if (mode === 'layered' && (versionOptions?.archivedFirst || versionOptions?.sharedLeaf)) {
+    product.variants[1].salesAttributes.attribute_3 = product.variants[0].salesAttributes.attribute_3;
+    product.variants[1].variantLabel = '黑色 / 大号';
+  }
   if (versionOptions?.archivedFirst) {
     const variant = product.variants.shift()!;
     Object.assign(product, {
@@ -2152,7 +2157,10 @@ async function openSpecConversionFixture(
       { attribute_2: '白色', attribute_3: depth === 3 ? '小号' : '中号', attribute_4: '甲' },
       { attribute_2: '黑色', attribute_3: '小号', attribute_4: '乙' },
     ];
-    if (depth === 2) product.specDimensions[1].values.push('中号');
+    if (depth === 2) {
+      product.specDimensions[1].values.push('中号');
+      combinations.push({ attribute_2: '黑色', attribute_3: '大号', attribute_4: '乙' });
+    }
     product.variants = combinations.map((salesAttributes, index) => ({
       id: 951 + index, variantLabel: String(index), displayMode: 'layered',
       costPrice: 10, stock: 2, salesAttributes,
@@ -2165,11 +2173,12 @@ async function openSpecConversionFixture(
   return page.locator('.spec-dialog');
 }
 
-registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst) =>
+registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst, sharedLeaf) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
     firstShelved: true,
     groupedDepth,
     archivedFirst,
+    sharedLeaf,
     status: mode === 'layered' ? 'selling' : 'warehouse',
   }),
 );

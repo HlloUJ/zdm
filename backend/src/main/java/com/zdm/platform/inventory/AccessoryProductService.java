@@ -287,7 +287,12 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     syncMediaReferences(product);
     AccessoryProduct updated = attachDetails(getById(id));
-    if (!editForm) { operationLogs.record(updated, before, operationLogs.snapshot(updated)); }
+    if (!editForm) {
+      var after = operationLogs.snapshot(updated);
+      specChanges.includeHistoryInLog(before, editAudit.sourceHistory());
+      specChanges.includeHistoryInLog(after, specChanges.sourceHistory(SPEC_KIND, id));
+      operationLogs.record(updated, before, after);
+    }
     operationLogs.recordSupplyEdit(updated, editAudit, editForm);
     updated.presentChanges(specChanges.sourceHistory(SPEC_KIND, id));
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
@@ -392,6 +397,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     Map<String,Object> before = operationLogs.snapshot(existing);
     if (priceOnly) {
+      specChanges.includeHistoryInLog(before, specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS));
       CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(),existing.getOperationsSpecRevision());
       var tasks = specChanges.tasks(SPEC_KIND,id,CatalogSpecChanges.OPERATIONS);
       var costs = sourceCosts(existing);
@@ -449,8 +455,11 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     AccessoryProduct updated = attachDetails(getById(id));
     if ("offShelf".equals(request.getOperation())) { updated.setOffShelfReason(request.getOffShelfReason()); updated.setOffShelfDetail(request.getOffShelfDetail()); }
-    updated.presentChanges(specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS));
-    operationLogs.recordOperation(updated, before, operationLogs.snapshot(updated), "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
+    var editorTasks = specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS);
+    updated.presentChanges(editorTasks);
+    var after = operationLogs.snapshot(updated);
+    if (priceOnly) specChanges.includeHistoryInLog(after, editorTasks);
+    operationLogs.recordOperation(updated, before, after, "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 

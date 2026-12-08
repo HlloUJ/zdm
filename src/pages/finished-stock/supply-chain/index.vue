@@ -1189,6 +1189,7 @@ import {
   removedSpecRowAttributes,
   removedSpecRowClass,
   createSpecEditorCellSpan,
+  visibleSalesSpecRows,
   withSpecEditorCellStyles,
 } from '../shared/inlineRemovedSpecs';
 import '../shared/inline-removed-spec.css';
@@ -2250,7 +2251,7 @@ const {
   columns: specColumns,
   fixedLayout: specFixedLayout,
   captureWidths: captureSpecColumnWidths,
-} = useSpecTableLayout(styledSpecColumns, specEditorWidths);
+} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovedSkuIds.value.size > 0));
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2504,7 +2505,9 @@ const salesSpecRows = computed(() => {
     .filter((row) => !restoredIds.has(row.skuId));
   if (!historical.length && !hasReactivatedSpecs.value) return active;
   const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
-  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
+  const leaf = displayLayeredFields.value.at(-1);
+  const visible = visibleSalesSpecRows(rows, (row) => row.removedSpec?.handled === true, leaf ? (row) => row[leaf] : undefined);
+  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;
 });
 const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   formPageMode.value = mode;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectPendingSpecRemovalStyle, expectRemovedSpecRowStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
+import { expectPendingSpecRemovalStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
 
@@ -93,10 +93,7 @@ export function registerOperationsSpecChangeCase(
       ]);
       expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(tableBox!.y + tableBox!.height + 1);
       await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
-      await expect(historical).toHaveCount(1);
-      await page.mouse.move(0, 0);
-      await expectRemovedSpecRowStyle(historical);
-      await expect(historical.getByRole('cell', { name: '1.5米 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
+      await expect(historical).toHaveCount(0);
       await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
     };
 
@@ -133,7 +130,7 @@ export function registerOperationsSpecChangeCase(
     const save = footer.getByRole('button', { name: '确认保存', exact: true });
     await save.click();
     await expect(page.getByText('请稍后再保存规格', { exact: true })).toBeVisible();
-    await expect(historical).toHaveCount(1);
+    await expect(historical).toHaveCount(0);
     await save.click();
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(1);
@@ -146,9 +143,7 @@ export function registerOperationsSpecChangeCase(
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
     await edit.click();
     await expect(newSpec.getByText('供应链新增', { exact: true })).toHaveCount(0);
-    await expect(historical).toContainText('25.00');
-    await historical.hover();
-    await expect(page.getByRole('group', { name: '已删除规格操作' })).toHaveCount(0);
+    await expect(historical).toHaveCount(0);
     expect(attempts).toBe(2);
   });
 }

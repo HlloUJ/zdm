@@ -2,6 +2,7 @@ package com.zdm.platform.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -169,7 +170,11 @@ public class CatalogSpecChanges {
   }
 
   List<Task> editorTasks(Kind kind, long product, long listing) {
-    return tasks(kind, List.of(product), List.of(listing), true).getOrDefault(new Owner(product, listing), List.of());
+    return editorTasks(kind, product, List.of(listing)).getOrDefault(new Owner(product, listing), List.of());
+  }
+
+  Map<Owner, List<Task>> editorTasks(Kind kind, long product, Collection<Long> listings) {
+    return tasks(kind, List.of(product), listings, true);
   }
 
   List<Task> sourceHistory(Kind kind, long product) {
@@ -187,6 +192,88 @@ public class CatalogSpecChanges {
               .add(new Task(row.getLong("id"), "removed", readSnapshot(row.getString("deleted_snapshot")), true, true, false));
         });
     return result;
+  }
+
+  private static List<Task> removedHistory(List<Task> tasks) {
+    return tasks.stream().filter(task -> "removed".equals(task.state())).toList();
+  }
+
+  void includeHistoryInLog(Map<String, Object> snapshot, List<Task> tasks) {
+    var removed = removedHistory(tasks);
+    if (removed.isEmpty()) return;
+    ObjectNode history = json.createObjectNode();
+    for (String field : List.of("销售规格", "规格维度", "销售属性名称", "指导价", "层级价格")) {
+      if (snapshot.containsKey(field)) history.set(field, json.valueToTree(snapshot.get(field)));
+    }
+    addLogHistory(history, removed);
+    history.fields().forEachRemaining(field -> snapshot.put(field.getKey(), field.getValue()));
+  }
+
+  void includeHistoryInLog(ObjectNode snapshot, List<Task> tasks) {
+    var removed = removedHistory(tasks);
+    if (!removed.isEmpty()) addLogHistory(snapshot, removed);
+  }
+
+  private void addLogHistory(ObjectNode snapshot, List<Task> removed) {
+    var specs = logArray(snapshot, "销售规格");
+    var names = snapshot.path("销售属性名称") instanceof ObjectNode object ? object : snapshot.putObject("销售属性名称");
+    var dimensions = logArray(snapshot, "规格维度");
+    var viewDimensions = new java.util.LinkedHashMap<String, ObjectNode>();
+    dimensions.forEach(dimension -> {
+      if (dimension instanceof ObjectNode node) viewDimensions.put(node.path("key").asText(), node);
+    });
+    for (Task task : removed) {
+      JsonNode archive = task.snapshot() == null ? json.createObjectNode() : task.snapshot();
+      ObjectNode row = archive.path("variant") instanceof ObjectNode variant ? variant.deepCopy()
+          : json.createObjectNode().put("variantLabel", Long.toString(task.skuId()));
+      row.put("skuId", task.skuId());
+      if (!row.hasNonNull("displayMode")) {
+        row.put("displayMode", archive.path("dimensions").isEmpty() ? "single" : "layered");
+      }
+      row.put("specRemoval", task.handled() ? "handled" : "pending");
+      int position = 0;
+      while (position < specs.size() && specs.get(position).path("skuId").asLong() < task.skuId()) position++;
+      if (position < specs.size() && specs.get(position).path("skuId").asLong() == task.skuId()) {
+        specs.set(position, row);
+      } else {
+        specs.insert(position, row);
+      }
+      archive.path("attributeNames").fields().forEachRemaining(field -> {
+        if (!names.has(field.getKey())) names.set(field.getKey(), field.getValue());
+      });
+      if (snapshot.has("指导价") && archive.path("guide").isObject()) logArray(snapshot, "指导价").add(archive.path("guide"));
+      if (snapshot.has("层级价格")) archive.path("tiers").forEach(tier -> logArray(snapshot, "层级价格").add(tier));
+    }
+    if (viewDimensions.isEmpty()) {
+      removed.stream().map(Task::snapshot).filter(Objects::nonNull).map(value -> value.path("dimensions"))
+          .filter(values -> values.isArray() && !values.isEmpty()).findFirst().ifPresent(values ->
+              values.forEach(value -> {
+                if (value instanceof ObjectNode dimension) {
+                  var copy = dimension.deepCopy();
+                  viewDimensions.put(copy.path("key").asText(), copy);
+                  dimensions.add(copy);
+                }
+              }));
+    }
+    viewDimensions.forEach((key, dimension) -> {
+      var values = logArray(dimension, "values");
+      var known = new HashSet<String>();
+      values.forEach(value -> known.add(value.asText()));
+      removed.stream().map(Task::snapshot).filter(Objects::nonNull)
+          .map(value -> value.path("variant").path("salesAttributes").path(key).asText(""))
+          .filter(value -> !value.isEmpty() && known.add(value)).forEach(values::add);
+    });
+  }
+
+  private static ArrayNode logArray(ObjectNode object, String field) {
+    return object.path(field) instanceof ArrayNode array ? array : object.putArray(field);
+  }
+
+  static boolean hasSpecLogHistory(JsonNode rows) {
+    for (JsonNode row : rows) {
+      if (row.has("specRemoval")) return true;
+    }
+    return false;
   }
 
   long lastSkuOrder(Kind kind, long product) {

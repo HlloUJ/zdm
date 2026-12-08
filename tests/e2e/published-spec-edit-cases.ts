@@ -28,16 +28,17 @@ async function expectSpecCancelStyle(cancel: Locator, edit: Locator) {
   }).toBeCloseTo(0, 0);
 }
 
-export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean) => Promise<Locator>) {
+export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean) => Promise<Locator>) {
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
       const dialog = await openEditor(page, 'layered', depth);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const table = page.locator('.spec-table-block .t-table');
       const rows = table.locator('tbody tr');
-      await expect(rows).toHaveCount(4);
+      const initialCount = depth === 2 ? 5 : 4;
+      await expect(rows).toHaveCount(initialCount);
       const [height] = await specRowHeights(rows);
-      const expectedHeights = Array(4).fill(height);
+      const expectedHeights = Array(initialCount).fill(height);
       expect(await specRowHeights(rows)).toEqual(expectedHeights);
       await rows.nth(0).getByText('删除', { exact: true }).click();
       await rows.nth(1).getByText('删除', { exact: true }).click();
@@ -59,6 +60,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await first.getByText('取消', { exact: true }).click();
       await expect(first.getByText('重新启用', { exact: true })).toBeVisible();
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
+
+      await rows.last().getByText('删除', { exact: true }).click();
+      await expect(rows).toHaveCount(initialCount - 2);
+      await expect(table.getByRole('cell', { name: depth === 2 ? /^小号/ : /^乙/ })).toHaveCount(0);
+      await expect(group).toHaveAttribute('rowspan', '2');
+      await expect(table.locator('tr.spec-removal-handled')).toHaveCount(1);
     });
   }
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
@@ -125,14 +132,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         return { before, after };
       });
 
-      await expect(table.locator('tr.supplier-removed')).toHaveCount(1);
+      await expect(table.locator('tr.supplier-removed')).toHaveCount(0);
       expect(widths.after).toEqual(Array.from({ length: 5 }, () => widths.before));
-      await expectRemovedSpecRowStyle(table.locator('tr.spec-removal-handled'));
       await table.getByText('删除', { exact: true }).click();
       await expect(page.getByText('至少保留一个规格', { exact: true })).toBeVisible();
-      await expect(table.locator('tr.spec-removal-handled')).toHaveCount(1);
-      await expect(table.getByText('删除', { exact: true })).toHaveCount(1);
-      await expect(table.getByText('重新启用', { exact: true })).toHaveCount(1);
+      await expect(table.locator('tbody tr')).toHaveCount(1);
+      await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
     });
 
     test(`published ${mode} edits the active specification under its existing SKU`, async ({ page }) => {
@@ -166,8 +171,8 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       expect(variants[0].reactivatedFromSkuId).toBeUndefined();
     });
 
-    test(`published ${mode} reactivates a staged removal in its original row`, async ({ page }) => {
-      const dialog = await openEditor(page, mode);
+    test(`published ${mode} stages deletion in the existing specification table`, async ({ page }) => {
+      const dialog = await openEditor(page, mode, undefined, false, mode === 'layered');
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const table = page.locator('.spec-table-block .t-table');
       const rows = table.locator('tbody tr');
@@ -177,6 +182,16 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       expect(await specRowHeights(rows)).toEqual(expectedHeights);
       await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
       await original.getByText('删除', { exact: true }).click();
+      if (mode === 'single') {
+        await expect(rows).toHaveCount(1);
+        await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
+        const saving = page.waitForRequest((request) =>
+          request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname));
+        await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+        const { variants } = (await saving).postDataJSON();
+        expect(variants.map((row: { id: number }) => row.id)).toEqual([952]);
+        return;
+      }
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
@@ -198,16 +213,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(original).toContainText('10.00');
       await original.getByText('重新启用', { exact: true }).click();
       await expect(cost).toHaveValue('10.00');
-      if (mode === 'layered') {
-        await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
-        await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
-        await expect(original.getByPlaceholder('请输入颜色', { exact: true })).toHaveCount(0);
-        await expect(original.getByPlaceholder('请输入尺寸', { exact: true })).toHaveCount(0);
-      } else {
-        const name = original.getByPlaceholder('请输入商品规格', { exact: true });
-        await expect(name).toHaveValue('标准款');
-        await name.fill('恢复值');
-      }
+      await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
+      await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
+      await expect(original.getByPlaceholder('请输入颜色', { exact: true })).toHaveCount(0);
+      await expect(original.getByPlaceholder('请输入尺寸', { exact: true })).toHaveCount(0);
       await note.fill('恢复说明');
       await cost.fill('23');
       await stock.fill('4');
@@ -221,10 +230,8 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
           reactivatedFromSkuId: 951,
           costPrice: 23,
           stock: 4,
-          variantLabel: mode === 'single' ? '恢复值' : '白色 / 大号',
-          salesAttributes: mode === 'single'
-            ? { attribute_2: '', attribute_3: '', attribute_4: '恢复说明' }
-            : { attribute_2: '白色', attribute_3: '大号', attribute_4: '恢复说明' },
+          variantLabel: '白色 / 大号',
+          salesAttributes: { attribute_2: '白色', attribute_3: '大号', attribute_4: '恢复说明' },
         }));
       expect(payload.variants.some((row: { id?: number }) => row.id === 951)).toBe(false);
     });
@@ -273,8 +280,11 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         .filter({ hasText: '原规格说明' })
         .filter({ hasText: mode === 'single' ? '加长款' : '小号' });
       await removed.getByText('删除', { exact: true }).click();
-      await expect(removed).toHaveClass(/supplier-removed/);
-      await expect(removed.locator('input')).toHaveCount(0);
+      if (mode === 'single') await expect(removed).toHaveCount(0);
+      else {
+        await expect(removed).toHaveClass(/supplier-removed/);
+        await expect(removed.locator('input')).toHaveCount(0);
+      }
 
       await batch.click();
       await expect(drawer.getByText('首次上架后仅填充新增规格', { exact: false })).toBeVisible();
@@ -282,7 +292,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('35');
       await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('4');
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
-      await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(2);
+      await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(mode === 'single' ? 1 : 2);
 
       const saved = page.waitForRequest((request) =>
         request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),

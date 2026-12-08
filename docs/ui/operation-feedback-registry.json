@@ -563,7 +563,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "d07f0065a6ce197884494028eedaf2251cb237c1f1eebdd98c7aa68640905209",
+      "script": "0b7c5bb8a97452b773d79324d43b0aca145aa4fead0989c173733bbbfb4186cb",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -607,7 +607,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "63ee7f704125162459a912d8611b762b98dae519c45f5f9f22b169666f07294e",
+      "script": "5dbd267f0fc101ad6a1436e36a48111797ac15e014ca8d349e4765d3154df179",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -674,7 +674,7 @@
       }
     },
     "src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue": {
-      "script": "346aed9c8b7a0d2b6694095800e0fb84a129392ac52c6118e2608c8310bea1e8",
+      "script": "6e9264ed8839b311fd07d9c9f19066f07f64e7dcde9ab8cd1b7c717718567744",
       "actions": {
         "close → preview = null": "view",
         "preview → (media, type) => (preview = { url: media.url, kind: type })": "view",
@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "0e5b2b45e9f806f30be2d98b31e278dd8adc86179c924a09e7e184974e7fe49f",
+      "script": "341bb38475419decc0fbbba26450f0a0a030a298b951bddf962d8026d7d00197",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -1847,12 +1847,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "7f54c0a41b6383bfc9e9a91ea992d0519e828b4ab6a31d1a895dcafa4fbd6464",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "09fa5c4da0100233b28ed1094969a6cf864a9a98013bf48c1b898131fd238257",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "f75eb0c7cd712322b61bcb439a2803398516a5e6f1a319a9ea0bb0c1df18382f",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7594841b654541e5c0a96fd7c268626351fba5186a8d3e12460edee0dfabc6e8",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "792dc16afb04174f1cf136c00480b793ae1c81fb214564cfeb30b0e3b763144a",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "a5a3ac08b35712ded1f32d30c1b181554beecbe51907707cbb5480c7d8a9bf6c",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1871,11 +1871,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "9b22f319b0eb0c219c919ef482e2be37a6d84d5179844efbcc977eb1bdada6b7",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "e22fe89c0571aab4a770b0b38e4ff822953f58a3d5784ed98668d9c028b13542",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "bd5aa17f14e0988d64fa5915bd0c840c46247887ac09ea1ff93627c6bc6bfaf1",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "4c1bc1139adef99488c1ff2f555a793aad4fd0a375289a16ea124ccc81d2191a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "719011871123468c61b0eac9ea392b8f633101ef4a177552c81dbb59c7f4018e",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "587feae51db07451b90e414de297b6fe0e22e5d9b18a4520f0b7b1f490406ad9",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2666627340a624be11ff71e3c20a4101c8c2e115679dbf5f3c34ca044f54e2ee",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1924,7 +1924,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "338fd91a492b91dd1c90e02a4616be585ec698fdcad8452b5dcf43eba8b592eb",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "a18bae9968be26efc71fd00012b2e9ae1b94a2440bf48fb8d6db91aa2ac471d9",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "cbef2f129e8ce34157e7fa049b7e7febbbca706753f78b72afefab3253571d9f",
     "src/services/catalogSpecChanges.ts": "063764337eea223ec2fa81c1f204aa48123cb3e3430a0a9d833e301a1340c4a2"
   },
@@ -2394,7 +2394,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 128,
+      "patchCount": 130,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3045,6 +3045,14 @@
         {
           "before": "    const updated = upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n    if (skuId != null) {\n      editingProduct.value = updated;\n      if (rows[0]) initialSpecPrices.set(skuId, specPriceDraft(rows[0]));\n    } else {\n      resetRemovedSpecs();\n      formPageVisible.value = false;\n    }",
           "after": "    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n    resetRemovedSpecs();\n    formPageVisible.value = false;"
+        },
+        {
+          "before": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  withSpecEditorCellStyles,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n",
+          "after": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  visibleSalesSpecRows,\n  withSpecEditorCellStyles,\n  useRemovedSpecDraft,\n} from '../shared/inlineRemovedSpecs';\nimport SpecPriceInput from './components/SpecPriceInput.vue';\n"
+        },
+        {
+          "before": "      markupPrices,\n    };\n  });\n  const rows = mergeRemovedSpecRows(specRows.value, historical, (row) => row.skuId);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价' },\n",
+          "after": "      markupPrices,\n    };\n  });\n  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => row.removedSpec?.handled === true, leaf ? (row) => row[leaf] : undefined);\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价' },\n"
         }
       ]
     },
@@ -4194,7 +4202,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 172,
+      "patchCount": 175,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4985,6 +4993,18 @@
         {
           "before": "<style scoped src=\"../shared/index.css\"></style>\n",
           "after": "<style scoped src=\"../shared/index.css\"></style>\n<style scoped>\n.spec-row-action .spec-row-cancel {\n  color: var(--td-text-color-secondary);\n  padding-inline: 0;\n  border-inline-width: 0;\n}\n</style>\n"
+        },
+        {
+          "before": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  withSpecEditorCellStyles,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n",
+          "after": "  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n  removedSpecRowClass,\n  createSpecEditorCellSpan,\n  visibleSalesSpecRows,\n  withSpecEditorCellStyles,\n} from '../shared/inlineRemovedSpecs';\nimport '../shared/inline-removed-spec.css';\nimport { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';\n"
+        },
+        {
+          "before": "  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n  formPageVisible.value = true;\n",
+          "after": "  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => row.removedSpec?.handled === true, leaf ? (row) => row[leaf] : undefined);\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n  formPageMode.value = mode;\n  formPageVisible.value = true;\n"
+        },
+        {
+          "before": "} = useSpecTableLayout(styledSpecColumns, specEditorWidths);",
+          "after": "} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovedSkuIds.value.size > 0));"
         }
       ]
     },

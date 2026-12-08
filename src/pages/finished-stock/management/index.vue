@@ -745,6 +745,7 @@ import {
   removedSpecRowAttributes,
   removedSpecRowClass,
   createSpecEditorCellSpan,
+  visibleSalesSpecRows,
   withSpecEditorCellStyles,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
@@ -1505,8 +1506,10 @@ const salesSpecRows = computed<SpecRow[]>(() => {
       markupPrices,
     };
   });
-  const rows = mergeRemovedSpecRows(specRows.value, historical, (row) => row.skuId);
-  return displayLayeredFields.value.length ? orderLayeredRows(rows, displaySpecDimensions.value) : rows;
+  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);
+  const leaf = displayLayeredFields.value.at(-1);
+  const visible = visibleSalesSpecRows(rows, (row) => row.removedSpec?.handled === true, leaf ? (row) => row[leaf] : undefined);
+  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;
 });
 const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumns: PrimaryTableCol<TableRowData>[] = [

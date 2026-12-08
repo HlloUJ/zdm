@@ -515,7 +515,9 @@ public class StoreAccessoryProductService {
     var product = publicProduct(number(listing.get("accessory_product_id")));
     Long previousCategory = number(listing.get("store_category_id"));
     BigDecimal coefficient = context.coefficient(categoryId);
-    var before = salesEditSnapshot(detail(id), store.storeLevelId());
+    var beforeView = detail(id);
+    var before = salesEditSnapshot(beforeView, store.storeLevelId());
+    specChanges.includeHistoryInLog(before, beforeView.specChanges());
     var variants = product.getVariants() == null ? List.<AccessoryProductVariant>of() : product.getVariants();
     boolean complete = !variants.isEmpty();
     for (var variant : variants) {
@@ -541,7 +543,9 @@ public class StoreAccessoryProductService {
     if (!Objects.equals(previousCategory, categoryId)) {
       changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId)));
     }
-    var after = salesEditSnapshot(detail(id), store.storeLevelId());
+    var afterView = detail(id);
+    var after = salesEditSnapshot(afterView, store.storeLevelId());
+    specChanges.includeHistoryInLog(after, afterView.specChanges());
     before.forEach((field, value) -> {
       if (!Objects.equals(json.valueToTree(value), json.valueToTree(after.get(field)))) {
         changes.put(field, change(value, after.get(field)));
@@ -594,7 +598,9 @@ public class StoreAccessoryProductService {
     Map<String, Object> changes = new LinkedHashMap<>();
     Long previousCategory = number(listing.get("store_category_id"));
     if (!Objects.equals(previousCategory, categoryId)) { changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId))); }
-    Map<String, Object> beforeSales = salesEditSnapshot(detail(id), store.storeLevelId());
+    var beforeView = detail(id);
+    Map<String, Object> beforeSales = salesEditSnapshot(beforeView, store.storeLevelId());
+    specChanges.includeHistoryInLog(beforeSales, beforeView.specChanges());
     if (product.getAttributeDisplayOrder() != null) { beforeSales.put("字段顺序", product.getAttributeDisplayOrder()); }
     boolean salesChanged = false;
     Map<Long, StoreAccessorySalePriceService.Price> prepared = new LinkedHashMap<>();
@@ -644,8 +650,9 @@ public class StoreAccessoryProductService {
     jdbc.update("UPDATE store_accessory_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
         categoryId, complete, id, store.tenantId(), store.storeId());
     ProductView updated = detail(id);
-    if (salesChanged) {
+    if (salesChanged || !removed.isEmpty()) {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
+      specChanges.includeHistoryInLog(afterSales, updated.specChanges());
       if (product.getAttributeDisplayOrder() != null) { afterSales.put("字段顺序", product.getAttributeDisplayOrder()); }
       beforeSales.forEach((field, beforeValue) -> {
         if (!Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {

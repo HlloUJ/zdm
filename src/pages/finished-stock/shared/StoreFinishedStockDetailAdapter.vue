@@ -40,7 +40,7 @@ import ProductDetail from '../management/components/ProductDetail.vue';
 import type { StoreFinishedProduct } from '@/services/storeFinishedStock';
 import type { FinishedProductGuidePrice, FinishedProductVariant } from '@/services/finishedProducts';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
-import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows } from './inlineRemovedSpecs';
+import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows, visibleSalesSpecRows } from './inlineRemovedSpecs';
 
 const props = defineProps<{ product: StoreFinishedProduct; editorLayout?: boolean; removedSpecs?: CatalogSpecTask[] }>();
 const preview = ref<{ url: string; kind: 'image' | 'video' } | null>(null);
@@ -53,6 +53,7 @@ const attributeNames = computed(() => ({
   ]),
   ...props.product.attributeNames,
 }));
+const displayDimensions = computed(() => dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value));
 const displayVariants = computed(() => {
   const active = props.product.skus.map((sku): FinishedProductVariant => ({
     id: sku.skuId,
@@ -81,7 +82,11 @@ const displayVariants = computed(() => {
       costPrice: task.snapshot?.tiers?.[0]?.price ?? variant?.costPrice ?? undefined,
     };
   });
-  return mergeRemovedSpecRows(active, historical, (variant) => variant.id);
+  const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);
+  const handled = new Set(removedSpecs.value.filter((task) => task.handled).map((task) => task.skuId));
+  const leaf = rows[0]?.displayMode === 'layered' ? displayDimensions.value.at(-1)?.key : undefined;
+  return visibleSalesSpecRows(rows, (variant) => variant.id != null && handled.has(variant.id),
+    leaf ? (variant) => variant.salesAttributes?.[leaf] : undefined);
 });
 const detail = computed(() => ({
   id: props.product.productId,
@@ -100,7 +105,7 @@ const detail = computed(() => ({
   detail: props.product.detail || '',
   attributes: props.product.attributes,
   attributeDisplayOrder: props.product.attributeDisplayOrder,
-  specDimensions: dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value),
+  specDimensions: displayDimensions.value,
   variants: displayVariants.value,
   guidePrices: [
     ...props.product.skus.flatMap((sku): FinishedProductGuidePrice[] =>
