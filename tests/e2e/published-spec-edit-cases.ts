@@ -416,7 +416,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       } else {
         const color = dialog.locator('.spec-group').filter({ hasText: '颜色' });
         for (const group of await dialog.locator('.spec-attr-tag').all()) await expect(group).toBeDisabled();
-        await expect(color.locator('.spec-group-title').locator('..')).toHaveAttribute('draggable', 'false');
+        await expect(color.locator('.spec-group-head')).toHaveAttribute('draggable', 'true');
         await color.getByRole('button', { name: '新增属性值', exact: true }).click();
         await color.getByPlaceholder('请输入颜色', { exact: true }).last().fill('蓝色');
       }
