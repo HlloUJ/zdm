@@ -348,13 +348,21 @@ it('marks a restored SKU as added and labels it below its last dimension', () =>
   ];
   const survivor = { skuId: 1, variantLabel: '白 / 10003', displayMode: 'layered', stock: 1, salesAttributes: { color: '白', size: '10003' } };
   const restored = { ...survivor, skuId: 2, variantLabel: '黑 / 10003', salesAttributes: { color: '黑', size: '10003' } };
-  const before = { 规格维度, 销售规格: [survivor, { ...restored, specRemoval: 'handled', peerSkuIds: [1] }] };
+  const before = {
+    规格维度,
+    销售规格: [
+      survivor,
+      { ...restored, specRemoval: 'handled', peerSkuIds: [99] },
+      { ...restored, skuId: 3, specRemoval: 'handled', peerSkuIds: [99] },
+    ],
+  };
   const after = { 规格维度, 销售规格: [survivor, restored] };
   const compare = (side: 'before' | 'after', snapshot: typeof after, other: typeof after) => mount(FinishedSalesLogTable, {
     shallow: true,
     props: { side, snapshot, other, supplyEdit: true },
   }).vm as unknown as { rows: Array<Record<string, unknown>>; columns: Array<{ colKey: string; cell: Function }> };
   const previous = compare('before', before, after);
+  expect(previous.rows.map((row) => row.skuId)).toEqual([1, 2]);
   expect(previous.rows[1]).toMatchObject({ skuId: 2, specLogState: 'deleted' });
   const current = compare('after', after, before);
   expect(current.rows[0]).toMatchObject({ skuId: 1, specLogState: '' });

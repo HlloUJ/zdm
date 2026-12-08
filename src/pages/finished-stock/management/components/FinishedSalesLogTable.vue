@@ -6,16 +6,16 @@
       row-key="rowKey"
       size="small"
       :data="rows"
-      :columns="columns"
+      :columns="layoutColumns"
       :rowspan-and-colspan="span"
       bordered
-      table-layout="auto"
-      :table-content-width="priceOnly ? '100%' : 'max-content'"
+      :table-layout="filledWidths.length ? 'fixed' : 'auto'"
+      :table-content-width="priceOnly || filledWidths.length ? '100%' : 'max-content'"
     />
   </div>
 </template>
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
 import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
@@ -41,7 +41,38 @@ const props = defineProps<{
 // table's layout box. Recalculate native sticky offsets once that zoom ends.
 const layoutHost = ref<HTMLElement>();
 const logTable = ref<{ refreshTable: () => void }>();
+const filledWidths = ref<number[]>([]);
+let viewportObserver: ResizeObserver | undefined;
 let animationDialog: Element | null = null;
+
+function fitLogColumns() {
+  const viewport = layoutHost.value?.querySelector<HTMLElement>('.t-table__content');
+  const table = viewport?.querySelector('table');
+  const headings = Array.from(table?.tHead?.rows[0]?.cells ?? []);
+  if (!viewport?.clientWidth || !table || !headings.length || headings.length !== columns.value.length) return;
+
+  // Measure intrinsic widths without the previous fill. These layout widths ignore dialog zoom.
+  const previousTableStyle = table.style.cssText;
+  const columnElements = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));
+  const previousColumnWidths = columnElements.map((column) => column.style.width);
+  let expanded: number[] = [];
+  try {
+    table.style.tableLayout = 'auto';
+    table.style.width = 'max-content';
+    columnElements.forEach((column) => (column.style.width = ''));
+    const space = viewport.clientWidth - table.offsetWidth;
+    if (space > 0) {
+      const extra = space / headings.length;
+      expanded = headings.map((heading) => Number.parseFloat(getComputedStyle(heading).width) + extra);
+    }
+  } finally {
+    table.style.cssText = previousTableStyle;
+    columnElements.forEach((column, index) => (column.style.width = previousColumnWidths[index]));
+  }
+  if (expanded.length !== filledWidths.value.length || expanded.some((width, i) => width !== filledWidths.value[i])) {
+    filledWidths.value = expanded;
+  }
+}
 function refreshAfterDialogAnimation(event: Event) {
   if (event.target === animationDialog) logTable.value?.refreshTable();
 }
@@ -49,10 +80,17 @@ onMounted(() => {
   animationDialog = layoutHost.value?.closest('.t-dialog') ?? null;
   animationDialog?.addEventListener('animationend', refreshAfterDialogAnimation);
   animationDialog?.addEventListener('animationcancel', refreshAfterDialogAnimation);
+  const viewport = layoutHost.value?.querySelector('.t-table__content');
+  if (viewport && typeof ResizeObserver !== 'undefined') {
+    viewportObserver = new ResizeObserver(fitLogColumns);
+    viewportObserver.observe(viewport);
+  }
+  fitLogColumns();
 });
 onBeforeUnmount(() => {
   animationDialog?.removeEventListener('animationend', refreshAfterDialogAnimation);
   animationDialog?.removeEventListener('animationcancel', refreshAfterDialogAnimation);
+  viewportObserver?.disconnect();
 });
 type LoggedVariant = Partial<FinishedProductVariant> & {
   skuId?: number;
@@ -121,14 +159,20 @@ const variants = computed(() => {
     return typeof id === 'number' ? [id] : [];
   });
   const presented = props.side === 'before'
-    ? candidates.filter((row) => !row.specPricingPending)
+    ? candidates.filter((row) => !row.specPricingPending || row.specRemoval != null)
     : candidates;
-  return visibleSalesSpecRows(presented, (row) => ({
+  const visible = new Set(visibleSalesSpecRows(presented, (row) => ({
     skuId: variantIdentity(row),
     removed: locallyRemoved(row),
     dimensions: dimensions.value.map((dimension) => row.salesAttributes?.[dimension.key]),
     peerSkuIds: legacyRemoved(row) && previousSkuIds.length ? previousSkuIds : row.peerSkuIds,
-  }));
+  })));
+  return presented.filter((row) => {
+    if (visible.has(row)) return true;
+    const after = otherBySku.value.get(variantIdentity(row));
+    return props.side === 'before' && row.specRemoval === 'handled' && after != null
+      && !after.specRemoval && !after.specPricingPending;
+  });
 });
 function variantState(variant: LoggedVariant) {
   const other = otherBySku.value.get(variantIdentity(variant));
@@ -138,7 +182,7 @@ function variantState(variant: LoggedVariant) {
   }
   const hasBeforeSpecs = Array.isArray(props.other['销售规格']);
   if (props.side === 'after' && !variant.specRemoval &&
-      (other?.specRemoval === 'handled' || other?.specPricingPending ||
+      (other?.specRemoval != null || other?.specPricingPending ||
         (!other && (props.supplyEdit || hasBeforeSpecs)))) return 'added';
   return '';
 }
@@ -384,6 +428,12 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
       },
     })),
 );
+const layoutColumns = computed(() =>
+  filledWidths.value.length === columns.value.length
+    ? columns.value.map((column, index) => ({ ...column, width: filledWidths.value[index] }))
+    : columns.value,
+);
+watch([rows, columns], fitLogColumns, { flush: 'post' });
 const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableRowData> }) =>
   layeredCellSpan(
     rows.value.map((row) => dimensions.value.map((d) => String((row as TableRowData)[d.key] ?? ''))),

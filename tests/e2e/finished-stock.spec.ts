@@ -10,7 +10,7 @@ import {
   expectNativeBatchDrawer,
 } from './drawer-standard-assertions';
 import { expectStandardImagePreviewAndDismiss } from './image-preview-assertions';
-import { priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { expectLogColumnsFillEvenly, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -1698,9 +1698,7 @@ test('shows initial warehouse prices without comparison and stacks later prices 
   await dialog.getByRole('button', { name: '全屏显示', exact: true }).click();
   const fullscreen = page.locator('.sales-fullscreen-panel.is-fullscreen');
   await expect(fullscreen).toContainText('价格：20.00');
-  const tableWidth = await fullscreen.locator('table').evaluate((el) => el.getBoundingClientRect().width);
-  const contentWidth = await fullscreen.locator('.t-table__content').evaluate((el) => el.getBoundingClientRect().width);
-  expect(tableWidth).toBeGreaterThanOrEqual(contentWidth - 2);
+  await expectLogColumnsFillEvenly(fullscreen.locator('.sales-log-table'));
   await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('row').filter({ hasText: '价格联动商品' }).getByText('详情', { exact: true }).click();

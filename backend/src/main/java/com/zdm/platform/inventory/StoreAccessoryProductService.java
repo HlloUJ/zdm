@@ -672,7 +672,7 @@ public class StoreAccessoryProductService {
     confirmed.retainAll(pending);
     boolean specActivatedOrRemoved = !confirmed.isEmpty() || !removed.isEmpty();
     if (specActivatedOrRemoved) specChanges.recordEffectiveStock(beforeSales, beforeView.specChanges());
-    if (!confirmed.isEmpty()) specChanges.excludeSpecsFromLog(beforeSales, confirmed);
+    if (!confirmed.isEmpty()) specChanges.recordBeforePricingLog(SPEC_KIND, product.getId(), id, beforeSales, confirmed);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
     specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
     boolean complete = prepared.size() == visible.size() && !prepared.isEmpty() && prepared.values().stream().allMatch(price -> price.amount() != null && price.coefficient() != null);
@@ -737,7 +737,13 @@ public class StoreAccessoryProductService {
   }
 
   public LogEntry logDetail(Long id) {
-    return logReader.logDetail(id);
+    var log = logReader.logDetail(id);
+    if (!"UPDATE".equals(log.operationType())) return log;
+    String changes = specChanges.withPreviousStoreRemovals(SPEC_KIND, id, log.changeDetails());
+    if (Objects.equals(changes, log.changeDetails())) return log;
+    return new LogEntry(log.id(), log.listingId(), log.productId(), log.productName(),
+        log.operationType(), log.operationSummary(), log.beforeStatus(), log.afterStatus(),
+        selectionSnapshots.withoutSupplier(changes), log.operatorName(), log.operatedAt());
   }
 
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,

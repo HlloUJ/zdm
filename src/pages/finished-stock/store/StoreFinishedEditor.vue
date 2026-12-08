@@ -74,7 +74,7 @@
                       <t-tag v-else-if="pendingPrices.has(row.skuId)" theme="primary" variant="light" size="small">供应链新增</t-tag>
                     </template>
                     <template v-for="key in ['cost', 'guide']" :key="key" #[key]="{ row }">
-                      <span>{{ readonlyPrice(row[key]) || '-' }}</span>
+                      <span>{{ readonlyPrice(row[key]) }}</span>
                       <InlineRemovedSpecAction
                         v-if="key === 'cost' && row.removedSpec && !row.removedSpec.handled"
                         :disabled="saving"
@@ -362,7 +362,11 @@ function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
     return typeof title === 'string' ? { ...column, title: () => title } : column;
   });
 }
-const readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));
+const readonlyPrice = (value: number | string | null | undefined) => {
+  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(2) : '-';
+};
 const productFormRoot = ref<HTMLElement>();
 const formRef = ref<FormInstanceFunctions>();
 const form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });

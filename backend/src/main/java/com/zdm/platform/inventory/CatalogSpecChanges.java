@@ -149,7 +149,8 @@ public class CatalogSpecChanges {
     Map<Owner,List<Task>> result = new HashMap<>();
     if (products.isEmpty() || listings.isEmpty()) return result;
     named.query("""
-        SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,t.snapshot,t.handled,
+        SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,
+          CASE WHEN t.task_state='removed' THEN t.snapshot END AS snapshot,t.handled,
           t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
           t.task_state='removed' AND COALESCE(ops.handled,FALSE) AS operations_removed,
           %s AS legacy_peer_ids
@@ -267,13 +268,7 @@ public class CatalogSpecChanges {
       }
       row.put("specRemoval", task.handled() ? "handled" : "pending");
       if (archive.has("peerSkuIds")) row.set("peerSkuIds", archive.get("peerSkuIds"));
-      int position = 0;
-      while (position < specs.size() && specs.get(position).path("skuId").asLong() < task.skuId()) position++;
-      if (position < specs.size() && specs.get(position).path("skuId").asLong() == task.skuId()) {
-        specs.set(position, row);
-      } else {
-        specs.insert(position, row);
-      }
+      insertLogSku(specs, row, task.skuId());
       archive.path("attributeNames").fields().forEachRemaining(field -> {
         if (!names.has(field.getKey())) names.set(field.getKey(), field.getValue());
       });
@@ -301,6 +296,16 @@ public class CatalogSpecChanges {
     });
   }
 
+  private static void insertLogSku(ArrayNode specs, JsonNode row, long skuId) {
+    int position = 0;
+    while (position < specs.size() && specs.get(position).path("skuId").asLong() < skuId) position++;
+    if (position < specs.size() && specs.get(position).path("skuId").asLong() == skuId) {
+      specs.set(position, row);
+    } else {
+      specs.insert(position, row);
+    }
+  }
+
   void recordEffectiveStock(Map<String, Object> snapshot, List<Task> tasks) {
     Set<Long> pending = pricing(tasks);
     long stock = 0;
@@ -312,7 +317,7 @@ public class CatalogSpecChanges {
     snapshot.put("总库存", stock);
   }
 
-  void excludeSpecsFromLog(Map<String, Object> snapshot, Set<Long> skuIds) {
+  void recordBeforePricingLog(Kind kind, long product, long listing, Map<String, Object> snapshot, Set<Long> skuIds) {
     for (String field : List.of("销售规格", "指导价", "层级价格")) {
       var visible = json.createArrayNode();
       for (JsonNode row : json.valueToTree(snapshot.get(field))) {
@@ -320,6 +325,77 @@ public class CatalogSpecChanges {
       }
       snapshot.put(field, visible);
     }
+    var previouslyRemoved = named.query("""
+        SELECT sku_id, snapshot FROM catalog_spec_tasks
+        WHERE product_kind=:kind AND product_id=:product AND listing_id=:listing
+          AND task_state='pricing' AND sku_id IN (:skus)
+          AND JSON_TYPE(JSON_EXTRACT(snapshot, '$.previousRemoval.archive.variant'))='OBJECT'
+        ORDER BY sku_id
+        """, Map.of("kind", kind.key, "product", product, "listing", listing, "skus", skuIds), (row, index) -> {
+          var previous = readSnapshot(row.getString("snapshot")).path("previousRemoval");
+          return new Task(row.getLong("sku_id"), "removed", previous.path("archive"),
+              "handled".equals(previous.path("state").asText()), true, false);
+        });
+    includeHistoryInLog(snapshot, previouslyRemoved);
+  }
+
+  String withPreviousStoreRemovals(Kind kind, long id, String details) {
+    if (!(readSnapshot(details) instanceof ObjectNode changes)) return details;
+    try {
+      return completePreviouslyRemovedLog(jdbc, json, kind, true, id, changes) ? changes.toString() : details;
+    } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+      throw new IllegalStateException("操作日志读取失败", error);
+    }
+  }
+
+  // Older confirmations omitted the prior row. Use the preceding saved sales snapshot in the same log scope.
+  static boolean completePreviouslyRemovedLog(JdbcTemplate jdbc, ObjectMapper json, Kind kind, boolean storeLog,
+      long id, ObjectNode changes) throws com.fasterxml.jackson.core.JsonProcessingException {
+    var specs = changes.path("销售规格");
+    if (!changes.has("总库存") || !(specs.path("before") instanceof ArrayNode before)
+        || !(specs.path("after") instanceof ArrayNode after)) return false;
+    var present = new HashSet<Long>();
+    before.forEach(row -> present.add(row.path("skuId").asLong()));
+    var missing = new HashSet<Long>();
+    for (JsonNode row : after) {
+      long sku = row.path("skuId").asLong();
+      if (sku > 0 && !row.hasNonNull("specRemoval") && !row.path("specPricingPending").asBoolean()
+          && !present.contains(sku)) missing.add(sku);
+    }
+    if (missing.isEmpty()) return false;
+
+    String table = (storeLog ? "store_" : "") + kind.key + "_operation_logs";
+    String scope = storeLog
+        ? "prior.tenant_id=entry.tenant_id AND prior.store_id=entry.store_id AND prior.listing_id=entry.listing_id"
+            + " AND prior." + kind.productKey() + "=entry." + kind.productKey()
+        : "prior.product_id=entry.product_id AND prior.business_client_code=entry.business_client_code"
+            + " AND prior.product_created_by_account_id <=> entry.product_created_by_account_id";
+    var records = jdbc.queryForList("""
+        SELECT prior.change_details FROM %s entry
+        JOIN %s prior ON prior.id<entry.id AND %s
+        WHERE entry.id=? AND JSON_TYPE(JSON_EXTRACT(prior.change_details, '$."销售规格".after'))='ARRAY'
+        ORDER BY prior.id DESC LIMIT 1
+        """.formatted(table, table, scope), String.class, id);
+    if (records.isEmpty()) return false;
+    var previous = json.readTree(records.getFirst());
+    var restored = new HashSet<Long>();
+    for (JsonNode row : previous.path("销售规格").path("after")) {
+      long sku = row.path("skuId").asLong();
+      String state = row.path("specRemoval").asText();
+      if (missing.contains(sku) && ("handled".equals(state) || "pending".equals(state))) {
+        insertLogSku(before, row, sku);
+        restored.add(sku);
+      }
+    }
+    if (restored.isEmpty()) return false;
+    for (String field : List.of("指导价", "层级价格")) {
+      if (changes.path(field).path("before") instanceof ArrayNode prices) {
+        for (JsonNode price : previous.path(field).path("after")) {
+          if (restored.contains(price.path("skuId").asLong())) prices.add(price);
+        }
+      }
+    }
+    return true;
   }
 
   static void retainChangedVariants(ObjectMapper json, Map<String, Object> before, Map<String, Object> after,
@@ -673,7 +749,16 @@ public class CatalogSpecChanges {
   }
   private void put(Kind kind, long product, long listing, long sku, String state, JsonNode snapshot, boolean handled) {
     String columns = "INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,sku_id,task_state,snapshot,handled,tenant_id,store_id) ";
-    String update = " ON DUPLICATE KEY UPDATE task_state=VALUES(task_state),snapshot=VALUES(snapshot),handled=VALUES(handled)";
+    String update = " " + """
+        ON DUPLICATE KEY UPDATE
+          snapshot=CASE
+            WHEN VALUES(task_state)='pricing' AND task_state='removed' AND snapshot IS NOT NULL
+              THEN JSON_OBJECT('previousRemoval', JSON_OBJECT('state', IF(handled, 'handled', 'pending'), 'archive', snapshot))
+            WHEN VALUES(task_state)='pricing' AND task_state='pricing' THEN snapshot
+            ELSE VALUES(snapshot)
+          END,
+          task_state=VALUES(task_state),handled=VALUES(handled)
+        """;
     String data = snapshot == null ? null : snapshot.toString();
     if (listing == OPERATIONS) {
       jdbc.update(columns + "VALUES(?,?,?,?,?,?,?,NULL,NULL)" + update, kind.key, product, listing, sku, state, data, handled);

@@ -444,7 +444,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         guidePriceService.replacePrices(id,activeGuides);
         if (!confirmed.isEmpty()) {
           priceService.requireCompletePrices(id,existing.getVariants());
-          specChanges.excludeSpecsFromLog(before, confirmed);
+          specChanges.recordBeforePricingLog(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS, before, confirmed);
         }
         jdbcTemplate.update("UPDATE accessory_products SET guide_price=(SELECT g.price FROM accessory_product_guide_prices g "
             + "JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);

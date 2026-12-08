@@ -128,6 +128,13 @@ for (const surface of surfaces) {
           )));
         }));
         expect(popupStillVisible).toBe(false);
+
+        await nameText.focus();
+        await expect(tip).toBeVisible();
+        await nameText.evaluate((element) => {
+          element.closest('.t-table__content')?.dispatchEvent(new Event('scroll'));
+        });
+        await expect(tip).toBeHidden();
       }
     }
   });

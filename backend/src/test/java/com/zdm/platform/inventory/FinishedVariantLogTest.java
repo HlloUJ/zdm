@@ -78,4 +78,28 @@ class FinishedVariantLogTest {
     assertThat(data.path("指导价").path("before").size()).isEqualTo(1);
   }
 
+  @Test
+  void olderActivationUsesTheSameSkuFromThePrecedingSalesLog() throws Exception {
+    var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+    var changes = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree("""
+        {"总库存":{"before":3,"after":4},
+         "销售规格":{"before":[{"skuId":1,"stock":3}],"after":[{"skuId":1,"stock":3},{"skuId":3,"variantLabel":"10003"}]},
+         "指导价":{"before":[],"after":[{"skuId":3,"price":400}]}}
+        """);
+    org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("prior.business_client_code=entry.business_client_code"),
+        org.mockito.ArgumentMatchers.eq(String.class), org.mockito.ArgumentMatchers.eq(983L))).thenReturn(java.util.List.of("""
+        {"销售规格":{"after":[{"skuId":2,"variantLabel":"10003","specRemoval":"handled"},
+           {"skuId":3,"variantLabel":"10003","specRemoval":"handled","stock":2}]},
+         "指导价":{"after":[{"skuId":2,"price":200},{"skuId":3,"price":300}]}}
+        """));
+    var after = changes.at("/销售规格/after").deepCopy();
+    assertThat(CatalogSpecChanges.completePreviouslyRemovedLog(jdbc, json, CatalogSpecChanges.Kind.FINISHED, false, 983L, changes)).isTrue();
+    assertThat(changes.at("/销售规格/before")).extracting(row -> row.path("skuId").asLong()).containsExactly(1L, 3L);
+    assertThat(changes.at("/销售规格/before/1/specRemoval").asText()).isEqualTo("handled");
+    assertThat(changes.at("/销售规格/before/1/stock").asInt()).isEqualTo(2);
+    assertThat(changes.at("/指导价/before/0/price").asInt()).isEqualTo(300);
+    assertThat(changes.at("/销售规格/after")).isEqualTo(after);
+    assertThat(changes.at("/指导价/after/0/price").asInt()).isEqualTo(400);
+  }
+
 }

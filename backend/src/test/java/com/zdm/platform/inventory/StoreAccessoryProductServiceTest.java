@@ -11,6 +11,7 @@ import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.support.SpringContainerTestSupport;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1212,11 +1213,30 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(priced.status()).isEqualTo("recycle".equals(status) ? "warehouse" : status);
   }
 
-  @Test
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
   @Transactional
-  void confirmsSuggestedPriceWithAnOperationsLogThenActivatesStoreFollowingPrice() throws Exception {
+  void confirmsSuggestedPriceWithAnOperationsLogThenActivatesStoreFollowingPrice(boolean reactivated) throws Exception {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("manual"));
+    if (reactivated) {
+      String operationsArchive = """
+          {"variant":{"skuId":99603,"variantLabel":"新增规格","stock":8,"costPrice":22,"displayMode":"single"},
+           "guide":{"skuId":99603,"price":44},"tiers":[{"skuId":99603,"storeLevelId":99601,"price":220}]}
+          """;
+      String storeArchive = """
+          {"variant":{"skuId":99603,"variantLabel":"新增规格","stock":8,"displayMode":"single","salePrice":110},
+           "guide":{"skuId":99603,"price":44},"tiers":[{"skuId":99603,"storeLevelId":99601,"price":220}]}
+          """;
+      jdbc.update("""
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,sku_id,task_state,snapshot,handled)
+          VALUES('accessory',99601,0,99603,'removed',?,TRUE)
+          """, operationsArchive);
+      jdbc.update("""
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state,snapshot,handled)
+          SELECT 'accessory',99601,id,tenant_id,store_id,99603,'removed',?,TRUE FROM store_accessory_products WHERE id=?
+          """, storeArchive, listing);
+    }
     addSupplySku();
     jdbc.update("UPDATE accessory_product_variants SET stock=1 WHERE id=99603");
     jdbc.update("UPDATE accessory_products SET total_stock=4 WHERE id=99601");
@@ -1249,12 +1269,25 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         """, String.class));
     var beforeRows = log.at("/销售规格/before");
     var afterRows = log.at("/销售规格/after");
-    assertThat(beforeRows).extracting(row -> row.path("skuId").asLong()).containsExactly(99601L, 99602L);
+    var expectedBeforeSkus = reactivated ? List.of(99601L, 99602L, 99603L) : List.of(99601L, 99602L);
+    assertThat(beforeRows).extracting(row -> row.path("skuId").asLong()).containsExactlyElementsOf(expectedBeforeSkus);
     assertThat(afterRows).extracting(row -> row.path("skuId").asLong()).containsExactly(99601L, 99602L, 99603L);
-    for (String field : List.of("指导价", "层级价格")) {
-      assertThat(log.at("/" + field + "/before")).noneMatch(row -> row.path("skuId").asLong() == 99603L);
-      assertThat(log.at("/" + field + "/after")).anyMatch(row -> row.path("skuId").asLong() == 99603L);
+    if (reactivated) {
+      assertThat(beforeRows.get(2).path("specRemoval").asText()).isEqualTo("handled");
+      assertThat(beforeRows.get(2).path("costPrice").asInt()).isEqualTo(22);
+      assertThat(beforeRows.get(2).path("stock").asInt()).isEqualTo(8);
     }
+    assertThat(afterRows.get(2).has("specRemoval")).isFalse();
+    Map<String, Integer> archivedAmounts = Map.of("指导价", 44, "层级价格", 220);
+    archivedAmounts.forEach((field, amount) -> {
+      var oldPrices = log.at("/" + field + "/before");
+      if (reactivated) {
+        assertThat(oldPrices).anyMatch(row -> row.path("skuId").asLong() == 99603L && row.path("price").asInt() == amount);
+      } else {
+        assertThat(oldPrices).noneMatch(row -> row.path("skuId").asLong() == 99603L);
+      }
+      assertThat(log.at("/" + field + "/after")).anyMatch(row -> row.path("skuId").asLong() == 99603L);
+    });
 
     assertThat(log.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(log.at("/总库存/after").asLong()).isEqualTo(4);
@@ -1275,9 +1308,16 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(4);
     assertThat(storeLog.at("/销售规格/before")).extracting(row -> row.path("skuId").asLong())
-        .containsExactly(99601L, 99602L);
+        .containsExactlyElementsOf(expectedBeforeSkus);
     assertThat(storeLog.at("/销售规格/after")).extracting(row -> row.path("skuId").asLong())
         .containsExactly(99601L, 99602L, 99603L);
+    if (reactivated) {
+      var archived = storeLog.at("/销售规格/before/2");
+      assertThat(archived.path("specRemoval").asText()).isEqualTo("handled");
+      assertThat(archived.path("salePrice").asInt()).isEqualTo(110);
+      assertThat(archived.has("costPrice")).isFalse();
+    }
+    assertThat(storeLog.at("/销售规格/after/2/salePrice").asInt()).isEqualTo(450);
   }
 
   record SupplySkuEvent(AccessoryProduct product, AccessorySupplyEditAuditService.EditContext context, java.util.Map<String,Object> after) {}

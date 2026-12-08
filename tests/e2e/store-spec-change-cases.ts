@@ -45,7 +45,7 @@ export function registerStoreSpecChangeCase(
       specChanges: tasks, specRevision: revision, specDimensions, attributeNames: { attribute_7: longTitle },
       categoryCoefficient: 7,
       skus: [{
-        ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', costPrice: 4000,
+        ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', costPrice: 4000, guidePrice: 0,
         salePrice: tasks.includes(pending) ? null : 28000,
         priceMode: tasks.includes(pending) ? 'manual' : 'auto',
         saleCoefficient: tasks.includes(pending) ? null : 7,
@@ -104,6 +104,11 @@ export function registerStoreSpecChangeCase(
     };
 
     await edit.click();
+    const archivedCells = historical.getByRole('cell');
+    await expect(archivedCells.nth(1)).toHaveText('-');
+    await expect(archivedCells.nth(2)).toHaveText('-');
+    await expect(table.getByRole('cell', { name: '4000.00', exact: true })).toHaveCount(1);
+    await expect(table.getByRole('cell', { name: '0.00', exact: true })).toHaveCount(1);
     const archivedPrice = historical.getByPlaceholder('售价', { exact: true });
     await expect(archivedPrice).toHaveValue('125.00');
     await archivedPrice.fill('135');

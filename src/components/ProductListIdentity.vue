@@ -56,6 +56,27 @@ const displayName = ref(props.name);
 const nameTipVisible = ref(false);
 let observer: ResizeObserver | undefined;
 
+function hideNameTip() {
+  nameTipVisible.value = false;
+}
+function dismissTipOutsideName(event: PointerEvent) {
+  if (!(event.target instanceof Node) || !nameElement.value?.contains(event.target)) hideNameTip();
+}
+
+watch(nameTipVisible, (visible, _previous, onCleanup) => {
+  if (!visible) return;
+  window.addEventListener('scroll', hideNameTip, { capture: true, passive: true });
+  window.addEventListener('resize', hideNameTip);
+  window.addEventListener('blur', hideNameTip);
+  window.addEventListener('pointermove', dismissTipOutsideName, { capture: true, passive: true });
+  onCleanup(() => {
+    window.removeEventListener('scroll', hideNameTip, true);
+    window.removeEventListener('resize', hideNameTip);
+    window.removeEventListener('blur', hideNameTip);
+    window.removeEventListener('pointermove', dismissTipOutsideName, true);
+  });
+}, { flush: 'sync' });
+
 function fitName() {
   const label = nameElement.value;
   if (!label || !label.clientWidth || !measure) {
@@ -72,12 +93,18 @@ onMounted(() => {
   fitName();
   void document.fonts?.ready.then(fitName);
   if (nameElement.value && typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(fitName);
+    observer = new ResizeObserver(() => {
+      hideNameTip();
+      fitName();
+    });
     observer.observe(nameElement.value);
   }
 });
 onBeforeUnmount(() => observer?.disconnect());
-watch(() => props.name, fitName, { flush: 'post' });
+watch(() => [props.name, props.productId], () => {
+  hideNameTip();
+  fitName();
+}, { flush: 'post' });
 </script>
 
 <style scoped>
@@ -104,10 +131,12 @@ watch(() => props.name, fitName, { flush: 'post' });
   font: var(--td-font-body-small);
   color: var(--td-text-color-primary);
 }
-:global(.product-name-tooltip) {
+:global(.product-name-tooltip),
+:global(.product-name-tooltip .t-popup__content) {
   pointer-events: none;
 }
-:global(.product-name-tooltip.t-popup--animation-leave-active) {
+:global(.product-name-tooltip.t-popup--animation-leave-active),
+:global(.product-name-tooltip[data-popper-reference-hidden]) {
   display: none;
 }
 .product-code,

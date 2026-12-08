@@ -404,6 +404,9 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     com.zdm.platform.security.DataScope.requireAccess(identity, log.getProductCreatedByAccountId());
     try {
       ObjectNode changes = log.getChangeDetails() == null ? json.createObjectNode() : (ObjectNode) json.readTree(log.getChangeDetails());
+      if ("admin".equals(identity.clientCode()) && "UPDATE".equals(log.getOperationType())) {
+        CatalogSpecChanges.completePreviouslyRemovedLog(jdbc, json, CatalogSpecChanges.Kind.ACCESSORY, false, id, changes);
+      }
       resolveLegacyCategory(changes, log.getProductId());
       if (!changes.has("销售属性名称") && changes.has("销售规格")) {
         ObjectNode names = changes.putObject("销售属性名称");

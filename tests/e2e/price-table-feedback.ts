@@ -1,5 +1,29 @@
 import { expect, type Locator } from '@playwright/test';
 
+export async function expectLogColumnsFillEvenly(log: Locator) {
+  await expect.poll(() => log.evaluate((root) => {
+    const viewport = root.querySelector('.t-table__content')!;
+    const table = viewport.querySelector('table')!;
+    const headings = Array.from(table.tHead?.rows[0].cells ?? []);
+    const columns = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));
+    const normalWidths = headings.map((cell) => cell.offsetWidth);
+    const fillsViewport = Math.abs(table.offsetWidth - viewport.clientWidth) <= 2;
+    const style = table.style.cssText;
+    const columnWidths = columns.map((column) => column.style.width);
+    try {
+      table.style.width = 'max-content';
+      table.style.tableLayout = 'auto';
+      columns.forEach((column) => (column.style.width = ''));
+      const shares = headings.map((cell, index) => normalWidths[index] - cell.offsetWidth);
+      return fillsViewport && shares.length > 0 && Math.min(...shares) > 0
+        && Math.max(...shares) - Math.min(...shares) <= 2;
+    } finally {
+      table.style.cssText = style;
+      columns.forEach((column, index) => (column.style.width = columnWidths[index]));
+    }
+  })).toBe(true);
+}
+
 export async function expectSpecTableTextFits(text: Locator) {
   await expect.poll(() => text.evaluate((element) => {
     const cell = element.closest('th, td')!.getBoundingClientRect();
