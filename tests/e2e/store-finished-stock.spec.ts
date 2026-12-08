@@ -1385,6 +1385,62 @@ test('store editor requires category, leaves missing prices empty, and follows o
   await expect(page).toHaveURL(/\/41\/edit$/);
 });
 
+test('unpriced store selection follows the first configured category and supports manual entry without a rule', async ({ page }) => {
+  await storeLogin(page);
+  const sku = { ...product().skus[0], salePrice: null, saleCoefficient: null };
+  const record = product({ storeCategoryId: null, storeCategoryName: '', categoryCoefficient: null, skus: [sku] });
+  await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([record]) }));
+  await page.route('**/api/admin/store-finished-products/41', (route) => {
+    if (route.request().method() !== 'PUT') return route.fulfill({ json: ok(record) });
+    const saved = route.request().postDataJSON();
+    return route.fulfill({ json: ok(product({ storeCategoryId: 9, categoryCoefficient: null, skus: saved.skus })) });
+  });
+  await page.route('**/api/admin/store-finished-products/41/edit-categories', (route) =>
+    route.fulfill({
+      json: ok([
+        { id: 7, parentId: null, name: '有系数分类', status: 'enabled', coefficient: 1.5 },
+        { id: 9, parentId: null, name: '无系数分类', status: 'enabled', coefficient: null },
+      ]),
+    }),
+  );
+  await page.goto(productWarehouseUrl('/store/finished-stock-management/41/edit'));
+  const main = page.getByRole('main');
+  const price = main.getByPlaceholder('售价', { exact: true });
+  const coefficient = main.getByPlaceholder('系数', { exact: true });
+  const source = main.locator('.price-source-badge');
+  const category = main.locator('.t-cascader input');
+  const save = main.getByRole('button', { name: '确认保存', exact: true });
+
+  await expect(source).toHaveText('跟');
+  await expect(price).toHaveValue('');
+  await expect(coefficient).toHaveValue('');
+  await category.click();
+  await page.locator('.t-cascader__item').getByText('有系数分类', { exact: true }).click();
+  await expect(coefficient).toHaveValue('1.50');
+  await expect(price).toHaveValue('150.00');
+  await expect(source).toHaveText('跟');
+
+  await category.click();
+  await page.locator('.t-cascader__item').getByText('无系数分类', { exact: true }).click();
+  await expect(price).toHaveValue('');
+  await expect(coefficient).toHaveValue('');
+  await save.click();
+  await expect(main.getByText('请输入商品售价', { exact: true })).toBeVisible();
+  await coefficient.fill('1.7');
+  await coefficient.blur();
+  await expect(price).toHaveValue('170.00');
+  await expect(source).toHaveText('手');
+
+  const saving = page.waitForRequest((request) =>
+    request.method() === 'PUT' && new URL(request.url()).pathname === '/api/admin/store-finished-products/41',
+  );
+  await save.click();
+  expect((await saving).postDataJSON()).toEqual({
+    storeCategoryId: 9,
+    skus: [{ skuId: 101, salePrice: 170, saleCoefficient: 1.7, priceMode: 'manual' }],
+  });
+});
+
 test('store editor keeps wide sales specifications inside the content area', async ({ page }) => {
   await page.setViewportSize({ width: 1368, height: 858 });
   await storeLogin(page);

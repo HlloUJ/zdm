@@ -436,6 +436,7 @@ const selectedLeaf = computed(() =>
   categories.value.find(item => item.id === form.categoryId && tree.value.leafIds.has(item.id)),
 );
 function mayCarryIncomplete(item: StoreSkuPrice) {
+  if (item.priceMode === 'auto' && item.salePrice == null && item.saleCoefficient == null) return false;
   return (form.categoryId !== props.product.storeCategoryId || item.priceMode === 'auto') &&
     carriesPrice(drafts[item.skuId], item);
 }

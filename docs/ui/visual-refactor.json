@@ -7249,6 +7249,11 @@
           "task": "030",
           "before": "    if (skuId == null) {\n      resetRemovedSpecs();\n      emit('saved', product);\n    } else emit('updated', product);",
           "after": "    resetRemovedSpecs();\n    emit('saved', product);"
+        },
+        {
+          "task": "030",
+          "before": "function mayCarryIncomplete(item: StoreSkuPrice) {\n  return",
+          "after": "function mayCarryIncomplete(item: StoreSkuPrice) {\n  if (item.priceMode === 'auto' && item.salePrice == null && item.saleCoefficient == null) return false;\n  return"
         }
       ]
     },
@@ -11231,6 +11236,16 @@
           "task": "030",
           "before": "                          <t-link\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >\n                            取消\n                          </t-link>\n                          <t-link\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-link>",
           "after": "                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >取消</t-button>\n                          <t-button\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-button>"
+        },
+        {
+          "task": "030",
+          "before": "                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"",
+          "after": "                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            class=\"spec-row-cancel\""
+        },
+        {
+          "task": "030",
+          "before": "                          <t-button\n                            v-else-if=\"row.editingExisting\"",
+          "after": "                          <t-button\n                            v-else-if=\"row.editingExisting\"\n                            class=\"spec-row-cancel\""
         }
       ]
     },

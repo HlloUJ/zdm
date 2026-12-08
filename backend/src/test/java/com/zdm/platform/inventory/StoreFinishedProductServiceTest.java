@@ -1404,6 +1404,28 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void unpricedSelectionDefaultsToFollowingAndUsesTheFirstCategoryCoefficient() {
+    Long id = salePriceFixture();
+    assertThat(products.detail(id).skus()).allSatisfy(sku -> {
+      assertThat(sku.priceMode()).isEqualTo("auto");
+      assertThat(sku.salePrice()).isNull();
+      assertThat(sku.saleCoefficient()).isNull();
+    });
+    var following = List.of(
+        new StoreFinishedProductService.SalePriceInput(99601L, null, "auto", null, true),
+        new StoreFinishedProductService.SalePriceInput(99602L, null, "auto", null, true));
+    assertThatThrownBy(() -> products.saveEdit(id, 99602L, following)).hasMessage("请输入商品售价");
+    assertThat(products.detail(id).storeCategoryId()).isNull();
+    var priced = products.saveEdit(id, 99601L, following);
+    assertThat(priced.skus()).extracting(sku -> sku.salePrice().toPlainString()).containsExactly("150.00", "300.00");
+    assertThat(priced.skus()).allSatisfy(sku -> {
+      assertThat(sku.priceMode()).isEqualTo("auto");
+      assertThat(sku.saleCoefficient()).isEqualByComparingTo("1.50");
+    });
+  }
+
+  @Test
+  @Transactional
   void manualSkuCoefficientPersistsIndependentlyAndAutoRestoresCategoryCoefficient() throws Exception {
     Long id = salePriceFixture();
     products.saveEdit(id, 99601L, List.of(
@@ -1481,6 +1503,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     Long id = salePriceFixture();
     java.util.function.Consumer<String> warehouse = state -> assertThat(state).isEqualTo("warehouse");
     products.setBatchCategory(id, 99602L, warehouse);
+    jdbc.update("UPDATE store_finished_sale_prices SET price_mode='manual' WHERE listing_id=?", id);
     var empty = List.of(new StoreFinishedProductService.SalePriceInput(99601L, null, "manual", null),
         new StoreFinishedProductService.SalePriceInput(99602L, null, "manual", null));
     products.saveEdit(id, 99601L, empty);
@@ -1529,8 +1552,13 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     Long id = salePriceFixture();
     jdbc.update("INSERT INTO finished_product_guide_prices(finished_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES(99601,99601,'规格一',3,10,30),(99601,99602,'规格二',3,20,60)");
     sqlSession.clearCache();
+    products.setBatchCategory(id, 99602L, state -> assertThat(state).isEqualTo("warehouse"));
+    assertThat(products.detail(id).skus()).allSatisfy(sku -> {
+      assertThat(sku.priceMode()).isEqualTo("auto");
+      assertThat(sku.salePrice()).isNull();
+    });
     products.setBatchCategory(id, 99601L, state -> assertThat(state).isEqualTo("warehouse"));
-    products.saveEdit(id, 99601L, saleInputs("auto"));
+    assertThat(products.detail(id).skus()).extracting(sku -> sku.salePrice().toPlainString()).containsExactly("150.00", "300.00");
     products.changeStatus(id, "selling", null, null);
     priceRules.savePriceBatch("finished", List.of(99602L), new BigDecimal("2.00"));
     jdbc.update("DELETE FROM finished_product_prices WHERE sku_id=99602");

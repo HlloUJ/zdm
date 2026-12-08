@@ -45,7 +45,8 @@ public class StoreAccessorySalePriceService {
     }
     public Price effective(Long listingId, Long skuId, Long categoryId, BigDecimal partnerPrice) {
       Price saved = prices.get(new Key(listingId, skuId));
-      if (saved == null) { return new Price(null, "manual", null); }
+      // An unclassified selection starts in following mode until the store sets its prices.
+      if (saved == null) { return new Price(null, categoryId == null ? "auto" : "manual", null); }
       if (!"auto".equals(saved.mode())) { return saved; }
       BigDecimal coefficient = coefficient(categoryId);
       BigDecimal amount = calculate(partnerPrice, coefficient);

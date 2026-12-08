@@ -9,6 +9,25 @@ function specRowHeights(rows: Locator) {
   );
 }
 
+function actionTextInset(action: Locator) {
+  return action.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.querySelector('.t-button__text') ?? element);
+    const actionCell = element.closest('.spec-row-action')!;
+    return range.getBoundingClientRect().left - actionCell.getBoundingClientRect().left;
+  });
+}
+
+async function expectSpecCancelStyle(cancel: Locator, edit: Locator) {
+  await expect(cancel).toHaveClass(/t-button--theme-default/);
+  await expect(cancel).toHaveClass(/t-button--variant-text/);
+  await expect(cancel).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  await expect.poll(async () => {
+    const [cancelInset, editInset] = await Promise.all([actionTextInset(cancel), actionTextInset(edit)]);
+    return cancelInset - editInset;
+  }).toBeCloseTo(0, 0);
+}
+
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean) => Promise<Locator>) {
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
@@ -57,10 +76,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     );
     await table.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const dimensionWidths = await measureDimensions();
+    const siblingEdit = rows.nth(1).getByText('编辑', { exact: true });
     await original.getByText('重新启用', { exact: true }).click();
     const cancel = original.getByRole('button', { name: '取消', exact: true });
-    await expect(cancel).toHaveClass(/t-button--theme-default/);
-    await expect(cancel).toHaveClass(/t-button--variant-text/);
+    await expectSpecCancelStyle(cancel, siblingEdit);
     await expect(original.getByText('删除', { exact: true })).toHaveCount(0);
     await expect.poll(async () => (await measureDimensions()).every((width, index) => width + 1 >= dimensionWidths[index])).toBe(true);
     await expect.poll(() => table.locator('.t-table__content').evaluate((container) => container.scrollWidth > container.clientWidth)).toBe(true);
@@ -123,9 +142,13 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const original = rows.first();
       const edit = original.getByText('编辑', { exact: true });
       const cost = original.getByPlaceholder('请输入价格', { exact: true });
+      await expect(edit).toBeVisible();
+      const siblingEdit = rows.nth(1).getByText('编辑', { exact: true });
       await edit.click();
+      const cancel = original.getByRole('button', { name: '取消', exact: true });
+      await expectSpecCancelStyle(cancel, siblingEdit);
       await cost.fill('31');
-      await original.getByText('取消', { exact: true }).click();
+      await cancel.click();
       await expect(original).toContainText('10.00');
       await edit.click();
       await cost.fill('23');

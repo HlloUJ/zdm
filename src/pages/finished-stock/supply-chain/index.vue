@@ -616,6 +616,7 @@
                           </t-link>
                           <t-button
                             v-else-if="row.reactivatedFromSkuId != null"
+                            class="spec-row-cancel"
                             :theme="buttonTheme('cancel')"
                             variant="text"
                             size="small"
@@ -623,6 +624,7 @@
                           >取消</t-button>
                           <t-button
                             v-else-if="row.editingExisting"
+                            class="spec-row-cancel"
                             :theme="buttonTheme('cancel')"
                             variant="text"
                             size="small"
@@ -3260,3 +3262,10 @@ const submitReasonButton = useDialogLoading(() => reasonDialogVisible.value, () 
 </script>
 
 <style scoped src="../shared/index.css"></style>
+<style scoped>
+.spec-row-action .spec-row-cancel {
+  color: var(--td-text-color-secondary);
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+</style>

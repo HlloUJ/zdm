@@ -611,6 +611,9 @@ public class StoreFinishedProductService {
           requirePrice(amount);
           next = new StoreFinishedSalePriceService.Price(amount, "auto", coefficient);
         } else if ("auto".equals(before.mode())) {
+          if (before.amount() == null && before.coefficient() == null) {
+            throw new FieldValidationException("skus." + input.skuId() + ".salePrice", "请输入商品售价");
+          }
           next = before;
         } else {
           throw new IllegalArgumentException("价格配置已变化，请刷新后重新填写商品售价");
