@@ -167,9 +167,8 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     record(product, before, after, type);
   }
 
-  void recordOperation(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after,
-      String type, boolean includeStock) {
-    record(product, before, after, type, includeStock);
+  void recordSpecOperation(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after) {
+    record(product, before, after, null, true);
   }
 
   private void record(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after, String forcedType) {

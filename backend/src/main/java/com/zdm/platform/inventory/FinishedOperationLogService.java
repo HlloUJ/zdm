@@ -167,9 +167,8 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     record(product, before, after, type);
   }
 
-  void recordOperation(FinishedProduct product, Map<String, Object> before, Map<String, Object> after,
-      String type, boolean includeStock) {
-    record(product, before, after, type, includeStock);
+  void recordSpecOperation(FinishedProduct product, Map<String, Object> before, Map<String, Object> after) {
+    record(product, before, after, null, true);
   }
 
   private void record(FinishedProduct product, Map<String, Object> before, Map<String, Object> after, String forcedType) {

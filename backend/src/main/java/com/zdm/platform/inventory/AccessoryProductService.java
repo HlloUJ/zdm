@@ -496,8 +496,11 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       specChanges.includeHistoryInLog(after, editorTasks);
       if (specActivatedOrRemoved) specChanges.recordEffectiveStock(after, editorTasks);
     }
-    operationLogs.recordOperation(updated, before, after,
-        "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null, specActivatedOrRemoved);
+    if (specActivatedOrRemoved) {
+      operationLogs.recordSpecOperation(updated, before, after);
+    } else {
+      operationLogs.recordOperation(updated, before, after, "offShelf".equals(request.getOperation()) ? "OFF_SHELF" : null);
+    }
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 
