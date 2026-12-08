@@ -114,93 +114,89 @@
             </div>
           </template>
           <template #table>
-              <FinishedRowWarnings :rows="pageRows" :errors="shelfErrors" @close="closeRowWarning">
-                <t-table
-                  :key="activeTab"
-                  class="finished-stock-table"
-                  row-key="id"
-                  :data="pageRows"
-                  :columns="columns"
-                  :sort="tableSort"
-                  :sort-icon="stateActivitySortIcon"
-                  :loading="contentLoading || availabilityIndicator"
-                  :row-attributes="({ row }: { row: StoreFinishedProduct }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
-                  hover
-                  table-layout="fixed"
-                  @sort-change="onTimeSortChange"
+            <t-table
+              :key="activeTab"
+              class="finished-stock-table"
+              row-key="id"
+              :data="pageRows"
+              :columns="columns"
+              :sort="tableSort"
+              :sort-icon="stateActivitySortIcon"
+              :loading="contentLoading || availabilityIndicator"
+              hover
+              table-layout="fixed"
+              @sort-change="onTimeSortChange"
+            >
+              <template #selectTitle
+                ><t-checkbox :checked="pageAllSelected" :indeterminate="pagePartlySelected" @change="togglePage"
+              /></template>
+              <template #select="{ row }"
+                ><t-checkbox
+                  :checked="selected.includes(row.id)"
+                  @change="(checked: boolean) => toggleRow(row.id, checked)"
+              /></template>
+              <template #product="{ row }">
+                <ProductListIdentity
+                  :name="row.name"
+                    :spec-changed="hasPendingCatalogSpecChanges(row)"
+                  :product-id="row.productId"
+                  :status="activeTab === 'all' ? row.effectiveStatus : undefined"
+                  :upstream-states="row.upstreamStates"
+                />
+              </template>
+              <template #imageUrl="{ row }">
+                <button
+                  class="product-image preview-trigger"
+                  type="button"
+                  title="点击查看大图"
+                  @click="previewRowImage(row)"
                 >
-                  <template #selectTitle
-                    ><t-checkbox :checked="pageAllSelected" :indeterminate="pagePartlySelected" @change="togglePage"
-                  /></template>
-                  <template #select="{ row }"
-                    ><t-checkbox
-                      :checked="selected.includes(row.id)"
-                      @change="(checked: boolean) => toggleRow(row.id, checked)"
-                  /></template>
-                  <template #product="{ row }">
-                    <ProductListIdentity
-                      :name="row.name"
-                        :spec-changed="hasPendingCatalogSpecChanges(row)"
-                      :product-id="row.productId"
-                      :status="activeTab === 'all' ? row.effectiveStatus : undefined"
-                      :upstream-states="row.upstreamStates"
-                    />
-                  </template>
-                  <template #imageUrl="{ row }">
-                    <button
-                      class="product-image preview-trigger"
-                      type="button"
-                      title="点击查看大图"
-                      @click="previewRowImage(row)"
-                    >
-                      <img v-if="row.imageUrl" :src="row.imageUrl" :alt="row.name" />
-                      <t-icon v-else name="image-off" />
-                    </button>
-                  </template>
-                  <template #storeCategory="{ row }">
-                    <div>{{ categoriesById.get(row.storeCategoryId)?.name || '-' }}</div>
-                    <t-tooltip
-                      v-if="categoryAdjustmentFor(row)"
-                      :content="categoryAdjustmentFor(row)?.description"
-                      placement="bottom"
-                    >
-                      <t-tag theme="danger" variant="light" size="small" title="">{{ categoryAdjustmentFor(row)?.label }}</t-tag>
-                    </t-tooltip>
-                  </template>
-                  <template #salePrice="{ row }">
-                    <div v-for="line in storeSalePriceLines(row.skus)" :key="line">{{ line }}</div>
-                  </template>
-                  <template #totalStock="{ row }">{{ row.totalStock ?? 0 }}</template>
-                  <template #createdAt="{ row }">{{ time(row.createdAt) }}</template>
-                  <template #stateOperatorName="{ row }"
-                    ><span>{{ row.stateOperatorName || '历史记录未记录' }}</span></template
+                  <img v-if="row.imageUrl" :src="row.imageUrl" :alt="row.name" />
+                  <t-icon v-else name="image-off" />
+                </button>
+              </template>
+              <template #storeCategory="{ row }">
+                <div>{{ categoriesById.get(row.storeCategoryId)?.name || '-' }}</div>
+                <t-tooltip
+                  v-if="categoryAdjustmentFor(row)"
+                  :content="categoryAdjustmentFor(row)?.description"
+                  placement="bottom"
+                >
+                  <t-tag theme="danger" variant="light" size="small" title="">{{ categoryAdjustmentFor(row)?.label }}</t-tag>
+                </t-tooltip>
+              </template>
+              <template #salePrice="{ row }">
+                <div v-for="line in storeSalePriceLines(row.skus)" :key="line">{{ line }}</div>
+              </template>
+              <template #totalStock="{ row }">{{ row.totalStock ?? 0 }}</template>
+              <template #createdAt="{ row }">{{ time(row.createdAt) }}</template>
+              <template #stateOperatorName="{ row }"
+                ><span>{{ row.stateOperatorName || '历史记录未记录' }}</span></template
+              >
+              <template #stateOperatedAt="{ row }">{{
+                row.stateOperatedAt ? formatProductDateTime(row.stateOperatedAt) : '历史记录未记录'
+              }}</template>
+              <template #warehouseEntry="{ row }"><WarehouseEntryInformation :entry="row" /></template>
+              <template #operation="{ row }">
+                <div class="table-actions">
+                  <t-link
+                    v-for="action in storeRowButtons(row)"
+                    :key="action.id"
+                    :theme="buttonTheme(buttonFunctionFor('stock', action.id))"
+                    hover="color"
+                    :disabled="operations.pending(`${action.id}:${row.id}`)"
+                    @click="handleStoreRowButton(action.id, row)"
+                    ><template #prefix-icon>
+                      <span class="row-loading-slot">
+                        <t-loading v-if="operations.checkingIndicator(`${action.id}:${row.id}`)" size="small" />
+                      </span>
+                    </template>{{ action.label }}</t-link
                   >
-                  <template #stateOperatedAt="{ row }">{{
-                    row.stateOperatedAt ? formatProductDateTime(row.stateOperatedAt) : '历史记录未记录'
-                  }}</template>
-                  <template #warehouseEntry="{ row }"><WarehouseEntryInformation :entry="row" /></template>
-                  <template #operation="{ row }">
-                    <div class="table-actions">
-                      <t-link
-                        v-for="action in storeRowButtons(row)"
-                        :key="action.id"
-                        :theme="buttonTheme(buttonFunctionFor('stock', action.id))"
-                        hover="color"
-                        :disabled="operations.pending(`${action.id}:${row.id}`)"
-                        @click="handleStoreRowButton(action.id, row)"
-                        ><template #prefix-icon>
-                          <span class="row-loading-slot">
-                            <t-loading v-if="operations.checkingIndicator(`${action.id}:${row.id}`)" size="small" />
-                          </span>
-                        </template>{{ action.label }}</t-link
-                      >
-                    </div>
-                  </template>
-                  <template #empty>暂无商品</template>
-                </t-table>
-              </FinishedRowWarnings>
-              </template
-          >
+                </div>
+              </template>
+              <template #empty>暂无商品</template>
+            </t-table>
+          </template>
           <template #pagination>
             <AdminPagination
               :current="page"
@@ -390,7 +386,6 @@ import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { formatProductDateTime } from '@/utils/formatProductDateTime';
 import { stateActivitySortIcon, stateActivityColumns, sortByStateActivity } from '@/services/productStateActivity';
 import FinishedCreationSnapshot from '../management/components/FinishedCreationSnapshot.vue';
-import FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';
 import type { FinishedStockToolbarAction, FinishedStockRowAction } from '../shared/finishedStockPageModel';
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useStoreFinishedLogs } from './useStoreFinishedLogs';
@@ -540,10 +535,6 @@ function categoryAdjustmentFor(row: StoreFinishedProduct) {
   return categoryAdjustments.value.get(row.storeCategoryId);
 }
 const selected = ref<number[]>([]);
-const shelfErrors = reactive<Record<number, string>>({});
-function closeRowWarning(id: number) {
-  delete shelfErrors[id];
-}
 
 const confirming = ref(false);
 const batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {
@@ -1038,7 +1029,6 @@ async function runConfirmed() {
         return;
       }
       selected.value = [];
-      ids.forEach((id) => delete shelfErrors[id]);
       confirm.value = null;
       allBatchResultVisible.value = true;
       await load();
