@@ -101,6 +101,7 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
   specRemoval?: 'pending' | 'handled';
   specPricingPending?: boolean;
   peerSkuIds?: number[];
+  removedLeafKey?: string;
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
@@ -166,6 +167,7 @@ const variants = computed(() => {
     removed: locallyRemoved(row),
     dimensions: dimensions.value.map((dimension) => row.salesAttributes?.[dimension.key]),
     peerSkuIds: legacyRemoved(row) && previousSkuIds.length ? previousSkuIds : row.peerSkuIds,
+    removalLeafIndex: dimensions.value.findIndex((dimension) => dimension.key === row.removedLeafKey),
   })));
   return presented.filter((row) => {
     if (visible.has(row)) return true;

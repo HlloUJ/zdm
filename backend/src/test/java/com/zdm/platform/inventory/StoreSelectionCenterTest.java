@@ -269,13 +269,16 @@ class StoreSelectionCenterTest {
   private String context() { return StoreSelectionCatalog.key(identity.get()); }
   private void employee(long account,long store) { identity.set(new CityPartnerStoreScope.Store(1L,store,1L,account,"员工")); }
 
-  @Test void displaysOnlyPartiallyRemovedLayeredRowsAndTheirStoreLevelPrices() throws Exception {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void displaysOnlyPartiallyRemovedLayeredRowsAndTheirStoreLevelPrices(boolean reordered) throws Exception {
     var active = new StoreFinishedProductService.PoolSku(1L, "白 / 10003", 1, BigDecimal.TEN,
         new BigDecimal("20"), "layered", Map.of("color", "白", "size", "10003"), null, null, null, null);
     var dimensions = List.of(new FinishedSpecDimension("color", "颜色", List.of("白", "黑")),
         new FinishedSpecDimension("size", "尺寸", List.of("10003")));
     when(finished.selectionCenterDetail(1L)).thenReturn(new StoreFinishedProductService.PoolDetail(
-        1L, "餐桌", "", 1, null, List.of(), null, "", "餐桌", Map.of(), List.of(), dimensions,
+        1L, "餐桌", "", 1, null, List.of(), null, "", "餐桌", Map.of(), List.of(),
+        reordered ? dimensions.reversed() : dimensions,
         List.of(active), Map.of(), "门店级别"));
     var json = new ObjectMapper();
     var archived = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree("""
@@ -284,6 +287,10 @@ class StoreSelectionCenterTest {
          "guide":{"price":78},"tiers":[{"storeLevelId":2,"price":456},{"storeLevelId":1,"price":19}],
          "peerSkuIds":[1]}
         """);
+    if (reordered) archived.set("dimensions", json.valueToTree(dimensions));
+    var formerPeer = archived.deepCopy();
+    ((com.fasterxml.jackson.databind.node.ObjectNode) formerPeer.at("/variant/salesAttributes")).put("color", "灰");
+    archived.putArray("peerSkuIds").add(6);
     var oldGeneration = archived.deepCopy();
     oldGeneration.putArray("peerSkuIds").add(97);
     var replaced = archived.deepCopy();
@@ -292,14 +299,16 @@ class StoreSelectionCenterTest {
         new CatalogSpecChanges.Task(2L, "removed", archived, true, true, false),
         new CatalogSpecChanges.Task(3L, "removed", oldGeneration, true, true, false),
         new CatalogSpecChanges.Task(4L, "removed", replaced, true, false, true),
-        new CatalogSpecChanges.Task(5L, "removed", archived, false, true, false)));
+        new CatalogSpecChanges.Task(5L, "removed", archived, false, true, false),
+        new CatalogSpecChanges.Task(6L, "removed", formerPeer, true, true, false)));
 
     var detail = catalog.displayDetail(context(), "finished", 1L);
     var snapshot = json.valueToTree(detail.information());
     assertThat(snapshot.path("skus")).hasSize(1);
     var removed = snapshot.path("removedSpecs");
-    assertThat(removed).hasSize(1);
+    assertThat(removed).hasSize(2);
     assertThat(removed.get(0).path("skuId").asLong()).isEqualTo(2L);
+    assertThat(removed.get(1).path("skuId").asLong()).isEqualTo(6L);
     assertThat(removed.get(0).path("partnerPrice").decimalValue()).isEqualByComparingTo("19");
     assertThat(removed.get(0).path("supplierRemoved").asBoolean()).isTrue();
     assertThat(removed.get(0).path("operationsRemoved").asBoolean()).isTrue();

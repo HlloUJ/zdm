@@ -31,6 +31,48 @@ async function expectSpecCancelStyle(cancel: Locator, edit: Locator) {
 }
 
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean) => Promise<Locator>) {
+  for (const depth of [1, 2, 3] as const) {
+    test(`published ${depth}-layer drag sorting preserves saved SKUs and locked values`, async ({ page }) => {
+      const dialog = depth === 1 ? await openEditor(page, 'single') : await openEditor(page, 'layered', depth);
+      const layerOrder = depth === 2 ? ['尺寸', '颜色'] : ['说明', '颜色', '尺寸'];
+      const values = depth === 1
+        ? dialog.locator('.single-spec-row')
+        : dialog.locator('.spec-group').filter({ hasText: layerOrder[0] }).locator('.layered-value-row');
+      if (depth !== 1) {
+        const groups = dialog.locator('.spec-group');
+        const source = depth === 2
+          ? dialog.locator('.spec-attr-tag').filter({ hasText: layerOrder[0] })
+          : groups.last().locator('.spec-group-head');
+        await source.dragTo(groups.first(), { targetPosition: { x: 10, y: 10 } });
+        await expect(dialog.locator('.spec-group-title')).toHaveText(layerOrder);
+      }
+      await expect(values.first().locator('input')).toBeDisabled();
+      await expect(values.first().getByRole('button', { name: depth === 1 ? '删除规格项' : '删除属性值', exact: true }))
+        .toBeDisabled();
+      const source = depth === 1 ? values.last() : values.first();
+      const destination = depth === 1 ? values.first() : values.last();
+      await source.locator('.spec-value-drag-handle').dragTo(destination, { targetPosition: { x: 10, y: 10 } });
+      const expectedValues = depth === 1 ? ['加长款', '标准款'] : depth === 2 ? ['小号', '中号', '大号'] : ['乙', '甲'];
+      for (const [index, value] of expectedValues.entries()) {
+        await expect(values.nth(index).locator('input')).toHaveValue(value);
+      }
+      await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+      const saving = page.waitForRequest((request) =>
+        request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+      );
+      await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+      const { variants, specDimensions } = (await saving).postDataJSON();
+      const expectedIds = depth === 1 ? [952, 951] : depth === 2 ? [952, 954, 953, 951, 955] : [952, 954, 951, 953];
+      expect(variants).toEqual(expectedIds.map((id) => expect.objectContaining({
+        id,
+        costPrice: depth === 1 && id === 952 ? 20 : 10,
+        stock: depth === 1 && id === 952 ? 3 : 2,
+      })));
+      expect(specDimensions.map((dimension: { name: string }) => dimension.name)).toEqual(depth === 1 ? [] : layerOrder);
+      if (depth !== 1) expect(specDimensions[0].values).toEqual(expectedValues);
+    });
+  }
+
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
       const dialog = await openEditor(page, 'layered', depth);

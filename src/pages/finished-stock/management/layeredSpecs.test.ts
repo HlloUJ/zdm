@@ -129,6 +129,14 @@ describe('删除规格按原 SKU 关系保留展示', () => {
     expect(visibleSalesSpecRows([archived, savedOtherBranch], (row) => row)).toEqual([savedOtherBranch]);
   });
 
+  it('层级重新排序后仍按删除时的属性匹配原组', () => {
+    const removed = { ...archived, dimensions: ['10003', '选项1'], removalLeafIndex: 0 };
+    const original = { ...originalPeer, dimensions: ['10003', '选项2'] };
+    const newer = { ...savedOtherBranch, dimensions: ['10003', '选项3'] };
+    expect(visibleSalesSpecRows([removed, original, newer], (row) => row)).toEqual([removed, original, newer]);
+    expect(visibleSalesSpecRows([removed, newer], (row) => row)).toEqual([newer]);
+  });
+
   it('有待确认的上游删除继续显示，且单层的本端已删除行隐藏', () => {
     const pending = { ...archived, removed: false };
     expect(visibleSalesSpecRows([pending, savedReplacement], (row) => row)).toEqual([pending, savedReplacement]);

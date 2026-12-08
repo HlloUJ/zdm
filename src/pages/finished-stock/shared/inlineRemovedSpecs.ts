@@ -39,36 +39,73 @@ export function mergeRemovedSpecRows<T>(
   return rows;
 }
 
+type SpecId = number | string;
 type SpecVisibility = {
-  skuId?: number | string;
+  skuId?: SpecId;
   removed?: boolean;
   dimensions: readonly unknown[];
-  peerSkuIds?: readonly (number | string)[];
+  peerSkuIds?: readonly SpecId[];
+  removalLeafIndex?: number;
 };
 
 export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVisibility): T[] {
   const entries = rows.map((row) => {
     const spec = describe(row);
     const values = spec.dimensions.map((value) => String(value ?? '').trim());
-    return { row, ...spec, leaf: values.at(-1), path: JSON.stringify(values) };
+    const leafIndex = spec.removalLeafIndex == null || spec.removalLeafIndex < 0
+      ? values.length - 1
+      : spec.removalLeafIndex;
+    const groupKey = values[leafIndex] ? `${leafIndex}:${values[leafIndex]}` : undefined;
+    return { row, ...spec, values, path: JSON.stringify(values), groupKey };
   });
   const presentPaths = new Set<string>();
-  const remainingByLeaf = new Map<string, Set<number | string>>();
-  for (const { removed, leaf, path, skuId } of entries) {
-    if (removed || !leaf) continue;
+  const remainingByDimension = new Map<string, Set<SpecId>>();
+  const removedByPeer = new Map<string, Map<SpecId, SpecId[]>>();
+  for (const { removed, values, path, skuId, groupKey, peerSkuIds } of entries) {
+    if (removed) {
+      if (!groupKey || skuId == null || !peerSkuIds?.length) continue;
+      const peers = removedByPeer.get(groupKey) ?? new Map<SpecId, SpecId[]>();
+      for (const peer of peerSkuIds) {
+        const dependents = peers.get(peer) ?? [];
+        dependents.push(skuId);
+        peers.set(peer, dependents);
+      }
+      removedByPeer.set(groupKey, peers);
+      continue;
+    }
     presentPaths.add(path);
     if (skuId == null) continue;
-    const remaining = remainingByLeaf.get(leaf) ?? new Set<number | string>();
-    remaining.add(skuId);
-    remainingByLeaf.set(leaf, remaining);
+    values.forEach((value, index) => {
+      if (!value) return;
+      const key = `${index}:${value}`;
+      const remaining = remainingByDimension.get(key) ?? new Set<SpecId>();
+      remaining.add(skuId);
+      remainingByDimension.set(key, remaining);
+    });
   }
-  return entries.filter(({ removed, leaf, path, peerSkuIds }) => {
+  const relatedByDimension = new Map<string, Set<SpecId>>();
+  // A saved peer may have been deleted later while another SKU from its original group still survives.
+  for (const [key, peers] of removedByPeer) {
+    const remaining = remainingByDimension.get(key);
+    if (!remaining) continue;
+    const related = new Set(remaining);
+    const queue = [...remaining];
+    for (const peer of queue) {
+      for (const skuId of peers.get(peer) ?? []) {
+        if (related.has(skuId)) continue;
+        related.add(skuId);
+        queue.push(skuId);
+      }
+    }
+    relatedByDimension.set(key, related);
+  }
+  return entries.filter(({ removed, groupKey, path, peerSkuIds }) => {
     if (!removed) return true;
-    if (!leaf || presentPaths.has(path)) return false;
-    const remaining = remainingByLeaf.get(leaf);
+    if (!groupKey || presentPaths.has(path)) return false;
+    const remaining = remainingByDimension.get(groupKey);
     if (!remaining) return false;
     return peerSkuIds != null
-      ? peerSkuIds.some((id) => remaining.has(id))
+      ? peerSkuIds.some((id) => (relatedByDimension.get(groupKey) ?? remaining).has(id))
       : [...remaining].some((id) => typeof id === 'number' || !id.startsWith('draft:'));
   }).map(({ row }) => row);
 }

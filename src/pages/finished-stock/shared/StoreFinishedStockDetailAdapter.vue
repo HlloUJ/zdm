@@ -92,6 +92,7 @@ const displayVariants = computed(() => {
       removed: archive?.handled,
       dimensions: fields.map((field) => variant.salesAttributes?.[field.key]),
       peerSkuIds: archive?.snapshot?.peerSkuIds,
+      removalLeafIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.at(-1)?.key),
     };
   });
 });

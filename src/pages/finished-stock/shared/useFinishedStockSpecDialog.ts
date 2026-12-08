@@ -189,11 +189,10 @@ export function useFinishedStockSpecDialog({
     });
   };
   const draggedSpecValue = ref<{
-    field: LayeredSpecField;
+    field: LayeredSpecField | null;
     id: number;
   } | null>(null);
-  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField, id: number) => {
-    if (lockedLayeredValueIds.value.has(id)) return;
+  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField | null, id: number) => {
     draggedSpecField.value = null;
     draggedSpecValue.value = { field, id };
     if (event.dataTransfer) {
@@ -201,21 +200,22 @@ export function useFinishedStockSpecDialog({
       event.dataTransfer.setData('text/plain', String(id));
     }
   };
-  const dropSpecValue = (event: DragEvent, group: SpecGroup, targetId: number) => {
+  const dropSpecValue = <T extends { id: number }>(
+    event: DragEvent, field: LayeredSpecField | null, values: T[], targetId: number,
+  ) => {
     const source = draggedSpecValue.value;
     if (!source) return;
     event.stopPropagation();
     draggedSpecValue.value = null;
-    if (source.field !== group.field || lockedLayeredValueIds.value.has(targetId)) return;
-    const sourceIndex = group.values.findIndex((value) => value.id === source.id);
-    const targetIndex = group.values.findIndex((value) => value.id === targetId);
+    if (source.field !== field) return;
+    const sourceIndex = values.findIndex((value) => value.id === source.id);
+    const targetIndex = values.findIndex((value) => value.id === targetId);
     if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
-    const [value] = group.values.splice(sourceIndex, 1);
-    group.values.splice(targetIndex, 0, value);
+    const [value] = values.splice(sourceIndex, 1);
+    values.splice(targetIndex, 0, value);
   };
   const draggedSpecField = ref<LayeredSpecField | null>(null);
   const startSpecGroupDrag = (event: DragEvent, field: LayeredSpecField) => {
-    if (specStructureLocked.value) return;
     draggedSpecValue.value = null;
     draggedSpecField.value = field;
     if (event.dataTransfer) {
@@ -224,11 +224,11 @@ export function useFinishedStockSpecDialog({
     }
   };
   const dropSpecGroup = (targetField: LayeredSpecField) => {
-    if (specStructureLocked.value) return;
     const sourceIndex = specGroups.findIndex((group) => group.field === draggedSpecField.value);
     const targetIndex = specGroups.findIndex((group) => group.field === targetField);
     draggedSpecField.value = null;
     if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
+    if (specStructureLocked.value && (!specGroups[sourceIndex].selected || !specGroups[targetIndex].selected)) return;
     const [group] = specGroups.splice(sourceIndex, 1);
     specGroups.splice(targetIndex, 0, group);
   };
@@ -282,6 +282,7 @@ export function useFinishedStockSpecDialog({
   const MAX_SPEC_GROUPS = 3;
   const isSpecGroupDisabled = (group: SpecGroup) =>
     specStructureLocked.value || (!group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS);
+  const canDragSpecGroup = (group: SpecGroup) => group.selected || !isSpecGroupDisabled(group);
   const toggleSpecGroup = (group: SpecGroup) => {
     if (isSpecGroupDisabled(group)) return;
     group.selected = !group.selected;
@@ -509,6 +510,7 @@ export function useFinishedStockSpecDialog({
     addSpecValue,
     removeSpecValue,
     isSpecGroupDisabled,
+    canDragSpecGroup,
     toggleSpecGroup,
     resetSpecDialog,
     specStructureLocked,

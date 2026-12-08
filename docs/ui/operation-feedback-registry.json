@@ -563,7 +563,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "de73a219ea2b62bbdb518214cc6a7680913fce46080bff06e6c8e7a072d08a37",
+      "script": "552f15cc5706f7bc2df2b7a45b7fa3aa09e0a2c3d9e59e5874626f0be46c7b67",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -607,7 +607,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "3030c48f0be9e65e0675c94be709ba22464fb0bee4c9f666f505183fc625eb57",
+      "script": "f6af6606ab9b45a1901e12c9339f2a85778c90e58bdd1dc1227acbd9a58dc3af",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -674,7 +674,7 @@
       }
     },
     "src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue": {
-      "script": "f6370233a21eae219f0b266bc53dfe400bb64cf84beefea89cdb0db1ef5e241b",
+      "script": "3998cbdf3e927d86e22bcebd2048a735d765a6983ee0bb9be82f9b315d2c1bc8",
       "actions": {
         "close → preview = null": "view",
         "preview → (media, type) => (preview = { url: media.url, kind: type })": "view",
@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "a4735d975b1e1728e3bffda5db4b86f9a98073aa5e860e44673480f950944625",
+      "script": "6d69a4848bd768808b18923c46f2a1dc895f809fe39b8c75e3dd702073bb48fa",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -859,7 +859,6 @@
         "dragstart → startSpecGroupDrag($event, group.field)": "view",
         "dragstart → startSpecValueDrag($event, group.field, value.id)": "view",
         "drop → dropSpecGroup(group.field)": "form",
-        "drop → dropSpecValue($event, group, value.id)": "form",
         "enter → handleSearch()": "query",
         "popup-visible-change → categoryFilterVisible = $event": "view",
         "preview → openProductMediaPreview": "view",
@@ -872,7 +871,10 @@
         "uploading → detailMediaUploading = $event": "form",
         "click → cancelSpecReactivation(row)": "form",
         "click → editSpec(row)": "form",
-        "click → cancelSpecEdit(row)": "form"
+        "click → cancelSpecEdit(row)": "form",
+        "dragstart → startSpecValueDrag($event, null, item.id)": "view",
+        "drop → dropSpecValue($event, group.field, group.values, value.id)": "form",
+        "drop → dropSpecValue($event, null, singleSpecs, item.id)": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -1849,12 +1851,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "bb05595449e49f0c3abd551c407b288720676a75584c3d6e6a24e2efb06b7fe5",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "fb387d3dc864a96d4249e638387cc638d82514616f4a584190db60ec17143121",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "b8778fd5eae764fcdac2a6d3c33e72fabb5591996ade8dbf61825f38b61c813b",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "f1c74ab89991dd0aa01de36a5a121c85687e1455af324f4793e2ce802061c101",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "c7eeeb46ec49dfc5e3bb0399d9e3fe13581e37746256d73753c3bc9e8372c305",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1926,7 +1928,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "b4d7adaae4f91f6382c36c98d43941d277ebbd6c071a93ced6635a75a06d6a9b",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "40d77a8db91fb3923514d2b408a5c1909665a1625a9a30173da517b15153cc9e",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "bbcf8b3a500a4b553d51d40b83996d9bf2237b07cc6e71b8b83be6e2aaf721c0"
   },
@@ -2396,7 +2398,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 145,
+      "patchCount": 146,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3130,6 +3132,10 @@
           "task": "030",
           "before": "                        </div>\n                      </template>\n                      <template #guide=\"{ row }\">\n                        <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                          <span>{{ historicalSpecCoefficient(row.guideCoefficient) }}</span>\n                          <span>{{ historicalSpecPrice(row.guide) }}</span>\n                        </div>\n                        <div v-else class=\"price-pair with-source\">\n                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n",
           "after": "                        </div>\n                      </template>\n                      <template #guide=\"{ row }\">\n                        <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                          <span>{{ historicalSpecCoefficient(row.guideCoefficient, row.removedSpec) }}</span>\n                          <span>{{ historicalSpecPrice(row.guide, row.removedSpec) }}</span>\n                        </div>\n                        <div v-else class=\"price-pair with-source\">\n                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n"
+        },
+        {
+          "before": "  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n",
+          "after": "  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n"
         }
       ]
     },
@@ -4339,7 +4345,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 191,
+      "patchCount": 200,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5222,6 +5228,42 @@
           "task": "030",
           "before": "<style scoped src=\"../shared/index.css\"></style>\n<style scoped>\n.spec-row-action .spec-row-cancel {\n  color: var(--td-text-color-secondary);\n  padding-inline: 0;\n  border-inline-width: 0;\n}\n</style>\n",
           "after": "<style scoped src=\"../shared/index.css\"></style>\n<style scoped>\n.spec-row-action .spec-row-cancel {\n  color: var(--td-text-color-secondary);\n  font-size: var(--td-font-size-link-medium);\n  padding-inline: 0;\n  border-inline-width: 0;\n}\n</style>\n"
+        },
+        {
+          "before": "\n        <t-alert v-if=\"specDraftError\" data-form-error=\"true\" theme=\"error\" :message=\"specDraftError\" />\n        <div v-if=\"specMode === 'single'\" class=\"single-spec-editor\">\n          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div v-for=\"(item, index) in singleSpecs\" :key=\"item.id\" class=\"single-spec-row\">\n              <t-input\n                v-model=\"item.text\"\n                :disabled=\"isSavedSingleSpec(item)\"\n                v-bind=\"\n                  fieldFeedback(\n",
+          "after": "\n        <t-alert v-if=\"specDraftError\" data-form-error=\"true\" theme=\"error\" :message=\"specDraftError\" />\n        <div v-if=\"specMode === 'single'\" class=\"single-spec-editor\">\n          <div class=\"spec-section-title\">商品规格</div>\n          <div class=\"single-spec-list\">\n            <div\n              v-for=\"(item, index) in singleSpecs\"\n              :key=\"item.id\"\n              class=\"single-spec-row\"\n              @dragover.prevent\n              @drop.prevent=\"dropSpecValue($event, null, singleSpecs, item.id)\"\n            >\n              <span\n                class=\"spec-value-drag-handle\"\n                draggable=\"true\"\n                title=\"拖拽调整规格顺序\"\n                @dragstart.stop=\"startSpecValueDrag($event, null, item.id)\"\n                @dragend=\"draggedSpecValue = null\"\n              >\n                <t-icon name=\"move\" />\n              </span>\n              <t-input\n                v-model=\"item.text\"\n                :disabled=\"isSavedSingleSpec(item)\"\n                v-bind=\"\n                  fieldFeedback(\n"
+        },
+        {
+          "before": "          <div class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n              type=\"button\"\n              :draggable=\"!isSpecGroupDisabled(group)\"\n              :disabled=\"isSpecGroupDisabled(group)\"\n              :title=\"specStructureLocked ? undefined : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'\"\n              :class=\"['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragover.prevent\n              @drop.prevent=\"dropSpecGroup(group.field)\"\n              @dragend=\"draggedSpecField = null\"\n",
+          "after": "          <div class=\"selected-tags\">\n            <button\n              v-for=\"group in specGroups\"\n              :key=\"group.field\"\n              type=\"button\"\n              :draggable=\"canDragSpecGroup(group)\"\n              :disabled=\"isSpecGroupDisabled(group) && !canDragSpecGroup(group)\"\n              :aria-disabled=\"isSpecGroupDisabled(group)\"\n              :title=\"specStructureLocked ? (group.selected ? '拖拽调整属性顺序' : undefined) : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'\"\n              :class=\"['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragover.prevent\n              @drop.prevent=\"dropSpecGroup(group.field)\"\n              @dragend=\"draggedSpecField = null\"\n"
+        },
+        {
+          "before": "            @dragover.prevent\n            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              class=\"spec-group-head\"\n              :draggable=\"!specStructureLocked\"\n              :title=\"specStructureLocked ? undefined : '拖拽调整属性顺序'\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon name=\"move\" />\n",
+          "after": "            @dragover.prevent\n            @drop.prevent=\"dropSpecGroup(group.field)\"\n          >\n            <div\n              class=\"spec-group-head\"\n              draggable=\"true\"\n              title=\"拖拽调整属性顺序\"\n              @dragstart=\"startSpecGroupDrag($event, group.field)\"\n              @dragend=\"draggedSpecField = null\"\n            >\n              <div class=\"spec-group-title\">\n                <t-icon name=\"move\" />\n"
+        },
+        {
+          "before": "              <div\n                v-for=\"(value, index) in group.values\"\n                :key=\"value.id\"\n                class=\"layered-value-row\"\n                @dragover.prevent\n                @drop.prevent=\"dropSpecValue($event, group, value.id)\"\n              >\n                <span\n                  class=\"spec-value-drag-handle\"\n                  :draggable=\"!lockedLayeredValueIds.has(value.id)\"\n                  title=\"拖拽调整属性值顺序\"\n                  aria-label=\"拖拽调整属性值顺序\"\n                  @dragstart.stop=\"startSpecValueDrag($event, group.field, value.id)\"\n                  @dragend.stop=\"draggedSpecValue = null\"\n                >\n",
+          "after": "              <div\n                v-for=\"(value, index) in group.values\"\n                :key=\"value.id\"\n                class=\"layered-value-row\"\n                @dragover.prevent\n                @drop.prevent=\"dropSpecValue($event, group.field, group.values, value.id)\"\n              >\n                <span\n                  class=\"spec-value-drag-handle\"\n                  draggable=\"true\"\n                  title=\"拖拽调整属性值顺序\"\n                  aria-label=\"拖拽调整属性值顺序\"\n                  @dragstart.stop=\"startSpecValueDrag($event, group.field, value.id)\"\n                  @dragend.stop=\"draggedSpecValue = null\"\n                >\n"
+        },
+        {
+          "before": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovalPeers = ref(new Map<number, Set<number | string>>());\nconst deletedSpecDrafts = ref(new Map<number, {\n  row: SpecRow;\n  dimensionKeys: string[];\n  peers: Set<number | string>;\n}>());\n",
+          "after": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string }>());\nconst deletedSpecDrafts = ref(new Map<number, {\n  row: SpecRow;\n  dimensionKeys: string[];\n  peers: Set<number | string>;\n}>());\n"
+        },
+        {
+          "before": "  ].filter((row) => row.skuId == null || !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => {\n    const stagedPeers = row.skuId == null\n      ? deletedSpecDrafts.value.get(row.id)?.peers\n      : stagedRemovalPeers.value.get(row.skuId);\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (stagedPeers && [...stagedPeers]),\n    };\n  });\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n",
+          "after": "  ].filter((row) => row.skuId == null || !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => {\n    const draft = deletedSpecDrafts.value.get(row.id);\n    const staged = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);\n    const peers = draft?.peers ?? staged?.ids;\n    const originalLeaf = row.removedSpec?.snapshot?.dimensions?.at(-1)?.key ?? draft?.dimensionKeys.at(-1) ?? staged?.leaf;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n    };\n  });\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n"
+        },
+        {
+          "before": "  isSpecOptionSelected,\n  canAddSpecValue,\n  addSpecValue,\n  removeSpecValue,\n  isSpecGroupDisabled,\n  toggleSpecGroup,\n  resetSpecDialog,\n  specStructureLocked,\n  lockedLayeredValueIds,\n  confirmCreateSpec: confirmSpecDraft,\n",
+          "after": "  isSpecOptionSelected,\n  canAddSpecValue,\n  addSpecValue,\n  removeSpecValue,\n  isSpecGroupDisabled,\n  canDragSpecGroup,\n  toggleSpecGroup,\n  resetSpecDialog,\n  specStructureLocked,\n  lockedLayeredValueIds,\n  confirmCreateSpec: confirmSpecDraft,\n"
+        },
+        {
+          "before": "  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, peers);\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n        ...row,\n        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },\n",
+          "after": "  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n        ...row,\n        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },\n"
+        },
+        {
+          "before": "      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n",
+          "after": "      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.ids.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n"
         }
       ]
     },

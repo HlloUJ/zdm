@@ -451,6 +451,59 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(operationRecord(id).path("specChanges").size()).isEqualTo(1);
   }
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void publishedSpecificationSortPersistsWithoutChangingSkuData(boolean layered) throws Exception {
+    jdbc.update("""
+        INSERT INTO product_attributes (id,name,scope,value_type,attribute_role,created_by_account_id)
+        VALUES (99022,'颜色','accessory','text','sales',1),(99023,'尺寸','accessory','text','sales',1)
+        """);
+    ObjectNode draft = sourceFixture("平台发布", "warehouse", true, false, List.of(99022L, 99023L));
+    long id = draft.path("id").asLong();
+    var first = (ObjectNode) draft.withArray("variants").get(0);
+    var second = draft.withArray("variants").addObject()
+        .put("variantLabel", "另一规格").put("displayMode", "single").put("stock", 2).put("costPrice", 30);
+    if (layered) {
+      draft.set("specDimensions", json.readTree("""
+          [{"key":"attribute_99022","name":"颜色","values":["白","黑"]},
+           {"key":"attribute_99023","name":"尺寸","values":["大","小"]}]
+          """));
+      first.put("displayMode", "layered").putObject("salesAttributes").put("attribute_99022", "白").put("attribute_99023", "大");
+      second.put("displayMode", "layered").putObject("salesAttributes").put("attribute_99022", "黑").put("attribute_99023", "小");
+    }
+    data(mvc.perform(put("/api/admin/accessory-products/{id}", id)
+        .contentType("application/json").content(json.writeValueAsBytes(draft))));
+    sourceStatus(id, "selling");
+    ObjectNode saved = sourceRecord(id);
+    var oldRows = saved.withArray("variants").deepCopy();
+    long revision = saved.path("specRevision").asLong();
+    saved.put("expectedSpecRevision", revision).put("status", saved.path("sourceStatus").asText());
+    saved.putArray("variants").add(oldRows.get(1)).add(oldRows.get(0));
+    if (layered) {
+      var dimensions = saved.withArray("specDimensions").deepCopy();
+      ((ObjectNode) dimensions.get(1)).putArray("values").add("小").add("大");
+      saved.putArray("specDimensions").add(dimensions.get(1)).add(dimensions.get(0));
+    }
+    data(mvc.perform(put("/api/admin/accessory-products/{id}/edit", id)
+        .contentType("application/json").content(json.writeValueAsBytes(saved))));
+    var refreshed = sourceRecord(id);
+    assertThat(refreshed.path("specRevision").asLong()).isGreaterThan(revision);
+    assertThat(refreshed.path("specDimensions")).isEqualTo(saved.path("specDimensions"));
+    assertThat(refreshed.path("totalStock").asInt()).isEqualTo(7);
+    var actualRows = refreshed.withArray("variants");
+    assertThat(actualRows).hasSize(2);
+    for (int i = 0; i < 2; i++) {
+      JsonNode expected = oldRows.get(layered ? i : 1 - i);
+      JsonNode actual = actualRows.get(i);
+      for (String field : List.of("id", "variantLabel", "salesAttributes", "stock", "costPrice")) {
+        assertThat(actual.path(field)).as(field).isEqualTo(expected.path(field));
+      }
+    }
+    mvc.perform(put("/api/admin/accessory-products/{id}/edit", id)
+        .contentType("application/json").content(json.writeValueAsBytes(saved)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(CatalogSpecChanges.STALE));
+  }
+
   @Test void draftCanBeRenamedButReturningToWarehouseKeepsShelfHistory() throws Exception {
     ObjectNode draft = sourceFixture("平台发布","warehouse");
     long id = draft.path("id").asLong();

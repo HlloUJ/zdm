@@ -40,6 +40,10 @@ public class StoreSelectionCatalog {
   public record RemovedSku(long skuId, String label, Integer stock, BigDecimal partnerPrice, String displayMode,
       Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue,
       boolean supplierRemoved, boolean operationsRemoved) {}
+  private record ArchivedSpec(CatalogSpecChanges.Task task, List<String> values, int leaf) {
+    String leafValue() { return values.get(leaf); }
+    JsonNode snapshot() { return task.snapshot(); }
+  }
 
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate named;
@@ -263,34 +267,33 @@ public class StoreSelectionCatalog {
     var keys = new ArrayList<String>();
     dimensions.forEach(dimension -> keys.add(dimension.path("key").asText()));
     var activePaths = new HashSet<List<String>>();
-    var activePeers = new LinkedHashMap<String, Set<Long>>();
+    var activePeers = new LinkedHashMap<Long, List<String>>();
     for (JsonNode sku : active) {
       if (!"layered".equals(sku.path("displayMode").asText())) return List.of();
       var values = dimensionValues(sku, keys);
       activePaths.add(values);
-      activePeers.computeIfAbsent(values.getLast(), key -> new HashSet<>()).add(sku.path("skuId").asLong());
+      activePeers.put(sku.path("skuId").asLong(), values);
     }
 
-    var result = new ArrayList<RemovedSku>();
+    var archives = new LinkedHashMap<Long, ArchivedSpec>();
     for (var task : specChanges.editorTasks(kind, product, CatalogSpecChanges.OPERATIONS)) {
       if (!"removed".equals(task.state()) || !task.handled() || task.snapshot() == null) continue;
       var archive = task.snapshot();
       var variant = archive.path("variant");
       if (!variant.isObject() || !"layered".equals(variant.path("displayMode").asText())) continue;
       var values = dimensionValues(variant, keys);
-      if (values.getLast().isEmpty() || activePaths.contains(values)) continue;
+      var archivedDimensions = archive.path("dimensions");
+      int leaf = keys.indexOf(archivedDimensions.path(archivedDimensions.size() - 1).path("key").asText());
+      if (leaf < 0) leaf = keys.size() - 1;
+      if (!values.get(leaf).isEmpty()) archives.put(task.skuId(), new ArchivedSpec(task, values, leaf));
+    }
 
-      // Match surviving SKUs recorded at deletion so a same-name replacement cannot revive an older archive.
-      var remaining = activePeers.getOrDefault(values.getLast(), Set.of());
-      boolean hasPeer = false;
-      for (JsonNode peer : archive.path("peerSkuIds")) {
-        if (remaining.contains(peer.asLong())) {
-          hasPeer = true;
-          break;
-        }
-      }
-      if (!hasPeer) continue;
-
+    var result = new ArrayList<RemovedSku>();
+    for (var row : archives.values()) {
+      if (activePaths.contains(row.values()) || !hasActivePeer(row, activePeers, archives)) continue;
+      var task = row.task();
+      var archive = row.snapshot();
+      var variant = archive.path("variant");
       var attributes = variant.path("salesAttributes");
       Map<String, String> sales = attributes.isObject()
           ? json.convertValue(attributes, new TypeReference<LinkedHashMap<String, String>>() {}) : Map.of();
@@ -302,6 +305,23 @@ public class StoreSelectionCatalog {
           task.supplierRemoved(), task.handled()));
     }
     return result;
+  }
+
+  private static boolean hasActivePeer(ArchivedSpec row, Map<Long, List<String>> active, Map<Long, ArchivedSpec> archives) {
+    var peers = new ArrayList<Long>();
+    row.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
+    var visited = new HashSet<Long>();
+    for (int index = 0; index < peers.size(); index++) {
+      long sku = peers.get(index);
+      if (!visited.add(sku)) continue;
+      var remaining = active.get(sku);
+      if (remaining != null && row.leafValue().equals(remaining.get(row.leaf()))) return true;
+      var archived = archives.get(sku);
+      if (archived != null && row.leaf() == archived.leaf() && row.leafValue().equals(archived.leafValue())) {
+        archived.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
+      }
+    }
+    return false;
   }
 
   private static List<String> dimensionValues(JsonNode sku, List<String> keys) {

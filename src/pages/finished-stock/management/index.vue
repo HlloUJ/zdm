@@ -1525,6 +1525,7 @@ const salesSpecRows = computed<SpecRow[]>(() => {
     removed: row.removedSpec?.handled,
     dimensions: displayLayeredFields.value.map((key) => row[key]),
     peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,
+    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),
   }));
   return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;
 });

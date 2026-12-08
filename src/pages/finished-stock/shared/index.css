@@ -409,7 +409,7 @@
 
 .single-spec-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
   gap: var(--td-comp-margin-s);
 }
@@ -485,6 +485,10 @@
   cursor: not-allowed;
   background: var(--td-bg-color-secondarycontainer);
   border-color: var(--td-component-border);
+}
+
+.spec-attr-tag.disabled[draggable='true'] {
+  cursor: grab;
 }
 
 .layered-empty {

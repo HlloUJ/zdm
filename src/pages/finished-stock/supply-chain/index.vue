@@ -756,7 +756,22 @@
         <div v-if="specMode === 'single'" class="single-spec-editor">
           <div class="spec-section-title">商品规格</div>
           <div class="single-spec-list">
-            <div v-for="(item, index) in singleSpecs" :key="item.id" class="single-spec-row">
+            <div
+              v-for="(item, index) in singleSpecs"
+              :key="item.id"
+              class="single-spec-row"
+              @dragover.prevent
+              @drop.prevent="dropSpecValue($event, null, singleSpecs, item.id)"
+            >
+              <span
+                class="spec-value-drag-handle"
+                draggable="true"
+                title="拖拽调整规格顺序"
+                @dragstart.stop="startSpecValueDrag($event, null, item.id)"
+                @dragend="draggedSpecValue = null"
+              >
+                <t-icon name="move" />
+              </span>
               <t-input
                 v-model="item.text"
                 :disabled="isSavedSingleSpec(item)"
@@ -792,9 +807,10 @@
               v-for="group in specGroups"
               :key="group.field"
               type="button"
-              :draggable="!isSpecGroupDisabled(group)"
-              :disabled="isSpecGroupDisabled(group)"
-              :title="specStructureLocked ? undefined : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'"
+              :draggable="canDragSpecGroup(group)"
+              :disabled="isSpecGroupDisabled(group) && !canDragSpecGroup(group)"
+              :aria-disabled="isSpecGroupDisabled(group)"
+              :title="specStructureLocked ? (group.selected ? '拖拽调整属性顺序' : undefined) : isSpecGroupDisabled(group) ? '最多选择 3 个销售属性' : '拖拽调整属性顺序，点击选择属性'"
               :class="['spec-attr-tag', { active: group.selected, disabled: isSpecGroupDisabled(group) }]"
               @dragstart="startSpecGroupDrag($event, group.field)"
               @dragover.prevent
@@ -817,8 +833,8 @@
           >
             <div
               class="spec-group-head"
-              :draggable="!specStructureLocked"
-              :title="specStructureLocked ? undefined : '拖拽调整属性顺序'"
+              draggable="true"
+              title="拖拽调整属性顺序"
               @dragstart="startSpecGroupDrag($event, group.field)"
               @dragend="draggedSpecField = null"
             >
@@ -834,11 +850,11 @@
                 :key="value.id"
                 class="layered-value-row"
                 @dragover.prevent
-                @drop.prevent="dropSpecValue($event, group, value.id)"
+                @drop.prevent="dropSpecValue($event, group.field, group.values, value.id)"
               >
                 <span
                   class="spec-value-drag-handle"
-                  :draggable="!lockedLayeredValueIds.has(value.id)"
+                  draggable="true"
                   title="拖拽调整属性值顺序"
                   aria-label="拖拽调整属性值顺序"
                   @dragstart.stop="startSpecValueDrag($event, group.field, value.id)"
@@ -1433,7 +1449,7 @@ const singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUplo
 const priceRows = ref<PriceRow[]>([]);
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
-const stagedRemovalPeers = ref(new Map<number, Set<number | string>>());
+const stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string }>());
 const deletedSpecDrafts = ref(new Map<number, {
   row: SpecRow;
   dimensionKeys: string[];
@@ -2518,14 +2534,16 @@ const salesSpecRows = computed(() => {
   const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
   const leaf = displayLayeredFields.value.at(-1);
   const visible = visibleSalesSpecRows(rows, (row) => {
-    const stagedPeers = row.skuId == null
-      ? deletedSpecDrafts.value.get(row.id)?.peers
-      : stagedRemovalPeers.value.get(row.skuId);
+    const draft = deletedSpecDrafts.value.get(row.id);
+    const staged = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);
+    const peers = draft?.peers ?? staged?.ids;
+    const originalLeaf = row.removedSpec?.snapshot?.dimensions?.at(-1)?.key ?? draft?.dimensionKeys.at(-1) ?? staged?.leaf;
     return {
       skuId: sourceRowIdentity(row),
       removed: row.removedSpec?.handled,
       dimensions: displayLayeredFields.value.map((key) => row[key]),
-      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (stagedPeers && [...stagedPeers]),
+      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),
+      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),
     };
   });
   return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;
@@ -2665,6 +2683,7 @@ const {
   addSpecValue,
   removeSpecValue,
   isSpecGroupDisabled,
+  canDragSpecGroup,
   toggleSpecGroup,
   resetSpecDialog,
   specStructureLocked,
@@ -2828,11 +2847,11 @@ const deleteSpec = (id: number) => {
     return;
   }
   const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];
-  const leaf = dimensionKeys.at(-1);
+  const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);
   const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>
     item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));
   if (row.skuId != null) {
-    stagedRemovalPeers.value.set(row.skuId, peers);
+    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });
   } else {
     deletedSpecDrafts.value.set(row.id, {
       row: {
@@ -2974,7 +2993,7 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
       ),
     })),
     removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]
-      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))
+      .filter(([, peers]) => peers.ids.has(sourceRowIdentity(row)))
       .map(([skuId]) => skuId),
   }),
 });

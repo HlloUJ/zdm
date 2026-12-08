@@ -128,7 +128,18 @@ public class CatalogSpecChanges {
         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
   }
   private static List<String> dimensionKeys(List<? extends Dimension> dims) {
-    return dims == null ? List.of() : dims.stream().map(d -> d.key() + "/" + d.name()).toList();
+    return dims == null ? List.of() : dims.stream().map(d -> d.key() + "/" + d.name()).sorted().toList();
+  }
+
+  static boolean changedDisplayOrder(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted,
+      List<? extends Dimension> before, List<? extends Dimension> after) {
+    if (!Objects.requireNonNullElse(before, List.of()).equals(Objects.requireNonNullElse(after, List.of()))) return true;
+    if (submitted.stream().anyMatch(row -> "layered".equals(row.getDisplayMode()))) return false;
+    var oldIds = previous.stream().map(CatalogSpecVariant::getId).toList();
+    var oldIdSet = new HashSet<>(oldIds);
+    var retainedIds = submitted.stream().map(CatalogSpecVariant::getId).filter(oldIdSet::contains).toList();
+    var retainedIdSet = new HashSet<>(retainedIds);
+    return !oldIds.stream().filter(retainedIdSet::contains).toList().equals(retainedIds);
   }
 
   static <T extends Dimension> List<T> visibleDimensions(List<T> dims,
@@ -268,6 +279,9 @@ public class CatalogSpecChanges {
       }
       row.put("specRemoval", task.handled() ? "handled" : "pending");
       if (archive.has("peerSkuIds")) row.set("peerSkuIds", archive.get("peerSkuIds"));
+      var archiveDimensions = archive.path("dimensions");
+      var removedLeaf = archiveDimensions.path(archiveDimensions.size() - 1).path("key");
+      if (removedLeaf.isTextual()) row.put("removedLeafKey", removedLeaf.asText());
       insertLogSku(specs, row, task.skuId());
       archive.path("attributeNames").fields().forEachRemaining(field -> {
         if (!names.has(field.getKey())) names.set(field.getKey(), field.getValue());

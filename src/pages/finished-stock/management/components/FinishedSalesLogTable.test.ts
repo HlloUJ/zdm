@@ -372,3 +372,30 @@ it('marks a restored SKU as added and labels it below its last dimension', () =>
   expect(cell.props.class).toContain('sales-value-added');
   expect(cell.children[1].children[0].children.default()).toBe('供应链新增');
 });
+
+it('retains an archived specification in both snapshots when its original group still has a SKU', () => {
+  const 规格维度 = [
+    { key: 'color', name: '颜色', values: ['选项1', '选项2', '选项3'] },
+    { key: 'size', name: '尺寸', values: ['10003'] },
+  ];
+  const first = {
+    skuId: 1, displayMode: 'layered', salesAttributes: { color: '选项1', size: '10003' },
+    specRemoval: 'handled', peerSkuIds: [3],
+  };
+  const second = { skuId: 2, displayMode: 'layered', salesAttributes: { color: '选项2', size: '10003' } };
+  const third = { skuId: 3, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10003' } };
+  const older = { ...first, skuId: 4, peerSkuIds: [5] };
+  const before = { 规格维度, 销售规格: [first, second, third, older, { ...third, skuId: 5, specRemoval: 'handled', peerSkuIds: [4] }] };
+  const after = { 规格维度, 销售规格: before.销售规格.map((row) =>
+    row.skuId === 3 ? { ...row, specRemoval: 'handled', peerSkuIds: [2] } : row) };
+  for (const side of ['before', 'after'] as const) {
+    const wrapper = mount(FinishedSalesLogTable, {
+      shallow: true,
+      props: { side, snapshot: side === 'before' ? before : after, other: side === 'before' ? after : before, supplyEdit: true },
+    });
+    const { rows } = wrapper.vm as unknown as { rows: Array<{ skuId: number; specLogState: string }> };
+    expect(rows.map((row) => row.skuId)).toEqual([1, 2, 3]);
+    expect(rows[0].specLogState).toBe('deleted');
+    expect(rows[2].specLogState).toBe(side === 'before' ? 'removed' : 'deleted');
+  }
+});

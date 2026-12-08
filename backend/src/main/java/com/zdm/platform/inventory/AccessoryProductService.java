@@ -265,8 +265,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     writeValidator.validateAndNormalize(product, existing.getSupplierId());
     specChanges.restoreReferencedSkus(SPEC_KIND, id, existing.getVariants(), product.getVariants(), existing.getSpecDimensions());
-    boolean updatedSku = existing.isFirstShelved()
-        && CatalogSpecChanges.updatedExistingSku(existing.getVariants(), product.getVariants());
+    boolean updatedSku = (existing.isFirstShelved()
+        && CatalogSpecChanges.updatedExistingSku(existing.getVariants(), product.getVariants()))
+        || CatalogSpecChanges.changedDisplayOrder(existing.getVariants(), product.getVariants(),
+          existing.getSpecDimensions(), product.getSpecDimensions());
     if (product.getAttributes() != null) {
       product.getAttributes().forEach(entry -> {
         if (unchangedAttributeValues.containsKey(entry.getAttributeId())) { entry.setValue(unchangedAttributeValues.get(entry.getAttributeId())); }
@@ -577,16 +579,18 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       }
     }
     long lastOrder = specChanges.lastSkuOrder(SPEC_KIND, productId);
+    boolean single = product.getVariants().stream().noneMatch(variant -> "layered".equals(variant.getDisplayMode()));
+    long singleOrder = 0;
     for (AccessoryProductVariant variant : product.getVariants()) {
       variant.setAccessoryProductId(productId);
       if (variant.getId() == null) {
-        variant.setSkuOrder(++lastOrder);
+        variant.setSkuOrder(single ? ++singleOrder : ++lastOrder);
         CatalogId.ACCESSORY_SKU.insert(id -> {
           variant.setId(id);
           variantMapper.insert(variant);
         });
       } else {
-        variant.setSkuOrder(existing.get(variant.getId()).getSkuOrder());
+        variant.setSkuOrder(single ? ++singleOrder : existing.get(variant.getId()).getSkuOrder());
         variant.setCreatedAt(existing.get(variant.getId()).getCreatedAt());
         variant.setStatus(existing.get(variant.getId()).getStatus());
         variantMapper.updateById(variant);
