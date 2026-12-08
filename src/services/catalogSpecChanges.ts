@@ -5,6 +5,7 @@ export interface CatalogSpecTask {
   supplierRemoved?: boolean;
   operationsRemoved?: boolean;
   snapshot?: {
+    deletedDraft?: boolean;
     variant?: {
       variantLabel: string;
       salesAttributes?: Record<string, string>;

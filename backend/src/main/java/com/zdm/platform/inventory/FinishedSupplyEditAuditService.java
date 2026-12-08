@@ -75,6 +75,10 @@ public class FinishedSupplyEditAuditService {
     changed.remove("字段顺序");
     if (!Objects.equals(context.before().path("字段顺序").path("sales"), after.path("字段顺序").path("sales"))) { changed.add("销售属性名称"); }
     if (!Objects.equals(context.before().path("字段顺序").path("product"), after.path("字段顺序").path("product"))) { changed.add("商品属性"); }
+    var sourceHistory = logSourceEdit
+        ? specChanges.sourceHistory(CatalogSpecChanges.Kind.FINISHED, product.getId())
+        : List.<CatalogSpecChanges.Task>of();
+    if (logSourceEdit && !context.sourceHistory().equals(sourceHistory)) changed.add("销售规格");
     boolean statusChanged = !Objects.equals(context.sourceStatus(), product.getSourceStatus());
     if (changed.isEmpty() && !statusChanged) { return; }
     boolean sales = changed.stream().anyMatch(SALES::contains);
@@ -95,7 +99,7 @@ public class FinishedSupplyEditAuditService {
     if (logSourceEdit) {
       if (sales) {
         specChanges.includeHistoryInLog(sourceBefore, context.sourceHistory());
-        specChanges.includeHistoryInLog(sourceAfter, specChanges.sourceHistory(CatalogSpecChanges.Kind.FINISHED, product.getId()));
+        specChanges.includeHistoryInLog(sourceAfter, sourceHistory);
       }
       writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }

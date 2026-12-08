@@ -102,8 +102,8 @@
                     </template>
                     <template #sale="{ row }">
                       <div v-if="row.removedSpec && (row.removedSpec.handled || !drafts[row.skuId])" class="removed-spec-price">
-                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient) }}</span>
-                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice) }}</span>
+                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient, row.removedSpec) }}</span>
+                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice, row.removedSpec) }}</span>
                       </div>
                       <div v-else class="price-pair with-source">
                         <SpecPriceInput

@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
 import java.util.List;
 
 /** Server-owned history and optimistic revisions shared by finished goods and accessories. */
@@ -18,6 +19,8 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   @TableField(exist = false)
   private List<Long> removedSkuIds = List.of();
   @TableField(exist = false)
+  private List<@Valid DeletedSpecDraft> deletedSpecDrafts = List.of();
+  @TableField(exist = false)
   private List<CatalogSpecChanges.Task> specChanges = List.of();
 
   @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -31,6 +34,9 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   public void setExpectedSpecRevision(Long value) { expectedSpecRevision = value; }
   public List<Long> getRemovedSkuIds() { return removedSkuIds; }
   public void setRemovedSkuIds(List<Long> value) { removedSkuIds = value == null ? List.of() : List.copyOf(value); }
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  public List<DeletedSpecDraft> getDeletedSpecDrafts() { return deletedSpecDrafts; }
+  public void setDeletedSpecDrafts(List<DeletedSpecDraft> value) { deletedSpecDrafts = value == null ? List.of() : value; }
   @JsonProperty(access = JsonProperty.Access.READ_ONLY)
   public List<CatalogSpecChanges.Task> getSpecChanges() { return specChanges; }
   void presentChanges(List<CatalogSpecChanges.Task> value) {

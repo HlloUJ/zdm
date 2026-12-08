@@ -134,10 +134,12 @@ export function removedSpecRowAttributes({ row }: { row: TableRowData }) {
   };
 }
 
-export function historicalSpecPrice(value?: number | string | null): string {
-  return value == null || value === '' ? '—' : Number(value).toFixed(2);
+export function historicalSpecPrice(value?: number | string | null, task?: CatalogSpecTask): string {
+  const placeholder = task?.snapshot?.deletedDraft ? '-' : '—';
+  return value == null || value === '' ? placeholder : Number(value).toFixed(2);
 }
 
-export function historicalSpecCoefficient(value?: number | string | null): string {
-  return value == null || value === '' ? '—' : Number(value).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+export function historicalSpecCoefficient(value?: number | string | null, task?: CatalogSpecTask): string {
+  const placeholder = task?.snapshot?.deletedDraft ? '-' : '—';
+  return value == null || value === '' ? placeholder : Number(value).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 }

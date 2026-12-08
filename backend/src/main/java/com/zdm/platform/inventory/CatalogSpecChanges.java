@@ -1,5 +1,6 @@
 package com.zdm.platform.inventory;
 
+import com.zdm.platform.common.CatalogId;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -30,6 +31,7 @@ public class CatalogSpecChanges {
     String variants() { return key + "_product_variants"; }
     String listings() { return "store_" + products(); }
     String productKey() { return key + "_product_id"; }
+    CatalogId skuIds() { return this == FINISHED ? CatalogId.FINISHED_SKU : CatalogId.ACCESSORY_SKU; }
   }
   static final String STALE = "商品规格已变化，请刷新后重试";
   static final String LOCKED = "已上架规格的构建属性不能修改";
@@ -358,15 +360,73 @@ public class CatalogSpecChanges {
     return tasks.stream().filter(t -> t.state().equals("pricing")).map(Task::skuId).collect(Collectors.toSet());
   }
 
+  Map<Long, ObjectNode> archiveDrafts(Kind kind, long product, List<DeletedSpecDraft> drafts,
+      List<? extends CatalogSpecVariant> variants, JsonNode template) {
+    if (drafts.isEmpty()) return Map.of();
+    var archived = new java.util.LinkedHashMap<Long, ObjectNode>();
+    var names = ProductAttributeVersionService.names(template);
+    long lastOrder = lastSkuOrder(kind, product);
+    for (DeletedSpecDraft draft : drafts) {
+      if (draft == null) throw new IllegalArgumentException("删除规格草稿不能为空");
+      var archive = json.createObjectNode().put("deletedDraft", true);
+      ObjectNode variant = json.valueToTree(draft);
+      variant.remove(List.of("dimensionKeys", "peerVariantIndexes"));
+      String mode = "layered".equals(draft.displayMode()) ? "layered" : "single";
+      variant.put("displayMode", mode);
+      variant.put("variantLabel", Objects.toString(draft.variantLabel(), ""));
+      variant.put("stock", draft.stock());
+      variant.put("costPrice", draft.costPrice());
+      var attributes = draft.salesAttributes() == null ? Map.<String,String>of() : draft.salesAttributes();
+      var attributeNames = archive.putObject("attributeNames");
+      attributes.keySet().forEach(key -> {
+        if (names.containsKey(key)) attributeNames.put(key, names.get(key));
+      });
+      var dimensions = archive.putArray("dimensions");
+      var keys = "layered".equals(mode) && draft.dimensionKeys() != null ? draft.dimensionKeys() : List.<String>of();
+      for (String key : keys) {
+        if (key == null || key.isBlank()) throw new IllegalArgumentException(STALE);
+        var dimension = dimensions.addObject().put("key", key).put("name", names.getOrDefault(key, key));
+        String value = attributes.get(key);
+        var values = dimension.putArray("values");
+        if (value != null && !value.isBlank()) values.add(value);
+      }
+      var peers = archive.putArray("peerSkuIds");
+      var indexes = draft.peerVariantIndexes() == null ? List.<Integer>of() : draft.peerVariantIndexes();
+      String leaf = keys.isEmpty() ? null : keys.getLast();
+      String leafValue = leaf == null ? "" : Objects.toString(attributes.get(leaf), "").trim();
+      for (Integer index : new java.util.LinkedHashSet<>(indexes)) {
+        if (index == null || index < 0 || index >= variants.size()) throw new IllegalArgumentException(STALE);
+        var peer = variants.get(index);
+        if (!leafValue.isEmpty() && leafValue.equals(Objects.toString(attributes(peer).get(leaf), "").trim())) {
+          peers.add(peer.getId());
+        }
+      }
+      archive.set("variant", variant);
+      long order = ++lastOrder;
+      long skuId = kind.skuIds().insert(id -> {
+        variant.put("skuId", id);
+        jdbc.update("INSERT INTO " + kind.variants() + " (id," + kind.productKey()
+            + ",variant_label,display_mode,material,length_value,color,size_value,sales_attributes,cost_price,"
+            + "sku_order,spec_deleted,deleted_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,TRUE,?)",
+            id, product, Objects.toString(draft.variantLabel(), ""), mode, draft.material(), draft.lengthValue(),
+            draft.color(), draft.sizeValue(), json.valueToTree(attributes).toString(), draft.costPrice(), order,
+            archive.toString());
+      });
+      archived.put(skuId, archive);
+    }
+    session.clearCache();
+    return archived;
+  }
+
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores) {
-    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of());
+    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of(), Map.of());
   }
 
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores,
-      List<? extends CatalogSpecVariant> newVariants) {
-    if (added.isEmpty() && removed.isEmpty() && !updated) return;
+      List<? extends CatalogSpecVariant> newVariants, Map<Long, ObjectNode> deletedDrafts) {
+    if (added.isEmpty() && removed.isEmpty() && deletedDrafts.isEmpty() && !updated) return;
     var removedSnapshots = new HashMap<Long, ObjectNode>();
     for (long sku : removed) {
       var previous = snapshot(before, sku, newVariants);
@@ -387,7 +447,13 @@ public class CatalogSpecChanges {
         put(kind, product, store.id(), sku, "removed", snapshot(store.snapshot(), sku, newVariants), false);
       }
     }
-    if (updated || removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
+    deletedDrafts.forEach((sku, snapshot) -> {
+      if (held) put(kind, product, OPERATIONS, sku, "removed", snapshot, true);
+      var storeSnapshot = snapshot.deepCopy();
+      ((ObjectNode) storeSnapshot.get("variant")).remove("costPrice");
+      for (var store : stores) put(kind, product, store.id(), sku, "removed", storeSnapshot, true);
+    });
+    if (updated || !deletedDrafts.isEmpty() || removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
       for (var store : stores) bumpListing(kind, product, store.id());
     }
     bumpOperations(kind, product);

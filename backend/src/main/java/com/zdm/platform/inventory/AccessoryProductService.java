@@ -199,10 +199,18 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       save(product);
     });
     replaceDetails(product);
+    var deletedDrafts = specChanges.archiveDrafts(SPEC_KIND, product.getId(), product.getDeletedSpecDrafts(),
+        product.getVariants(), product.getAttributeTemplateSnapshot());
     syncMediaReferences(product);
     if(publishNow) { lifecycle.shelfDuringCreation(AccessoryLifecycleService.Kind.ACCESSORY,product.getId()); }
     AccessoryProduct created = attachDetails(getById(product.getId()));
-    operationLogs.record(created, null, operationLogs.snapshot(created));
+    var after = operationLogs.snapshot(created);
+    if (!deletedDrafts.isEmpty()) {
+      var history = specChanges.sourceHistory(SPEC_KIND, product.getId());
+      specChanges.includeHistoryInLog(after, history);
+      created.presentChanges(history);
+    }
+    operationLogs.record(created, null, after);
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(created)).getFirst();
   }
 
@@ -279,9 +287,11 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       else if (!java.util.Objects.equals(oldCosts.get(v.getId()), v.getCostPrice() == null ? null
           : v.getCostPrice().setScale(2,java.math.RoundingMode.HALF_UP))) changedCosts.add(v.getId());
     }
+    var deletedDrafts = specChanges.archiveDrafts(SPEC_KIND, id, product.getDeletedSpecDrafts(),
+        product.getVariants(), product.getAttributeTemplateSnapshot());
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
         updatedSku,editAudit.before(),editAudit.stores(),
-        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList());
+        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts);
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,id,changedCosts);

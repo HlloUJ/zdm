@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "361ad69697a1a03383f568fc0e1a4241701ff466501e49a0f69dc3f8bc46c93b",
+      "script": "a4735d975b1e1728e3bffda5db4b86f9a98073aa5e860e44673480f950944625",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -1847,12 +1847,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "bb05595449e49f0c3abd551c407b288720676a75584c3d6e6a24e2efb06b7fe5",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "3f57cb6bf25f4ae6206b4595892e56a47402707105017ea708368a1f206dc60f",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "59dfe3717ed87e5df9aa594ab23ff2687e7ee518addb53e2b66ae23c1164584b",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "ea2eeb8c0988e35f5586d38726c5894c6f5f4bd82df0ccc0953fc46d6aa0c6a5",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "b381235db3e09f3378ad93571df1606bab492e583c3f39d97f6e75a340d38ef3",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1897,7 +1897,7 @@
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "c29469b72a5dc0593f479a99c0d050722ffe8ea5bc4a6d2607c6332c3e21a71a",
+    "src/services/finishedProducts.ts": "82d456a4227650d76f4fab7b237c53bab02e52d1c94ffc42f46d4a7207d7ea50",
     "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "e0a375da8e7ec5e5a5120af9eba54c22c86d38276cfee61d689f5f1275828fd9",
@@ -1924,9 +1924,9 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "15820e8d17819ff4986ebb74234af94291b5f4056c2a1a4575eeeb18b9b486a2",
-    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "cbef2f129e8ce34157e7fa049b7e7febbbca706753f78b72afefab3253571d9f",
-    "src/services/catalogSpecChanges.ts": "29f5328fda8707320c10a0f21651865a617b2f46df77c073971ea6a7e25b2f49"
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "a3c0f85f6cc14b79c041bfeadfa955fdc4cd7a54a449963136b686b3b14ae942",
+    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
+    "src/services/catalogSpecChanges.ts": "bbcf8b3a500a4b553d51d40b83996d9bf2237b07cc6e71b8b83be6e2aaf721c0"
   },
   "approvedChanges": {
     "src/components/AdminTopNav.vue": {
@@ -2394,7 +2394,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 143,
+      "patchCount": 145,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3118,12 +3118,22 @@
           "task": "030",
           "before": "));\nconst submitProductForm = async () => {\n  if (!editingProduct.value || saving.value) return;\n  const removals = removedSkuIds.value;\n  const rows = removals.length\n    ? specRows.value.filter((row) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row))\n    : specRows.value;\n  const removalOnly = removals.length > 0 && !rows.length;\n  submitAttempted.value = !removalOnly;\n  const issues = removalOnly ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n",
           "after": "));\nconst submitProductForm = async () => {\n  if (!editingProduct.value || saving.value) return;\n  const removals = removedSkuIds.value;\n  const changedPrice = (row: SpecRow) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row);\n  const rows = [\n    ...(removals.length ? specRows.value.filter(changedPrice) : specRows.value),\n    ...editableArchivedRows.value.filter(changedPrice),\n  ];\n  const removalOnly = removals.length > 0 && !rows.length;\n  submitAttempted.value = !removalOnly;\n  const issues = removalOnly ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n"
+        },
+        {
+          "task": "030",
+          "before": "                        :key=\"configuration.id\"\n                      >\n                        <div class=\"partner-price-cell\">\n                          <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                            <span>{{ historicalSpecCoefficient(row.markupPrices[configuration.id].coefficient) }}</span>\n                            <span>{{ historicalSpecPrice(row.markupPrices[configuration.id].price) }}</span>\n                          </div>\n                          <div v-else class=\"price-pair with-source\">\n                            <SpecPriceInput\n                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n",
+          "after": "                        :key=\"configuration.id\"\n                      >\n                        <div class=\"partner-price-cell\">\n                          <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                            <span>{{ historicalSpecCoefficient(row.markupPrices[configuration.id].coefficient, row.removedSpec) }}</span>\n                            <span>{{ historicalSpecPrice(row.markupPrices[configuration.id].price, row.removedSpec) }}</span>\n                          </div>\n                          <div v-else class=\"price-pair with-source\">\n                            <SpecPriceInput\n                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n"
+        },
+        {
+          "task": "030",
+          "before": "                        </div>\n                      </template>\n                      <template #guide=\"{ row }\">\n                        <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                          <span>{{ historicalSpecCoefficient(row.guideCoefficient) }}</span>\n                          <span>{{ historicalSpecPrice(row.guide) }}</span>\n                        </div>\n                        <div v-else class=\"price-pair with-source\">\n                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n",
+          "after": "                        </div>\n                      </template>\n                      <template #guide=\"{ row }\">\n                        <div v-if=\"row.removedSpec?.handled\" class=\"removed-spec-price\">\n                          <span>{{ historicalSpecCoefficient(row.guideCoefficient, row.removedSpec) }}</span>\n                          <span>{{ historicalSpecPrice(row.guide, row.removedSpec) }}</span>\n                        </div>\n                        <div v-else class=\"price-pair with-source\">\n                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n"
         }
       ]
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 87,
+      "patchCount": 88,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3605,6 +3615,11 @@
           "task": "030",
           "before": "      if (valid !== true) return rejectFormSubmission(productFormRoot.value);\n    }\n    const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;\n    if (categoryId === undefined) return;\n    const rows = removals.length && !categoryChanged.value ? changedPriceRows.value : props.product.skus;\n    if (\n      rows.some(\n        (item) =>\n          !mayCarryIncomplete(item) &&\n",
           "after": "      if (valid !== true) return rejectFormSubmission(productFormRoot.value);\n    }\n    const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;\n    if (categoryId === undefined) return;\n    const rows = removals.length && !categoryChanged.value\n      ? changedPriceRows.value\n      : [...props.product.skus, ...changedPriceRows.value.filter((item) => archivedIds.has(item.skuId))];\n    if (\n      rows.some(\n        (item) =>\n          !mayCarryIncomplete(item) &&\n"
+        },
+        {
+          "task": "030",
+          "before": "                      </div>\n                    </template>\n                    <template #sale=\"{ row }\">\n                      <div v-if=\"row.removedSpec && (row.removedSpec.handled || !drafts[row.skuId])\" class=\"removed-spec-price\">\n                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient) }}</span>\n                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice) }}</span>\n                      </div>\n                      <div v-else class=\"price-pair with-source\">\n                        <SpecPriceInput\n                          v-if=\"drafts[row.skuId]\"\n",
+          "after": "                      </div>\n                    </template>\n                    <template #sale=\"{ row }\">\n                      <div v-if=\"row.removedSpec && (row.removedSpec.handled || !drafts[row.skuId])\" class=\"removed-spec-price\">\n                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient, row.removedSpec) }}</span>\n                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice, row.removedSpec) }}</span>\n                      </div>\n                      <div v-else class=\"price-pair with-source\">\n                        <SpecPriceInput\n                          v-if=\"drafts[row.skuId]\"\n"
         }
       ]
     },
@@ -4314,7 +4329,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 183,
+      "patchCount": 191,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5157,6 +5172,46 @@
           "task": "030",
           "before": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n",
           "after": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n"
+        },
+        {
+          "task": "030",
+          "before": "                        </div>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost === '' ? undefined : Number(row.cost))\n                        }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n",
+          "after": "                        </div>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost, row.removedSpec)\n                        }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n"
+        },
+        {
+          "task": "030",
+          "before": "                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions spec-row-action\">\n                          <t-link v-if=\"row.removedSpec\" theme=\"primary\" hover=\"color\" @click=\"reactivateSpec(row)\">\n                            重新启用\n                          </t-link>\n                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            class=\"spec-row-cancel\"\n                            :theme=\"buttonTheme('cancel')\"\n",
+          "after": "                        </div>\n                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions spec-row-action\">\n                          <template v-if=\"row.removedSpec\">\n                            <t-link v-if=\"row.skuId != null\" theme=\"primary\" hover=\"color\" @click=\"reactivateSpec(row)\">\n                              重新启用\n                            </t-link>\n                          </template>\n                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            class=\"spec-row-cancel\"\n                            :theme=\"buttonTheme('cancel')\"\n"
+        },
+        {
+          "task": "030",
+          "before": "const priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovalPeers = ref(new Map<number, Set<number | string>>());\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n",
+          "after": "const priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovalPeers = ref(new Map<number, Set<number | string>>());\nconst deletedSpecDrafts = ref(new Map<number, {\n  row: SpecRow;\n  dimensionKeys: string[];\n  peers: Set<number | string>;\n}>());\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n"
+        },
+        {
+          "task": "030",
+          "before": "        }]\n      : [],\n  );\n  const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));\n  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]\n    .filter((row) => !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => {\n    const stagedPeers = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n",
+          "after": "        }]\n      : [],\n  );\n  const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));\n  const historical = [\n    ...archivedSpecs.value.map(createHistoricalSpecRow),\n    ...staged,\n    ...[...deletedSpecDrafts.value.values()].map((draft) => draft.row),\n  ].filter((row) => row.skuId == null || !restoredIds.has(row.skuId));\n  if (!historical.length && !hasReactivatedSpecs.value) return active;\n  const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);\n  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => {\n    const stagedPeers = row.skuId == null\n      ? deletedSpecDrafts.value.get(row.id)?.peers\n      : stagedRemovalPeers.value.get(row.skuId);\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n"
+        },
+        {
+          "task": "030",
+          "before": "  resetProductForm(productForm, createEmptyProductForm());\n  specRows.value = [];\n  originalSpecRows.value = [];\n  stagedRemovalPeers.value.clear();\n  priceRows.value = [];\n  confirmedSpecMode.value = 'single';\n  confirmedLayeredFields.value = [];\n  confirmedSpecDimensions.value = [];\n",
+          "after": "  resetProductForm(productForm, createEmptyProductForm());\n  specRows.value = [];\n  originalSpecRows.value = [];\n  stagedRemovalPeers.value.clear();\n  deletedSpecDrafts.value.clear();\n  priceRows.value = [];\n  confirmedSpecMode.value = 'single';\n  confirmedLayeredFields.value = [];\n  confirmedSpecDimensions.value = [];\n"
+        },
+        {
+          "task": "030",
+          "before": "  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  if (row.skuId != null) {\n    const leaf = confirmedLayeredFields.value.at(-1);\n    const peers = leaf == null ? [] : specRows.value.filter((item) =>\n      item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim());\n    stagedRemovalPeers.value.set(row.skuId, new Set(peers.map(sourceRowIdentity)));\n  }\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst editSpec = (row: SpecRow) => {\n",
+          "after": "  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, peers);\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n        ...row,\n        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },\n      },\n      dimensionKeys,\n      peers,\n    });\n  }\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst editSpec = (row: SpecRow) => {\n"
+        },
+        {
+          "task": "030",
+          "before": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n",
+          "after": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({\n      row,\n      dimensionKeys,\n      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n"
+        },
+        {
+          "task": "030",
+          "before": "<style scoped src=\"../shared/index.css\"></style>\n<style scoped>\n.spec-row-action .spec-row-cancel {\n  color: var(--td-text-color-secondary);\n  padding-inline: 0;\n  border-inline-width: 0;\n}\n</style>\n",
+          "after": "<style scoped src=\"../shared/index.css\"></style>\n<style scoped>\n.spec-row-action .spec-row-cancel {\n  color: var(--td-text-color-secondary);\n  font-size: var(--td-font-size-link-medium);\n  padding-inline: 0;\n  border-inline-width: 0;\n}\n</style>\n"
         }
       ]
     },

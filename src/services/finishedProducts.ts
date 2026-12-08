@@ -67,6 +67,14 @@ export interface FinishedProductVariant {
   stock: number;
 }
 
+export interface DeletedSpecDraft extends Omit<FinishedProductVariant,
+  'id' | 'reactivatedFromSkuId' | 'removalPeerSkuIds' | 'stock' | 'costPrice'> {
+  stock: number | null;
+  costPrice: number | null;
+  dimensionKeys: string[];
+  peerVariantIndexes: number[];
+}
+
 export interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
@@ -114,6 +122,7 @@ export interface FinishedProductRecord extends WarehouseEntryInformation, Catalo
 export interface FinishedProductPayload {
   expectedSpecRevision?: number;
   removedSkuIds?: number[];
+  deletedSpecDrafts?: DeletedSpecDraft[];
   templateVersionId?: number;
   templateRevision?: number;
   categoryId?: number;

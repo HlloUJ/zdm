@@ -505,7 +505,7 @@
                       </template>
                       <template #cost="{ row }">
                         <span v-if="row.removedSpec || isReadOnlySpec(row)" class="spec-readonly-cell">{{
-                          historicalSpecPrice(row.cost === '' ? undefined : Number(row.cost))
+                          historicalSpecPrice(row.cost, row.removedSpec)
                         }}</span>
                         <SpecPriceInput
                           v-else
@@ -611,9 +611,11 @@
                       </template>
                       <template v-if="!isOperationsEdit" #operation="{ row }">
                         <div class="table-actions spec-row-action">
-                          <t-link v-if="row.removedSpec" theme="primary" hover="color" @click="reactivateSpec(row)">
-                            重新启用
-                          </t-link>
+                          <template v-if="row.removedSpec">
+                            <t-link v-if="row.skuId != null" theme="primary" hover="color" @click="reactivateSpec(row)">
+                              重新启用
+                            </t-link>
+                          </template>
                           <t-button
                             v-else-if="row.reactivatedFromSkuId != null"
                             class="spec-row-cancel"
@@ -1432,6 +1434,11 @@ const priceRows = ref<PriceRow[]>([]);
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
 const stagedRemovalPeers = ref(new Map<number, Set<number | string>>());
+const deletedSpecDrafts = ref(new Map<number, {
+  row: SpecRow;
+  dimensionKeys: string[];
+  peers: Set<number | string>;
+}>());
 const batchFillFilters = reactive<Record<BatchFilterField, string[]>>({
   specText: [],
   material: [],
@@ -2502,13 +2509,18 @@ const salesSpecRows = computed(() => {
       : [],
   );
   const restoredIds = new Set(active.map((row) => row.reactivatedFromSkuId));
-  const historical = [...archivedSpecs.value.map(createHistoricalSpecRow), ...staged]
-    .filter((row) => !restoredIds.has(row.skuId));
+  const historical = [
+    ...archivedSpecs.value.map(createHistoricalSpecRow),
+    ...staged,
+    ...[...deletedSpecDrafts.value.values()].map((draft) => draft.row),
+  ].filter((row) => row.skuId == null || !restoredIds.has(row.skuId));
   if (!historical.length && !hasReactivatedSpecs.value) return active;
   const rows = mergeRemovedSpecRows(active, historical, sourceSkuOrder);
   const leaf = displayLayeredFields.value.at(-1);
   const visible = visibleSalesSpecRows(rows, (row) => {
-    const stagedPeers = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);
+    const stagedPeers = row.skuId == null
+      ? deletedSpecDrafts.value.get(row.id)?.peers
+      : stagedRemovalPeers.value.get(row.skuId);
     return {
       skuId: sourceRowIdentity(row),
       removed: row.removedSpec?.handled,
@@ -2532,6 +2544,7 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   specRows.value = [];
   originalSpecRows.value = [];
   stagedRemovalPeers.value.clear();
+  deletedSpecDrafts.value.clear();
   priceRows.value = [];
   confirmedSpecMode.value = 'single';
   confirmedLayeredFields.value = [];
@@ -2814,11 +2827,21 @@ const deleteSpec = (id: number) => {
     adminFeedback.warning('至少保留一个规格');
     return;
   }
+  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];
+  const leaf = dimensionKeys.at(-1);
+  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>
+    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));
   if (row.skuId != null) {
-    const leaf = confirmedLayeredFields.value.at(-1);
-    const peers = leaf == null ? [] : specRows.value.filter((item) =>
-      item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim());
-    stagedRemovalPeers.value.set(row.skuId, new Set(peers.map(sourceRowIdentity)));
+    stagedRemovalPeers.value.set(row.skuId, peers);
+  } else {
+    deletedSpecDrafts.value.set(row.id, {
+      row: {
+        ...row,
+        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },
+      },
+      dimensionKeys,
+      peers,
+    });
   }
   specRows.value = specRows.value.filter((item) => item.id !== id);
 };
@@ -2943,6 +2966,13 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     specDimensions: activeSpecDimensions.value,
     variantLabel: specVariantLabel,
     previousProduct: editingProduct.value ?? undefined,
+    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({
+      row,
+      dimensionKeys,
+      peerVariantIndexes: specRows.value.flatMap((variant, index) =>
+        peers.has(sourceRowIdentity(variant)) ? [index] : [],
+      ),
+    })),
     removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]
       .filter(([, peers]) => peers.has(sourceRowIdentity(row)))
       .map(([skuId]) => skuId),
@@ -3285,6 +3315,7 @@ const submitReasonButton = useDialogLoading(() => reasonDialogVisible.value, () 
 <style scoped>
 .spec-row-action .spec-row-cancel {
   color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-link-medium);
   padding-inline: 0;
   border-inline-width: 0;
 }

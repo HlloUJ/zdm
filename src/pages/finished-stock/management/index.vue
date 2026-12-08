@@ -329,8 +329,8 @@
                       >
                         <div class="partner-price-cell">
                           <div v-if="row.removedSpec?.handled" class="removed-spec-price">
-                            <span>{{ historicalSpecCoefficient(row.markupPrices[configuration.id].coefficient) }}</span>
-                            <span>{{ historicalSpecPrice(row.markupPrices[configuration.id].price) }}</span>
+                            <span>{{ historicalSpecCoefficient(row.markupPrices[configuration.id].coefficient, row.removedSpec) }}</span>
+                            <span>{{ historicalSpecPrice(row.markupPrices[configuration.id].price, row.removedSpec) }}</span>
                           </div>
                           <div v-else class="price-pair with-source">
                             <SpecPriceInput
@@ -363,8 +363,8 @@
                       </template>
                       <template #guide="{ row }">
                         <div v-if="row.removedSpec?.handled" class="removed-spec-price">
-                          <span>{{ historicalSpecCoefficient(row.guideCoefficient) }}</span>
-                          <span>{{ historicalSpecPrice(row.guide) }}</span>
+                          <span>{{ historicalSpecCoefficient(row.guideCoefficient, row.removedSpec) }}</span>
+                          <span>{{ historicalSpecPrice(row.guide, row.removedSpec) }}</span>
                         </div>
                         <div v-else class="price-pair with-source">
                           <SpecPriceInput

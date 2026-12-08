@@ -22,6 +22,8 @@ async function expectSpecCancelStyle(cancel: Locator, edit: Locator) {
   await expect(cancel).toHaveClass(/t-button--theme-default/);
   await expect(cancel).toHaveClass(/t-button--variant-text/);
   await expect(cancel).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  const editFontSize = await edit.evaluate((element) => getComputedStyle(element).fontSize);
+  await expect(cancel).toHaveCSS('font-size', editFontSize);
   await expect.poll(async () => {
     const [cancelInset, editInset] = await Promise.all([actionTextInset(cancel), actionTextInset(edit)]);
     return cancelInset - editInset;
@@ -102,6 +104,71 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);
     await page.getByText('编辑', { exact: true }).first().click();
     await expectOnlyNewRows();
+  });
+
+
+  test('deleted layered draft stays read-only and saves without required sales values', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', undefined, false, false, true);
+    const sizes = dialog.locator('.spec-group').filter({ hasText: '尺寸' });
+    await sizes.getByRole('button', { name: '新增属性值', exact: true }).click();
+    await sizes.getByPlaceholder('请输入尺寸', { exact: true }).last().fill('10005');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+
+    const table = page.locator('.spec-table-block');
+    const drafts = table.locator('tbody tr').filter({
+      has: page.getByRole('cell', { name: '10005', exact: true }),
+    });
+    await expect(drafts).toHaveCount(2);
+    await drafts.first().getByText('删除', { exact: true }).click();
+    await expect(drafts).toHaveCount(1);
+    const deleted = table.locator('tr.spec-removal-handled').filter({ hasText: '10005' });
+    await expect(deleted.getByText('已删除', { exact: true })).toBeVisible();
+    await expect(deleted.locator('input')).toHaveCount(0);
+    const placeholders = deleted.getByText('-', { exact: true });
+    expect(await placeholders.count()).toBeGreaterThanOrEqual(2);
+    await expect(deleted.getByText('重新启用', { exact: true })).toHaveCount(0);
+
+    await drafts.first().getByPlaceholder('请输入价格', { exact: true }).fill('39');
+    await drafts.first().locator('.quantity-editor input').fill('2');
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants, deletedSpecDrafts } = (await saving).postDataJSON();
+    expect(variants.filter((row: { salesAttributes: Record<string, string> }) =>
+      row.salesAttributes.attribute_3 === '10005')).toHaveLength(1);
+    expect(deletedSpecDrafts).toEqual([expect.objectContaining({
+      displayMode: 'layered',
+      salesAttributes: expect.objectContaining({ attribute_3: '10005' }),
+      stock: null,
+      costPrice: null,
+      dimensionKeys: ['attribute_2', 'attribute_3'],
+      peerVariantIndexes: [variants.findIndex((row: { salesAttributes: Record<string, string> }) =>
+        row.salesAttributes.attribute_3 === '10005')],
+    })]);
+    await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+  });
+
+  test('deleted single draft disappears immediately and remains in the product save', async ({ page }) => {
+    const dialog = await openEditor(page, 'single');
+    await dialog.getByRole('button', { name: '新增规格项', exact: true }).last().click();
+    await dialog.getByPlaceholder('请输入商品规格', { exact: true }).last().fill('未填写的规格');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+
+    const table = page.locator('.spec-table-block');
+    const draft = table.locator('tbody tr').filter({ hasText: '未填写的规格' });
+    await draft.getByText('删除', { exact: true }).click();
+    await expect(draft).toHaveCount(0);
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants, deletedSpecDrafts } = (await saving).postDataJSON();
+    expect(variants).toHaveLength(2);
+    expect(deletedSpecDrafts).toEqual([expect.objectContaining({
+      variantLabel: '未填写的规格', displayMode: 'single', stock: null, costPrice: null, peerVariantIndexes: [],
+    })]);
+    await expect(page.locator('.form-submit-bar')).toHaveCount(0);
   });
 
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
