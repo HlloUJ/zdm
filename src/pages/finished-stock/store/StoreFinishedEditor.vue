@@ -368,7 +368,13 @@ const formRef = ref<FormInstanceFunctions>();
 const form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });
 const rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };
 const categories = ref<StoreFinishedEditCategory[]>([]);
-const drafts = reactive(Object.fromEntries(props.product.skus.map((sku) => [sku.skuId, createSalePriceDraft(sku)])));
+const unpricedPending = new Set(props.product.skus
+  .filter((item) => pendingPrices.value.has(item.skuId) && item.salePrice == null && item.saleCoefficient == null)
+  .map((item) => item.skuId));
+const draftCoefficient = props.product.storeCategoryId == null ? null : props.product.categoryCoefficient ?? null;
+const drafts = reactive(Object.fromEntries(props.product.skus.map((item) => [
+  item.skuId, createSalePriceDraft(item, unpricedPending.has(item.skuId) ? draftCoefficient : undefined),
+])));
 const submitted = ref(false);
 const saving = ref(false);
 const ready = ref(false);
@@ -436,13 +442,14 @@ const selectedLeaf = computed(() =>
   categories.value.find(item => item.id === form.categoryId && tree.value.leafIds.has(item.id)),
 );
 function mayCarryIncomplete(item: StoreSkuPrice) {
-  if (item.priceMode === 'auto' && item.salePrice == null && item.saleCoefficient == null) return false;
+  if (unpricedPending.has(item.skuId) || (item.priceMode === 'auto' && item.salePrice == null && item.saleCoefficient == null)) return false;
   return (form.categoryId !== props.product.storeCategoryId || item.priceMode === 'auto') &&
     carriesPrice(drafts[item.skuId], item);
 }
 const categoryChanged = computed(() => (form.categoryId ?? null) !== props.product.storeCategoryId);
 const changedPriceRows = computed(() => props.product.skus.filter((item) => {
   const draft = drafts[item.skuId];
+  if (unpricedPending.has(item.skuId)) return draft.mode === 'manual';
   return draft.mode !== (item.priceMode || 'manual') || !carriesPrice(draft, item);
 }));
 const removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);
@@ -450,7 +457,8 @@ const coefficient = computed(() => selectedLeaf.value?.coefficient ?? null);
 const sku = (id: number) => props.product.skus.find((item) => item.skuId === id)!;
 const canFollow = (id: number) => ready.value && coefficient.value != null && sku(id).costPrice != null;
 function changeCategory() {
-  props.product.skus.forEach((item) => changeDraftCategory(drafts[item.skuId], item, coefficient.value));
+  props.product.skus.forEach((item) =>
+    changeDraftCategory(drafts[item.skuId], item, coefficient.value, unpricedPending.has(item.skuId)));
 }
 function toggleSource(id: number) {
   if (drafts[id].mode === 'auto') drafts[id].mode = 'manual';
@@ -463,6 +471,9 @@ function toggleSource(id: number) {
 onMounted(async () => {
   try {
     categories.value = await listStoreFinishedEditCategories(props.product.id);
+    props.product.skus.forEach((item) => {
+      if (unpricedPending.has(item.skuId)) changeDraftCategory(drafts[item.skuId], item, coefficient.value, true);
+    });
     ready.value = true;
   } catch (error) {
     adminFeedback.error(getSafeErrorMessage(error, '门店分类加载失败'));

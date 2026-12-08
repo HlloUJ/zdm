@@ -18,7 +18,7 @@
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
-import { Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
+import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
 import type {
@@ -61,6 +61,7 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
   salePrice?: number;
   priceMode?: string;
   specRemoval?: 'pending' | 'handled';
+  specPricingPending?: boolean;
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
@@ -196,6 +197,7 @@ const rows = computed(() =>
         specText: variant.variantLabel,
         recordedSkuId: variant.skuId ?? variant.id,
         specLogState: variantState(variant),
+        specPricingPending: variant.specPricingPending,
         cost: comparableCell(view, variant, 'cost'),
         guide,
         quantity: variant.stock,
@@ -362,7 +364,12 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
               'sales-value-deleted': !shared && state === 'deleted',
             },
           },
-          [content],
+          [
+            content,
+            ...(context.row.specPricingPending && column.colKey === (dimensions.value.at(-1)?.key ?? 'specText')
+              ? [h('div', [h(Tag, { theme: 'primary', variant: 'light', size: 'small' }, () => '供应链新增')])]
+              : []),
+          ],
         );
       },
     })),

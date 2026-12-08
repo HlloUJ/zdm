@@ -43,12 +43,21 @@ export function registerStoreSpecChangeCase(
     let writes = 0;
     const record = () => fixture({
       specChanges: tasks, specRevision: revision, specDimensions, attributeNames: { attribute_7: longTitle },
-      skus: [{ ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', salePrice: 150, priceMode: 'manual', saleCoefficient: 1.5 }],
+      categoryCoefficient: 7,
+      skus: [{
+        ...fixture().skus[0], ...layeredSpec('1.8米'), label: '1.8米', costPrice: 4000,
+        salePrice: tasks.includes(pending) ? null : 28000,
+        priceMode: tasks.includes(pending) ? 'manual' : 'auto',
+        saleCoefficient: tasks.includes(pending) ? null : 7,
+      }],
     });
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route('**/api/admin/' + api, route => route.fulfill({ json: ok([record()]) }));
     await page.route('**/api/admin/' + api + '/41/edit-categories', route =>
-      route.fulfill({ json: ok([{ id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 1.5 }]) }));
+      route.fulfill({ json: ok([
+        { id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 7 },
+        { id: 9, parentId: null, name: '未配置系数', status: 'enabled', coefficient: null },
+      ]) }));
     await page.route('**/api/admin/' + api + '/41', async route => {
       if (route.request().method() === 'PUT') {
         writes++;
@@ -59,7 +68,7 @@ export function registerStoreSpecChangeCase(
           expect(body.skus).toEqual([]);
           tasks = [pending, { ...deleted, handled: true }];
         } else {
-          expect(body.skus.map((sku: { skuId: number }) => sku.skuId)).toEqual([101]);
+          expect(body.skus).toEqual([{ skuId: 101, priceMode: 'auto', saleCoefficient: 7, salePrice: 28000 }]);
           tasks = [{ ...deleted, handled: true }];
         }
         revision++;
@@ -126,7 +135,31 @@ export function registerStoreSpecChangeCase(
     expect(writes).toBe(1);
     await edit.click();
     await expect(historical).toHaveCount(0);
-    await expect(table.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
+    const newSpec = table.getByRole('row').filter({ hasText: '供应链新增' });
+    await expect(newSpec.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
+    const mode = newSpec.locator('.price-source-badge');
+    const coefficient = newSpec.getByPlaceholder('系数', { exact: true });
+    const price = newSpec.getByPlaceholder('售价', { exact: true });
+    await expect(mode).toHaveText('跟');
+    await expect(coefficient).toHaveValue('7.00');
+    await expect(price).toHaveValue('28000.00');
+    const category = page.locator('.t-cascader input');
+    await category.click();
+    await page.locator('.t-cascader__item').getByText('未配置系数', { exact: true }).click();
+    await expect(mode).toHaveText('跟');
+    await expect(coefficient).toHaveValue('');
+    await expect(price).toHaveValue('');
+    await coefficient.fill('2');
+    await coefficient.blur();
+    await expect(mode).toHaveText('手');
+    await expect(price).toHaveValue('8000.00');
+    await category.click();
+    await page.locator('.t-cascader__item').getByText('门店餐桌', { exact: true }).click();
+    await expect(price).toHaveValue('8000.00');
+    await mode.click();
+    await page.locator('.t-dialog:visible').getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
+    await expect(mode).toHaveText('跟');
+    await expect(price).toHaveValue('28000.00');
     await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
     await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
     await footer.getByRole('button', { name: '确认保存', exact: true }).click();

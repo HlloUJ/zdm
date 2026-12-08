@@ -265,6 +265,16 @@ public class CatalogSpecChanges {
     });
   }
 
+  void markPendingPricingInLog(Map<String, Object> snapshot, Set<Long> skuIds) {
+    JsonNode rows = json.valueToTree(snapshot.get("销售规格"));
+    for (JsonNode row : rows) {
+      if (row instanceof ObjectNode spec && skuIds.contains(spec.path("skuId").asLong())) {
+        spec.put("specPricingPending", true);
+      }
+    }
+    snapshot.put("销售规格", rows);
+  }
+
   private static ArrayNode logArray(ObjectNode object, String field) {
     return object.path(field) instanceof ArrayNode array ? array : object.putArray(field);
   }

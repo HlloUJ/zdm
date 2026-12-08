@@ -15,18 +15,27 @@ export function calculateSalePrice(base: number | null, coefficient: number | nu
   const cents = (BigInt(baseCents) * BigInt(coefficientHundredths) + 50n) / 100n;
   return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
 }
-export const createSalePriceDraft = (sku: StoreSkuPrice): SalePriceDraft => ({
-  skuId: sku.skuId,
-  price: sku.salePrice == null ? '' : Number(sku.salePrice).toFixed(2),
-  coefficient: sku.saleCoefficient == null ? '' : String(sku.saleCoefficient),
-  mode: sku.priceMode || 'manual',
-});
-export function changeDraftCategory(draft: SalePriceDraft, sku: StoreSkuPrice, coefficient: number | null) {
+export function createSalePriceDraft(sku: StoreSkuPrice, pendingCoefficient?: number | null): SalePriceDraft {
+  const draft: SalePriceDraft = {
+    skuId: sku.skuId,
+    price: sku.salePrice == null ? '' : Number(sku.salePrice).toFixed(2),
+    coefficient: sku.saleCoefficient == null ? '' : String(sku.saleCoefficient),
+    mode: sku.priceMode || 'manual',
+  };
+  if (pendingCoefficient !== undefined) {
+    draft.mode = 'auto';
+    changeDraftCategory(draft, sku, pendingCoefficient, true);
+  }
+  return draft;
+}
+export function changeDraftCategory(
+  draft: SalePriceDraft, sku: StoreSkuPrice, coefficient: number | null, unpriced = false,
+) {
   if (draft.mode !== 'auto') return;
   const calculated = calculateSalePrice(sku.costPrice, coefficient);
-  if (calculated) {
+  if (calculated || unpriced) {
     draft.price = calculated;
-    draft.coefficient = String(coefficient);
+    draft.coefficient = coefficient == null ? '' : String(coefficient);
   } else if (sku.priceMode === 'auto') {
     // Only persisted prices were effective. An intermediate unsaved selection is not a snapshot.
     draft.price = sku.salePrice == null ? '' : Number(sku.salePrice).toFixed(2);

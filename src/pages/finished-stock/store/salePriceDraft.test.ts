@@ -12,6 +12,18 @@ const sku: StoreSkuPrice = {
   saleCoefficient: 1.5,
 };
 describe('门店商品售价', () => {
+  it('新增未定价规格默认跟随，有系数时预填，切换无系数分类后保留跟随', () => {
+    const pending: StoreSkuPrice = { ...sku, costPrice: 4000, salePrice: null, saleCoefficient: null, priceMode: 'manual' };
+    const draft = createSalePriceDraft(pending, 7);
+    expect(draft).toEqual({ skuId: 1, price: '28000.00', coefficient: '7', mode: 'auto' });
+    changeDraftCategory(draft, pending, null, true);
+    expect(draft).toEqual({ skuId: 1, price: '', coefficient: '', mode: 'auto' });
+    changeDraftCategory(draft, { ...pending, costPrice: null }, 7, true);
+    expect(draft).toEqual({ skuId: 1, price: '', coefficient: '7', mode: 'auto' });
+    editDraftPrice(draft, '25000', 4000);
+    changeDraftCategory(draft, pending, 7, true);
+    expect(draft).toEqual({ skuId: 1, price: '25000', coefficient: '6.25', mode: 'manual' });
+  });
   it('跟随价格可编辑，编辑立即转手工，换分类不覆盖手工金额', () => {
     const draft = createSalePriceDraft(sku);
     editDraftPrice(draft, '140', 100);

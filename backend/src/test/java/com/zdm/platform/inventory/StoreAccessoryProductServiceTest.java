@@ -42,6 +42,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   @Autowired private AccessoryLifecycleService lifecycle;
   @Autowired private AccessoryProductService accessoryProducts;
   @Autowired private AccessorySupplyEditAuditService supplyEditAudit;
+  @Autowired private com.zdm.platform.common.StoreLevelPricingDirectory pricingLevels;
   @Autowired private AccessoryOperationLogService accessoryLogs;
   @Autowired private MockMvc mvc;
   @Autowired private StoreAccessorySelectionSnapshot selectionSnapshots;
@@ -1209,6 +1210,56 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(priced.specChanges()).isEmpty();
     assertThat(priced.skus().getLast().salePrice()).isEqualByComparingTo("450");
     assertThat(priced.status()).isEqualTo("recycle".equals(status) ? "warehouse" : status);
+  }
+
+  @Test
+  @Transactional
+  void confirmsSuggestedPriceWithAnOperationsLogThenActivatesStoreFollowingPrice() throws Exception {
+    Long listing = salePriceFixture();
+    products.saveEdit(listing, 99601L, saleInputs("manual"));
+    addSupplySku();
+    jdbc.update("UPDATE accessory_product_prices SET price_coefficient=10 WHERE sku_id=99603");
+    pricingLevels.listOperationalPricingLevels().stream().filter(level -> !level.id().equals(99601L)).forEach(level ->
+        jdbc.update("""
+            INSERT INTO accessory_product_prices
+              (accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)
+            VALUES(99601,99603,'新增规格',?,?,10,30,300,'manual')
+            """, level.id(), level.name()));
+    jdbc.update("""
+        INSERT INTO accessory_product_guide_prices(accessory_product_id,sku_id,variant_label,price_coefficient,cost_price,price,price_source)
+        VALUES(99601,99603,'新增规格',2,30,60,'manual')
+        """);
+    sqlSession.clearCache();
+
+    upstreamIdentity("admin");
+    var service = org.springframework.test.util.AopTestUtils.<AccessoryProductService>getUltimateTargetObject(accessoryProducts);
+    AccessoryProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+        service, "attachDetails", accessoryProducts.getById(99601L));
+    var request = new AccessoryProduct();
+    request.setExpectedSpecRevision(product.getOperationsSpecRevision());
+    request.setGuidePrices(product.getGuidePrices().stream().filter(row -> row.getSkuId().equals(99603L)).toList());
+    request.setMarkupPrices(product.getMarkupPrices().stream().filter(row -> row.getSkuId().equals(99603L)).toList());
+    accessoryProducts.updateOperationWithDetails(99601L, request, true);
+    assertThat(specChanges.tasks(KIND, 99601, 0)).isEmpty();
+    var log = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("""
+        SELECT change_details FROM accessory_operation_logs
+        WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE'
+        """, String.class));
+    assertThat(log.at("/销售规格/before/0/skuId").asLong()).isEqualTo(99603L);
+    assertThat(log.at("/销售规格/before/0/specPricingPending").asBoolean()).isTrue();
+    assertThat(log.at("/销售规格/after/0/specPricingPending").isMissingNode()).isTrue();
+    assertThat(log.at("/指导价/before")).isEqualTo(log.at("/指导价/after"));
+    assertThat(log.at("/层级价格/before")).isEqualTo(log.at("/层级价格/after"));
+
+    identity(99601L);
+    var pending = products.detail(listing);
+    assertThat(pending.skus().getLast().salePrice()).isNull();
+    var updated = products.saveEdit(listing, 99601L, List.of(new StoreAccessoryProductService.SalePriceInput(
+        99603L, BigDecimal.ONE, "auto", BigDecimal.ONE)), pending.specRevision(), List.of());
+    assertThat(updated.specChanges()).isEmpty();
+    assertThat(updated.skus().getLast().priceMode()).isEqualTo("auto");
+    assertThat(updated.skus().getLast().saleCoefficient()).isEqualByComparingTo("1.50");
+    assertThat(updated.skus().getLast().salePrice()).isEqualByComparingTo("450.00");
   }
 
   record SupplySkuEvent(AccessoryProduct product, AccessorySupplyEditAuditService.EditContext context, java.util.Map<String,Object> after) {}
