@@ -3446,6 +3446,12 @@
           "reason": "规格日志与选品详情已获授权的展示修正",
           "before": "   including when the table starts below the dialog's visible area. */\n.sales-log-table :deep(.t-table__content) {\n  contain: paint;\n}\n\n.sales-log-table :deep(.historical-sku-id) {\n  margin-top: var(--td-comp-margin-xs);\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-small);\n}\n",
           "after": "   including when the table starts below the dialog's visible area. */\n.sales-log-table :deep(.t-table__content) {\n  contain: paint;\n}\n\n.sales-log-table :deep(th),\n.sales-log-table :deep(td) {\n  white-space: nowrap;\n}\n\n.sales-log-table :deep(.historical-sku-id) {\n  margin-top: var(--td-comp-margin-xs);\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-small);\n}\n"
+        },
+        {
+          "task": "030",
+          "reason": "保留纯价格日志的现有全宽布局",
+          "before": "      :data=\"rows\"\n      :columns=\"columns\"\n      :rowspan-and-colspan=\"span\"\n      bordered\n      table-layout=\"auto\"\n      table-content-width=\"max-content\"\n    />\n  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';\n",
+          "after": "      :data=\"rows\"\n      :columns=\"columns\"\n      :rowspan-and-colspan=\"span\"\n      bordered\n      table-layout=\"auto\"\n      :table-content-width=\"priceOnly ? '100%' : 'max-content'\"\n    />\n  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';\n"
         }
       ],
       "approvedPlaceholderPatches": []

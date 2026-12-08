@@ -10,7 +10,7 @@
       :rowspan-and-colspan="span"
       bordered
       table-layout="auto"
-      table-content-width="max-content"
+      :table-content-width="priceOnly ? '100%' : 'max-content'"
     />
   </div>
 </template>
