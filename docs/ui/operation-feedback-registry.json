@@ -563,7 +563,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "977a1a001d01fe282d2f7efb979a2bc24baf579fb086fedffd951c94f7216df3",
+      "script": "8fb19a8f0ef1700ab9f71d7e76271ac932285d69104d861f13327430b6b1a5a4",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -1822,11 +1822,13 @@
       "actions": {
         "blur → nameTipVisible = false": "view",
         "focus → nameTipVisible = true": "view",
-        "keydown → nameTipVisible = false": "view"
+        "keydown → nameTipVisible = false": "view",
+        "mouseenter → nameTipVisible = true": "view",
+        "mouseleave → nameTipVisible = false": "view"
       }
     },
     "src/pages/finished-stock/shared/InlineRemovedSpecAction.vue": {
-      "script": "54e4f64c9a93a17f3f21dd1e3895fdba9624cd287c86634e14bdffffc54d7c89",
+      "script": "d35bb528762af7ce769a38a5c1a8af4c7a3397f37034e09f26e4e3a4af90e17e",
       "actions": {
         "click → remove": "form",
         "focusout → handleLeave": "view",
@@ -1912,7 +1914,7 @@
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
     "src/services/storeFinishedStock.ts": "0dc857c0b6aa92dbe87da850afafbbd99f21a3bbe553a538bd49d783d0fd4ee4",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
-    "src/services/storeSelectionCenter.ts": "bdfed932e8337ada562572412d8c4c574ff593a94098e7fd45613fe3ee2943d2",
+    "src/services/storeSelectionCenter.ts": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
     "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
     "src/services/suppliers.ts": "f5579765b4b38f877224844aebae45b01fb96f416025ebf2c8f46561fc032d1b",
     "src/services/templateVersions.ts": "42e913c2dbedd6d4d02f03496d3506a1b90026d5765489690684d3c0baf53114",
@@ -8737,7 +8739,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 18,
+      "patchCount": 21,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -8846,6 +8848,18 @@
           "reason": "组合套装商品详情按规格实际价格展示缺价警告色。",
           "before": "            table-layout=\"auto\"\n          />\n        </t-card>\n",
           "after": "            table-layout=\"auto\"\n          >\n            <template v-if=\"$slots['sku-price']\" #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\" />\n            </template>\n          </t-table>\n        </t-card>\n"
+        },
+        {
+          "before": "import { AdminMediaPreviewDialog } from '@/components/foundation';\nimport type { CenterDetail, CenterProduct } from '@/services/storeSelectionCenter';\nimport { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n    const url = el.getAttribute('src');\n    return url ? [{ resource: { available: true, url, mediaType: el.tagName === 'VIDEO' ? 'video' : 'image' } }] : [];\n",
+          "after": "import { AdminMediaPreviewDialog } from '@/components/foundation';\nimport type { CenterDetail, CenterProduct } from '@/services/storeSelectionCenter';\nimport { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nimport InlineRemovedSpecAction from '@/pages/finished-stock/shared/InlineRemovedSpecAction.vue';\nimport type { TableRowData } from 'tdesign-vue-next';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst removedRowClass = ({ row }: { row: TableRowData }) => row.removalMessage ? 'selection-removed-spec' : '';\nconst removedRowAttributes = ({ row }: { row: TableRowData }) => row.removalMessage\n  ? { tabindex: 0, 'aria-label': `${row.label}，${row.removalMessage}` }\n  : {};\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n    const url = el.getAttribute('src');\n    return url ? [{ resource: { available: true, url, mediaType: el.tagName === 'VIDEO' ? 'video' : 'image' } }] : [];\n"
+        },
+        {
+          "before": "          <t-table\n            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template v-if=\"$slots['sku-price']\" #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\" />\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n          ><HistoricalRichText\n",
+          "after": "          <t-table\n            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            :row-class-name=\"removedRowClass\"\n            :row-attributes=\"removedRowAttributes\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n              <InlineRemovedSpecAction v-if=\"row.removalMessage\" :message=\"row.removalMessage\" :show-remove=\"false\" />\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n          ><HistoricalRichText\n"
+        },
+        {
+          "before": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n",
+          "after": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n"
         }
       ]
     },
@@ -9061,7 +9075,7 @@
     },
     "src/components/ProductListIdentity.vue": {
       "baseSha256": "cd8230ebcd2aa784fb6f0650ed90cb92c905f8c942681e5bd2b86416ff885f4a",
-      "patchCount": 3,
+      "patchCount": 5,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9083,6 +9097,14 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "  grid-template-columns: minmax(0, 1fr);\n  gap: var(--td-size-2);\n}\n.product-name {\n  display: block;\n  overflow: hidden;\n  white-space: nowrap;\n",
           "after": "  grid-template-columns: minmax(0, 1fr);\n  gap: var(--td-size-2);\n}\n.identity-name-line {\n  display: flex;\n  align-items: center;\n  gap: var(--td-size-2);\n}\n.identity-name-line .spec-change-label {\n  flex: none;\n  font: var(--td-font-body-small);\n}\n.product-name {\n  flex: 1;\n  min-width: 0;\n  display: block;\n  overflow: hidden;\n  white-space: nowrap;\n"
+        },
+        {
+          "before": "<template>\n  <div class=\"product-list-identity\">\n    <div class=\"identity-name-line\">\n      <t-tag v-if=\"specChanged\" theme=\"warning\" variant=\"light\" class=\"spec-change-label\">规格变更</t-tag>\n      <t-tooltip v-model:visible=\"nameTipVisible\" :content=\"name\" placement=\"bottom-left\" :popper-options=\"belowName\">\n        <span\n          ref=\"nameElement\"\n          class=\"product-name\"\n          :aria-label=\"name\"\n          :tabindex=\"displayName !== name ? 0 : undefined\"\n          @focus=\"nameTipVisible = true\"\n          @blur=\"nameTipVisible = false\"\n          @keydown.esc=\"nameTipVisible = false\"\n        >{{ displayName }}</span>\n      </t-tooltip>\n    </div>\n    <div class=\"product-code\" :class=\"{ 'slab-code': slabCode !== undefined }\">\n      ID：{{ productId }} <ProductListStatusTag v-if=\"status\" :status=\"status\" />\n    </div>\n    <ProductUpstreamTags v-if=\"upstreamStates?.length\" :states=\"upstreamStates\" />\n",
+          "after": "<template>\n  <div class=\"product-list-identity\">\n    <div class=\"identity-name-line\">\n      <t-tag v-if=\"specChanged\" theme=\"warning\" variant=\"light\" class=\"spec-change-label\">规格变更</t-tag>\n      <div ref=\"nameElement\" class=\"product-name\">\n        <t-tooltip\n          :visible=\"nameTipVisible\"\n          :content=\"name\"\n          placement=\"bottom-left\"\n          overlay-class-name=\"product-name-tooltip\"\n          :popper-options=\"belowName\"\n        >\n          <span\n            :aria-label=\"name\"\n            :tabindex=\"displayName !== name ? 0 : undefined\"\n            @mouseenter=\"nameTipVisible = true\"\n            @mouseleave=\"nameTipVisible = false\"\n            @focus=\"nameTipVisible = true\"\n            @blur=\"nameTipVisible = false\"\n            @keydown.esc=\"nameTipVisible = false\"\n          >{{ displayName }}</span>\n        </t-tooltip>\n      </div>\n    </div>\n    <div class=\"product-code\" :class=\"{ 'slab-code': slabCode !== undefined }\">\n      ID：{{ productId }} <ProductListStatusTag v-if=\"status\" :status=\"status\" />\n    </div>\n    <ProductUpstreamTags v-if=\"upstreamStates?.length\" :states=\"upstreamStates\" />\n"
+        },
+        {
+          "before": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-secondary);\n}\n",
+          "after": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-secondary);\n}\n"
         }
       ]
     }
@@ -9135,6 +9157,52 @@
       "source": "src/services/storeSelectionCenter.ts"
     },
     {
+      "revision": "ff42c97237ecf909b3d8b0334fa7c0c5e76377f3",
+      "sha256": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
+      "pages": {
+        "src/pages/selection-center/index.vue": {
+          "script": "2e03c1198a7f07a67f18040e61ea3f4093eb84c0230b4a7b11619321b32d0fb0",
+          "actions": {
+            "add → add": "single",
+            "change → changeBasketPage": "query",
+            "choose → queryCategory": "query",
+            "clear → query = ''; search();": "query",
+            "click → add(p)": "single",
+            "click → changeView('basket')": "view",
+            "click → changeView('browse')": "view",
+            "click → clearSelectedCategory": "query",
+            "click → loadBrowse(retryRefresh)": "query",
+            "click → openDetail(p)": "view",
+            "click → remove(p.selectionId)": "single",
+            "click → search": "query",
+            "click → submit": "@perItem",
+            "click → syncContext": "query",
+            "click → toggleState(item.value)": "query",
+            "click → toggleType(item.value)": "query",
+            "close → detail = null": "view",
+            "enter → search": "query",
+            "keydown → openDetail(p)": "view"
+          }
+        },
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "552f6e0dadf90d73a851da57a7a309237d3a2f9e49f826f6593ec3b6f6e0f4de",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/index.vue": "ae8804a7ddac0c076a928f8360d4f31bba72b8e47d79ae9f5cb4335464a2a576"
+      },
+      "source": "src/services/storeSelectionCenter.ts"
+    },
+    {
       "source": "src/pages/selection-center/components/SelectionDetail.vue",
       "sha256": "7a79e44af34d3510b075f7d5f3a69a19f2d02b630deeec1f08252fdf86cdd071",
       "pages": {
@@ -9161,6 +9229,27 @@
       "pages": {
         "src/pages/selection-center/components/SelectionDetail.vue": {
           "script": "d7c64c10fe54a5e185315c7fda876ee109bfdbefe4a1b947733344d896882d7e",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "46d444c596063c21c76ac2736cf114a8683b8368826e1cc1cd8b8f4f5033618b",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "552f6e0dadf90d73a851da57a7a309237d3a2f9e49f826f6593ec3b6f6e0f4de",
           "actions": {
             "change → mode = 'gallery'; index = i;": "view",
             "change → mode = 'video'": "view",

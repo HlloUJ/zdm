@@ -2,17 +2,25 @@
   <div class="product-list-identity">
     <div class="identity-name-line">
       <t-tag v-if="specChanged" theme="warning" variant="light" class="spec-change-label">规格变更</t-tag>
-      <t-tooltip v-model:visible="nameTipVisible" :content="name" placement="bottom-left" :popper-options="belowName">
-        <span
-          ref="nameElement"
-          class="product-name"
-          :aria-label="name"
-          :tabindex="displayName !== name ? 0 : undefined"
-          @focus="nameTipVisible = true"
-          @blur="nameTipVisible = false"
-          @keydown.esc="nameTipVisible = false"
-        >{{ displayName }}</span>
-      </t-tooltip>
+      <div ref="nameElement" class="product-name">
+        <t-tooltip
+          :visible="nameTipVisible"
+          :content="name"
+          placement="bottom-left"
+          overlay-class-name="product-name-tooltip"
+          :popper-options="belowName"
+        >
+          <span
+            :aria-label="name"
+            :tabindex="displayName !== name ? 0 : undefined"
+            @mouseenter="nameTipVisible = true"
+            @mouseleave="nameTipVisible = false"
+            @focus="nameTipVisible = true"
+            @blur="nameTipVisible = false"
+            @keydown.esc="nameTipVisible = false"
+          >{{ displayName }}</span>
+        </t-tooltip>
+      </div>
     </div>
     <div class="product-code" :class="{ 'slab-code': slabCode !== undefined }">
       ID：{{ productId }} <ProductListStatusTag v-if="status" :status="status" />
@@ -95,6 +103,12 @@ watch(() => props.name, fitName, { flush: 'post' });
   white-space: nowrap;
   font: var(--td-font-body-small);
   color: var(--td-text-color-primary);
+}
+:global(.product-name-tooltip) {
+  pointer-events: none;
+}
+:global(.product-name-tooltip.t-popup--animation-leave-active) {
+  display: none;
 }
 .product-code,
 .slab-code {

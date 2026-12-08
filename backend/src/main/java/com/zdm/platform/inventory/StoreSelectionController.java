@@ -43,7 +43,7 @@ public class StoreSelectionController {
   }
   @GetMapping("/products/{type}/{id}")
   public ApiResponse<StoreSelectionCatalog.Detail> detail(@RequestParam String context, @PathVariable String type, @PathVariable Long id) {
-    return ApiResponse.ok(catalog.detail(context, type, id));
+    return ApiResponse.ok(catalog.displayDetail(context, type, id));
   }
   @GetMapping("/selection")
   @Transactional(readOnly = true)

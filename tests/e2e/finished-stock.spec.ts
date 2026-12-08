@@ -1720,7 +1720,11 @@ for (const animationDuration of [200, 1000]) {
   }) => {
     await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
     await installFinishedMocks(page, 'supply-chain');
-    const dimensions = ['a', 'b', 'c'].map((key) => ({ key, name: `销售属性${key}`, values: ['选项1', '选项2'] }));
+    const dimensions = ['a', 'b', 'c'].map((key) => ({
+      key,
+      name: key === 'a' ? '用于验证表头完整显示的超长销售属性标题'.repeat(3) : `销售属性${key}`,
+      values: ['选项1', '选项2'],
+    }));
     const variants = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
       variantKey: `key-${i}`,
       variantLabel: `规格${i}`,
@@ -1731,7 +1735,7 @@ for (const animationDuration of [200, 1000]) {
         a: `选项${Math.floor(i / 4) + 1}`,
         b: `选项${(Math.floor(i / 2) % 2) + 1}`,
         c: `选项${(i % 2) + 1}`,
-        extra: '额外销售属性',
+        extra: '用于验证单项内容完整显示的超长配件专属销售属性'.repeat(3),
       },
     }));
     const record = {
@@ -1770,12 +1774,19 @@ for (const animationDuration of [200, 1000]) {
               return (
                 headers.length === 3 &&
                 cells.length === 3 &&
+                Array.from(el.querySelectorAll('th, td')).every((value) => {
+                  const style = getComputedStyle(value);
+                  const standardPadding = style.getPropertyValue('--td-comp-paddingLR-s').trim();
+                  return style.whiteSpace === 'nowrap'
+                    && value.scrollWidth <= value.clientWidth + 1
+                    && style.paddingLeft === standardPadding
+                    && style.paddingRight === standardPadding;
+                }) &&
                 headers.every((header, i) => {
                   const rect = header.getBoundingClientRect();
                   const cell = cells[i].getBoundingClientRect();
                   const expectedLeft = headers.slice(0, i).reduce((sum, h) => sum + h.getBoundingClientRect().width, 0);
                   return (
-                    rect.width >= 129 &&
                     Math.abs(cell.x - rect.x) < 2 &&
                     Math.abs(parseFloat(getComputedStyle(header).left) - expectedLeft) < 2
                   );

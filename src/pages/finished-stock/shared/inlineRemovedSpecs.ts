@@ -82,7 +82,7 @@ export function dimensionsWithRemovedSpecs(dimensions: FinishedSpecDimension[], 
   });
 }
 
-export function removedSpecMessage(task: CatalogSpecTask) {
+export function removedSpecMessage(task: Pick<CatalogSpecTask, 'supplierRemoved' | 'operationsRemoved'>) {
   if (task.operationsRemoved) {
     return task.supplierRemoved === false ? '运营已删除此规格' : '供应链、运营均已删除此规格';
   }

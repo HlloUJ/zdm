@@ -7,6 +7,8 @@ import type { CenterDetail, CenterProduct } from '@/services/storeSelectionCente
 import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';
 import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';
 import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';
+import InlineRemovedSpecAction from '@/pages/finished-stock/shared/InlineRemovedSpecAction.vue';
+import type { TableRowData } from 'tdesign-vue-next';
 const props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();
 const emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();
 const mode = ref<'video' | 'gallery'>('gallery');
@@ -15,6 +17,10 @@ const mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);
 const images = computed(() => props.detail?.information.imageUrls ?? []);
 const video = computed(() => props.detail?.information.videoUrl);
 const model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));
+const removedRowClass = ({ row }: { row: TableRowData }) => row.removalMessage ? 'selection-removed-spec' : '';
+const removedRowAttributes = ({ row }: { row: TableRowData }) => row.removalMessage
+  ? { tabindex: 0, 'aria-label': `${row.label}，${row.removalMessage}` }
+  : {};
 const descriptionMedia = computed(() => {
   const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');
   return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {
@@ -162,10 +168,13 @@ onBeforeUnmount(unlock);
             row-key="skuId"
             :data="model.rows"
             :columns="model.columns"
+            :row-class-name="removedRowClass"
+            :row-attributes="removedRowAttributes"
             table-layout="auto"
           >
-            <template v-if="$slots['sku-price']" #price="{ row }">
-              <slot name="sku-price" :value="row.partnerPrice" />
+            <template #price="{ row }">
+              <slot name="sku-price" :value="row.partnerPrice">{{ row.price }}</slot>
+              <InlineRemovedSpecAction v-if="row.removalMessage" :message="row.removalMessage" :show-remove="false" />
             </template>
           </t-table>
         </t-card>
@@ -202,6 +211,12 @@ onBeforeUnmount(unlock);
 .selection-sales-table :deep(.selection-sales-heading),
 .selection-sales-table :deep(.selection-sales-cell) {
   white-space: nowrap;
+}
+
+.selection-sales-table :deep(.selection-removed-spec > td) {
+  position: relative;
+  color: var(--td-text-color-secondary);
+  text-decoration: line-through;
 }
 
 .detail-category-path {

@@ -10,7 +10,7 @@
       :rowspan-and-colspan="span"
       bordered
       table-layout="auto"
-      table-content-width="100%"
+      table-content-width="max-content"
     />
   </div>
 </template>
@@ -18,7 +18,7 @@
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
-import { Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
+import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
 import type {
@@ -138,7 +138,8 @@ function variantState(variant: LoggedVariant) {
   }
   const hasBeforeSpecs = Array.isArray(props.other['销售规格']);
   if (props.side === 'after' && !variant.specRemoval &&
-      (other?.specPricingPending || (!other && (props.supplyEdit || hasBeforeSpecs)))) return 'added';
+      (other?.specRemoval === 'handled' || other?.specPricingPending ||
+        (!other && (props.supplyEdit || hasBeforeSpecs)))) return 'added';
   return '';
 }
 const rowState = (row: TableRowData) => row.specLogState as string;
@@ -231,12 +232,11 @@ const rows = computed(() =>
 );
 const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...(dimensions.value.length
-    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, minWidth: 130, fixed: 'left' as const }))
+    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))
     : [
         {
           colKey: 'specText',
           title: '商品规格',
-          minWidth: 270,
           fixed: 'left' as const,
           cell: (_h: unknown, { row }: { row: TableRowData }) =>
             isSupplyChain.value
@@ -247,11 +247,10 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
               : row.specText,
         },
       ]),
-  { colKey: 'cost', title: '成本价', minWidth: 100, cell: (_h, { row }) => money(row.cost) },
+  { colKey: 'cost', title: '成本价', cell: (_h, { row }) => money(row.cost) },
   {
     colKey: 'guide',
     title: '指导价',
-    minWidth: 150,
     cell: (_h, { row }) =>
       priceCell(
         row.guide?.priceCoefficient,
@@ -262,7 +261,6 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...levels.value.map(([id, name]) => ({
     colKey: `level_${id}`,
     title: props.storeMode ? `${name}价` : name,
-    minWidth: 170,
     cell: (_h: unknown, { row }: { row: TableRowData }) =>
       row[`level_${id}`]?.missingReason
         ? h(TypographyText, { theme: 'error' }, () => row[`level_${id}`].missingReason)
@@ -276,7 +274,6 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
         {
           colKey: 'sale',
           title: '商品售价',
-          minWidth: 170,
           cell: (_h: unknown, { row }: { row: TableRowData }) =>
             h('div', [
               h('div', `系数：${money(row.sale?.saleCoefficient)}`),
@@ -301,12 +298,11 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
         {
           colKey: 'quantity',
           title: '数量',
-          minWidth: 80,
           cell: (_h: unknown, { row }: { row: TableRowData }) => text(row.quantity),
         },
       ]
     : []),
-  ...extraFields.value.map((key) => ({ colKey: key, title: attributeName(key), minWidth: 130 })),
+  ...extraFields.value.map((key) => ({ colKey: key, title: attributeName(key) })),
 ]);
 function comparableCell(snapshot: Record<string, unknown>, variant: LoggedVariant, key: string): unknown {
   const guides = (snapshot['指导价'] || []) as FinishedProductGuidePrice[];
@@ -368,6 +364,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
         const rowspan = span({ rowIndex: context.rowIndex, col: column }).rowspan ?? 0;
         const shared = rowspan > 1 &&
           rows.value.slice(context.rowIndex + 1, context.rowIndex + rowspan).some((row) => rowState(row) !== state);
+        const showAddedTag = state === 'added' && column.colKey === (dimensions.value.at(-1)?.key ?? 'specText');
         return h(
           'div',
           {
@@ -377,7 +374,12 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
               'sales-value-deleted': !shared && state === 'deleted',
             },
           },
-          [content],
+          [
+            content,
+            ...(showAddedTag
+              ? [h('div', [h(Tag, { theme: 'primary', variant: 'light', size: 'small' }, () => '供应链新增')])]
+              : []),
+          ],
         );
       },
     })),
@@ -394,6 +396,11 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableR
    including when the table starts below the dialog's visible area. */
 .sales-log-table :deep(.t-table__content) {
   contain: paint;
+}
+
+.sales-log-table :deep(th),
+.sales-log-table :deep(td) {
+  white-space: nowrap;
 }
 
 .sales-log-table :deep(.historical-sku-id) {

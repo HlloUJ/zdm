@@ -55,6 +55,11 @@ export interface CenterSku {
   color?: string;
   sizeValue?: string;
 }
+export interface CenterRemovedSku extends Omit<CenterSku, 'stock'> {
+  stock: number | null;
+  supplierRemoved: boolean;
+  operationsRemoved: boolean;
+}
 export interface CenterDetail {
   product: CenterProduct;
   information: {
@@ -69,6 +74,7 @@ export interface CenterDetail {
     attributeDisplayOrder?: { product: string[]; sales: string[] };
     specDimensions: FinishedSpecDimension[];
     skus: CenterSku[];
+    removedSpecs?: CenterRemovedSku[];
   };
 }
 export interface CenterResult {
