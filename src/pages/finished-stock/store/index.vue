@@ -114,7 +114,7 @@
             </div>
           </template>
           <template #table>
-              <FinishedRowWarnings :rows="pageRows" :errors="rowWarnings" @close="closeRowWarning">
+              <FinishedRowWarnings :rows="pageRows" :errors="shelfErrors" @close="closeRowWarning">
                 <t-table
                   :key="activeTab"
                   class="finished-stock-table"
@@ -124,7 +124,7 @@
                   :sort="tableSort"
                   :sort-icon="stateActivitySortIcon"
                   :loading="contentLoading || availabilityIndicator"
-                  :row-attributes="({ row }: { row: StoreFinishedProduct }) => rowWarnings[row.id] ? { 'data-shelf-error-id': row.id } : {}"
+                  :row-attributes="({ row }: { row: StoreFinishedProduct }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}"
                   hover
                   table-layout="fixed"
                   @sort-change="onTimeSortChange"
@@ -541,19 +541,8 @@ function categoryAdjustmentFor(row: StoreFinishedProduct) {
 }
 const selected = ref<number[]>([]);
 const shelfErrors = reactive<Record<number, string>>({});
-const dismissedPriceWarnings = reactive<Record<number, boolean>>({});
-const rowWarnings = computed(() => {
-  const warnings = { ...shelfErrors };
-  for (const row of pageRows.value) {
-    if (row.salePriceAttention && !dismissedPriceWarnings[row.id]) {
-      warnings[row.id] = [warnings[row.id], '供应链修改销售规格，商品售价待补齐'].filter(Boolean).join('；');
-    }
-  }
-  return warnings;
-});
 function closeRowWarning(id: number) {
   delete shelfErrors[id];
-  dismissedPriceWarnings[id] = true;
 }
 
 const confirming = ref(false);
@@ -803,7 +792,6 @@ function stateLabel(value?: string | null) {
   return value ? statusLabels[value] || value : '—';
 }
 async function load() {
-  Object.keys(dismissedPriceWarnings).forEach((id) => delete dismissedPriceWarnings[Number(id)]);
   loading.value = true;
   try {
     const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);

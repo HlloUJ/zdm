@@ -1193,7 +1193,6 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(before.status()).isEqualTo(status);
     assertThat(before.skus()).extracting(v -> v.skuId()).containsExactly(99601L,99602L);
     assertThat(before.specChanges()).isEmpty();
-    assertThat(before.salePriceAttention()).isFalse();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_operation_logs WHERE listing_id=? AND operation_type IN ('OFF_SHELF','SOURCE_UPDATE')",Integer.class,listing)).isZero();
     specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
     if ("recycle".equals(status)) {
@@ -1510,7 +1509,27 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
-  void supplySynchronizationRollsBackNewSkuPricesStatusAttentionAndLogsTogether() throws Exception {
+  void supplyPriceChangeKeepsSellingStatusWhenStorePriceCannotBeCalculated() {
+    Long listing = salePriceFixture();
+    jdbc.update("UPDATE store_finished_products SET status='selling' WHERE id=?", listing);
+    upstreamIdentity("supply-chain");
+    var target = org.springframework.test.util.AopTestUtils.<FinishedProductService>getUltimateTargetObject(finishedProducts);
+    FinishedProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", finishedProducts.getById(99601L));
+    var context = supplyEditAudit.prepare(product, finishedLogs.snapshot(product, false));
+    jdbc.update("UPDATE finished_product_prices SET price=125 WHERE sku_id=99601");
+    sqlSession.clearCache();
+    product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", finishedProducts.getById(99601L));
+    supplyEditAudit.record(product, context, finishedLogs.snapshot(product, false));
+    identity(99601L);
+    var updated = products.detail(listing);
+    assertThat(updated.status()).isEqualTo("selling");
+    assertThat(updated.skus().getFirst().salePrice()).isNull();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_operation_logs WHERE listing_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
+  }
+
+  @Test
+  @Transactional
+  void supplySynchronizationRollsBackNewSkuPricesStatusAndLogsTogether() throws Exception {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("manual"));
     jdbc.update("UPDATE store_finished_products SET status='selling' WHERE id=?", listing);
@@ -1526,7 +1545,6 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     sqlSession.clearCache();
     assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
     assertThat(jdbc.queryForObject("SELECT status FROM store_finished_products WHERE id=?", String.class, listing)).isEqualTo("selling");
-    assertThat(jdbc.queryForObject("SELECT sale_price_attention FROM store_finished_products WHERE id=?", Boolean.class, listing)).isFalse();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_variants WHERE id=99603", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_operation_logs WHERE listing_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99601 AND operation_type IN ('UPDATE','SOURCE_UPDATE')", Integer.class)).isZero();

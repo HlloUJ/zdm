@@ -700,7 +700,7 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "11b04b5530b9938acb1e8eb33c74a54b6642de4281a78bf7f3505e2f327756e9",
+      "script": "dc6c63b5216a8f993cc83275357e9489f429f816e74b0b7f6952b1533a991e20",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
@@ -1875,12 +1875,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "9b22f319b0eb0c219c919ef482e2be37a6d84d5179844efbcc977eb1bdada6b7",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "ff97cfeed7e41fd459b2cdc9fe797f953a43f0f3ba2e31a1001ed9d323839ad1",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "4c1bc1139adef99488c1ff2f555a793aad4fd0a375289a16ea124ccc81d2191a",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "91792bdc26b35ae115c7cb6e8edebe07350892e809d628e1d2072a3066e56823",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "215c8c5672d0245a48302013fc0093569a0b6f068c28667ab074cd3f41155be3",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "186daac008f1b3a16550ee2f040f8b50f534660dc457d3e5f15a21e9fe2de747",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2666627340a624be11ff71e3c20a4101c8c2e115679dbf5f3c34ca044f54e2ee",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "f1a7f77d18f76c182a5d0fbf73eb70972f62a2462cdfe72b1cea032e538935ca",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "e62f6b3caf3761dc95261a103b8a6caf36d2c52f1f7c55ac3498f3323c7641f9",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
@@ -1912,9 +1912,9 @@
     "src/services/slabOrigins.ts": "613f4cdf780f7a1dccecdef9f63b587bde3bddf831a2c4e301c2f2f879605363",
     "src/services/slabTextures.ts": "3baf894387d4465b8a2767751d9e527b2486a273124644963a0469c001ff64cd",
     "src/services/slabVarieties.ts": "c49e1428c48ebdcb48f7cb5a9354e630911bfe483da3d0623ce886db91c279dc",
-    "src/services/storeAccessoryStock.ts": "6ec3ef4bf7eb025811fa120d78c4bbb2ee862287acd84611dd8162725b61f231",
+    "src/services/storeAccessoryStock.ts": "8296c66a72f5c72128f8a5ab49f0724c0c0a5cc8bb5176440bedde51525d5610",
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
-    "src/services/storeFinishedStock.ts": "0dc857c0b6aa92dbe87da850afafbbd99f21a3bbe553a538bd49d783d0fd4ee4",
+    "src/services/storeFinishedStock.ts": "7fc06bbe507016f15c89999d92fb13c3526c39664000fbff7b2a5fcdb534c71f",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
     "src/services/storeSelectionCenter.ts": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
     "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
@@ -3641,7 +3641,7 @@
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 107,
+      "patchCount": 110,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4197,6 +4197,18 @@
         {
           "before": "function updateEditedProduct(product: StoreFinishedProduct) {\n  current.value = product;\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n}\nasync function finishEdit",
           "after": "async function finishEdit"
+        },
+        {
+          "before": "                ></AdminListToolbar\n              >\n            </div>\n          </template>\n          <template #table>\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"rowWarnings\" @close=\"closeRowWarning\">\n                <t-table\n                  :key=\"activeTab\"\n                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n                  :data=\"pageRows\"\n                  :columns=\"columns\"\n                  :sort=\"tableSort\"\n                  :sort-icon=\"stateActivitySortIcon\"\n                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"({ row }: { row: StoreFinishedProduct }) => rowWarnings[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  hover\n                  table-layout=\"fixed\"\n                  @sort-change=\"onTimeSortChange\"\n                >\n                  <template #selectTitle\n",
+          "after": "                ></AdminListToolbar\n              >\n            </div>\n          </template>\n          <template #table>\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"shelfErrors\" @close=\"closeRowWarning\">\n                <t-table\n                  :key=\"activeTab\"\n                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n                  :data=\"pageRows\"\n                  :columns=\"columns\"\n                  :sort=\"tableSort\"\n                  :sort-icon=\"stateActivitySortIcon\"\n                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"({ row }: { row: StoreFinishedProduct }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  hover\n                  table-layout=\"fixed\"\n                  @sort-change=\"onTimeSortChange\"\n                >\n                  <template #selectTitle\n"
+        },
+        {
+          "before": "  if (row.storeCategoryId == null || !isAllProductStatus(row.effectiveStatus)) return undefined;\n  return categoryAdjustments.value.get(row.storeCategoryId);\n}\nconst selected = ref<number[]>([]);\nconst shelfErrors = reactive<Record<number, string>>({});\nconst dismissedPriceWarnings = reactive<Record<number, boolean>>({});\nconst rowWarnings = computed(() => {\n  const warnings = { ...shelfErrors };\n  for (const row of pageRows.value) {\n    if (row.salePriceAttention && !dismissedPriceWarnings[row.id]) {\n      warnings[row.id] = [warnings[row.id], '供应链修改销售规格，商品售价待补齐'].filter(Boolean).join('；');\n    }\n  }\n  return warnings;\n});\nfunction closeRowWarning(id: number) {\n  delete shelfErrors[id];\n  dismissedPriceWarnings[id] = true;\n}\n\nconst confirming = ref(false);\nconst batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {\n  'batch-delete': `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`,\n",
+          "after": "  if (row.storeCategoryId == null || !isAllProductStatus(row.effectiveStatus)) return undefined;\n  return categoryAdjustments.value.get(row.storeCategoryId);\n}\nconst selected = ref<number[]>([]);\nconst shelfErrors = reactive<Record<number, string>>({});\nfunction closeRowWarning(id: number) {\n  delete shelfErrors[id];\n}\n\nconst confirming = ref(false);\nconst batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {\n  'batch-delete': `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`,\n"
+        },
+        {
+          "before": "}\nfunction stateLabel(value?: string | null) {\n  return value ? statusLabels[value] || value : '—';\n}\nasync function load() {\n  Object.keys(dismissedPriceWarnings).forEach((id) => delete dismissedPriceWarnings[Number(id)]);\n  loading.value = true;\n  try {\n    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n    listCategories.value = categories;\n",
+          "after": "}\nfunction stateLabel(value?: string | null) {\n  return value ? statusLabels[value] || value : '—';\n}\nasync function load() {\n  loading.value = true;\n  try {\n    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n    listCategories.value = categories;\n"
         }
       ]
     },

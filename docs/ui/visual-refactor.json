@@ -8753,6 +8753,24 @@
           "task": "030",
           "before": "function updateEditedProduct(product: StoreFinishedProduct) {\n  current.value = product;\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n}\nasync function finishEdit",
           "after": "async function finishEdit"
+        },
+        {
+          "task": "030",
+          "reason": "移除门店缺价预警和自动回仓",
+          "before": "                ></AdminListToolbar\n              >\n            </div>\n          </template>\n          <template #table>\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"rowWarnings\" @close=\"closeRowWarning\">\n                <t-table\n                  :key=\"activeTab\"\n                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n                  :data=\"pageRows\"\n                  :columns=\"columns\"\n                  :sort=\"tableSort\"\n                  :sort-icon=\"stateActivitySortIcon\"\n                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"({ row }: { row: StoreFinishedProduct }) => rowWarnings[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  hover\n                  table-layout=\"fixed\"\n                  @sort-change=\"onTimeSortChange\"\n                >\n                  <template #selectTitle\n",
+          "after": "                ></AdminListToolbar\n              >\n            </div>\n          </template>\n          <template #table>\n              <FinishedRowWarnings :rows=\"pageRows\" :errors=\"shelfErrors\" @close=\"closeRowWarning\">\n                <t-table\n                  :key=\"activeTab\"\n                  class=\"finished-stock-table\"\n                  row-key=\"id\"\n                  :data=\"pageRows\"\n                  :columns=\"columns\"\n                  :sort=\"tableSort\"\n                  :sort-icon=\"stateActivitySortIcon\"\n                  :loading=\"contentLoading || availabilityIndicator\"\n                  :row-attributes=\"({ row }: { row: StoreFinishedProduct }) => shelfErrors[row.id] ? { 'data-shelf-error-id': row.id } : {}\"\n                  hover\n                  table-layout=\"fixed\"\n                  @sort-change=\"onTimeSortChange\"\n                >\n                  <template #selectTitle\n"
+        },
+        {
+          "task": "030",
+          "reason": "移除门店缺价预警和自动回仓",
+          "before": "  if (row.storeCategoryId == null || !isAllProductStatus(row.effectiveStatus)) return undefined;\n  return categoryAdjustments.value.get(row.storeCategoryId);\n}\nconst selected = ref<number[]>([]);\nconst shelfErrors = reactive<Record<number, string>>({});\nconst dismissedPriceWarnings = reactive<Record<number, boolean>>({});\nconst rowWarnings = computed(() => {\n  const warnings = { ...shelfErrors };\n  for (const row of pageRows.value) {\n    if (row.salePriceAttention && !dismissedPriceWarnings[row.id]) {\n      warnings[row.id] = [warnings[row.id], '供应链修改销售规格，商品售价待补齐'].filter(Boolean).join('；');\n    }\n  }\n  return warnings;\n});\nfunction closeRowWarning(id: number) {\n  delete shelfErrors[id];\n  dismissedPriceWarnings[id] = true;\n}\n\nconst confirming = ref(false);\nconst batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {\n  'batch-delete': `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`,\n",
+          "after": "  if (row.storeCategoryId == null || !isAllProductStatus(row.effectiveStatus)) return undefined;\n  return categoryAdjustments.value.get(row.storeCategoryId);\n}\nconst selected = ref<number[]>([]);\nconst shelfErrors = reactive<Record<number, string>>({});\nfunction closeRowWarning(id: number) {\n  delete shelfErrors[id];\n}\n\nconst confirming = ref(false);\nconst batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {\n  'batch-delete': `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`,\n"
+        },
+        {
+          "task": "030",
+          "reason": "移除门店缺价预警和自动回仓",
+          "before": "}\nfunction stateLabel(value?: string | null) {\n  return value ? statusLabels[value] || value : '—';\n}\nasync function load() {\n  Object.keys(dismissedPriceWarnings).forEach((id) => delete dismissedPriceWarnings[Number(id)]);\n  loading.value = true;\n  try {\n    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n    listCategories.value = categories;\n",
+          "after": "}\nfunction stateLabel(value?: string | null) {\n  return value ? statusLabels[value] || value : '—';\n}\nasync function load() {\n  loading.value = true;\n  try {\n    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n    listCategories.value = categories;\n"
         }
       ]
     },
@@ -20991,6 +21009,12 @@
           "reason": "已确认的成品现货与配件规格变更处理 PRD V1.0，保留原编辑交互并支持按端按规格处理。",
           "before": "export const saveStoreFinishedEdit = (\n  id: number,\n  payload: {\n    storeCategoryId: number;\n    skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];\n  },\n) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });\n",
           "after": "export const saveStoreFinishedEdit = (\n  id: number,\n  payload: {\n    storeCategoryId?: number | null;\n    expectedSpecRevision?: number;\n    removedSkuIds?: number[];\n    skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];\n  },\n) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });\n"
+        },
+        {
+          "task": "030",
+          "reason": "移除门店缺价预警和自动回仓",
+          "before": "  merchantCode: string;\n  status: Exclude<StoreFinishedStatus, 'soldOut'>;\n  effectiveStatus: StoreFinishedStatus;\n  upstreamStates?: ProductUpstreamState[];\n  sourceUnavailable: boolean;\n  salePriceAttention?: boolean;\n  sourceMessage?: string;\n  totalStock: number;\n  imageUrl?: string;\n  imageUrls: string[];\n  videoUrl?: string;\n",
+          "after": "  merchantCode: string;\n  status: Exclude<StoreFinishedStatus, 'soldOut'>;\n  effectiveStatus: StoreFinishedStatus;\n  upstreamStates?: ProductUpstreamState[];\n  sourceUnavailable: boolean;\n  sourceMessage?: string;\n  totalStock: number;\n  imageUrl?: string;\n  imageUrls: string[];\n  videoUrl?: string;\n"
         }
       ]
     },

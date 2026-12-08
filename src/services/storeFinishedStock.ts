@@ -41,7 +41,6 @@ export interface StoreFinishedProduct extends WarehouseEntryInformation, Catalog
   effectiveStatus: StoreFinishedStatus;
   upstreamStates?: ProductUpstreamState[];
   sourceUnavailable: boolean;
-  salePriceAttention?: boolean;
   sourceMessage?: string;
   totalStock: number;
   imageUrl?: string;

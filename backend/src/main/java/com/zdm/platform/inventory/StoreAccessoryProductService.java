@@ -39,7 +39,7 @@ public class StoreAccessoryProductService {
       String detail, Long categoryId, String categoryName, Map<String, List<String>> attributeDisplayOrder,
       List<AccessoryProductAttributeEntry> attributes, List<AccessorySpecDimension> specDimensions,
       List<SkuPrice> skus, String createdByName, LocalDateTime createdAt, Map<String, String> attributeNames,
-      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, boolean salePriceAttention, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates,
+      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates,
       long specRevision, List<CatalogSpecChanges.Task> specChanges) {
     public ProductView {
       specChanges = List.copyOf(specChanges);
@@ -521,7 +521,6 @@ public class StoreAccessoryProductService {
     var before = salesEditSnapshot(beforeView, store.storeLevelId());
     specChanges.includeHistoryInLog(before, beforeView.specChanges());
     var variants = product.getVariants() == null ? List.<AccessoryProductVariant>of() : product.getVariants();
-    boolean complete = !variants.isEmpty();
     for (var variant : variants) {
       Long sku = variant.getId();
       BigDecimal basePrice = partnerPrice(store, product, sku);
@@ -537,10 +536,9 @@ public class StoreAccessoryProductService {
       if (!price.sameValues(context.prices().get(new StoreAccessorySalePriceService.Key(id, sku)))) {
         salePrices.save(id, sku, price, store.accountId());
       }
-      if (price.amount() == null || price.coefficient() == null) complete = false;
     }
-    jdbc.update("UPDATE store_accessory_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
-        categoryId, complete, id, store.tenantId(), store.storeId());
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=? WHERE id=? AND tenant_id=? AND store_id=?",
+        categoryId, id, store.tenantId(), store.storeId());
     Map<String, Object> changes = new LinkedHashMap<>();
     if (!Objects.equals(previousCategory, categoryId)) {
       changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId)));
@@ -675,9 +673,8 @@ public class StoreAccessoryProductService {
     if (!confirmed.isEmpty()) specChanges.recordBeforePricingLog(SPEC_KIND, product.getId(), id, beforeSales, confirmed);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
     specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
-    boolean complete = prepared.size() == visible.size() && !prepared.isEmpty() && prepared.values().stream().allMatch(price -> price.amount() != null && price.coefficient() != null);
-    jdbc.update("UPDATE store_accessory_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
-        categoryId, complete, id, store.tenantId(), store.storeId());
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=? WHERE id=? AND tenant_id=? AND store_id=?",
+        categoryId, id, store.tenantId(), store.storeId());
     ProductView updated = detail(id);
     if (salesChanged || specActivatedOrRemoved) {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
@@ -828,7 +825,7 @@ public class StoreAccessoryProductService {
         versionNames.entrySet().stream().filter(entry -> prices.stream()
             .anyMatch(sku -> sku.salesAttributes() != null && sku.salesAttributes().containsKey(entry.getKey())))
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)), storeLevelName, number(listing.get("store_category_id")),
-        pricing.categoryName(number(listing.get("store_category_id"))), pricing.coefficient(number(listing.get("store_category_id"))), flag(listing.get("sale_price_attention")),
+        pricing.categoryName(number(listing.get("store_category_id"))), pricing.coefficient(number(listing.get("store_category_id"))),
         effective.equals(listing.get("activity_state")) ? (String) listing.get("state_operator_name") : null,
         effective.equals(listing.get("activity_state")) ? timestamp(listing.get("state_operated_at")) : null,
 
