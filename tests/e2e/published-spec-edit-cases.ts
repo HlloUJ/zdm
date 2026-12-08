@@ -3,6 +3,12 @@ import { expectRemovedSpecRowStyle } from './price-table-feedback';
 
 type SpecMode = 'single' | 'layered';
 
+function specRowHeights(rows: Locator) {
+  return rows.evaluateAll((elements) =>
+    elements.map((element) => Math.round(element.getBoundingClientRect().height)),
+  );
+}
+
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean) => Promise<Locator>) {
   for (const depth of [2, 3] as const) {
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
@@ -11,6 +17,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const table = page.locator('.spec-table-block .t-table');
       const rows = table.locator('tbody tr');
       await expect(rows).toHaveCount(4);
+      const [height] = await specRowHeights(rows);
+      const expectedHeights = Array(4).fill(height);
+      expect(await specRowHeights(rows)).toEqual(expectedHeights);
       await rows.nth(0).getByText('删除', { exact: true }).click();
       await rows.nth(1).getByText('删除', { exact: true }).click();
       await page.mouse.move(0, 0);
@@ -24,7 +33,13 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expectRemovedSpecRowStyle(first);
       await expectRemovedSpecRowStyle(rows.nth(1));
       await expect(rows.nth(2)).not.toHaveClass(/spec-removal-handled/);
-      await expect(rows).toHaveCount(4);
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
+      await first.getByText('重新启用', { exact: true }).click();
+      await expect(first.getByText('取消', { exact: true })).toBeVisible();
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
+      await first.getByText('取消', { exact: true }).click();
+      await expect(first.getByText('重新启用', { exact: true })).toBeVisible();
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
     });
   }
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
@@ -106,14 +121,19 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const table = page.locator('.spec-table-block .t-table');
       const rows = table.locator('tbody tr');
       const original = rows.first();
+      const [height] = await specRowHeights(rows);
+      const expectedHeights = [height, height];
+      expect(await specRowHeights(rows)).toEqual(expectedHeights);
       await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
       await original.getByText('删除', { exact: true }).click();
       await expect(original).toHaveClass(/spec-removal-handled/);
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
       await original.getByText('重新启用', { exact: true }).click();
       await expect(rows).toHaveCount(2);
       await expect(original).toHaveAttribute('data-test-original-row', 'yes');
       await expect(original).not.toHaveClass(/spec-removal-handled/);
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       const cost = original.getByPlaceholder('请输入价格', { exact: true });
       const stock = original.locator('.quantity-editor input');
       const note = original.getByPlaceholder('请输入说明', { exact: true });
@@ -123,6 +143,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await cost.fill('31');
       await original.getByText('取消', { exact: true }).click();
       await expect(original).toHaveClass(/spec-removal-handled/);
+      await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
       await original.getByText('重新启用', { exact: true }).click();
       await expect(cost).toHaveValue('10.00');
