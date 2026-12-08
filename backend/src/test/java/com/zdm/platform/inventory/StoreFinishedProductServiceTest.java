@@ -1247,11 +1247,14 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         SELECT change_details FROM finished_operation_logs
         WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE'
         """, String.class));
-    assertThat(log.at("/销售规格/before/0/skuId").asLong()).isEqualTo(99603L);
-    assertThat(log.at("/销售规格/before/0/specPricingPending").asBoolean()).isTrue();
-    assertThat(log.at("/销售规格/after/0/specPricingPending").isMissingNode()).isTrue();
-    assertThat(log.at("/指导价/before")).isEqualTo(log.at("/指导价/after"));
-    assertThat(log.at("/层级价格/before")).isEqualTo(log.at("/层级价格/after"));
+    var beforeRows = log.at("/销售规格/before");
+    var afterRows = log.at("/销售规格/after");
+    assertThat(beforeRows).extracting(row -> row.path("skuId").asLong()).containsExactly(99601L, 99602L);
+    assertThat(afterRows).extracting(row -> row.path("skuId").asLong()).containsExactly(99601L, 99602L, 99603L);
+    for (String field : List.of("指导价", "层级价格")) {
+      assertThat(log.at("/" + field + "/before")).noneMatch(row -> row.path("skuId").asLong() == 99603L);
+      assertThat(log.at("/" + field + "/after")).anyMatch(row -> row.path("skuId").asLong() == 99603L);
+    }
 
     assertThat(log.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(log.at("/总库存/after").asLong()).isEqualTo(4);
@@ -1271,6 +1274,10 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         """, String.class, listing));
     assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(4);
+    assertThat(storeLog.at("/销售规格/before")).extracting(row -> row.path("skuId").asLong())
+        .containsExactly(99601L, 99602L);
+    assertThat(storeLog.at("/销售规格/after")).extracting(row -> row.path("skuId").asLong())
+        .containsExactly(99601L, 99602L, 99603L);
   }
 
   record SupplySkuEvent(FinishedProduct product, FinishedSupplyEditAuditService.EditContext context, java.util.Map<String,Object> after) {}

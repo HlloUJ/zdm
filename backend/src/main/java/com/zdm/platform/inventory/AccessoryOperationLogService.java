@@ -337,52 +337,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
 
   void retainChangedVariants(Map<String, Object> before, Map<String, Object> after,
       Map<String, Object> changes, boolean includeSpecContext) {
-    List<String> fields = List.of("销售规格", "指导价", "层级价格");
-    if (fields.stream().noneMatch(changes::containsKey) && !changes.containsKey("规格维度")) { return; }
-    Map<String, Map<String, JsonNode>> oldRows = variantBundles(before, fields);
-    Map<String, Map<String, JsonNode>> newRows = variantBundles(after, fields);
-    java.util.Set<String> changed = new java.util.LinkedHashSet<>(oldRows.keySet());
-    changed.addAll(newRows.keySet());
-    boolean hasRemovalContext = CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(before.get("销售规格")))
-        || CatalogSpecChanges.hasSpecLogHistory(json.valueToTree(after.get("销售规格")));
-    if (!includeSpecContext && !hasRemovalContext && !changes.containsKey("规格维度")) {
-      changed.removeIf(key -> Objects.equals(oldRows.get(key), newRows.get(key)));
-    }
-    for (String field : fields) {
-      Map<String, Object> sides = new LinkedHashMap<>();
-      for (String side : List.of("before", "after")) {
-        Map<String, Object> snapshot = side.equals("before") ? before : after;
-        var selected = json.createArrayNode();
-        JsonNode rows = json.valueToTree(snapshot.get(field));
-        if (rows != null && rows.isArray()) {
-          rows.forEach(row -> {
-            if (changed.contains(row.path("skuId").asText())) { selected.add(row); }
-          });
-        }
-        sides.put(side, selected);
-      }
-      changes.put(field, sides);
-    }
-    for (String field : List.of("规格维度", "销售属性名称")) {
-      Map<String, Object> sides = new LinkedHashMap<>();
-      sides.put("before", before.get(field));
-      sides.put("after", after.get(field));
-      changes.put(field, sides);
-    }
-  }
-
-  private Map<String, Map<String, JsonNode>> variantBundles(Map<String, Object> snapshot, List<String> fields) {
-    Map<String, Map<String, JsonNode>> bundles = new LinkedHashMap<>();
-    for (String field : fields) {
-      JsonNode rows = json.valueToTree(snapshot.get(field));
-      if (rows == null || !rows.isArray()) { continue; }
-      rows.forEach(row -> {
-        String key = row.path("skuId").asText();
-        String entry = field.equals("层级价格") ? field + ":" + row.path("storeLevelId").asText() : field;
-        bundles.computeIfAbsent(key, ignored -> new LinkedHashMap<>()).put(entry, row);
-      });
-    }
-    return bundles;
+    CatalogSpecChanges.retainChangedVariants(json, before, after, changes, includeSpecContext);
   }
 
   private void retainMedia(Map<String, Object> snapshot, String side, Map<String, Long> refs) {

@@ -17,9 +17,8 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { getLoginUser } from '@/services/auth';
-import { useCommodityModule } from '@/composables/useCommodityModule';
 import PriceSourceToggle from './PriceSourceToggle.vue';
-import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
+import { Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
 import type {
@@ -67,7 +66,6 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
-const accessory = useCommodityModule().scope === 'accessory';
 const isSupplyChain = computed(() => getLoginUser().clientCode === 'supply-chain');
 const showGuidePriceSource = computed(() => !props.storeMode && getLoginUser().clientCode === 'admin');
 function list<T>(field: string): T[] {
@@ -122,7 +120,7 @@ const variants = computed(() => {
     const id = variantIdentity(variant);
     return typeof id === 'number' ? [id] : [];
   });
-  const presented = accessory && props.side === 'before'
+  const presented = props.side === 'before'
     ? candidates.filter((row) => !row.specPricingPending)
     : candidates;
   return visibleSalesSpecRows(presented, (row) => ({
@@ -138,8 +136,9 @@ function variantState(variant: LoggedVariant) {
   if (props.side === 'before' && (other?.specRemoval === 'handled' || (props.supplyEdit && !recordedHistory.value && !other))) {
     return 'removed';
   }
+  const hasBeforeSpecs = Array.isArray(props.other['销售规格']);
   if (props.side === 'after' && !variant.specRemoval &&
-      ((props.supplyEdit && !other) || (accessory && (!other || other.specPricingPending)))) return 'added';
+      (other?.specPricingPending || (!other && (props.supplyEdit || hasBeforeSpecs)))) return 'added';
   return '';
 }
 const rowState = (row: TableRowData) => row.specLogState as string;
@@ -212,7 +211,6 @@ const rows = computed(() =>
         specText: variant.variantLabel,
         recordedSkuId: variant.skuId ?? variant.id,
         specLogState: variantState(variant),
-        specPricingPending: variant.specPricingPending,
         cost: comparableCell(view, variant, 'cost'),
         guide,
         quantity: variant.stock,
@@ -379,12 +377,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
               'sales-value-deleted': !shared && state === 'deleted',
             },
           },
-          [
-            content,
-            ...(context.row.specPricingPending && column.colKey === (dimensions.value.at(-1)?.key ?? 'specText')
-              ? [h('div', [h(Tag, { theme: 'primary', variant: 'light', size: 'small' }, () => '供应链新增')])]
-              : []),
-          ],
+          [content],
         );
       },
     })),

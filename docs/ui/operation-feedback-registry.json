@@ -563,7 +563,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "9c9e573dd57d9d7142eb0d30e5b5e678f6f53255d07bd0415f14af5dc3868ae5",
+      "script": "977a1a001d01fe282d2f7efb979a2bc24baf579fb086fedffd951c94f7216df3",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -1852,7 +1852,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "b381235db3e09f3378ad93571df1606bab492e583c3f39d97f6e75a340d38ef3",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "12c4e2d656884f45d28764894c835c7fc5fc7873ba6a51ce4ebb87a7c4847793",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1875,7 +1875,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "4c1bc1139adef99488c1ff2f555a793aad4fd0a375289a16ea124ccc81d2191a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "ab5637b0a1bcdcc8c277e4213bee75be99a9119d8ae6ccdfc1a4ea743c1e3077",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "7314a37b54444bdc4a3277ebe95fade5735a9be3c7cd437963d389ab7eca508d",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2666627340a624be11ff71e3c20a4101c8c2e115679dbf5f3c34ca044f54e2ee",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1924,7 +1924,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "a3c0f85f6cc14b79c041bfeadfa955fdc4cd7a54a449963136b686b3b14ae942",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "1ebe0b6264e23104b1557f1afc535c10b8280f16b715db5d294acfe43a4692c8",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "bbcf8b3a500a4b553d51d40b83996d9bf2237b07cc6e71b8b83be6e2aaf721c0"
   },

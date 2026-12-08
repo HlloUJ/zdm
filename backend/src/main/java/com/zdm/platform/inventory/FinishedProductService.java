@@ -444,7 +444,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         guidePriceService.replacePrices(id,activeGuides);
         if (!confirmed.isEmpty()) {
           priceService.requireCompletePrices(id,existing.getVariants());
-          specChanges.markPendingPricingInLog(before, confirmed);
+          specChanges.excludeSpecsFromLog(before, confirmed);
         }
         jdbcTemplate.update("UPDATE finished_products SET guide_price=(SELECT g.price FROM finished_product_guide_prices g "
             + "JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);

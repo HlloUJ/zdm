@@ -672,7 +672,7 @@ public class StoreFinishedProductService {
     confirmed.retainAll(pending);
     boolean specActivatedOrRemoved = !confirmed.isEmpty() || !removed.isEmpty();
     if (specActivatedOrRemoved) specChanges.recordEffectiveStock(beforeSales, beforeView.specChanges());
-    if (!confirmed.isEmpty()) specChanges.markPendingPricingInLog(beforeSales, confirmed);
+    if (!confirmed.isEmpty()) specChanges.excludeSpecsFromLog(beforeSales, confirmed);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
     specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
     boolean complete = prepared.size() == visible.size() && !prepared.isEmpty() && prepared.values().stream().allMatch(price -> price.amount() != null && price.coefficient() != null);
@@ -690,7 +690,7 @@ public class StoreFinishedProductService {
           changes.put(field, change(beforeValue, afterSales.get(field)));
         }
       });
-      operationLogs.retainChangedVariants(beforeSales, afterSales, changes);
+      operationLogs.retainChangedVariants(beforeSales, afterSales, changes, specActivatedOrRemoved);
       if (product.getAttributeDisplayOrder() != null) { changes.put("字段顺序", change(beforeSales.get("字段顺序"), afterSales.get("字段顺序"))); }
     }
     if (!changes.isEmpty()) { log(store, id, product.getId(), product.getName(), "UPDATE", "编辑商品", (String) listing.get("status"), (String) listing.get("status"), changes); }
