@@ -322,21 +322,20 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
         .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value(CatalogSpecChanges.LOCKED));
     ObjectNode published = (ObjectNode) product.path("variants").get(0);
-    published.put("variantLabel", "单规格");
-    mvc.perform(put("/api/admin/finished-products/{id}/edit", productId).contentType("application/json")
-        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("已上架规格的成本价和数量不能修改"));
-    published.put("stock", 5).put("costPrice", 11);
-    mvc.perform(put("/api/admin/finished-products/{id}/edit", productId).contentType("application/json")
-        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("已上架规格的成本价和数量不能修改"));
-    published.put("costPrice", new BigDecimal("10.000"));
-    ObjectNode updated = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}", productId)
+    published.put("variantLabel", "单规格").put("costPrice", 11);
+    ObjectNode updated = (ObjectNode)data(mvc.perform(put("/api/admin/finished-products/{id}/edit", productId)
         .contentType("application/json").content(json.writeValueAsBytes(product))));
+    assertThat(updated.path("variants").get(0).path("stock").asInt()).isEqualTo(7);
+    assertThat(updated.path("variants").get(0).path("costPrice").decimalValue()).isEqualByComparingTo("11");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND sku_id=?",
+        Long.class, "finished", productId, skuId)).isZero();
+    mvc.perform(put("/api/admin/finished-products/{id}/edit", productId).contentType("application/json")
+        .content(json.writeValueAsBytes(product))).andExpect(status().isBadRequest());
     assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
     assertThat(updated.path("guidePrices").size()).isZero();
     assertThat(operationRecord(productId).path("guidePrices").get(0).path("skuId").asLong()).isEqualTo(skuId);
     assertThat(operationRecord(productId).path("guidePrices").get(0).path("variantLabel").asText()).isEqualTo("单规格");
+    updated.put("expectedSpecRevision", updated.path("specRevision").asLong());
     // New rows receive fresh IDs without replacing existing rows.
     ObjectNode added = updated.withArray("variants").addObject();
     added.put("variantLabel", "新增规格").put("displayMode", "single").put("stock", 2).put("costPrice", 20);
@@ -372,7 +371,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(removed.path("variants").get(0).path("id").asLong()).isEqualTo(skuId);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_guide_prices WHERE sku_id=?",Long.class,newSkuId)).isZero();
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM finished_product_variants WHERE id=?", Boolean.class, newSkuId)).isTrue();
-    assertThat(removed.path("totalStock").asInt()).isEqualTo(5);
+    assertThat(removed.path("totalStock").asInt()).isEqualTo(7);
     JsonNode historical = sourceRecord(productId).path("specChanges").get(0);
     assertThat(historical.path("skuId").asLong()).isEqualTo(newSkuId);
     assertThat(historical.path("snapshot").path("variant").path("variantLabel").asText()).isEqualTo("新增规格");

@@ -1090,7 +1090,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     AccessoryProductService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(accessoryProducts);
     AccessoryProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
     var before = supplyEditAudit.prepare(product, accessoryLogs.snapshot(product, false));
-    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L), true, true, before.before(), before.stores());
+    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L), true, true, false, before.before(), before.stores());
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM accessory_product_variants WHERE id=99601", Boolean.class)).isTrue();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE sku_id=99601", Integer.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE listing_id=? AND sku_id=99602", BigDecimal.class, listing)).isEqualByComparingTo("300");
@@ -1221,7 +1221,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_product_prices(accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(99601,99603,'新增规格',99601,'售价级别',1,30,300,'manual')");
     sqlSession.clearCache();
     product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
-    specChanges.sourceSaved(KIND,99601,java.util.Set.of(99603L),java.util.Set.of(),true,true,context.before(),context.stores());
+    specChanges.sourceSaved(KIND,99601,java.util.Set.of(99603L),java.util.Set.of(),true,true,false,context.before(),context.stores());
     return new SupplySkuEvent(product, context, accessoryLogs.snapshot(product, false));
   }
 
@@ -1235,7 +1235,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var event = addSupplySku();
     supplyEditAudit.record(event.product(),event.context(),event.after());
     specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
-    specChanges.sourceSaved(KIND,99601,java.util.Set.of(),java.util.Set.of(99601L),true,true,event.context().before(),event.context().stores());
+    specChanges.sourceSaved(KIND,99601,java.util.Set.of(),java.util.Set.of(99601L),true,true,false,event.context().before(),event.context().stores());
     specChanges.finishOperations(KIND,99601,List.of(),List.of(99601L));
     assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
     identity(99601L);

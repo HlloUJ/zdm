@@ -38,7 +38,7 @@ export const isValidSpecQuantity = (value: unknown) =>
 export function finishedStockFormIssues(input: FinishedStockValidationInput): FormIssue[] {
   const issues: FormIssue[] = [];
   const { client, specRows, priceLevelIds } = input;
-  const locked = (row: SpecRow) => client === 'supply-chain' && input.previousProduct?.firstShelved === true && row.skuId != null;
+  const locked = (row: SpecRow) => client === 'supply-chain' && input.previousProduct?.firstShelved === true && row.skuId != null && !row.editingExisting;
   const priceLevelsComplete = (row: SpecRow) =>
     priceLevelIds.every((id) => {
       const editor = row.markupPrices[id];
@@ -120,7 +120,13 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     { valid: specRows.length > 0, tab: 'sales', message: input.editingProduct ? '至少保留一个规格' : '请创建销售规格' },
     {
       valid: specRows.every((row) =>
-        client === 'supply-chain' ? locked(row) || isPositiveIntegerQuantity(row.quantity) : isValidSpecQuantity(row.quantity),
+        client === 'supply-chain'
+          ? locked(row) || isPositiveIntegerQuantity(row.quantity) || (
+              row.editingExisting && input.previousProduct?.variants.some(
+                (variant) => variant.id === row.skuId && variant.stock === row.quantity,
+              )
+            )
+          : isValidSpecQuantity(row.quantity),
       ),
       tab: 'sales',
       message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',

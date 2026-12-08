@@ -256,6 +256,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       CatalogSpecChanges.validateSavedVariants(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
     }
     writeValidator.validateAndNormalize(product, existing.getSupplierId());
+    specChanges.restoreReferencedSkus(SPEC_KIND, id, existing.getVariants(), product.getVariants(), existing.getSpecDimensions());
+    boolean updatedSku = existing.isFirstShelved()
+        && CatalogSpecChanges.updatedExistingSku(existing.getVariants(), product.getVariants());
     if (product.getAttributes() != null) {
       product.getAttributes().forEach(entry -> {
         if (unchangedAttributeValues.containsKey(entry.getAttributeId())) { entry.setValue(unchangedAttributeValues.get(entry.getAttributeId())); }
@@ -277,8 +280,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
           : v.getCostPrice().setScale(2,java.math.RoundingMode.HALF_UP))) changedCosts.add(v.getId());
     }
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
-        editAudit.before(),editAudit.stores());
-    specChanges.recordReactivations(SPEC_KIND, id, product.getVariants());
+        updatedSku,editAudit.before(),editAudit.stores());
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,id,changedCosts);

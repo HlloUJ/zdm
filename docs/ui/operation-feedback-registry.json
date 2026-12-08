@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "99080d9dfed8b5bca75cbeeaeea5870ddc1e7628636fb1796e47a4cb6d9074eb",
+      "script": "0e5b2b45e9f806f30be2d98b31e278dd8adc86179c924a09e7e184974e7fe49f",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -870,7 +870,9 @@
         "update:current → currentPagination.current = $event": "query",
         "update:page-size → currentPagination.pageSize = $event": "query",
         "uploading → detailMediaUploading = $event": "form",
-        "click → cancelSpecReactivation(row)": "form"
+        "click → cancelSpecReactivation(row)": "form",
+        "click → editSpec(row)": "form",
+        "click → cancelSpecEdit(row)": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -1845,12 +1847,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "7f54c0a41b6383bfc9e9a91ea992d0519e828b4ab6a31d1a895dcafa4fbd6464",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "35cc08882384d3f3b34aaa35ebd8ece4c38dd5c2b4d8a70037643ee3d08493ad",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "09fa5c4da0100233b28ed1094969a6cf864a9a98013bf48c1b898131fd238257",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7594841b654541e5c0a96fd7c268626351fba5186a8d3e12460edee0dfabc6e8",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "a3f004e9a81af9b52de138da23d5766c6fb13a6efb11e58cb3ee50ae203dfcea",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "792dc16afb04174f1cf136c00480b793ae1c81fb214564cfeb30b0e3b763144a",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1922,7 +1924,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "73429b3d596e3a3c94a78e5c2befe040458d4db17b45cbbc9af6ac40284035f0",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "338fd91a492b91dd1c90e02a4616be585ec698fdcad8452b5dcf43eba8b592eb",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "cbef2f129e8ce34157e7fa049b7e7febbbca706753f78b72afefab3253571d9f",
     "src/services/catalogSpecChanges.ts": "063764337eea223ec2fa81c1f204aa48123cb3e3430a0a9d833e301a1340c4a2"
   },
@@ -4188,7 +4190,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 156,
+      "patchCount": 169,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4915,6 +4917,58 @@
         {
           "before": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {",
           "after": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {"
+        },
+        {
+          "before": "const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;",
+          "after": "const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;\nconst isReadOnlySpec = (row: SpecRow) => isSavedSpec(row) && !row.editingExisting;"
+        },
+        {
+          "before": "v-else-if=\"row.removedSpec || isOperationsEdit || isSavedSpec(row)\"",
+          "after": "v-else-if=\"row.removedSpec || isOperationsEdit || isReadOnlySpec(row)\""
+        },
+        {
+          "before": "v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost",
+          "after": "v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost"
+        },
+        {
+          "before": "v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{ row.quantity",
+          "after": "v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{ row.quantity"
+        },
+        {
+          "before": "                          <t-link v-else :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>",
+          "after": "                          <t-link\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-link>\n                          <template v-else>\n                            <t-link v-if=\"isSavedSpec(row)\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"editSpec(row)\">编辑</t-link>\n                            <t-link :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                          </template>"
+        },
+        {
+          "before": "    { colKey: 'operation', title: '操作', width: 76, align: 'left', fixed: 'right' },",
+          "after": "    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },"
+        },
+        {
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst hasSpecRowEditor = computed(() => hasReactivatedSpecs.value || specRows.value.some((row) => row.editingExisting));"
+        },
+        {
+          "before": "const reactivationEditorWidths = computed(() => {\n  const widths = new Map<string, number>();\n  if (!hasReactivatedSpecs.value) return widths;\n  widths.set('specText', 144);",
+          "after": "const specEditorWidths = computed(() => {\n  const widths = new Map<string, number>();\n  if (!hasSpecRowEditor.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 144);"
+        },
+        {
+          "before": "} = useSpecTableLayout(styledSpecColumns, reactivationEditorWidths);",
+          "after": "} = useSpecTableLayout(styledSpecColumns, specEditorWidths);"
+        },
+        {
+          "before": "const reactivateSpec = (row: SpecRow) => {",
+          "after": "const editSpec = (row: SpecRow) => {\n  if (!hasSpecRowEditor.value) captureSpecColumnWidths();\n  row.editingExisting = true;\n};\nconst cancelSpecEdit = (row: SpecRow) => {\n  const original = originalSpecRows.value.find((item) => item.skuId === row.skuId);\n  if (original) specRows.value = specRows.value.map((item) => item.id === row.id ? { ...original } : item);\n};\nconst reactivateSpec = (row: SpecRow) => {"
+        },
+        {
+          "before": "  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {",
+          "after": "  if (!hasSpecRowEditor.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {"
+        },
+        {
+          "before": "  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))\n    for (const field of salesAttributeFields.value) {",
+          "after": "  for (const row of specRows.value.filter((row) => !isReadOnlySpec(row)))\n    for (const field of salesAttributeFields.value) {"
+        },
+        {
+          "before": "                          <t-link\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >\n                            取消\n                          </t-link>\n                          <t-link\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-link>",
+          "after": "                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >取消</t-button>\n                          <t-button\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-button>"
         }
       ]
     },

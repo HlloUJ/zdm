@@ -474,7 +474,7 @@
                             <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                           </div>
                         </template>
-                        <span v-else-if="row.removedSpec || isOperationsEdit || isSavedSpec(row)" class="readonly-spec-value">{{
+                        <span v-else-if="row.removedSpec || isOperationsEdit || isReadOnlySpec(row)" class="readonly-spec-value">{{
                           row[field.key] || '-'
                         }}</span>
                         <t-select
@@ -504,7 +504,7 @@
                         </div>
                       </template>
                       <template #cost="{ row }">
-                        <span v-if="row.removedSpec || isSavedSpec(row)" class="spec-readonly-cell">{{
+                        <span v-if="row.removedSpec || isReadOnlySpec(row)" class="spec-readonly-cell">{{
                           historicalSpecPrice(row.cost === '' ? undefined : Number(row.cost))
                         }}</span>
                         <SpecPriceInput
@@ -589,7 +589,7 @@
                         </div>
                       </template>
                       <template #quantity="{ row }">
-                        <span v-if="row.removedSpec || isSavedSpec(row)" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
+                        <span v-if="row.removedSpec || isReadOnlySpec(row)" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
                         <div v-else class="quantity-editor">
                           <DecimalInput
                             v-model="row.quantity"
@@ -614,15 +614,24 @@
                           <t-link v-if="row.removedSpec" theme="primary" hover="color" @click="reactivateSpec(row)">
                             重新启用
                           </t-link>
-                          <t-link
+                          <t-button
                             v-else-if="row.reactivatedFromSkuId != null"
                             :theme="buttonTheme('cancel')"
-                            hover="color"
+                            variant="text"
+                            size="small"
                             @click="cancelSpecReactivation(row)"
-                          >
-                            取消
-                          </t-link>
-                          <t-link v-else :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
+                          >取消</t-button>
+                          <t-button
+                            v-else-if="row.editingExisting"
+                            :theme="buttonTheme('cancel')"
+                            variant="text"
+                            size="small"
+                            @click="cancelSpecEdit(row)"
+                          >取消</t-button>
+                          <template v-else>
+                            <t-link v-if="isSavedSpec(row)" :theme="buttonTheme('edit')" hover="color" @click="editSpec(row)">编辑</t-link>
+                            <t-link :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
+                          </template>
                         </div>
                       </template>
                     </t-table>
@@ -1403,6 +1412,7 @@ const detailProduct = ref<StockItem | null>(null);
 const editingProduct = ref<StockItem | null>(null);
 const lockSavedSpecs = computed(() => editingProduct.value?.firstShelved === true);
 const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;
+const isReadOnlySpec = (row: SpecRow) => isSavedSpec(row) && !row.editingExisting;
 const imagePreviewSrc = ref('');
 const imagePreviewTitle = ref('商品主图');
 const productPreviewType = ref<'image' | 'video'>('image');
@@ -2189,7 +2199,7 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
   ];
   const tailColumns: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'operation', title: '操作', width: 76, align: 'left', fixed: 'right' },
+    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },
   ];
   const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({
     colKey: field.key,
@@ -2216,14 +2226,15 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
+const hasSpecRowEditor = computed(() => hasReactivatedSpecs.value || specRows.value.some((row) => row.editingExisting));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const styledSpecColumns = computed(() =>
   withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),
 );
-const reactivationEditorWidths = computed(() => {
+const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
-  if (!hasReactivatedSpecs.value) return widths;
-  widths.set('specText', 144);
+  if (!hasSpecRowEditor.value) return widths;
+  if (hasReactivatedSpecs.value) widths.set('specText', 144);
   widths.set('cost', 120);
   widths.set('quantity', 120);
   for (const field of salesAttributeFields.value) {
@@ -2237,7 +2248,7 @@ const {
   columns: specColumns,
   fixedLayout: specFixedLayout,
   captureWidths: captureSpecColumnWidths,
-} = useSpecTableLayout(styledSpecColumns, reactivationEditorWidths);
+} = useSpecTableLayout(styledSpecColumns, specEditorWidths);
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2792,9 +2803,17 @@ const deleteSpec = (id: number) => {
   if (row.skuId != null) stagedRemovedSkuIds.value.add(row.skuId);
   specRows.value = specRows.value.filter((item) => item.id !== id);
 };
+const editSpec = (row: SpecRow) => {
+  if (!hasSpecRowEditor.value) captureSpecColumnWidths();
+  row.editingExisting = true;
+};
+const cancelSpecEdit = (row: SpecRow) => {
+  const original = originalSpecRows.value.find((item) => item.skuId === row.skuId);
+  if (original) specRows.value = specRows.value.map((item) => item.id === row.id ? { ...original } : item);
+};
 const reactivateSpec = (row: SpecRow) => {
   if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;
-  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();
+  if (!hasSpecRowEditor.value) captureSpecColumnWidths();
   if (!specRows.value.length) {
     confirmedSpecMode.value = row.mode;
     if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {
@@ -2858,7 +2877,7 @@ const validateProductForm = () => {
     const message = attributeMessage(field, productForm[field.key]);
     if (message) issues.push({ kind: 'warning', message, tab: 'base' });
   }
-  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))
+  for (const row of specRows.value.filter((row) => !isReadOnlySpec(row)))
     for (const field of salesAttributeFields.value) {
       const message = attributeMessage(field, row[field.key], row);
       if (message) issues.push({ kind: 'warning', message, tab: 'sales' });

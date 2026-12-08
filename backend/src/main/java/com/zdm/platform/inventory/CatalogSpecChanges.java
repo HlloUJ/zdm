@@ -31,7 +31,7 @@ public class CatalogSpecChanges {
     String productKey() { return key + "_product_id"; }
   }
   static final String STALE = "商品规格已变化，请刷新后重试";
-  static final String LOCKED = "已上架规格不能修改，请删除原规格后新增";
+  static final String LOCKED = "已上架规格的构建属性不能修改";
   static final long OPERATIONS = 0;
   public record Task(long skuId, String state, JsonNode snapshot, boolean handled,
       boolean supplierRemoved, boolean operationsRemoved) {}
@@ -67,9 +67,10 @@ public class CatalogSpecChanges {
   static void validateReactivationRequests(List<? extends CatalogSpecVariant> submitted, boolean editing) {
     if (submitted == null) return;
     var restored = new HashSet<Long>();
+    var retained = submitted.stream().map(CatalogSpecVariant::getId).filter(Objects::nonNull).collect(Collectors.toSet());
     for (var row : submitted) {
       Long source = row.getReactivatedFromSkuId();
-      if (source != null && (!editing || row.getId() != null || !restored.add(source))) {
+      if (source != null && (!editing || row.getId() != null || retained.contains(source) || !restored.add(source))) {
         throw new IllegalArgumentException(STALE);
       }
     }
@@ -84,19 +85,37 @@ public class CatalogSpecChanges {
       if (old == null) throw new IllegalArgumentException(STALE);
       if (!Objects.equals(old.getVariantLabel(), row.getVariantLabel())
           || !Objects.equals(old.getDisplayMode(), row.getDisplayMode())
-          || !attributes(old).equals(attributes(row))
+          || !sameDimensionValues(attributes(old), attributes(row), before)
           || !Objects.equals(old.getMaterial(), row.getMaterial()) || !Objects.equals(old.getColor(), row.getColor())
           || !Objects.equals(old.getLengthValue(), row.getLengthValue()) || !Objects.equals(old.getSizeValue(), row.getSizeValue())
           || ("layered".equals(row.getDisplayMode()) && !dimensionKeys(before).equals(dimensionKeys(after)))) {
         throw new IllegalArgumentException(LOCKED);
       }
-      BigDecimal cost = old.getCostPrice();
-      BigDecimal submittedCost = row.getCostPrice();
-      boolean sameCost = cost == null ? submittedCost == null : submittedCost != null && cost.compareTo(submittedCost) == 0;
-      if (!sameCost || !Objects.equals(old.getStock(), row.getStock())) {
-        throw new IllegalArgumentException("已上架规格的成本价和数量不能修改");
+      if (old.getCostPrice() != null && row.getCostPrice() == null) {
+        throw new IllegalArgumentException("请完善每个规格的成本价");
       }
     }
+  }
+
+  private static boolean sameDimensionValues(Map<String,String> before, Map<String,String> after,
+      List<? extends Dimension> dimensions) {
+    return dimensions == null || dimensions.stream().allMatch(
+        dimension -> Objects.equals(before.get(dimension.key()), after.get(dimension.key())));
+  }
+
+  static boolean updatedExistingSku(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted) {
+    var old = previous.stream().collect(Collectors.toMap(CatalogSpecVariant::getId, Function.identity()));
+    return submitted.stream().anyMatch(row -> {
+      var before = old.get(row.getId());
+      return before != null && (!Objects.equals(before.getStock(), row.getStock())
+          || !Objects.equals(before.getVariantLabel(), row.getVariantLabel())
+          || !attributes(before).equals(attributes(row))
+          || !sameCost(before.getCostPrice(), row.getCostPrice()));
+    });
+  }
+
+  private static boolean sameCost(BigDecimal before, BigDecimal after) {
+    return before == null ? after == null : after != null && before.compareTo(after) == 0;
   }
 
   private static Map<String,String> attributes(CatalogSpecVariant row) {
@@ -189,8 +208,8 @@ public class CatalogSpecChanges {
   }
 
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
-      boolean held, JsonNode before, List<? extends StoreHistory> stores) {
-    if (added.isEmpty() && removed.isEmpty()) return;
+      boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores) {
+    if (added.isEmpty() && removed.isEmpty() && !updated) return;
     var removedSnapshots = new HashMap<Long, ObjectNode>();
     for (long sku : removed) {
       var previous = snapshot(before, sku);
@@ -211,25 +230,56 @@ public class CatalogSpecChanges {
         put(kind, product, store.id(), sku, "removed", snapshot(store.snapshot(), sku), false);
       }
     }
-    if (removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
+    if (updated || removed.stream().anyMatch(sku -> !hidden.contains(sku))) {
       for (var store : stores) bumpListing(kind, product, store.id());
     }
     bumpOperations(kind, product);
   }
 
-  void recordReactivations(Kind kind, long product, List<? extends CatalogSpecVariant> submitted) {
+  void restoreReferencedSkus(Kind kind, long product, List<? extends CatalogSpecVariant> previous,
+      List<? extends CatalogSpecVariant> submitted, List<? extends Dimension> dimensions) {
+    var active = previous.stream().collect(Collectors.toMap(CatalogSpecVariant::getId, Function.identity()));
     for (var row : submitted) {
-      Long archivedSku = row.getReactivatedFromSkuId();
-      if (archivedSku != null) linkReactivatedSku(kind, product, archivedSku, row.getId());
+      Long source = row.getReactivatedFromSkuId();
+      if (source == null) continue;
+      var existing = active.get(source);
+      if (existing != null) {
+        requireRestoredStructure(row, existing.getDisplayMode(), attributes(existing), dimensions);
+        if (existing.getCostPrice() != null && row.getCostPrice() == null) {
+          throw new IllegalArgumentException("请完善每个规格的成本价");
+        }
+      } else {
+        restoreArchivedSku(kind, product, source, row, dimensions);
+      }
+      row.setId(source);
     }
   }
 
-  private void linkReactivatedSku(Kind kind, long product, long archivedSku, long newSku) {
-    int updated = jdbc.update("UPDATE " + kind.variants()
-        + " SET deleted_snapshot=JSON_SET(COALESCE(deleted_snapshot,JSON_OBJECT()),'$.reactivatedAsSkuId',?)"
-        + " WHERE " + kind.productKey() + "=? AND id=? AND spec_deleted=TRUE"
-        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL", newSku, product, archivedSku);
+  private void restoreArchivedSku(Kind kind, long product, long sku, CatalogSpecVariant row,
+      List<? extends Dimension> dimensions) {
+    String archived = " WHERE " + kind.productKey() + "=? AND id=? AND spec_deleted=TRUE"
+        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL";
+    var original = jdbc.query("SELECT display_mode,sales_attributes FROM " + kind.variants() + archived,
+        (record, index) -> {
+          Map<String,String> values = new HashMap<>();
+          JsonNode sales = readSnapshot(record.getString("sales_attributes"));
+          if (sales != null) sales.fields().forEachRemaining(field -> values.put(field.getKey(), field.getValue().asText()));
+          requireRestoredStructure(row, record.getString("display_mode"), values, dimensions);
+          return record.getString("display_mode");
+        }, product, sku);
+    if (original.size() != 1) throw new IllegalArgumentException(STALE);
+    int updated = jdbc.update("UPDATE " + kind.variants() + " SET spec_deleted=FALSE, deleted_snapshot=NULL" + archived,
+        product, sku);
     if (updated != 1) throw new IllegalArgumentException(STALE);
+    session.clearCache();
+  }
+
+  private static void requireRestoredStructure(CatalogSpecVariant row, String displayMode, Map<String,String> before,
+      List<? extends Dimension> dimensions) {
+    if (!Objects.equals(displayMode, row.getDisplayMode())
+        || ("layered".equals(displayMode) && !sameDimensionValues(before, attributes(row), dimensions))) {
+      throw new IllegalArgumentException(LOCKED);
+    }
   }
 
   private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before) {

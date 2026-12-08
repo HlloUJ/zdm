@@ -58,8 +58,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await table.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const dimensionWidths = await measureDimensions();
     await original.getByText('重新启用', { exact: true }).click();
-    const cancel = original.getByText('取消', { exact: true });
-    await expect(cancel).toHaveClass(/t-link--theme-default/);
+    const cancel = original.getByRole('button', { name: '取消', exact: true });
+    await expect(cancel).toHaveClass(/t-button--theme-default/);
+    await expect(cancel).toHaveClass(/t-button--variant-text/);
     await expect(original.getByText('删除', { exact: true })).toHaveCount(0);
     await expect.poll(async () => (await measureDimensions()).every((width, index) => width + 1 >= dimensionWidths[index])).toBe(true);
     await expect.poll(() => table.locator('.t-table__content').evaluate((container) => container.scrollWidth > container.clientWidth)).toBe(true);
@@ -113,6 +114,33 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(table.locator('tr.spec-removal-handled')).toHaveCount(1);
       await expect(table.getByText('删除', { exact: true })).toHaveCount(1);
       await expect(table.getByText('重新启用', { exact: true })).toHaveCount(1);
+    });
+
+    test(`published ${mode} edits the active specification under its existing SKU`, async ({ page }) => {
+      const dialog = await openEditor(page, mode);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      const rows = page.locator('.spec-table-block tbody tr');
+      const original = rows.first();
+      const edit = original.getByText('编辑', { exact: true });
+      const cost = original.getByPlaceholder('请输入价格', { exact: true });
+      await edit.click();
+      await cost.fill('31');
+      await original.getByText('取消', { exact: true }).click();
+      await expect(original).toContainText('10.00');
+      await edit.click();
+      await cost.fill('23');
+      await original.locator('.quantity-editor input').fill('4');
+      await original.getByPlaceholder('请输入说明', { exact: true }).fill('更新说明');
+      await expect(rows).toHaveCount(2);
+      const saving = page.waitForRequest((request) =>
+        request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname));
+      await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+      const { variants } = (await saving).postDataJSON();
+      expect(variants.map((row: { id: number }) => row.id)).toEqual([951, 952]);
+      expect(variants[0]).toEqual(expect.objectContaining({
+        costPrice: 23, stock: 4, salesAttributes: expect.objectContaining({ attribute_4: '更新说明' }),
+      }));
+      expect(variants[0].reactivatedFromSkuId).toBeUndefined();
     });
 
     test(`published ${mode} reactivates a staged removal in its original row`, async ({ page }) => {

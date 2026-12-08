@@ -11166,6 +11166,71 @@
           "task": "030",
           "before": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {",
           "after": "  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {"
+        },
+        {
+          "task": "030",
+          "before": "const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;",
+          "after": "const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;\nconst isReadOnlySpec = (row: SpecRow) => isSavedSpec(row) && !row.editingExisting;"
+        },
+        {
+          "task": "030",
+          "before": "v-else-if=\"row.removedSpec || isOperationsEdit || isSavedSpec(row)\"",
+          "after": "v-else-if=\"row.removedSpec || isOperationsEdit || isReadOnlySpec(row)\""
+        },
+        {
+          "task": "030",
+          "before": "v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost",
+          "after": "v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost"
+        },
+        {
+          "task": "030",
+          "before": "v-if=\"row.removedSpec || isSavedSpec(row)\" class=\"spec-readonly-cell\">{{ row.quantity",
+          "after": "v-if=\"row.removedSpec || isReadOnlySpec(row)\" class=\"spec-readonly-cell\">{{ row.quantity"
+        },
+        {
+          "task": "030",
+          "before": "                          <t-link v-else :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>",
+          "after": "                          <t-link\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-link>\n                          <template v-else>\n                            <t-link v-if=\"isSavedSpec(row)\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"editSpec(row)\">编辑</t-link>\n                            <t-link :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"deleteSpec(row.id)\">删除</t-link>\n                          </template>"
+        },
+        {
+          "task": "030",
+          "before": "    { colKey: 'operation', title: '操作', width: 76, align: 'left', fixed: 'right' },",
+          "after": "    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },"
+        },
+        {
+          "task": "030",
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst hasSpecRowEditor = computed(() => hasReactivatedSpecs.value || specRows.value.some((row) => row.editingExisting));"
+        },
+        {
+          "task": "030",
+          "before": "const reactivationEditorWidths = computed(() => {\n  const widths = new Map<string, number>();\n  if (!hasReactivatedSpecs.value) return widths;\n  widths.set('specText', 144);",
+          "after": "const specEditorWidths = computed(() => {\n  const widths = new Map<string, number>();\n  if (!hasSpecRowEditor.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 144);"
+        },
+        {
+          "task": "030",
+          "before": "} = useSpecTableLayout(styledSpecColumns, reactivationEditorWidths);",
+          "after": "} = useSpecTableLayout(styledSpecColumns, specEditorWidths);"
+        },
+        {
+          "task": "030",
+          "before": "const reactivateSpec = (row: SpecRow) => {",
+          "after": "const editSpec = (row: SpecRow) => {\n  if (!hasSpecRowEditor.value) captureSpecColumnWidths();\n  row.editingExisting = true;\n};\nconst cancelSpecEdit = (row: SpecRow) => {\n  const original = originalSpecRows.value.find((item) => item.skuId === row.skuId);\n  if (original) specRows.value = specRows.value.map((item) => item.id === row.id ? { ...original } : item);\n};\nconst reactivateSpec = (row: SpecRow) => {"
+        },
+        {
+          "task": "030",
+          "before": "  if (!hasReactivatedSpecs.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {",
+          "after": "  if (!hasSpecRowEditor.value) captureSpecColumnWidths();\n  if (!specRows.value.length) {"
+        },
+        {
+          "task": "030",
+          "before": "  for (const row of specRows.value.filter((row) => !isSavedSpec(row)))\n    for (const field of salesAttributeFields.value) {",
+          "after": "  for (const row of specRows.value.filter((row) => !isReadOnlySpec(row)))\n    for (const field of salesAttributeFields.value) {"
+        },
+        {
+          "task": "030",
+          "before": "                          <t-link\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >\n                            取消\n                          </t-link>\n                          <t-link\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            hover=\"color\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-link>",
+          "after": "                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecReactivation(row)\"\n                          >取消</t-button>\n                          <t-button\n                            v-else-if=\"row.editingExisting\"\n                            :theme=\"buttonTheme('cancel')\"\n                            variant=\"text\"\n                            size=\"small\"\n                            @click=\"cancelSpecEdit(row)\"\n                          >取消</t-button>"
         }
       ]
     },

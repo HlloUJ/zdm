@@ -5,6 +5,7 @@ import java.util.Map;
 
 interface CatalogSpecVariant {
   Long getId();
+  void setId(Long id);
   Long getReactivatedFromSkuId();
   String getVariantLabel();
   String getDisplayMode();
