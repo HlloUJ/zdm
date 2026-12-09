@@ -9,25 +9,30 @@ export function registerOperationsSpecChangeCase(
   api: string,
   installMocks: (page: Page, client: string) => Promise<void>,
 ) {
-  test('operations keeps a locally removed row when the original group still has a same-name peer', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-    await installMocks(page, 'admin');
-    const { variants, specDimensions, removed } = sameNameSpecRemovalFixture();
-    const product = {
-      ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
-      id: 1, name: '同名规格测试商品', categoryId: 5, supplierId: 2, status: 'warehouse',
-      sourceStatus: 'selling', firstShelved: true, totalStock: 2, variants, specDimensions, specChanges: removed,
-      guidePrices: variants.map((row) => ({ skuId: row.id, price: 60, priceCoefficient: 2, costPrice: 30 })),
-    };
-    const endpoint = '**/api/admin/' + api;
-    const ok = (data: unknown) => ({ code: 0, data });
-    await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
-    await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
-    await page.route(endpoint + '/1', (route) => route.fulfill({ json: ok(product) }));
-    await page.goto(productWarehouseUrl(pagePath));
-    await page.getByText('编辑', { exact: true }).first().click();
-    await expectSameNameRemovalKeepsOriginalRows(page);
-  });
+  for (const sequential of [false, true]) {
+    const title = sequential
+      ? 'operations keeps the later removal while its earlier-deleted peer still awaits confirmation'
+      : 'operations keeps a locally removed row when the original group still has a same-name peer';
+    test(title, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
+      await installMocks(page, 'admin');
+      const { variants, specDimensions, removed, survivingValue } = sameNameSpecRemovalFixture(sequential);
+      const product = {
+        ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
+        id: 1, name: '同名规格测试商品', categoryId: 5, supplierId: 2, status: 'warehouse',
+        sourceStatus: 'selling', firstShelved: true, totalStock: 2, variants, specDimensions, specChanges: removed,
+        guidePrices: variants.map((row) => ({ skuId: row.id, price: 60, priceCoefficient: 2, costPrice: 30 })),
+      };
+      const endpoint = '**/api/admin/' + api;
+      const ok = (data: unknown) => ({ code: 0, data });
+      await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
+      await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
+      await page.route(endpoint + '/1', (route) => route.fulfill({ json: ok(product) }));
+      await page.goto(productWarehouseUrl(pagePath));
+      await page.getByText('编辑', { exact: true }).first().click();
+      await expectSameNameRemovalKeepsOriginalRows(page, survivingValue);
+    });
+  }
 
   test('operations saves inline removed specifications with edited prices', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 820 });

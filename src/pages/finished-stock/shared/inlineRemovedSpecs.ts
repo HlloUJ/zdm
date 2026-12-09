@@ -62,19 +62,22 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
   const presentSkuIds = new Set<SpecId>();
   const presentFirstGroups = new Set<string>();
   const remainingByDimension = new Map<string, Set<SpecId>>();
-  const removedByPeer = new Map<string, Map<SpecId, SpecId[]>>();
+  const peerLinks = new Map<string, Map<SpecId, Set<SpecId>>>();
   for (const { removed, values, path, skuId, groupKey, peerSkuIds } of entries) {
-    if (removed) {
-      if (!groupKey || skuId == null || !peerSkuIds?.length) continue;
-      const peers = removedByPeer.get(groupKey) ?? new Map<SpecId, SpecId[]>();
+    if (groupKey && skuId != null && peerSkuIds?.length) {
+      const peers = peerLinks.get(groupKey) ?? new Map<SpecId, Set<SpecId>>();
+      const linked = peers.get(skuId) ?? new Set<SpecId>();
+      // The earlier deletion snapshot may be the only one that names the other SKU.
       for (const peer of peerSkuIds) {
-        const dependents = peers.get(peer) ?? [];
-        dependents.push(skuId);
-        peers.set(peer, dependents);
+        linked.add(peer);
+        const siblings = peers.get(peer) ?? new Set<SpecId>();
+        siblings.add(skuId);
+        peers.set(peer, siblings);
       }
-      removedByPeer.set(groupKey, peers);
-      continue;
+      peers.set(skuId, linked);
+      peerLinks.set(groupKey, peers);
     }
+    if (removed) continue;
     presentPaths.add(path);
     if (values.length > 1 && values[0]) presentFirstGroups.add(values[0]);
     if (skuId == null) continue;
@@ -89,7 +92,7 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
   }
   const relatedByDimension = new Map<string, Set<SpecId>>();
   // A saved peer may have been deleted later while another SKU from its original group still survives.
-  for (const [key, peers] of removedByPeer) {
+  for (const [key, peers] of peerLinks) {
     const remaining = remainingByDimension.get(key);
     if (!remaining) continue;
     const related = new Set(remaining);
@@ -109,8 +112,10 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
     if (values.length > 1 && values[0] && !presentFirstGroups.has(values[0])) return false;
     const remaining = remainingByDimension.get(groupKey);
     if (!remaining) return false;
+    const related = relatedByDimension.get(groupKey) ?? remaining;
+    if (skuId != null && related.has(skuId)) return true;
     return peerSkuIds != null
-      ? peerSkuIds.some((id) => (relatedByDimension.get(groupKey) ?? remaining).has(id))
+      ? peerSkuIds.some((id) => related.has(id))
       : !presentPaths.has(path) && [...remaining].some((id) => typeof id === 'number' || !id.startsWith('draft:'));
   }).map(({ row }) => row);
 }

@@ -9,25 +9,30 @@ export function registerStoreSpecChangeCase(
   login: (page: Page) => Promise<void>,
   fixture: (overrides?: Record<string, unknown>) => { id: number; skus: { skuId: number; label: string }[] },
 ) {
-  test('store keeps a locally removed row when the original group still has a same-name peer', async ({ page }) => {
-    await login(page);
-    const { variants, specDimensions, removed } = sameNameSpecRemovalFixture();
-    const base = fixture();
-    const product = fixture({
-      specDimensions, specChanges: removed, specRevision: 1,
-      skus: variants.map((row) => ({
-        ...base.skus[0], ...row, skuId: row.id, label: row.variantLabel,
-      })),
+  for (const sequential of [false, true]) {
+    const title = sequential
+      ? 'store keeps the later removal while its earlier-deleted peer still awaits confirmation'
+      : 'store keeps a locally removed row when the original group still has a same-name peer';
+    test(title, async ({ page }) => {
+      await login(page);
+      const { variants, specDimensions, removed, survivingValue } = sameNameSpecRemovalFixture(sequential);
+      const base = fixture();
+      const product = fixture({
+        specDimensions, specChanges: removed, specRevision: 1,
+        skus: variants.map((row) => ({
+          ...base.skus[0], ...row, skuId: row.id, label: row.variantLabel,
+        })),
+      });
+      const endpoint = '**/api/admin/' + api;
+      const ok = (data: unknown) => ({ code: 0, data });
+      await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
+      await page.route(endpoint + '/' + product.id + '/edit-categories', (route) => route.fulfill({ json: ok([]) }));
+      await page.route(endpoint + '/' + product.id, (route) => route.fulfill({ json: ok(product) }));
+      await page.goto(productWarehouseUrl(modulePath));
+      await page.getByText('编辑', { exact: true }).first().click();
+      await expectSameNameRemovalKeepsOriginalRows(page, survivingValue);
     });
-    const endpoint = '**/api/admin/' + api;
-    const ok = (data: unknown) => ({ code: 0, data });
-    await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
-    await page.route(endpoint + '/' + product.id + '/edit-categories', (route) => route.fulfill({ json: ok([]) }));
-    await page.route(endpoint + '/' + product.id, (route) => route.fulfill({ json: ok(product) }));
-    await page.goto(productWarehouseUrl(modulePath));
-    await page.getByText('编辑', { exact: true }).first().click();
-    await expectSameNameRemovalKeepsOriginalRows(page);
-  });
+  }
 
   test('store handles one removed SKU independently from pricing another', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 820 });

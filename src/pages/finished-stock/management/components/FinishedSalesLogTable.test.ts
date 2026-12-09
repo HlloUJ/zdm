@@ -380,10 +380,13 @@ it('retains an archived specification in both snapshots when its original group 
   ];
   const first = {
     skuId: 1, displayMode: 'layered', salesAttributes: { color: '选项1', size: '10003' },
-    specRemoval: 'handled', peerSkuIds: [3],
+    specRemoval: 'handled', peerSkuIds: [],
   };
   const second = { skuId: 2, displayMode: 'layered', salesAttributes: { color: '选项2', size: '10003' } };
-  const third = { skuId: 3, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10003' } };
+  const third = {
+    skuId: 3, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10003' },
+    specRemoval: 'pending', peerSkuIds: [1, 2],
+  };
   const anotherFirst = { skuId: 6, displayMode: 'layered', salesAttributes: { color: '选项1', size: '10004' } };
   const anotherThird = { skuId: 7, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10004' } };
   const older = { ...first, skuId: 4, peerSkuIds: [5] };
@@ -392,7 +395,7 @@ it('retains an archived specification in both snapshots when its original group 
     销售规格: [first, anotherFirst, second, third, anotherThird, older, { ...third, skuId: 5, specRemoval: 'handled', peerSkuIds: [4] }],
   };
   const after = { 规格维度, 销售规格: before.销售规格.map((row) =>
-    row.skuId === 3 ? { ...row, specRemoval: 'handled', peerSkuIds: [2] } : row) };
+    row.skuId === 3 ? { ...row, specRemoval: 'handled' } : row) };
   for (const side of ['before', 'after'] as const) {
     const wrapper = mount(FinishedSalesLogTable, {
       shallow: true,

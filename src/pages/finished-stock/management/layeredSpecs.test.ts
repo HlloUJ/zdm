@@ -125,6 +125,18 @@ describe('删除规格按原 SKU 关系保留展示', () => {
     expect(visibleSalesSpecRows([...partial, savedReplacement], (row) => row)).toEqual([...partial, savedReplacement]);
   });
 
+  it.each([1, 2])('分两次删除且只有选项 %i 的记录记着同组时，保留仍有同组的旧行', (earlierOption) => {
+    const [earlier, later] = earlierOption === 1 ? [archived, originalPeer] : [originalPeer, archived];
+    const pending = { ...earlier, removed: false, peerSkuIds: [later.skuId] };
+    const deleted = { ...later, removed: true, peerSkuIds: [] };
+    const activeOtherValue = { ...firstGroupOtherSpec, dimensions: [later.dimensions[0], '10004'] };
+    const unrelatedSameName = { ...savedOtherBranch };
+    const partial = [deleted, pending, activeOtherValue, unrelatedSameName];
+    expect(visibleSalesSpecRows(partial, (row) => row)).toEqual(partial);
+    expect(visibleSalesSpecRows([deleted, { ...pending, removed: true }, activeOtherValue, unrelatedSameName], (row) => row))
+      .toEqual([activeOtherValue, unrelatedSameName]);
+  });
+
   it.each([2, 3])('%i 层中没有有效子规格的第一层隐藏，其他第一层的同名规格仍显示', (depth) => {
     const dimensions = (group: string, value: string) => [group, ...(depth === 3 ? ['专属值'] : []), value];
     const firstRemoved = { ...archived, dimensions: dimensions('选项1', '10003') };
