@@ -30,6 +30,23 @@ async function expectSpecCancelStyle(cancel: Locator, otherAction: Locator) {
   }).toBeCloseTo(0, 0);
 }
 
+async function expectOperationColumnFits(table: Locator) {
+  await expect.poll(() => table.evaluate((element) => {
+    const header = element.querySelector('thead tr > th:last-child')!;
+    const range = document.createRange();
+    range.selectNodeContents(header);
+    const widthWithInsets = (cell: Element, contentWidth: number) => {
+      const style = getComputedStyle(cell);
+      return contentWidth + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+        + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+    };
+    const actionWidths = Array.from(element.querySelectorAll('.spec-row-action > :first-child'), (action) =>
+      widthWithInsets(action.closest('td')!, action.getBoundingClientRect().width));
+    const expectedWidth = Math.max(widthWithInsets(header, range.getBoundingClientRect().width), ...actionWidths);
+    return Math.abs(header.getBoundingClientRect().width - expectedWidth);
+  })).toBeLessThanOrEqual(2);
+}
+
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean) => Promise<Locator>) {
   for (const depth of [1, 2, 3] as const) {
     test(`published ${depth}-layer drag sorting preserves saved SKUs and locked values`, async ({ page }) => {
@@ -98,11 +115,11 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expectRemovedSpecRowStyle(rows.nth(1));
       await expect(rows.nth(2)).not.toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
-      await first.getByText('重新启用', { exact: true }).click();
+      await first.getByText('启用', { exact: true }).click();
       await expect(first.getByText('取消', { exact: true })).toBeVisible();
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await first.getByText('取消', { exact: true }).click();
-      await expect(first.getByText('重新启用', { exact: true })).toBeVisible();
+      await expect(first.getByText('启用', { exact: true })).toBeVisible();
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
 
       await rows.last().getByText('删除', { exact: true }).click();
@@ -123,7 +140,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const rows = table.locator('tbody tr').filter({ has: page.getByRole('cell', { name: '10003', exact: true }) });
     const expectOnlyNewRows = async () => {
       await expect(rows).toHaveCount(2);
-      await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
+      await expect(table.getByText('启用', { exact: true })).toHaveCount(0);
       await expect(table.getByText('91.25', { exact: true })).toHaveCount(0);
       await expect(table.locator('tbody tr')).toHaveCount(4);
     };
@@ -168,7 +185,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(deleted.locator('input')).toHaveCount(0);
     const placeholders = deleted.getByText('-', { exact: true });
     expect(await placeholders.count()).toBeGreaterThanOrEqual(2);
-    await expect(deleted.getByText('重新启用', { exact: true })).toHaveCount(0);
+    await expect(deleted.getByText('启用', { exact: true })).toHaveCount(0);
 
     await drafts.first().getByPlaceholder('请输入价格', { exact: true }).fill('39');
     await drafts.first().locator('.quantity-editor input').fill('2');
@@ -222,6 +239,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const original = rows.first();
     await expect(original).toHaveClass(/spec-removal-handled/);
     await expect(original.getByRole('cell', { name: '大号 已删除', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--danger/);
+    await expectOperationColumnFits(table);
     await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
     const measureDimensions = () => table.locator('thead th').evaluateAll((headers) =>
       headers.slice(0, 2).map((header) => Math.round(header.getBoundingClientRect().width)),
@@ -229,16 +247,17 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await table.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const dimensionWidths = await measureDimensions();
     const siblingDelete = rows.nth(1).getByText('删除', { exact: true });
-    await original.getByText('重新启用', { exact: true }).click();
+    await original.getByText('启用', { exact: true }).click();
     const cancel = original.getByRole('button', { name: '取消', exact: true });
     await expectSpecCancelStyle(cancel, siblingDelete);
+    await expectOperationColumnFits(table);
     await expect(original.getByText('删除', { exact: true })).toHaveCount(0);
     await expect.poll(async () => (await measureDimensions()).every((width, index) => width + 1 >= dimensionWidths[index])).toBe(true);
     await expect.poll(() => table.locator('.t-table__content').evaluate((container) => container.scrollWidth > container.clientWidth)).toBe(true);
     await cancel.click();
     await expect(original).toHaveClass(/spec-removal-handled/);
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
-    await original.getByText('重新启用', { exact: true }).click();
+    await original.getByText('启用', { exact: true }).click();
     await expect(rows).toHaveCount(2);
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
     await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
@@ -259,6 +278,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const dialog = await openEditor(page, mode);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const table = page.locator('.spec-table-block .t-table');
+      await expectOperationColumnFits(table);
 
       const widths = await table.getByText('删除', { exact: true }).first().evaluate(async (button) => {
         const grid = button.closest('.t-table')!;
@@ -282,7 +302,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await table.getByText('删除', { exact: true }).click();
       await expect(page.getByText('至少保留一个规格', { exact: true })).toBeVisible();
       await expect(table.locator('tbody tr')).toHaveCount(1);
-      await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
+      await expect(table.getByText('启用', { exact: true })).toHaveCount(0);
     });
 
     test(`published ${mode} specification fields can be edited directly under the existing SKU`, async ({ page }) => {
@@ -323,7 +343,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await original.getByText('删除', { exact: true }).click();
       if (mode === 'single') {
         await expect(rows).toHaveCount(1);
-        await expect(table.getByText('重新启用', { exact: true })).toHaveCount(0);
+        await expect(table.getByText('启用', { exact: true })).toHaveCount(0);
         const saving = page.waitForRequest((request) =>
           request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname));
         await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
@@ -334,7 +354,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
-      await original.getByText('重新启用', { exact: true }).click();
+      await original.getByText('启用', { exact: true }).click();
       await expect(rows).toHaveCount(2);
       await expect(original).toHaveAttribute('data-test-original-row', 'yes');
       await expect(original).not.toHaveClass(/spec-removal-handled/);
@@ -350,7 +370,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
-      await original.getByText('重新启用', { exact: true }).click();
+      await original.getByText('启用', { exact: true }).click();
       await expect(cost).toHaveValue('10.00');
       await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
       await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();

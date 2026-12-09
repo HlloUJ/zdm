@@ -613,7 +613,7 @@
                         <div class="table-actions spec-row-action">
                           <template v-if="row.removedSpec">
                             <t-link v-if="row.skuId != null" theme="primary" hover="color" @click="reactivateSpec(row)">
-                              重新启用
+                              启用
                             </t-link>
                           </template>
                           <t-button
@@ -2213,7 +2213,7 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
   ];
   const tailColumns: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },
+    { colKey: 'operation', title: '操作', align: 'left', fixed: 'right' },
   ];
   const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({
     colKey: field.key,

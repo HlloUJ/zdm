@@ -775,7 +775,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "70900ca81e31ad209b45851f6c7d61d1c935dbb89e9f38ce29982aa0ee929782",
+      "script": "5350eb0b4e8450c688f30c8358eff357a4bf38874eeb96757c6b1c81fefe27bc",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -4370,7 +4370,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 211,
+      "patchCount": 213,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5333,6 +5333,14 @@
         {
           "before": "    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({\n      row,\n      dimensionKeys,\n      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n",
           "after": "    salesAttributeFields: salesAttributeFields.value,\n    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    originalSpecRows: originalSpecRows.value,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({\n      row,\n      dimensionKeys,\n      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n"
+        },
+        {
+          "before": "                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions spec-row-action\">\n                          <template v-if=\"row.removedSpec\">\n                            <t-link v-if=\"row.skuId != null\" theme=\"primary\" hover=\"color\" @click=\"reactivateSpec(row)\">\n                              重新启用\n                            </t-link>\n                          </template>\n                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            class=\"spec-row-cancel\"\n",
+          "after": "                      </template>\n                      <template v-if=\"!isOperationsEdit\" #operation=\"{ row }\">\n                        <div class=\"table-actions spec-row-action\">\n                          <template v-if=\"row.removedSpec\">\n                            <t-link v-if=\"row.skuId != null\" theme=\"primary\" hover=\"color\" @click=\"reactivateSpec(row)\">\n                              启用\n                            </t-link>\n                          </template>\n                          <t-button\n                            v-else-if=\"row.reactivatedFromSkuId != null\"\n                            class=\"spec-row-cancel\"\n"
+        },
+        {
+          "before": "      minWidth: 176,\n    })),\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },\n  ];\n  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n",
+          "after": "      minWidth: 176,\n    })),\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', align: 'left', fixed: 'right' },\n  ];\n  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n"
         }
       ]
     },

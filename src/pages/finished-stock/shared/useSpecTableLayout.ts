@@ -9,14 +9,24 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
 ) {
   const tableElement = ref<HTMLElement>();
   const widths = ref<number[]>([]);
+  const viewportWidth = ref(0);
   let signature = '';
   let version = 0;
   let disposed = false;
   const measured = computed(() => widths.value.length > 0 && widths.value.length === baseColumns.value.length);
   const fixedLayout = computed(() => measured.value && editorWidths.value.size > 0);
-  const fittedWidths = computed(() => measured.value ? baseColumns.value.map((column, index) =>
-    Math.max(widths.value[index], editorWidths.value.get(String(column.colKey)) ?? 0),
-  ) : []);
+  const fittedWidths = computed(() => {
+    if (!measured.value) return [];
+    const fitted = baseColumns.value.map((column, index) =>
+      Math.max(widths.value[index], editorWidths.value.get(String(column.colKey)) ?? 0),
+    );
+    const unusedWidth = viewportWidth.value - fitted.reduce((sum, width) => sum + width, 0);
+    const flexibleCount = baseColumns.value.filter((column) => !column.fixed).length;
+    if (unusedWidth <= 0 || !flexibleCount) return fitted;
+    // Keep pinned cells at their measured content size when the table is wider than its columns.
+    const extra = unusedWidth / flexibleCount;
+    return fitted.map((width, index) => baseColumns.value[index].fixed ? width : width + extra);
+  });
   const contentWidth = computed(() => fittedWidths.value.length
     ? `max(100%, ${fittedWidths.value.reduce((sum, width) => sum + width, 0)}px)`
     : 'max-content');
@@ -54,14 +64,14 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
     tableElement,
     (element, _previous, onCleanup) => {
       if (!element) return;
-      let previousWidth = element.getBoundingClientRect().width;
+      const viewport = element.querySelector<HTMLElement>('.t-table__content') ?? element;
       const observer = new ResizeObserver(() => {
-        const width = element.getBoundingClientRect().width;
-        if (Math.abs(width - previousWidth) < 1) return;
-        previousWidth = width;
+        if (viewport.clientWidth === viewportWidth.value) return;
+        viewportWidth.value = viewport.clientWidth;
         void measure();
       });
-      observer.observe(element);
+      observer.observe(viewport);
+      viewportWidth.value = viewport.clientWidth;
       void measure();
       onCleanup(() => {
         observer.disconnect();

@@ -301,10 +301,6 @@
   min-width: 88px;
 }
 
-.spec-row-action {
-  min-inline-size: 4em;
-}
-
 .spec-table-actions {
   display: flex;
   justify-content: flex-start;
