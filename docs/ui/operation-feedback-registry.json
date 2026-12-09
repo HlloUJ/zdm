@@ -1926,7 +1926,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "f342cd103abe251dd689c9f4bf69b6de89a4b62c67cdb4d542cf783f62960263",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "fed4722bf66a0f099ee819742cd0ac84e912c1eac40d2076470d7b2773474228",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "0361f2b484de9161c7848d5eea580350bf4326da097e7a11f0d39318c04ca838"
   },

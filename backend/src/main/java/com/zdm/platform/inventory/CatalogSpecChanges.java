@@ -253,6 +253,29 @@ public class CatalogSpecChanges {
     return tasks(kind, List.of(product), listings, true);
   }
 
+  Map<Long, List<Task>> retainedOperationsSpecs(Kind kind, Collection<Long> products) {
+    if (products.isEmpty()) return Map.of();
+    Map<Long, List<Task>> result = new HashMap<>();
+    named.query("""
+        SELECT product_id,sku_id,task_state,
+          CASE WHEN task_state='removed' THEN snapshot
+            ELSE JSON_EXTRACT(snapshot,'$.previousRemoval.archive') END AS retained_snapshot
+        FROM catalog_spec_tasks
+        WHERE product_kind=:kind AND product_id IN (:products) AND listing_id=0 AND handled=FALSE
+          AND (task_state='removed' OR (task_state='pricing'
+            AND JSON_UNQUOTE(JSON_EXTRACT(snapshot,'$.previousRemoval.state'))='pending'))
+        ORDER BY product_id,sku_id
+        """, Map.of("kind", kind.key, "products", products), row -> {
+      var archive = readSnapshot(row.getString("retained_snapshot"));
+      if (archive != null && archive.path("variant").isObject()) {
+        boolean supplierRemoved = "removed".equals(row.getString("task_state"));
+        result.computeIfAbsent(row.getLong("product_id"), ignored -> new ArrayList<>())
+            .add(new Task(row.getLong("sku_id"), "removed", archive, false, supplierRemoved, false));
+      }
+    });
+    return result;
+  }
+
   List<Task> sourceHistory(Kind kind, long product) {
     return sourceHistory(kind, List.of(product)).getOrDefault(product, List.of());
   }

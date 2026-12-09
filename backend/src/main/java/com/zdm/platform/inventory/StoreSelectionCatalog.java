@@ -9,8 +9,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -40,6 +42,7 @@ public class StoreSelectionCatalog {
   public record RemovedSku(long skuId, String label, Integer stock, BigDecimal partnerPrice, String displayMode,
       Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue,
       boolean supplierRemoved, boolean operationsRemoved) {}
+  private record DisplayDimension(String key, String name, Set<String> values) {}
   private record ArchivedSpec(CatalogSpecChanges.Task task, List<String> values, int leaf) {
     String leafValue() { return values.get(leaf); }
     JsonNode snapshot() { return task.snapshot(); }
@@ -161,10 +164,18 @@ public class StoreSelectionCatalog {
     var rows = named.queryForList(sql + " ORDER BY created_at DESC,product_type ASC,id DESC LIMIT :limit OFFSET :offset", args);
     addColleagueNames(store, "finished", rows);
     addColleagueNames(store, "accessory", rows);
-    return new Page(rows.stream().map(row -> project(row, information(row))).toList(),
+    Map<String, Map<Long, List<CatalogSpecChanges.Task>>> retained = new LinkedHashMap<>();
+    for (var kind : CatalogSpecChanges.Kind.values()) {
+      var ids = rows.stream().filter(row -> kind.key.equals(row.get("product_type")))
+          .map(row -> number(row.get("id"))).toList();
+      retained.put(kind.key, specChanges.retainedOperationsSpecs(kind, ids));
+    }
+    return new Page(rows.stream().map(row -> displayProduct(row, store.storeLevelId(),
+            retained.get(row.get("product_type")).getOrDefault(number(row.get("id")), List.of()))).toList(),
         total == null ? 0 : total, page, pageSize);
   }
 
+  @Transactional(readOnly = true)
   public Page selection(String context, String type, int page, int pageSize) {
     var store = require(context); validType(type); validatePage(page, pageSize, List.of(5, 10, 20, 40, 50));
     var args = parameters(store); args.put("type", type);
@@ -174,13 +185,20 @@ public class StoreSelectionCatalog {
     var selected = named.queryForList("SELECT id,product_id,added_at FROM store_selection_items WHERE tenant_id=:tenant"
         + " AND store_id=:store AND account_id=:account AND product_type=:type ORDER BY added_at DESC,id DESC"
         + " LIMIT :limit OFFSET :offset", args);
+    var retained = specChanges.retainedOperationsSpecs(kind(type),
+        selected.stream().map(entry -> number(entry.get("product_id"))).toList());
     List<Product> rows = new ArrayList<>();
     for (var entry : selected) {
-      var row = sourceRow(store, type, number(entry.get("product_id")));
+      Long id = number(entry.get("product_id"));
+      var row = sourceRow(store, type, id);
       if (row == null) {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
             false, false, true, null, false, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
-      } else { rows.add(project(row)); }
+      } else if (selectableSource(row)) {
+        rows.add(displayProduct(row, store.storeLevelId(), retained.getOrDefault(id, List.of())));
+      } else {
+        rows.add(project(row, Map.of(), List.of(), store.storeLevelId()));
+      }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);
   }
@@ -243,6 +261,10 @@ public class StoreSelectionCatalog {
     return map;
   }
 
+  private static CatalogSpecChanges.Kind kind(String type) {
+    return "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
+  }
+
   @Transactional(readOnly = true)
   public Detail detail(String context, String type, Long id) {
     return detail(context, type, id, false);
@@ -260,12 +282,60 @@ public class StoreSelectionCatalog {
     if (!available) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
     Map<String, Object> info = information(row);
-    if (catalogView) {
-      var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
-      var removed = removedSpecs(kind, id, store.storeLevelId(), info);
-      if (!removed.isEmpty()) info.put("removedSpecs", removed);
+    Long level = store.storeLevelId();
+    if (!catalogView) return new Detail(project(row, info, List.of(), level), info);
+
+    var kind = kind(type);
+    var retained = withoutLiveSkus(info,
+        specChanges.retainedOperationsSpecs(kind, List.of(id)).getOrDefault(id, List.of()));
+    var product = project(row, info, retained, level);
+    var removed = removedSpecs(kind, id, level, info);
+    if (!removed.isEmpty()) info.put("removedSpecs", removed);
+    includeRetainedSpecs(info, retained, level);
+    return new Detail(product, info);
+  }
+
+  private List<CatalogSpecChanges.Task> withoutLiveSkus(Map<String, Object> info,
+      List<CatalogSpecChanges.Task> retained) {
+    if (retained.isEmpty()) return retained;
+    Set<Long> liveIds = new HashSet<>();
+    json.valueToTree(info.get("skus")).forEach(sku -> liveIds.add(sku.path("skuId").asLong()));
+    return retained.stream().filter(task -> !liveIds.contains(task.skuId())).toList();
+  }
+
+  private void includeRetainedSpecs(Map<String, Object> info, List<CatalogSpecChanges.Task> retained, Long storeLevel) {
+    if (retained.isEmpty()) return;
+    var skus = new ArrayList<>(json.convertValue(info.get("skus"), new TypeReference<List<Map<String, Object>>>() {}));
+    var names = new LinkedHashMap<>(json.convertValue(info.get("attributeNames"), new TypeReference<Map<String, String>>() {}));
+    Map<String, DisplayDimension> dimensions = new LinkedHashMap<>();
+    addDimensions(dimensions, json.valueToTree(info.get("specDimensions")));
+    for (var task : retained) {
+      var archive = task.snapshot();
+      // This saved specification can still be displayed, but it cannot supply stock through this projection.
+      var sku = json.convertValue(archivedSku(task, storeLevel, 0), new TypeReference<Map<String, Object>>() {});
+      if (!task.supplierRemoved()) {
+        sku.remove("supplierRemoved");
+        sku.remove("operationsRemoved");
+      }
+      int position = 0;
+      while (position < skus.size() && number(skus.get(position).get("skuId")) < task.skuId()) position++;
+      skus.add(position, sku);
+      archive.path("attributeNames").fields().forEachRemaining(field -> names.putIfAbsent(field.getKey(), field.getValue().asText()));
+      addDimensions(dimensions, archive.path("dimensions"));
     }
-    return new Detail(project(row, info), info);
+    info.put("skus", skus);
+    info.put("attributeNames", names);
+    info.put("specDimensions", List.copyOf(dimensions.values()));
+  }
+
+  private static void addDimensions(Map<String, DisplayDimension> dimensions, JsonNode source) {
+    for (var dimension : source) {
+      String key = dimension.path("key").asText();
+      if (key.isEmpty()) continue;
+      var display = dimensions.computeIfAbsent(key,
+          ignored -> new DisplayDimension(key, dimension.path("name").asText(key), new LinkedHashSet<>()));
+      dimension.path("values").forEach(value -> display.values().add(value.asText()));
+    }
   }
 
   private List<RemovedSku> removedSpecs(CatalogSpecChanges.Kind kind, long product, Long storeLevel,
@@ -301,20 +371,23 @@ public class StoreSelectionCatalog {
     var result = new ArrayList<RemovedSku>();
     for (var row : archives.values()) {
       if (activePaths.contains(row.values()) || !hasActivePeer(row, activePeers, archives)) continue;
-      var task = row.task();
-      var archive = row.snapshot();
-      var variant = archive.path("variant");
-      var attributes = variant.path("salesAttributes");
-      Map<String, String> sales = attributes.isObject()
-          ? json.convertValue(attributes, new TypeReference<LinkedHashMap<String, String>>() {}) : Map.of();
-      result.add(new RemovedSku(task.skuId(), variant.path("variantLabel").asText(""),
-          variant.path("stock").isNumber() ? variant.path("stock").intValue() : null,
-          archivedPartnerPrice(archive, storeLevel), "layered", sales,
-          variant.path("material").asText(null), variant.path("lengthValue").asText(null),
-          variant.path("color").asText(null), variant.path("sizeValue").asText(null),
-          task.supplierRemoved(), task.handled()));
+      var stock = row.snapshot().path("variant").path("stock");
+      result.add(archivedSku(row.task(), storeLevel, stock.isNumber() ? stock.intValue() : null));
     }
     return result;
+  }
+
+  private RemovedSku archivedSku(CatalogSpecChanges.Task task, Long storeLevel, Integer stock) {
+    var archive = task.snapshot();
+    var variant = archive.path("variant");
+    var attributes = variant.path("salesAttributes");
+    Map<String, String> sales = attributes.isObject()
+        ? json.convertValue(attributes, new TypeReference<LinkedHashMap<String, String>>() {}) : Map.of();
+    return new RemovedSku(task.skuId(), variant.path("variantLabel").asText(""), stock,
+        archivedPartnerPrice(archive, storeLevel), variant.path("displayMode").asText("single"), sales,
+        variant.path("material").asText(null), variant.path("lengthValue").asText(null),
+        variant.path("color").asText(null), variant.path("sizeValue").asText(null),
+        task.supplierRemoved(), task.handled());
   }
 
   private static boolean hasActivePeer(ArchivedSpec row, Map<Long, List<String>> active, Map<Long, ArchivedSpec> archives) {
@@ -354,11 +427,13 @@ public class StoreSelectionCatalog {
     return null;
   }
 
-  private Product project(Map<String, Object> row) {
-    return project(row, selectableSource(row) ? information(row) : Map.of());
+  private Product displayProduct(Map<String, Object> row, Long storeLevel, List<CatalogSpecChanges.Task> retained) {
+    var info = information(row);
+    return project(row, info, withoutLiveSkus(info, retained), storeLevel);
   }
 
-  private Product project(Map<String, Object> row, Map<String, Object> info) {
+  private Product project(Map<String, Object> row, Map<String, Object> info,
+      List<CatalogSpecChanges.Task> retained, Long storeLevel) {
     String type = (String) row.get("product_type");
     List<String> reasons = new ArrayList<>();
     boolean added = flag(row.get("added_to_store"));
@@ -378,6 +453,8 @@ public class StoreSelectionCatalog {
       }
       if (incomplete) { reasons.add("请先完善当前门店级别的商品价格配置"); }
     }
+    retained.stream().map(task -> archivedPartnerPrice(task.snapshot(), storeLevel)).filter(Objects::nonNull)
+        .forEach(prices::add);
     String colleague = (String) row.get("selected_by_name");
     return new Product(type, number(row.get("id")), (String) row.get("name"), number(row.get("category_id")),
         time(row.get("created_at")), (String) info.get("imageUrl"),
