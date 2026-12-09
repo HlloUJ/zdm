@@ -1629,7 +1629,11 @@ for (const animationDuration of [200, 1000]) {
       changeDetails: JSON.stringify({
         销售规格: {
           before: variants,
-          after: variants.map((v) => ({ ...v, costPrice: 20, salesAttributes: { ...v.salesAttributes, extra: '配件属性' } })),
+          after: variants.map((v) => ({
+            ...v,
+            costPrice: 200000000,
+            salesAttributes: { ...v.salesAttributes, extra: '配件属性' },
+          })),
         },
         规格维度: { before: dimensions, after: dimensions },
       }),
@@ -1651,8 +1655,15 @@ for (const animationDuration of [200, 1000]) {
     const aligned = async () => {
       await expect
         .poll(() =>
-          tables.evaluateAll((elements) =>
-            elements.every((el) => {
+          tables.evaluateAll((elements) => {
+            const widths = (table: Element) =>
+              Array.from(table.querySelectorAll('thead th'), (heading) => heading.getBoundingClientRect().width);
+            if (elements.length !== 2) return false;
+            const [before, after] = elements.map(widths);
+            if (before.length !== after.length || !before.every((width, index) => Math.abs(width - after[index]) < 1)) {
+              return false;
+            }
+            return elements.every((el) => {
               const headers = Array.from(el.querySelectorAll('thead th')).slice(0, 3);
               const cells = Array.from(el.querySelectorAll('tbody tr:first-child td')).slice(0, 3);
               return (
@@ -1676,8 +1687,8 @@ for (const animationDuration of [200, 1000]) {
                   );
                 })
               );
-            }),
-          ),
+            });
+          }),
         )
         .toBe(true);
       await expect(tables.first().locator('tbody tr:first-child td').first()).toHaveAttribute('rowspan', '4');
@@ -1686,7 +1697,8 @@ for (const animationDuration of [200, 1000]) {
     const scroll = page.locator('.sales-shared-scroll');
     const scrollports = tables.locator('.t-table__content');
     const ranges = await scrollports.evaluateAll((elements) => elements.map((el) => el.scrollWidth - el.clientWidth));
-    expect(ranges[0]).toBeGreaterThan(ranges[1]);
+    expect(ranges[0]).toBeGreaterThan(0);
+    expect(ranges[1]).toBe(ranges[0]);
     await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     await expect.poll(() => scrollports.evaluateAll((elements) => elements.map((el) => el.scrollLeft))).toEqual(ranges);
     await scroll.evaluate((el) => { el.scrollLeft = 0; });

@@ -74,8 +74,10 @@
                   :side="side"
                   :supply-edit="!!changes['销售规格']?.supplyEdit"
                   :store-mode="storeMode"
+                  :shared-column-widths="salesColumnWidths"
                   highlight-changes
                   :other="salesSnapshot(side === 'before' ? 'after' : 'before')"
+                  @measure-columns="(widths, viewportWidth) => recordSalesColumnWidths(side, widths, viewportWidth)"
                 />
                 <FinishedSalesLogTable
                   v-else-if="row.field === '价格联动' || row.field === '入仓价格'"
@@ -114,7 +116,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import { computed, ref, shallowReactive, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { priceLogSnapshot } from '../priceLogSnapshot';
 const isPriceTable = (field: string) => ['销售规格', '价格联动', '入仓价格'].includes(field);
 import SalesLogFullscreen from './SalesLogFullscreen.vue';
@@ -137,6 +139,40 @@ const props = defineProps<{
 const emit = defineEmits<{ preview: [resource: Resource] }>();
 const root = ref<HTMLElement>();
 const salesScrollWidth = ref(0);
+
+type SalesColumnMeasurement = { widths: ReadonlyMap<string, number>; viewportWidth: number };
+const salesColumnMeasurements = shallowReactive<Partial<Record<'before' | 'after', SalesColumnMeasurement>>>({});
+const salesColumnWidths = computed(() => {
+  const { before, after } = salesColumnMeasurements;
+  if (!before || !after) return new Map<string, number>();
+
+  const widths = new Map(before.widths);
+  for (const [key, width] of after.widths) {
+    widths.set(key, Math.max(widths.get(key) ?? 0, width));
+  }
+
+  // Distribute the same spare width per column on both sides.
+  const spareWidthPerColumn = ({ widths: measured, viewportWidth }: SalesColumnMeasurement) => {
+    const requiredWidth = [...measured.keys()].reduce((sum, key) => sum + widths.get(key)!, 0);
+    return (viewportWidth - requiredWidth) / measured.size;
+  };
+  const extra = Math.max(0, Math.min(spareWidthPerColumn(before), spareWidthPerColumn(after)));
+  return new Map([...widths].map(([key, width]) => [key, width + extra]));
+});
+function recordSalesColumnWidths(
+  side: 'before' | 'after',
+  widths: ReadonlyMap<string, number>,
+  viewportWidth: number,
+) {
+  const previous = salesColumnMeasurements[side];
+  if (
+    previous?.viewportWidth === viewportWidth &&
+    previous.widths.size === widths.size &&
+    [...widths].every(([key, width]) => previous.widths.get(key) === width)
+  ) return;
+  salesColumnMeasurements[side] = { widths, viewportWidth };
+}
+
 const syncSalesEnabled = computed(() => {
   const dimensions = props.changes['规格维度'];
   const isLayered = (value: unknown) => Array.isArray(value) && value.length > 0;

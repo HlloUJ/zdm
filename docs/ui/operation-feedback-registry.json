@@ -531,8 +531,9 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedEditChanges.vue": {
-      "script": "7a2b915f708a017be45459b1d35d76a459c6a8e5d89258533b52c15e97ae9860",
+      "script": "ead52c5531b6af2b35bde8898e3e5d414a805aecd90dd2297963abf3b7d5a3ee",
       "actions": {
+        "measure-columns → (widths, viewportWidth) => recordSalesColumnWidths(side, widths, viewportWidth)": "view",
         "preview → emit('preview', $event)": "view",
         "resize → measureSalesScroll": "view",
         "scroll → row.field === '销售规格' && syncSalesScroll($event)": "view"
@@ -563,7 +564,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "9cbb7e3307b3108a67d18205e0cc37b852b69dfbefa489537a42f64893f766dc",
+      "script": "f9ff991dee93e270ae78260aacc892629643e0c98eb9877c3df73082bc16a539",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -775,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "f5555d12e424d9ceff9b872956762762e19d5e97129e0aaa653021963a02a7f7",
+      "script": "4c9201497903487aa4925c57ce6abc51d56fbbeb848cc19c419cd9ced682ff34",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -4374,7 +4375,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 224,
+      "patchCount": 227,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5389,6 +5390,18 @@
         {
           "before": "    const firstGroupIds = firstGroup?.firstGroupIds;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n      firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds ?? (firstGroupIds && [...firstGroupIds]),\n      removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === originalFirst),\n    };\n",
           "after": "    const firstGroupIds = firstGroup?.firstGroupIds;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      groupIds: displayLayeredFields.value.map((key) => row.specGroupIds?.[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n      firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds ?? (firstGroupIds && [...firstGroupIds]),\n      removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === originalFirst),\n    };\n"
+        },
+        {
+          "before": "                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n                        :disabled=\"!isOperationsEdit && specRows.every(isSavedSpec)\"\n                        @click=\"openPriceDrawer\"\n                      >\n                        <template #icon><t-icon name=\"edit\" /></template>\n",
+          "after": "                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n                        @click=\"openPriceDrawer\"\n                      >\n                        <template #icon><t-icon name=\"edit\" /></template>\n"
+        },
+        {
+          "before": "\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">\n              留空的字段不会覆盖原规格数据<span\n                v-if=\"lockSavedSpecs\"\n              >，首次上架后仅填充新增规格</span>\n            </t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n",
+          "after": "\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">留空的字段不会覆盖原规格数据</t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n"
+        },
+        {
+          "before": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n",
+          "after": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n"
         }
       ]
     },
