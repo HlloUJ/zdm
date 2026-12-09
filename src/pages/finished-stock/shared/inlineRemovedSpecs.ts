@@ -40,13 +40,50 @@ export function mergeRemovedSpecRows<T>(
 }
 
 type SpecId = number | string;
+type SpecPeerLinks = Map<string, Map<SpecId, Set<SpecId>>>;
 type SpecVisibility = {
   skuId?: SpecId;
   removed?: boolean;
   dimensions: readonly unknown[];
   peerSkuIds?: readonly SpecId[];
   removalLeafIndex?: number;
+  firstGroupSkuIds?: readonly SpecId[];
+  removalFirstGroupIndex?: number;
 };
+
+function linkPeers(links: SpecPeerLinks, key: string | undefined, skuId: SpecId | undefined, ids?: readonly SpecId[]) {
+  if (!key || skuId == null || !ids?.length) return;
+  const peers = links.get(key) ?? new Map<SpecId, Set<SpecId>>();
+  const linked = peers.get(skuId) ?? new Set<SpecId>();
+  // The earlier deletion snapshot may be the only one that names the other SKU.
+  for (const peer of ids) {
+    linked.add(peer);
+    const siblings = peers.get(peer) ?? new Set<SpecId>();
+    siblings.add(skuId);
+    peers.set(peer, siblings);
+  }
+  peers.set(skuId, linked);
+  links.set(key, peers);
+}
+
+function survivingPeers(links: SpecPeerLinks, active: Map<string, Set<SpecId>>) {
+  const relatedByDimension = new Map<string, Set<SpecId>>();
+  for (const [key, peers] of links) {
+    const remaining = active.get(key);
+    if (!remaining) continue;
+    const related = new Set(remaining);
+    const queue = [...remaining];
+    for (const peer of queue) {
+      for (const skuId of peers.get(peer) ?? []) {
+        if (related.has(skuId)) continue;
+        related.add(skuId);
+        queue.push(skuId);
+      }
+    }
+    relatedByDimension.set(key, related);
+  }
+  return relatedByDimension;
+}
 
 export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVisibility): T[] {
   const entries = rows.map((row) => {
@@ -56,27 +93,19 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
       ? values.length - 1
       : spec.removalLeafIndex;
     const groupKey = values[leafIndex] ? `${leafIndex}:${values[leafIndex]}` : undefined;
-    return { row, ...spec, values, path: JSON.stringify(values), groupKey };
+    const firstIndex = Math.max(0, spec.removalFirstGroupIndex ?? 0);
+    const firstGroupKey = values.length > 1 && values[firstIndex] ? `${firstIndex}:${values[firstIndex]}` : undefined;
+    return { row, ...spec, values, path: JSON.stringify(values), groupKey, firstGroupKey };
   });
   const presentPaths = new Set<string>();
   const presentSkuIds = new Set<SpecId>();
   const presentFirstGroups = new Set<string>();
   const remainingByDimension = new Map<string, Set<SpecId>>();
-  const peerLinks = new Map<string, Map<SpecId, Set<SpecId>>>();
-  for (const { removed, values, path, skuId, groupKey, peerSkuIds } of entries) {
-    if (groupKey && skuId != null && peerSkuIds?.length) {
-      const peers = peerLinks.get(groupKey) ?? new Map<SpecId, Set<SpecId>>();
-      const linked = peers.get(skuId) ?? new Set<SpecId>();
-      // The earlier deletion snapshot may be the only one that names the other SKU.
-      for (const peer of peerSkuIds) {
-        linked.add(peer);
-        const siblings = peers.get(peer) ?? new Set<SpecId>();
-        siblings.add(skuId);
-        peers.set(peer, siblings);
-      }
-      peers.set(skuId, linked);
-      peerLinks.set(groupKey, peers);
-    }
+  const peerLinks: SpecPeerLinks = new Map();
+  const firstGroupLinks: SpecPeerLinks = new Map();
+  for (const { removed, values, path, skuId, groupKey, peerSkuIds, firstGroupKey, firstGroupSkuIds } of entries) {
+    linkPeers(peerLinks, groupKey, skuId, peerSkuIds);
+    linkPeers(firstGroupLinks, firstGroupKey, skuId, firstGroupSkuIds);
     if (removed) continue;
     presentPaths.add(path);
     if (values.length > 1 && values[0]) presentFirstGroups.add(values[0]);
@@ -90,26 +119,15 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
       remainingByDimension.set(key, remaining);
     });
   }
-  const relatedByDimension = new Map<string, Set<SpecId>>();
-  // A saved peer may have been deleted later while another SKU from its original group still survives.
-  for (const [key, peers] of peerLinks) {
-    const remaining = remainingByDimension.get(key);
-    if (!remaining) continue;
-    const related = new Set(remaining);
-    const queue = [...remaining];
-    for (const peer of queue) {
-      for (const skuId of peers.get(peer) ?? []) {
-        if (related.has(skuId)) continue;
-        related.add(skuId);
-        queue.push(skuId);
-      }
-    }
-    relatedByDimension.set(key, related);
-  }
-  return entries.filter(({ removed, values, groupKey, path, skuId, peerSkuIds }) => {
+  const relatedByDimension = survivingPeers(peerLinks, remainingByDimension);
+  const relatedFirstGroups = survivingPeers(firstGroupLinks, remainingByDimension);
+  return entries.filter(({ removed, values, groupKey, path, skuId, peerSkuIds, firstGroupKey, firstGroupSkuIds }) => {
     if (!removed) return true;
     if (!groupKey || (skuId != null && presentSkuIds.has(skuId))) return false;
     if (values.length > 1 && values[0] && !presentFirstGroups.has(values[0])) return false;
+    if (firstGroupSkuIds != null && firstGroupKey && skuId != null && !relatedFirstGroups.get(firstGroupKey)?.has(skuId)) {
+      return false;
+    }
     const remaining = remainingByDimension.get(groupKey);
     if (!remaining) return false;
     const related = relatedByDimension.get(groupKey) ?? remaining;

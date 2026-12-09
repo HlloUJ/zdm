@@ -21,6 +21,7 @@ export interface CatalogSpecTask {
       saleCoefficient?: number | null;
     };
     peerSkuIds?: number[];
+    firstGroupSkuIds?: number[];
     attributeNames?: Record<string, string>;
     dimensions?: { key: string; name: string; values: string[] }[];
     guide?: { price?: number | null; priceCoefficient?: number | null; priceSource?: 'auto' | 'manual' };

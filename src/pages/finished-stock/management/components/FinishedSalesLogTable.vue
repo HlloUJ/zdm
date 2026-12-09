@@ -102,6 +102,8 @@ type LoggedVariant = Partial<FinishedProductVariant> & {
   specPricingPending?: boolean;
   peerSkuIds?: number[];
   removedLeafKey?: string;
+  firstGroupSkuIds?: number[];
+  removedFirstGroupKey?: string;
 };
 const variantIdentity = (row: { skuId?: number; id?: number; variantKey?: string }) =>
   row.skuId ?? row.variantKey ?? row.id;
@@ -168,6 +170,8 @@ const variants = computed(() => {
     dimensions: dimensions.value.map((dimension) => row.salesAttributes?.[dimension.key]),
     peerSkuIds: legacyRemoved(row) && previousSkuIds.length ? previousSkuIds : row.peerSkuIds,
     removalLeafIndex: dimensions.value.findIndex((dimension) => dimension.key === row.removedLeafKey),
+    firstGroupSkuIds: row.firstGroupSkuIds,
+    removalFirstGroupIndex: dimensions.value.findIndex((dimension) => dimension.key === row.removedFirstGroupKey),
   })));
   return presented.filter((row) => {
     if (visible.has(row)) return true;

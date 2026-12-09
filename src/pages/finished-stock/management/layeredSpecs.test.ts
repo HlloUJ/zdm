@@ -156,6 +156,20 @@ describe('删除规格按原 SKU 关系保留展示', () => {
       .toEqual([savedReplacement, savedOtherBranch]);
   });
 
+  it('旧第一层删空后，同名第一层保存前后均不会带回旧行', () => {
+    const deleted = { ...archived, firstGroupSkuIds: [firstGroupOtherSpec.skuId] };
+    const originalChild = { ...firstGroupOtherSpec, removed: true, firstGroupSkuIds: [archived.skuId] };
+    const newGroupDraft = { skuId: 'draft:1', dimensions: ['选项1', '10005'] };
+    const sameNameDraft = { ...freshDraft, skuId: 'draft:2' };
+    const newGroupSaved = { ...newGroupDraft, skuId: 500 };
+    expect(visibleSalesSpecRows([deleted, originalPeer, firstGroupOtherSpec], (row) => row))
+      .toEqual([deleted, originalPeer, firstGroupOtherSpec]);
+    expect(visibleSalesSpecRows([deleted, originalPeer, originalChild, newGroupDraft, sameNameDraft], (row) => row))
+      .toEqual([originalPeer, newGroupDraft, sameNameDraft]);
+    expect(visibleSalesSpecRows([deleted, originalPeer, originalChild, newGroupSaved, savedReplacement], (row) => row))
+      .toEqual([originalPeer, newGroupSaved, savedReplacement]);
+  });
+
   it('仍有在用的同一 SKU 时只显示其有效行', () => {
     const restored = { ...savedReplacement, skuId: archived.skuId };
     expect(visibleSalesSpecRows([archived, originalPeer, restored], (row) => row)).toEqual([originalPeer, restored]);

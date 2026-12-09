@@ -563,7 +563,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "552f15cc5706f7bc2df2b7a45b7fa3aa09e0a2c3d9e59e5874626f0be46c7b67",
+      "script": "636ddb773a6b8d22c42865aa07bebc0a39f1b1141892db84e745b7f9f2bc8f8d",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -775,7 +775,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "2fa7bab30c8df3dca97d81aac326bd114ea672aa8259f519146603aafd4e6788",
+      "script": "13c1bc4c8dc999be9d453e66d5e8e48970f1176416421c193808dc2da41930ee",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -1898,7 +1898,7 @@
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "82d456a4227650d76f4fab7b237c53bab02e52d1c94ffc42f46d4a7207d7ea50",
+    "src/services/finishedProducts.ts": "483a7565234cae5a2d2a8d2d1b8f1942a0c23d3ebda15bdc79932ef6f30235d8",
     "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "e0a375da8e7ec5e5a5120af9eba54c22c86d38276cfee61d689f5f1275828fd9",
@@ -1925,9 +1925,9 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "55b3ef6528f159e7eacd4e50cbf336bf386e01a5f8c319c8653b56f713c460ae",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "85817eef27b199e50fd135d9669b7cd1ba2a045359630cea6a823d6418a0f5cb",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
-    "src/services/catalogSpecChanges.ts": "bbcf8b3a500a4b553d51d40b83996d9bf2237b07cc6e71b8b83be6e2aaf721c0"
+    "src/services/catalogSpecChanges.ts": "d2e40a8320b7265449f28cebfec6c20c29d3b8b852d6926ef06ec76081d5e627"
   },
   "approvedChanges": {
     "src/components/AdminTopNav.vue": {
@@ -4370,7 +4370,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 217,
+      "patchCount": 223,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5357,6 +5357,30 @@
         {
           "before": "      },\n      dimensionKeys,\n      peers,\n    });\n  }\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst reactivateSpec = (row: SpecRow) => {\n  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {\n",
           "after": "      },\n      dimensionKeys,\n      peers,\n    });\n  }\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n  if (!row) return;\n  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  stageSpecRemoval(row);\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst reactivateSpec = (row: SpecRow) => {\n  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {\n"
+        },
+        {
+          "before": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string }>());\nconst deletedSpecDrafts = ref(new Map<number, {\n  row: SpecRow;\n  dimensionKeys: string[];\n  peers: Set<number | string>;\n}>());\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n  color: [],\n",
+          "after": "const confirmedImageField = ref<LayeredSpecField | null>(null);\nconst singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);\nconst priceRows = ref<PriceRow[]>([]);\nconst specRows = ref<SpecRow[]>([]);\nconst originalSpecRows = ref<SpecRow[]>([]);\ntype FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n  row: SpecRow;\n  dimensionKeys: string[];\n  peers: Set<number | string>;\n} & FirstGroupPeers>());\nconst batchFillFilters = reactive<Record<BatchFilterField, string[]>>({\n  specText: [],\n  material: [],\n  length: [],\n  color: [],\n"
+        },
+        {
+          "before": "  const visible = visibleSalesSpecRows(rows, (row) => {\n    const draft = deletedSpecDrafts.value.get(row.id);\n    const staged = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);\n    const peers = draft?.peers ?? staged?.ids;\n    const originalLeaf = row.removedSpec?.snapshot?.dimensions?.at(-1)?.key ?? draft?.dimensionKeys.at(-1) ?? staged?.leaf;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n    };\n  });\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n",
+          "after": "  const visible = visibleSalesSpecRows(rows, (row) => {\n    const draft = deletedSpecDrafts.value.get(row.id);\n    const staged = row.skuId == null ? undefined : stagedRemovalPeers.value.get(row.skuId);\n    const peers = draft?.peers ?? staged?.ids;\n    const originalLeaf = row.removedSpec?.snapshot?.dimensions?.at(-1)?.key ?? draft?.dimensionKeys.at(-1) ?? staged?.leaf;\n    const firstGroup = draft ?? staged;\n    const originalFirst = row.removedSpec?.snapshot?.dimensions?.[0]?.key ?? firstGroup?.firstGroupKey;\n    const firstGroupIds = firstGroup?.firstGroupIds;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n      firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds ?? (firstGroupIds && [...firstGroupIds]),\n      removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === originalFirst),\n    };\n  });\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\nconst openFormPage = (mode: ProductFormMode, row?: StockItem) => {\n"
+        },
+        {
+          "before": "  closePriceDrawer();\n};\nconst stageSpecRemoval = (row: SpecRow) => {\n  if (row.reactivatedFromSkuId != null) return;\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n        ...row,\n        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },\n      },\n      dimensionKeys,\n      peers,\n    });\n  }\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n",
+          "after": "  closePriceDrawer();\n};\nconst stageSpecRemoval = (row: SpecRow) => {\n  if (row.reactivatedFromSkuId != null) return;\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const savedDimensions = row.skuId != null ? editingProduct.value?.specDimensions : undefined;\n  const leaf = savedDimensions?.at(-1)?.key ?? dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  const firstGroupKey = dimensionKeys.length > 1 ? savedDimensions?.[0]?.key ?? dimensionKeys[0] : undefined;\n  const firstValue = firstGroupKey == null ? '' : String(row[firstGroupKey] ?? '').trim();\n  const firstGroupIds = firstGroupKey == null ? undefined : new Set(specRows.value.filter((item) =>\n    item.id !== row.id && (row.skuId == null || sourceSkuOrder(item) != null)\n      && firstValue && String(item[firstGroupKey] ?? '').trim() === firstValue,\n  ).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n        ...row,\n        removedSpec: { skuId: -row.id, state: 'removed', handled: true, snapshot: { deletedDraft: true } },\n      },\n      dimensionKeys,\n      peers,\n      firstGroupKey,\n      firstGroupIds,\n    });\n  }\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n"
+        },
+        {
+          "before": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    originalSpecRows: originalSpecRows.value,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({\n      row,\n      dimensionKeys,\n      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.ids.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n",
+          "after": "    specMode: confirmedSpecMode.value,\n    specDimensions: activeSpecDimensions.value,\n    variantLabel: specVariantLabel,\n    previousProduct: editingProduct.value ?? undefined,\n    originalSpecRows: originalSpecRows.value,\n    deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers, firstGroupIds }) => ({\n      row,\n      dimensionKeys,\n      peerVariantIndexes: specRows.value.flatMap((variant, index) =>\n        peers.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n      firstGroupVariantIndexes: firstGroupIds && specRows.value.flatMap((variant, index) =>\n        firstGroupIds.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.ids.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n"
+        },
+        {
+          "before": "  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  const firstGroupKey = dimensionKeys.length > 1 ? savedDimensions?.[0]?.key ?? dimensionKeys[0] : undefined;\n  const firstValue = firstGroupKey == null ? '' : String(row[firstGroupKey] ?? '').trim();\n  const firstGroupIds = firstGroupKey == null ? undefined : new Set(specRows.value.filter((item) =>\n    item.id !== row.id && (row.skuId == null || sourceSkuOrder(item) != null)\n      && firstValue && String(item[firstGroupKey] ?? '').trim() === firstValue,\n  ).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n",
+          "after": "  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  const firstGroupKey = dimensionKeys.length > 1 ? savedDimensions?.[0]?.key ?? dimensionKeys[0] : undefined;\n  const firstValue = firstGroupKey == null ? '' : String(row[firstGroupKey] ?? '').trim();\n  const firstGroupIds = firstGroupKey == null ? undefined : new Set(specRows.value.filter((item) =>\n    item.id !== row.id && firstValue && String(item[firstGroupKey] ?? '').trim() === firstValue,\n  ).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n"
+        },
+        {
+          "before": "      ),\n      firstGroupVariantIndexes: firstGroupIds && specRows.value.flatMap((variant, index) =>\n        firstGroupIds.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => [...stagedRemovalPeers.value]\n      .filter(([, peers]) => peers.ids.has(sourceRowIdentity(row)))\n      .map(([skuId]) => skuId),\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n  'name' | 'status' | 'guidePrices' | 'markupPrices'\n",
+          "after": "      ),\n      firstGroupVariantIndexes: firstGroupIds && specRows.value.flatMap((variant, index) =>\n        firstGroupIds.has(sourceRowIdentity(variant)) ? [index] : [],\n      ),\n    })),\n    removalPeerSkuIds: (row) => {\n      const identity = sourceRowIdentity(row);\n      return [...stagedRemovalPeers.value]\n        .filter(([, peers]) => peers.ids.has(identity) || peers.firstGroupIds?.has(identity))\n        .map(([skuId]) => skuId);\n    },\n  }),\n});\nconst buildOperationsPricePayload = (): Pick<\n  FinishedProductPayload,\n  'name' | 'status' | 'guidePrices' | 'markupPrices'\n"
         }
       ]
     },

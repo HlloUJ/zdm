@@ -47,7 +47,7 @@ async function expectOperationColumnFits(table: Locator) {
   })).toBeLessThanOrEqual(2);
 }
 
-export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean) => Promise<Locator>) {
+export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean, retiredGroup?: boolean) => Promise<Locator>) {
   for (const depth of [1, 2, 3] as const) {
     test(`published ${depth}-layer drag sorting preserves saved SKUs and locked values`, async ({ page }) => {
       const dialog = depth === 1 ? await openEditor(page, 'single') : await openEditor(page, 'layered', depth);
@@ -179,6 +179,38 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);
     await page.getByText('编辑', { exact: true }).first().click();
     await expectOnlyNewRows();
+  });
+
+  test('recreating a retired first group leaves its deleted specifications hidden before and after save', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', undefined, false, false, false, true);
+    const colors = dialog.locator('.spec-group').filter({ hasText: '颜色' });
+    await colors.getByRole('button', { name: '新增属性值', exact: true }).click();
+    await colors.getByPlaceholder('请输入颜色', { exact: true }).last().fill('黑色');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+
+    const table = page.locator('.spec-table-block');
+    const rows = table.locator('tbody tr');
+    const expectFreshGroup = async () => {
+      await expect(rows).toHaveCount(2);
+      await expect(table.getByText('启用', { exact: true })).toHaveCount(0);
+      await expect(table.getByRole('cell', { name: '黑色', exact: true })).toBeVisible();
+    };
+    await expectFreshGroup();
+    await rows.last().getByPlaceholder('请输入价格', { exact: true }).fill('25');
+    await rows.last().locator('.quantity-editor input').fill('1');
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants } = (await saving).postDataJSON();
+    expect(variants).toHaveLength(2);
+    expect(variants[0]).toMatchObject({ id: 951 });
+    expect(variants[1]).toMatchObject({ salesAttributes: { attribute_2: '黑色', attribute_3: '大号' } });
+    expect(variants[1].id).toBeUndefined();
+    expect(variants[1].reactivatedFromSkuId).toBeUndefined();
+    await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+    await page.getByText('编辑', { exact: true }).first().click();
+    await expectFreshGroup();
   });
 
 
@@ -555,6 +587,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       );
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const variants = (await saved).postDataJSON().variants;
+      if (mode === 'layered') {
+        expect(variants).toEqual(expect.arrayContaining([expect.objectContaining({
+          salesAttributes: expect.objectContaining({ attribute_2: '黑色', attribute_3: '大号' }),
+          removalPeerSkuIds: [952],
+        })]));
+      }
       expect(variants.filter((row: { id?: number }) => row.id != null)).toEqual([
         expect.objectContaining({
           id: 951,

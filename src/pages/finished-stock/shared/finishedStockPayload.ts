@@ -26,13 +26,18 @@ interface ProductPayloadContext {
   specDimensions: FinishedSpecDimension[];
   variantLabel: (row: SpecRow) => string;
   removalPeerSkuIds?: (row: SpecRow) => number[];
-  deletedSpecDrafts?: { row: SpecRow; dimensionKeys: string[]; peerVariantIndexes: number[] }[];
+  deletedSpecDrafts?: {
+    row: SpecRow;
+    dimensionKeys: string[];
+    peerVariantIndexes: number[];
+    firstGroupVariantIndexes?: number[];
+  }[];
 }
 
 export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
   const stock = context.totalStock || Number(context.form.totalStock || 0);
   const guidePrice = Number(context.specRows[0]?.guide || 0);
-  const deletedSpecDrafts = context.deletedSpecDrafts?.map(({ row, dimensionKeys, peerVariantIndexes }) => ({
+  const deletedSpecDrafts = context.deletedSpecDrafts?.map(({ row, dimensionKeys, peerVariantIndexes, firstGroupVariantIndexes }) => ({
     variantLabel: row.mode === 'single' ? row.specText.trim()
       : dimensionKeys.map((key) => String(row[key] ?? '').trim()).filter(Boolean).join(' / '),
     displayMode: row.mode,
@@ -48,6 +53,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     stock: row.quantity,
     dimensionKeys,
     peerVariantIndexes,
+    firstGroupVariantIndexes,
   }));
   return {
     ...(deletedSpecDrafts?.length ? { deletedSpecDrafts } : {}),

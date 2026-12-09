@@ -21,4 +21,5 @@ public record DeletedSpecDraft(
     @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal costPrice,
     @Min(0) Integer stock,
     @Size(max = 3) List<String> dimensionKeys,
-    List<Integer> peerVariantIndexes) {}
+    List<Integer> peerVariantIndexes,
+    List<Integer> firstGroupVariantIndexes) {}

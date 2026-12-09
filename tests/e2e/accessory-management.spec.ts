@@ -2043,6 +2043,7 @@ async function openSpecConversionFixture(
     archivedFirst?: boolean;
     sharedLeaf?: boolean;
     retiredLeaf?: boolean;
+    retiredGroup?: boolean;
     skuFlags?: Record<number, boolean>;
     latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
     firstShelved?: boolean;
@@ -2128,12 +2129,12 @@ async function openSpecConversionFixture(
   await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
   await page.route(/\/api\/admin\/accessory-products\/95(?:\/edit)?$/, (route) => {
     const body = route.request().postDataJSON();
-    if (versionOptions?.retiredLeaf && body?.variants) {
+    if ((versionOptions?.retiredLeaf || versionOptions?.retiredGroup) && body?.variants) {
       Object.assign(product, body, {
         variants: body.variants.map((row: { id?: number }, index: number) => ({ ...row, id: row.id ?? 980 + index })),
       });
     }
-    return route.fulfill({ json: { code: 0, data: { ...product, ...(!versionOptions?.retiredLeaf ? body : {}) } } });
+    return route.fulfill({ json: { code: 0, data: { ...product, ...(!(versionOptions?.retiredLeaf || versionOptions?.retiredGroup) ? body : {}) } } });
   });
   await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
@@ -2180,6 +2181,20 @@ async function openSpecConversionFixture(
       specChanges: [{ skuId: variant.id, state: 'removed', handled: true, snapshot: { variant } }],
     });
   }
+  if (versionOptions?.retiredGroup) {
+    const [live, old] = product.variants;
+    product.variants = [live];
+    product.totalStock = live.stock;
+    product.specDimensions[0].values = ['白色'];
+    product.specDimensions[1].values = ['大号'];
+    const variant = { ...old, salesAttributes: { ...old.salesAttributes, attribute_3: '大号' } };
+    Object.assign(product, {
+      specChanges: [{
+        skuId: old.id, state: 'removed', handled: true,
+        snapshot: { variant, peerSkuIds: [live.id], firstGroupSkuIds: [] },
+      }],
+    });
+  }
   if (versionOptions?.retiredLeaf) {
     product.specDimensions[1].values = ['大号'];
     product.variants[1].salesAttributes.attribute_3 = '大号';
@@ -2222,13 +2237,14 @@ async function openSpecConversionFixture(
   return page.locator('.spec-dialog');
 }
 
-registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst, sharedLeaf, retiredLeaf) =>
+registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst, sharedLeaf, retiredLeaf, retiredGroup) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
     firstShelved: true,
     groupedDepth,
     archivedFirst,
     sharedLeaf,
     retiredLeaf,
+    retiredGroup,
     status: mode === 'layered' ? 'selling' : 'warehouse',
   }),
 );

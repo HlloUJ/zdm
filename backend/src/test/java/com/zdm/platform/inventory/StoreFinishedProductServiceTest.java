@@ -1335,6 +1335,71 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void sourceHistoryKeepsTheOriginalFirstGroupWhenItsNameIsReused() throws Exception {
+    salePriceFixture();
+    jdbc.update("""
+        UPDATE finished_product_variants SET display_mode='layered',created_at='2026-01-01 10:00:00',
+          sales_attributes=JSON_OBJECT('color',IF(id=99601,'选项2','选项1'),'size','10061')
+        WHERE finished_product_id=99601
+        """);
+    jdbc.update("""
+        INSERT INTO finished_product_variants
+          (id,finished_product_id,variant_label,display_mode,sales_attributes,stock,sku_order,created_at)
+        VALUES (99603,99601,'选项2 / 10062','layered','{"color":"选项2","size":"10062"}',1,3,'2026-01-01 10:00:00')
+        """);
+    var json = new com.fasterxml.jackson.databind.ObjectMapper();
+    var before = json.readTree("""
+        {"规格维度":[{"key":"color","name":"颜色","values":["选项1","选项2"]},
+                    {"key":"size","name":"尺寸","values":["10061","10062"]}],
+         "销售规格":[{"skuId":99601,"salesAttributes":{"color":"选项2","size":"10061"}},
+                    {"skuId":99602,"salesAttributes":{"color":"选项1","size":"10061"}},
+                    {"skuId":99603,"salesAttributes":{"color":"选项2","size":"10062"}}]}
+        """);
+    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L, 99603L),
+        true, true, false, before, List.of());
+    assertThat(jdbc.queryForObject("""
+        SELECT JSON_UNQUOTE(JSON_EXTRACT(deleted_snapshot,'$.firstGroupSkuIds'))
+        FROM finished_product_variants WHERE id=99601
+        """, String.class)).isEqualTo("[99603]");
+
+    jdbc.update("UPDATE finished_product_variants SET updated_at='2026-01-02 11:00:00' WHERE id IN (99601,99603)");
+    jdbc.update("""
+        UPDATE finished_product_variants SET deleted_snapshot=JSON_REMOVE(deleted_snapshot,'$.firstGroupSkuIds'),
+          updated_at='2026-01-02 11:00:00' WHERE id=99601
+        """);
+    jdbc.update("""
+        INSERT INTO finished_product_variants
+          (id,finished_product_id,variant_label,display_mode,sales_attributes,stock,sku_order,created_at)
+        VALUES (99604,99601,'选项2 / 10061','layered','{"color":"选项2","size":"10061"}',1,4,'2026-01-03 10:00:00')
+        """);
+    var history = specChanges.sourceHistory(KIND, 99601L).stream()
+        .collect(java.util.stream.Collectors.toMap(CatalogSpecChanges.Task::skuId, CatalogSpecChanges.Task::snapshot));
+    assertThat(history.get(99601L).path("peerSkuIds").toString()).isEqualTo("[99602]");
+    assertThat(history.get(99601L).path("firstGroupSkuIds").toString()).isEqualTo("[99603]");
+    assertThat(history.get(99603L).path("firstGroupSkuIds").toString()).isEqualTo("[99601]");
+
+    jdbc.update("""
+        INSERT INTO finished_product_variants
+          (id,finished_product_id,variant_label,display_mode,sales_attributes,stock,sku_order)
+        VALUES (99605,99601,'选项2 / 10063','layered','{"color":"选项2","size":"10063"}',1,5)
+        """);
+    var addedSibling = new FinishedProductVariant();
+    addedSibling.setId(99605L);
+    addedSibling.setSalesAttributes(Map.of("color", "选项2", "size", "10063"));
+    addedSibling.setRemovalPeerSkuIds(List.of(99604L));
+    var beforeSavingSibling = json.readTree("""
+        {"规格维度":[{"key":"color"},{"key":"size"}],
+          "销售规格":[{"skuId":99604,"salesAttributes":{"color":"选项2","size":"10061"}}]}
+        """);
+    specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(99605L), java.util.Set.of(99604L),
+        true, true, false, beforeSavingSibling, List.of(), List.of(addedSibling), Map.of());
+    var removed = specChanges.sourceHistory(KIND, 99601L).stream().filter(task -> task.skuId() == 99604L).findFirst().orElseThrow();
+    assertThat(removed.snapshot().path("firstGroupSkuIds").toString()).isEqualTo("[99605]");
+    assertThat(removed.snapshot().path("peerSkuIds").toString()).isEqualTo("[]");
+  }
+
+  @Test
+  @Transactional
   void removedSpecsRetainPeersFromTheirOwnGenerationIncludingLegacyArchives() throws Exception {
     salePriceFixture();
     jdbc.update("""

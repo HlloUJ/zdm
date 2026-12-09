@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.function.BiFunction;
 import java.util.List;
 import java.util.Map;
@@ -259,11 +260,16 @@ public class CatalogSpecChanges {
     Map<Long,List<Task>> result = new HashMap<>();
     if (products.isEmpty()) return result;
     named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,"
-        + legacyPeers(kind, "v.deleted_snapshot") + " AS legacy_peer_ids FROM " + kind.variants() + " v"
+        + legacyPeers(kind, "v.deleted_snapshot") + " AS legacy_peer_ids,"
+        + legacyFirstGroupPeers(kind) + " AS legacy_first_group_ids FROM " + kind.variants() + " v"
         + " WHERE v." + kind.productKey() + " IN (:products) AND v.spec_deleted=TRUE"
         + " AND JSON_EXTRACT(v.deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY v.sku_order,v.id",
         Map.of("products", products), row -> {
           var snapshot = archivedSnapshot(row.getString("deleted_snapshot"), row.getString("legacy_peer_ids"));
+          var firstGroup = row.getString("legacy_first_group_ids");
+          if (snapshot instanceof ObjectNode archive && firstGroup != null) {
+            archive.set("firstGroupSkuIds", readSnapshot(firstGroup));
+          }
           result.computeIfAbsent(row.getLong("product_id"), key -> new ArrayList<>())
               .add(new Task(row.getLong("id"), "removed", snapshot, true, true, false));
         });
@@ -279,6 +285,21 @@ public class CatalogSpecChanges {
             AND (peer.created_at<v.updated_at OR (peer.created_at=v.updated_at AND peer.sku_order<=v.sku_order))
         ) END
         """.formatted(archive, kind.variants(), kind.productKey(), kind.productKey()).strip();
+  }
+
+  private String legacyFirstGroupPeers(Kind kind) {
+    return """
+        CASE WHEN JSON_LENGTH(JSON_EXTRACT(v.deleted_snapshot,'$.dimensions'))>1
+            AND JSON_EXTRACT(v.deleted_snapshot,'$.firstGroupSkuIds') IS NULL THEN (
+          SELECT COALESCE(JSON_ARRAYAGG(peer.id),JSON_ARRAY()) FROM %s peer
+          WHERE peer.%s=v.%s AND peer.id<>v.id
+            AND (peer.created_at<v.updated_at OR (peer.created_at=v.updated_at AND peer.sku_order<=v.sku_order))
+            AND (peer.spec_deleted=FALSE OR peer.updated_at>=v.updated_at)
+            AND TRIM(JSON_UNQUOTE(JSON_EXTRACT(peer.sales_attributes, CONCAT('$.', JSON_QUOTE(
+                JSON_UNQUOTE(JSON_EXTRACT(v.deleted_snapshot,'$.dimensions[0].key')))))))
+              = TRIM(JSON_UNQUOTE(JSON_EXTRACT(v.deleted_snapshot,'$.dimensions[0].values[0]')))
+        ) END
+        """.formatted(kind.variants(), kind.productKey(), kind.productKey()).strip();
   }
 
   private JsonNode archivedSnapshot(String data, String legacyPeers) {
@@ -338,6 +359,10 @@ public class CatalogSpecChanges {
       row.put("specRemoval", task.handled() ? "handled" : "pending");
       if (archive.has("peerSkuIds")) row.set("peerSkuIds", archive.get("peerSkuIds"));
       var archiveDimensions = archive.path("dimensions");
+      if (archive.has("firstGroupSkuIds")) {
+        row.set("firstGroupSkuIds", archive.get("firstGroupSkuIds"));
+        row.set("removedFirstGroupKey", archiveDimensions.path(0).path("key"));
+      }
       var removedLeaf = archiveDimensions.path(archiveDimensions.size() - 1).path("key");
       if (removedLeaf.isTextual()) row.put("removedLeafKey", removedLeaf.asText());
       insertLogSku(specs, row, task.skuId());
@@ -559,7 +584,7 @@ public class CatalogSpecChanges {
       if (draft == null) throw new IllegalArgumentException("删除规格草稿不能为空");
       var archive = json.createObjectNode().put("deletedDraft", true);
       ObjectNode variant = json.valueToTree(draft);
-      variant.remove(List.of("dimensionKeys", "peerVariantIndexes"));
+      variant.remove(List.of("dimensionKeys", "peerVariantIndexes", "firstGroupVariantIndexes"));
       String mode = "layered".equals(draft.displayMode()) ? "layered" : "single";
       variant.put("displayMode", mode);
       variant.put("variantLabel", Objects.toString(draft.variantLabel(), ""));
@@ -579,16 +604,10 @@ public class CatalogSpecChanges {
         var values = dimension.putArray("values");
         if (value != null && !value.isBlank()) values.add(value);
       }
-      var peers = archive.putArray("peerSkuIds");
-      var indexes = draft.peerVariantIndexes() == null ? List.<Integer>of() : draft.peerVariantIndexes();
       String leaf = keys.isEmpty() ? null : keys.getLast();
-      String leafValue = leaf == null ? "" : Objects.toString(attributes.get(leaf), "").trim();
-      for (Integer index : new java.util.LinkedHashSet<>(indexes)) {
-        if (index == null || index < 0 || index >= variants.size()) throw new IllegalArgumentException(STALE);
-        var peer = variants.get(index);
-        if (!leafValue.isEmpty() && leafValue.equals(Objects.toString(attributes(peer).get(leaf), "").trim())) {
-          peers.add(peer.getId());
-        }
+      addDraftPeers(archive.putArray("peerSkuIds"), draft.peerVariantIndexes(), variants, attributes, leaf);
+      if (keys.size() > 1 && draft.firstGroupVariantIndexes() != null) {
+        addDraftPeers(archive.putArray("firstGroupSkuIds"), draft.firstGroupVariantIndexes(), variants, attributes, keys.getFirst());
       }
       archive.set("variant", variant);
       long order = ++lastOrder;
@@ -607,6 +626,19 @@ public class CatalogSpecChanges {
     return archived;
   }
 
+  private void addDraftPeers(ArrayNode peers, List<Integer> indexes, List<? extends CatalogSpecVariant> variants,
+      Map<String, String> attributes, String key) {
+    if (indexes == null) return;
+    String value = key == null ? "" : Objects.toString(attributes.get(key), "").trim();
+    for (Integer index : new java.util.LinkedHashSet<>(indexes)) {
+      if (index == null || index < 0 || index >= variants.size()) throw new IllegalArgumentException(STALE);
+      var peer = variants.get(index);
+      if (!value.isEmpty() && value.equals(Objects.toString(attributes(peer).get(key), "").trim())) {
+        peers.add(peer.getId());
+      }
+    }
+  }
+
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores) {
     sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of(), Map.of());
@@ -620,7 +652,7 @@ public class CatalogSpecChanges {
     for (long sku : removed) {
       var previous = snapshot(before, sku, newVariants);
       removedSnapshots.put(sku, previous);
-      archiveSourceSku(kind, product, sku, previous);
+      archiveSourceSku(kind, product, sku, previous, before.path("销售规格"), newVariants);
     }
     jdbc.update("UPDATE " + kind.products() + " SET spec_revision=spec_revision+1 WHERE id=?", product);
     session.clearCache();
@@ -694,9 +726,30 @@ public class CatalogSpecChanges {
     }
   }
 
-  private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before) {
+  private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before, JsonNode variantsBefore,
+      List<? extends CatalogSpecVariant> submitted) {
     var supplierSnapshot = before.deepCopy();
     supplierSnapshot.remove(List.of("guide", "tiers"));
+    var dimensions = supplierSnapshot.path("dimensions");
+    if (dimensions.size() > 1) {
+      String key = dimensions.path(0).path("key").asText();
+      String value = dimensions.path(0).path("values").path(0).asText("").trim();
+      var firstGroup = supplierSnapshot.putArray("firstGroupSkuIds");
+      var ids = new LinkedHashSet<Long>();
+      for (var variant : variantsBefore) {
+        long id = variant.path("skuId").asLong();
+        if (id > 0 && id != sku && !variant.hasNonNull("specRemoval") && !value.isEmpty()
+            && value.equals(variant.path("salesAttributes").path(key).asText("").trim())) {
+          ids.add(id);
+        }
+      }
+      // Match new children linked by the editor while the original group was still active.
+      submitted.stream().filter(variant ->
+          (variant.getRemovalPeerSkuIds().contains(sku) || variant.getReactivatedFromSkuId() != null)
+              && !value.isEmpty() && value.equals(Objects.toString(attributes(variant).get(key), "").trim()))
+          .forEach(variant -> ids.add(variant.getId()));
+      ids.forEach(firstGroup::add);
+    }
     int updated = jdbc.update("UPDATE " + kind.variants() + " SET spec_deleted=TRUE, deleted_snapshot=?"
         + " WHERE " + kind.productKey() + "=? AND id=? AND spec_deleted=FALSE", supplierSnapshot.toString(), product, sku);
     if (updated != 1) throw new IllegalArgumentException(STALE);

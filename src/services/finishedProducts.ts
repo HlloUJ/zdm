@@ -73,6 +73,7 @@ export interface DeletedSpecDraft extends Omit<FinishedProductVariant,
   costPrice: number | null;
   dimensionKeys: string[];
   peerVariantIndexes: number[];
+  firstGroupVariantIndexes?: number[];
 }
 
 export interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {
