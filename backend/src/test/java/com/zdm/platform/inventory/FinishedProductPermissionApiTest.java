@@ -791,6 +791,73 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
         """, String.class, id)).containsExactly("CREATE", "UPDATE", offShelf ? "OFF_SHELF" : "SHELF");
   }
 
+  @Test void removingSavedDimensionValueKeepsOtherSkusAndCreatesRemovalTasks() throws Exception {
+    jdbc.update("""
+        INSERT INTO product_attributes (id,name,scope,value_type,attribute_role,created_by_account_id)
+        VALUES (99022,'颜色','finished','text','sales',1),(99023,'尺寸','finished','text','sales',1)
+        """);
+    ObjectNode product = sourceFixture("平台发布", "warehouse", true, false, List.of(99022L, 99023L));
+    long id = product.path("id").asLong();
+    String path = "/api/admin/finished-products/{id}/edit";
+    product.set("specDimensions", json.readTree("""
+        [{"key":"attribute_99022","name":"颜色","values":["白","黑"]},
+         {"key":"attribute_99023","name":"尺寸","values":["大","小","中"]}]
+        """));
+    var first = (ObjectNode) product.withArray("variants").get(0);
+    first.put("displayMode", "layered").put("variantLabel", "白 / 大")
+        .putObject("salesAttributes").put("attribute_99022", "白").put("attribute_99023", "大");
+    for (String[] combination : List.of(new String[]{"黑", "大", "2"}, new String[]{"白", "小", "3"}, new String[]{"黑", "中", "4"})) {
+      product.withArray("variants").addObject().put("displayMode", "layered")
+          .put("variantLabel", combination[0] + " / " + combination[1]).put("stock", Integer.parseInt(combination[2]))
+          .put("costPrice", 25).putObject("salesAttributes")
+          .put("attribute_99022", combination[0]).put("attribute_99023", combination[1]);
+    }
+    data(mvc.perform(put(path, id).contentType("application/json").content(json.writeValueAsBytes(product))));
+    sourceStatus(id, "selling");
+    ObjectNode edit = sourceRecord(id);
+    List<JsonNode> kept = new java.util.ArrayList<>();
+    List<Long> removed = new java.util.ArrayList<>();
+    for (var variant : edit.withArray("variants")) {
+      if ("大".equals(variant.path("salesAttributes").path("attribute_99023").asText())) removed.add(variant.path("id").asLong());
+      else kept.add(variant);
+    }
+    assertThat(removed).hasSize(2);
+    assertThat(kept).hasSize(2);
+    jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99026,1,'规格测试门店','cityPartner','enabled')");
+    jdbc.update("""
+        INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id)
+        VALUES(99026,1,99026,?,'warehouse',1)
+        """, id);
+    edit.put("status", edit.path("sourceStatus").asText())
+        .put("expectedSpecRevision", edit.path("specRevision").asLong()).put("totalStock", 7);
+    ((ObjectNode) edit.withArray("specDimensions").get(1)).putArray("values").add("小").add("中");
+    edit.putArray("variants").addAll(kept);
+    var updated = data(mvc.perform(put(path, id).contentType("application/json").content(json.writeValueAsBytes(edit))));
+    assertThat(updated.path("totalStock").asInt()).isEqualTo(7);
+    assertThat(updated.path("specDimensions").get(1).path("values")).isEqualTo(json.createArrayNode().add("小").add("中"));
+    var updatedSkuIds = java.util.stream.StreamSupport.stream(updated.withArray("variants").spliterator(), false)
+        .map(row -> row.path("id").asLong()).toList();
+    assertThat(updatedSkuIds).containsExactlyElementsOf(kept.stream().map(row -> row.path("id").asLong()).toList());
+    assertThat(jdbc.queryForList("""
+        SELECT sku_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=?
+          AND listing_id=0 AND task_state='removed' AND handled=FALSE
+        """, Long.class, "finished", id)).containsExactlyInAnyOrderElementsOf(removed);
+    assertThat(jdbc.queryForList("""
+        SELECT sku_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=?
+          AND listing_id=99026 AND task_state='removed' AND handled=FALSE
+        """, Long.class, "finished", id)).containsExactlyInAnyOrderElementsOf(removed);
+    var log = json.readTree(jdbc.queryForObject("""
+        SELECT change_details FROM finished_operation_logs WHERE product_id=?
+          AND business_client_code='supply-chain' AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        """, String.class, id));
+    assertThat(log.at("/总库存/before").asInt()).isEqualTo(14);
+    assertThat(log.at("/总库存/after").asInt()).isEqualTo(7);
+
+    edit.put("expectedSpecRevision", updated.path("specRevision").asLong()).putArray("variants");
+    mvc.perform(put(path, id).contentType("application/json").content(json.writeValueAsBytes(edit)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("至少保留一个规格"));
+  }
+
   private ObjectNode sourceFixture(String publisher,String status) throws Exception {
     return sourceFixture(publisher, status, true);
   }

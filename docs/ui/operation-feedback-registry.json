@@ -775,7 +775,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "5350eb0b4e8450c688f30c8358eff357a4bf38874eeb96757c6b1c81fefe27bc",
+      "script": "2fa7bab30c8df3dca97d81aac326bd114ea672aa8259f519146603aafd4e6788",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -831,7 +831,6 @@
         "click → operationLogsVisible = true": "view",
         "click → reactivateSpec(row)": "form",
         "click → removeSingleSpec(index)": "form",
-        "click → removeSpecValue(group.name, index)": "form",
         "click → resetSpecDialog": "form",
         "click → savePriceDrawer": "form",
         "click → scrollToFormSection(section.key)": "view",
@@ -871,7 +870,8 @@
         "click → cancelSpecReactivation(row)": "form",
         "dragstart → startSpecValueDrag($event, null, item.id)": "view",
         "drop → dropSpecValue($event, group.field, group.values, value.id)": "form",
-        "drop → dropSpecValue($event, null, singleSpecs, item.id)": "form"
+        "drop → dropSpecValue($event, null, singleSpecs, item.id)": "form",
+        "click → removeSpecValue(group.field, value.id)": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -4370,7 +4370,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 213,
+      "patchCount": 217,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5341,6 +5341,22 @@
         {
           "before": "      minWidth: 176,\n    })),\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', width: lockSavedSpecs.value ? 108 : 76, align: 'left', fixed: 'right' },\n  ];\n  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n",
           "after": "      minWidth: 176,\n    })),\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', align: 'left', fixed: 'right' },\n  ];\n  const createSalesColumn = (field: (typeof salesAttributeFields.value)[number]): PrimaryTableCol<TableRowData> => ({\n    colKey: field.key,\n    title: field.required ? requiredColumnTitle(field.label) : field.label,\n  });\n"
+        },
+        {
+          "before": "                  shape=\"square\"\n                  variant=\"text\"\n                  :theme=\"buttonTheme('delete')\"\n                  aria-label=\"删除属性值\"\n                  title=\"删除属性值\"\n                  :disabled=\"lockedLayeredValueIds.has(value.id)\"\n                  @click=\"removeSpecValue(group.name, index)\"\n                >\n                  <t-icon name=\"delete\" />\n                </t-button>\n                <t-button\n                  :theme=\"buttonTheme('create')\"\n",
+          "after": "                  shape=\"square\"\n                  variant=\"text\"\n                  :theme=\"buttonTheme('delete')\"\n                  aria-label=\"删除属性值\"\n                  title=\"删除属性值\"\n                  @click=\"removeSpecValue(group.field, value.id)\"\n                >\n                  <t-icon name=\"delete\" />\n                </t-button>\n                <t-button\n                  :theme=\"buttonTheme('create')\"\n"
+        },
+        {
+          "before": "  specToPriceRow,\n} = useFinishedStockSpecDialog({\n  onValidationFailed: () => rejectFormSubmission(specFormRoot.value),\n  validateAttributeDrafts,\n  validateAttributeRows,\n  validatedSpecDraftIds,\n  lockSavedSpecs,\n  specRows,\n  specMode,\n  singleSpecs,\n",
+          "after": "  specToPriceRow,\n} = useFinishedStockSpecDialog({\n  onValidationFailed: () => rejectFormSubmission(specFormRoot.value),\n  validateAttributeDrafts,\n  validateAttributeRows,\n  stageRemovedSpecs: (ids) => specRows.value.filter((row) => ids.has(row.id)).forEach(stageSpecRemoval),\n  validatedSpecDraftIds,\n  lockSavedSpecs,\n  specRows,\n  specMode,\n  singleSpecs,\n"
+        },
+        {
+          "before": "    priceRows.value = specRows.value.map(specToPriceRow);\n    adminFeedback.success(`已批量填充 ${matchedIds.size} 条规格`);\n  }\n  closePriceDrawer();\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n  if (!row) return;\n  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n",
+          "after": "    priceRows.value = specRows.value.map(specToPriceRow);\n    adminFeedback.success(`已批量填充 ${matchedIds.size} 条规格`);\n  }\n  closePriceDrawer();\n};\nconst stageSpecRemoval = (row: SpecRow) => {\n  if (row.reactivatedFromSkuId != null) return;\n  const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];\n  const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);\n  const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>\n    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));\n  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });\n  } else {\n    deletedSpecDrafts.value.set(row.id, {\n      row: {\n"
+        },
+        {
+          "before": "      },\n      dimensionKeys,\n      peers,\n    });\n  }\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst reactivateSpec = (row: SpecRow) => {\n  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {\n",
+          "after": "      },\n      dimensionKeys,\n      peers,\n    });\n  }\n};\nconst deleteSpec = (id: number) => {\n  const row = specRows.value.find((item) => item.id === id);\n  if (!row) return;\n  if (specRows.value.length === 1) {\n    adminFeedback.warning('至少保留一个规格');\n    return;\n  }\n  stageSpecRemoval(row);\n  specRows.value = specRows.value.filter((item) => item.id !== id);\n};\nconst reactivateSpec = (row: SpecRow) => {\n  if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;\n  if (!specRows.value.length) {\n"
         }
       ]
     },

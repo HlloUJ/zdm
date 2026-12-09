@@ -885,8 +885,7 @@
                   :theme="buttonTheme('delete')"
                   aria-label="删除属性值"
                   title="删除属性值"
-                  :disabled="lockedLayeredValueIds.has(value.id)"
-                  @click="removeSpecValue(group.name, index)"
+                  @click="removeSpecValue(group.field, value.id)"
                 >
                   <t-icon name="delete" />
                 </t-button>
@@ -2680,6 +2679,7 @@ const {
   onValidationFailed: () => rejectFormSubmission(specFormRoot.value),
   validateAttributeDrafts,
   validateAttributeRows,
+  stageRemovedSpecs: (ids) => specRows.value.filter((row) => ids.has(row.id)).forEach(stageSpecRemoval),
   validatedSpecDraftIds,
   lockSavedSpecs,
   specRows,
@@ -2825,17 +2825,12 @@ const savePriceDrawer = () => {
   }
   closePriceDrawer();
 };
-const deleteSpec = (id: number) => {
-  const row = specRows.value.find((item) => item.id === id);
-  if (!row) return;
-  if (specRows.value.length === 1) {
-    adminFeedback.warning('至少保留一个规格');
-    return;
-  }
+const stageSpecRemoval = (row: SpecRow) => {
+  if (row.reactivatedFromSkuId != null) return;
   const dimensionKeys = row.mode === 'layered' ? [...confirmedLayeredFields.value] : [];
   const leaf = (row.skuId != null ? editingProduct.value?.specDimensions?.at(-1)?.key : undefined) ?? dimensionKeys.at(-1);
   const peers = new Set((leaf == null ? [] : specRows.value.filter((item) =>
-    item.id !== id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));
+    item.id !== row.id && String(item[leaf] ?? '').trim() === String(row[leaf] ?? '').trim())).map(sourceRowIdentity));
   if (row.skuId != null) {
     stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf });
   } else {
@@ -2848,6 +2843,15 @@ const deleteSpec = (id: number) => {
       peers,
     });
   }
+};
+const deleteSpec = (id: number) => {
+  const row = specRows.value.find((item) => item.id === id);
+  if (!row) return;
+  if (specRows.value.length === 1) {
+    adminFeedback.warning('至少保留一个规格');
+    return;
+  }
+  stageSpecRemoval(row);
   specRows.value = specRows.value.filter((item) => item.id !== id);
 };
 const reactivateSpec = (row: SpecRow) => {

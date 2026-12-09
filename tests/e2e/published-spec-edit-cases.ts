@@ -64,8 +64,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         await expect(dialog.locator('.spec-group-title')).toHaveText(layerOrder);
       }
       await expect(values.first().locator('input')).toBeDisabled();
-      await expect(values.first().getByRole('button', { name: depth === 1 ? '删除规格项' : '删除属性值', exact: true }))
-        .toBeDisabled();
+      const remove = values.first().getByRole('button', { name: depth === 1 ? '删除规格项' : '删除属性值', exact: true });
+      if (depth === 1) await expect(remove).toBeDisabled();
+      else await expect(remove).toBeEnabled();
       const source = depth === 1 ? values.last() : values.first();
       const destination = depth === 1 ? values.first() : values.last();
       await source.locator('.spec-value-drag-handle').dragTo(destination, { targetPosition: { x: 10, y: 10 } });
@@ -272,6 +273,78 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(size).toBeDisabled();
   });
 
+  test('deleting a saved attribute value preserves sparse specifications and stages every affected SKU', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', 3);
+    const sizes = dialog.locator('.spec-group').filter({ hasText: '尺寸' });
+    const remove = sizes.getByRole('button', { name: '删除属性值', exact: true });
+    const sizeValues = sizes.getByPlaceholder('请输入尺寸', { exact: true });
+    const edit = page.getByRole('button', { name: '编辑规格', exact: true });
+    const table = page.locator('.spec-table-block');
+    const activeRows = table.getByText('删除', { exact: true });
+    await expect(sizeValues.first()).toHaveValue('大号');
+    await expect(sizeValues.first()).toBeDisabled();
+    await remove.first().click();
+    await expect(sizeValues).toHaveCount(1);
+    await dialog.getByRole('button', { name: '重置', exact: true }).click();
+    await expect(sizeValues).toHaveCount(2);
+    await remove.first().click();
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(activeRows).toHaveCount(4);
+    await expect(table.getByText('启用', { exact: true })).toHaveCount(0);
+
+    await edit.click();
+    await remove.first().click();
+    await remove.first().click();
+    await expect(page.getByText('至少保留一个规格', { exact: true })).toBeVisible();
+    await expect(sizeValues.first()).toHaveValue('小号');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(activeRows).toHaveCount(2);
+    await expect(table.getByText('启用', { exact: true })).toHaveCount(2);
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants, totalStock, specDimensions, deletedSpecDrafts } = (await saving).postDataJSON();
+    expect(variants).toHaveLength(2);
+    expect(variants).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 953, stock: 2, costPrice: 10 }),
+      expect.objectContaining({ id: 954, stock: 2, costPrice: 10 }),
+    ]));
+    expect(totalStock).toBe(4);
+    expect(specDimensions).toContainEqual(expect.objectContaining({ key: 'attribute_3', values: ['小号'] }));
+    expect(deletedSpecDrafts).toBeUndefined();
+  });
+
+  test('deleting and adding attribute values only creates combinations for the new value', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', 2);
+    const sizes = dialog.locator('.spec-group').filter({ hasText: '尺寸' });
+    const sizeValues = sizes.getByPlaceholder('请输入尺寸', { exact: true });
+    await expect(sizeValues.first()).toHaveValue('大号');
+    await sizes.getByRole('button', { name: '删除属性值', exact: true }).first().click();
+    await sizes.getByRole('button', { name: '新增属性值', exact: true }).click();
+    await sizeValues.last().fill('新增尺寸');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+
+    const table = page.locator('.spec-table-block');
+    await expect(table.getByText('删除', { exact: true })).toHaveCount(5);
+    const newRows = table.locator('tbody tr').filter({ has: page.getByRole('cell', { name: '新增尺寸', exact: true }) });
+    await expect(newRows).toHaveCount(2);
+    for (const row of await newRows.all()) {
+      await row.getByPlaceholder('请输入价格', { exact: true }).fill('15');
+      await row.locator('.quantity-editor input').fill('1');
+    }
+    const saving = page.waitForRequest((request) =>
+      request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
+    );
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants } = (await saving).postDataJSON();
+    const stored = variants.filter((row: { id?: number }) => row.id != null);
+    expect(stored.map((row: { id: number }) => row.id).sort()).toEqual([952, 953, 954]);
+    const added = variants.filter((row: { id?: number }) => row.id == null);
+    expect(added).toHaveLength(2);
+    expect(added.every((row: { salesAttributes: Record<string, string> }) => row.salesAttributes.attribute_3 === '新增尺寸')).toBe(true);
+  });
+
   for (const mode of ['single', 'layered'] as const) {
     test(`published ${mode} specification deletion keeps table and column widths stable`, async ({ page }) => {
       await page.setViewportSize({ width: 1694, height: 900 });
@@ -410,7 +483,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(savedValue).toHaveValue(mode === 'single' ? '标准款' : '白色');
       await expect(savedValue).toBeDisabled();
       const savedDeletes = dialog.getByRole('button', { name: mode === 'single' ? '删除规格项' : '删除属性值' });
-      for (const remove of await savedDeletes.all()) await expect(remove).toBeDisabled();
+      for (const remove of await savedDeletes.all()) {
+        if (mode === 'single') await expect(remove).toBeDisabled();
+        else await expect(remove).toBeEnabled();
+      }
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const noteInputs = table.getByPlaceholder(explanationInput, { exact: true });
       await expect(noteInputs).toHaveCount(2);

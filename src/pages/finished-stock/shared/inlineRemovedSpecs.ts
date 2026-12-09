@@ -59,6 +59,7 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
     return { row, ...spec, values, path: JSON.stringify(values), groupKey };
   });
   const presentPaths = new Set<string>();
+  const presentSkuIds = new Set<SpecId>();
   const remainingByDimension = new Map<string, Set<SpecId>>();
   const removedByPeer = new Map<string, Map<SpecId, SpecId[]>>();
   for (const { removed, values, path, skuId, groupKey, peerSkuIds } of entries) {
@@ -75,6 +76,7 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
     }
     presentPaths.add(path);
     if (skuId == null) continue;
+    presentSkuIds.add(skuId);
     values.forEach((value, index) => {
       if (!value) return;
       const key = `${index}:${value}`;
@@ -99,14 +101,14 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
     }
     relatedByDimension.set(key, related);
   }
-  return entries.filter(({ removed, groupKey, path, peerSkuIds }) => {
+  return entries.filter(({ removed, groupKey, path, skuId, peerSkuIds }) => {
     if (!removed) return true;
-    if (!groupKey || presentPaths.has(path)) return false;
+    if (!groupKey || (skuId != null && presentSkuIds.has(skuId))) return false;
     const remaining = remainingByDimension.get(groupKey);
     if (!remaining) return false;
     return peerSkuIds != null
       ? peerSkuIds.some((id) => (relatedByDimension.get(groupKey) ?? remaining).has(id))
-      : [...remaining].some((id) => typeof id === 'number' || !id.startsWith('draft:'));
+      : !presentPaths.has(path) && [...remaining].some((id) => typeof id === 'number' || !id.startsWith('draft:'));
   }).map(({ row }) => row);
 }
 

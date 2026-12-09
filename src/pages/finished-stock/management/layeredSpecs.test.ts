@@ -117,16 +117,24 @@ describe('删除规格按原 SKU 关系保留展示', () => {
   const savedReplacement = { ...freshDraft, skuId: 250 };
   const savedOtherBranch = { skuId: 200, dimensions: ['选项3', '10003'] };
 
-  it('原组还有规格时显示已删除行，重新创建同一组合时只显示新行', () => {
+  it('原组还有规格时保留已删除行，同名新增各占一行', () => {
     const partial = [archived, originalPeer];
     expect(visibleSalesSpecRows(partial, (row) => row)).toEqual(partial);
-    expect(visibleSalesSpecRows([...partial, freshDraft], (row) => row)).toEqual([originalPeer, freshDraft]);
-    expect(visibleSalesSpecRows([...partial, savedReplacement], (row) => row)).toEqual([originalPeer, savedReplacement]);
+    expect(visibleSalesSpecRows([...partial, freshDraft], (row) => row)).toEqual([...partial, freshDraft]);
+    expect(visibleSalesSpecRows([...partial, savedReplacement], (row) => row)).toEqual([...partial, savedReplacement]);
   });
 
   it('整组删除后，同名草稿和不同分支的新 SKU 都不会带回旧行', () => {
     expect(visibleSalesSpecRows([archived, freshDraft], (row) => row)).toEqual([freshDraft]);
     expect(visibleSalesSpecRows([archived, savedOtherBranch], (row) => row)).toEqual([savedOtherBranch]);
+    const removedPeer = { ...originalPeer, removed: true, peerSkuIds: [archived.skuId] };
+    expect(visibleSalesSpecRows([archived, removedPeer, savedReplacement, savedOtherBranch], (row) => row))
+      .toEqual([savedReplacement, savedOtherBranch]);
+  });
+
+  it('仍有在用的同一 SKU 时只显示其有效行', () => {
+    const restored = { ...savedReplacement, skuId: archived.skuId };
+    expect(visibleSalesSpecRows([archived, originalPeer, restored], (row) => row)).toEqual([originalPeer, restored]);
   });
 
   it('层级重新排序后仍按删除时的属性匹配原组', () => {
