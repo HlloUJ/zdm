@@ -2167,6 +2167,11 @@ async function openSpecConversionFixture(
   if (mode === 'layered' && (versionOptions?.archivedFirst || versionOptions?.sharedLeaf)) {
     product.variants[1].salesAttributes.attribute_3 = product.variants[0].salesAttributes.attribute_3;
     product.variants[1].variantLabel = '黑色 / 大号';
+    const sibling = product.variants[0];
+    product.variants.push({
+      ...sibling, id: 953, variantLabel: '白色 / 小号', stock: 1,
+      salesAttributes: { ...sibling.salesAttributes, attribute_3: '小号' },
+    });
   }
   if (versionOptions?.archivedFirst) {
     const variant = product.variants.shift()!;

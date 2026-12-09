@@ -173,7 +173,7 @@ it.each(['single', 'layered'])(
   },
 );
 
-it.each([2, 3])('keeps %i-layer log rows in the recorded branches until the last occurrence is removed', (depth) => {
+it.each([2, 3])('keeps %i-layer log rows in the recorded branches until the first group has no active children', (depth) => {
   const dimensions = [
     { key: 'color', name: '颜色', values: ['白', '黑'] },
     ...(depth === 3 ? [{ key: 'material', name: '材质', values: ['木'] }] : []),
@@ -206,14 +206,14 @@ it.each([2, 3])('keeps %i-layer log rows in the recorded branches until the last
   expect(vm.span({ rowIndex: 0, col: { colKey: 'color' } }).rowspan).toBe(2);
 
   return wrapper.setProps({ snapshot: after, other: before, side: 'after' }).then(async () => {
-    expect(vm.rows.map((row) => row.skuId)).toEqual([1, 2, 3, 4]);
-    expect(vm.rowState(vm.rows[0])).toBe('deleted');
+    expect(vm.rows.map((row) => row.skuId)).toEqual([3, 4]);
+    expect(vm.rows.map((row) => row.color)).toEqual(['黑', '黑']);
     expect(vm.span({ rowIndex: 0, col: { colKey: 'color' } }).rowspan).toBe(2);
 
     const all10011Removed = { ...after, 销售规格: [...after.销售规格.slice(0, 3), variant(4, '黑', '10011', 'handled')] };
     await wrapper.setProps({ snapshot: all10011Removed, other: after });
-    expect(vm.rows.map((row) => row.skuId)).toEqual([1, 3]);
-    expect(vm.rows.map((row) => row.color)).toEqual(['白', '黑']);
+    expect(vm.rows.map((row) => row.skuId)).toEqual([3]);
+    expect(vm.rows.map((row) => row.color)).toEqual(['黑']);
   });
 });
 
@@ -376,7 +376,7 @@ it('marks a restored SKU as added and labels it below its last dimension', () =>
 it('retains an archived specification in both snapshots when its original group still has a SKU', () => {
   const 规格维度 = [
     { key: 'color', name: '颜色', values: ['选项1', '选项2', '选项3'] },
-    { key: 'size', name: '尺寸', values: ['10003'] },
+    { key: 'size', name: '尺寸', values: ['10003', '10004'] },
   ];
   const first = {
     skuId: 1, displayMode: 'layered', salesAttributes: { color: '选项1', size: '10003' },
@@ -384,8 +384,13 @@ it('retains an archived specification in both snapshots when its original group 
   };
   const second = { skuId: 2, displayMode: 'layered', salesAttributes: { color: '选项2', size: '10003' } };
   const third = { skuId: 3, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10003' } };
+  const anotherFirst = { skuId: 6, displayMode: 'layered', salesAttributes: { color: '选项1', size: '10004' } };
+  const anotherThird = { skuId: 7, displayMode: 'layered', salesAttributes: { color: '选项3', size: '10004' } };
   const older = { ...first, skuId: 4, peerSkuIds: [5] };
-  const before = { 规格维度, 销售规格: [first, second, third, older, { ...third, skuId: 5, specRemoval: 'handled', peerSkuIds: [4] }] };
+  const before = {
+    规格维度,
+    销售规格: [first, anotherFirst, second, third, anotherThird, older, { ...third, skuId: 5, specRemoval: 'handled', peerSkuIds: [4] }],
+  };
   const after = { 规格维度, 销售规格: before.销售规格.map((row) =>
     row.skuId === 3 ? { ...row, specRemoval: 'handled', peerSkuIds: [2] } : row) };
   for (const side of ['before', 'after'] as const) {
@@ -394,8 +399,8 @@ it('retains an archived specification in both snapshots when its original group 
       props: { side, snapshot: side === 'before' ? before : after, other: side === 'before' ? after : before, supplyEdit: true },
     });
     const { rows } = wrapper.vm as unknown as { rows: Array<{ skuId: number; specLogState: string }> };
-    expect(rows.map((row) => row.skuId)).toEqual([1, 2, 3]);
+    expect(rows.map((row) => row.skuId)).toEqual([1, 6, 2, 3, 7]);
     expect(rows[0].specLogState).toBe('deleted');
-    expect(rows[2].specLogState).toBe(side === 'before' ? 'removed' : 'deleted');
+    expect(rows[3].specLogState).toBe(side === 'before' ? 'removed' : 'deleted');
   }
 });

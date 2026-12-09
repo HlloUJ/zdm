@@ -92,6 +92,21 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
   }
 
   for (const depth of [2, 3] as const) {
+    test(`published ${depth}-layer specification hides the first group after its last child is removed`, async ({ page }) => {
+      const dialog = await openEditor(page, 'layered', depth);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      const table = page.locator('.spec-table-block .t-table');
+      const firstGroup = table.getByRole('cell', { name: '白色', exact: true });
+      const remove = table.getByText('删除', { exact: true });
+      await remove.first().click();
+      await remove.first().click();
+      await expect(firstGroup).toBeVisible();
+      await remove.first().click();
+      await expect(firstGroup).toHaveCount(0);
+      await expect(table.getByRole('cell', { name: '黑色', exact: true })).toBeVisible();
+      await expect(table.locator('tbody tr')).toHaveCount(depth === 2 ? 2 : 1);
+    });
+
     test(`published ${depth}-layer specification colors include merged cells`, async ({ page }) => {
       const dialog = await openEditor(page, 'layered', depth);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
@@ -259,7 +274,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(original).toHaveClass(/spec-removal-handled/);
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
     await original.getByText('启用', { exact: true }).click();
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(3);
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
     await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
     await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
@@ -410,7 +425,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const rows = table.locator('tbody tr');
       const original = rows.first();
       const [height] = await specRowHeights(rows);
-      const expectedHeights = [height, height];
+      const expectedHeights = Array(mode === 'single' ? 2 : 3).fill(height);
       expect(await specRowHeights(rows)).toEqual(expectedHeights);
       await original.evaluate((element) => element.setAttribute('data-test-original-row', 'yes'));
       await original.getByText('删除', { exact: true }).click();
@@ -428,7 +443,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
       await expect(original).toContainText('10.00');
       await original.getByText('启用', { exact: true }).click();
-      await expect(rows).toHaveCount(2);
+      await expect(rows).toHaveCount(3);
       await expect(original).toHaveAttribute('data-test-original-row', 'yes');
       await expect(original).not.toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
@@ -456,7 +471,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         candidate.method() === 'PUT' && /products\/95\/edit$/.test(new URL(candidate.url()).pathname));
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const payload = (await request).postDataJSON();
-      expect(payload.variants).toHaveLength(2);
+      expect(payload.variants).toHaveLength(3);
       expect(payload.variants.find((row: { reactivatedFromSkuId?: number }) => row.reactivatedFromSkuId === 951))
         .toEqual(expect.objectContaining({
           reactivatedFromSkuId: 951,

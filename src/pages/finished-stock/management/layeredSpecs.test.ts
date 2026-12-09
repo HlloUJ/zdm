@@ -113,15 +113,27 @@ describe('分层规格的共用单元格', () => {
 describe('删除规格按原 SKU 关系保留展示', () => {
   const archived = { skuId: 400, dimensions: ['选项1', '10003'], removed: true, peerSkuIds: [300] };
   const originalPeer = { skuId: 300, dimensions: ['选项2', '10003'] };
+  const firstGroupOtherSpec = { skuId: 290, dimensions: ['选项1', '10004'] };
   const freshDraft = { dimensions: ['选项1', '10003'] };
   const savedReplacement = { ...freshDraft, skuId: 250 };
   const savedOtherBranch = { skuId: 200, dimensions: ['选项3', '10003'] };
 
   it('原组还有规格时保留已删除行，同名新增各占一行', () => {
-    const partial = [archived, originalPeer];
+    const partial = [archived, originalPeer, firstGroupOtherSpec];
     expect(visibleSalesSpecRows(partial, (row) => row)).toEqual(partial);
     expect(visibleSalesSpecRows([...partial, freshDraft], (row) => row)).toEqual([...partial, freshDraft]);
     expect(visibleSalesSpecRows([...partial, savedReplacement], (row) => row)).toEqual([...partial, savedReplacement]);
+  });
+
+  it.each([2, 3])('%i 层中没有有效子规格的第一层隐藏，其他第一层的同名规格仍显示', (depth) => {
+    const dimensions = (group: string, value: string) => [group, ...(depth === 3 ? ['专属值'] : []), value];
+    const firstRemoved = { ...archived, dimensions: dimensions('选项1', '10003') };
+    const activePeer = { ...originalPeer, dimensions: dimensions('选项2', '10003') };
+    const lastChild = { ...firstGroupOtherSpec, dimensions: dimensions('选项1', '10004') };
+    const lastRemoved = { ...lastChild, removed: true };
+    expect(visibleSalesSpecRows([firstRemoved, activePeer, lastChild], (row) => row))
+      .toEqual([firstRemoved, activePeer, lastChild]);
+    expect(visibleSalesSpecRows([firstRemoved, activePeer, lastRemoved], (row) => row)).toEqual([activePeer]);
   });
 
   it('整组删除后，同名草稿和不同分支的新 SKU 都不会带回旧行', () => {
