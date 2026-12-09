@@ -127,9 +127,9 @@ public class StoreSelectionCatalog {
     var store = require(context);
     validatePage(page, pageSize, List.of(5, 10, 20, 40));
     var args = parameters(store);
+    // Match the operations tab's effective state, which treats zero stock as sold out.
     String sql = "SELECT * FROM (" + sourceSelect("finished") + " UNION ALL " + sourceSelect("accessory")
-        + ") catalog WHERE status='selling' AND source_status IN ('selling','soldOut')"
-        + " AND operations_deleted=FALSE";
+        + ") catalog WHERE status='selling' AND operations_deleted=FALSE AND total_stock<>0";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
       sql += " AND LOCATE(:keyword,name)>0"; args.put("keyword", keyword.trim());
@@ -161,7 +161,8 @@ public class StoreSelectionCatalog {
     var rows = named.queryForList(sql + " ORDER BY created_at DESC,product_type ASC,id DESC LIMIT :limit OFFSET :offset", args);
     addColleagueNames(store, "finished", rows);
     addColleagueNames(store, "accessory", rows);
-    return new Page(rows.stream().map(this::project).toList(), total == null ? 0 : total, page, pageSize);
+    return new Page(rows.stream().map(row -> project(row, information(row))).toList(),
+        total == null ? 0 : total, page, pageSize);
   }
 
   public Page selection(String context, String type, int page, int pageSize) {
@@ -219,13 +220,21 @@ public class StoreSelectionCatalog {
     unowned.forEach(row -> row.put("selected_by_name", names.get(number(row.get("id")))));
   }
 
-  static boolean browsable(Map<String, Object> row) {
-    return row != null && "selling".equals(row.get("status"))
-        && List.of("selling", "soldOut").contains(row.get("source_status"))
-        && !flag(row.get("operations_deleted"));
+  private static boolean operationsSelling(Map<String, Object> row) {
+    return row != null && "selling".equals(row.get("status")) && !flag(row.get("operations_deleted"));
   }
 
-  private Map<String, Object> information(String type, Long id) {
+  static boolean selectableSource(Map<String, Object> row) {
+    return operationsSelling(row) && List.of("selling", "soldOut").contains(row.get("source_status"));
+  }
+
+  private static boolean visibleInCatalog(Map<String, Object> row) {
+    return operationsSelling(row) && number(row.get("total_stock")) != 0;
+  }
+
+  private Map<String, Object> information(Map<String, Object> row) {
+    String type = (String) row.get("product_type");
+    Long id = number(row.get("id"));
     Object detail = "finished".equals(type) ? finished.selectionCenterDetail(id) : accessory.selectionCenterDetail(id);
     Map<String, Object> map = json.convertValue(detail, new TypeReference<LinkedHashMap<String, Object>>() {});
     List<Map<String, Object>> skus = json.convertValue(map.get("skus"), new TypeReference<List<Map<String, Object>>>() {});
@@ -244,13 +253,14 @@ public class StoreSelectionCatalog {
     return detail(context, type, id, true);
   }
 
-  private Detail detail(String context, String type, Long id, boolean includeRemovedSpecs) {
+  private Detail detail(String context, String type, Long id, boolean catalogView) {
     var store = require(context); validType(type);
     var row = sourceRow(store, type, id);
-    if (!browsable(row)) { throw new IllegalArgumentException("商品当前不可用"); }
+    boolean available = catalogView ? visibleInCatalog(row) : selectableSource(row);
+    if (!available) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
-    Map<String, Object> info = information(type, id);
-    if (includeRemovedSpecs) {
+    Map<String, Object> info = information(row);
+    if (catalogView) {
       var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
       var removed = removedSpecs(kind, id, store.storeLevelId(), info);
       if (!removed.isEmpty()) info.put("removedSpecs", removed);
@@ -345,8 +355,7 @@ public class StoreSelectionCatalog {
   }
 
   private Product project(Map<String, Object> row) {
-    String type = (String) row.get("product_type");
-    return project(row, browsable(row) ? information(type, number(row.get("id"))) : Map.of());
+    return project(row, selectableSource(row) ? information(row) : Map.of());
   }
 
   private Product project(Map<String, Object> row, Map<String, Object> info) {
@@ -355,7 +364,7 @@ public class StoreSelectionCatalog {
     boolean added = flag(row.get("added_to_store"));
     boolean sold = "soldOut".equals(row.get("source_status")) || number(row.get("total_stock")) <= 0;
     if (added) { reasons.add("该商品已加入门店，请勿重复添加。"); }
-    if (!browsable(row)) { reasons.add("商品已下架，无法加入门店。"); }
+    if (!selectableSource(row)) { reasons.add("商品已下架，无法加入门店。"); }
     if (sold) { reasons.add("该商品已售完，无法加入门店。"); }
     if (!canMaintain(type)) { reasons.add("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限"); }
     List<BigDecimal> prices = new ArrayList<>();

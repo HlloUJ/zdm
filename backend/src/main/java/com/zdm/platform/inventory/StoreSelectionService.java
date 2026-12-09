@@ -168,7 +168,7 @@ public class StoreSelectionService {
       throw new IllegalArgumentException("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限，无法加入门店。");
     }
     var source = catalog.sourceRow(store, type, productId);
-    if (!StoreSelectionCatalog.browsable(source)) { throw new IllegalArgumentException("商品已下架，无法加入门店。"); }
+    if (!StoreSelectionCatalog.selectableSource(source)) { throw new IllegalArgumentException("商品已下架，无法加入门店。"); }
     // Repeat the store-wide existence query while the shared source lock is held. Recycle/generations count too.
     Long exists = jdbc.queryForObject("SELECT COUNT(*) FROM store_" + type + "_products WHERE store_id=? AND "
         + type + "_product_id=?", Long.class, store.storeId(), productId);

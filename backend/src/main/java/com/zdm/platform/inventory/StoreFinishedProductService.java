@@ -236,8 +236,7 @@ public class StoreFinishedProductService {
   public PoolDetail selectionCenterDetail(Long id) {
     var store = scopes.require();
     Long available = jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=?"
-        + " AND status='selling' AND source_status IN ('selling','soldOut')"
-        + " AND operations_deleted=FALSE", Long.class, id);
+        + " AND status='selling' AND operations_deleted=FALSE", Long.class, id);
     if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
     FinishedProduct product = publicProduct(id);
     String categoryName = poolCategoryPath(product.getCategoryId());

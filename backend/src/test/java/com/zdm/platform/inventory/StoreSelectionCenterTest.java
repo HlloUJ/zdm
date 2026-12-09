@@ -326,10 +326,15 @@ class StoreSelectionCenterTest {
     }
     assertThatThrownBy(() -> catalog.products(context(),"",List.of(),List.of(),"accessory",1L,1,20)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> catalog.counts("1:20:1")).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
-    assertThat(catalog.detail(context(),"finished",1L).information().get("skus").toString()).doesNotContain("guidePrice");
-    jdbc.update("UPDATE finished_products SET total_stock=0,source_status='soldOut' WHERE id=1");
-    var sold=catalog.products(context(),"餐桌",List.of(),List.of(),null,null,1,20).records().getFirst();
-    assertThat(sold.soldOut()).isTrue();assertThat(sold.canAdd()).isFalse();
+    assertThat(catalog.displayDetail(context(),"finished",1L).information().get("skus").toString()).doesNotContain("guidePrice");
+    assertThat(service.add(context(), "finished", 1L)).isTrue();
+    jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=1");
+    assertThat(catalog.products(context(), "餐桌", List.of(), List.of(), null, null, 1, 20).total()).isZero();
+    assertThatThrownBy(() -> catalog.displayDetail(context(), "finished", 1L))
+        .hasMessage("商品当前不可用");
+    var sold = catalog.selection(context(), "finished", 1, 5).records().getFirst();
+    assertThat(sold.soldOut()).isTrue();
+    assertThat(sold.canAdd()).isFalse();
   }
 
   @Test void personalPersistenceOrderingRemovalAndPermissionChanges() {
@@ -366,6 +371,7 @@ class StoreSelectionCenterTest {
     jdbc.update("UPDATE finished_products SET source_status='offShelf' WHERE id=2");
     var result=service.join(context(),"partial-request-0001");
     assertThat(result.total()).isEqualTo(2);assertThat(result.successCount()).isEqualTo(1);assertThat(result.failureCount()).isEqualTo(1);
+    assertThat(result.failures().getFirst().code()).isEqualTo("SOURCE_UNAVAILABLE");
     assertThat(catalog.counts(context()).get("finished")).isEqualTo(1);
     assertThat(service.join(context(),"partial-request-0001")).isEqualTo(result);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_products",Long.class)).isEqualTo(1);
