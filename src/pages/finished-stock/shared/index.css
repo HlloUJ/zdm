@@ -276,6 +276,13 @@
   inline-size: 100%;
 }
 
+/* Keep the same height as an editable price cell with its reserved feedback space. */
+:deep(.spec-table-block--stable-feedback .t-table__content > table > tbody > tr) {
+  height: calc(
+    var(--td-comp-size-m) + 2 * var(--td-comp-margin-m) + 2 * var(--td-comp-paddingTB-m) + 1px
+  );
+}
+
 /* Short table feedback uses the price row's existing reserved space. */
 :deep(.spec-table-block--stable-feedback .t-input__tips) {
   margin-bottom: calc(-1 * var(--td-line-height-body-small));
@@ -398,7 +405,7 @@
 
 .single-spec-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
   gap: var(--td-comp-margin-s);
 }
@@ -474,6 +481,10 @@
   cursor: not-allowed;
   background: var(--td-bg-color-secondarycontainer);
   border-color: var(--td-component-border);
+}
+
+.spec-attr-tag.disabled[draggable='true'] {
+  cursor: grab;
 }
 
 .layered-empty {

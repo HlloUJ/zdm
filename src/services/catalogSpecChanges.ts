@@ -2,10 +2,14 @@ export interface CatalogSpecTask {
   skuId: number;
   state: 'pricing' | 'removed';
   handled?: boolean;
+  supplierRemoved?: boolean;
+  operationsRemoved?: boolean;
   snapshot?: {
+    deletedDraft?: boolean;
     variant?: {
       variantLabel: string;
       salesAttributes?: Record<string, string>;
+      specGroupIds?: Record<string, string>;
       displayMode?: 'single' | 'layered';
       material?: string;
       lengthValue?: string;
@@ -13,13 +17,23 @@ export interface CatalogSpecTask {
       sizeValue?: string;
       stock?: number | null;
       costPrice?: number | null;
+      priceMode?: 'auto' | 'manual';
       salePrice?: number | null;
       saleCoefficient?: number | null;
     };
+    peerSkuIds?: number[];
+    firstGroupSkuIds?: number[];
     attributeNames?: Record<string, string>;
     dimensions?: { key: string; name: string; values: string[] }[];
-    guide?: { price?: number | null; priceCoefficient?: number | null };
-    tiers?: { storeLevelId?: number; storeLevelName?: string; price?: number | null; priceCoefficient?: number | null }[];
+    guide?: { price?: number | null; priceCoefficient?: number | null; priceSource?: 'auto' | 'manual' };
+    tiers?: {
+      storeLevelId?: number;
+      storeLevelName?: string;
+      price?: number | null;
+      priceCoefficient?: number | null;
+      priceSource?: 'auto' | 'manual';
+      sourceConfigurationId?: number;
+    }[];
   };
 }
 

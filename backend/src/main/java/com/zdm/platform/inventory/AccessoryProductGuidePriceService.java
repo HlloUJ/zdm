@@ -42,7 +42,16 @@ public class AccessoryProductGuidePriceService {
     if (requestedPrices == null || requestedPrices.isEmpty()) {
       throw new IllegalArgumentException("请完善每个配件规格的指导价");
     }
-    var previous = listPrices(productId).stream().collect(Collectors.toMap(AccessoryProductGuidePrice::getSkuId, java.util.function.Function.identity()));
+    var normalized = normalizePrices(productId, requestedPrices, listPrices(productId), false);
+    mapper.delete(Wrappers.<AccessoryProductGuidePrice>lambdaQuery()
+        .eq(AccessoryProductGuidePrice::getAccessoryProductId, productId)
+        .in(AccessoryProductGuidePrice::getSkuId, normalized.stream().map(AccessoryProductGuidePrice::getSkuId).toList()));
+    normalized.forEach(mapper::insert);
+  }
+
+  List<AccessoryProductGuidePrice> normalizePrices(Long productId, List<AccessoryProductGuidePrice> requestedPrices,
+      List<AccessoryProductGuidePrice> previousPrices, boolean preserveArchived) {
+    var previous = previousPrices.stream().collect(Collectors.toMap(AccessoryProductGuidePrice::getSkuId, java.util.function.Function.identity()));
     var setting = settingMapper.selectById(1L);
     List<AccessoryProductGuidePrice> normalized = requestedPrices.stream()
         .map(price -> {
@@ -53,6 +62,12 @@ public class AccessoryProductGuidePriceService {
               : price.getPriceSource();
           if (!List.of("auto", "manual").contains(source)) {
             throw new IllegalArgumentException("指导价来源不正确");
+          }
+          if (preserveArchived && existing != null && source.equals(existing.getPriceSource())
+              && existing.getPriceCoefficient() != null && existing.getPrice() != null
+              && normalizedPrice.getPriceCoefficient().compareTo(existing.getPriceCoefficient()) == 0
+              && normalizedPrice.getPrice().compareTo(existing.getPrice()) == 0) {
+            return existing;
           }
           if ("auto".equals(source) && (setting == null
               || normalizedPrice.getPriceCoefficient().compareTo(setting.getPriceCoefficient()) != 0)) {
@@ -66,10 +81,7 @@ public class AccessoryProductGuidePriceService {
     if (distinctVariants != normalized.size()) {
       throw new IllegalArgumentException("同一配件规格只能填写一条指导价");
     }
-    mapper.delete(Wrappers.<AccessoryProductGuidePrice>lambdaQuery()
-        .eq(AccessoryProductGuidePrice::getAccessoryProductId, productId)
-        .in(AccessoryProductGuidePrice::getSkuId, normalized.stream().map(AccessoryProductGuidePrice::getSkuId).toList()));
-    normalized.forEach(mapper::insert);
+    return normalized;
   }
 
   private AccessoryProductGuidePrice normalize(Long productId, AccessoryProductGuidePrice price) {

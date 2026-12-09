@@ -75,6 +75,140 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     }
     return p;
   }
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void reactivatingKeepsOriginalSkuWhileSourceRejectsRemovingLastSku(String scope) throws Exception {
+    var request = fixture(scope);
+    var variants = (com.fasterxml.jackson.databind.node.ArrayNode) request.path("variants");
+    variants.add(((ObjectNode) variants.get(0)).deepCopy().put("variantLabel", "将删除的规格"));
+    var original = create(scope, request);
+    long id = original.path("id").asLong();
+    jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
+    var remove = original.deepCopy();
+    var archived = (ObjectNode) ((com.fasterxml.jackson.databind.node.ArrayNode) remove.path("variants")).remove(1);
+    long archivedId = archived.path("id").asLong();
+    var removed = updateSource(scope, id, remove, 0);
+    assertThat(removed.path("specChanges").get(0).path("skuId").asLong()).isEqualTo(archivedId);
+    archived.remove("id");
+    archived.put("reactivatedFromSkuId", archivedId).put("variantLabel", "重新启用的规格").put("stock", 4).put("costPrice", 19);
+    ((com.fasterxml.jackson.databind.node.ArrayNode) removed.path("variants")).add(archived);
+    var restored = updateSource(scope, id, removed, 1);
+    var restoredSku = restored.path("variants").get(1);
+    assertThat(restoredSku.path("id").asLong()).isEqualTo(archivedId);
+    assertThat(restoredSku.path("costPrice").decimalValue()).isEqualByComparingTo("19");
+    assertThat(restoredSku.path("stock").asInt()).isEqualTo(4);
+    assertThat(restored.path("specChanges").size()).isZero();
+    assertThat(jdbc.queryForObject("SELECT spec_deleted FROM " + scope + "_product_variants WHERE id=?", Boolean.class, archivedId)).isFalse();
+    assertThat(jdbc.queryForObject("SELECT task_state FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=0 AND sku_id=?",
+        String.class, scope, id, archivedId)).isEqualTo("pricing");
+    restored.putArray("variants");
+    restored.put("expectedSpecRevision", 2);
+    mvc.perform(put(endpoint(scope) + "/{id}/edit", id).contentType("application/json").content(json.writeValueAsBytes(restored)))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("至少保留一个规格"));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_product_variants WHERE " + scope + "_product_id=? AND spec_deleted=FALSE",
+        Long.class, id)).isEqualTo(2L);
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void replacingAnUnsavedRemovalUpdatesTheActiveSku(String scope) throws Exception {
+    var original = create(scope, fixture(scope));
+    long id = original.path("id").asLong();
+    jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
+    var draft = (ObjectNode) original.path("variants").get(0);
+    long sku = draft.path("id").asLong();
+    draft.remove("id");
+    draft.put("reactivatedFromSkuId", sku).put("stock", 4).put("costPrice", 19);
+    var updated = updateSource(scope, id, original, 0);
+    assertThat(updated.path("variants").get(0).path("id").asLong()).isEqualTo(sku);
+    assertThat(updated.path("totalStock").asInt()).isEqualTo(4);
+    assertThat(updated.path("specRevision").asLong()).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_operation_logs WHERE product_id=?"
+        + " AND business_client_code='supply-chain' AND operation_type='UPDATE'", Long.class, id)).isEqualTo(1L);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND sku_id=?",
+        Long.class, scope, id, sku)).isZero();
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void deletedDraftsSkipRequiredFieldsAndShareTheProductEditLog(String scope) throws Exception {
+    var original = create(scope, fixture(scope));
+    long id = original.path("id").asLong();
+    jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
+    jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99014,1,'草稿归档门店','cityPartner','enabled')");
+    jdbc.update("INSERT INTO store_" + scope + "_products(id,tenant_id,store_id," + scope
+        + "_product_id,selected_by_account_id) VALUES(99015,1,99014,?,1)", id);
+    var drafts = original.putArray("deletedSpecDrafts");
+    drafts.addObject().put("variantLabel", "未填写的删除草稿").put("displayMode", "single");
+    drafts.addObject().put("variantLabel", "有数量的删除草稿").put("displayMode", "single").put("stock", 7);
+    var saved = updateSource(scope, id, original, 0);
+    assertThat(saved.path("specRevision").asLong()).isEqualTo(1L);
+    assertThat(saved.path("totalStock").asInt()).isEqualTo(3);
+    assertThat(saved.path("variants")).hasSize(1);
+    assertThat(saved.path("specChanges")).hasSize(2);
+    var deleted = saved.path("specChanges").get(0);
+    long sku = deleted.path("skuId").asLong();
+    assertThat(deleted.path("state").asText()).isEqualTo("removed");
+    assertThat(deleted.path("handled").asBoolean()).isTrue();
+    assertThat(deleted.at("/snapshot/variant/costPrice").isNull()).isTrue();
+    assertThat(deleted.at("/snapshot/variant/stock").isNull()).isTrue();
+    assertThat(saved.path("specChanges").get(1).at("/snapshot/variant/stock").asInt()).isEqualTo(7);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_product_variants WHERE "
+        + scope + "_product_id=? AND spec_deleted=TRUE AND stock=0", Long.class, id)).isEqualTo(2L);
+    var states = jdbc.queryForList("""
+        SELECT CONCAT(listing_id,':',task_state,':',handled) FROM catalog_spec_tasks
+        WHERE product_kind=? AND product_id=? ORDER BY listing_id,sku_id
+        """, String.class, scope, id);
+    assertThat(states).containsExactly("0:removed:1", "0:removed:1", "99015:removed:1", "99015:removed:1");
+    var storeSnapshot = json.readTree(jdbc.queryForObject("""
+        SELECT snapshot FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=99015 AND sku_id=?
+        """, String.class, scope, id, sku));
+    assertThat(storeSnapshot.path("variant").has("costPrice")).isFalse();
+
+    var logRows = jdbc.queryForList("SELECT change_details FROM " + scope + "_operation_logs WHERE product_id=? "
+        + "AND business_client_code='supply-chain' AND operation_type='UPDATE'", String.class, id);
+    assertThat(logRows).hasSize(1);
+    var log = json.readTree(logRows.getFirst());
+    assertThat(log.at("/销售规格/before")).hasSize(1);
+    assertThat(log.at("/销售规格/after")).hasSize(3);
+    assertThat(log.at("/销售规格/after")).filteredOn(row -> row.path("specRemoval").asText().equals("handled"))
+        .extracting(row -> row.path("variantLabel").asText()).containsExactlyInAnyOrder("未填写的删除草稿", "有数量的删除草稿");
+    assertThat(log.has("总库存")).isFalse();
+
+    var restored = saved.deepCopy();
+    ((com.fasterxml.jackson.databind.node.ArrayNode) restored.path("variants")).addObject()
+        .put("variantLabel", "未填写的删除草稿").put("reactivatedFromSkuId", sku)
+        .put("displayMode", "single").put("costPrice", 19).put("stock", 4)
+        .putObject("salesAttributes").put("attribute_57", "旧选项");
+    var active = updateSource(scope, id, restored, 1);
+    assertThat(active.path("totalStock").asInt()).isEqualTo(7);
+    assertThat(active.path("variants").get(1).path("id").asLong()).isEqualTo(sku);
+    assertThat(jdbc.queryForList("""
+        SELECT CONCAT(listing_id,':',task_state,':',handled) FROM catalog_spec_tasks
+        WHERE product_kind=? AND product_id=? AND sku_id=? ORDER BY listing_id
+        """, String.class, scope, id, sku)).containsExactly("0:pricing:0", "99015:removed:1");
+  }
+
+  @ParameterizedTest @ValueSource(strings={"finished","accessory"})
+  void initialProductSaveAlsoRetainsDeletedDrafts(String scope) throws Exception {
+    var request = fixture(scope);
+    request.putArray("deletedSpecDrafts").addObject().put("variantLabel", "新建时删除").put("displayMode", "single");
+    var created = create(scope, request);
+    long id = created.path("id").asLong();
+    assertThat(created.path("variants")).hasSize(1);
+    assertThat(created.path("specChanges")).hasSize(1);
+    assertThat(created.path("specChanges").get(0).path("handled").asBoolean()).isTrue();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM catalog_spec_tasks WHERE product_kind=? AND product_id=?",
+        Long.class, scope, id)).isZero();
+    var change = json.readTree(jdbc.queryForObject("SELECT change_details FROM " + scope + "_operation_logs WHERE product_id=? "
+        + "AND business_client_code='supply-chain' AND operation_type='CREATE'", String.class, id));
+    assertThat(change.at("/销售规格/after")).hasSize(2);
+  }
+
+  private ObjectNode updateSource(String scope, long id, ObjectNode request, long revision) throws Exception {
+    request.put("expectedSpecRevision", revision);
+    var result = mvc.perform(put(endpoint(scope) + "/{id}/edit", id).contentType("application/json").content(json.writeValueAsBytes(request)))
+        .andExpect(status().isOk()).andReturn();
+    return (ObjectNode) json.readTree(result.getResponse().getContentAsByteArray()).path("data");
+  }
+
   private ObjectNode create(String scope,ObjectNode payload) throws Exception {
     return (ObjectNode)json.readTree(mvc.perform(post(endpoint(scope)).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("data");
   }

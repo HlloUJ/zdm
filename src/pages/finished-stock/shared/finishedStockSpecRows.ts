@@ -92,6 +92,7 @@ export const useFinishedStockSpecRows = (
               : 'auto',
           quantity: variant.stock,
           skuId: variant.id,
+          specGroupIds: variant.specGroupIds,
           markupPrices: createMarkupEditors(markupPrices),
         });
       });
@@ -120,6 +121,7 @@ export const useFinishedStockSpecRows = (
       size: variant?.sizeValue ?? variant?.salesAttributes?.size ?? '',
       id: -task.skuId,
       skuId: task.skuId,
+      specGroupIds: variant?.specGroupIds,
       specText: variant?.variantLabel ?? String(task.skuId),
       mode: variant?.displayMode ?? (snapshot?.dimensions?.length ? 'layered' : 'single'),
       cost: variant?.costPrice == null ? '' : String(variant.costPrice),

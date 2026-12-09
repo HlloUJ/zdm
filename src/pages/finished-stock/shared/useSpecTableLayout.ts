@@ -1,21 +1,38 @@
-import { computed, nextTick, onUpdated, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onUpdated, onBeforeUnmount, ref, watch, type ComputedRef } from 'vue';
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 
-/** Only used by the three terminal specification editors. Keep feedback out of width measurement. */
-export function useSpecTableLayout() {
+/** Keep the measured column widths when a row switches from display to editing. */
+export function useSpecTableLayout<T extends PrimaryTableCol>(
+  baseColumns: ComputedRef<T[]>,
+  editorWidths: ComputedRef<ReadonlyMap<string, number>>,
+  retainWidths: ComputedRef<boolean>,
+) {
   const tableElement = ref<HTMLElement>();
   const widths = ref<number[]>([]);
+  const viewportWidth = ref(0);
   let signature = '';
   let version = 0;
   let disposed = false;
-  const contentWidth = computed(() =>
-    widths.value.length ? `max(100%, ${widths.value.reduce((sum, width) => sum + width, 0)}px)` : 'max-content',
-  );
-  const fitColumns = <T extends PrimaryTableCol>(columns: T[]): T[] =>
-    columns.map((column, index) => ({
-      ...column,
-      ...(widths.value.length === columns.length && widths.value[index] ? { width: widths.value[index] } : {}),
-    }));
+  const measured = computed(() => widths.value.length > 0 && widths.value.length === baseColumns.value.length);
+  const fixedLayout = computed(() => measured.value && editorWidths.value.size > 0);
+  const fittedWidths = computed(() => {
+    if (!measured.value) return [];
+    const fitted = baseColumns.value.map((column, index) =>
+      Math.max(widths.value[index], editorWidths.value.get(String(column.colKey)) ?? 0),
+    );
+    const unusedWidth = viewportWidth.value - fitted.reduce((sum, width) => sum + width, 0);
+    const flexibleCount = baseColumns.value.filter((column) => !column.fixed).length;
+    if (unusedWidth <= 0 || !flexibleCount) return fitted;
+    // Keep pinned cells at their measured content size when the table is wider than its columns.
+    const extra = unusedWidth / flexibleCount;
+    return fitted.map((width, index) => baseColumns.value[index].fixed ? width : width + extra);
+  });
+  const contentWidth = computed(() => fittedWidths.value.length
+    ? `max(100%, ${fittedWidths.value.reduce((sum, width) => sum + width, 0)}px)`
+    : 'max-content');
+  const columns = computed(() => baseColumns.value.map((column, index) => fittedWidths.value[index]
+    ? { ...column, width: fittedWidths.value[index] }
+    : column));
   const layoutSignature = () => {
     const element = tableElement.value;
     return JSON.stringify([
@@ -24,30 +41,37 @@ export function useSpecTableLayout() {
       Array.from(element?.querySelectorAll('.spec-name-cell') ?? [], (cell) => cell.textContent).sort(),
     ]);
   };
+  const captureWidths = () => {
+    const headers = tableElement.value?.querySelectorAll('.t-table__content > table > thead th');
+    if (!headers?.length) return;
+    const measuredWidths = Array.from(headers, (header) => Math.ceil(header.getBoundingClientRect().width));
+    if (measuredWidths.every((width) => width > 0)) {
+      version += 1;
+      widths.value = measuredWidths;
+    }
+  };
   const measure = async () => {
+    if (fixedLayout.value) return;
     const current = ++version;
     signature = layoutSignature();
     widths.value = [];
     await nextTick();
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     if (disposed || current !== version) return;
-    const headers = tableElement.value?.querySelectorAll('thead th');
-    if (!headers?.length) return;
-    const measured = Array.from(headers, (header) => Math.ceil(header.getBoundingClientRect().width));
-    if (measured.every((width) => width > 0)) widths.value = measured;
+    captureWidths();
   };
   watch(
     tableElement,
     (element, _previous, onCleanup) => {
       if (!element) return;
-      let previousWidth = element.getBoundingClientRect().width;
+      const viewport = element.querySelector<HTMLElement>('.t-table__content') ?? element;
       const observer = new ResizeObserver(() => {
-        const width = element.getBoundingClientRect().width;
-        if (Math.abs(width - previousWidth) < 1) return;
-        previousWidth = width;
+        if (viewport.clientWidth === viewportWidth.value) return;
+        viewportWidth.value = viewport.clientWidth;
         void measure();
       });
-      observer.observe(element);
+      observer.observe(viewport);
+      viewportWidth.value = viewport.clientWidth;
       void measure();
       onCleanup(() => {
         observer.disconnect();
@@ -57,11 +81,15 @@ export function useSpecTableLayout() {
     { flush: 'post' },
   );
   onUpdated(() => {
-    if (tableElement.value && signature !== layoutSignature()) void measure();
+    if (!tableElement.value) return;
+    const nextSignature = layoutSignature();
+    if (signature === nextSignature) return;
+    if (retainWidths.value && measured.value) signature = nextSignature;
+    else void measure();
   });
   onBeforeUnmount(() => {
     disposed = true;
     version += 1;
   });
-  return { tableElement, contentWidth, fitColumns };
+  return { tableElement, contentWidth, columns, fixedLayout };
 }

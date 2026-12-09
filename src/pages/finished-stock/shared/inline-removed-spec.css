@@ -7,10 +7,23 @@
   white-space: nowrap;
 }
 
-.inline-removed-spec-table .supplier-removed > td:not([rowspan]:not([rowspan='1'])) {
+.inline-removed-spec-table .spec-removal-handled > td:not(.spec-mixed-shared-cell) {
   background: var(--td-bg-color-secondarycontainer);
   color: var(--td-text-color-secondary);
   vertical-align: middle;
+}
+
+.inline-removed-spec-table .spec-removal-pending > td:not(.spec-mixed-shared-cell) {
+  color: var(--td-error-color);
+  vertical-align: middle;
+}
+
+.inline-removed-spec-table .spec-removal-pending > td .t-input__inner {
+  color: var(--td-error-color);
+}
+
+.inline-removed-spec-table .supplier-removed .readonly-spec-value {
+  color: inherit;
 }
 
 .inline-removed-spec-table .removed-spec-price {
@@ -25,4 +38,9 @@
   display: flex;
   align-items: center;
   min-block-size: var(--td-comp-size-m);
+}
+
+/* A status tag must not widen a specification column. */
+.spec-removed-label {
+  contain: inline-size;
 }

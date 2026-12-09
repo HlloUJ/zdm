@@ -45,7 +45,8 @@ public class StoreFinishedSalePriceService {
     }
     public Price effective(Long listingId, Long skuId, Long categoryId, BigDecimal partnerPrice) {
       Price saved = prices.get(new Key(listingId, skuId));
-      if (saved == null) { return new Price(null, "manual", null); }
+      // An unclassified selection starts in following mode until the store sets its prices.
+      if (saved == null) { return new Price(null, categoryId == null ? "auto" : "manual", null); }
       if (!"auto".equals(saved.mode())) { return saved; }
       BigDecimal coefficient = coefficient(categoryId);
       BigDecimal amount = calculate(partnerPrice, coefficient);
@@ -64,12 +65,9 @@ public class StoreFinishedSalePriceService {
   }
   public Context context(Long storeId, List<Long> listingIds) {
     Map<Long, Category> categories = new LinkedHashMap<>();
-    jdbc.query("""
-        SELECT category.id, category.parent_id, category.name, category.status, rule.coefficient
-        FROM store_categories category LEFT JOIN store_price_rules rule ON rule.store_id=category.store_id
-          AND rule.category_id=category.id AND rule.kind='price' AND rule.scope='finished'
-        WHERE category.store_id=? AND category.scope='finished' ORDER BY category.sort_order, category.id
-        """, (row, index) -> new Category(row.getLong("id"), row.getObject("parent_id", Long.class), row.getString("name"), row.getString("status"), row.getBigDecimal("coefficient")), storeId)
+    StoreSalePriceCategories.query(jdbc, storeId, "finished",
+        (row, index) -> new Category(row.getLong("id"), row.getObject("parent_id", Long.class),
+            row.getString("name"), row.getString("status"), row.getBigDecimal("coefficient")))
         .forEach(category -> categories.put(category.id(), category));
     Map<Key, Price> prices = new LinkedHashMap<>();
     if (!listingIds.isEmpty()) {
@@ -97,10 +95,8 @@ public class StoreFinishedSalePriceService {
         ON DUPLICATE KEY UPDATE sale_price=VALUES(sale_price),price_mode=VALUES(price_mode),sale_coefficient=VALUES(sale_coefficient),updated_by_account_id=VALUES(updated_by_account_id)
         """, listingId, skuId, price.amount(), price.mode(), price.coefficient(), accountId);
   }
-  public static final String ATTENTION = "供应链修改销售规格，商品售价待补齐";
-
   /** Source product, category rules and listing are locked by the caller. */
-  public String synchronizeSupplyEdit(Long listingId, JsonNode before, JsonNode snapshot, Long accountId) {
+  public void synchronizeSupplyEdit(Long listingId, JsonNode before, JsonNode snapshot, Long accountId) {
     if (!exitTargets.lockParent("store_finished_products", listingId)) {
       throw new org.springframework.security.access.AccessDeniedException("门店已退出，不能同步售价");
     }
@@ -123,7 +119,6 @@ public class StoreFinishedSalePriceService {
     var beforeBasis = StoreSalePriceBasis.from(before,level);
     var afterBasis = StoreSalePriceBasis.from(snapshot,level);
     boolean structural = !beforeBasis.skus().equals(afterBasis.skus());
-    boolean missing = false;
     for (JsonNode sku : snapshot.path("销售规格")) {
       long skuId = sku.path("skuId").asLong();
       if (pending.contains(skuId)) continue;
@@ -144,20 +139,7 @@ public class StoreFinishedSalePriceService {
         else if (prior == null) next = new Price(null, "manual", null);
       }
       if (!next.sameValues(saved)) save(listingId, skuId, next, accountId);
-      if (next.amount() == null || next.coefficient() == null || next.amount().signum() < 0 || next.coefficient().signum() < 0
-          || "auto".equals(next.mode()) && partner == null) { missing = true; }
     }
-    String status = (String) listing.get("status");
-    // Empty/fully sold stock retains the existing sold-out lifecycle handling.
-    boolean offShelf = !structural && missing && "selling".equals(status) && snapshot.path("总库存").asInt() > 0 && snapshot.path("销售规格").size() > 0;
-    if (!structural) {
-      jdbc.update("UPDATE store_finished_products SET sale_price_attention=? WHERE id=?", missing, listingId);
-    }
-    if (offShelf) {
-      jdbc.update("UPDATE store_finished_products SET status='warehouse' WHERE id=?", listingId);
-      return "warehouse";
-    }
-    return status;
   }
 
   /** Persist the last calculable values while the category rules are locked. */

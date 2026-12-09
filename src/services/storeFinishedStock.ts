@@ -17,6 +17,7 @@ export interface StoreSkuPrice {
   saleCoefficient: number | null;
   displayMode?: 'single' | 'layered';
   salesAttributes?: Record<string, string>;
+  specGroupIds?: Record<string, string>;
   material?: string;
   lengthValue?: string;
   color?: string;
@@ -41,7 +42,6 @@ export interface StoreFinishedProduct extends WarehouseEntryInformation, Catalog
   effectiveStatus: StoreFinishedStatus;
   upstreamStates?: ProductUpstreamState[];
   sourceUnavailable: boolean;
-  salePriceAttention?: boolean;
   sourceMessage?: string;
   totalStock: number;
   imageUrl?: string;

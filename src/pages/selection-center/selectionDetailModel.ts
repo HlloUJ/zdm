@@ -1,10 +1,12 @@
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import type { CenterDetail } from '@/services/storeSelectionCenter';
 import { orderLayeredRows } from '@/pages/finished-stock/management/layeredSpecs';
+import { removedSpecMessage } from '@/pages/finished-stock/shared/inlineRemovedSpecs';
 export function selectionSalesModel(info: CenterDetail['information']) {
   const dimensions = info.specDimensions ?? [];
   const layered = info.skus.length > 0 && info.skus.every((s) => s.displayMode === 'layered') ? dimensions : [];
-  const extra = [...new Set(info.skus.flatMap((s) => Object.keys(s.salesAttributes ?? {})))].filter(
+  const skus = [...info.skus, ...(info.removedSpecs ?? [])];
+  const extra = [...new Set(skus.flatMap((s) => Object.keys(s.salesAttributes ?? {})))].filter(
     (k) => !dimensions.some((d) => d.key === k),
   );
   const order = info.attributeDisplayOrder?.sales ?? [];
@@ -25,7 +27,7 @@ export function selectionSalesModel(info: CenterDetail['information']) {
     { colKey: 'stock', title: '可供库存' },
   ];
   const rows = orderLayeredRows(
-    info.skus.map((sku) => ({
+    skus.map((sku) => ({
       material: sku.material,
       length: sku.lengthValue,
       color: sku.color,
@@ -33,7 +35,8 @@ export function selectionSalesModel(info: CenterDetail['information']) {
       ...(sku.salesAttributes ?? {}),
       skuId: sku.skuId,
       label: sku.label,
-      stock: sku.stock,
+      stock: sku.stock ?? '—',
+      removalMessage: 'supplierRemoved' in sku ? removedSpecMessage(sku) : undefined,
       partnerPrice: sku.partnerPrice ?? null,
       price: sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
     })),

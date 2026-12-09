@@ -1120,25 +1120,15 @@ test('store editor keeps wide sales specifications inside the content area', asy
   expect(bounds).toEqual([true, true, true]);
 });
 
-test('supply price attention stays on its product row, can be dismissed and returns after reload', async ({ page }) => {
+test('the store list ignores a retired supply price warning', async ({ page }) => {
   await storeLogin(page);
   await page.route('**/api/admin/store-accessory-products', (route) =>
-    route.fulfill({
-      json: ok([product({ salePriceAttention: true }), product({ id: 42, productId: 92, name: '正常价格商品' })]),
-    }),
+    route.fulfill({ json: ok([{ ...product(), salePriceAttention: true }]) }),
   );
   await page.goto(productWarehouseUrl('/store/accessory-management'));
   const main = page.locator('main.page');
-  const warning = main.locator('.finished-row-warning');
-  await expect(warning).toHaveCount(1);
-  await expect(warning).toContainText('供应链修改销售规格，商品售价待补齐');
-  await expect(main.locator('tr[data-shelf-error-id="41"]')).toContainText('门店测试商品');
-  await expect(main.locator('tr[data-shelf-error-id="42"]')).toHaveCount(0);
-  await warning.locator('.t-alert__close').click();
-  await expect(warning).toHaveCount(0);
-  await page.reload();
-  await expect(warning).toHaveCount(1);
   await expect(main.getByText('编辑', { exact: true }).first()).toBeEnabled();
+  await expect(main.locator('.finished-row-warning')).toHaveCount(0);
 });
 
 for (const [status, tab] of [['recycle', '回收站']] as const) {
@@ -1149,7 +1139,7 @@ for (const [status, tab] of [['recycle', '回收站']] as const) {
       user.permissions.push(`store.accessory-management.${state}.detail`);
       localStorage.setItem('zdm-admin-user', JSON.stringify(user));
     }, status);
-    const old = product({ status, effectiveStatus: status, salePriceAttention: true });
+    const old = product({ status, effectiveStatus: status });
     const latest = {
       ...old,
       skus: [

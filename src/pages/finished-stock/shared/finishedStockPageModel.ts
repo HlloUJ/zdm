@@ -135,8 +135,10 @@ export interface ProductForm {
 }
 export interface SpecRow extends TableRowData {
   removedSpec?: CatalogSpecTask;
+  reactivatedFromSkuId?: number;
   _specOriginFields?: LayeredSpecField[];
   _specValueIds?: Partial<Record<LayeredSpecField, number>>;
+  specGroupIds?: Record<string, string>;
   id: number;
   skuId?: number;
   mode: SpecMode;
@@ -217,6 +219,8 @@ export interface LayeredSpecDraft extends TableRowData {
 }
 export interface SpecValue {
   id: number;
+  groupId?: string;
+  originalValue?: string;
   value: string;
   imageUploaded: boolean;
 }

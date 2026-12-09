@@ -114,11 +114,27 @@ for (const surface of surfaces) {
         expect(operations.right).toBeLessThanOrEqual(id.x + id.width);
       }
       if (index === 0) {
-        await productName.hover();
-        const tip = page.locator('.t-popup__content:visible').getByText(name, { exact: true });
+        const nameText = productName.locator('span[aria-label]');
+        await nameText.hover();
+        const tip = page.locator('.product-name-tooltip .t-popup__content:visible').getByText(name, { exact: true });
         await expect(tip).toBeVisible();
-        const labelBounds = (await productName.boundingBox())!;
-        expect((await tip.boundingBox())!.y).toBeGreaterThanOrEqual(labelBounds.y + labelBounds.height);
+        const labelBounds = (await nameText.boundingBox())!;
+        const tipBounds = (await tip.boundingBox())!;
+        expect(tipBounds.y).toBeGreaterThanOrEqual(labelBounds.y + labelBounds.height);
+        await page.mouse.move(tipBounds.x + tipBounds.width / 2, tipBounds.y + tipBounds.height / 2);
+        const popupStillVisible = await page.evaluate(() => new Promise<boolean>((resolve) => {
+          requestAnimationFrame(() => resolve(Boolean(
+            document.querySelector('.product-name-tooltip .t-popup__content')?.getClientRects().length,
+          )));
+        }));
+        expect(popupStillVisible).toBe(false);
+
+        await nameText.focus();
+        await expect(tip).toBeVisible();
+        await nameText.evaluate((element) => {
+          element.closest('.t-table__content')?.dispatchEvent(new Event('scroll'));
+        });
+        await expect(tip).toBeHidden();
       }
     }
   });

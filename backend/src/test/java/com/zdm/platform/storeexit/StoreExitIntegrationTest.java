@@ -443,8 +443,13 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
   }
 
   @Test void catalogSpecTasksAreRemovedOnlyForTheExitingStore() {
-    long target = store(), other = store(), product = IDS.incrementAndGet();
+    long target = store(), other = store(), product = IDS.incrementAndGet(), sku = IDS.incrementAndGet();
     for (String kind : List.of("finished", "accessory")) {
+      jdbc.update("INSERT INTO " + kind + "_products(id,name,sku) VALUES(?,'共享分组商品','shared-groups')", product);
+      jdbc.update("INSERT INTO " + kind + "_product_variants(id," + kind + "_product_id,"
+          + "variant_label,display_mode,stock,sales_attributes,spec_group_ids)"
+          + " VALUES(?,?,'白色','layered',1,JSON_OBJECT('color','白色'),JSON_OBJECT('color','source-group'))",
+          sku, product);
       jdbc.update("""
           INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state,handled)
           VALUES (?,?,0,NULL,NULL,1,'pricing',FALSE), (?,?,?,1,?,1,'removed',FALSE),
@@ -458,6 +463,9 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       assertEquals(List.of(0L, other), jdbc.queryForList("""
           SELECT listing_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? ORDER BY listing_id
           """, Long.class, kind, product));
+      assertEquals("source-group", jdbc.queryForObject(
+          "SELECT JSON_UNQUOTE(JSON_EXTRACT(spec_group_ids,'$.color')) FROM " + kind + "_product_variants WHERE id=?",
+          String.class, sku));
     }
   }
 

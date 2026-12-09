@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import com.zdm.platform.common.BaseEntity;
@@ -24,6 +25,19 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
 
   @com.fasterxml.jackson.annotation.JsonIgnore
   private Long skuOrder;
+
+  @TableField(exist = false)
+  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+  private Long reactivatedFromSkuId;
+
+  @TableField(exist = false)
+  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+  private List<Long> removalPeerSkuIds = List.of();
+
+  public List<Long> getRemovalPeerSkuIds() { return removalPeerSkuIds; }
+  public void setRemovalPeerSkuIds(List<Long> value) { removalPeerSkuIds = value == null ? List.of() : value; }
+  public Long getReactivatedFromSkuId() { return reactivatedFromSkuId; }
+  public void setReactivatedFromSkuId(Long value) { reactivatedFromSkuId = value; }
   public Long getSkuOrder() { return skuOrder; }
   public void setSkuOrder(Long value) { skuOrder = value; }
 
@@ -39,6 +53,13 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
   public void setSalesAttributes(Map<String, String> salesAttributes) {
     this.salesAttributes = salesAttributes == null ? null : new LinkedHashMap<>(salesAttributes);
   }
+
+  @TableField(typeHandler = JacksonTypeHandler.class, updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  private Map<String, String> specGroupIds;
+
+  public Map<String, String> getSpecGroupIds() { return specGroupIds == null ? null : new LinkedHashMap<>(specGroupIds); }
+  public void setSpecGroupIds(Map<String, String> value) { specGroupIds = value == null ? null : new LinkedHashMap<>(value); }
 
   private String displayMode;
   @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)

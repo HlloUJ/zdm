@@ -24,8 +24,11 @@ public class StoreFinishedSelectionSnapshot {
   }
 
   public record SnapshotSku(Long skuId, String variantLabel, Integer stock, String displayMode,
-      Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue) {
+      Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+      Map<String, String> specGroupIds) {
     public SnapshotSku {
+      specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
           : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(salesAttributes));
     }
@@ -49,7 +52,7 @@ public class StoreFinishedSelectionSnapshot {
     snapshot.put("销售属性名称", product.attributeNames());
     snapshot.put("销售规格", product.skus().stream().map(sku -> new SnapshotSku(sku.skuId(),
         sku.label(), sku.stock(), sku.displayMode(), sku.salesAttributes(), sku.material(),
-        sku.lengthValue(), sku.color(), sku.sizeValue())).toList());
+        sku.lengthValue(), sku.color(), sku.sizeValue(), sku.specGroupIds())).toList());
     snapshot.put("指导价", product.skus().stream().map(sku -> price(sku.skuId(), sku.guidePrice(), null, null)).toList());
     snapshot.put("层级价格", levelId == null ? List.of() : product.skus().stream()
         .map(sku -> price(sku.skuId(), sku.partnerPrice(), levelId, product.storeLevelName())).toList());

@@ -55,7 +55,7 @@
                     row-key="key"
                     class="inline-removed-spec-table"
                     :data="storeSalesSpecRows(rows)"
-                    :columns="editorColumns(columns)"
+                    :columns="withSpecEditorCellStyles(editorColumns(columns), storeSalesSpecRows(rows), span)"
                     :row-class-name="removedSpecRowClass"
                     :row-attributes="removedSpecRowAttributes"
                     :rowspan-and-colspan="span"
@@ -64,22 +64,21 @@
                     hover
                     table-layout="auto"
                   >
-                    <template #specTask="{ row }">
-                      <t-space v-if="pendingPrices.has(row.skuId)" align="center">
-                        <t-tag theme="warning" variant="light">待定价</t-tag>
-                        <t-link theme="primary" :disabled="saving" @click="save(row.skuId)">保存该规格</t-link>
-                      </t-space>
-                    </template>
-                    <template #label="{ row }"
-                      ><div class="spec-name-cell">
+                    <template #label="{ row }">
+                      <div class="spec-name-cell">
                         <span>{{ row.label || '—' }}</span>
-                      </div></template
-                    >
+                      </div>
+                      <div class="spec-removed-label" v-if="row.removedSpec?.handled">
+                        <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                      </div>
+                      <t-tag v-else-if="pendingPrices.has(row.skuId)" theme="primary" variant="light" size="small">供应链新增</t-tag>
+                    </template>
                     <template v-for="key in ['cost', 'guide']" :key="key" #[key]="{ row }">
-                      <span>{{ readonlyPrice(row[key]) || '-' }}</span>
+                      <span>{{ readonlyPrice(row[key]) }}</span>
                       <InlineRemovedSpecAction
                         v-if="key === 'cost' && row.removedSpec && !row.removedSpec.handled"
                         :disabled="saving"
+                        :message="removedSpecMessage(row.removedSpec)"
                         @remove="stageRemoval(row.skuId)"
                       />
                     </template>
@@ -88,17 +87,23 @@
                     >
                     <template
                       v-for="column in columns.filter(
-                        (item) => !['label', 'cost', 'guide', 'sale', 'stock', 'specTask'].includes(String(item.colKey)),
+                        (item) => !['label', 'cost', 'guide', 'sale', 'stock'].includes(String(item.colKey)),
                       )"
                       :key="column.colKey"
                       #[String(column.colKey)]="{ row }"
                     >
                       <span class="readonly-spec-value">{{ row[String(column.colKey)] || '-' }}</span>
+                      <div class="spec-removed-label" v-if="row.removedSpec?.handled && column.colKey === lastSpecDimensionKey">
+                        <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
+                      </div>
+                      <div v-else-if="column.colKey === lastSpecDimensionKey && pendingPrices.has(row.skuId)">
+                        <t-tag theme="primary" variant="light" size="small">供应链新增</t-tag>
+                      </div>
                     </template>
                     <template #sale="{ row }">
-                      <div v-if="row.removedSpec" class="removed-spec-price">
-                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient) }}</span>
-                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice) }}</span>
+                      <div v-if="row.removedSpec && (row.removedSpec.handled || !drafts[row.skuId])" class="removed-spec-price">
+                        <span>{{ historicalSpecCoefficient(row.removedSpec.snapshot?.variant?.saleCoefficient, row.removedSpec) }}</span>
+                        <span>{{ historicalSpecPrice(row.removedSpec.snapshot?.variant?.salePrice, row.removedSpec) }}</span>
                       </div>
                       <div v-else class="price-pair with-source">
                         <SpecPriceInput
@@ -109,7 +114,7 @@
                           placeholder="系数"
                           label="系数"
                           :submitted="submitted"
-                          :optional="mayCarryIncomplete(sku(row.skuId)) && sku(row.skuId).saleCoefficient == null"
+                          :optional="canLeaveBlank(sku(row.skuId), 'saleCoefficient')"
                           @change="editDraftCoefficient(drafts[row.skuId], $event, sku(row.skuId).costPrice)"
                         />
                         <SpecPriceInput
@@ -120,7 +125,7 @@
                           label="商品售价"
                           placeholder="售价"
                           :submitted="submitted"
-                          :optional="mayCarryIncomplete(sku(row.skuId)) && sku(row.skuId).salePrice == null"
+                          :optional="canLeaveBlank(sku(row.skuId), 'salePrice')"
                           @change="editDraftPrice(drafts[row.skuId], $event, sku(row.skuId).costPrice)"
                         />
                         <PriceSourceToggle
@@ -255,10 +260,13 @@ const { listStoreFinishedEditCategories, saveStoreFinishedEdit } = commodity.sto
 import StoreProductDetail from '../shared/StoreFinishedStockDetailAdapter.vue';
 import InlineRemovedSpecAction from '../shared/InlineRemovedSpecAction.vue';
 import {
+  dimensionsWithRemovedSpecs,
   historicalSpecCoefficient,
   historicalSpecPrice,
   removedSpecRowAttributes,
   removedSpecRowClass,
+  removedSpecMessage,
+  withSpecEditorCellStyles,
   useRemovedSpecDraft,
 } from '../shared/inlineRemovedSpecs';
 import SpecPriceInput from '../management/components/SpecPriceInput.vue';
@@ -274,7 +282,7 @@ import {
   editDraftCoefficient,
 } from './salePriceDraft';
 const props = defineProps<{ product: StoreFinishedProduct }>();
-const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; updated: [product: StoreFinishedProduct]; cancel: [] }>();
+const emit = defineEmits<{ saved: [product: StoreFinishedProduct]; cancel: [] }>();
 const formAnchorSlot = ref<HTMLElement>();
 const formAnchorNav = ref<HTMLElement>();
 const readonlyFields = ref<HTMLElement>();
@@ -328,6 +336,9 @@ function scrollToFormSection(key: string) {
 }
 const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
 const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);
+const lastSpecDimensionKey = computed(() =>
+  dimensionsWithRemovedSpecs(props.product.specDimensions, visibleRemovedSpecs.value).at(-1)?.key,
+);
 const removedSpecsBySku = computed(() => new Map(visibleRemovedSpecs.value.map((task) => [task.skuId, task])));
 function storeSalesSpecRows(rows: TableRowData[]) {
   return rows.map((row) => {
@@ -336,8 +347,7 @@ function storeSalesSpecRows(rows: TableRowData[]) {
   });
 }
 function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
-  const taskColumns: PrimaryTableCol[] = pendingPrices.value.size ? [{ colKey: 'specTask', title: '规格处理' }] : [];
-  return [...columns, ...taskColumns].map(({ width: _width, minWidth: _minWidth, ...column }) => {
+  return columns.map(({ width: _width, minWidth: _minWidth, ...column }) => {
     if (column.colKey === 'sale')
       return {
         ...column,
@@ -352,13 +362,45 @@ function editorColumns(columns: PrimaryTableCol[]): PrimaryTableCol[] {
     return typeof title === 'string' ? { ...column, title: () => title } : column;
   });
 }
-const readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));
+const readonlyPrice = (value: number | string | null | undefined) => {
+  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(2) : '-';
+};
 const productFormRoot = ref<HTMLElement>();
 const formRef = ref<FormInstanceFunctions>();
 const form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });
 const rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };
 const categories = ref<StoreFinishedEditCategory[]>([]);
-const drafts = reactive(Object.fromEntries(props.product.skus.map((sku) => [sku.skuId, createSalePriceDraft(sku)])));
+const unpricedPending = new Set(props.product.skus
+  .filter((item) => pendingPrices.value.has(item.skuId) && item.salePrice == null && item.saleCoefficient == null)
+  .map((item) => item.skuId));
+const archivedSkus = (props.product.specChanges ?? []).flatMap((task): StoreSkuPrice[] => {
+  const snapshot = task.snapshot;
+  const variant = snapshot?.variant;
+  if (task.state !== 'removed' || task.handled || !variant) return [];
+  return [{
+    skuId: task.skuId,
+    label: variant.variantLabel,
+    stock: variant.stock ?? 0,
+    costPrice: snapshot?.tiers?.[0]?.price ?? null,
+    guidePrice: snapshot?.guide?.price ?? null,
+    salePrice: variant.salePrice ?? null,
+    saleCoefficient: variant.saleCoefficient ?? null,
+    priceMode: variant.priceMode ?? 'manual',
+    displayMode: variant.displayMode,
+    salesAttributes: variant.salesAttributes,
+  }];
+});
+const archivedIds = new Set(archivedSkus.map((item) => item.skuId));
+const pricingSkus = computed(() => [
+  ...props.product.skus,
+  ...archivedSkus.filter((item) => !removedSkuIds.value.includes(item.skuId)),
+]);
+const draftCoefficient = props.product.storeCategoryId == null ? null : props.product.categoryCoefficient ?? null;
+const drafts = reactive(Object.fromEntries(pricingSkus.value.map((item) => [
+  item.skuId, createSalePriceDraft(item, unpricedPending.has(item.skuId) ? draftCoefficient : undefined),
+])));
 const submitted = ref(false);
 const saving = ref(false);
 const ready = ref(false);
@@ -378,11 +420,11 @@ const batchOptions = computed(() => {
     : [{ key: '__sku_label__', label: '商品规格' }];
   return fields.map((field) => ({
     ...field,
-    values: [...new Set(props.product.skus.map((item) => batchSkuValue(item, field.key)).filter(Boolean))],
+    values: [...new Set(pricingSkus.value.map((item) => batchSkuValue(item, field.key)).filter(Boolean))],
   }));
 });
 const batchSkus = computed(() =>
-  props.product.skus.filter((item) =>
+  pricingSkus.value.filter((item) =>
     batchOptions.value.every((field) => {
       const selected = batchFilters[field.key] ?? [];
       return !selected.length || selected.includes(batchSkuValue(item, field.key));
@@ -426,20 +468,27 @@ const selectedLeaf = computed(() =>
   categories.value.find(item => item.id === form.categoryId && tree.value.leafIds.has(item.id)),
 );
 function mayCarryIncomplete(item: StoreSkuPrice) {
+  if (unpricedPending.has(item.skuId) || (item.priceMode === 'auto' && item.salePrice == null && item.saleCoefficient == null)) return false;
   return (form.categoryId !== props.product.storeCategoryId || item.priceMode === 'auto') &&
     carriesPrice(drafts[item.skuId], item);
 }
 const categoryChanged = computed(() => (form.categoryId ?? null) !== props.product.storeCategoryId);
-const changedPriceRows = computed(() => props.product.skus.filter((item) => {
+function canLeaveBlank(item: StoreSkuPrice, field: 'salePrice' | 'saleCoefficient') {
+  return item[field] == null && (mayCarryIncomplete(item) || (archivedIds.has(item.skuId) && !priceChanged(item)));
+}
+function priceChanged(item: StoreSkuPrice) {
   const draft = drafts[item.skuId];
+  if (unpricedPending.has(item.skuId)) return draft.mode === 'manual';
   return draft.mode !== (item.priceMode || 'manual') || !carriesPrice(draft, item);
-}));
+}
+const changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));
 const removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);
 const coefficient = computed(() => selectedLeaf.value?.coefficient ?? null);
-const sku = (id: number) => props.product.skus.find((item) => item.skuId === id)!;
+const sku = (id: number) => pricingSkus.value.find((item) => item.skuId === id)!;
 const canFollow = (id: number) => ready.value && coefficient.value != null && sku(id).costPrice != null;
 function changeCategory() {
-  props.product.skus.forEach((item) => changeDraftCategory(drafts[item.skuId], item, coefficient.value));
+  pricingSkus.value.forEach((item) =>
+    changeDraftCategory(drafts[item.skuId], item, coefficient.value, unpricedPending.has(item.skuId)));
 }
 function toggleSource(id: number) {
   if (drafts[id].mode === 'auto') drafts[id].mode = 'manual';
@@ -452,6 +501,9 @@ function toggleSource(id: number) {
 onMounted(async () => {
   try {
     categories.value = await listStoreFinishedEditCategories(props.product.id);
+    props.product.skus.forEach((item) => {
+      if (unpricedPending.has(item.skuId)) changeDraftCategory(drafts[item.skuId], item, coefficient.value, true);
+    });
     ready.value = true;
   } catch (error) {
     adminFeedback.error(getSafeErrorMessage(error, '门店分类加载失败'));
@@ -467,9 +519,9 @@ const serverFeedback = useBoundServerFields(ready, productFormRoot, () => {
   }
   return fields;
 });
-async function save(skuId?: number) {
-  const removals = skuId == null ? removedSkuIds.value : [];
-  const removeOnly = skuId == null && removalOnly.value;
+async function save() {
+  const removals = removedSkuIds.value;
+  const removeOnly = removalOnly.value;
   if (saving.value || (!removeOnly && (!ready.value || !selectedLeaf.value))) return;
   const current = formOperation.capture();
   let reportFieldError: ReturnType<typeof serverFeedback.begin> | undefined;
@@ -483,11 +535,9 @@ async function save(skuId?: number) {
     }
     const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;
     if (categoryId === undefined) return;
-    const rows = skuId != null
-      ? props.product.skus.filter((item) => item.skuId === skuId)
-      : removals.length && !categoryChanged.value
-        ? changedPriceRows.value
-        : props.product.skus;
+    const rows = removals.length && !categoryChanged.value
+      ? changedPriceRows.value
+      : [...props.product.skus, ...changedPriceRows.value.filter((item) => archivedIds.has(item.skuId))];
     if (
       rows.some(
         (item) =>
@@ -515,10 +565,8 @@ async function save(skuId?: number) {
     if (!current()) return;
     if (removals.length) adminFeedback.success('保存成功');
     else adminFeedback.actionSuccess({ action: '修改', target: '商品' });
-    if (skuId == null) {
-      resetRemovedSpecs();
-      emit('saved', product);
-    } else emit('updated', product);
+    resetRemovedSpecs();
+    emit('saved', product);
   } catch (error) {
     if (!current()) return;
     if (await reportFieldError?.(error)) return;

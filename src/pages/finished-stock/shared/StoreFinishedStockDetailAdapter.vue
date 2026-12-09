@@ -40,7 +40,7 @@ import ProductDetail from '../management/components/ProductDetail.vue';
 import type { StoreFinishedProduct } from '@/services/storeFinishedStock';
 import type { FinishedProductGuidePrice, FinishedProductVariant } from '@/services/finishedProducts';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
-import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows } from './inlineRemovedSpecs';
+import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows, visibleSalesSpecRows } from './inlineRemovedSpecs';
 
 const props = defineProps<{ product: StoreFinishedProduct; editorLayout?: boolean; removedSpecs?: CatalogSpecTask[] }>();
 const preview = ref<{ url: string; kind: 'image' | 'video' } | null>(null);
@@ -53,12 +53,14 @@ const attributeNames = computed(() => ({
   ]),
   ...props.product.attributeNames,
 }));
+const displayDimensions = computed(() => dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value));
 const displayVariants = computed(() => {
   const active = props.product.skus.map((sku): FinishedProductVariant => ({
     id: sku.skuId,
     variantLabel: sku.label,
     displayMode: sku.displayMode || 'single',
     salesAttributes: sku.salesAttributes,
+    specGroupIds: sku.specGroupIds,
     material: sku.material,
     lengthValue: sku.lengthValue,
     color: sku.color,
@@ -73,6 +75,7 @@ const displayVariants = computed(() => {
       variantLabel: variant?.variantLabel ?? String(task.skuId),
       displayMode: variant?.displayMode ?? (task.snapshot?.dimensions?.length ? 'layered' : 'single'),
       salesAttributes: variant?.salesAttributes,
+      specGroupIds: variant?.specGroupIds,
       material: variant?.material ?? variant?.salesAttributes?.material,
       lengthValue: variant?.lengthValue ?? variant?.salesAttributes?.length,
       color: variant?.color ?? variant?.salesAttributes?.color,
@@ -81,7 +84,22 @@ const displayVariants = computed(() => {
       costPrice: task.snapshot?.tiers?.[0]?.price ?? variant?.costPrice ?? undefined,
     };
   });
-  return mergeRemovedSpecRows(active, historical, (variant) => variant.id);
+  const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);
+  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));
+  const fields = rows[0]?.displayMode === 'layered' ? displayDimensions.value : [];
+  return visibleSalesSpecRows(rows, (variant) => {
+    const archive = variant.id == null ? undefined : history.get(variant.id);
+    return {
+      skuId: variant.id,
+      removed: archive?.handled,
+      dimensions: fields.map((field) => variant.salesAttributes?.[field.key]),
+      groupIds: fields.map((field) => variant.specGroupIds?.[field.key]),
+      firstGroupSkuIds: archive?.snapshot?.firstGroupSkuIds,
+      removalFirstGroupIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.[0]?.key),
+      peerSkuIds: archive?.snapshot?.peerSkuIds,
+      removalLeafIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.at(-1)?.key),
+    };
+  });
 });
 const detail = computed(() => ({
   id: props.product.productId,
@@ -100,7 +118,7 @@ const detail = computed(() => ({
   detail: props.product.detail || '',
   attributes: props.product.attributes,
   attributeDisplayOrder: props.product.attributeDisplayOrder,
-  specDimensions: dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value),
+  specDimensions: displayDimensions.value,
   variants: displayVariants.value,
   guidePrices: [
     ...props.product.skus.flatMap((sku): FinishedProductGuidePrice[] =>

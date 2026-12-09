@@ -9,7 +9,7 @@ import {
   expectNativeBatchDrawer,
 } from './drawer-standard-assertions';
 import { expectStandardImagePreviewAndDismiss } from './image-preview-assertions';
-import { priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { expectLogColumnsFillEvenly, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -1581,9 +1581,7 @@ test('shows initial warehouse prices without comparison and stacks later prices 
   await dialog.getByRole('button', { name: '全屏显示', exact: true }).click();
   const fullscreen = page.locator('.sales-fullscreen-panel.is-fullscreen');
   await expect(fullscreen).toContainText('价格：20.00');
-  const tableWidth = await fullscreen.locator('table').evaluate((el) => el.getBoundingClientRect().width);
-  const contentWidth = await fullscreen.locator('.t-table__content').evaluate((el) => el.getBoundingClientRect().width);
-  expect(tableWidth).toBeGreaterThanOrEqual(contentWidth - 2);
+  await expectLogColumnsFillEvenly(fullscreen.locator('.sales-log-table'));
   await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('row').filter({ hasText: '价格联动商品' }).getByText('详情', { exact: true }).click();
@@ -1603,7 +1601,11 @@ for (const animationDuration of [200, 1000]) {
   }) => {
     await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
     await installFinishedMocks(page, 'supply-chain');
-    const dimensions = ['a', 'b', 'c'].map((key) => ({ key, name: `销售属性${key}`, values: ['选项1', '选项2'] }));
+    const dimensions = ['a', 'b', 'c'].map((key) => ({
+      key,
+      name: key === 'a' ? '用于验证表头完整显示的超长销售属性标题'.repeat(3) : `销售属性${key}`,
+      values: ['选项1', '选项2'],
+    }));
     const variants = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
       variantKey: `key-${i}`,
       variantLabel: `规格${i}`,
@@ -1614,7 +1616,7 @@ for (const animationDuration of [200, 1000]) {
         a: `选项${Math.floor(i / 4) + 1}`,
         b: `选项${(Math.floor(i / 2) % 2) + 1}`,
         c: `选项${(i % 2) + 1}`,
-        extra: '额外销售属性',
+        extra: '用于验证单项内容完整显示的超长配件专属销售属性'.repeat(3),
       },
     }));
     const record = {
@@ -1625,7 +1627,10 @@ for (const animationDuration of [200, 1000]) {
       operationSource: 'MANUAL',
       operatorName: '测试人员',
       changeDetails: JSON.stringify({
-        销售规格: { before: variants, after: variants.map((v) => ({ ...v, costPrice: 20 })) },
+        销售规格: {
+          before: variants,
+          after: variants.map((v) => ({ ...v, costPrice: 20, salesAttributes: { ...v.salesAttributes, extra: '配件属性' } })),
+        },
         规格维度: { before: dimensions, after: dimensions },
       }),
     };
@@ -1653,12 +1658,19 @@ for (const animationDuration of [200, 1000]) {
               return (
                 headers.length === 3 &&
                 cells.length === 3 &&
+                Array.from(el.querySelectorAll('th, td')).every((value) => {
+                  const style = getComputedStyle(value);
+                  const standardPadding = style.getPropertyValue('--td-comp-paddingLR-s').trim();
+                  return style.whiteSpace === 'nowrap'
+                    && value.scrollWidth <= value.clientWidth + 1
+                    && style.paddingLeft === standardPadding
+                    && style.paddingRight === standardPadding;
+                }) &&
                 headers.every((header, i) => {
                   const rect = header.getBoundingClientRect();
                   const cell = cells[i].getBoundingClientRect();
                   const expectedLeft = headers.slice(0, i).reduce((sum, h) => sum + h.getBoundingClientRect().width, 0);
                   return (
-                    rect.width >= 129 &&
                     Math.abs(cell.x - rect.x) < 2 &&
                     Math.abs(parseFloat(getComputedStyle(header).left) - expectedLeft) < 2
                   );
@@ -1671,6 +1683,14 @@ for (const animationDuration of [200, 1000]) {
       await expect(tables.first().locator('tbody tr:first-child td').first()).toHaveAttribute('rowspan', '4');
     };
     await aligned();
+    const scroll = page.locator('.sales-shared-scroll');
+    const scrollports = tables.locator('.t-table__content');
+    const ranges = await scrollports.evaluateAll((elements) => elements.map((el) => el.scrollWidth - el.clientWidth));
+    expect(ranges[0]).toBeGreaterThan(ranges[1]);
+    await scroll.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await expect.poll(() => scrollports.evaluateAll((elements) => elements.map((el) => el.scrollLeft))).toEqual(ranges);
+    await scroll.evaluate((el) => { el.scrollLeft = 0; });
+    await expect.poll(() => scrollports.evaluateAll((elements) => elements.map((el) => el.scrollLeft))).toEqual([0, 0]);
     await page.getByRole('button', { name: '全屏显示', exact: true }).click();
     await aligned();
     await page.getByRole('button', { name: '还原', exact: true }).click();
@@ -2019,6 +2039,11 @@ async function openSpecConversionFixture(
   dimensions = ['颜色', '尺寸'],
   extraAttributes: Record<string, string> = {},
   versionOptions?: {
+    groupedDepth?: 2 | 3;
+    archivedFirst?: boolean;
+    sharedLeaf?: boolean;
+    retiredLeaf?: boolean;
+    retiredGroup?: boolean;
     skuFlags?: Record<number, boolean>;
     latestAttributes?: { id: number; name: string; skuFlag: boolean }[];
     firstShelved?: boolean;
@@ -2102,9 +2127,20 @@ async function openSpecConversionFixture(
     ),
   ];
   await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
-  await page.route(/\/api\/admin\/accessory-products\/95(?:\/edit)?$/, (route) =>
-    route.fulfill({ json: { code: 0, data: { ...product, ...route.request().postDataJSON() } } }),
-  );
+  await page.route(/\/api\/admin\/accessory-products\/95(?:\/edit)?$/, (route) => {
+    const body = route.request().postDataJSON();
+    if ((versionOptions?.retiredLeaf || versionOptions?.retiredGroup) && body?.variants) {
+      Object.assign(product, body, {
+        variants: body.variants.map((row: { id?: number; specGroupIds?: Record<string, string> }, index: number) => ({
+          ...row,
+          id: row.id ?? 980 + index,
+          ...(row.specGroupIds ? { specGroupIds: Object.fromEntries(Object.entries(row.specGroupIds)
+            .map(([key, groupId]) => [key, groupId.startsWith('draft:') ? 'saved-' + groupId : groupId])) } : {}),
+        })),
+      });
+    }
+    return route.fulfill({ json: { code: 0, data: { ...product, ...(!(versionOptions?.retiredLeaf || versionOptions?.retiredGroup) ? body : {}) } } });
+  });
   await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   );
@@ -2134,6 +2170,75 @@ async function openSpecConversionFixture(
       },
     }),
   );
+  if (mode === 'layered' && (versionOptions?.archivedFirst || versionOptions?.sharedLeaf)) {
+    product.variants[1].salesAttributes.attribute_3 = product.variants[0].salesAttributes.attribute_3;
+    product.variants[1].variantLabel = '黑色 / 大号';
+    const sibling = product.variants[0];
+    product.variants.push({
+      ...sibling, id: 953, variantLabel: '白色 / 小号', stock: 1,
+      salesAttributes: { ...sibling.salesAttributes, attribute_3: '小号' },
+    });
+  }
+  if (versionOptions?.archivedFirst) {
+    const variant = product.variants.shift()!;
+    Object.assign(product, {
+      totalStock: product.variants.reduce((sum, item) => sum + item.stock, 0),
+      specChanges: [{ skuId: variant.id, state: 'removed', handled: true, snapshot: { variant } }],
+    });
+  }
+  if (versionOptions?.retiredGroup) {
+    const [live, old] = product.variants;
+    Object.assign(live, { specGroupIds: { attribute_2: 'original-white', attribute_3: 'original-large' } });
+    product.variants = [live];
+    product.totalStock = live.stock;
+    product.specDimensions[0].values = ['白色'];
+    product.specDimensions[1].values = ['大号'];
+    const variant = {
+      ...old, salesAttributes: { ...old.salesAttributes, attribute_3: '大号' },
+      specGroupIds: { attribute_2: 'retired-black', attribute_3: 'original-large' },
+    };
+    Object.assign(product, {
+      specChanges: [{
+        skuId: old.id, state: 'removed', handled: true,
+        snapshot: { variant, peerSkuIds: [live.id] },
+      }],
+    });
+  }
+  if (versionOptions?.retiredLeaf) {
+    product.specDimensions[1].values = ['大号'];
+    product.variants[1].salesAttributes.attribute_3 = '大号';
+    const retired = product.variants.map((variant, index) => ({
+      ...variant,
+      id: 960 + index,
+      variantLabel: '10003',
+      salesAttributes: { ...variant.salesAttributes, attribute_3: '10003' },
+      costPrice: 91.25,
+    }));
+    Object.assign(product, {
+      specChanges: retired.map((variant, index) => ({
+        skuId: variant.id, state: 'removed', handled: true,
+        snapshot: { variant, peerSkuIds: [retired[1 - index].id] },
+      })),
+    });
+  }
+  if (versionOptions?.groupedDepth) {
+    const depth = versionOptions.groupedDepth;
+    if (depth === 3) product.specDimensions.push({ key: 'attribute_4', name: '说明', values: ['甲', '乙'] });
+    const combinations = [
+      { attribute_2: '白色', attribute_3: '大号', attribute_4: '甲' },
+      { attribute_2: '白色', attribute_3: depth === 3 ? '大号' : '小号', attribute_4: '乙' },
+      { attribute_2: '白色', attribute_3: depth === 3 ? '小号' : '中号', attribute_4: '甲' },
+      { attribute_2: '黑色', attribute_3: '小号', attribute_4: '乙' },
+    ];
+    if (depth === 2) {
+      product.specDimensions[1].values.push('中号');
+      combinations.push({ attribute_2: '黑色', attribute_3: '大号', attribute_4: '乙' });
+    }
+    product.variants = combinations.map((salesAttributes, index) => ({
+      id: 951 + index, variantLabel: String(index), displayMode: 'layered',
+      costPrice: 10, stock: 2, salesAttributes,
+    }));
+  }
   const path = '/supply-chain/accessory-management';
   await page.goto(versionOptions?.status === 'selling' ? path + '?tab=selling' : productWarehouseUrl(path));
   await page.getByText('编辑', { exact: true }).first().click();
@@ -2141,9 +2246,14 @@ async function openSpecConversionFixture(
   return page.locator('.spec-dialog');
 }
 
-registerPublishedSpecEditTests((page, mode) =>
+registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst, sharedLeaf, retiredLeaf, retiredGroup) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {
     firstShelved: true,
+    groupedDepth,
+    archivedFirst,
+    sharedLeaf,
+    retiredLeaf,
+    retiredGroup,
     status: mode === 'layered' ? 'selling' : 'warehouse',
   }),
 );

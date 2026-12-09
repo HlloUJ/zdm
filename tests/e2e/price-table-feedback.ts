@@ -1,5 +1,29 @@
 import { expect, type Locator } from '@playwright/test';
 
+export async function expectLogColumnsFillEvenly(log: Locator) {
+  await expect.poll(() => log.evaluate((root) => {
+    const viewport = root.querySelector('.t-table__content')!;
+    const table = viewport.querySelector('table')!;
+    const headings = Array.from(table.tHead?.rows[0].cells ?? []);
+    const columns = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));
+    const normalWidths = headings.map((cell) => cell.offsetWidth);
+    const fillsViewport = Math.abs(table.offsetWidth - viewport.clientWidth) <= 2;
+    const style = table.style.cssText;
+    const columnWidths = columns.map((column) => column.style.width);
+    try {
+      table.style.width = 'max-content';
+      table.style.tableLayout = 'auto';
+      columns.forEach((column) => (column.style.width = ''));
+      const shares = headings.map((cell, index) => normalWidths[index] - cell.offsetWidth);
+      return fillsViewport && shares.length > 0 && Math.min(...shares) > 0
+        && Math.max(...shares) - Math.min(...shares) <= 2;
+    } finally {
+      table.style.cssText = style;
+      columns.forEach((column, index) => (column.style.width = columnWidths[index]));
+    }
+  })).toBe(true);
+}
+
 export async function expectSpecTableTextFits(text: Locator) {
   await expect.poll(() => text.evaluate((element) => {
     const cell = element.closest('th, td')!.getBoundingClientRect();
@@ -12,10 +36,28 @@ export async function expectSpecTableTextFits(text: Locator) {
 }
 
 export async function expectRemovedSpecRowStyle(row: Locator) {
-  const cell = row.locator('td').first();
-  await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
-  await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  for (const cell of await row.locator('td:not(.spec-mixed-shared-cell)').all()) {
+    await expect(cell).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+    await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  }
   expect(await row.evaluate((element) => getComputedStyle(element, '::after').content)).toBe('none');
+}
+
+export async function expectPendingSpecRemovalStyle(row: Locator, activeRow: Locator) {
+  const background = await activeRow.locator('td').first().evaluate((cell) => getComputedStyle(cell).backgroundColor);
+  for (const cell of await row.locator('td:not(.spec-mixed-shared-cell)').all()) {
+    await expect(cell).toHaveCSS('background-color', background);
+    await expect.poll(() => cell.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // Compare with the theme's error token in the same cell cascade.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--td-error-color)';
+      element.append(probe);
+      const error = getComputedStyle(probe).color;
+      probe.remove();
+      return style.color === error;
+    })).toBe(true);
+  }
 }
 
 export async function expectSpecTableFitsContent(table: Locator) {

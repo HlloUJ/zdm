@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import type { CenterProduct, CenterCategory } from '../../src/services/storeSelectionCenter';
+import type { CenterProduct, CenterCategory, CenterRemovedSku } from '../../src/services/storeSelectionCenter';
 const productImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6bEAAAAASUVORK5CYII=';
 const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
 async function fixture(
@@ -16,6 +16,7 @@ async function fixture(
     longSalesHeaders?: boolean;
     longSingleSpec?: boolean;
     singleSpecs?: boolean;
+    removedSpecs?: CenterRemovedSku[];
     descriptionMedia?: 'image' | 'video';
     thumbnailRatios?: boolean;
     beforeDetailResponse?: () => Promise<void>;
@@ -169,6 +170,7 @@ async function fixture(
               { key: 'color', name: '颜色', values: ['白', '黑'] },
               { key: 'size', name: '尺寸', values: ['小', '大'] },
             ],
+            removedSpecs: options.removedSpecs,
             skus: [
               {
                 skuId: 1,
@@ -727,6 +729,32 @@ for (const width of [1440, 640]) {
   }
 }
 
+test('shows a partially removed specification in place with a read-only tooltip', async ({ page }) => {
+  await fixture(page, { removedSpecs: [{
+    skuId: 3,
+    label: '黑 / 小',
+    stock: 1,
+    partnerPrice: 10,
+    displayMode: 'layered',
+    salesAttributes: { color: '黑', size: '小' },
+    supplierRemoved: true,
+    operationsRemoved: true,
+  }] });
+  await page.goto('/store/selection-center');
+  await page.locator('.product-card').first().click();
+  const table = page.locator('.t-drawer--open .selection-sales-table');
+  await expect(table.locator('tbody tr')).toHaveCount(3);
+  const row = table.locator('tbody tr.selection-removed-spec');
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('td').first()).toHaveText('黑');
+  await expect(row.locator('td').first()).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(row.locator('td').first()).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
+  await row.hover();
+  const tooltip = page.locator('.spec-removal-popup').getByRole('tooltip');
+  await expect(tooltip).toHaveText('供应链、运营均已删除此规格');
+  await expect(tooltip.getByRole('button')).toHaveCount(0);
+});
+
 for (const fails of [false, true]) {
   test(`adding from a scrolled catalog updates locally without refresh, failure=${fails}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 });
@@ -1143,8 +1171,14 @@ for (const width of [1440, 640]) {
     expect(offsets[0]).toBeLessThanOrEqual(1);
     expect(offsets[1]).toBeLessThanOrEqual(1);
     await expect(drawer.locator('.media-thumb img').nth(0)).toHaveCSS('object-position', '50% 50%');
-    await drawer.getByLabel('查看商品图片1', { exact: true }).click();
-    await expect(drawer.locator('.media-stage > img')).toHaveCount(1);
+    const stage = drawer.locator('.media-stage');
+    await expect(stage).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+    for (const imageNumber of [1, 2]) {
+      await drawer.getByLabel(`查看商品图片${imageNumber}`, { exact: true }).click();
+      const image = stage.locator('img');
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      await expect(image).toHaveCSS('object-position', '50% 50%');
+    }
     await expect(playIcon).toHaveCSS('color', 'rgb(255, 255, 255)');
     await drawer.getByLabel('播放商品视频', { exact: true }).click();
     await expect(drawer.locator('.media-stage > video')).toHaveCount(1);

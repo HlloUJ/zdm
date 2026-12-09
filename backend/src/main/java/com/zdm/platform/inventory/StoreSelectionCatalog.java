@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zdm.platform.security.PermissionGuard;
 import java.math.BigDecimal;
@@ -36,22 +37,33 @@ public class StoreSelectionCatalog {
   public record Detail(Product product, Map<String, Object> information) {
     public Detail { information = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(information)); }
   }
+  public record RemovedSku(long skuId, String label, Integer stock, BigDecimal partnerPrice, String displayMode,
+      Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue,
+      boolean supplierRemoved, boolean operationsRemoved) {}
+  private record ArchivedSpec(CatalogSpecChanges.Task task, List<String> values, int leaf) {
+    String leafValue() { return values.get(leaf); }
+    JsonNode snapshot() { return task.snapshot(); }
+  }
+
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate named;
   private final CityPartnerStoreScope scopes;
   private final PermissionGuard guard;
   private final StoreFinishedProductService finished;
   private final StoreAccessoryProductService accessory;
+  private final CatalogSpecChanges specChanges;
   private final ObjectMapper json;
 
   public StoreSelectionCatalog(JdbcTemplate jdbc, CityPartnerStoreScope scopes, PermissionGuard guard,
-      StoreFinishedProductService finished, StoreAccessoryProductService accessory, ObjectMapper json) {
+      StoreFinishedProductService finished, StoreAccessoryProductService accessory,
+      CatalogSpecChanges specChanges, ObjectMapper json) {
     this.jdbc = jdbc;
     this.named = new NamedParameterJdbcTemplate(jdbc);
     this.scopes = scopes;
     this.guard = guard;
     this.finished = finished;
     this.accessory = accessory;
+    this.specChanges = specChanges;
     this.json = json;
   }
 
@@ -224,12 +236,112 @@ public class StoreSelectionCatalog {
 
   @Transactional(readOnly = true)
   public Detail detail(String context, String type, Long id) {
+    return detail(context, type, id, false);
+  }
+
+  @Transactional(readOnly = true)
+  public Detail displayDetail(String context, String type, Long id) {
+    return detail(context, type, id, true);
+  }
+
+  private Detail detail(String context, String type, Long id, boolean includeRemovedSpecs) {
     var store = require(context); validType(type);
     var row = sourceRow(store, type, id);
     if (!browsable(row)) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
     Map<String, Object> info = information(type, id);
+    if (includeRemovedSpecs) {
+      var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
+      var removed = removedSpecs(kind, id, store.storeLevelId(), info);
+      if (!removed.isEmpty()) info.put("removedSpecs", removed);
+    }
     return new Detail(project(row, info), info);
+  }
+
+  private List<RemovedSku> removedSpecs(CatalogSpecChanges.Kind kind, long product, Long storeLevel,
+      Map<String, Object> information) {
+    JsonNode dimensions = json.valueToTree(information.get("specDimensions"));
+    JsonNode active = json.valueToTree(information.get("skus"));
+    if (dimensions.isEmpty() || active.isEmpty()) return List.of();
+
+    var keys = new ArrayList<String>();
+    dimensions.forEach(dimension -> keys.add(dimension.path("key").asText()));
+    var activePaths = new HashSet<List<String>>();
+    var activePeers = new LinkedHashMap<Long, List<String>>();
+    for (JsonNode sku : active) {
+      if (!"layered".equals(sku.path("displayMode").asText())) return List.of();
+      var values = dimensionValues(sku, keys);
+      activePaths.add(values);
+      activePeers.put(sku.path("skuId").asLong(), values);
+    }
+
+    var archives = new LinkedHashMap<Long, ArchivedSpec>();
+    for (var task : specChanges.editorTasks(kind, product, CatalogSpecChanges.OPERATIONS)) {
+      if (!"removed".equals(task.state()) || !task.handled() || task.snapshot() == null) continue;
+      var archive = task.snapshot();
+      var variant = archive.path("variant");
+      if (!variant.isObject() || !"layered".equals(variant.path("displayMode").asText())) continue;
+      var values = dimensionValues(variant, keys);
+      var archivedDimensions = archive.path("dimensions");
+      int leaf = keys.indexOf(archivedDimensions.path(archivedDimensions.size() - 1).path("key").asText());
+      if (leaf < 0) leaf = keys.size() - 1;
+      if (!values.get(leaf).isEmpty()) archives.put(task.skuId(), new ArchivedSpec(task, values, leaf));
+    }
+
+    var result = new ArrayList<RemovedSku>();
+    for (var row : archives.values()) {
+      if (activePaths.contains(row.values()) || !hasActivePeer(row, activePeers, archives)) continue;
+      var task = row.task();
+      var archive = row.snapshot();
+      var variant = archive.path("variant");
+      var attributes = variant.path("salesAttributes");
+      Map<String, String> sales = attributes.isObject()
+          ? json.convertValue(attributes, new TypeReference<LinkedHashMap<String, String>>() {}) : Map.of();
+      result.add(new RemovedSku(task.skuId(), variant.path("variantLabel").asText(""),
+          variant.path("stock").isNumber() ? variant.path("stock").intValue() : null,
+          archivedPartnerPrice(archive, storeLevel), "layered", sales,
+          variant.path("material").asText(null), variant.path("lengthValue").asText(null),
+          variant.path("color").asText(null), variant.path("sizeValue").asText(null),
+          task.supplierRemoved(), task.handled()));
+    }
+    return result;
+  }
+
+  private static boolean hasActivePeer(ArchivedSpec row, Map<Long, List<String>> active, Map<Long, ArchivedSpec> archives) {
+    var peers = new ArrayList<Long>();
+    row.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
+    var visited = new HashSet<Long>();
+    for (int index = 0; index < peers.size(); index++) {
+      long sku = peers.get(index);
+      if (!visited.add(sku)) continue;
+      var remaining = active.get(sku);
+      if (remaining != null && row.leafValue().equals(remaining.get(row.leaf()))) return true;
+      var archived = archives.get(sku);
+      if (archived != null && row.leaf() == archived.leaf() && row.leafValue().equals(archived.leafValue())) {
+        archived.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
+      }
+    }
+    return false;
+  }
+
+  private static List<String> dimensionValues(JsonNode sku, List<String> keys) {
+    return keys.stream().map(key -> {
+      String legacyKey = switch (key) {
+        case "length" -> "lengthValue";
+        case "size" -> "sizeValue";
+        default -> key;
+      };
+      return sku.path("salesAttributes").path(key).asText(sku.path(legacyKey).asText("")).trim();
+    }).toList();
+  }
+
+  private static BigDecimal archivedPartnerPrice(JsonNode archive, Long storeLevel) {
+    if (storeLevel != null) {
+      for (JsonNode price : archive.path("tiers")) {
+        if (price.path("storeLevelId").asLong() == storeLevel) return CatalogSpecChanges.decimal(price.path("price"));
+      }
+    }
+    return null;
   }
 
   private Product project(Map<String, Object> row) {

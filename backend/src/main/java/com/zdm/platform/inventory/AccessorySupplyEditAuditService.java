@@ -16,13 +16,15 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-/** Records the source edit and any actual local off-shelf caused by a missing SKU price. */
+/** Records supplier edits and synchronizes existing store prices. */
 @Service
 public class AccessorySupplyEditAuditService {
   private static final Set<String> SALES = Set.of("销售规格", "规格维度", "销售属性名称", "指导价", "层级价格", "总库存");
   private static final Set<String> SYSTEM = Set.of("状态", "下架原因", "详细说明", "下架时间", "创建人", "创建时间", "商品ID", "发布类型");
   @org.springframework.beans.factory.annotation.Autowired
   private AccessoryStateActivityService stateActivities;
+  @org.springframework.beans.factory.annotation.Autowired
+  private CatalogSpecChanges specChanges;
   @org.springframework.beans.factory.annotation.Autowired
   private com.zdm.platform.storeexit.StoreExitTargetService exitTargets;
   private final JdbcTemplate jdbc;
@@ -35,8 +37,9 @@ public class AccessorySupplyEditAuditService {
     this.jdbc = jdbc; this.json = json; this.identities = identities; this.history = history; this.salePrices = salePrices;
   }
 
-  record StoreSnapshot(long id, long tenantId, long storeId, String status, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
-  record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores) {}
+  record StoreSnapshot(long id, long storeId, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
+  record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores,
+      List<CatalogSpecChanges.Task> sourceHistory) {}
 
   EditContext prepare(AccessoryProduct product, Map<String, Object> before) {
     JsonNode snapshot = json.valueToTree(before);
@@ -44,15 +47,16 @@ public class AccessorySupplyEditAuditService {
     writableStores.forEach(salePrices::lockCategories);
     String storeIds = writableStores.isEmpty() ? "NULL" : writableStores.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     var stores = jdbc.query("""
-        SELECT listing.id,listing.tenant_id,listing.store_id,listing.status,store.store_level_id
+        SELECT listing.id,listing.store_id,store.store_level_id
         FROM store_accessory_products listing JOIN stores store ON store.id=listing.store_id
         JOIN accessory_products product ON product.id=listing.accessory_product_id
         WHERE listing.accessory_product_id=?
           AND listing.store_id IN (%s)
         ORDER BY listing.id FOR UPDATE
-        """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("id"), row.getLong("tenant_id"), row.getLong("store_id"), row.getString("status"),
+        """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("id"), row.getLong("store_id"),
             storeSnapshot(snapshot, row.getLong("id"), row.getObject("store_level_id", Long.class))), product.getId());
-    return new EditContext(snapshot, product.getSourceStatus(), stores);
+    return new EditContext(snapshot, product.getSourceStatus(), stores,
+        specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()));
   }
 
   void record(AccessoryProduct product, EditContext context, Map<String, Object> afterMap) {
@@ -69,24 +73,29 @@ public class AccessorySupplyEditAuditService {
     changed.remove("字段顺序");
     if (!Objects.equals(context.before().path("字段顺序").path("sales"), after.path("字段顺序").path("sales"))) { changed.add("销售属性名称"); }
     if (!Objects.equals(context.before().path("字段顺序").path("product"), after.path("字段顺序").path("product"))) { changed.add("商品属性"); }
+    var sourceHistory = logSourceEdit
+        ? specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId())
+        : List.<CatalogSpecChanges.Task>of();
+    if (logSourceEdit && !context.sourceHistory().equals(sourceHistory)) changed.add("销售规格");
     boolean statusChanged = !Objects.equals(context.sourceStatus(), product.getSourceStatus());
     if (changed.isEmpty() && !statusChanged) { return; }
     boolean sales = changed.stream().anyMatch(SALES::contains);
     boolean info = changed.stream().anyMatch(key -> !SALES.contains(key));
     String subject = info && sales ? "商品信息及销售规格" : sales ? "商品销售规格" : "商品信息";
     String event = UUID.randomUUID().toString();
-    // Product log APIs use UTC; store log APIs use Beijing wall time. Read one instant
-    // independently of JVM and database session zones, then encode each existing contract.
+    // Read the UTC timestamp independently of JVM and database session zones.
     LocalDateTime time = Objects.requireNonNull(jdbc.queryForObject("SELECT UTC_TIMESTAMP",
         (row, index) -> row.getObject(1, LocalDateTime.class)), "Database UTC timestamp is required");
-    LocalDateTime storeTime = time.atOffset(java.time.ZoneOffset.UTC)
-        .atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).toLocalDateTime();
     var actor = identities.require();
     ObjectNode sourceBefore = (ObjectNode) context.before().deepCopy();
     ObjectNode sourceAfter = (ObjectNode) after.deepCopy();
     sourceBefore.put("状态", context.sourceStatus()); sourceAfter.put("状态", product.getSourceStatus());
     sourceBefore.remove(List.of("指导价", "层级价格")); sourceAfter.remove(List.of("指导价", "层级价格"));
     if (logSourceEdit) {
+      if (sales) {
+        specChanges.includeHistoryInLog(sourceBefore, context.sourceHistory());
+        specChanges.includeHistoryInLog(sourceAfter, sourceHistory);
+      }
       writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }
     if (!sales) { return; }
@@ -94,22 +103,7 @@ public class AccessorySupplyEditAuditService {
       if (!exitTargets.lockStore(store.storeId())) { continue; }
       Long level = jdbc.queryForObject("SELECT store_level_id FROM stores WHERE id=?", Long.class, store.storeId());
       if (StoreSalePriceBasis.from(store.snapshot(), level).equals(StoreSalePriceBasis.from(after, level))) { continue; }
-      String nextStatus = salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId());
-      if (Objects.equals(store.status(), nextStatus)) { continue; }
-      JsonNode next = storeSnapshot(after, store.id(), level);
-      ObjectNode changes = changes(store.snapshot(), next, changed, sales, event);
-      changes.set("状态", json.createObjectNode().put("before", store.status()).put("after", nextStatus));
-      changes.set("下架原因", json.createObjectNode().putNull("before").put("after", StoreAccessorySalePriceService.ATTENTION));
-      changes.set("售价待补齐", json.createObjectNode().put("before", store.snapshot().path("售价待补齐").asBoolean()).put("after", next.path("售价待补齐").asBoolean()));
-      jdbc.update("""
-          INSERT INTO store_accessory_operation_logs(tenant_id,store_id,listing_id,accessory_product_id,product_name,
-            operation_type,operation_summary,before_status,after_status,change_details,operator_account_id,operator_name,operated_at)
-          VALUES(?,?,?,?,?,'OFF_SHELF',?,?,?,?,?,?,?)
-          """, store.tenantId(), store.storeId(), store.id(), product.getId(), product.getName(), "售价待补齐，商品自动放回本店仓库",
-          store.status(), nextStatus, changes.toString(), null, "系统", storeTime);
-      stateActivities.record("store-accessory","store",store.id(),store.status(),nextStatus,null,"system","OFF_SHELF",StoreAccessorySalePriceService.ATTENTION,null);
-      Long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-      retain("STORE_ACCESSORY_PRODUCT_LOG", id, store.snapshot(), next);
+      salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId());
     }
   }
 
@@ -132,8 +126,7 @@ public class AccessorySupplyEditAuditService {
       guides.add(safe);
     });
     result.set("指导价", guides);
-    Map<String,Object> listingRow = jdbc.queryForMap("SELECT store_id,store_category_id,sale_price_attention FROM store_accessory_products WHERE id=?", listing);
-    result.put("售价待补齐", Boolean.TRUE.equals(listingRow.get("sale_price_attention")) || listingRow.get("sale_price_attention") instanceof Number n && n.intValue() != 0);
+    Map<String,Object> listingRow = jdbc.queryForMap("SELECT store_id,store_category_id FROM store_accessory_products WHERE id=?", listing);
     Long storeId = ((Number) listingRow.get("store_id")).longValue();
     Long categoryId = listingRow.get("store_category_id") instanceof Number number ? number.longValue() : null;
     var pricing = salePrices.context(storeId, List.of(listing));

@@ -5,12 +5,14 @@ import com.zdm.platform.common.OperationBlockedException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,8 +27,11 @@ public class StoreAccessoryProductService {
   public record SkuPrice(Long skuId, String label, Integer stock, BigDecimal costPrice,
       BigDecimal guidePrice, BigDecimal salePrice, String priceMode, BigDecimal saleCoefficient,
       String displayMode, Map<String, String> salesAttributes, String material,
-      String lengthValue, String color, String sizeValue) {
+      String lengthValue, String color, String sizeValue,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+      Map<String, String> specGroupIds) {
     public SkuPrice {
+      specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
           : Collections.unmodifiableMap(new LinkedHashMap<>(salesAttributes));
     }
@@ -37,7 +42,7 @@ public class StoreAccessoryProductService {
       String detail, Long categoryId, String categoryName, Map<String, List<String>> attributeDisplayOrder,
       List<AccessoryProductAttributeEntry> attributes, List<AccessorySpecDimension> specDimensions,
       List<SkuPrice> skus, String createdByName, LocalDateTime createdAt, Map<String, String> attributeNames,
-      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, boolean salePriceAttention, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates,
+      String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates,
       long specRevision, List<CatalogSpecChanges.Task> specChanges) {
     public ProductView {
       specChanges = List.copyOf(specChanges);
@@ -68,8 +73,17 @@ public class StoreAccessoryProductService {
       String storeLevelName) {}
   public record PoolSku(Long skuId, String label, Integer stock, BigDecimal guidePrice,
       BigDecimal partnerPrice, String displayMode, Map<String, String> salesAttributes,
-      String material, String lengthValue, String color, String sizeValue) {
+      String material, String lengthValue, String color, String sizeValue,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+      Map<String, String> specGroupIds) {
+    public PoolSku(Long skuId, String label, Integer stock, BigDecimal guidePrice,
+        BigDecimal partnerPrice, String displayMode, Map<String, String> salesAttributes,
+        String material, String lengthValue, String color, String sizeValue) {
+      this(skuId, label, stock, guidePrice, partnerPrice, displayMode, salesAttributes,
+          material, lengthValue, color, sizeValue, null);
+    }
     public PoolSku {
+      specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
           : Collections.unmodifiableMap(new LinkedHashMap<>(salesAttributes));
     }
@@ -232,7 +246,7 @@ public class StoreAccessoryProductService {
             sku.getVariantLabel(), sku.getStock(), guidePrice(product, sku.getId()),
             partnerPrice(store, product, sku.getId()), sku.getDisplayMode(),
             sku.getSalesAttributes(), sku.getMaterial(), sku.getLengthValue(),
-            sku.getColor(), sku.getSizeValue())).toList();
+            sku.getColor(), sku.getSizeValue(), sku.getSpecGroupIds())).toList();
     return new PoolDetail(id, product.getName(), product.getSku(), product.getTotalStock(),
         product.getMainImageUrl(), product.getMainImageUrls() == null ? List.of()
             : product.getMainImageUrls(), product.getVideoUrl(), product.getDetail(),
@@ -515,9 +529,10 @@ public class StoreAccessoryProductService {
     var product = publicProduct(number(listing.get("accessory_product_id")));
     Long previousCategory = number(listing.get("store_category_id"));
     BigDecimal coefficient = context.coefficient(categoryId);
-    var before = salesEditSnapshot(detail(id), store.storeLevelId());
+    var beforeView = detail(id);
+    var before = salesEditSnapshot(beforeView, store.storeLevelId());
+    specChanges.includeHistoryInLog(before, beforeView.specChanges());
     var variants = product.getVariants() == null ? List.<AccessoryProductVariant>of() : product.getVariants();
-    boolean complete = !variants.isEmpty();
     for (var variant : variants) {
       Long sku = variant.getId();
       BigDecimal basePrice = partnerPrice(store, product, sku);
@@ -533,15 +548,16 @@ public class StoreAccessoryProductService {
       if (!price.sameValues(context.prices().get(new StoreAccessorySalePriceService.Key(id, sku)))) {
         salePrices.save(id, sku, price, store.accountId());
       }
-      if (price.amount() == null || price.coefficient() == null) complete = false;
     }
-    jdbc.update("UPDATE store_accessory_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
-        categoryId, complete, id, store.tenantId(), store.storeId());
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=? WHERE id=? AND tenant_id=? AND store_id=?",
+        categoryId, id, store.tenantId(), store.storeId());
     Map<String, Object> changes = new LinkedHashMap<>();
     if (!Objects.equals(previousCategory, categoryId)) {
       changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId)));
     }
-    var after = salesEditSnapshot(detail(id), store.storeLevelId());
+    var afterView = detail(id);
+    var after = salesEditSnapshot(afterView, store.storeLevelId());
+    specChanges.includeHistoryInLog(after, afterView.specChanges());
     before.forEach((field, value) -> {
       if (!Objects.equals(json.valueToTree(value), json.valueToTree(after.get(field)))) {
         changes.put(field, change(value, after.get(field)));
@@ -571,8 +587,10 @@ public class StoreAccessoryProductService {
     salePrices.lockCategories(store.storeId());
     listing = listing(store, id, true); requirePriceEditable(listing, source);
     CatalogSpecChanges.checkRevision(revision,number(listing.get("spec_revision")));
-    var tasks = specChanges.tasks(SPEC_KIND,number(source.get("id")),id);
+    var beforeView = detail(id);
+    var tasks = beforeView.specChanges().stream().filter(task -> !task.handled()).toList();
     var pending = CatalogSpecChanges.pricing(tasks);
+    var archives = CatalogSpecChanges.editableRemovals(tasks, removed);
     boolean removalOnly = inputs != null && inputs.isEmpty() && !removed.isEmpty();
     if (removalOnly) categoryId = number(listing.get("store_category_id"));
     var context = salePrices.context(store.storeId(), List.of(id));
@@ -586,7 +604,7 @@ public class StoreAccessoryProductService {
     var visible = variants.stream().map(AccessoryProductVariant::getId).collect(java.util.stream.Collectors.toSet());
     if (inputs == null || inputs.stream().anyMatch(Objects::isNull)
         || inputs.stream().map(SalePriceInput::skuId).distinct().count() != inputs.size()
-        || !visible.containsAll(inputs.stream().map(SalePriceInput::skuId).toList())
+        || inputs.stream().anyMatch(input -> !visible.contains(input.skuId()) && !archives.containsKey(input.skuId()))
         || (tasks.isEmpty() && inputs.size() != visible.size())
         || (!tasks.isEmpty() && inputs.isEmpty() && !removalOnly)) {
       throw new IllegalArgumentException(CatalogSpecChanges.STALE);
@@ -594,14 +612,31 @@ public class StoreAccessoryProductService {
     Map<String, Object> changes = new LinkedHashMap<>();
     Long previousCategory = number(listing.get("store_category_id"));
     if (!Objects.equals(previousCategory, categoryId)) { changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId))); }
-    Map<String, Object> beforeSales = salesEditSnapshot(detail(id), store.storeLevelId());
+    Map<String, Object> beforeSales = salesEditSnapshot(beforeView, store.storeLevelId());
+    specChanges.includeHistoryInLog(beforeSales, beforeView.specChanges());
     if (product.getAttributeDisplayOrder() != null) { beforeSales.put("字段顺序", product.getAttributeDisplayOrder()); }
     boolean salesChanged = false;
+    var editedArchives = new LinkedHashMap<Long, ObjectNode>();
+    for (var task : tasks) {
+      if (removed.contains(task.skuId()) && task.snapshot() instanceof ObjectNode archive) {
+        editedArchives.put(task.skuId(), archive);
+      }
+    }
     Map<Long, StoreAccessorySalePriceService.Price> prepared = new LinkedHashMap<>();
     for (SalePriceInput input : inputs) {
       if (!List.of("auto", "manual").contains(Objects.toString(input.priceMode(), ""))) { throw new IllegalArgumentException("商品售价模式不正确"); }
-      BigDecimal partner = partnerPrice(store, product, input.skuId());
-      var before = context.effective(id, input.skuId(), previousCategory, partner);
+      var archived = archives.get(input.skuId());
+      BigDecimal partner;
+      StoreAccessorySalePriceService.Price before;
+      if (archived == null) {
+        partner = partnerPrice(store, product, input.skuId());
+        before = context.effective(id, input.skuId(), previousCategory, partner);
+      } else {
+        partner = CatalogSpecChanges.decimal(archived.snapshot().path("tiers").path(0).path("price"));
+        var variant = archived.snapshot().path("variant");
+        before = new StoreAccessorySalePriceService.Price(CatalogSpecChanges.decimal(variant.path("salePrice")),
+            variant.path("priceMode").asText("manual"), CatalogSpecChanges.decimal(variant.path("saleCoefficient")));
+      }
       StoreAccessorySalePriceService.Price next;
       String mode = input.preservePricing() ? before.mode() : input.priceMode();
       if ("auto".equals(mode)) {
@@ -611,6 +646,9 @@ public class StoreAccessoryProductService {
           requirePrice(amount);
           next = new StoreAccessorySalePriceService.Price(amount, "auto", coefficient);
         } else if ("auto".equals(before.mode())) {
+          if (before.amount() == null && before.coefficient() == null) {
+            throw new FieldValidationException("skus." + input.skuId() + ".salePrice", "请输入商品售价");
+          }
           next = before;
         } else {
           throw new IllegalArgumentException("价格配置已变化，请刷新后重新填写商品售价");
@@ -632,24 +670,41 @@ public class StoreAccessoryProductService {
       if (pending.contains(input.skuId()) && (next.amount() == null || next.coefficient() == null)) {
         throw new FieldValidationException("skus." + input.skuId() + ".salePrice","请完善商品售价和系数");
       }
-      if (!before.sameValues(next)) salesChanged = true;
-      prepared.put(input.skuId(), next);
+      boolean changed = !before.sameValues(next);
+      salesChanged |= changed;
+      if (archived == null) {
+        prepared.put(input.skuId(), next);
+      } else if (changed) {
+        ObjectNode updatedArchive = archived.snapshot().deepCopy();
+        var variant = (ObjectNode) updatedArchive.get("variant");
+        variant.put("salePrice", next.amount());
+        variant.put("saleCoefficient", next.coefficient());
+        variant.put("priceMode", next.mode());
+        editedArchives.put(input.skuId(), updatedArchive);
+      }
     }
+    var confirmed = new LinkedHashSet<>(prepared.keySet());
+    confirmed.retainAll(pending);
+    boolean specActivatedOrRemoved = !confirmed.isEmpty() || !removed.isEmpty();
+    if (specActivatedOrRemoved) specChanges.recordEffectiveStock(beforeSales, beforeView.specChanges());
+    if (!confirmed.isEmpty()) specChanges.recordBeforePricingLog(SPEC_KIND, product.getId(), id, beforeSales, confirmed);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
-    specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed);
-    boolean complete = prepared.size() == visible.size() && !prepared.isEmpty() && prepared.values().stream().allMatch(price -> price.amount() != null && price.coefficient() != null);
-    jdbc.update("UPDATE store_accessory_products SET store_category_id=?, sale_price_attention=IF(?,FALSE,sale_price_attention) WHERE id=? AND tenant_id=? AND store_id=?",
-        categoryId, complete, id, store.tenantId(), store.storeId());
+    specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=? WHERE id=? AND tenant_id=? AND store_id=?",
+        categoryId, id, store.tenantId(), store.storeId());
     ProductView updated = detail(id);
-    if (salesChanged) {
+    if (salesChanged || specActivatedOrRemoved) {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
+      specChanges.includeHistoryInLog(afterSales, updated.specChanges());
+      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(afterSales, updated.specChanges());
       if (product.getAttributeDisplayOrder() != null) { afterSales.put("字段顺序", product.getAttributeDisplayOrder()); }
       beforeSales.forEach((field, beforeValue) -> {
-        if (!Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
+        if ((specActivatedOrRemoved && "总库存".equals(field))
+            || !Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
           changes.put(field, change(beforeValue, afterSales.get(field)));
         }
       });
-      operationLogs.retainChangedVariants(beforeSales, afterSales, changes);
+      operationLogs.retainChangedVariants(beforeSales, afterSales, changes, specActivatedOrRemoved);
       if (product.getAttributeDisplayOrder() != null) { changes.put("字段顺序", change(beforeSales.get("字段顺序"), afterSales.get("字段顺序"))); }
     }
     if (!changes.isEmpty()) { log(store, id, product.getId(), product.getName(), "UPDATE", "编辑商品", (String) listing.get("status"), (String) listing.get("status"), changes); }
@@ -665,6 +720,7 @@ public class StoreAccessoryProductService {
       row.put("skuId", sku.skuId()); row.put("variantLabel", sku.label());
       row.put("stock", sku.stock()); row.put("displayMode", sku.displayMode());
       row.put("salesAttributes", sku.salesAttributes());
+      if (sku.specGroupIds() != null) row.put("specGroupIds", sku.specGroupIds());
       row.put("salePrice", sku.salePrice()); row.put("saleCoefficient", sku.saleCoefficient());
       row.put("priceMode", sku.priceMode());
       return row;
@@ -696,7 +752,13 @@ public class StoreAccessoryProductService {
   }
 
   public LogEntry logDetail(Long id) {
-    return logReader.logDetail(id);
+    var log = logReader.logDetail(id);
+    if (!"UPDATE".equals(log.operationType())) return log;
+    String changes = specChanges.withPreviousStoreRemovals(SPEC_KIND, id, log.changeDetails());
+    if (Objects.equals(changes, log.changeDetails())) return log;
+    return new LogEntry(log.id(), log.listingId(), log.productId(), log.productName(),
+        log.operationType(), log.operationSummary(), log.beforeStatus(), log.afterStatus(),
+        selectionSnapshots.withoutSupplier(changes), log.operatorName(), log.operatedAt());
   }
 
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,
@@ -781,7 +843,7 @@ public class StoreAccessoryProductService {
         versionNames.entrySet().stream().filter(entry -> prices.stream()
             .anyMatch(sku -> sku.salesAttributes() != null && sku.salesAttributes().containsKey(entry.getKey())))
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)), storeLevelName, number(listing.get("store_category_id")),
-        pricing.categoryName(number(listing.get("store_category_id"))), pricing.coefficient(number(listing.get("store_category_id"))), flag(listing.get("sale_price_attention")),
+        pricing.categoryName(number(listing.get("store_category_id"))), pricing.coefficient(number(listing.get("store_category_id"))),
         effective.equals(listing.get("activity_state")) ? (String) listing.get("state_operator_name") : null,
         effective.equals(listing.get("activity_state")) ? timestamp(listing.get("state_operated_at")) : null,
 
@@ -789,7 +851,9 @@ public class StoreAccessoryProductService {
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_reason") : null,
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_detail") : null,
         ProductUpstreamState.forStore(source), number(listing.get("spec_revision")),
-        List.of("warehouse","selling").contains(effective) ? tasks : List.of());
+        List.of("warehouse","selling").contains(effective)
+            ? CatalogSpecChanges.followPendingStoreRemovalPrices(tasks, pricing.coefficient(number(listing.get("store_category_id"))))
+            : List.of());
   }
 
   private SkuPrice skuPrice(CityPartnerStoreScope.Store store, Map<String, Object> listing,
@@ -817,7 +881,7 @@ public class StoreAccessoryProductService {
       BigDecimal operationsGuide, StoreAccessorySalePriceService.Price price) {
     return new SkuPrice(variant.getId(), variant.getVariantLabel(), variant.getStock(), cost,
         operationsGuide, price.amount(), price.mode(), price.coefficient(), variant.getDisplayMode(), variant.getSalesAttributes(),
-        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue());
+        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds());
   }
 
   private AccessoryProduct publicProduct(Long productId) {

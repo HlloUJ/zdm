@@ -53,16 +53,28 @@ export interface FinishedSpecDimension {
 }
 
 export interface FinishedProductVariant {
+  reactivatedFromSkuId?: number;
+  removalPeerSkuIds?: number[];
   costPrice?: number;
   id?: number;
   variantLabel: string;
   displayMode: 'single' | 'layered';
   salesAttributes?: Record<string, string>;
+  specGroupIds?: Record<string, string>;
   material?: string;
   lengthValue?: string;
   color?: string;
   sizeValue?: string;
   stock: number;
+}
+
+export interface DeletedSpecDraft extends Omit<FinishedProductVariant,
+  'id' | 'reactivatedFromSkuId' | 'removalPeerSkuIds' | 'stock' | 'costPrice'> {
+  stock: number | null;
+  costPrice: number | null;
+  dimensionKeys: string[];
+  peerVariantIndexes: number[];
+  firstGroupVariantIndexes?: number[];
 }
 
 export interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {
@@ -112,6 +124,7 @@ export interface FinishedProductRecord extends WarehouseEntryInformation, Catalo
 export interface FinishedProductPayload {
   expectedSpecRevision?: number;
   removedSkuIds?: number[];
+  deletedSpecDrafts?: DeletedSpecDraft[];
   templateVersionId?: number;
   templateRevision?: number;
   categoryId?: number;

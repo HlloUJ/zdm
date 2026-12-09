@@ -20,6 +20,7 @@ interface SpecDialogContext {
   onValidationFailed: () => unknown;
   validateAttributeDrafts?: () => boolean;
   validateAttributeRows?: (rows: SpecRow[], fields: LayeredSpecField[]) => boolean;
+  stageRemovedSpecs: (rowIds: ReadonlySet<number>) => void;
   validatedSpecDraftIds: Ref<Set<number>>;
   lockSavedSpecs: Readonly<Ref<boolean>>;
   specRows: Ref<SpecRow[]>;
@@ -45,6 +46,7 @@ export function useFinishedStockSpecDialog({
   onValidationFailed,
   validateAttributeDrafts,
   validateAttributeRows,
+  stageRemovedSpecs,
   validatedSpecDraftIds,
   lockSavedSpecs,
   specRows,
@@ -94,12 +96,23 @@ export function useFinishedStockSpecDialog({
     specDialogVisible.value = false;
   };
   const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);
-  const specStructureLocked = computed(() => lockSavedSpecs.value && specRows.value.some((row) => row.skuId != null));
+  const removedValueIds = ref(new Set<number>());
+  const removedLayeredDrafts = computed(() => layeredSpecDrafts.value.filter((draft) =>
+    Object.values(draft.valueIds).some((id) => id != null && removedValueIds.value.has(id)),
+  ));
+  const remainingLayeredDrafts = computed(() => {
+    const removed = new Set(removedLayeredDrafts.value.map((draft) => draft.id));
+    return layeredSpecDrafts.value.filter((draft) => !removed.has(draft.id));
+  });
+  const hasLockedSpecStructure = (row: SpecRow) =>
+    (lockSavedSpecs.value && row.skuId != null) || (row.mode === 'layered' && row.reactivatedFromSkuId != null);
+  const specStructureLocked = computed(() => specRows.value.some(hasLockedSpecStructure));
+  const isSavedSingleSpec = (item: SingleSpecItem) => lockSavedSpecs.value && item.sourceRow?.skuId != null;
   const lockedLayeredValueIds = computed(() => {
-    if (!lockSavedSpecs.value) return new Set<number>();
+    if (!specStructureLocked.value) return new Set<number>();
     return new Set(
       layeredSpecDrafts.value
-        .filter((draft) => draft.sourceRow.skuId != null)
+        .filter((draft) => hasLockedSpecStructure(draft.sourceRow))
         .flatMap((draft) => Object.values(draft.valueIds))
         .filter((id) => id !== undefined),
     );
@@ -129,12 +142,12 @@ export function useFinishedStockSpecDialog({
     const row = cloneSpecDraft(source);
     const valueIds: LayeredSpecDraft['valueIds'] = {};
     specGroups.forEach((group) => {
-      const value = String(row[group.field] ?? '');
-      const match =
-        group.values.find((item) => item.id === row._specValueIds?.[group.field]) ||
-        (value.trim()
-          ? group.values.find((item) => normalizeLayeredValue(group.field, item.value) === value)
-          : undefined);
+      const value = normalizeLayeredValue(group.field, String(row[group.field] ?? ''));
+      const groupId = row.specGroupIds?.[group.field];
+      const match = groupId
+        ? group.values.find((item) => item.groupId === groupId)
+        : group.values.find((item) => item.id === row._specValueIds?.[group.field])
+          ?? group.values.find((item) => value && normalizeLayeredValue(group.field, item.value) === value);
       if (match) valueIds[group.field] = match.id;
     });
     return {
@@ -149,7 +162,7 @@ export function useFinishedStockSpecDialog({
   const specModeConfirmMessage =
     '您正在从【单层展示】切换至【分层展示】。本次切换将清空已填写的规格数据，请按分层结构重新配置。点击下方「重置」可恢复本次打开时的配置。';
   const requestSpecModeChange = (value: unknown) => {
-    if ((value !== 'single' && value !== 'layered') || value === specMode.value) return;
+    if (specStructureLocked.value || (value !== 'single' && value !== 'layered') || value === specMode.value) return;
     if (value === 'layered' && singleSpecs.value.some((item) => item.text.trim())) {
       pendingSpecMode.value = value;
       specModeConfirmVisible.value = true;
@@ -173,6 +186,7 @@ export function useFinishedStockSpecDialog({
     validatedSpecDraftIds.value = new Set();
     specDraftError.value = '';
     layeredSpecDrafts.value = [];
+    removedValueIds.value.clear();
     useLinkedLayeredDrafts.value = false;
     linkedSpecStructure.value = '';
     if (resetMode) {
@@ -186,10 +200,10 @@ export function useFinishedStockSpecDialog({
     });
   };
   const draggedSpecValue = ref<{
-    field: LayeredSpecField;
+    field: LayeredSpecField | null;
     id: number;
   } | null>(null);
-  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField, id: number) => {
+  const startSpecValueDrag = (event: DragEvent, field: LayeredSpecField | null, id: number) => {
     draggedSpecField.value = null;
     draggedSpecValue.value = { field, id };
     if (event.dataTransfer) {
@@ -197,17 +211,19 @@ export function useFinishedStockSpecDialog({
       event.dataTransfer.setData('text/plain', String(id));
     }
   };
-  const dropSpecValue = (event: DragEvent, group: SpecGroup, targetId: number) => {
+  const dropSpecValue = <T extends { id: number }>(
+    event: DragEvent, field: LayeredSpecField | null, values: T[], targetId: number,
+  ) => {
     const source = draggedSpecValue.value;
     if (!source) return;
     event.stopPropagation();
     draggedSpecValue.value = null;
-    if (source.field !== group.field) return;
-    const sourceIndex = group.values.findIndex((value) => value.id === source.id);
-    const targetIndex = group.values.findIndex((value) => value.id === targetId);
+    if (source.field !== field) return;
+    const sourceIndex = values.findIndex((value) => value.id === source.id);
+    const targetIndex = values.findIndex((value) => value.id === targetId);
     if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
-    const [value] = group.values.splice(sourceIndex, 1);
-    group.values.splice(targetIndex, 0, value);
+    const [value] = values.splice(sourceIndex, 1);
+    values.splice(targetIndex, 0, value);
   };
   const draggedSpecField = ref<LayeredSpecField | null>(null);
   const startSpecGroupDrag = (event: DragEvent, field: LayeredSpecField) => {
@@ -223,6 +239,7 @@ export function useFinishedStockSpecDialog({
     const targetIndex = specGroups.findIndex((group) => group.field === targetField);
     draggedSpecField.value = null;
     if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return;
+    if (specStructureLocked.value && (!specGroups[sourceIndex].selected || !specGroups[targetIndex].selected)) return;
     const [group] = specGroups.splice(sourceIndex, 1);
     specGroups.splice(targetIndex, 0, group);
   };
@@ -232,6 +249,8 @@ export function useFinishedStockSpecDialog({
     singleSpecs.value.push(createSingleSpecItem());
   };
   const removeSingleSpec = (index: number) => {
+    const item = singleSpecs.value[index];
+    if (!item || isSavedSingleSpec(item)) return;
     if (singleSpecs.value.length <= 1) {
       adminFeedback.warning('至少需要输入一个商品规格');
       return;
@@ -258,21 +277,35 @@ export function useFinishedStockSpecDialog({
     if (!group || !canAddSpecValue(group)) return;
     group.values.push(createSpecValue());
   };
-  const removeSpecValue = (name: string, index: number) => {
-    const group = specGroups.find((item) => item.name === name);
+  const openingGroups = () => specOpeningDraft?.groups.filter((group) => group.selected) ?? [];
+  const addedValueIds = () => {
+    const original = new Set(openingGroups().flatMap((group) => group.values.map((value) => value.id)));
+    return new Set(selectedSpecGroups.value.flatMap((group) =>
+      group.values.filter((value) => value.value.trim() && !original.has(value.id)).map((value) => value.id),
+    ));
+  };
+  const removeSpecValue = (field: LayeredSpecField, valueId: number) => {
+    const group = specGroups.find((item) => item.field === field);
     if (!group) return;
+    const index = group.values.findIndex((value) => value.id === valueId);
+    if (index < 0) return;
+    const usedBy = (draft: LayeredSpecDraft) => draft.valueIds[field] === valueId;
+    const linked = layeredSpecDrafts.value.some(usedBy);
     if (group.values.length <= 1) {
-      adminFeedback.warning('至少需要输入一个属性值');
+      adminFeedback.warning(linked ? '至少保留一个规格' : '至少需要输入一个属性值');
       return;
     }
-    const [removed] = group.values.splice(index, 1);
-    layeredSpecDrafts.value.forEach((draft) => {
-      if (draft.valueIds[group.field] === removed?.id) delete draft.valueIds[group.field];
-    });
+    if (linked && remainingLayeredDrafts.value.every(usedBy) && !addedValueIds().size) {
+      adminFeedback.warning('至少保留一个规格');
+      return;
+    }
+    if (linked) removedValueIds.value.add(valueId);
+    group.values.splice(index, 1);
   };
   const MAX_SPEC_GROUPS = 3;
   const isSpecGroupDisabled = (group: SpecGroup) =>
-    !group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS;
+    specStructureLocked.value || (!group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS);
+  const canDragSpecGroup = (group: SpecGroup) => group.selected || !isSpecGroupDisabled(group);
   const toggleSpecGroup = (group: SpecGroup) => {
     if (isSpecGroupDisabled(group)) return;
     group.selected = !group.selected;
@@ -300,6 +333,7 @@ export function useFinishedStockSpecDialog({
     specGroups.splice(0, specGroups.length, ...saved.groups);
     validatedSpecDraftIds.value = new Set();
     layeredSpecDrafts.value = saved.layered;
+    removedValueIds.value.clear();
     useLinkedLayeredDrafts.value = saved.useLinkedRows;
     linkedSpecStructure.value = saved.linkedStructure;
     specDraftError.value = '';
@@ -324,15 +358,23 @@ export function useFinishedStockSpecDialog({
       const rowHasImage = specRows.value.some((row) => Boolean(row[imageKey]));
       group.withImage = rowHasImage && !hasHydratedImageGroup;
       if (group.withImage) hasHydratedImageGroup = true;
-      group.values = Array.from(
-        new Map(specRows.value.map((row) => [row[group.field], Boolean(row[imageKey])])).entries(),
-      )
-        .filter(([value]) => value)
-        .map(([value, imageUploaded]) =>
-          createSpecValue(group.field === 'length' ? value.replace('mm', '') : value, group.withImage && imageUploaded),
-        );
+      const values = new Map<string, SpecValue>();
+      for (const row of specRows.value) {
+        const value = String(row[group.field] ?? '');
+        const groupId = row.specGroupIds?.[group.field];
+        const identity = groupId ?? value;
+        if (!value || values.has(identity)) continue;
+        const displayValue = group.field === 'length' ? value.replace('mm', '') : value;
+        values.set(identity, {
+          ...createSpecValue(displayValue, group.withImage && Boolean(row[imageKey])),
+          groupId,
+          originalValue: normalizeLayeredValue(group.field, value),
+        });
+      }
+      group.values = [...values.values()];
       const dimension = confirmedSpecDimensions.value.find((item) => item.key === group.field);
-      if (dimension) group.values.sort((a, b) => dimension.values.indexOf(a.value) - dimension.values.indexOf(b.value));
+      if (dimension) group.values.sort((a, b) => dimension.values.indexOf(normalizeLayeredValue(group.field, a.value))
+        - dimension.values.indexOf(normalizeLayeredValue(group.field, b.value)));
       if (!group.values.length) group.values = [createSpecValue()];
     });
   };
@@ -402,6 +444,9 @@ export function useFinishedStockSpecDialog({
     const savedDimensionNames = new Map(
       specStructureLocked.value ? confirmedSpecDimensions.value.map((dimension) => [dimension.key, dimension.name]) : [],
     );
+    if (removedLayeredDrafts.value.length) {
+      stageRemovedSpecs(new Set(removedLayeredDrafts.value.map((draft) => draft.id)));
+    }
     confirmedSpecDimensions.value =
       specMode.value === 'layered'
         ? selectedSpecGroups.value.map((group) => ({
@@ -425,14 +470,19 @@ export function useFinishedStockSpecDialog({
   const buildLayeredSpecRows = () => {
     const groups = selectedSpecGroups.value;
     const fields = groups.map((group) => group.field);
+    const remaining = remainingLayeredDrafts.value;
+    const initialGroups = openingGroups();
+    const removingValues = removedValueIds.value.size > 0 && initialGroups.length === groups.length
+      && initialGroups.every((group) => fields.includes(group.field));
+    const additions = removingValues ? addedValueIds() : undefined;
     if (useLinkedLayeredDrafts.value) {
-      const rows = layeredSpecDrafts.value.map(materializeSpecDraft);
-      const bindingsComplete = layeredSpecDrafts.value.every((draft) =>
+      const rows = remaining.map(materializeSpecDraft);
+      const bindingsComplete = remaining.every((draft) =>
         groups.every((group) => group.values.some((value) => value.id === draft.valueIds[group.field])),
       );
-      // An unchanged sparse set stays sparse; edited dimensions are regenerated below.
+      // Removing values keeps surviving combinations, including products with a sparse specification table.
       if (
-        linkedSpecStructure.value === currentSpecStructure() &&
+        (linkedSpecStructure.value === currentSpecStructure() || additions?.size === 0) &&
         bindingsComplete &&
         new Set(rows.map((row) => specIdentity(row, fields))).size === rows.length
       )
@@ -444,12 +494,16 @@ export function useFinishedStockSpecDialog({
         .map((item) => ({ ...item, value: normalizeLayeredValue(group.field, item.value) }))
         .filter((item) => item.value),
     }));
-    return rebuildLayeredSpecs(
+    const rebuilt = rebuildLayeredSpecs(
       normalizedGroups,
-      layeredSpecDrafts.value,
+      remaining,
       () => createBaseSpecRow({ mode: 'layered', quantity: null }),
       salesAttributeFields.value.map((field) => field.key),
     );
+    if (!additions) return rebuilt;
+    const existingIds = new Set(remaining.map((draft) => draft.id));
+    return rebuilt.filter((row) => existingIds.has(row.id) ||
+      Object.values(row._specValueIds ?? {}).some((id) => id != null && additions.has(id)));
   };
   const specToPriceRow = (row: SpecRow): PriceRow => ({
     ...Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, row[field.key]])),
@@ -492,6 +546,7 @@ export function useFinishedStockSpecDialog({
     selectedSpecGroups,
     addSingleSpec,
     removeSingleSpec,
+    isSavedSingleSpec,
     isDuplicateSingleSpec,
     isDuplicateSpecValue,
     isSpecOptionSelected,
@@ -499,6 +554,7 @@ export function useFinishedStockSpecDialog({
     addSpecValue,
     removeSpecValue,
     isSpecGroupDisabled,
+    canDragSpecGroup,
     toggleSpecGroup,
     resetSpecDialog,
     specStructureLocked,

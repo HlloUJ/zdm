@@ -11,14 +11,15 @@
       <div
         v-if="visible"
         ref="content"
-        role="group"
-        aria-label="已删除规格操作"
+        :role="showRemove ? 'group' : 'tooltip'"
+        :aria-label="showRemove ? '已删除规格操作' : undefined"
         @focusout="handleLeave"
         @keydown.esc.stop="dismiss"
       >
         <t-space size="small" align="center">
-          <span>供应链已删除此规格</span>
+          <span>{{ message || '供应链已删除此规格' }}</span>
           <t-button
+            v-if="showRemove"
             class="spec-removal-button"
             theme="danger"
             variant="text"
@@ -36,7 +37,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import './inline-removed-spec.css';
 
-const props = defineProps<{ disabled?: boolean }>();
+const props = withDefaults(defineProps<{ disabled?: boolean; message?: string; showRemove?: boolean }>(), { showRemove: true });
 const emit = defineEmits<{ remove: [] }>();
 const anchor = ref<HTMLElement>();
 const content = ref<HTMLElement>();
@@ -75,7 +76,7 @@ function handleLeave(event: MouseEvent | FocusEvent) {
 
 function handleRowKey(event: KeyboardEvent) {
   if (event.key === 'Escape') visible.value = false;
-  if (props.disabled || !['Enter', ' ', 'Tab'].includes(event.key) || event.shiftKey) return;
+  if (!props.showRemove || props.disabled || !['Enter', ' ', 'Tab'].includes(event.key) || event.shiftKey) return;
   event.preventDefault();
   open();
   const focusButton = () => {
