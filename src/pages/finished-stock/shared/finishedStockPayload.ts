@@ -11,6 +11,7 @@ interface AttributeField {
 
 interface ProductPayloadContext {
   previousProduct?: StockItem;
+  originalSpecRows?: readonly SpecRow[];
   totalStock: number;
   form: ProductForm;
   specRows: SpecRow[];
@@ -86,15 +87,22 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
       const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
       if (context.previousProduct?.firstShelved && previous) {
         const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
-        const saved = { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock };
-        if (!row.editingExisting) return saved;
+        const original = context.originalSpecRows?.find((item) => item.skuId === id);
+        const costUnchanged = !row.cost.trim()
+          || (original != null && (original.cost === row.cost || (Boolean(original.cost.trim()) && Number(original.cost) === editable.costPrice)));
+        const stockUnchanged = original ? original.quantity === row.quantity : row.quantity === stock;
         const attributes = { ...salesAttributes };
         for (const field of context.salesAttributeFields) {
           if (context.specDimensions.some((dimension) => dimension.key === field.key)) continue;
           const value = templateAttributeValue(field, row[field.key], salesAttributes?.[field.key]);
           if (value || Object.hasOwn(attributes, field.key)) attributes[field.key] = value;
         }
-        return { ...saved, ...editable, salesAttributes: attributes };
+        return {
+          id, variantLabel, displayMode, material, lengthValue, color, sizeValue,
+          salesAttributes: attributes,
+          costPrice: costUnchanged ? costPrice : editable.costPrice,
+          stock: stockUnchanged ? stock : editable.stock,
+        };
       }
       const peers = context.removalPeerSkuIds?.(row);
       return {

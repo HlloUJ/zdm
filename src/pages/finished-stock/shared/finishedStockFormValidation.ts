@@ -35,10 +35,22 @@ export interface FinishedStockValidationInput {
 export const isValidSpecQuantity = (value: unknown) =>
   String(value ?? '').trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
 
+const publishedVariant = (row: SpecRow, product?: StockItem | null) =>
+  product?.firstShelved && row.skuId != null ? product.variants.find((variant) => variant.id === row.skuId) : undefined;
+
+export function isValidSourceSpecCost(row: SpecRow, product?: StockItem | null) {
+  const previous = publishedVariant(row, product);
+  return isValidSpecPriceNumber(row.cost) || (previous != null && previous.costPrice == null && !row.cost.trim());
+}
+
+export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {
+  const previous = publishedVariant(row, product);
+  return isPositiveIntegerQuantity(row.quantity) || (previous != null && previous.stock === row.quantity);
+}
+
 export function finishedStockFormIssues(input: FinishedStockValidationInput): FormIssue[] {
   const issues: FormIssue[] = [];
   const { client, specRows, priceLevelIds } = input;
-  const locked = (row: SpecRow) => client === 'supply-chain' && input.previousProduct?.firstShelved === true && row.skuId != null && !row.editingExisting;
   const priceLevelsComplete = (row: SpecRow) =>
     priceLevelIds.every((id) => {
       const editor = row.markupPrices[id];
@@ -76,7 +88,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
   }
   const pricesComplete = specRows.every(
     (row) =>
-      (locked(row) || isValidSpecPriceNumber(row.cost)) &&
+      (client === 'supply-chain' ? isValidSourceSpecCost(row, input.previousProduct) : isValidSpecPriceNumber(row.cost)) &&
       (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&
       priceLevelsComplete(row),
   );
@@ -121,11 +133,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     {
       valid: specRows.every((row) =>
         client === 'supply-chain'
-          ? locked(row) || isPositiveIntegerQuantity(row.quantity) || (
-              row.editingExisting && input.previousProduct?.variants.some(
-                (variant) => variant.id === row.skuId && variant.stock === row.quantity,
-              )
-            )
+          ? isValidSourceSpecQuantity(row, input.previousProduct)
           : isValidSpecQuantity(row.quantity),
       ),
       tab: 'sales',

@@ -40,6 +40,7 @@ public class CatalogSpecChanges {
   public record Task(long skuId, String state, JsonNode snapshot, boolean handled,
       boolean supplierRemoved, boolean operationsRemoved) {}
   record Owner(long product, long listing) {}
+  private record ListingCategory(long id, long storeId, Long categoryId) {}
   interface Dimension {
     String key();
     String name();
@@ -163,22 +164,79 @@ public class CatalogSpecChanges {
         SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,
           CASE WHEN t.task_state='removed' THEN t.snapshot END AS snapshot,t.handled,
           t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
-          t.task_state='removed' AND COALESCE(ops.handled,FALSE) AS operations_removed,
+          t.task_state='removed' AND COALESCE(ops.task_state='removed' AND ops.handled,FALSE) AS operations_removed,
+          CASE WHEN t.task_state='removed' AND t.handled=FALSE
+            THEN IF(ops.task_state='removed',ops.snapshot,JSON_EXTRACT(ops.snapshot,'$.previousRemoval.archive'))
+          END AS operations_prices,
+          s.store_level_id,
           %s AS legacy_peer_ids
         FROM catalog_spec_tasks t
         LEFT JOIN %s v ON v.%s=t.product_id AND v.id=t.sku_id
+        LEFT JOIN stores s ON s.id=t.store_id AND s.tenant_id=t.tenant_id
         LEFT JOIN catalog_spec_tasks ops ON t.listing_id<>0 AND ops.product_kind=t.product_kind
-          AND ops.product_id=t.product_id AND ops.listing_id=0 AND ops.sku_id=t.sku_id AND ops.task_state='removed'
+          AND ops.product_id=t.product_id AND ops.listing_id=0 AND ops.sku_id=t.sku_id
         WHERE t.product_kind=:kind AND t.product_id IN (:products) AND t.listing_id IN (:listings)
         """.formatted(legacyPeers(kind, "t.snapshot"), kind.variants(), kind.productKey())
         + (includeHandled ? "" : " AND t.handled=FALSE") + " ORDER BY t.sku_id",
         Map.of("kind",kind.key,"products",products,"listings",listings), row -> {
           var owner = new Owner(row.getLong("product_id"), row.getLong("listing_id"));
+          var snapshot = archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids"));
+          var operationsPrices = readSnapshot(row.getString("operations_prices"));
+          if (snapshot instanceof ObjectNode archive && operationsPrices instanceof ObjectNode prices) {
+            copyOperationsPrices(archive, prices, row.getObject("store_level_id", Long.class));
+          }
           result.computeIfAbsent(owner, key -> new ArrayList<>()).add(new Task(row.getLong("sku_id"),
-              row.getString("task_state"), archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids")), row.getBoolean("handled"),
+              row.getString("task_state"), snapshot, row.getBoolean("handled"),
               row.getBoolean("supplier_removed"), row.getBoolean("operations_removed")));
         });
     return result;
+  }
+
+  private void copyOperationsPrices(ObjectNode store, ObjectNode operations, Long level) {
+    if (operations.path("guide").isObject()) {
+      store.set("guide", storePriceFields(operations.get("guide"), List.of("skuId", "variantLabel", "price")));
+    }
+    if (operations.path("tiers").isArray()) {
+      var tiers = store.putArray("tiers");
+      for (var tier : operations.path("tiers")) {
+        if (level != null && tier.path("storeLevelId").asLong() == level) {
+          tiers.add(storePriceFields(tier, List.of("skuId", "variantLabel", "storeLevelId", "storeLevelName", "price")));
+          break;
+        }
+      }
+    }
+  }
+
+  private ObjectNode storePriceFields(JsonNode source, List<String> fields) {
+    var price = json.createObjectNode();
+    for (String field : fields) {
+      if (source.has(field)) price.set(field, source.get(field));
+    }
+    return price;
+  }
+
+  static List<Task> followPendingStoreRemovalPrices(List<Task> tasks, BigDecimal coefficient) {
+    if (coefficient == null) return tasks;
+    return tasks.stream().map(task -> {
+      if (task.handled() || !"removed".equals(task.state()) || !(task.snapshot() instanceof ObjectNode original)
+          || !followsStorePricing(original)) return task;
+      var snapshot = original.deepCopy();
+      applyArchivedFollowPrice(snapshot, coefficient);
+      return new Task(task.skuId(), task.state(), snapshot, false, task.supplierRemoved(), task.operationsRemoved());
+    }).toList();
+  }
+
+  private static boolean followsStorePricing(ObjectNode snapshot) {
+    return "auto".equals(snapshot.path("variant").path("priceMode").asText());
+  }
+
+  private static void applyArchivedFollowPrice(ObjectNode snapshot, BigDecimal coefficient) {
+    if (!(snapshot.get("variant") instanceof ObjectNode variant) || !followsStorePricing(snapshot)) return;
+    var amount = StoreFinishedSalePriceService.calculate(decimal(snapshot.path("tiers").path(0).path("price")), coefficient);
+    if (amount != null) {
+      variant.put("salePrice", amount);
+      variant.put("saleCoefficient", coefficient);
+    }
   }
 
   List<Task> tasks(Kind kind, long product, long listing) {
@@ -712,21 +770,34 @@ public class CatalogSpecChanges {
       Map<Long, ObjectNode> editedArchives) {
     boolean changed = saveRemovalEdits(kind, product, OPERATIONS, editedArchives);
     changed |= acknowledgeRemovals(kind,product,OPERATIONS,removed);
-    var opened = new HashSet<Long>();
-    for (long sku : priced) {
-      if (clear(kind,product,OPERATIONS,sku,"pricing")) opened.add(sku);
-    }
-    if (!opened.isEmpty()) {
+    var opened = new HashSet<>(priced);
+    if (!opened.isEmpty()) opened.retainAll(pricing(tasks(kind, product, OPERATIONS)));
+    if (!opened.isEmpty() || !editedArchives.isEmpty()) {
       var writable = storeTargets.lockStores(jdbc.queryForList("SELECT DISTINCT store_id FROM " + kind.listings()
           + " WHERE " + kind.productKey() + "=? ORDER BY store_id",Long.class,product));
-      var listings = writable.isEmpty() ? List.<Long>of() : named.queryForList("SELECT id FROM " + kind.listings()
+      var listings = writable.isEmpty() ? List.<ListingCategory>of() : named.query(
+          "SELECT id,store_id,store_category_id FROM " + kind.listings()
           + " WHERE " + kind.productKey() + "=:product AND store_id IN (:stores) ORDER BY id FOR UPDATE",
-          Map.of("product",product,"stores",writable),Long.class);
-      for (long listing : listings) {
+          Map.of("product",product,"stores",writable), (row, index) -> new ListingCategory(
+              row.getLong("id"), row.getLong("store_id"), row.getObject("store_category_id", Long.class)));
+      var pendingByStore = tasks(kind, List.of(product), listings.stream().map(ListingCategory::id).toList());
+      for (var listingCategory : listings) {
+        long listing = listingCategory.id();
+        var snapshots = new LinkedHashMap<Long, ObjectNode>();
+        for (var task : pendingByStore.getOrDefault(new Owner(product, listing), List.of())) {
+          if ("removed".equals(task.state()) && (editedArchives.containsKey(task.skuId()) || opened.contains(task.skuId()))
+              && task.snapshot() instanceof ObjectNode archive) snapshots.put(task.skuId(), archive);
+        }
+        if (listingCategory.categoryId() != null && snapshots.values().stream().anyMatch(CatalogSpecChanges::followsStorePricing)) {
+          var coefficient = StoreSalePriceCategories.coefficient(jdbc, listingCategory.storeId(), kind.key, listingCategory.categoryId());
+          snapshots.values().forEach(archive -> applyArchivedFollowPrice(archive, coefficient));
+        }
+        boolean storeChanged = saveRemovalEdits(kind, product, listing, snapshots);
         for (long sku : opened) put(kind, product, listing, sku, "pricing", null, false);
-        bumpListing(kind,product,listing);
+        if (storeChanged || !opened.isEmpty()) bumpListing(kind,product,listing);
       }
     }
+    for (long sku : opened) clear(kind, product, OPERATIONS, sku, "pricing");
     if (changed || !opened.isEmpty()) bumpOperations(kind,product);
     session.clearCache();
   }

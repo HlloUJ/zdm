@@ -65,12 +65,9 @@ public class StoreFinishedSalePriceService {
   }
   public Context context(Long storeId, List<Long> listingIds) {
     Map<Long, Category> categories = new LinkedHashMap<>();
-    jdbc.query("""
-        SELECT category.id, category.parent_id, category.name, category.status, rule.coefficient
-        FROM store_categories category LEFT JOIN store_price_rules rule ON rule.store_id=category.store_id
-          AND rule.category_id=category.id AND rule.kind='price' AND rule.scope='finished'
-        WHERE category.store_id=? AND category.scope='finished' ORDER BY category.sort_order, category.id
-        """, (row, index) -> new Category(row.getLong("id"), row.getObject("parent_id", Long.class), row.getString("name"), row.getString("status"), row.getBigDecimal("coefficient")), storeId)
+    StoreSalePriceCategories.query(jdbc, storeId, "finished",
+        (row, index) -> new Category(row.getLong("id"), row.getObject("parent_id", Long.class),
+            row.getString("name"), row.getString("status"), row.getBigDecimal("coefficient")))
         .forEach(category -> categories.put(category.id(), category));
     Map<Key, Price> prices = new LinkedHashMap<>();
     if (!listingIds.isEmpty()) {

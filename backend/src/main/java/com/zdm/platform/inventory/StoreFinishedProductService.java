@@ -575,7 +575,8 @@ public class StoreFinishedProductService {
     salePrices.lockCategories(store.storeId());
     listing = listing(store, id, true); requirePriceEditable(listing, source);
     CatalogSpecChanges.checkRevision(revision,number(listing.get("spec_revision")));
-    var tasks = specChanges.tasks(SPEC_KIND,number(source.get("id")),id);
+    var beforeView = detail(id);
+    var tasks = beforeView.specChanges().stream().filter(task -> !task.handled()).toList();
     var pending = CatalogSpecChanges.pricing(tasks);
     var archives = CatalogSpecChanges.editableRemovals(tasks, removed);
     boolean removalOnly = inputs != null && inputs.isEmpty() && !removed.isEmpty();
@@ -599,12 +600,16 @@ public class StoreFinishedProductService {
     Map<String, Object> changes = new LinkedHashMap<>();
     Long previousCategory = number(listing.get("store_category_id"));
     if (!Objects.equals(previousCategory, categoryId)) { changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId))); }
-    var beforeView = detail(id);
     Map<String, Object> beforeSales = salesEditSnapshot(beforeView, store.storeLevelId());
     specChanges.includeHistoryInLog(beforeSales, beforeView.specChanges());
     if (product.getAttributeDisplayOrder() != null) { beforeSales.put("字段顺序", product.getAttributeDisplayOrder()); }
     boolean salesChanged = false;
     var editedArchives = new LinkedHashMap<Long, ObjectNode>();
+    for (var task : tasks) {
+      if (removed.contains(task.skuId()) && task.snapshot() instanceof ObjectNode archive) {
+        editedArchives.put(task.skuId(), archive);
+      }
+    }
     Map<Long, StoreFinishedSalePriceService.Price> prepared = new LinkedHashMap<>();
     for (SalePriceInput input : inputs) {
       if (!List.of("auto", "manual").contains(Objects.toString(input.priceMode(), ""))) { throw new IllegalArgumentException("商品售价模式不正确"); }
@@ -833,7 +838,9 @@ public class StoreFinishedProductService {
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_reason") : null,
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_detail") : null,
         ProductUpstreamState.forStore(source), number(listing.get("spec_revision")),
-        List.of("warehouse","selling").contains(effective) ? tasks : List.of());
+        List.of("warehouse","selling").contains(effective)
+            ? CatalogSpecChanges.followPendingStoreRemovalPrices(tasks, pricing.coefficient(number(listing.get("store_category_id"))))
+            : List.of());
   }
 
   private SkuPrice skuPrice(CityPartnerStoreScope.Store store, Map<String, Object> listing,

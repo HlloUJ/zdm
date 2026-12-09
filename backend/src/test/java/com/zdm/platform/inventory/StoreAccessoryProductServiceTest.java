@@ -1394,7 +1394,19 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(sourceLog.at("/销售规格/before/0/skuId").asLong()).isEqualTo(99601L);
     assertThat(sourceLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
 
+    jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(99611,'另一层级',2)");
+    identity(99602L);
+    jdbc.update("""
+        UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.variant.priceMode','auto','$.variant.saleCoefficient',9)
+        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
+        """, "accessory", second);
+    assertThat(products.detail(second).specChanges().getFirst().snapshot().at("/variant/salePrice").isNull()).isTrue();
+    priceRules.savePriceBatch("accessory", List.of(99603L), new BigDecimal("2"));
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=99603 WHERE id=?", second);
+    jdbc.update("UPDATE stores SET store_level_id=99611 WHERE id=99602");
+
     upstreamIdentity("admin");
+    long staleStoreRevision = jdbc.queryForObject("SELECT spec_revision FROM store_accessory_products WHERE id=?", Long.class, first);
     var editArchived = new AccessoryProduct();
     editArchived.setExpectedSpecRevision(accessoryProducts.getById(99601L).getOperationsSpecRevision());
     var guide = new AccessoryProductGuidePrice();
@@ -1409,8 +1421,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
       price.setSkuId(99601L);
       price.setStoreLevelId(level.id());
       price.setCostPrice(BigDecimal.TEN);
-      price.setPriceCoefficient(new BigDecimal("15"));
-      price.setPrice(new BigDecimal("150"));
+      price.setPriceCoefficient(new BigDecimal(level.id() == 99601L ? "15" : "27"));
+      price.setPrice(new BigDecimal(level.id() == 99601L ? "150" : "270"));
       price.setPriceSource("manual");
       return price;
     }).toList());
@@ -1418,10 +1430,35 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var operationsArchive = editedOperations.getSpecChanges().getFirst();
     assertThat(operationsArchive.handled()).isFalse();
     assertThat(operationsArchive.snapshot().at("/guide/price").decimalValue()).isEqualByComparingTo("32");
-    assertThat(operationsArchive.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
+    var operationsTier = java.util.stream.StreamSupport.stream(operationsArchive.snapshot().path("tiers").spliterator(), false)
+        .filter(tier -> tier.path("storeLevelId").asLong() == 99601L).findFirst().orElseThrow();
+    assertThat(operationsTier.path("price").decimalValue()).isEqualByComparingTo("150");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_product_guide_prices WHERE sku_id=99601",
         Integer.class)).isZero();
 
+    identity(99601L);
+    var synchronizedStore = products.detail(first);
+    var pendingRemoval = synchronizedStore.specChanges().getFirst();
+    assertThat(synchronizedStore.specRevision()).isGreaterThan(staleStoreRevision);
+    assertThat(pendingRemoval.handled()).isFalse();
+    assertThat(pendingRemoval.snapshot().at("/guide/price").decimalValue()).isEqualByComparingTo("32");
+    assertThat(pendingRemoval.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
+    assertThat(pendingRemoval.snapshot().path("tiers").size()).isOne();
+    assertThat(pendingRemoval.snapshot().at("/tiers/0/storeLevelId").asLong()).isEqualTo(99601L);
+    assertThat(pendingRemoval.snapshot().at("/tiers/0/costPrice").isMissingNode()).isTrue();
+    assertThat(pendingRemoval.snapshot().at("/guide/costPrice").isMissingNode()).isTrue();
+    assertThat(pendingRemoval.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("125");
+    assertThatThrownBy(() -> products.saveEdit(first, null, List.of(), staleStoreRevision, List.of(99601L)))
+        .hasMessage(CatalogSpecChanges.STALE);
+    // Old pending store snapshots may still contain an earlier upstream price.
+    jdbc.update("""
+        UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.tiers[0].price',100)
+        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
+        """, "accessory", first);
+    assertThat(products.detail(first).specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue())
+        .isEqualByComparingTo("150");
+
+    upstreamIdentity("admin");
     var request = new AccessoryProduct();
     request.setExpectedSpecRevision(accessoryProducts.getById(99601L).getOperationsSpecRevision());
     request.setGuidePrices(List.of());
@@ -1459,6 +1496,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var result = products.saveEdit(first,null,List.of(),editedStore.specRevision(),List.of(99601L));
     assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
     assertThat(result.specChanges().getFirst().handled()).isTrue();
+    assertThat(result.specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
     var storeLog = json.readTree(jdbc.queryForObject("""
         SELECT change_details FROM store_accessory_operation_logs
         WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
@@ -1466,6 +1504,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(storeLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
     assertThat(storeLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
     assertThat(storeLog.at("/销售规格/after/0").has("costPrice")).isFalse();
+    assertThat(storeLog.at("/销售规格/before/0/salePrice").decimalValue()).isEqualByComparingTo("135");
+    assertThat(storeLog.at("/销售规格/after/0/salePrice").decimalValue()).isEqualByComparingTo("135");
     assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(1);
     assertThatThrownBy(() -> products.saveEdit(first,99601L,List.of(storeEdit),result.specRevision(),List.of()))
@@ -1477,8 +1517,17 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     identity(99602L);
     var other = products.detail(second);
     assertThat(other.specChanges()).hasSize(2);
-    assertThat(other.specChanges().getFirst().handled()).isFalse();
-    assertThat(other.specChanges().getFirst().snapshot().path("variant").path("salePrice").isNull()).isTrue();
+    var secondStoreRemoval = other.specChanges().getFirst();
+    assertThat(secondStoreRemoval.handled()).isFalse();
+    assertThat(secondStoreRemoval.snapshot().at("/tiers/0/storeLevelId").asLong()).isEqualTo(99611L);
+    assertThat(secondStoreRemoval.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("270");
+    assertThat(secondStoreRemoval.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("540");
+    assertThat(secondStoreRemoval.snapshot().at("/variant/saleCoefficient").decimalValue()).isEqualByComparingTo("2");
+    var storedArchive = json.readTree(jdbc.queryForObject("""
+        SELECT snapshot FROM catalog_spec_tasks
+        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
+        """, String.class, "accessory", second));
+    assertThat(storedArchive.at("/variant/salePrice").decimalValue()).isEqualByComparingTo("540");
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99603L)))
         .isInstanceOf(IllegalArgumentException.class);
   }

@@ -474,7 +474,7 @@
                             <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                           </div>
                         </template>
-                        <span v-else-if="row.removedSpec || isOperationsEdit || isReadOnlySpec(row)" class="readonly-spec-value">{{
+                        <span v-else-if="row.removedSpec || isOperationsEdit" class="readonly-spec-value">{{
                           row[field.key] || '-'
                         }}</span>
                         <t-select
@@ -504,7 +504,7 @@
                         </div>
                       </template>
                       <template #cost="{ row }">
-                        <span v-if="row.removedSpec || isReadOnlySpec(row)" class="spec-readonly-cell">{{
+                        <span v-if="row.removedSpec || (isOperationsEdit && isSavedSpec(row))" class="spec-readonly-cell">{{
                           historicalSpecPrice(row.cost, row.removedSpec)
                         }}</span>
                         <SpecPriceInput
@@ -513,7 +513,7 @@
                           class="decimal-input"
                           placeholder="请输入价格"
                           label="价格"
-                          :submitted="specSubmitted"
+                          :submitted="specSubmitted && !isValidSourceSpecCost(row, editingProduct)"
                           :validation-deferred="newSpecsAwaitingSubmit"
                           :disabled="isOperationsEdit"
                           @change="handleSpecCostChange(row, $event)"
@@ -589,7 +589,7 @@
                         </div>
                       </template>
                       <template #quantity="{ row }">
-                        <span v-if="row.removedSpec || isReadOnlySpec(row)" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
+                        <span v-if="row.removedSpec || (isOperationsEdit && isSavedSpec(row))" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
                         <div v-else class="quantity-editor">
                           <DecimalInput
                             v-model="row.quantity"
@@ -597,9 +597,9 @@
                             :disabled="isOperationsEdit"
                             theme="normal"
                             :min="0"
-                            :status="specSubmitted && !isPositiveIntegerQuantity(row.quantity) ? 'error' : undefined"
+                            :status="specSubmitted && !isValidSourceSpecQuantity(row, editingProduct) ? 'error' : undefined"
                             :tips="
-                              specSubmitted && !isPositiveIntegerQuantity(row.quantity)
+                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)
                                 ? String(row.quantity ?? '').trim()
                                   ? '请输入大于0的整数'
                                   : '请输入数量'
@@ -624,18 +624,7 @@
                             size="small"
                             @click="cancelSpecReactivation(row)"
                           >取消</t-button>
-                          <t-button
-                            v-else-if="row.editingExisting"
-                            class="spec-row-cancel"
-                            :theme="buttonTheme('cancel')"
-                            variant="text"
-                            size="small"
-                            @click="cancelSpecEdit(row)"
-                          >取消</t-button>
-                          <template v-else>
-                            <t-link v-if="isSavedSpec(row)" :theme="buttonTheme('edit')" hover="color" @click="editSpec(row)">编辑</t-link>
-                            <t-link :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
-                          </template>
+                          <t-link v-else :theme="buttonTheme('delete')" hover="color" @click="deleteSpec(row.id)">删除</t-link>
                         </div>
                       </template>
                     </t-table>
@@ -1195,7 +1184,7 @@ import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
-import { finishedStockFormIssues } from '../shared/finishedStockFormValidation';
+import { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity } from '../shared/finishedStockFormValidation';
 import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
 import { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';
@@ -1433,7 +1422,6 @@ const detailProduct = ref<StockItem | null>(null);
 const editingProduct = ref<StockItem | null>(null);
 const lockSavedSpecs = computed(() => editingProduct.value?.firstShelved === true);
 const isSavedSpec = (row?: SpecRow) => lockSavedSpecs.value && row?.skuId != null;
-const isReadOnlySpec = (row: SpecRow) => isSavedSpec(row) && !row.editingExisting;
 const imagePreviewSrc = ref('');
 const imagePreviewTitle = ref('商品主图');
 const productPreviewType = ref<'image' | 'video'>('image');
@@ -2252,14 +2240,13 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
-const hasSpecRowEditor = computed(() => hasReactivatedSpecs.value || specRows.value.some((row) => row.editingExisting));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const styledSpecColumns = computed(() =>
   withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),
 );
 const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
-  if (!hasSpecRowEditor.value) return widths;
+  if (!editingProduct.value || isOperationsEdit.value) return widths;
   if (hasReactivatedSpecs.value) widths.set('specText', 144);
   widths.set('cost', 120);
   widths.set('quantity', 120);
@@ -2273,7 +2260,6 @@ const {
   contentWidth: specTableContentWidth,
   columns: specColumns,
   fixedLayout: specFixedLayout,
-  captureWidths: captureSpecColumnWidths,
 } = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0));
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
@@ -2864,17 +2850,8 @@ const deleteSpec = (id: number) => {
   }
   specRows.value = specRows.value.filter((item) => item.id !== id);
 };
-const editSpec = (row: SpecRow) => {
-  if (!hasSpecRowEditor.value) captureSpecColumnWidths();
-  row.editingExisting = true;
-};
-const cancelSpecEdit = (row: SpecRow) => {
-  const original = originalSpecRows.value.find((item) => item.skuId === row.skuId);
-  if (original) specRows.value = specRows.value.map((item) => item.id === row.id ? { ...original } : item);
-};
 const reactivateSpec = (row: SpecRow) => {
   if (row.skuId == null || !row.removedSpec || specRows.value.some((item) => item.reactivatedFromSkuId === row.skuId)) return;
-  if (!hasSpecRowEditor.value) captureSpecColumnWidths();
   if (!specRows.value.length) {
     confirmedSpecMode.value = row.mode;
     if (row.mode === 'layered' && !confirmedSpecDimensions.value.length) {
@@ -2938,7 +2915,7 @@ const validateProductForm = () => {
     const message = attributeMessage(field, productForm[field.key]);
     if (message) issues.push({ kind: 'warning', message, tab: 'base' });
   }
-  for (const row of specRows.value.filter((row) => !isReadOnlySpec(row)))
+  for (const row of specRows.value)
     for (const field of salesAttributeFields.value) {
       const message = attributeMessage(field, row[field.key], row);
       if (message) issues.push({ kind: 'warning', message, tab: 'sales' });
@@ -2985,6 +2962,7 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     specDimensions: activeSpecDimensions.value,
     variantLabel: specVariantLabel,
     previousProduct: editingProduct.value ?? undefined,
+    originalSpecRows: originalSpecRows.value,
     deletedSpecDrafts: [...deletedSpecDrafts.value.values()].map(({ row, dimensionKeys, peers }) => ({
       row,
       dimensionKeys,

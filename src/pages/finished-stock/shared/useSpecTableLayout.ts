@@ -81,5 +81,5 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
     disposed = true;
     version += 1;
   });
-  return { tableElement, contentWidth, columns, fixedLayout, captureWidths };
+  return { tableElement, contentWidth, columns, fixedLayout };
 }

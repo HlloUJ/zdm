@@ -79,4 +79,25 @@ describe('legacy values in a version-bound source product', () => {
     expect(payload.attributes[0]?.value).toBe(' 历史文本 ');
     expect(payload.variants[0]?.salesAttributes?.attribute_57).toBe(' 旧值 ');
   });
+
+  it('keeps the original SKU and preserves unchanged legacy stock and cost in the inline editor', () => {
+    const previousProduct = {
+      ...previous,
+      firstShelved: true,
+      variants: [{ id: 8, displayMode: 'single', variantLabel: '原规格', stock: 0, salesAttributes: {} }],
+    } as StockItem;
+    const original = { ...context.specRows[0]!, cost: '10', quantity: 0 };
+    const unchanged = buildFinishedProductPayload({
+      ...context, previousProduct, originalSpecRows: [original], specRows: [{ ...original, cost: '10.00' }],
+    });
+    expect(unchanged.variants[0]).toMatchObject({ id: 8, stock: 0, variantLabel: '原规格' });
+    expect(unchanged.variants[0]?.costPrice).toBeUndefined();
+    const updated = buildFinishedProductPayload({
+      ...context, previousProduct, originalSpecRows: [original],
+      specRows: [{ ...original, cost: '12', quantity: 4, attribute_57: '新值' }],
+    });
+    expect(updated.variants[0]).toMatchObject({
+      id: 8, costPrice: 12, stock: 4, variantLabel: '原规格', salesAttributes: { attribute_57: '新值' },
+    });
+  });
 });
