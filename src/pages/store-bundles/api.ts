@@ -27,8 +27,10 @@ export function withMountedCategoryNames(products: Product[], categories: Center
   });
 }
 
-export async function getCatalog() {
-  const catalog = await request<{ context: string; categories: CenterCategory[]; products: Product[] }>(base + '/catalog');
+export async function getCatalog(creating: boolean) {
+  const catalog = await request<{ context: string; categories: CenterCategory[]; products: Product[] }>(
+    base + (creating ? '/catalog?creating=true' : '/catalog'),
+  );
   return { ...catalog, products: withMountedCategoryNames(catalog.products, catalog.categories) };
 }
 export const saveBundle = (context: string, id: number | undefined, members: Member[]) =>

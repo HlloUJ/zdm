@@ -78,7 +78,9 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
             type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
           })),
         ],
-        products: catalogProducts,
+        products: searchParams.get('creating') === 'true'
+          ? catalogProducts.filter(p => p.sourceStatus === '已上架' || p.sourceStatus === '启用')
+          : catalogProducts,
       };
     return route.fulfill({ json: { code: 0, data } });
   });
@@ -352,10 +354,22 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     id: 'accessory:10',
     name: '测试可选配件',
     sourceStatus: '已上架',
+    image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
     price: ['123456789.01', '987654321.09'],
   };
-  catalogProducts.push(availableProduct);
+  catalogProducts.push(availableProduct, {
+    ...availableProduct, id: 'accessory:11', name: '测试仓库配件', sourceStatus: '仓库中',
+  });
+  const createCatalog = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/store-bundles/catalog'));
   await page.getByRole('button', { name: '新增组合套装' }).click();
+  expect(new URL((await createCatalog).url()).searchParams.get('creating')).toBe('true');
+  await expect(cards.filter({ hasText: '测试仓库配件' })).toHaveCount(0);
+  await expect(cards.filter({ hasText: product.name })).toHaveCount(0);
+  await expect(editor.getByText('仅看有货', { exact: true })).toHaveCount(0);
+  const photo = cards.filter({ hasText: availableProduct.name }).locator('.bo-thumb img');
+  await expect(photo).toHaveCSS('object-fit', 'contain');
+  const photoBox = await photo.locator('..').boundingBox();
+  expect(Math.abs(photoBox!.height - Math.min(photoBox!.width, 220))).toBeLessThanOrEqual(1);
   await cards.filter({ hasText: service.name }).dragTo(members);
   await expect.poll(columnPositions).toEqual(defaultColumns);
   const shortNameWidth = await receipt.getByRole('columnheader', { name: '商品名称' }).evaluate(

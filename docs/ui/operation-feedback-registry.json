@@ -1730,7 +1730,7 @@
       }
     },
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
-      "script": "97f7428543b9e27cf76b1145581876b7a11183cc405a69298b53ac905663e5eb",
+      "script": "7a32c9b4cfc7ad5426097f498d4fb98dc9b63163248b7f608d717af660d4adc9",
       "actions": {
         "change → switchKind": "query",
         "choose → chooseCategory": "query",
@@ -1786,7 +1786,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "13d35ceb45269feabeecb70aecd73601bb7c9ad3726cf89f3da1615faddd5f50",
+      "script": "0a041f77f7da0a14bc1af3ead8e2febe55652e58310072f0d224a76983a6f9b3",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1931,6 +1931,30 @@
     "src/services/catalogSpecChanges.ts": "0361f2b484de9161c7848d5eea580350bf4326da097e7a11f0d39318c04ca838"
   },
   "approvedChanges": {
+    "src/pages/store-bundles/editor/CatalogSearch.vue": {
+      "baseSha256": "426e331f27b4fcde2c2df9da7fcf843723fc1e9321501fa7c8dfb41c92eb151a",
+      "patchCount": 2,
+      "patches": [
+        {
+          "before": "<t-form-item class=\"ds-stock-field\" :label-width=\"0\">",
+          "after": "<t-form-item v-if=\"showStockFilter\" class=\"ds-stock-field\" :label-width=\"0\">"
+        },
+        {
+          "before": "  filters: CatalogFilters;\n  storeCategoryTrees:",
+          "after": "  filters: CatalogFilters;\n  showStockFilter: boolean;\n  storeCategoryTrees:"
+        }
+      ]
+    },
+    "src/pages/store-bundles/index.vue": {
+      "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
+      "patchCount": 1,
+      "patches": [
+        {
+          "before": "    const c = await getCatalog();",
+          "after": "    const c = await getCatalog(!original);"
+        }
+      ]
+    },
     "src/components/AdminTopNav.vue": {
       "baseSha256": "9677f792262aaf73a7701fa412194f10bc5621bf49976bedb26ae57b6a17f70f",
       "patchCount": 6,

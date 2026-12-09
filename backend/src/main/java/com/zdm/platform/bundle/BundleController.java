@@ -36,10 +36,13 @@ public class BundleController {
     return ApiResponse.ok(reader.suggest(operations.store(),tab,keyword));
   }
   @GetMapping("/catalog") @Transactional(readOnly=true)
-  public ApiResponse<?> catalog() {
-    var s=operations.store();
-    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"categories",catalog.categories(s),
-        "products",catalog.products(s,null).values().stream().filter(BundleCatalog.Product::available).toList()));
+  public ApiResponse<?> catalog(@RequestParam(defaultValue = "false") boolean creating) {
+    var store = operations.store();
+    var products = catalog.products(store, null).values().stream()
+        .filter(creating ? BundleCatalog.Product::availableForCreation : BundleCatalog.Product::available)
+        .toList();
+    return ApiResponse.ok(Map.of("context", StoreSelectionCatalog.key(store),
+        "categories", catalog.categories(store), "products", products));
   }
   @GetMapping("/services/{id}/images/{mediaId}")
   public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> serviceImage(@PathVariable long id,@PathVariable long mediaId) {

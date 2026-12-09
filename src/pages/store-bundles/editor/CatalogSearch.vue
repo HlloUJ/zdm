@@ -61,7 +61,7 @@
           </template>
         </TSelectInput>
       </t-form-item>
-      <t-form-item class="ds-stock-field" :label-width="0">
+      <t-form-item v-if="showStockFilter" class="ds-stock-field" :label-width="0">
         <t-checkbox v-model="draft.inStockOnly">仅看有货</t-checkbox>
       </t-form-item>
       <div class="ds-query-actions">
@@ -86,6 +86,7 @@ import { categoryTypesForKind, defaultCatalogFilters, filterStoreProducts, type 
 const props = defineProps<{
   products: Product[];
   filters: CatalogFilters;
+  showStockFilter: boolean;
   storeCategoryTrees: Record<'finished' | 'accessory', CategoryNode[]>;
 }>();
 const emit = defineEmits<{ search: [filters: CatalogFilters] }>();

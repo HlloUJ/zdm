@@ -22,6 +22,7 @@ export type BundleBatchAction = Exclude<BundleAction, 'edit'> | 'clear-recycle';
 export const isStockProduct = (p: Product) => p.kind !== '服务';
 export const missingPriceText = '缺价';
 export function unavailableState(p: Product) {
+  if (p.sourceStatus === '已放入仓库') return p.sourceStatus;
   if (['停用', '已停用'].includes(p.sourceStatus)) return '已停用';
   if (['回收站', '彻底删除', '删除'].includes(p.sourceStatus)) return '已删除';
 }

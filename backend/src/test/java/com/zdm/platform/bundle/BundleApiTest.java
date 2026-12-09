@@ -2,6 +2,8 @@ package com.zdm.platform.bundle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.zdm.platform.inventory.StoreAccessoryProductService;
+import com.zdm.platform.inventory.StoreFinishedProductService;
 import com.zdm.platform.inventory.StoreSelectionCatalog;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.support.SpringContainerTestSupport;
@@ -35,6 +37,8 @@ class BundleApiTest extends SpringContainerTestSupport {
   @Autowired BundleReader reader;
   @Autowired BundleOperations operations;
   @Autowired BundleController controller;
+  @Autowired StoreFinishedProductService finishedProducts;
+  @Autowired StoreAccessoryProductService accessoryProducts;
   @Autowired @Qualifier("requestMappingHandlerMapping")
   RequestMappingHandlerMapping requestMappings;
 
@@ -57,7 +61,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     for(long id:List.of(store,other))db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')",id,"测试门店"+id);
     for(int i=1;i<=3;i++)db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,?,?,1,'测试')",68940+i,store,"测试服务"+i,i-1);
     login(store);
-    assertThatThrownBy(()->controller.catalog()).isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(()->controller.catalog(false)).isInstanceOf(AccessDeniedException.class);
     login(store,BundleOperations.MANAGE);
     var scope=operations.store();
     String context=StoreSelectionCatalog.key(scope);
@@ -113,6 +117,75 @@ class BundleApiTest extends SpringContainerTestSupport {
     login(a,BundleOperations.MANAGE);
     var other=reader.search(operations.store(),"selling","","",1).bundles().getFirst();
     assertThat(other.members().stream().filter(m->m.product().id().equals("finished:"+a)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
+  }
+
+  @Test void creationRequiresListedStockAndKeepsReturnedMembersInExistingBundles() {
+    long store = 68200;
+    db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,'套装门店','cityPartner','enabled')", store);
+    db.update("""
+        INSERT INTO finished_products(id,name,total_stock,source_status,status) VALUES
+        (68201,'上架成品',2,'selling','selling'),
+        (68202,'仓库成品',2,'selling','selling'),
+        (68203,'售完成品',0,'soldOut','selling')
+        """);
+    db.update("""
+        INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES
+        (68201,1,68200,68201,'selling',1),
+        (68202,1,68200,68202,'warehouse',1),
+        (68203,1,68200,68203,'selling',1)
+        """);
+    db.update("""
+        INSERT INTO accessory_products(id,name,total_stock,source_status,status) VALUES
+        (68201,'上架配件',2,'selling','selling')
+        """);
+    db.update("""
+        INSERT INTO store_accessory_products(id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id)
+        VALUES(68201,1,68200,68201,'selling',1)
+        """);
+    db.update("""
+        INSERT INTO store_services(id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name) VALUES
+        (68201,1,68200,'启用服务',1,TRUE,1,'店员'),
+        (68202,1,68200,'停用服务',1,FALSE,1,'店员')
+        """);
+
+    login(store, BundleOperations.MANAGE);
+    var scope = operations.store();
+    var context = StoreSelectionCatalog.key(scope);
+    var finished = new BundleOperations.Input("finished:68201", BigDecimal.valueOf(2));
+    var accessory = new BundleOperations.Input("accessory:68201", BigDecimal.ONE);
+    var warehouse = new BundleOperations.Input("finished:68202", BigDecimal.ONE);
+    var soldOut = new BundleOperations.Input("finished:68203", BigDecimal.ONE);
+    var enabled = member(68201);
+
+    assertThat(catalogIds(true)).containsExactlyInAnyOrder(finished.id(), accessory.id(), enabled.id());
+    assertThat(catalogIds(false)).contains(warehouse.id(), soldOut.id());
+    for (var unavailable : List.of(warehouse, soldOut, member(68202))) {
+      assertThatThrownBy(() -> operations.save(context, null, List.of(unavailable, enabled)))
+          .hasMessage("商品当前不可挑选");
+    }
+
+    long bundle = operations.save(context, null, List.of(finished, accessory, enabled));
+    operations.change(context, bundle, "shelf");
+    finishedProducts.changeStatus(68201L, "offShelf", "季节性调整", null);
+    accessoryProducts.changeStatus(68201L, "recycle", null, null);
+    accessoryProducts.changeStatus(68201L, "warehouse", null, null);
+
+    var retained = reader.search(scope, "selling", "", "", 1).bundles().getFirst();
+    assertThat(retained.id()).isEqualTo(bundle);
+    assertThat(retained.members()).filteredOn(m -> !m.product().kind().equals("服务"))
+        .allSatisfy(m -> assertThat(m.product().sourceStatus()).isEqualTo("已放入仓库"));
+    assertThat(retained.members()).extracting(BundleReader.Member::quantity).containsExactly(2, 1, 1);
+    assertThat(catalogIds(false)).contains(warehouse.id(), soldOut.id()).doesNotContain(finished.id(), accessory.id());
+    assertThat(operations.save(context, bundle, List.of(finished, accessory, enabled))).isEqualTo(bundle);
+    assertThat(operations.save(context, bundle, List.of(accessory, warehouse, enabled))).isEqualTo(bundle);
+    assertThatThrownBy(() -> operations.save(context, bundle, List.of(finished, accessory, enabled)))
+        .hasMessage("商品当前不可挑选");
+  }
+
+  private List<String> catalogIds(boolean creating) {
+    var data = (Map<?, ?>) controller.catalog(creating).data();
+    return ((List<?>) data.get("products")).stream()
+        .map(BundleCatalog.Product.class::cast).map(BundleCatalog.Product::id).toList();
   }
 
   @Test void concurrentSavesKeepOneActiveCombination() throws Exception {

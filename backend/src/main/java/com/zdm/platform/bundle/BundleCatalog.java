@@ -12,7 +12,13 @@ import org.springframework.stereotype.Component;
 public class BundleCatalog {
   public record Product(String id, String displayId, String kind, String name, String sourceStatus,
                         Long storeCategoryId, String categoryName, String image, List<String> price) {
-    boolean available() { return Set.of("仓库中","已上架","已售完","启用").contains(sourceStatus); }
+    boolean available() {
+      return availableForCreation() || "仓库中".equals(sourceStatus) || "已售完".equals(sourceStatus);
+    }
+
+    boolean availableForCreation() {
+      return "已上架".equals(sourceStatus) || "启用".equals(sourceStatus);
+    }
   }
   public record Category(String type, long id, Long parentId, String name) {}
   private final JdbcTemplate jdbc;
@@ -48,15 +54,23 @@ public class BundleCatalog {
     Map<String,Product> result=new LinkedHashMap<>();
     Set<Long> finishedIds=ids(requested,"finished");
     Set<Long> accessoryIds=ids(requested,"accessory");
-    for (var p : finished.bundleListings(finishedIds)) {
+    var finishedListings = finished.bundleListings(finishedIds);
+    var returnedFinished = returnedToWarehouse("store-finished", finishedListings.stream()
+        .filter(p -> "warehouse".equals(p.status())).map(StoreFinishedProductService.ProductView::id).toList());
+    for (var p : finishedListings) {
       var product=new Product(key("finished",p.id()),p.productId().toString(),kind("finished"),p.name(),
-          status(p.effectiveStatus()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
+          returnedFinished.contains(p.id()) ? "已放入仓库" : status(p.effectiveStatus()),
+          p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
     }
-    for (var p : accessories.bundleListings(accessoryIds)) {
+    var accessoryListings = accessories.bundleListings(accessoryIds);
+    var returnedAccessories = returnedToWarehouse("store-accessory", accessoryListings.stream()
+        .filter(p -> "warehouse".equals(p.status())).map(StoreAccessoryProductService.ProductView::id).toList());
+    for (var p : accessoryListings) {
       var product=new Product(key("accessory",p.id()),p.productId().toString(),kind("accessory"),p.name(),
-          status(p.effectiveStatus()),p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
+          returnedAccessories.contains(p.id()) ? "已放入仓库" : status(p.effectiveStatus()),
+          p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
     }
@@ -80,6 +94,21 @@ public class BundleCatalog {
     }
     return result;
   }
+  private Set<Long> returnedToWarehouse(String kind, List<Long> listingIds) {
+    if (listingIds.isEmpty()) return Set.of();
+
+    List<Object> args = new ArrayList<>(List.of(kind));
+    args.addAll(listingIds);
+    String placeholders = String.join(",", Collections.nCopies(listingIds.size(), "?"));
+    return new HashSet<>(jdbc.queryForList("""
+        SELECT record_id
+        FROM product_state_activity
+        WHERE kind = ? AND business_client_code = 'store' AND state = 'warehouse'
+          AND operator_client_code = 'store' AND warehouse_entry_type IN ('offShelf', 'recycleRestore')
+          AND record_id IN (%s)
+        """.formatted(placeholders), Long.class, args.toArray()));
+  }
+
   private static Set<Long> ids(Set<String> keys,String type) {
     if (keys==null) return null;
     Set<Long> result=new LinkedHashSet<>();

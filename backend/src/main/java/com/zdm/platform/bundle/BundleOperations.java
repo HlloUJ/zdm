@@ -78,8 +78,13 @@ public class BundleOperations {
     Map<String,Map<String,Object>> history=new HashMap<>();
     if(id!=null) for(var row:db.queryForList("SELECT member_type,record_id,product_id,product_name FROM store_bundle_members WHERE bundle_id=?",id))
       history.put(row.get("member_type")+":"+row.get("record_id"),row);
-    for(String key:keys) if(!history.containsKey(key) && (!live.containsKey(key)||!live.get(key).available()))
-      throw new IllegalArgumentException("商品当前不可挑选");
+    for (String key : keys) {
+      if (history.containsKey(key)) continue;
+      var product = live.get(key);
+      if (product == null || !(id == null ? product.availableForCreation() : product.available())) {
+        throw new IllegalArgumentException("商品当前不可挑选");
+      }
+    }
     try {
       if(id==null) {
         db.update("INSERT INTO store_bundles(tenant_id,store_id,member_signature) VALUES(?,?,?)",s.tenantId(),s.storeId(),signature(keys));

@@ -298,7 +298,7 @@ function matches(p: Product) {
 async function edit(original?: Bundle) {
   const seq = ++editorSeq;
   try {
-    const c = await getCatalog();
+    const c = await getCatalog(!original);
     if (seq !== editorSeq) return;
     if (context.value && c.context !== context.value) {
       await refresh();
