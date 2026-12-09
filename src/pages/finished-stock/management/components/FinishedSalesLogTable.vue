@@ -9,8 +9,8 @@
       :columns="layoutColumns"
       :rowspan-and-colspan="span"
       bordered
-      :table-layout="filledWidths.length ? 'fixed' : 'auto'"
-      :table-content-width="priceOnly || filledWidths.length ? '100%' : 'max-content'"
+      :table-layout="layoutWidths.length ? 'fixed' : 'auto'"
+      :table-content-width="tableContentWidth"
     />
   </div>
 </template>
@@ -36,6 +36,10 @@ const props = defineProps<{
   storeMode?: boolean;
   supplyEdit?: boolean;
   side?: 'before' | 'after';
+  sharedColumnWidths?: ReadonlyMap<string, number>;
+}>();
+const emit = defineEmits<{
+  measureColumns: [widths: ReadonlyMap<string, number>, viewportWidth: number];
 }>();
 // The dialog's zoom transform changes measured widths without resizing the
 // table's layout box. Recalculate native sticky offsets once that zoom ends.
@@ -55,20 +59,26 @@ function fitLogColumns() {
   const previousTableStyle = table.style.cssText;
   const columnElements = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));
   const previousColumnWidths = columnElements.map((column) => column.style.width);
-  let expanded: number[] = [];
+  let measured: number[];
+  let space: number;
   try {
     table.style.tableLayout = 'auto';
     table.style.width = 'max-content';
     columnElements.forEach((column) => (column.style.width = ''));
-    const space = viewport.clientWidth - table.offsetWidth;
-    if (space > 0) {
-      const extra = space / headings.length;
-      expanded = headings.map((heading) => Number.parseFloat(getComputedStyle(heading).width) + extra);
-    }
+    space = viewport.clientWidth - table.offsetWidth;
+    measured = headings.map((heading) => Number.parseFloat(getComputedStyle(heading).width));
   } finally {
     table.style.cssText = previousTableStyle;
     columnElements.forEach((column, index) => (column.style.width = previousColumnWidths[index]));
   }
+  if (measured.some((width) => !Number.isFinite(width) || width <= 0)) return;
+  if (props.sharedColumnWidths) {
+    const widths = new Map(columns.value.map((column, index) => [String(column.colKey), measured[index]]));
+    emit('measureColumns', widths, viewport.clientWidth);
+    return;
+  }
+
+  const expanded = space > 0 ? measured.map((width) => width + space / measured.length) : [];
   if (expanded.length !== filledWidths.value.length || expanded.some((width, i) => width !== filledWidths.value[i])) {
     filledWidths.value = expanded;
   }
@@ -436,9 +446,21 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
       },
     })),
 );
+const layoutWidths = computed(() => {
+  const shared = props.sharedColumnWidths;
+  if (!shared) return filledWidths.value;
+  const widths = columns.value.map((column) => shared.get(String(column.colKey)) ?? 0);
+  return widths.every((width) => width > 0) ? widths : [];
+});
+const tableContentWidth = computed(() => {
+  if (props.sharedColumnWidths && layoutWidths.value.length) {
+    return `${layoutWidths.value.reduce((sum, width) => sum + width, 0)}px`;
+  }
+  return props.priceOnly || layoutWidths.value.length ? '100%' : 'max-content';
+});
 const layoutColumns = computed(() =>
-  filledWidths.value.length === columns.value.length
-    ? columns.value.map((column, index) => ({ ...column, width: filledWidths.value[index] }))
+  layoutWidths.value.length === columns.value.length
+    ? columns.value.map((column, index) => ({ ...column, width: layoutWidths.value[index] }))
     : columns.value,
 );
 watch([rows, columns], fitLogColumns, { flush: 'post' });

@@ -639,7 +639,6 @@
                       <t-button
                         :theme="buttonTheme('batch-fill')"
                         variant="outline"
-                        :disabled="!isOperationsEdit && specRows.every(isSavedSpec)"
                         @click="openPriceDrawer"
                       >
                         <template #icon><t-icon name="edit" /></template>
@@ -974,11 +973,7 @@
 
         <t-card class="batch-section" title="填写字段">
           <template #actions>
-            <t-typography-text theme="secondary">
-              留空的字段不会覆盖原规格数据<span
-                v-if="lockSavedSpecs"
-              >，首次上架后仅填充新增规格</span>
-            </t-typography-text>
+            <t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text>
           </template>
           <div class="batch-field-grid">
             <t-form-item v-if="!isOperationsEdit" label="成本价">
@@ -2275,14 +2270,13 @@ const isBatchFilterValueSelected = (field: BatchFilterField, value: string) =>
   (batchFillFilters[field] ?? []).includes(value);
 const batchFillMatchedRows = computed(() =>
   specRows.value.filter((row) =>
-    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {
+    batchFilterFields.value.every((field) => {
       const selectedValues = batchFillFilters[field] ?? [];
       return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));
     }),
   ),
 );
 const batchEditableSalesFields = computed(() => {
-  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];
   const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];
   return editableSalesFields(salesAttributeFields.value, layeredFields);
 });

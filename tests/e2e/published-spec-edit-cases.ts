@@ -542,9 +542,26 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(noteInputs).toHaveCount(2);
       await expect(noteInputs.first()).toHaveValue('原规格说明');
       await expect(noteInputs.last()).toHaveValue('原规格说明');
-      await expect(table.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(2);
-      await expect(table.locator('.quantity-editor input')).toHaveCount(2);
-      await expect(batch).toBeDisabled();
+      const costInputs = table.getByPlaceholder('请输入价格', { exact: true });
+      const stockInputs = table.locator('.quantity-editor input');
+      await expect(costInputs).toHaveCount(2);
+      await expect(stockInputs).toHaveCount(2);
+      const unselectedCost = await costInputs.last().inputValue();
+      const unselectedStock = await stockInputs.last().inputValue();
+
+      await batch.click();
+      await drawer.getByText(mode === 'single' ? '标准款' : '白色', { exact: true }).click();
+      await expect(drawer.getByText('当前将批量填充 1 条规格')).toBeVisible();
+      await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('已选规格说明');
+      await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('31');
+      await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('3');
+      await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
+      await expect(noteInputs.first()).toHaveValue('已选规格说明');
+      await expect(costInputs.first()).toHaveValue('31.00');
+      await expect(stockInputs.first()).toHaveValue('3');
+      await expect(noteInputs.last()).toHaveValue('原规格说明');
+      await expect(costInputs.last()).toHaveValue(unselectedCost);
+      await expect(stockInputs.last()).toHaveValue(unselectedStock);
 
       await edit.click();
       if (mode === 'single') {
@@ -578,7 +595,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       }
 
       await batch.click();
-      await expect(drawer.getByText('首次上架后仅填充新增规格', { exact: false })).toBeVisible();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('新规格说明');
       await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('35');
       await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('4');
@@ -603,10 +619,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
           displayMode: mode,
           salesAttributes: {
             ...(mode === 'layered' ? { attribute_2: '白色', attribute_3: '大号' } : {}),
-            attribute_4: '原规格说明',
+            attribute_4: '新规格说明',
           },
-          costPrice: 10,
-          stock: 2,
+          costPrice: 35,
+          stock: 4,
         }),
       ]);
       expect(variants.filter((row: { id?: number }) => row.id == null)).toEqual(

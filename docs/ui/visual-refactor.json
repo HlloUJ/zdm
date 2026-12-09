@@ -3018,6 +3018,26 @@
           "after": ".change-field h4 {\n  margin: 0 0 var(--td-comp-margin-s);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n.change-pair {\n  display: grid;\n",
           "reason": "用户批准按TDesign官方模板统一界面字体；仅修改字体声明，保留富文本、模板、脚本、权限及交互。"
         }
+      ],
+      "approvedBusinessPatches": [
+        {
+          "task": "031",
+          "reason": "031 验收反馈：修改前后销售规格的相同字段取两侧较宽列宽",
+          "before": "                  :side=\"side\"\n                  :supply-edit=\"!!changes['销售规格']?.supplyEdit\"\n                  :store-mode=\"storeMode\"\n                  highlight-changes\n                  :other=\"salesSnapshot(side === 'before' ? 'after' : 'before')\"\n                />\n                <FinishedSalesLogTable\n                  v-else-if=\"row.field === '价格联动' || row.field === '入仓价格'\"\n",
+          "after": "                  :side=\"side\"\n                  :supply-edit=\"!!changes['销售规格']?.supplyEdit\"\n                  :store-mode=\"storeMode\"\n                  :shared-column-widths=\"salesColumnWidths\"\n                  highlight-changes\n                  :other=\"salesSnapshot(side === 'before' ? 'after' : 'before')\"\n                  @measure-columns=\"(widths, viewportWidth) => recordSalesColumnWidths(side, widths, viewportWidth)\"\n                />\n                <FinishedSalesLogTable\n                  v-else-if=\"row.field === '价格联动' || row.field === '入仓价格'\"\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：修改前后销售规格的相同字段取两侧较宽列宽",
+          "before": "  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';\nimport { priceLogSnapshot } from '../priceLogSnapshot';\nconst isPriceTable = (field: string) => ['销售规格', '价格联动', '入仓价格'].includes(field);\nimport SalesLogFullscreen from './SalesLogFullscreen.vue';\n",
+          "after": "  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, ref, shallowReactive, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';\nimport { priceLogSnapshot } from '../priceLogSnapshot';\nconst isPriceTable = (field: string) => ['销售规格', '价格联动', '入仓价格'].includes(field);\nimport SalesLogFullscreen from './SalesLogFullscreen.vue';\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：修改前后销售规格的相同字段取两侧较宽列宽",
+          "before": "const emit = defineEmits<{ preview: [resource: Resource] }>();\nconst root = ref<HTMLElement>();\nconst salesScrollWidth = ref(0);\nconst syncSalesEnabled = computed(() => {\n  const dimensions = props.changes['规格维度'];\n  const isLayered = (value: unknown) => Array.isArray(value) && value.length > 0;\n",
+          "after": "const emit = defineEmits<{ preview: [resource: Resource] }>();\nconst root = ref<HTMLElement>();\nconst salesScrollWidth = ref(0);\n\ntype SalesColumnMeasurement = { widths: ReadonlyMap<string, number>; viewportWidth: number };\nconst salesColumnMeasurements = shallowReactive<Partial<Record<'before' | 'after', SalesColumnMeasurement>>>({});\nconst salesColumnWidths = computed(() => {\n  const { before, after } = salesColumnMeasurements;\n  if (!before || !after) return new Map<string, number>();\n\n  const widths = new Map(before.widths);\n  for (const [key, width] of after.widths) {\n    widths.set(key, Math.max(widths.get(key) ?? 0, width));\n  }\n\n  // Distribute the same spare width per column on both sides.\n  const spareWidthPerColumn = ({ widths: measured, viewportWidth }: SalesColumnMeasurement) => {\n    const requiredWidth = [...measured.keys()].reduce((sum, key) => sum + widths.get(key)!, 0);\n    return (viewportWidth - requiredWidth) / measured.size;\n  };\n  const extra = Math.max(0, Math.min(spareWidthPerColumn(before), spareWidthPerColumn(after)));\n  return new Map([...widths].map(([key, width]) => [key, width + extra]));\n});\nfunction recordSalesColumnWidths(\n  side: 'before' | 'after',\n  widths: ReadonlyMap<string, number>,\n  viewportWidth: number,\n) {\n  const previous = salesColumnMeasurements[side];\n  if (\n    previous?.viewportWidth === viewportWidth &&\n    previous.widths.size === widths.size &&\n    [...widths].every(([key, width]) => previous.widths.get(key) === width)\n  ) return;\n  salesColumnMeasurements[side] = { widths, viewportWidth };\n}\n\nconst syncSalesEnabled = computed(() => {\n  const dimensions = props.changes['规格维度'];\n  const isLayered = (value: unknown) => Array.isArray(value) && value.length > 0;\n"
+        }
       ]
     },
     "src/pages/finished-stock/management/components/FinishedLogValue.test.ts": {
@@ -3536,6 +3556,30 @@
           "reason": "三端销售规格和日志按持久分组 ID 识别归属",
           "before": "    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableRowData> }) =>\n  layeredCellSpan(\n    rows.value.map((row) => dimensions.value.map((d) => String((row as TableRowData)[d.key] ?? ''))),\n    rowIndex,\n    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n</script>\n<style scoped>\n",
           "after": "    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableRowData> }) =>\n  layeredCellSpan(\n    rows.value.map((row) => dimensions.value.map((d) => layeredCellKey(row, d.key))),\n    rowIndex,\n    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n</script>\n<style scoped>\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：对比表提供自然列宽并使用对应列的共同宽度",
+          "before": "      :columns=\"layoutColumns\"\n      :rowspan-and-colspan=\"span\"\n      bordered\n      :table-layout=\"filledWidths.length ? 'fixed' : 'auto'\"\n      :table-content-width=\"priceOnly || filledWidths.length ? '100%' : 'max-content'\"\n    />\n  </div>\n</template>\n",
+          "after": "      :columns=\"layoutColumns\"\n      :rowspan-and-colspan=\"span\"\n      bordered\n      :table-layout=\"layoutWidths.length ? 'fixed' : 'auto'\"\n      :table-content-width=\"tableContentWidth\"\n    />\n  </div>\n</template>\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：对比表提供自然列宽并使用对应列的共同宽度",
+          "before": "  storeMode?: boolean;\n  supplyEdit?: boolean;\n  side?: 'before' | 'after';\n}>();\n// The dialog's zoom transform changes measured widths without resizing the\n// table's layout box. Recalculate native sticky offsets once that zoom ends.\n",
+          "after": "  storeMode?: boolean;\n  supplyEdit?: boolean;\n  side?: 'before' | 'after';\n  sharedColumnWidths?: ReadonlyMap<string, number>;\n}>();\nconst emit = defineEmits<{\n  measureColumns: [widths: ReadonlyMap<string, number>, viewportWidth: number];\n}>();\n// The dialog's zoom transform changes measured widths without resizing the\n// table's layout box. Recalculate native sticky offsets once that zoom ends.\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：对比表提供自然列宽并使用对应列的共同宽度",
+          "before": "  const previousTableStyle = table.style.cssText;\n  const columnElements = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));\n  const previousColumnWidths = columnElements.map((column) => column.style.width);\n  let expanded: number[] = [];\n  try {\n    table.style.tableLayout = 'auto';\n    table.style.width = 'max-content';\n    columnElements.forEach((column) => (column.style.width = ''));\n    const space = viewport.clientWidth - table.offsetWidth;\n    if (space > 0) {\n      const extra = space / headings.length;\n      expanded = headings.map((heading) => Number.parseFloat(getComputedStyle(heading).width) + extra);\n    }\n  } finally {\n    table.style.cssText = previousTableStyle;\n    columnElements.forEach((column, index) => (column.style.width = previousColumnWidths[index]));\n  }\n  if (expanded.length !== filledWidths.value.length || expanded.some((width, i) => width !== filledWidths.value[i])) {\n    filledWidths.value = expanded;\n  }\n",
+          "after": "  const previousTableStyle = table.style.cssText;\n  const columnElements = Array.from(table.querySelectorAll<HTMLElement>('colgroup > col'));\n  const previousColumnWidths = columnElements.map((column) => column.style.width);\n  let measured: number[];\n  let space: number;\n  try {\n    table.style.tableLayout = 'auto';\n    table.style.width = 'max-content';\n    columnElements.forEach((column) => (column.style.width = ''));\n    space = viewport.clientWidth - table.offsetWidth;\n    measured = headings.map((heading) => Number.parseFloat(getComputedStyle(heading).width));\n  } finally {\n    table.style.cssText = previousTableStyle;\n    columnElements.forEach((column, index) => (column.style.width = previousColumnWidths[index]));\n  }\n  if (measured.some((width) => !Number.isFinite(width) || width <= 0)) return;\n  if (props.sharedColumnWidths) {\n    const widths = new Map(columns.value.map((column, index) => [String(column.colKey), measured[index]]));\n    emit('measureColumns', widths, viewport.clientWidth);\n    return;\n  }\n\n  const expanded = space > 0 ? measured.map((width) => width + space / measured.length) : [];\n  if (expanded.length !== filledWidths.value.length || expanded.some((width, i) => width !== filledWidths.value[i])) {\n    filledWidths.value = expanded;\n  }\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：对比表提供自然列宽并使用对应列的共同宽度",
+          "before": "      },\n    })),\n);\nconst layoutColumns = computed(() =>\n  filledWidths.value.length === columns.value.length\n    ? columns.value.map((column, index) => ({ ...column, width: filledWidths.value[index] }))\n    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\n",
+          "after": "      },\n    })),\n);\nconst layoutWidths = computed(() => {\n  const shared = props.sharedColumnWidths;\n  if (!shared) return filledWidths.value;\n  const widths = columns.value.map((column) => shared.get(String(column.colKey)) ?? 0);\n  return widths.every((width) => width > 0) ? widths : [];\n});\nconst tableContentWidth = computed(() => {\n  if (props.sharedColumnWidths && layoutWidths.value.length) {\n    return `${layoutWidths.value.reduce((sum, width) => sum + width, 0)}px`;\n  }\n  return props.priceOnly || layoutWidths.value.length ? '100%' : 'max-content';\n});\nconst layoutColumns = computed(() =>\n  layoutWidths.value.length === columns.value.length\n    ? columns.value.map((column, index) => ({ ...column, width: layoutWidths.value[index] }))\n    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -12298,6 +12342,24 @@
           "reason": "三端销售规格和日志按持久分组 ID 识别归属",
           "before": "    const firstGroupIds = firstGroup?.firstGroupIds;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n      firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds ?? (firstGroupIds && [...firstGroupIds]),\n      removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === originalFirst),\n    };\n",
           "after": "    const firstGroupIds = firstGroup?.firstGroupIds;\n    return {\n      skuId: sourceRowIdentity(row),\n      removed: row.removedSpec?.handled,\n      dimensions: displayLayeredFields.value.map((key) => row[key]),\n      groupIds: displayLayeredFields.value.map((key) => row.specGroupIds?.[key]),\n      peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds ?? (peers && [...peers]),\n      removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === originalLeaf),\n      firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds ?? (firstGroupIds && [...firstGroupIds]),\n      removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === originalFirst),\n    };\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：批量填写按选定属性范围更新有效规格已填写的可编辑字段",
+          "before": "                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n                        :disabled=\"!isOperationsEdit && specRows.every(isSavedSpec)\"\n                        @click=\"openPriceDrawer\"\n                      >\n                        <template #icon><t-icon name=\"edit\" /></template>\n",
+          "after": "                      <t-button\n                        :theme=\"buttonTheme('batch-fill')\"\n                        variant=\"outline\"\n                        @click=\"openPriceDrawer\"\n                      >\n                        <template #icon><t-icon name=\"edit\" /></template>\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：批量填写按选定属性范围更新有效规格已填写的可编辑字段",
+          "before": "\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">\n              留空的字段不会覆盖原规格数据<span\n                v-if=\"lockSavedSpecs\"\n              >，首次上架后仅填充新增规格</span>\n            </t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n",
+          "after": "\n        <t-card class=\"batch-section\" title=\"填写字段\">\n          <template #actions>\n            <t-typography-text theme=\"secondary\">留空的字段不会覆盖原规格数据</t-typography-text>\n          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item v-if=\"!isOperationsEdit\" label=\"成本价\">\n"
+        },
+        {
+          "task": "031",
+          "reason": "031 验收反馈：批量填写按选定属性范围更新有效规格已填写的可编辑字段",
+          "before": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n",
+          "after": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n"
         }
       ]
     },
