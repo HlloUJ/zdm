@@ -2,21 +2,28 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectPendingSpecRemovalStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
-import { expectSameNameRemovalKeepsOriginalRows, sameNameSpecRemovalFixture } from './same-name-spec-removal';
+import {
+  expectRecreatedSpecGroupRemoval, expectSameNameRemovalKeepsOriginalRows,
+  recreatedSpecGroupFixture, sameNameSpecRemovalFixture,
+} from './same-name-spec-removal';
 
 export function registerOperationsSpecChangeCase(
   pagePath: string,
   api: string,
   installMocks: (page: Page, client: string) => Promise<void>,
 ) {
-  for (const sequential of [false, true]) {
-    const title = sequential
-      ? 'operations keeps the later removal while its earlier-deleted peer still awaits confirmation'
-      : 'operations keeps a locally removed row when the original group still has a same-name peer';
+  for (const [title, makeFixture, verify] of [
+    ['operations keeps a locally removed row when the original group still has a same-name peer',
+      () => sameNameSpecRemovalFixture(false), expectSameNameRemovalKeepsOriginalRows],
+    ['operations keeps the later removal while its earlier-deleted peer still awaits confirmation',
+      () => sameNameSpecRemovalFixture(true), expectSameNameRemovalKeepsOriginalRows],
+    ['operations keeps a pending old group separate from the recreated group and hides it on local deletion',
+      recreatedSpecGroupFixture, expectRecreatedSpecGroupRemoval],
+  ] as const) {
     test(title, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
       await installMocks(page, 'admin');
-      const { variants, specDimensions, removed, survivingValue } = sameNameSpecRemovalFixture(sequential);
+      const { variants, specDimensions, removed, survivingValue } = makeFixture();
       const product = {
         ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
         id: 1, name: '同名规格测试商品', categoryId: 5, supplierId: 2, status: 'warehouse',
@@ -30,7 +37,7 @@ export function registerOperationsSpecChangeCase(
       await page.route(endpoint + '/1', (route) => route.fulfill({ json: ok(product) }));
       await page.goto(productWarehouseUrl(pagePath));
       await page.getByText('编辑', { exact: true }).first().click();
-      await expectSameNameRemovalKeepsOriginalRows(page, survivingValue);
+      await verify(page, survivingValue);
     });
   }
 

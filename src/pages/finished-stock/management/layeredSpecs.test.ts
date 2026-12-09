@@ -191,3 +191,39 @@ describe('删除规格按原 SKU 关系保留展示', () => {
       .toEqual([{ ...savedReplacement, dimensions: [] }]);
   });
 });
+
+describe('持久分组编号', () => {
+  const row = (skuId: number, group: string, leaf: string, leafId: string, removed = false) => ({
+    skuId, dimensions: [group === 'original-1' ? '选项1' : '选项2', leaf],
+    groupIds: [group, leafId], removed,
+  });
+  const old = row(1, 'original-2', '10061', 'original-10061', true);
+  const peer = row(2, 'original-1', '10061', 'original-10061');
+  const otherChild = row(3, 'original-2', '10062', 'original-10062');
+  const newer = row(4, 'new-2', '10061', 'original-10061');
+
+  it('keeps pending removals and excludes a handled original group after same-name recreation', () => {
+    const pending = { ...old, removed: false };
+    expect(visibleSalesSpecRows([pending, peer, newer], (item) => item)).toEqual([pending, peer, newer]);
+    expect(visibleSalesSpecRows([old, peer, newer], (item) => item)).toEqual([peer, newer]);
+    expect(visibleSalesSpecRows([old, peer, otherChild, newer], (item) => item)).toEqual([old, peer, otherChild, newer]);
+  });
+
+  it('requires an original peer even while the original first group is still active', () => {
+    const differentLeaf = { ...newer, groupIds: ['new-2', 'new-10061'] };
+    expect(visibleSalesSpecRows([old, otherChild, differentLeaf], (item) => item)).toEqual([otherChild, differentLeaf]);
+  });
+
+  it('orders same-name groups separately and only spans cells within one group', () => {
+    const data = [old, newer, otherChild].map((item) => ({
+      ...item, color: item.dimensions[0], size: item.dimensions[1],
+      specGroupIds: { color: item.groupIds[0], size: item.groupIds[1] },
+    }));
+    const sorted = orderLayeredRows(data, [{ key: 'color', name: '颜色', values: ['选项2'] },
+      { key: 'size', name: '尺寸', values: ['10061', '10062'] }]);
+    expect(sorted.map((item) => item.skuId)).toEqual([1, 3, 4]);
+    const span = createSpecEditorCellSpan(sorted, ['color', 'size']);
+    expect(span({ rowIndex: 0, col: { colKey: 'color' } })).toMatchObject({ rowspan: 2 });
+    expect(span({ rowIndex: 2, col: { colKey: 'color' } })).toMatchObject({ rowspan: 1 });
+  });
+});

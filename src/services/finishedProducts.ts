@@ -60,6 +60,7 @@ export interface FinishedProductVariant {
   variantLabel: string;
   displayMode: 'single' | 'layered';
   salesAttributes?: Record<string, string>;
+  specGroupIds?: Record<string, string>;
   material?: string;
   lengthValue?: string;
   color?: string;

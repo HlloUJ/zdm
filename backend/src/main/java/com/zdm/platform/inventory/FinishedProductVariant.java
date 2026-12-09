@@ -54,6 +54,13 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
     this.salesAttributes = salesAttributes == null ? null : new LinkedHashMap<>(salesAttributes);
   }
 
+  @TableField(typeHandler = JacksonTypeHandler.class, updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  private Map<String, String> specGroupIds;
+
+  public Map<String, String> getSpecGroupIds() { return specGroupIds == null ? null : new LinkedHashMap<>(specGroupIds); }
+  public void setSpecGroupIds(Map<String, String> value) { specGroupIds = value == null ? null : new LinkedHashMap<>(value); }
+
   private String displayMode;
   @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
   private String material;

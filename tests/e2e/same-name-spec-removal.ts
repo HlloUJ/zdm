@@ -38,3 +38,34 @@ export async function expectSameNameRemovalKeepsOriginalRows(page: Page, survivi
   await expect(historical).toHaveCount(0);
   await expect(table.getByRole('cell', { name: survivingValue, exact: true })).toHaveCount(2);
 }
+
+export function recreatedSpecGroupFixture() {
+  const { variants, specDimensions, removed } = sameNameSpecRemovalFixture(true);
+  const active = variants.map((row, index) => ({
+    ...row,
+    specGroupIds: { attribute_2: index === 0 ? 'original-1' : 'recreated-2', attribute_3: 'original-10061' },
+  }));
+  const old = {
+    ...removed[1].snapshot.variant, variantLabel: '选项2 / 10061',
+    salesAttributes: { attribute_2: '选项2', attribute_3: '10061' },
+    specGroupIds: { attribute_2: 'original-2', attribute_3: 'original-10061' },
+  };
+  return {
+    variants: active, specDimensions, survivingValue: '10061',
+    removed: [{ ...removed[1], snapshot: { dimensions: specDimensions, variant: old, peerSkuIds: [active[0].id] } }],
+  };
+}
+
+export async function expectRecreatedSpecGroupRemoval(page: Page) {
+  const table = page.locator('.inline-removed-spec-table');
+  const historical = table.locator('tbody tr.supplier-removed');
+  await expect(table.locator('tbody tr')).toHaveCount(3);
+  await expect(historical).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: '选项2', exact: true })).toHaveCount(2);
+  await historical.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await historical.hover();
+  await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
+  await expect(historical).toHaveCount(0);
+  await expect(table.getByRole('cell', { name: '选项2', exact: true })).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: '10061', exact: true })).toHaveCount(2);
+}

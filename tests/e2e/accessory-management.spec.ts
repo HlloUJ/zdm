@@ -2131,7 +2131,12 @@ async function openSpecConversionFixture(
     const body = route.request().postDataJSON();
     if ((versionOptions?.retiredLeaf || versionOptions?.retiredGroup) && body?.variants) {
       Object.assign(product, body, {
-        variants: body.variants.map((row: { id?: number }, index: number) => ({ ...row, id: row.id ?? 980 + index })),
+        variants: body.variants.map((row: { id?: number; specGroupIds?: Record<string, string> }, index: number) => ({
+          ...row,
+          id: row.id ?? 980 + index,
+          ...(row.specGroupIds ? { specGroupIds: Object.fromEntries(Object.entries(row.specGroupIds)
+            .map(([key, groupId]) => [key, groupId.startsWith('draft:') ? 'saved-' + groupId : groupId])) } : {}),
+        })),
       });
     }
     return route.fulfill({ json: { code: 0, data: { ...product, ...(!(versionOptions?.retiredLeaf || versionOptions?.retiredGroup) ? body : {}) } } });
@@ -2183,15 +2188,19 @@ async function openSpecConversionFixture(
   }
   if (versionOptions?.retiredGroup) {
     const [live, old] = product.variants;
+    Object.assign(live, { specGroupIds: { attribute_2: 'original-white', attribute_3: 'original-large' } });
     product.variants = [live];
     product.totalStock = live.stock;
     product.specDimensions[0].values = ['白色'];
     product.specDimensions[1].values = ['大号'];
-    const variant = { ...old, salesAttributes: { ...old.salesAttributes, attribute_3: '大号' } };
+    const variant = {
+      ...old, salesAttributes: { ...old.salesAttributes, attribute_3: '大号' },
+      specGroupIds: { attribute_2: 'retired-black', attribute_3: 'original-large' },
+    };
     Object.assign(product, {
       specChanges: [{
         skuId: old.id, state: 'removed', handled: true,
-        snapshot: { variant, peerSkuIds: [live.id], firstGroupSkuIds: [] },
+        snapshot: { variant, peerSkuIds: [live.id] },
       }],
     });
   }

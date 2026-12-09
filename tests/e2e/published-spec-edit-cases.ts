@@ -205,7 +205,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const { variants } = (await saving).postDataJSON();
     expect(variants).toHaveLength(2);
     expect(variants[0]).toMatchObject({ id: 951 });
-    expect(variants[1]).toMatchObject({ salesAttributes: { attribute_2: '黑色', attribute_3: '大号' } });
+    expect(variants[1]).toMatchObject({
+      salesAttributes: { attribute_2: '黑色', attribute_3: '大号' },
+      specGroupIds: { attribute_2: expect.stringMatching(/^draft:/), attribute_3: 'original-large' },
+    });
     expect(variants[1].id).toBeUndefined();
     expect(variants[1].reactivatedFromSkuId).toBeUndefined();
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);

@@ -41,6 +41,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     variantLabel: row.mode === 'single' ? row.specText.trim()
       : dimensionKeys.map((key) => String(row[key] ?? '').trim()).filter(Boolean).join(' / '),
     displayMode: row.mode,
+    ...(row.mode === 'layered' && row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
     salesAttributes: Object.fromEntries(context.salesAttributeFields.map((field) => [
       field.key,
       templateAttributeValue(dimensionKeys.includes(field.key) ? { ...field, valueType: 'text' } : field, row[field.key]),
@@ -106,6 +107,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         return {
           id, variantLabel, displayMode, material, lengthValue, color, sizeValue,
           salesAttributes: attributes,
+          ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
           costPrice: costUnchanged ? costPrice : editable.costPrice,
           stock: stockUnchanged ? stock : editable.stock,
         };
@@ -117,6 +119,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         reactivatedFromSkuId: row.reactivatedFromSkuId,
         variantLabel: context.variantLabel(row),
         displayMode: row.mode,
+        ...(row.mode === 'layered' && row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
         salesAttributes: Object.fromEntries(
           context.salesAttributeFields
             .map((field) => [

@@ -22,4 +22,5 @@ public record DeletedSpecDraft(
     @Min(0) Integer stock,
     @Size(max = 3) List<String> dimensionKeys,
     List<Integer> peerVariantIndexes,
-    List<Integer> firstGroupVariantIndexes) {}
+    List<Integer> firstGroupVariantIndexes,
+    @Size(max = 3) Map<String, @Size(max = 80) String> specGroupIds) {}

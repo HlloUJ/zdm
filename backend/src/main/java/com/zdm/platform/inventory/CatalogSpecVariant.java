@@ -12,6 +12,8 @@ interface CatalogSpecVariant {
   String getVariantLabel();
   String getDisplayMode();
   Map<String,String> getSalesAttributes();
+  Map<String,String> getSpecGroupIds();
+  void setSpecGroupIds(Map<String,String> value);
   String getMaterial();
   String getLengthValue();
   String getColor();

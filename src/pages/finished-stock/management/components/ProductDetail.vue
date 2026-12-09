@@ -176,7 +176,7 @@ import SalesLogFullscreen from './SalesLogFullscreen.vue';
 import HistoricalRichText from './HistoricalRichText.vue';
 import DOMPurify from 'dompurify';
 import { Card, Title as TypographyTitle, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
-import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
+import { layeredCellKey, layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import type {
   FinishedProductAttributeEntry,
   FinishedProductVariant,
@@ -346,6 +346,7 @@ const rows = computed(() => {
       color: variant.color,
       size: variant.sizeValue,
       key: variant.id ?? index,
+      specGroupIds: props.editorLayout ? variant.specGroupIds : undefined,
       skuId: variant.id ?? '—',
       label: variant.variantLabel,
       stock: variant.stock,
@@ -391,7 +392,7 @@ const rows = computed(() => {
   return orderLayeredRows(displayRows, layeredDimensions.value);
 });
 const layeredValues = computed(() => rows.value.map((row) =>
-  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),
+  layeredDimensions.value.map((dimension) => layeredCellKey(row, dimension.key)),
 ));
 const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>
   layeredCellSpan(

@@ -163,7 +163,7 @@ public class CatalogSpecChanges {
     if (products.isEmpty() || listings.isEmpty()) return result;
     named.query("""
         SELECT t.product_id,t.listing_id,t.sku_id,t.task_state,
-          CASE WHEN t.task_state='removed' THEN t.snapshot END AS snapshot,t.handled,
+          CASE WHEN t.task_state='removed' THEN t.snapshot END AS snapshot,t.handled,v.spec_group_ids,
           t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
           t.task_state='removed' AND COALESCE(ops.task_state='removed' AND ops.handled,FALSE) AS operations_removed,
           CASE WHEN t.task_state='removed' AND t.handled=FALSE
@@ -181,7 +181,8 @@ public class CatalogSpecChanges {
         + (includeHandled ? "" : " AND t.handled=FALSE") + " ORDER BY t.sku_id",
         Map.of("kind",kind.key,"products",products,"listings",listings), row -> {
           var owner = new Owner(row.getLong("product_id"), row.getLong("listing_id"));
-          var snapshot = archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids"));
+          var snapshot = archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids"),
+              row.getString("spec_group_ids"));
           var operationsPrices = readSnapshot(row.getString("operations_prices"));
           if (snapshot instanceof ObjectNode archive && operationsPrices instanceof ObjectNode prices) {
             copyOperationsPrices(archive, prices, row.getObject("store_level_id", Long.class));
@@ -259,13 +260,14 @@ public class CatalogSpecChanges {
   Map<Long,List<Task>> sourceHistory(Kind kind, Collection<Long> products) {
     Map<Long,List<Task>> result = new HashMap<>();
     if (products.isEmpty()) return result;
-    named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,"
+    named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,v.spec_group_ids,"
         + legacyPeers(kind, "v.deleted_snapshot") + " AS legacy_peer_ids,"
         + legacyFirstGroupPeers(kind) + " AS legacy_first_group_ids FROM " + kind.variants() + " v"
         + " WHERE v." + kind.productKey() + " IN (:products) AND v.spec_deleted=TRUE"
         + " AND JSON_EXTRACT(v.deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY v.sku_order,v.id",
         Map.of("products", products), row -> {
-          var snapshot = archivedSnapshot(row.getString("deleted_snapshot"), row.getString("legacy_peer_ids"));
+          var snapshot = archivedSnapshot(row.getString("deleted_snapshot"), row.getString("legacy_peer_ids"),
+              row.getString("spec_group_ids"));
           var firstGroup = row.getString("legacy_first_group_ids");
           if (snapshot instanceof ObjectNode archive && firstGroup != null) {
             archive.set("firstGroupSkuIds", readSnapshot(firstGroup));
@@ -302,10 +304,13 @@ public class CatalogSpecChanges {
         """.formatted(kind.variants(), kind.productKey(), kind.productKey()).strip();
   }
 
-  private JsonNode archivedSnapshot(String data, String legacyPeers) {
+  private JsonNode archivedSnapshot(String data, String legacyPeers, String groups) {
     JsonNode snapshot = readSnapshot(data);
-    if (snapshot instanceof ObjectNode archived && legacyPeers != null) {
-      archived.set("peerSkuIds", readSnapshot(legacyPeers));
+    if (snapshot instanceof ObjectNode archived) {
+      if (legacyPeers != null) archived.set("peerSkuIds", readSnapshot(legacyPeers));
+      if (groups != null && archived.path("variant") instanceof ObjectNode variant && !variant.hasNonNull("specGroupIds")) {
+        variant.set("specGroupIds", readSnapshot(groups));
+      }
     }
     return snapshot;
   }
@@ -359,10 +364,9 @@ public class CatalogSpecChanges {
       row.put("specRemoval", task.handled() ? "handled" : "pending");
       if (archive.has("peerSkuIds")) row.set("peerSkuIds", archive.get("peerSkuIds"));
       var archiveDimensions = archive.path("dimensions");
-      if (archive.has("firstGroupSkuIds")) {
-        row.set("firstGroupSkuIds", archive.get("firstGroupSkuIds"));
-        row.set("removedFirstGroupKey", archiveDimensions.path(0).path("key"));
-      }
+      if (archive.has("firstGroupSkuIds")) row.set("firstGroupSkuIds", archive.get("firstGroupSkuIds"));
+      var removedRoot = archiveDimensions.path(0).path("key");
+      if (removedRoot.isTextual()) row.put("removedFirstGroupKey", removedRoot.asText());
       var removedLeaf = archiveDimensions.path(archiveDimensions.size() - 1).path("key");
       if (removedLeaf.isTextual()) row.put("removedLeafKey", removedLeaf.asText());
       insertLogSku(specs, row, task.skuId());
@@ -575,7 +579,7 @@ public class CatalogSpecChanges {
   }
 
   Map<Long, ObjectNode> archiveDrafts(Kind kind, long product, List<DeletedSpecDraft> drafts,
-      List<? extends CatalogSpecVariant> variants, JsonNode template) {
+      List<? extends CatalogSpecVariant> variants, JsonNode template, CatalogSpecGroups.Write groups) {
     if (drafts.isEmpty()) return Map.of();
     var archived = new java.util.LinkedHashMap<Long, ObjectNode>();
     var names = ProductAttributeVersionService.names(template);
@@ -584,7 +588,7 @@ public class CatalogSpecChanges {
       if (draft == null) throw new IllegalArgumentException("删除规格草稿不能为空");
       var archive = json.createObjectNode().put("deletedDraft", true);
       ObjectNode variant = json.valueToTree(draft);
-      variant.remove(List.of("dimensionKeys", "peerVariantIndexes", "firstGroupVariantIndexes"));
+      variant.remove(List.of("dimensionKeys", "peerVariantIndexes", "firstGroupVariantIndexes", "specGroupIds"));
       String mode = "layered".equals(draft.displayMode()) ? "layered" : "single";
       variant.put("displayMode", mode);
       variant.put("variantLabel", Objects.toString(draft.variantLabel(), ""));
@@ -609,15 +613,18 @@ public class CatalogSpecChanges {
       if (keys.size() > 1 && draft.firstGroupVariantIndexes() != null) {
         addDraftPeers(archive.putArray("firstGroupSkuIds"), draft.firstGroupVariantIndexes(), variants, attributes, keys.getFirst());
       }
+      var groupIds = groups.archivedDraft(draft, keys);
+      if (!groupIds.isEmpty()) variant.set("specGroupIds", json.valueToTree(groupIds));
       archive.set("variant", variant);
       long order = ++lastOrder;
       long skuId = kind.skuIds().insert(id -> {
         variant.put("skuId", id);
         jdbc.update("INSERT INTO " + kind.variants() + " (id," + kind.productKey()
-            + ",variant_label,display_mode,material,length_value,color,size_value,sales_attributes,cost_price,"
-            + "sku_order,spec_deleted,deleted_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,TRUE,?)",
+            + ",variant_label,display_mode,material,length_value,color,size_value,sales_attributes,spec_group_ids,cost_price,"
+            + "sku_order,spec_deleted,deleted_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,TRUE,?)",
             id, product, Objects.toString(draft.variantLabel(), ""), mode, draft.material(), draft.lengthValue(),
-            draft.color(), draft.sizeValue(), json.valueToTree(attributes).toString(), draft.costPrice(), order,
+            draft.color(), draft.sizeValue(), json.valueToTree(attributes).toString(),
+            groupIds.isEmpty() ? null : json.valueToTree(groupIds).toString(), draft.costPrice(), order,
             archive.toString());
       });
       archived.put(skuId, archive);

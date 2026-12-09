@@ -1,11 +1,12 @@
 export function specIdentity(values: Record<string, unknown>, fields: string[]): string {
-  return JSON.stringify([...fields].sort().map((field) => [field, String(values[field] ?? '').trim()]));
+  const groups = values.specGroupIds as Record<string, string> | undefined;
+  return JSON.stringify([...fields].sort().map((field) => [field, groups?.[field] ?? String(values[field] ?? '').trim()]));
 }
 
 export interface SpecDraftGroup {
   field: string;
   withImage: boolean;
-  values: { id: number; value: string; imageUploaded: boolean }[];
+  values: { id: number; value: string; imageUploaded: boolean; groupId?: string; originalValue?: string }[];
 }
 
 // Keep row identity and commercial data attached to the same draft. Values are
@@ -15,12 +16,17 @@ export function materializeLayeredSpec<T extends Record<string, unknown>>(
   valueIds: Record<string, number | undefined>,
   groups: SpecDraftGroup[],
 ): T {
+  const specGroupIds: Record<string, string> = {};
   const attributes = Object.fromEntries(
     groups.flatMap((group) => {
       const entry = group.values.find((item) => item.id === valueIds[group.field]);
       const value = entry?.value?.trim() || '';
+      const normalized = group.field === 'length' && value && !value.endsWith('mm') ? `${value}mm` : value;
+      if (entry && normalized) {
+        specGroupIds[group.field] = entry.groupId && entry.originalValue === normalized ? entry.groupId : `draft:${entry.id}`;
+      }
       return [
-        [group.field, group.field === 'length' && value && !value.endsWith('mm') ? `${value}mm` : value],
+        [group.field, normalized],
         [`${group.field}Image`, Boolean(group.withImage && entry?.imageUploaded)],
       ];
     }),
@@ -30,6 +36,7 @@ export function materializeLayeredSpec<T extends Record<string, unknown>>(
     specText: '',
     _specOriginFields: groups.map((group) => group.field),
     _specValueIds: { ...valueIds },
+    specGroupIds,
   });
 }
 
@@ -60,8 +67,16 @@ export function rebuildLayeredSpecs<T extends Record<string, unknown>>(
         bindings[group.field] = linked.id;
         continue;
       }
+      const specGroupIds = source.sourceRow.specGroupIds as Record<string, string> | undefined;
+      const stableId = specGroupIds?.[group.field];
+      if (stableId) {
+        const matchingGroup = group.values.find((value) => value.groupId === stableId);
+        if (!matchingGroup) return [];
+        bindings[group.field] = matchingGroup.id;
+        continue;
+      }
       const text = normalizeValue(group.field, source.sourceRow[group.field]);
-      if (!text && previousId == null) continue;
+      if (!text) continue;
       const matches = group.values.filter((value) => normalizeValue(group.field, value.value) === text);
       if (matches.length !== 1) return [];
       bindings[group.field] = matches[0].id;

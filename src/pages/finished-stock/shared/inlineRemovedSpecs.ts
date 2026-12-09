@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue';
 import type { PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { FinishedSpecDimension } from '@/services/finishedProducts';
-import { layeredCellSpan } from '../management/layeredSpecs';
+import { layeredCellKey, layeredCellSpan } from '../management/layeredSpecs';
 
 export function useRemovedSpecDraft(product: () => { id: number; specChanges?: CatalogSpecTask[] } | null) {
   const removedSpecs = computed(() => product()?.specChanges?.filter((task) => task.state === 'removed') ?? []);
@@ -45,6 +45,7 @@ type SpecVisibility = {
   skuId?: SpecId;
   removed?: boolean;
   dimensions: readonly unknown[];
+  groupIds?: readonly (string | undefined)[];
   peerSkuIds?: readonly SpecId[];
   removalLeafIndex?: number;
   firstGroupSkuIds?: readonly SpecId[];
@@ -95,19 +96,21 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
     const groupKey = values[leafIndex] ? `${leafIndex}:${values[leafIndex]}` : undefined;
     const firstIndex = Math.max(0, spec.removalFirstGroupIndex ?? 0);
     const firstGroupKey = values.length > 1 && values[firstIndex] ? `${firstIndex}:${values[firstIndex]}` : undefined;
-    return { row, ...spec, values, path: JSON.stringify(values), groupKey, firstGroupKey };
+    return { row, ...spec, values, path: JSON.stringify(values), groupKey, firstGroupKey, leafIndex, firstIndex };
   });
   const presentPaths = new Set<string>();
   const presentSkuIds = new Set<SpecId>();
   const presentFirstGroups = new Set<string>();
+  const presentGroups = new Set<string>();
   const remainingByDimension = new Map<string, Set<SpecId>>();
   const peerLinks: SpecPeerLinks = new Map();
   const firstGroupLinks: SpecPeerLinks = new Map();
-  for (const { removed, values, path, skuId, groupKey, peerSkuIds, firstGroupKey, firstGroupSkuIds } of entries) {
+  for (const { removed, values, path, skuId, groupKey, peerSkuIds, firstGroupKey, firstGroupSkuIds, groupIds } of entries) {
     linkPeers(peerLinks, groupKey, skuId, peerSkuIds);
     linkPeers(firstGroupLinks, firstGroupKey, skuId, firstGroupSkuIds);
     if (removed) continue;
     presentPaths.add(path);
+    groupIds?.forEach((id, index) => { if (id) presentGroups.add(index + ':' + id); });
     if (values.length > 1 && values[0]) presentFirstGroups.add(values[0]);
     if (skuId == null) continue;
     presentSkuIds.add(skuId);
@@ -121,13 +124,25 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
   }
   const relatedByDimension = survivingPeers(peerLinks, remainingByDimension);
   const relatedFirstGroups = survivingPeers(firstGroupLinks, remainingByDimension);
-  return entries.filter(({ removed, values, groupKey, path, skuId, peerSkuIds, firstGroupKey, firstGroupSkuIds }) => {
+  return entries.filter(({ removed, values, groupKey, path, skuId, peerSkuIds, firstGroupKey, firstGroupSkuIds,
+    groupIds, leafIndex, firstIndex }) => {
     if (!removed) return true;
     if (!groupKey || (skuId != null && presentSkuIds.has(skuId))) return false;
-    if (values.length > 1 && values[0] && !presentFirstGroups.has(values[0])) return false;
-    if (firstGroupSkuIds != null && firstGroupKey && skuId != null && !relatedFirstGroups.get(firstGroupKey)?.has(skuId)) {
-      return false;
+    if (values.length > 1) {
+      const currentRoot = groupIds?.[0];
+      if (currentRoot ? !presentGroups.has('0:' + currentRoot) : values[0] && !presentFirstGroups.has(values[0])) {
+        return false;
+      }
+      const originalRoot = groupIds?.[firstIndex];
+      if (originalRoot) {
+        if (!presentGroups.has(firstIndex + ':' + originalRoot)) return false;
+      } else if (firstGroupSkuIds != null && firstGroupKey && skuId != null
+          && !relatedFirstGroups.get(firstGroupKey)?.has(skuId)) {
+        return false;
+      }
     }
+    const leafId = groupIds?.[leafIndex];
+    if (leafId) return presentGroups.has(leafIndex + ':' + leafId);
     const remaining = remainingByDimension.get(groupKey);
     if (!remaining) return false;
     const related = relatedByDimension.get(groupKey) ?? remaining;
@@ -163,7 +178,7 @@ type SpecEditorCell = { rowIndex: number; col: PrimaryTableCol };
 type SpecEditorSpan = (cell: SpecEditorCell) => { rowspan?: number } | undefined;
 
 export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[]) {
-  const values = rows.map((row) => fields.map((key) => String(row[key] ?? '')));
+  const values = rows.map((row) => fields.map((key) => layeredCellKey(row, key)));
   return ({ rowIndex, col }: SpecEditorCell) =>
     layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey));
 }

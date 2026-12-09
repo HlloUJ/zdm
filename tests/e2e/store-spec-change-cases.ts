@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectPendingSpecRemovalStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productWarehouseUrl } from './product-test-navigation';
-import { expectSameNameRemovalKeepsOriginalRows, sameNameSpecRemovalFixture } from './same-name-spec-removal';
+import {
+  expectRecreatedSpecGroupRemoval, expectSameNameRemovalKeepsOriginalRows,
+  recreatedSpecGroupFixture, sameNameSpecRemovalFixture,
+} from './same-name-spec-removal';
 
 export function registerStoreSpecChangeCase(
   modulePath: string,
@@ -9,13 +12,17 @@ export function registerStoreSpecChangeCase(
   login: (page: Page) => Promise<void>,
   fixture: (overrides?: Record<string, unknown>) => { id: number; skus: { skuId: number; label: string }[] },
 ) {
-  for (const sequential of [false, true]) {
-    const title = sequential
-      ? 'store keeps the later removal while its earlier-deleted peer still awaits confirmation'
-      : 'store keeps a locally removed row when the original group still has a same-name peer';
+  for (const [title, makeFixture, verify] of [
+    ['store keeps a locally removed row when the original group still has a same-name peer',
+      () => sameNameSpecRemovalFixture(false), expectSameNameRemovalKeepsOriginalRows],
+    ['store keeps the later removal while its earlier-deleted peer still awaits confirmation',
+      () => sameNameSpecRemovalFixture(true), expectSameNameRemovalKeepsOriginalRows],
+    ['store keeps a pending old group separate from the recreated group and hides it on local deletion',
+      recreatedSpecGroupFixture, expectRecreatedSpecGroupRemoval],
+  ] as const) {
     test(title, async ({ page }) => {
       await login(page);
-      const { variants, specDimensions, removed, survivingValue } = sameNameSpecRemovalFixture(sequential);
+      const { variants, specDimensions, removed, survivingValue } = makeFixture();
       const base = fixture();
       const product = fixture({
         specDimensions, specChanges: removed, specRevision: 1,
@@ -30,7 +37,7 @@ export function registerStoreSpecChangeCase(
       await page.route(endpoint + '/' + product.id, (route) => route.fulfill({ json: ok(product) }));
       await page.goto(productWarehouseUrl(modulePath));
       await page.getByText('编辑', { exact: true }).first().click();
-      await expectSameNameRemovalKeepsOriginalRows(page, survivingValue);
+      await verify(page, survivingValue);
     });
   }
 

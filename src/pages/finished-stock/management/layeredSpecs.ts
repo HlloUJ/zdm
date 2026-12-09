@@ -4,15 +4,33 @@ export function copySpecDimensions(dimensions: FinishedSpecDimension[] = []): Fi
   return dimensions.map((dimension) => ({ ...dimension, values: [...dimension.values] }));
 }
 
+export function layeredCellKey(row: Record<string, unknown>, field: string) {
+  const id = (row.specGroupIds as Record<string, string> | undefined)?.[field];
+  return id ? 'group:' + id : 'value:' + String(row[field] ?? '');
+}
+
 export function orderLayeredRows<T extends Record<string, unknown>>(
   rows: T[],
   dimensions: FinishedSpecDimension[],
 ): T[] {
+  const ordering = dimensions.map((dimension) => {
+    const byGroup = new Map<string, number>();
+    for (const row of rows) {
+      const key = layeredCellKey(row, dimension.key);
+      if (!byGroup.has(key)) byGroup.set(key, byGroup.size);
+    }
+    return { dimension, byGroup: [...byGroup.keys()].some((key) => key.startsWith('group:')) ? byGroup : undefined };
+  });
   return [...rows].sort((left, right) => {
-    for (const dimension of dimensions) {
+    for (const { dimension, byGroup } of ordering) {
       const difference =
         dimension.values.indexOf(String(left[dimension.key])) - dimension.values.indexOf(String(right[dimension.key]));
       if (difference) return difference;
+      if (byGroup) {
+        const groupDifference = byGroup.get(layeredCellKey(left, dimension.key))!
+          - byGroup.get(layeredCellKey(right, dimension.key))!;
+        if (groupDifference) return groupDifference;
+      }
     }
     return 0;
   });

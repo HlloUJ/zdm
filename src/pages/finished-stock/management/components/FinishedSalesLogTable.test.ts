@@ -407,3 +407,23 @@ it('retains an archived specification in both snapshots when its original group 
     expect(rows[3].specLogState).toBe(side === 'before' ? 'removed' : 'deleted');
   }
 });
+
+it('shows a new same-name group independently of the retired group in the historical comparison', () => {
+  const dimensions = [
+    { key: 'color', name: '颜色', values: ['选项1', '选项2'] },
+    { key: 'size', name: '尺寸', values: ['10061'] },
+  ];
+  const original = {
+    skuId: 101, displayMode: 'layered', salesAttributes: { color: '选项2', size: '10061' },
+    specGroupIds: { color: 'original-2', size: 'size-1' },
+  };
+  const peer = { ...original, skuId: 102, salesAttributes: { color: '选项1', size: '10061' },
+    specGroupIds: { color: 'original-1', size: 'size-1' } };
+  const created = { ...original, skuId: 104, specGroupIds: { color: 'new-2', size: 'size-1' } };
+  const before = { 规格维度: dimensions, 销售规格: [original, peer] };
+  const after = { 规格维度: dimensions, 销售规格: [{ ...original, specRemoval: 'handled' }, peer, created] };
+  const wrapper = mount(FinishedSalesLogTable, { shallow: true, props: { snapshot: after, other: before, side: 'after' } });
+  const vm = wrapper.vm as unknown as { rows: { skuId: number; specLogState: string }[] };
+  expect(vm.rows.map((row) => row.skuId)).toEqual([102, 104]);
+  expect(vm.rows[1].specLogState).toBe('added');
+});

@@ -1379,6 +1379,16 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(history.get(99603L).path("firstGroupSkuIds").toString()).isEqualTo("[99601]");
 
     jdbc.update("""
+        UPDATE accessory_product_variants
+        SET spec_group_ids=JSON_OBJECT('color','original-group','size','original-size')
+        WHERE id=99601
+        """);
+    var downstream = specChanges.editorTasks(KIND, 99601L, 0L).stream()
+        .filter(task -> task.skuId() == 99601L).findFirst().orElseThrow();
+    assertThat(downstream.snapshot().path("variant").path("specGroupIds").path("color").asText())
+        .isEqualTo("original-group");
+
+    jdbc.update("""
         INSERT INTO accessory_product_variants
           (id,accessory_product_id,variant_label,display_mode,sales_attributes,stock,sku_order)
         VALUES (99605,99601,'选项2 / 10063','layered','{"color":"选项2","size":"10063"}',1,5)

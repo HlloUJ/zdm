@@ -143,11 +143,11 @@ export function useFinishedStockSpecDialog({
     const valueIds: LayeredSpecDraft['valueIds'] = {};
     specGroups.forEach((group) => {
       const value = normalizeLayeredValue(group.field, String(row[group.field] ?? ''));
-      const match =
-        group.values.find((item) => item.id === row._specValueIds?.[group.field]) ||
-        (value
-          ? group.values.find((item) => normalizeLayeredValue(group.field, item.value) === value)
-          : undefined);
+      const groupId = row.specGroupIds?.[group.field];
+      const match = groupId
+        ? group.values.find((item) => item.groupId === groupId)
+        : group.values.find((item) => item.id === row._specValueIds?.[group.field])
+          ?? group.values.find((item) => value && normalizeLayeredValue(group.field, item.value) === value);
       if (match) valueIds[group.field] = match.id;
     });
     return {
@@ -358,15 +358,23 @@ export function useFinishedStockSpecDialog({
       const rowHasImage = specRows.value.some((row) => Boolean(row[imageKey]));
       group.withImage = rowHasImage && !hasHydratedImageGroup;
       if (group.withImage) hasHydratedImageGroup = true;
-      group.values = Array.from(
-        new Map(specRows.value.map((row) => [row[group.field], Boolean(row[imageKey])])).entries(),
-      )
-        .filter(([value]) => value)
-        .map(([value, imageUploaded]) =>
-          createSpecValue(group.field === 'length' ? value.replace('mm', '') : value, group.withImage && imageUploaded),
-        );
+      const values = new Map<string, SpecValue>();
+      for (const row of specRows.value) {
+        const value = String(row[group.field] ?? '');
+        const groupId = row.specGroupIds?.[group.field];
+        const identity = groupId ?? value;
+        if (!value || values.has(identity)) continue;
+        const displayValue = group.field === 'length' ? value.replace('mm', '') : value;
+        values.set(identity, {
+          ...createSpecValue(displayValue, group.withImage && Boolean(row[imageKey])),
+          groupId,
+          originalValue: normalizeLayeredValue(group.field, value),
+        });
+      }
+      group.values = [...values.values()];
       const dimension = confirmedSpecDimensions.value.find((item) => item.key === group.field);
-      if (dimension) group.values.sort((a, b) => dimension.values.indexOf(a.value) - dimension.values.indexOf(b.value));
+      if (dimension) group.values.sort((a, b) => dimension.values.indexOf(normalizeLayeredValue(group.field, a.value))
+        - dimension.values.indexOf(normalizeLayeredValue(group.field, b.value)));
       if (!group.values.length) group.values = [createSpecValue()];
     });
   };

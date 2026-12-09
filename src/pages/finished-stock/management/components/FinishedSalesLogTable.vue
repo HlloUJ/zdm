@@ -19,7 +19,7 @@ import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
 import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
-import { layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
+import { layeredCellKey, layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
 import type {
   FinishedSpecDimension,
@@ -168,6 +168,7 @@ const variants = computed(() => {
     skuId: variantIdentity(row),
     removed: locallyRemoved(row),
     dimensions: dimensions.value.map((dimension) => row.salesAttributes?.[dimension.key]),
+    groupIds: dimensions.value.map((dimension) => row.specGroupIds?.[dimension.key]),
     peerSkuIds: legacyRemoved(row) && previousSkuIds.length ? previousSkuIds : row.peerSkuIds,
     removalLeafIndex: dimensions.value.findIndex((dimension) => dimension.key === row.removedLeafKey),
     firstGroupSkuIds: row.firstGroupSkuIds,
@@ -261,6 +262,7 @@ const rows = computed(() =>
         rowKey: index,
         specText: variant.variantLabel,
         recordedSkuId: variant.skuId ?? variant.id,
+        specGroupIds: variant.specGroupIds,
         specLogState: variantState(variant),
         cost: comparableCell(view, variant, 'cost'),
         guide,
@@ -442,7 +444,7 @@ const layoutColumns = computed(() =>
 watch([rows, columns], fitLogColumns, { flush: 'post' });
 const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableRowData> }) =>
   layeredCellSpan(
-    rows.value.map((row) => dimensions.value.map((d) => String((row as TableRowData)[d.key] ?? ''))),
+    rows.value.map((row) => dimensions.value.map((d) => layeredCellKey(row, d.key))),
     rowIndex,
     dimensions.value.findIndex((d) => d.key === col.colKey),
   );

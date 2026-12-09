@@ -17,6 +17,7 @@ export interface StoreSkuPrice {
   saleCoefficient: number | null;
   displayMode?: 'single' | 'layered';
   salesAttributes?: Record<string, string>;
+  specGroupIds?: Record<string, string>;
   material?: string;
   lengthValue?: string;
   color?: string;

@@ -9,6 +9,7 @@ export interface CatalogSpecTask {
     variant?: {
       variantLabel: string;
       salesAttributes?: Record<string, string>;
+      specGroupIds?: Record<string, string>;
       displayMode?: 'single' | 'layered';
       material?: string;
       lengthValue?: string;

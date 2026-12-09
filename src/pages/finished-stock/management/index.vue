@@ -1524,6 +1524,9 @@ const salesSpecRows = computed<SpecRow[]>(() => {
     skuId: row.skuId,
     removed: row.removedSpec?.handled,
     dimensions: displayLayeredFields.value.map((key) => row[key]),
+    groupIds: displayLayeredFields.value.map((key) => row.specGroupIds?.[key]),
+    firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds,
+    removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.[0]?.key),
     peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,
     removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),
   }));

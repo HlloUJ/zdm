@@ -27,8 +27,11 @@ public class StoreAccessoryProductService {
   public record SkuPrice(Long skuId, String label, Integer stock, BigDecimal costPrice,
       BigDecimal guidePrice, BigDecimal salePrice, String priceMode, BigDecimal saleCoefficient,
       String displayMode, Map<String, String> salesAttributes, String material,
-      String lengthValue, String color, String sizeValue) {
+      String lengthValue, String color, String sizeValue,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+      Map<String, String> specGroupIds) {
     public SkuPrice {
+      specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
           : Collections.unmodifiableMap(new LinkedHashMap<>(salesAttributes));
     }
@@ -70,8 +73,17 @@ public class StoreAccessoryProductService {
       String storeLevelName) {}
   public record PoolSku(Long skuId, String label, Integer stock, BigDecimal guidePrice,
       BigDecimal partnerPrice, String displayMode, Map<String, String> salesAttributes,
-      String material, String lengthValue, String color, String sizeValue) {
+      String material, String lengthValue, String color, String sizeValue,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+      Map<String, String> specGroupIds) {
+    public PoolSku(Long skuId, String label, Integer stock, BigDecimal guidePrice,
+        BigDecimal partnerPrice, String displayMode, Map<String, String> salesAttributes,
+        String material, String lengthValue, String color, String sizeValue) {
+      this(skuId, label, stock, guidePrice, partnerPrice, displayMode, salesAttributes,
+          material, lengthValue, color, sizeValue, null);
+    }
     public PoolSku {
+      specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
           : Collections.unmodifiableMap(new LinkedHashMap<>(salesAttributes));
     }
@@ -234,7 +246,7 @@ public class StoreAccessoryProductService {
             sku.getVariantLabel(), sku.getStock(), guidePrice(product, sku.getId()),
             partnerPrice(store, product, sku.getId()), sku.getDisplayMode(),
             sku.getSalesAttributes(), sku.getMaterial(), sku.getLengthValue(),
-            sku.getColor(), sku.getSizeValue())).toList();
+            sku.getColor(), sku.getSizeValue(), sku.getSpecGroupIds())).toList();
     return new PoolDetail(id, product.getName(), product.getSku(), product.getTotalStock(),
         product.getMainImageUrl(), product.getMainImageUrls() == null ? List.of()
             : product.getMainImageUrls(), product.getVideoUrl(), product.getDetail(),
@@ -708,6 +720,7 @@ public class StoreAccessoryProductService {
       row.put("skuId", sku.skuId()); row.put("variantLabel", sku.label());
       row.put("stock", sku.stock()); row.put("displayMode", sku.displayMode());
       row.put("salesAttributes", sku.salesAttributes());
+      if (sku.specGroupIds() != null) row.put("specGroupIds", sku.specGroupIds());
       row.put("salePrice", sku.salePrice()); row.put("saleCoefficient", sku.saleCoefficient());
       row.put("priceMode", sku.priceMode());
       return row;
@@ -868,7 +881,7 @@ public class StoreAccessoryProductService {
       BigDecimal operationsGuide, StoreAccessorySalePriceService.Price price) {
     return new SkuPrice(variant.getId(), variant.getVariantLabel(), variant.getStock(), cost,
         operationsGuide, price.amount(), price.mode(), price.coefficient(), variant.getDisplayMode(), variant.getSalesAttributes(),
-        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue());
+        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds());
   }
 
   private AccessoryProduct publicProduct(Long productId) {

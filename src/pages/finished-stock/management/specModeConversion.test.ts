@@ -164,3 +164,19 @@ describe('layered row drafts', () => {
     expect(rows[1]).toMatchObject({ ...sources[1], color: '黑色', size: '小号' });
   });
 });
+
+it('retains a SKU through rebuilt local bindings and excludes a new group with the same label', () => {
+  const old = {
+    sourceRow: { id: 1, skuId: 101, color: '黑色', specGroupIds: { color: 'old-black' }, cost: '12' },
+    valueIds: { color: 1 },
+  };
+  const group = { field: 'color', withImage: false };
+  const original = { id: 2, value: '黑色', groupId: 'old-black', originalValue: '黑色', imageUploaded: false };
+  const recreated = { ...original, id: 3, groupId: undefined };
+  const createRow = () => ({ id: 4, cost: '' } as Record<string, unknown>);
+  const [kept] = rebuildLayeredSpecs([{ ...group, values: [original] }], [old], createRow, ['color']);
+  expect(kept).toMatchObject({ skuId: 101, cost: '12', specGroupIds: { color: 'old-black' } });
+  const [newRow] = rebuildLayeredSpecs([{ ...group, values: [recreated] }], [old], createRow, ['color']);
+  expect(newRow).not.toHaveProperty('skuId');
+  expect(newRow).toMatchObject({ cost: '', specGroupIds: { color: 'draft:3' } });
+});
