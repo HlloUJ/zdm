@@ -1,5 +1,6 @@
 import { mount, config } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import FinishedEditChanges from './FinishedEditChanges.vue';
 import FinishedSalesLogTable from './FinishedSalesLogTable.vue';
 config.global.stubs.SalesLogFullscreen = { template: '<div><slot /></div>' };
@@ -127,6 +128,25 @@ describe('edit log layout', () => {
     expect(wrapper.findAll('.change-section-title').map((el) => el.text())).toEqual(['其他信息']);
     expect(wrapper.text()).not.toContain('本次未修改此部分');
     expect(wrapper.findAll('h4').map((el) => el.text())).toEqual(['发布类型']);
+  });
+  it('uses the wider measurement of matching columns even when their order differs', async () => {
+    const wrapper = mount(FinishedEditChanges, {
+      shallow: true,
+      props: {
+        changes: { 销售规格: { before: [{ variantKey: 'a' }], after: [{ variantKey: 'a' }] } },
+        media: [],
+        beforeHtml: '',
+        afterHtml: '',
+        storeMode: true,
+      },
+    });
+    const [before, after] = wrapper.findAllComponents(FinishedSalesLogTable);
+    before.vm.$emit('measureColumns', new Map([['sale', 120], ['guide', 180]]), 300);
+    after.vm.$emit('measureColumns', new Map([['guide', 115], ['sale', 160], ['quantity', 100]]), 380);
+    await nextTick();
+    const widths = new Map([['sale', 160], ['guide', 180], ['quantity', 100]]);
+    expect(before.props('sharedColumnWidths')).toEqual(widths);
+    expect(after.props('sharedColumnWidths')).toEqual(widths);
   });
   it('synchronizes horizontal scrolling in both directions without changing vertical position', async () => {
     const wrapper = mount(FinishedEditChanges, {
