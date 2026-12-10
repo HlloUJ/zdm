@@ -91,6 +91,59 @@ test('sales orders list is empty with an old prototype cache and never shows dem
   expect(writes).toEqual([]);
 });
 
+test('sales cashier stays below the top navigation and docks at the right edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1184, height: 860 });
+  await setup(page);
+  await installSalesOrdersMock(page, []);
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(request.method());
+  });
+  await page.goto(salesPage);
+
+  const dock = page.locator('.cashier-dock');
+  const cashier = page.getByRole('button', { name: '收银台', exact: true });
+  const label = cashier.locator('.mascot-lockup__label');
+  const icon = cashier.locator('.mascot-lockup__icon');
+  const nav = page.locator('header.top-nav');
+  const visibleWidth = () => dock.evaluate((element) => {
+    const frame = element.parentElement!.getBoundingClientRect();
+    return frame.right - element.getBoundingClientRect().left;
+  });
+
+  await expect(cashier).toBeVisible();
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await expect(label).toHaveCSS('opacity', '0');
+  await expect.poll(visibleWidth).toBeCloseTo(64, 0);
+  await icon.hover();
+  await expect(dock).toHaveAttribute('data-state', 'expanded');
+  await expect(label).toHaveCSS('opacity', '1');
+  await expect(cashier).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect.poll(visibleWidth).toBeCloseTo(128, 0);
+
+  const navBottom = await nav.evaluate((element) => element.getBoundingClientRect().bottom);
+  await page.mouse.down();
+  await page.mouse.move(460, 1, { steps: 8 });
+  await expect(dock).toHaveAttribute('data-state', 'dragging');
+  const duringDrag = await dock.boundingBox();
+  expect(duringDrag!.x).toBeLessThan(460);
+  expect(duringDrag!.y).toBeCloseTo(navBottom + 8, 0);
+  await page.mouse.up();
+  await expect(dock).toHaveAttribute('data-state', 'collapsed');
+  await expect.poll(visibleWidth).toBeCloseTo(64, 0);
+  await expect.poll(async () => (await dock.boundingBox())?.y).toBeCloseTo(navBottom + 8, 0);
+
+  await page.setViewportSize({ width: 1024, height: 560 });
+  await expect.poll(visibleWidth).toBeCloseTo(64, 0);
+  const resizedNavBottom = await nav.evaluate((element) => element.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await dock.boundingBox())?.y).toBeGreaterThanOrEqual(resizedNavBottom);
+
+  const writesBeforeClick = [...writes];
+  await icon.click();
+  await expect(page.getByText('收银台暂未开放', { exact: true })).toBeVisible();
+  expect(writes).toEqual(writesBeforeClick);
+});
+
 test('sales list shows server rows, order identifiers and summaries without action workflows', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);

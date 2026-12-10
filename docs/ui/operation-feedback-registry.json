@@ -1826,8 +1826,23 @@
         "keydown → dismiss": "view"
       }
     },
+    "src/pages/order/sales/CashierDock.vue": {
+      "script": "a854672e21758ca78d617abd6943aabd8d90e1b82be9546aced54e5025fb03b5",
+      "actions": {
+        "blur → keyboardFocus = false": "view",
+        "click → activate": "view",
+        "focus → focusFromKeyboard": "view",
+        "lostpointercapture → cancelPress": "view",
+        "pointercancel → cancelPress": "view",
+        "pointerdown → beginPress": "view",
+        "pointerenter → hovering = $event.pointerType === 'mouse'": "view",
+        "pointerleave → hovering = false": "view",
+        "pointermove → movePress": "view",
+        "pointerup → endPress": "view"
+      }
+    },
     "src/pages/order/sales/index.vue": {
-      "script": "9ce38e07ad6dad324e988177a7518fe917517e5b5810ac08b750f4a42543de39",
+      "script": "5440c05ac622c25fc4ea240d3ce3ec43b1f38a56b74c95277284c928d0919c7d",
       "actions": {
         "click → retryScope": "query",
         "expand-change → updateExpansion": "view",

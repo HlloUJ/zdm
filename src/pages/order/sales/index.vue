@@ -1,6 +1,6 @@
 <template>
   <div class="admin-layout">
-    <AdminTopNav />
+    <AdminTopNav ref="topNav" />
     <div class="admin-shell">
       <AdminSideMenu />
       <main class="page sales-order-page">
@@ -29,6 +29,7 @@
         </t-loading>
       </main>
     </div>
+    <CashierDock v-if="scopeVerified" :get-top-boundary="getTopNavBottom" />
   </div>
 </template>
 
@@ -49,6 +50,7 @@ import {
 import { listStoreSalesOrders, type SalesOrderPage } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
 import SalesOrderList from '../prototype/SalesOrderList.vue';
+import CashierDock from './CashierDock.vue';
 
 const warningOptions = [
   { value: 'restock', label: '缺货待补' },
@@ -57,6 +59,12 @@ const warningOptions = [
   { value: 'shipment', label: '发货异常' },
   { value: 'payment', label: '收款异常' },
 ];
+const topNav = ref<InstanceType<typeof AdminTopNav> | null>(null);
+
+function getTopNavBottom() {
+  return topNav.value?.$el.getBoundingClientRect().bottom ?? 0;
+}
+
 const reading = useContentRequest();
 const user = computed(getLoginUser);
 const scope = computed(() => [user.value.tenantId, user.value.storeId, user.value.identityId, user.value.id].join(':'));
