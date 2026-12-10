@@ -320,7 +320,16 @@ test('whole basket submits across tabs and pages and reports only failed items',
   await expect(dialog).toContainText('本次加入 53 件商品，成功 52 件，失败 1 件');
   await expect(dialog.locator('tbody tr')).toHaveCount(1);
   await expect(dialog).toContainText('该商品已加入门店，请勿重复添加。');
-  expect(requests.find((r) => r.path === '/join-batches')?.body).toMatchObject({ context: '1:2:7' });
+  await dialog.getByRole('button', { name: '我知道了', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.summary-total')).toContainText('1');
+  await page.locator('.selection-tabs').getByText('配件（1）', { exact: true }).click();
+  const remaining = page.locator('.basket-row');
+  await expect(remaining).toHaveCount(1);
+  await expect(remaining.getByText('移除', { exact: true })).toBeVisible();
+  const joins = requests.filter((r) => r.path === '/join-batches');
+  expect(joins).toHaveLength(1);
+  expect(joins[0].body).toMatchObject({ context: '1:2:7' });
 });
 
 test('unmaintainable type stays browsable with its add control disabled', async ({ page }) => {

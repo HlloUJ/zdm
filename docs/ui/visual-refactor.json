@@ -22643,6 +22643,13 @@
           "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
           "before": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  detail.value = null;\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n",
           "after": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  closeDetail();\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  closeDetail();\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "关闭已展示的选品清单入仓结果弹窗。",
+          "before": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      ><t-alert theme=\"warning\"",
+          "after": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      @confirm=\"resultVisible = false\"\n      ><t-alert theme=\"warning\""
         }
       ]
     },

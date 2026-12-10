@@ -888,6 +888,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
       confirm-function="close"
       :confirmation="{ kind: 'close', text: '我知道了' }"
       :cancel-btn="null"
+      @confirm="resultVisible = false"
       ><t-alert theme="warning"
         >本次加入 {{ result?.total }} 件商品，成功 {{ result?.successCount }} 件，失败
         {{ result?.failureCount }} 件</t-alert
