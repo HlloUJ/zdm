@@ -6,7 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from './acceptance-runtime.mjs';
-import { reviewedDevelopment, reviewedIncrementOptions, storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
+import { reviewedDevelopment, storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
 import { published } from './quality-entry.mjs';
 import { contextVariable, locked, measured, observe, observer, ready, rootFor } from './quality/timing-events.mjs';
 
@@ -39,11 +39,11 @@ export function acceptance(cwd, command, argument, ...adapters) {
   }, source || {});
 }
 
-function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, checkDevelopment = (directory, candidate) => {
+function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, checkDevelopment = (directory, cutover) => {
   const head=run(directory,'git',['rev-parse','HEAD']);
   const base=run(directory,'git',['rev-parse','refs/remotes/origin/main']);
   const common=realpathSync(run(directory,'git',['rev-parse','--path-format=absolute','--git-common-dir']));
-  if (candidate) reviewedDevelopment(directory, base, common, head, candidate.sourceRun);
+  if (cutover) reviewedDevelopment(directory, base, common, head, cutover.sourceRun);
   else published(directory, ['dev']);
   const report=new EvidenceStore(common).report('dev',{head,base});
   if (report?.status!=='passed' || report.tree!==run(directory,'git',['rev-parse','HEAD^{tree}']))
@@ -55,7 +55,6 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
   return { tree: report.tree, base, planId: report.planId, run: report.run, assessments: report.assessments };
 }) {
   const cutover = storeProductCutoverOptions(command, argument);
-  const candidate = cutover || reviewedIncrementOptions(command, argument);
   const runtimeFor = directory => runtimeFactory(directory, run, cutover ? {
     storeProductReset: { project: cutover.project, database: cutover.database },
   } : {});
@@ -97,7 +96,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     const taskGit = inRepo(cwd);
     validated = taskGit('rev-parse', 'HEAD');
     if (!taskGit('branch','--show-current') || taskGit('branch','--show-current') === 'main') throw Error('请在任务分支发布。');
-    evidence=checkDevelopment(cwd, candidate);
+    evidence=checkDevelopment(cwd, cutover);
   }
   try {
     mkdirSync(lockPath);
@@ -230,8 +229,8 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       return result;
     }
     let reviewed;
-    if (candidate) {
-      reviewed = verifyReviewedCombination({candidate, cwd, commonDir, main, state, branch, revision, tasks, run});
+    if (cutover) {
+      reviewed = verifyReviewedCombination({cutover, cwd, commonDir, main, state, branch, revision, tasks, run});
     }
     let combined = reviewed?.revision ?? main;
     for (const task of reviewed ? [] : tasks) {
@@ -246,10 +245,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     }
 
     const next = { ...state, main, revision: combined, tasks };
-    if (reviewed) {
-      if (cutover) next.reviewedStoreProductCutover = reviewed;
-      else next.reviewedIncrement = reviewed;
-    }
+    if (reviewed) next.reviewedStoreProductCutover = reviewed;
     const runtime = runtimeFor(state.directory);
     const changed = changedPaths(state.revision, combined);
     runtime.prepare(state.revision, combined, changed);
