@@ -6243,6 +6243,30 @@
           "reason": "三端销售规格和日志按持久分组 ID 识别归属",
           "before": "  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\n",
           "after": "  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    groupIds: displayLayeredFields.value.map((key) => row.specGroupIds?.[key]),\n    firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds,\n    removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.[0]?.key),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\n"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "import { finishedStockFormIssues } from '../shared/finishedStockFormValidation';",
+          "after": "import { finishedStockFormIssues, isOperationsSpecPriceComplete } from '../shared/finishedStockFormValidation';"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value)",
+          "after": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value, true)"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);",
+          "after": "  const rows = mergeRemovedSpecRows<SpecRow>(\n    specRows.value, historical, (row) => row.skuId, (row) => row.removedSpec?.snapshot,\n  );"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "  const rows = [\n    ...(removals.length ? specRows.value.filter(changedPrice) : specRows.value),\n    ...editableArchivedRows.value.filter(changedPrice),\n  ];",
+          "after": "  const priceLevelIds = productPriceLevels.value.map((level) => level.id);\n  const activeRows = removals.length\n    ? specRows.value.filter((row) => changedPrice(row) || (\n      row.skuId != null && pendingPrices.value.has(row.skuId) && isOperationsSpecPriceComplete(row, priceLevelIds)\n    ))\n    : specRows.value;\n  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];"
         }
       ]
     },
@@ -6525,6 +6549,18 @@
           "reason": "三端销售规格和日志按持久分组 ID 识别归属",
           "before": "    const archive = variant.id == null ? undefined : history.get(variant.id);\n    return {\n      skuId: variant.id,\n      removed: archive?.handled,\n      dimensions: fields.map((field) => variant.salesAttributes?.[field.key]),\n      peerSkuIds: archive?.snapshot?.peerSkuIds,\n      removalLeafIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.at(-1)?.key),\n    };\n  });\n});\n",
           "after": "    const archive = variant.id == null ? undefined : history.get(variant.id);\n    return {\n      skuId: variant.id,\n      removed: archive?.handled,\n      dimensions: fields.map((field) => variant.salesAttributes?.[field.key]),\n      groupIds: fields.map((field) => variant.specGroupIds?.[field.key]),\n      firstGroupSkuIds: archive?.snapshot?.firstGroupSkuIds,\n      removalFirstGroupIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.[0]?.key),\n      peerSkuIds: archive?.snapshot?.peerSkuIds,\n      removalLeafIndex: fields.findIndex((field) => field.key === archive?.snapshot?.dimensions?.at(-1)?.key),\n    };\n  });\n});\n"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value)",
+          "after": "dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value, true)"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "  const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);\n  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));",
+          "after": "  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));\n  const rows = mergeRemovedSpecRows(\n    active, historical, (variant) => variant.id, (variant) => variant.id == null ? undefined : history.get(variant.id)?.snapshot,\n  );"
         }
       ],
       "approvedVisualPatches": []
@@ -8015,6 +8051,24 @@
           "reason": "门店缺少层级价或指导价的规格显示短横线",
           "before": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n",
           "after": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: number | string | null | undefined) => {\n  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';\n  const amount = Number(value);\n  return Number.isFinite(amount) ? amount.toFixed(2) : '-';\n};\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "const changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));\nconst removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);",
+          "after": "function priceComplete(item: StoreSkuPrice) {\n  const draft = drafts[item.skuId];\n  return isValidSpecPriceNumber(draft.price) && isValidSpecPriceNumber(draft.coefficient);\n}\n\nconst changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));\nconst priceRowsWithRemovals = computed(() => pricingSkus.value.filter((item) =>\n  priceChanged(item) || (ready.value && selectedLeaf.value && pendingPrices.value.has(item.skuId) && priceComplete(item)),\n));\nconst removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !priceRowsWithRemovals.value.length);"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "    const rows = removals.length && !categoryChanged.value\n      ? changedPriceRows.value",
+          "after": "    const rows = removals.length && !categoryChanged.value\n      ? priceRowsWithRemovals.value"
+        },
+        {
+          "task": "032",
+          "reason": "保留删除前的规格顺序及确认价格完整的新规格",
+          "before": "          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),",
+          "after": "          !priceComplete(item),"
         }
       ]
     },
@@ -22154,6 +22208,24 @@
           "reason": "规格日志与选品详情已获授权的展示修正",
           "before": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n",
           "after": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nimport InlineRemovedSpecAction from '@/pages/finished-stock/shared/InlineRemovedSpecAction.vue';\nimport type { TableRowData } from 'tdesign-vue-next';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst removedRowClass = ({ row }: { row: TableRowData }) => row.removalMessage ? 'selection-removed-spec' : '';\nconst removedRowAttributes = ({ row }: { row: TableRowData }) => row.removalMessage\n  ? { tabindex: 0, 'aria-label': `${row.label}，${row.removalMessage}` }\n  : {};\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
+          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            :row-class-name=\"removedRowClass\"\n            :row-attributes=\"removedRowAttributes\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n              <InlineRemovedSpecAction v-if=\"row.removalMessage\" :message=\"row.removalMessage\" :show-remove=\"false\" />\n            </template>\n          </t-table>\n        </t-card>\n",
+          "after": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
+          "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
         }
       ]
     },
@@ -22318,6 +22390,12 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
           "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n",
+          "after": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" preserve-sku-order :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n"
         }
       ]
     },

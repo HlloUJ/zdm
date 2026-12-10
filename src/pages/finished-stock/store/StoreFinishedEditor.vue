@@ -481,8 +481,16 @@ function priceChanged(item: StoreSkuPrice) {
   if (unpricedPending.has(item.skuId)) return draft.mode === 'manual';
   return draft.mode !== (item.priceMode || 'manual') || !carriesPrice(draft, item);
 }
+function priceComplete(item: StoreSkuPrice) {
+  const draft = drafts[item.skuId];
+  return isValidSpecPriceNumber(draft.price) && isValidSpecPriceNumber(draft.coefficient);
+}
+
 const changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));
-const removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);
+const priceRowsWithRemovals = computed(() => pricingSkus.value.filter((item) =>
+  priceChanged(item) || (ready.value && selectedLeaf.value && pendingPrices.value.has(item.skuId) && priceComplete(item)),
+));
+const removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !priceRowsWithRemovals.value.length);
 const coefficient = computed(() => selectedLeaf.value?.coefficient ?? null);
 const sku = (id: number) => pricingSkus.value.find((item) => item.skuId === id)!;
 const canFollow = (id: number) => ready.value && coefficient.value != null && sku(id).costPrice != null;
@@ -536,13 +544,13 @@ async function save() {
     const categoryId = removeOnly ? props.product.storeCategoryId : selectedLeaf.value?.id;
     if (categoryId === undefined) return;
     const rows = removals.length && !categoryChanged.value
-      ? changedPriceRows.value
+      ? priceRowsWithRemovals.value
       : [...props.product.skus, ...changedPriceRows.value.filter((item) => archivedIds.has(item.skuId))];
     if (
       rows.some(
         (item) =>
           !mayCarryIncomplete(item) &&
-          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),
+          !priceComplete(item),
       )
     )
       return rejectFormSubmission(productFormRoot.value);

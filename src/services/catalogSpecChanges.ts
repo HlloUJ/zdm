@@ -6,6 +6,9 @@ export interface CatalogSpecTask {
   operationsRemoved?: boolean;
   snapshot?: {
     deletedDraft?: boolean;
+    skuPosition?: number;
+    removalRevision?: number;
+    removedAt?: number;
     variant?: {
       variantLabel: string;
       salesAttributes?: Record<string, string>;
@@ -24,7 +27,7 @@ export interface CatalogSpecTask {
     peerSkuIds?: number[];
     firstGroupSkuIds?: number[];
     attributeNames?: Record<string, string>;
-    dimensions?: { key: string; name: string; values: string[] }[];
+    dimensions?: { key: string; name: string; values: string[]; valuePosition?: number }[];
     guide?: { price?: number | null; priceCoefficient?: number | null; priceSource?: 'auto' | 'manual' };
     tiers?: {
       storeLevelId?: number;
