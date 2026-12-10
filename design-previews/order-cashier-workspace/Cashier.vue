@@ -1,21 +1,30 @@
 <template>
-  <main class="cashier" :data-plan="plan">
-    <header class="cashier__header">
+  <main class="cashier" :data-plan="plan" :aria-label="bundleLayout ? '收银台' : undefined">
+    <header v-if="!bundleLayout" class="cashier__header">
       <h1>收银台</h1>
       <t-button theme="default" variant="text" @click="$emit('exit')">
         <template #icon><CloseIcon /></template>退出
       </t-button>
     </header>
 
-    <div class="cashier__workbench">
-      <section class="catalog-panel" aria-labelledby="catalog-heading">
-        <header class="pane-heading">
-          <h2 id="catalog-heading">待选商品</h2>
-          <span class="minor number">{{ visibleProducts.length }} 款</span>
+    <div :class="bundleLayout ? 'ds-workspace cashier__bundle-workspace' : 'cashier__workbench'">
+      <section
+        :class="bundleLayout ? 'ds-pane ds-catalog-pane cashier__bundle-catalog' : 'catalog-panel'"
+        aria-labelledby="catalog-heading"
+      >
+        <header :class="bundleLayout ? 'ds-pane-head' : 'pane-heading'">
+          <component :is="bundleLayout ? 'h3' : 'h2'" id="catalog-heading">待选商品</component>
+          <span v-if="!bundleLayout" class="minor number">{{ visibleProducts.length }} 款</span>
         </header>
-        <CatalogQuery :query="query" :kind="kind" @query="applyQuery" @kind="switchKind" />
+        <CatalogQuery :query="query" :kind="kind" :bundle-layout="bundleLayout" @query="applyQuery" @kind="switchKind" />
 
-        <div ref="catalogScroll" class="catalog-scroll" tabindex="0" aria-label="商品查询结果">
+        <div
+          ref="catalogScroll"
+          class="catalog-scroll"
+          :class="{ 'ds-scroll ds-catalog-scroll': bundleLayout }"
+          tabindex="0"
+          aria-label="商品查询结果"
+        >
           <div v-if="!visibleProducts.length" class="catalog-empty">
             <t-empty description="暂无符合条件的商品" />
           </div>
@@ -64,20 +73,32 @@
             </template>
           </t-table>
 
-          <div v-else ref="grid" class="catalog-grid" :style="{ '--catalog-columns': columns }">
+          <div
+            v-else
+            ref="grid"
+            :class="bundleLayout ? 'ds-cards cashier__bundle-cards' : 'catalog-grid'"
+            :style="bundleLayout ? undefined : { '--catalog-columns': columns }"
+          >
             <template v-for="(product, index) in visibleProducts" :key="product.id">
               <article
                 class="catalog-product"
-                :class="{ 'catalog-product--active': activeId === product.id }"
+                :class="{ 'catalog-product--active': activeId === product.id, 'ds-card': bundleLayout }"
                 :data-product="product.id"
                 :draggable="plan === '04' && canPick(product)"
                 @dragstart="startDrag($event, product)"
                 @dragend="endDrag"
               >
-                <ProductPicture :picture="product.picture" />
+                <ProductPicture
+                  :picture="product.picture"
+                  :class="{ 'catalog-product__service-picture': bundleLayout && product.kind === '服务' }"
+                />
+                <div v-if="bundleLayout && chosenProducts.has(product.id)" class="ds-card-tags">
+                  <t-tag theme="primary" variant="light" size="small">已挑选</t-tag>
+                </div>
                 <div class="catalog-product__body">
                   <div class="product-name" :title="product.name">{{ product.name }}</div>
-                  <span class="minor catalog-product__meta">{{ product.id }} · {{ product.category ?? product.kind }}</span>
+                  <span v-if="bundleLayout && product.category" class="minor catalog-product__meta">{{ product.category }}</span>
+                  <span v-else-if="!bundleLayout" class="minor catalog-product__meta">{{ product.id }} · {{ product.category ?? product.kind }}</span>
                   <div class="catalog-product__actions">
                     <span v-if="product.specs.every((item) => item.stock === 0)" class="minor sold-out">已售完</span>
                     <span v-else class="minor catalog-product__spec-count">
@@ -136,7 +157,8 @@
         <div v-else class="spec-panel__empty"><t-empty description="从左侧选择商品" /></div>
       </section>
 
-      <OrderPanel :lines="lines" :total="total" @quantity="setOrderQuantity" @remove="remove" @review="reviewOpen = true">
+      <BundleOrderPanel v-if="bundleLayout" :lines="lines" :total="total" @quantity="setOrderQuantity" @remove="remove" />
+      <OrderPanel v-else :lines="lines" :total="total" @quantity="setOrderQuantity" @remove="remove" @review="reviewOpen = true">
         <template v-if="plan === '04'" #staging>
           <div
             class="drop-target"
@@ -164,6 +186,11 @@
         </template>
       </OrderPanel>
     </div>
+
+    <footer v-if="bundleLayout" class="t-dialog__footer t-dialog__footer--fullscreen">
+      <t-button theme="default" @click="$emit('exit')">退出</t-button>
+      <t-button :disabled="!lines.length" @click="reviewOpen = true">核对订单</t-button>
+    </footer>
 
     <SpecDrawer
       v-if="plan === '02' && activeProduct"
@@ -197,6 +224,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { CloseIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
 import BatchSpecPicker from './BatchSpecPicker.vue';
+import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import OrderPanel from './OrderPanel.vue';
 import PriceTable from './PriceTable.vue';
@@ -212,6 +240,7 @@ import {
 
 const props = defineProps<{ plan: PlanId; example: boolean }>();
 defineEmits<{ exit: [] }>();
+const bundleLayout = computed(() => props.plan === '01');
 const kind = ref<CatalogKind>('全部');
 const query = ref(defaultQuery());
 const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
@@ -237,6 +266,7 @@ const selectedSpec = computed(() => activeProduct.value?.specs.find((item) => it
 const selectedRemaining = computed(() => selectedSpec.value ? remaining(selectedSpec.value) : 0);
 const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
 const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
+const chosenProducts = computed(() => new Set(lines.value.map(({ product }) => product.id)));
 const expansionIndex = computed(() => {
   const index = visibleProducts.value.findIndex((product) => product.id === activeId.value);
   if (index < 0) return -1;
@@ -248,6 +278,12 @@ watch(selected, () => { quantity.value = 1; });
 watch(grid, (element, _, onCleanup) => {
   if (!element) return;
   const observer = new ResizeObserver(([entry]) => {
+    if (bundleLayout.value) {
+      const gap = parseFloat(getComputedStyle(element).columnGap);
+      // Match the 164px minimum from the bundle editor's auto-fill grid.
+      columns.value = Math.max(1, Math.floor((entry.contentRect.width + gap) / (164 + gap)));
+      return;
+    }
     const limit = props.plan === '03' ? 3 : 4;
     columns.value = Math.max(1, Math.min(limit, Math.floor((entry.contentRect.width + 12) / 160)));
   });

@@ -15,6 +15,9 @@ const files = [
   ['04', '04-drag-and-pick.png'],
   ['05', '05-batch-specs.png'],
 ];
+const capturePlan = process.argv.find((argument) => argument.startsWith('--plan='))?.slice('--plan='.length);
+const captureFiles = capturePlan ? files.filter(([plan]) => plan === capturePlan) : files;
+assert.ok(captureFiles.length, '没有匹配的效果图方案');
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'zh-CN', reducedMotion: 'reduce', offline: true });
 const page = await context.newPage();
@@ -49,7 +52,7 @@ async function confirmAssets() {
 }
 
 try {
-  if (!process.argv.includes('--check-only')) for (const [id, file] of files) {
+  if (!process.argv.includes('--check-only')) for (const [id, file] of captureFiles) {
     await visit(id);
     await expectTotal('¥2,820.00');
     assert.equal(await orderItems.count(), 3);
@@ -60,9 +63,12 @@ try {
     if (id === '05') await button('加入 2 个规格').waitFor();
     await page.screenshot({ path: join(review, file), animations: 'disabled' });
   }
-  if (!process.argv.includes('--check-only')) console.log('五张同视口效果图已渲染');
+  if (!process.argv.includes('--check-only')) console.log('已渲染方案 ' + captureFiles.map(([id]) => id).join('、'));
 
   await visit('01');
+  assert.equal(await page.locator('.cashier__header').count(), 0);
+  assert.equal(await page.locator('.ds-receipt tfoot [data-order-total]').count(), 1);
+  assert.equal(await page.locator('.t-dialog__footer--fullscreen').getByRole('button', { name: '核对订单' }).count(), 1);
   await button('加入已选商品').click();
   await expectTotal('¥5,000.00');
   assert.equal(await orderItems.count(), 4);
@@ -70,6 +76,10 @@ try {
   await button('核对订单').click();
   await page.getByRole('dialog').getByText('¥5,000.00', { exact: true }).waitFor();
   await button('返回收银台').click();
+  const addedQuantity = cart.locator('[data-order-spec="812003-02"] input');
+  await addedQuantity.fill('2');
+  await addedQuantity.press('Tab');
+  await expectTotal('¥7,180.00');
   await button('移除 云白岩板餐桌 1.6 m / 云白').click();
   await expectTotal('¥2,820.00');
 
@@ -111,9 +121,24 @@ try {
   await expectTotal('¥9,370.00');
   console.log('卡下展开、抽屉、固定规格栏、拖入待选及批量加入通过');
 
+  await page.setViewportSize({ width: 1745, height: 860 });
   await visit('01', false);
+  const layout = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const tabs = box('.catalog-query__tabs');
+    const fields = box('.catalog-query .t-auto-complete');
+    const members = box('.ds-members-pane');
+    const receipt = box('.ds-receipt-pane');
+    const footer = box('.t-dialog__footer--fullscreen');
+    return { queryOffset: Math.abs(tabs.top - fields.top), membersHeight: members.height, receiptHeight: receipt.height, footerBottom: footer.bottom };
+  });
+  assert.ok(layout.queryOffset < 2);
+  assert.ok(Math.abs(layout.membersHeight / layout.receiptHeight - 1.04) < 0.01);
+  assert.ok(layout.footerBottom <= 860);
+  assert.equal(await page.getByText('仅看有货', { exact: true }).count(), 0);
   await button('从空单体验').click();
-  await expectTotal('¥0.00');
+  await expectTotal('-');
+  assert.equal(await page.locator('.ds-empty-drop').count(), 1);
   assert.equal(await button('核对订单').isDisabled(), true);
   await button('云白岩板餐桌 选规格').click();
   assert.equal(await button('加入已选商品').isDisabled(), true);
@@ -127,11 +152,8 @@ try {
   assert.equal(await page.locator('[data-product]').count(), 2);
   assert.equal(await product('630021').count(), 0);
   await type('配件');
-  await page.getByText('仅看有货', { exact: true }).click();
-  await button('查询').click();
-  await product('720045').waitFor();
+  assert.equal(await product('720045').count(), 0);
   assert.equal(await product('720041').count(), 0);
-  assert.equal(await button('透明防撞护角 不可选').isDisabled(), true);
   await page.getByPlaceholder('请输入商品名称/ID').fill('810032');
   await button('查询').click();
   assert.equal(await page.locator('[data-product]').count(), 1);
@@ -145,7 +167,7 @@ try {
   assert.equal(await page.locator('[data-product]').count(), 1);
   await button('重置').click();
   await page.getByPlaceholder('请选择门店分类').click();
-  await page.getByText('拉手', { exact: true }).click();
+  await page.locator('.t-tree').getByText('拉手', { exact: true }).click();
   await button('查询').click();
   assert.equal(await page.locator('[data-product]').count(), 1);
   await product('810032').waitFor();
@@ -155,9 +177,16 @@ try {
   await expectTotal('¥2,820.00');
   await page.getByText('03 三栏工作台', { exact: true }).click();
   await page.locator('.cashier[data-plan="03"]').waitFor();
-  await button('退出').click();
+  await type('配件');
+  await page.getByText('仅看有货', { exact: true }).click();
+  await button('查询').click();
+  await product('720045').waitFor();
+  assert.equal(await product('720041').count(), 0);
+  assert.equal(await button('透明防撞护角 不可选').isDisabled(), true);
+  await page.getByText('01 卡片下展开', { exact: true }).click();
+  await page.locator('.t-dialog__footer--fullscreen').getByRole('button', { name: '退出' }).click();
   await button('打开收银台').click();
-  await page.locator('.cashier[data-plan="03"]').waitFor();
+  await page.locator('.cashier[data-plan="01"]').waitFor();
   console.log('离线预览的空单、资格过滤、库存、订单明细和切换通过');
 
   assert.deepEqual(errors, []);
@@ -165,7 +194,8 @@ try {
   await writeFile(join(review, 'render.json'), JSON.stringify({
     viewport, deviceScaleFactor, chromium: browser.version(), files: Object.fromEntries(files), locale: 'zh-CN',
     verified: [
-      '五案同一示例订单、同一视口、五个类型页签，图片解码成功',
+      '五案使用同一示例订单和 1440 × 900 的效果图视口',
+      '01 在 1745 × 860 复核无顶部标题栏、同行查询、上下分区、原生底栏、空态及合计行',
       '选定规格后才记入订单，不同规格分行，同一规格数量合并',
       '右侧抽屉按长度和颜色选规格，拖放后先进入待选区，批量一次加入多个规格',
       '报价单价和订单总价、调数量、移除行及核对订单',

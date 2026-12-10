@@ -1,5 +1,11 @@
 <template>
-  <form class="catalog-query" role="search" aria-label="待选商品查询" @submit.prevent="submit">
+  <form
+    class="catalog-query"
+    :class="{ 'catalog-query--bundle': bundleLayout }"
+    role="search"
+    aria-label="待选商品查询"
+    @submit.prevent="submit"
+  >
     <t-radio-group
       class="catalog-query__tabs"
       theme="button"
@@ -21,7 +27,7 @@
         @change="typeKeyword"
         @select="selectSuggestion"
       >
-        <template #prefix-icon><SearchIcon /></template>
+        <template v-if="!bundleLayout" #prefix-icon><SearchIcon /></template>
         <template #option="{ option }"><span class="query-option-id">{{ option.text }}</span> {{ option.name }}</template>
       </t-auto-complete>
 
@@ -34,7 +40,7 @@
         aria-label="门店分类"
         clearable
       />
-      <t-checkbox v-model="draft.inStockOnly">仅看有货</t-checkbox>
+      <t-checkbox v-if="!bundleLayout" v-model="draft.inStockOnly">仅看有货</t-checkbox>
       <div class="catalog-query__actions">
         <t-button type="submit" :theme="buttonTheme('search')">查询</t-button>
         <t-button type="button" :theme="buttonTheme('reset')" @click="reset">重置</t-button>
@@ -50,7 +56,7 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { categoryChoices, categoryExists, defaultQuery, filterCatalog, kinds, productsById, type CatalogKind, type Query } from './model';
 
-const props = defineProps<{ kind: CatalogKind; query: Query }>();
+const props = defineProps<{ kind: CatalogKind; query: Query; bundleLayout?: boolean }>();
 const emit = defineEmits<{ query: [value: Query]; kind: [value: CatalogKind] }>();
 const draft = ref({ ...props.query });
 const suggestions = computed(() => draft.value.keyword.trim() && !draft.value.productId
