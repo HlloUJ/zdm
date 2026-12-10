@@ -91,7 +91,8 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
       throws Exception {
     boolean layered = "layered".equals(mode);
     long id = 71001L + (kind == CatalogSpecChanges.Kind.ACCESSORY ? 100 : 0) + (layered ? 10 : 0);
-    long removedSku = id + 1;
+    long removedSku = id - 1;
+    long pendingSku = id + 1;
     String name = "运营待删除规格-" + id;
     String context = "1:" + id + ":1";
     String base = "/api/admin/store-product-center";
@@ -106,19 +107,21 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         layered ? "[{\"key\":\"size\",\"name\":\"尺寸\",\"values\":[\"大\",\"小\"]}]" : "[]");
     String skuTable = kind.variants();
     jdbc.update("INSERT INTO " + skuTable + "(id," + kind.productKey()
-        + ",variant_label,stock,cost_price,display_mode,sales_attributes)"
-        + " VALUES(?,?,'保留规格',5,17,?,?),(?,?,'供应链删除规格',6,17,?,?)",
+        + ",variant_label,stock,cost_price,display_mode,sales_attributes,sku_order)"
+        + " VALUES(?,?,'保留规格',5,17,?,?,1),(?,?,'同名规格',6,17,?,?,2)",
         id, id, mode, layered ? "{\"size\":\"大\"}" : "{}",
         removedSku, id, mode, layered ? "{\"size\":\"小\"}" : "{}");
     String priceInsert = "INSERT INTO " + kind.key + "_product_prices(" + kind.productKey()
         + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
         + " VALUES(?,?,?,?,?,1,17,?,'manual')";
     jdbc.update(priceInsert, id, id, "保留规格", id, name, 100);
-    jdbc.update(priceInsert, id, removedSku, "供应链删除规格", id, name, 225);
+    jdbc.update(priceInsert, id, removedSku, "同名规格", id, name, 225);
 
     var snapshot = JsonNodeFactory.instance.objectNode();
-    var variant = snapshot.putArray("销售规格").addObject().put("skuId", removedSku)
-        .put("variantLabel", "供应链删除规格").put("displayMode", mode).put("stock", 6).put("costPrice", 17);
+    var beforeSkus = snapshot.putArray("销售规格");
+    beforeSkus.addObject().put("skuId", id).put("variantLabel", "保留规格").put("stock", 5);
+    var variant = beforeSkus.addObject().put("skuId", removedSku)
+        .put("variantLabel", "同名规格").put("displayMode", mode).put("stock", 6).put("costPrice", 17);
     if (layered) {
       variant.putObject("salesAttributes").put("size", "小");
       snapshot.putArray("规格维度").addObject().put("key", "size").put("name", "尺寸").putArray("values").add("大").add("小");
@@ -128,8 +131,11 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     tiers.addObject().put("skuId", removedSku).put("storeLevelId", id).put("price", 225);
     tiers.addObject().put("skuId", removedSku).put("storeLevelId", id + 1000).put("price", 999);
     transaction.executeWithoutResult(status -> {
-      specChanges.sourceSaved(kind, id, Set.of(), Set.of(removedSku), true, true, false, snapshot, List.of());
-      jdbc.update("UPDATE " + kind.products() + " SET total_stock=5,spec_dimensions=? WHERE id=?",
+      jdbc.update("INSERT INTO " + skuTable + "(id," + kind.productKey()
+          + ",variant_label,stock,cost_price,display_mode,sales_attributes,sku_order)"
+          + " VALUES(?,?,'同名规格',7,17,?,?,2)", pendingSku, id, mode, layered ? "{\"size\":\"小\"}" : "{}");
+      specChanges.sourceSaved(kind, id, Set.of(pendingSku), Set.of(removedSku), true, true, false, snapshot, List.of());
+      jdbc.update("UPDATE " + kind.products() + " SET total_stock=12,spec_dimensions=? WHERE id=?",
           layered ? "[{\"key\":\"size\",\"name\":\"尺寸\",\"values\":[\"大\"]}]" : "[]", id);
     });
     identity(id, StoreSelectionCatalog.FINISHED_PERMISSION, StoreSelectionCatalog.ACCESSORY_PERMISSION);
@@ -141,14 +147,15 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.records[0].priceMax").value(225))
         .andExpect(jsonPath("$.data.records[0].canAdd").value(true));
     var beforeConfirmation = mvc.perform(detail).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.information.totalStock").value(5))
+        .andExpect(jsonPath("$.data.information.totalStock").value(11))
         .andExpect(jsonPath("$.data.information.skus.length()").value(2))
+        .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id))
         .andExpect(jsonPath("$.data.information.skus[1].skuId").value(removedSku))
         .andExpect(jsonPath("$.data.information.skus[1].displayMode").value(mode))
         .andExpect(jsonPath("$.data.information.skus[1].partnerPrice").value(225))
-        .andExpect(jsonPath("$.data.information.skus[1].stock").value(0))
-        .andExpect(jsonPath("$.data.information.skus[1].supplierRemoved").value(true))
-        .andExpect(jsonPath("$.data.information.skus[1].operationsRemoved").value(false))
+        .andExpect(jsonPath("$.data.information.skus[1].stock").value(6))
+        .andExpect(jsonPath("$.data.information.skus[1].supplierRemoved").doesNotExist())
+        .andExpect(jsonPath("$.data.information.skus[1].operationsRemoved").doesNotExist())
         .andExpect(jsonPath("$.data.information.skus[1].costPrice").doesNotExist())
         .andExpect(jsonPath("$.data.information.skus[1].tiers").doesNotExist());
     if (layered) {
@@ -170,15 +177,20 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.information.skus[1].supplierRemoved").doesNotExist());
     assertThat((List<?>) catalog.detail(context, kind.key, id).information().get("skus")).hasSize(1);
 
-    transaction.executeWithoutResult(status -> {
-      jdbc.update(priceInsert, id, removedSku, "供应链删除规格", id, name, 225);
-      specChanges.finishOperations(kind, id, List.of(removedSku), List.of());
-      specChanges.sourceSaved(kind, id, Set.of(), Set.of(removedSku), true, true, false, snapshot, List.of());
-      specChanges.finishOperations(kind, id, List.of(), List.of(removedSku));
-    });
+    var secondRemoval = snapshot.deepCopy();
+    ((com.fasterxml.jackson.databind.node.ObjectNode) secondRemoval.at("/销售规格/1")).put("stock", 9);
+    transaction.executeWithoutResult(status ->
+        specChanges.sourceSaved(kind, id, Set.of(), Set.of(removedSku), true, true, false, secondRemoval, List.of()));
+    mvc.perform(detail).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.totalStock").value(11))
+        .andExpect(jsonPath("$.data.information.skus[1].skuId").value(removedSku))
+        .andExpect(jsonPath("$.data.information.skus[1].stock").value(6));
+    transaction.executeWithoutResult(status ->
+        specChanges.finishOperations(kind, id, List.of(), List.of(removedSku)));
     mvc.perform(list).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.records[0].priceMax").value(100));
     mvc.perform(detail).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.totalStock").value(5))
         .andExpect(jsonPath("$.data.information.skus.length()").value(1))
         .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id));
     mvc.perform(get(base + "/selection").param("context", context).param("type", kind.key))

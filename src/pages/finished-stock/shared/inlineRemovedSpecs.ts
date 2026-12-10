@@ -27,13 +27,26 @@ export function useRemovedSpecDraft(product: () => { id: number; specChanges?: C
   return { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs };
 }
 
+type ArchivedSpec = CatalogSpecTask['snapshot'];
+
+function compareRemovalOrder(left: ArchivedSpec, right: ArchivedSpec) {
+  return (right?.removalRevision ?? 0) - (left?.removalRevision ?? 0)
+    || (right?.removedAt ?? 0) - (left?.removedAt ?? 0)
+    || (left?.skuPosition ?? Number.MAX_SAFE_INTEGER) - (right?.skuPosition ?? Number.MAX_SAFE_INTEGER);
+}
+
 export function mergeRemovedSpecRows<T>(
-  active: T[], removed: T[], skuId: (row: T) => number | undefined,
+  active: T[], removed: T[], skuId: (row: T) => number | undefined, snapshot: (row: T) => ArchivedSpec = () => undefined,
 ): T[] {
   const rows = [...active];
-  for (const row of [...removed].sort((left, right) => (skuId(left) ?? 0) - (skuId(right) ?? 0))) {
-    const id = skuId(row);
-    const position = rows.findIndex((candidate) => (skuId(candidate) ?? 0) > (id ?? 0));
+  const ordered = [...removed].sort((left, right) =>
+    compareRemovalOrder(snapshot(left), snapshot(right)) || (skuId(left) ?? 0) - (skuId(right) ?? 0),
+  );
+  for (const row of ordered) {
+    const savedPosition = snapshot(row)?.skuPosition;
+    const position = savedPosition != null && savedPosition >= 0
+      ? savedPosition
+      : rows.findIndex((candidate) => (skuId(candidate) ?? 0) > (skuId(row) ?? 0));
     rows.splice(position < 0 ? rows.length : position, 0, row);
   }
   return rows;
@@ -153,12 +166,23 @@ export function visibleSalesSpecRows<T>(rows: T[], describe: (row: T) => SpecVis
   }).map(({ row }) => row);
 }
 
-export function dimensionsWithRemovedSpecs(dimensions: FinishedSpecDimension[], removed: CatalogSpecTask[]) {
+export function dimensionsWithRemovedSpecs(
+  dimensions: FinishedSpecDimension[], removed: CatalogSpecTask[], preserveOrder = false,
+) {
   if (!removed.length) return dimensions;
   const basis = dimensions.length ? dimensions : removed.find((task) => task.snapshot?.dimensions?.length)?.snapshot?.dimensions ?? [];
+  const ordered = preserveOrder
+    ? [...removed].sort((left, right) => compareRemovalOrder(left.snapshot, right.snapshot))
+    : removed;
   return basis.map((dimension) => {
-    const values = removed.map((task) => task.snapshot?.variant?.salesAttributes?.[dimension.key] ?? '').filter(Boolean);
-    return { ...dimension, values: [...new Set([...dimension.values, ...values])] };
+    const values = [...dimension.values];
+    for (const { snapshot } of ordered) {
+      const value = snapshot?.variant?.salesAttributes?.[dimension.key];
+      if (!value || values.includes(value)) continue;
+      const position = preserveOrder ? snapshot?.dimensions?.find((item) => item.key === dimension.key)?.valuePosition : undefined;
+      values.splice(position ?? values.length, 0, value);
+    }
+    return { ...dimension, values };
   });
 }
 

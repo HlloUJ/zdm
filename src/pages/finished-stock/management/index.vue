@@ -702,7 +702,7 @@ import { fieldFeedback, useFormFeedback } from '@/utils/formValidation';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
-import { finishedStockFormIssues } from '../shared/finishedStockFormValidation';
+import { finishedStockFormIssues, isOperationsSpecPriceComplete } from '../shared/finishedStockFormValidation';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
 import { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';
 import { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';
@@ -1478,7 +1478,7 @@ const formatReadonlyPrice = (value: unknown) =>
 const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
 const pendingPrices = computed(() => new Set(editingProduct.value?.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
-const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value));
+const displaySpecDimensions = computed(() => dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value, true));
 const displayLayeredFields = computed<string[]>(() => {
   if (confirmedSpecMode.value === 'layered') return confirmedLayeredFields.value;
   return specRows.value.length ? [] : displaySpecDimensions.value.map((dimension) => dimension.key);
@@ -1518,7 +1518,9 @@ const salesSpecRows = computed<SpecRow[]>(() => {
     archivedPriceRows.value.find((row) => !task.handled && row.skuId === task.skuId)
       ?? createArchivedPriceRow(task),
   );
-  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);
+  const rows = mergeRemovedSpecRows<SpecRow>(
+    specRows.value, historical, (row) => row.skuId, (row) => row.removedSpec?.snapshot,
+  );
   const leaf = displayLayeredFields.value.at(-1);
   const visible = visibleSalesSpecRows(rows, (row) => ({
     skuId: row.skuId,
@@ -1988,10 +1990,13 @@ const submitProductForm = async () => {
   if (!editingProduct.value || saving.value) return;
   const removals = removedSkuIds.value;
   const changedPrice = (row: SpecRow) => row.skuId != null && initialSpecPrices.get(row.skuId) !== specPriceDraft(row);
-  const rows = [
-    ...(removals.length ? specRows.value.filter(changedPrice) : specRows.value),
-    ...editableArchivedRows.value.filter(changedPrice),
-  ];
+  const priceLevelIds = productPriceLevels.value.map((level) => level.id);
+  const activeRows = removals.length
+    ? specRows.value.filter((row) => changedPrice(row) || (
+      row.skuId != null && pendingPrices.value.has(row.skuId) && isOperationsSpecPriceComplete(row, priceLevelIds)
+    ))
+    : specRows.value;
+  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];
   const removalOnly = removals.length > 0 && !rows.length;
   submitAttempted.value = !removalOnly;
   const issues = removalOnly ? [] : validateProductForm(rows);
