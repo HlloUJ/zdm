@@ -238,7 +238,7 @@ public class StoreFinishedProductService {
   public PoolDetail selectionCenterDetail(Long id) {
     var store = scopes.require();
     Long available = jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=?"
-        + " AND status='selling' AND source_status IN ('selling','soldOut')"
+        + " AND status='selling'"
         + " AND operations_deleted=FALSE", Long.class, id);
     if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
     FinishedProduct product = publicProduct(id);
@@ -257,6 +257,12 @@ public class StoreFinishedProductService {
             : product.getSpecDimensions(), skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot()),
         store.storeLevelId() == null ? null
             : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId()));
+  }
+
+  // Only used for rows already present in the current employee's selection.
+  List<BigDecimal> selectionBasketPrices(CityPartnerStoreScope.Store store, Long id) {
+    var product = publicProduct(id);
+    return product.getVariants().stream().map(sku -> partnerPrice(store, product, sku.getId())).toList();
   }
 
   private String poolCategoryPath(Long categoryId) {
@@ -350,6 +356,15 @@ public class StoreFinishedProductService {
 
   @Transactional
   public List<ProductView> select(List<Long> productIds) {
+    return select(productIds, false);
+  }
+
+  @Transactional
+  void selectFromCenter(Long productId) {
+    select(List.of(productId), true);
+  }
+
+  private List<ProductView> select(List<Long> productIds, boolean fromCenter) {
     var store = scopes.require();
     if (productIds == null || productIds.isEmpty() || productIds.size() > 100
         || productIds.stream().anyMatch(Objects::isNull)
@@ -359,7 +374,8 @@ public class StoreFinishedProductService {
     List<ProductView> selected = new ArrayList<>();
     for (Long productId : productIds) {
       Map<String, Object> source = source(productId, true);
-      if (!isSelectable(source)) {
+      if (!StoreSelectionCatalog.operationsSelling(source) || stock(source) <= 0
+          || (!fromCenter && !List.of("selling", "soldOut").contains(source.get("source_status")))) {
         throw new IllegalArgumentException("所选商品已不在运营端已上架商品池");
       }
       Long exists = jdbc.queryForObject("""
@@ -369,7 +385,8 @@ public class StoreFinishedProductService {
       if (exists != null && exists > 0) {
         throw new IllegalArgumentException("本店已存在该商品，请先彻底删除旧记录后再重新选择");
       }
-      Map<String, Object> snapshot = selectionSnapshots.capture(poolDetail(productId), store.storeLevelId());
+      Map<String, Object> snapshot = selectionSnapshots.capture(
+          fromCenter ? selectionCenterDetail(productId) : poolDetail(productId), store.storeLevelId());
       jdbc.update("""
           INSERT INTO store_finished_products
             (tenant_id, store_id, finished_product_id, status, selected_by_account_id, selection_generation, edit_version)
@@ -967,12 +984,6 @@ public class StoreFinishedProductService {
     return rows.getFirst();
   }
 
-
-  private static boolean isSelectable(Map<String, Object> source) {
-    return "selling".equals(source.get("status"))
-        && List.of("selling", "soldOut").contains(source.get("source_status"))
-        && !flag(source.get("operations_deleted")) && stock(source) > 0;
-  }
 
   private static boolean flag(Object value) {
     return Boolean.TRUE.equals(value) || value instanceof Number number && number.intValue() != 0;

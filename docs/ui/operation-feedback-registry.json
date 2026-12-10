@@ -1182,7 +1182,7 @@
       }
     },
     "src/pages/selection-center/index.vue": {
-      "script": "e51afd968d44eeeed1f1525e8d9932d651e8a49776e20a42b6ce637c563cf1f6",
+      "script": "3859fc680f82d8c0b0cc7fbf7d492783b95fbf05fd22080b52ee6c505f3b3530",
       "actions": {
         "add → add": "single",
         "change → changeBasketPage": "query",
@@ -1873,11 +1873,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "b21b1d7e8e2e0cb0469d7eacfb14417d22881b41d7f137de96c99f91d5cc4f5d",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "2c401192a21fac2dbea13ed39d871fb91d44d3ff5830bff26b91b66379b4740d",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "dbfc98f91be13483d4b9cedba4b47875fe4eb86a9e62209073d3475455d685ef",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "dfbc043575f8a18d4e4fe626487950e95a9e6f91bc9c3107b2eaa4e838243d9d",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "8b10fe8d1cd58fd40224f97abba9180b1fbcf35a4d88277dc1f84075c6d57f5a",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "1777373a55b66be44234a16694244293612ac9f85f73c3e8ca795e26469d3965",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1914,7 +1914,7 @@
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
     "src/services/storeFinishedStock.ts": "2ff4e0eb28ddd1a1aaae43ea0aa48e54e76c880ad884d902b3d9f3c2f255219f",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
-    "src/services/storeSelectionCenter.ts": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
+    "src/services/storeSelectionCenter.ts": "50c54c319bca47267cf5925e8d0964e4a2ddd7a2df30071ea68eabdc0e73666b",
     "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
     "src/services/suppliers.ts": "f5579765b4b38f877224844aebae45b01fb96f416025ebf2c8f46561fc032d1b",
     "src/services/templateVersions.ts": "42e913c2dbedd6d4d02f03496d3506a1b90026d5765489690684d3c0baf53114",
@@ -6780,7 +6780,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 32,
+      "patchCount": 35,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6927,6 +6927,18 @@
         {
           "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
           "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
+        },
+        {
+          "before": "} from '@/services/storeSelectionCenter';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n",
+          "after": "} from '@/services/storeSelectionCenter';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n"
+        },
+        {
+          "before": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n                  <div>\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n",
+          "after": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <t-image v-if=\"p.imageUrl\" :key=\"p.imageUrl\" class=\"basket-thumbnail\" :src=\"p.imageUrl\" :alt=\"p.name\" fit=\"cover\" shape=\"round\">\n                    <template #loading><t-icon name=\"image\" /></template>\n                    <template #error><span role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span></template>\n                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'admin', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n"
+        },
+        {
+          "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
+          "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
         }
       ]
     },
@@ -10159,6 +10171,12 @@
       "beforeChanges": {
         "src/pages/selection-center/components/SelectionDetail.vue": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf"
       }
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "bc13221299879e9879af7d41789ef5bc0e743bf91c8be96cb2f7d6830a0a5d73",
+      "pages": {},
+      "beforeChanges": {}
     }
   ]
 }

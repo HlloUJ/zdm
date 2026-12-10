@@ -22509,6 +22509,27 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
           "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "} from '@/services/storeSelectionCenter';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n",
+          "after": "} from '@/services/storeSelectionCenter';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n                  <div>\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n",
+          "after": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <t-image v-if=\"p.imageUrl\" :key=\"p.imageUrl\" class=\"basket-thumbnail\" :src=\"p.imageUrl\" :alt=\"p.name\" fit=\"cover\" shape=\"round\">\n                    <template #loading><t-icon name=\"image\" /></template>\n                    <template #error><span role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span></template>\n                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'admin', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
+          "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
         }
       ]
     },
@@ -22599,6 +22620,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  border: 0;\n}\n.media-thumbnails > .t-tag {\n  justify-content: center;\n}\n\n.selection-center .basket-product {\n",
           "after": "  border: 0;\n}\n\n.selection-center .basket-product {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "}\n.basket-product > img {\n  flex: none;\n  width: 64px;\n",
+          "after": "}\n.basket-product .basket-thumbnail {\n  flex: none;\n  display: grid;\n  place-items: center;\n  width: 64px;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "  border-radius: var(--td-radius-medium);\n  object-fit: cover;\n}\n.basket-product > div {\n  display: grid;\n",
+          "after": "  border-radius: var(--td-radius-medium);\n  background: var(--td-bg-color-secondarycontainer);\n  color: var(--td-text-color-placeholder);\n}\n.basket-product-info {\n  display: grid;\n"
         }
       ]
     }

@@ -29,6 +29,7 @@ import type {
   CenterDetail,
   CenterResult,
 } from '@/services/storeSelectionCenter';
+import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
 import ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';
 import FilterGlyph from './components/FilterGlyph.vue';
 import SelectionDetail from './components/SelectionDetail.vue';
@@ -804,16 +805,21 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
               >
                 <div class="basket-product">
                   <t-loading v-if="detailIndicator(keyOf(p))" class="detail-read-indicator" size="small" role="status" aria-label="正在读取商品详情" />
-                  <img :src="p.imageUrl || undefined" :alt="p.name" />
-                  <div>
+                  <t-image v-if="p.imageUrl" :key="p.imageUrl" class="basket-thumbnail" :src="p.imageUrl" :alt="p.name" fit="cover" shape="round">
+                    <template #loading><t-icon name="image" /></template>
+                    <template #error><span role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span></template>
+                  </t-image>
+                  <span v-else class="basket-thumbnail" role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span>
+                  <div class="basket-product-info">
                     <div class="product-name">{{ p.name }}</div>
+                    <ProductUpstreamTags v-if="p.operationsUnavailableState" :states="[{ source: 'admin', state: p.operationsUnavailableState }]" />
                     <t-tag v-if="p.addedToStore" theme="primary" variant="light">已加入门店</t-tag>
                     <t-tag v-if="p.soldOut" theme="warning" variant="light">已售完</t-tag>
                     <t-tag v-if="!canMaintain(p)" theme="default" variant="light">{{ permissionLabel(p) }}</t-tag>
                     <div v-for="reason in p.reasons" :key="reason" class="secondary">{{ reason }}</div>
                   </div>
                 </div>
-                <div class="basket-price">¥ {{ centerPrice(p) }}</div>
+                <div class="basket-price">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>
                 <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><span class="row-loading-slot"><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /></span></template>移除</t-link>
               </div>
 

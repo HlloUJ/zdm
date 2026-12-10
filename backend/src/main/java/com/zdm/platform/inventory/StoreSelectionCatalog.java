@@ -25,7 +25,7 @@ public class StoreSelectionCatalog {
   public record Category(String type, Long id, Long parentId, String name) {}
   public record Product(String type, Long id, String name, Long categoryId, LocalDateTime sourceCreatedAt,
       String imageUrl, BigDecimal priceMin, BigDecimal priceMax, boolean soldOut, boolean addedToStore,
-      boolean inSelection, String selectedByName, boolean canAdd, List<String> reasons, Long selectionId, LocalDateTime addedAt) {
+      boolean inSelection, String selectedByName, boolean canAdd, String operationsUnavailableState, List<String> reasons, Long selectionId, LocalDateTime addedAt) {
     public Product { reasons = List.copyOf(reasons); }
   }
   public record Page(List<Product> records, long total, int page, int pageSize) {
@@ -52,11 +52,12 @@ public class StoreSelectionCatalog {
   private final StoreFinishedProductService finished;
   private final StoreAccessoryProductService accessory;
   private final CatalogSpecChanges specChanges;
+  private final com.zdm.platform.media.MediaAssetService media;
   private final ObjectMapper json;
 
   public StoreSelectionCatalog(JdbcTemplate jdbc, CityPartnerStoreScope scopes, PermissionGuard guard,
       StoreFinishedProductService finished, StoreAccessoryProductService accessory,
-      CatalogSpecChanges specChanges, ObjectMapper json) {
+      CatalogSpecChanges specChanges, com.zdm.platform.media.MediaAssetService media, ObjectMapper json) {
     this.jdbc = jdbc;
     this.named = new NamedParameterJdbcTemplate(jdbc);
     this.scopes = scopes;
@@ -64,6 +65,7 @@ public class StoreSelectionCatalog {
     this.finished = finished;
     this.accessory = accessory;
     this.specChanges = specChanges;
+    this.media = media;
     this.json = json;
   }
 
@@ -107,8 +109,8 @@ public class StoreSelectionCatalog {
   // SQL identifiers are selected exclusively from the validated enum, never request text.
   private String sourceSelect(String type) {
     validType(type);
-    return "SELECT '" + type + "' AS product_type,p.id,p.name,p.category_id,p.created_at,p.total_stock,p.source_status,"
-        + "p.status,p.operations_deleted,p.operations_invalidated_at,"
+    return "SELECT '" + type + "' AS product_type,p.id,p.name,p.category_id,p.created_at,p.total_stock,p.main_image_media_id,"
+        + "p.status,p.operations_deleted,"
         + "EXISTS(SELECT 1 FROM store_" + type + "_products l WHERE l.store_id=:store AND l."
         + type + "_product_id=p.id) AS added_to_store, s.id AS selection_id,s.added_at FROM " + type + "_products p"
         + " LEFT JOIN store_selection_items s ON s.store_id=:store AND s.account_id=:account"
@@ -128,7 +130,7 @@ public class StoreSelectionCatalog {
     validatePage(page, pageSize, List.of(5, 10, 20, 40));
     var args = parameters(store);
     String sql = "SELECT * FROM (" + sourceSelect("finished") + " UNION ALL " + sourceSelect("accessory")
-        + ") catalog WHERE status='selling' AND source_status IN ('selling','soldOut')"
+        + ") catalog WHERE status='selling'"
         + " AND operations_deleted=FALSE";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
@@ -164,6 +166,7 @@ public class StoreSelectionCatalog {
     return new Page(rows.stream().map(this::project).toList(), total == null ? 0 : total, page, pageSize);
   }
 
+  @Transactional(readOnly = true)
   public Page selection(String context, String type, int page, int pageSize) {
     var store = require(context); validType(type); validatePage(page, pageSize, List.of(5, 10, 20, 40, 50));
     var args = parameters(store); args.put("type", type);
@@ -178,8 +181,12 @@ public class StoreSelectionCatalog {
       var row = sourceRow(store, type, number(entry.get("product_id")));
       if (row == null) {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
-            false, false, true, null, false, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
-      } else { rows.add(project(row)); }
+            false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
+      } else {
+        Long id = number(row.get("id"));
+        var prices = "finished".equals(type) ? finished.selectionBasketPrices(store, id) : accessory.selectionBasketPrices(store, id);
+        rows.add(project(row, media.publicUrl(number(row.get("main_image_media_id"))), prices));
+      }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);
   }
@@ -219,9 +226,25 @@ public class StoreSelectionCatalog {
     unowned.forEach(row -> row.put("selected_by_name", names.get(number(row.get("id")))));
   }
 
-  static boolean browsable(Map<String, Object> row) {
+  static String operationsUnavailableState(Map<String, Object> row) {
+    if (row == null) return null;
+    if (flag(row.get("operations_deleted"))) return "purged";
+    String state = (String) row.get("status");
+    return "warehouse".equals(state) || "recycle".equals(state) || "purged".equals(state) ? state : null;
+  }
+
+  static String unavailableReason(Map<String, Object> row) {
+    String state = operationsUnavailableState(row);
+    if (state == null) return "商品当前不可用，无法加入门店。";
+    return switch (state) {
+      case "warehouse" -> "该商品已被运营放入仓库，无法加入门店。";
+      case "recycle" -> "该商品已被运营放入回收站，无法加入门店。";
+      default -> "该商品已被运营彻底删除，无法加入门店。";
+    };
+  }
+
+  static boolean operationsSelling(Map<String, Object> row) {
     return row != null && "selling".equals(row.get("status"))
-        && List.of("selling", "soldOut").contains(row.get("source_status"))
         && !flag(row.get("operations_deleted"));
   }
 
@@ -247,7 +270,7 @@ public class StoreSelectionCatalog {
   private Detail detail(String context, String type, Long id, boolean includeRemovedSpecs) {
     var store = require(context); validType(type);
     var row = sourceRow(store, type, id);
-    if (!browsable(row)) { throw new IllegalArgumentException("商品当前不可用"); }
+    if (!operationsSelling(row)) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
     Map<String, Object> info = information(type, id);
     if (includeRemovedSpecs) {
@@ -346,35 +369,38 @@ public class StoreSelectionCatalog {
 
   private Product project(Map<String, Object> row) {
     String type = (String) row.get("product_type");
-    return project(row, browsable(row) ? information(type, number(row.get("id"))) : Map.of());
+    return project(row, operationsSelling(row) ? information(type, number(row.get("id"))) : Map.of());
   }
 
   private Product project(Map<String, Object> row, Map<String, Object> info) {
+    List<BigDecimal> prices = new ArrayList<>();
+    if (info.get("skus") instanceof List<?> skus) {
+      for (Object item : skus) {
+        Object price = ((Map<?, ?>) item).get("partnerPrice");
+        prices.add(price == null ? null : new BigDecimal(price.toString()));
+      }
+    }
+    return project(row, (String) info.get("imageUrl"), prices);
+  }
+
+  private Product project(Map<String, Object> row, String imageUrl, List<BigDecimal> skuPrices) {
     String type = (String) row.get("product_type");
     List<String> reasons = new ArrayList<>();
     boolean added = flag(row.get("added_to_store"));
-    boolean sold = "soldOut".equals(row.get("source_status")) || number(row.get("total_stock")) <= 0;
+    boolean sold = number(row.get("total_stock")) <= 0;
+    String unavailable = operationsUnavailableState(row);
     if (added) { reasons.add("该商品已加入门店，请勿重复添加。"); }
-    if (!browsable(row)) { reasons.add("商品已下架，无法加入门店。"); }
+    if (!operationsSelling(row) && unavailable == null) { reasons.add(unavailableReason(row)); }
     if (sold) { reasons.add("该商品已售完，无法加入门店。"); }
     if (!canMaintain(type)) { reasons.add("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限"); }
-    List<BigDecimal> prices = new ArrayList<>();
-    boolean incomplete = false;
-    Object value = info.get("skus");
-    if (value instanceof List<?> skus) {
-      incomplete = skus.isEmpty();
-      for (Object item : skus) {
-        Object amount = ((Map<?, ?>) item).get("partnerPrice");
-        if (amount == null) { incomplete = true; } else { prices.add(new BigDecimal(amount.toString())); }
-      }
-      if (incomplete) { reasons.add("请先完善当前门店级别的商品价格配置"); }
-    }
+    var prices = skuPrices.stream().filter(java.util.Objects::nonNull).toList();
+    if (prices.isEmpty() || prices.size() < skuPrices.size()) { reasons.add("请先完善当前门店级别的商品价格配置"); }
     String colleague = (String) row.get("selected_by_name");
     return new Product(type, number(row.get("id")), (String) row.get("name"), number(row.get("category_id")),
-        time(row.get("created_at")), (String) info.get("imageUrl"),
+        time(row.get("created_at")), imageUrl,
         prices.stream().min(BigDecimal::compareTo).orElse(null), prices.stream().max(BigDecimal::compareTo).orElse(null),
         sold, added, row.get("selection_id") != null || colleague != null, colleague,
-        reasons.isEmpty() && colleague == null, reasons, number(row.get("selection_id")), time(row.get("added_at")));
+        unavailable == null && reasons.isEmpty() && colleague == null, unavailable, reasons, number(row.get("selection_id")), time(row.get("added_at")));
   }
 
   public static Long number(Object value) { return value == null ? null : ((Number) value).longValue(); }

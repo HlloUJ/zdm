@@ -105,14 +105,17 @@
   gap: 24px;
   min-width: 0;
 }
-.basket-product > img {
+.basket-product .basket-thumbnail {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 64px;
   height: 64px;
   border-radius: var(--td-radius-medium);
-  object-fit: cover;
+  background: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-placeholder);
 }
-.basket-product > div {
+.basket-product-info {
   display: grid;
   gap: 12px;
 }

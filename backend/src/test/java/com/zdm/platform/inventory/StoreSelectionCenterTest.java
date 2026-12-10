@@ -55,7 +55,7 @@ class StoreSelectionCenterTest {
     jdbc.execute("CREATE TABLE product_categories(id BIGINT,parent_id BIGINT,scope VARCHAR(16),name VARCHAR(60),tenant_id BIGINT,sort_order INT,deleted_at DATETIME)");
     jdbc.update("INSERT INTO product_categories(id,parent_id,scope,name,tenant_id,sort_order) VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
     for (String type : List.of("finished", "accessory")) {
-      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6))");
+      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6), main_image_media_id BIGINT)");
       jdbc.execute("CREATE TABLE store_" + type + "_products(store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),PRIMARY KEY(store_id," + type + "_product_id))");
     }
     seed("finished", 1, "餐桌", 4, "2026-01-01 00:00:00");
@@ -66,20 +66,18 @@ class StoreSelectionCenterTest {
     var accessory = mock(StoreAccessoryProductService.class);
     when(finished.selectionCenterDetail(anyLong())).thenAnswer(i -> finishedDetail(i.getArgument(0)));
     when(accessory.selectionCenterDetail(anyLong())).thenAnswer(i -> new StoreAccessoryProductService.PoolDetail(i.getArgument(0),"配件","",10,null,List.of(),null,"","桌脚",Map.of(),List.of(),List.of(),List.of(new StoreAccessoryProductService.PoolSku(1L,"金属",10,null,new BigDecimal("12"),"single",Map.of(),null,null,null,null)),Map.of(),"门店级别"));
-    when(finished.select(any())).thenAnswer(i -> {
-      Long id = ((List<Long>) i.getArgument(0)).getFirst();
+    org.mockito.Mockito.doAnswer(i -> {
+      Long id = i.getArgument(0);
       jdbc.update("INSERT INTO store_finished_products(store_id,finished_product_id,status) VALUES(?,?,'warehouse')", identity.get().storeId(), id);
-      var view = mock(StoreFinishedProductService.ProductView.class);when(view.productId()).thenReturn(id);return List.of(view);
-    });
-    when(accessory.select(any())).thenAnswer(i -> {
-      Long id = ((List<Long>) i.getArgument(0)).getFirst();
+      return null;
+    }).when(finished).selectFromCenter(anyLong());
+    org.mockito.Mockito.doAnswer(i -> {
+      Long id = i.getArgument(0);
       jdbc.update("INSERT INTO store_accessory_products(store_id,accessory_product_id,status) VALUES(?,?,'warehouse')", identity.get().storeId(), id);
-      var view = mock(StoreAccessoryProductService.ProductView.class);
-      when(view.productId()).thenReturn(id);
-      return List.of(view);
-    });
+      return null;
+    }).when(accessory).selectFromCenter(anyLong());
     specChanges = mock(CatalogSpecChanges.class);
-    catalog = new StoreSelectionCatalog(jdbc, scopes, guard, finished, accessory, specChanges, new ObjectMapper());
+    catalog = new StoreSelectionCatalog(jdbc, scopes, guard, finished, accessory, specChanges, mock(com.zdm.platform.media.MediaAssetService.class), new ObjectMapper());
     transactions = new DataSourceTransactionManager(datasource);
     targets = org.mockito.Mockito.spy(new com.zdm.platform.storeexit.StoreExitTargetService(jdbc,
         mock(com.zdm.platform.storeexit.StoreExitRecoveryState.class)));
@@ -265,7 +263,7 @@ class StoreSelectionCenterTest {
     return new StoreFinishedProductService.PoolDetail(id,"餐桌","",10,null,List.of(),null,"","餐桌",Map.of(),List.of(),List.of(),List.of(new StoreFinishedProductService.PoolSku(1L,"白色",10,new BigDecimal("99"),new BigDecimal("20"),"single",Map.of(),null,null,null,null)),Map.of(),"门店级别");
   }
   private void seed(String type,long id,String name,long category,String time) {
-    jdbc.update("INSERT INTO " + type + "_products VALUES(?,?,?,?,10,'selling','selling',FALSE,NULL)",id,name,category,time);
+    jdbc.update("INSERT INTO " + type + "_products VALUES(?,?,?,?,10,'selling','selling',FALSE,NULL,NULL)",id,name,category,time);
   }
   private String context() { return StoreSelectionCatalog.key(identity.get()); }
   private void employee(long account,long store) { identity.set(new CityPartnerStoreScope.Store(1L,store,1L,account,"员工")); }
@@ -364,7 +362,7 @@ class StoreSelectionCenterTest {
   @Test void partialFailureReplayAndRecycleCountAsAdded() {
     seed("finished",2,"餐椅",4,"2026-03-01 00:00:00");
     service.add(context(),"finished",1L);service.add(context(),"finished",2L);
-    jdbc.update("UPDATE finished_products SET source_status='offShelf' WHERE id=2");
+    jdbc.update("UPDATE finished_products SET status='warehouse' WHERE id=2");
     var result=service.join(context(),"partial-request-0001");
     assertThat(result.total()).isEqualTo(2);assertThat(result.successCount()).isEqualTo(1);assertThat(result.failureCount()).isEqualTo(1);
     assertThat(catalog.counts(context()).get("finished")).isEqualTo(1);
@@ -490,7 +488,7 @@ class StoreSelectionCenterTest {
   @Test void sourceFailureRollsBackOnlyThatItemAndMoreThanOneHundredNotTruncated() {
     for(long id=2;id<=102;id++){seed("finished",id,"商品",4,"2026-01-01 00:00:00");}
     for(long id=1;id<=102;id++){service.add(context(),"finished",id);}
-    org.mockito.Mockito.doAnswer(i->{jdbc.update("INSERT INTO store_finished_products(store_id,finished_product_id,status) VALUES(10,2,'warehouse')");throw new IllegalArgumentException("商品当前不可用");}).when(finished).select(List.of(2L));
+    org.mockito.Mockito.doAnswer(i->{jdbc.update("INSERT INTO store_finished_products(store_id,finished_product_id,status) VALUES(10,2,'warehouse')");throw new IllegalArgumentException("商品当前不可用");}).when(finished).selectFromCenter(2L);
     var result=service.join(context(),"large-request-000001");assertThat(result.total()).isEqualTo(102);assertThat(result.successCount()).isEqualTo(101);assertThat(result.failureCount()).isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_products WHERE finished_product_id=2",Long.class)).isZero();
   }

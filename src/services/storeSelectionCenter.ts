@@ -28,6 +28,7 @@ export interface CenterProduct {
   imageUrl: string | null;
   priceMin: number | null;
   priceMax: number | null;
+  operationsUnavailableState?: 'warehouse' | 'recycle' | 'purged' | null;
   soldOut: boolean;
   addedToStore: boolean;
   inSelection: boolean;
