@@ -43,7 +43,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
   const head=run(directory,'git',['rev-parse','HEAD']);
   const base=run(directory,'git',['rev-parse','refs/remotes/origin/main']);
   const common=realpathSync(run(directory,'git',['rev-parse','--path-format=absolute','--git-common-dir']));
-  if (cutover) reviewedDevelopment(directory, base, common, head, process.env.ZDM_REVIEWED_SOURCE_DEV_RUN);
+  if (cutover) reviewedDevelopment(directory, base, common, head, cutover.sourceRun);
   else published(directory, ['dev']);
   const report=new EvidenceStore(common).report('dev',{head,base});
   if (report?.status!=='passed' || report.tree!==run(directory,'git',['rev-parse','HEAD^{tree}']))

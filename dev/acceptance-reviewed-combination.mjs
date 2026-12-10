@@ -5,12 +5,12 @@ import { EvidenceStore } from './quality/store.mjs';
 
 export function storeProductCutoverOptions(command, args) {
   if (command !== 'publish' || args?.[0] !== '--reviewed-store-product-reset') return null;
-  const [, directory, revision, project, database] = args;
-  if (args.length !== 5 || !directory || !/^[a-f0-9]{40}$/.test(revision) ||
+  const [, directory, revision, project, database, sourceRun, combinationRun] = args;
+  if (![5, 7].includes(args.length) || (args.length === 7 && ![sourceRun, combinationRun].every(id => /^\d{13}-[a-f0-9-]+$/.test(id))) || !directory || !/^[a-f0-9]{40}$/.test(revision) ||
       !/^[a-z0-9_-]+$/.test(project) || !/^[A-Za-z0-9_]+$/.test(database)) {
     throw Error('请指定已审查的组合工作目录、完整提交、验收 Compose 项目及数据库');
   }
-  return {directory:realpathSync(directory), revision, project, database};
+  return {directory:realpathSync(directory), revision, project, database, sourceRun, combinationRun};
 }
 
 // An explicitly supplied run must also pass the published validator's current-input and
@@ -45,7 +45,7 @@ export function verifyReviewedCombination({cutover, cwd, commonDir, main, state,
       'backend/src/main/resources/db/migration/V186__use_store_catalog_product_keys.sql')
     throw Error('本次门店商品切换只允许引入 V186 迁移');
   // Execute the verification policy from the published main revision against this exact merge.
-  reviewedDevelopment(dir, main, commonDir, cutover.revision, process.env.ZDM_REVIEWED_COMBINATION_DEV_RUN);
+  reviewedDevelopment(dir, main, commonDir, cutover.revision, cutover.combinationRun);
   exact();
   const proof = new EvidenceStore(commonDir);
   const report=proof.report('dev',{head:cutover.revision,base:main});

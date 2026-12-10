@@ -15,6 +15,10 @@ test('an explicitly reviewed preview requires its exact previous version and tas
   const directory=realpathSync('.');
   const candidate='f'.repeat(40);
   const cutover=storeProductCutoverOptions('publish',['--reviewed-store-product-reset',directory,candidate,'preview','preview']);
+  const inputs=['--reviewed-store-product-reset',directory,candidate,'preview','preview'];
+  const runId='1700000000000-1234';
+  assert.equal(storeProductCutoverOptions('publish',[...inputs, runId, runId]).combinationRun,runId);
+  assert.throws(()=>storeProductCutoverOptions('publish',[...inputs, runId]),/请指定/);
   const previous='a'.repeat(40);
   const revision='b'.repeat(40);
   const main='c'.repeat(40);
