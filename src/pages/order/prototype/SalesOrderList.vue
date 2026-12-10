@@ -40,7 +40,7 @@
         </t-alert>
       </template>
       <template v-if="!error && !loading" #empty>
-        <t-empty size="small" title="暂无订单" />
+        <t-empty size="large" title="暂无订单" />
       </template>
       <template #order="{ row: order }">
         <article class="order-card" :data-order-id="order.id">

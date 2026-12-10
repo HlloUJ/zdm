@@ -70,6 +70,7 @@ test('sales orders list is empty with an old prototype cache and never shows dem
   const emptyOrderList = emptyRow.getByText('暂无订单', { exact: true });
   await expect(emptyOrderList).toBeVisible();
   await expect(emptyRow.locator('.t-empty__image svg')).toBeVisible();
+  await expect(emptyRow.locator('.t-empty__image')).toHaveCSS('font-size', '64px');
   await expect(emptyRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(queryCard.getByText('暂无订单', { exact: true })).toHaveCount(0);
   await expect.poll(async () => {
