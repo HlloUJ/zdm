@@ -210,6 +210,11 @@ test('组合套装标准分页按所选容量取数，保留正常页码并回�
     product: { id: 'service:' + id, displayId: String(id), kind: '服务', name: '安装' + id, sourceStatus: '启用', price: null },
     matches: id === 1 ? bundles.slice(0, 2) : bundles.slice(2, 3),
   }));
+  await page.route('**/api/admin/store-bundles/suggestions?**', (route) => {
+    const keyword = new URL(route.request().url()).searchParams.get('keyword') ?? '';
+    const suggestions = hits.map(({ product }) => product).filter((product) => product.name.includes(keyword));
+    return route.fulfill({ json: { code: 0, data: suggestions } });
+  });
   await page.route('**/api/admin/store-bundles/page?**', (route) => {
     const query = new URL(route.request().url()).searchParams;
     const size = Number(query.get('pageSize')), offset = (Number(query.get('page')) - 1) * size;
