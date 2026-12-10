@@ -21,7 +21,7 @@ page.setDefaultTimeout(6500);
 
 const errors = [];
 const requests = [];
-page.on('pageerror', (error) => errors.push(error.message));
+page.on('pageerror', (error) => errors.push(error.stack || error.message));
 page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 page.on('request', (request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
 
@@ -212,10 +212,34 @@ try {
 
   await button('恢复示例订单').click();
   await expectTotal('¥2,820.00');
-  await button('退出').click();
+  await button('核对订单').click();
+  const orderReview = page.getByRole('dialog', { name: '核对订单', exact: true });
+  await orderReview.waitFor();
+  await page.keyboard.press('Escape');
+  await orderReview.waitFor({ state: 'hidden' });
+  await expectTotal('¥2,820.00');
+
+  await page.getByPlaceholder('请选择门店分类').click();
+  await page.locator('.t-tree').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.t-tree').waitFor({ state: 'hidden' });
+  await expectTotal('¥2,820.00');
+
+  await page.getByPlaceholder('请输入商品名称/ID').fill('黄铜');
+  const suggestion = page.getByText('810032', { exact: true });
+  await suggestion.waitFor();
+  await page.keyboard.press('Escape');
+  await suggestion.waitFor({ state: 'hidden' });
+  await expectTotal('¥2,820.00');
+
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Escape');
   await button('打开收银台').click();
   await expectTotal('¥2,820.00');
-  console.log('单品与服务点击选规格、筛选、空态、合计及预览重开通过');
+  await button('退出（或按ESC键）').click();
+  await button('打开收银台').click();
+  await expectTotal('¥2,820.00');
+  console.log('筛选、合计、Esc 优先关闭浮层以及点击或按 Esc 退出通过');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(requests, []);
@@ -233,7 +257,8 @@ try {
       '移除操作列，已选规格可拖回候选区，非有效落点保持原订单',
       '标准字号，两行内容不超过 44px 缩略图，空态沿用组合套装虚线容器',
       '1225 × 860、820 × 440 保持左右分栏、同行查询和局部滚动',
-      '名称/ID、分类筛选、数量和金额、退出重开，离线无网络请求和页面错误',
+      '名称/ID、分类筛选、数量和金额，离线无网络请求和页面错误',
+      '退出文案与新增组合套装一致，支持 Esc 退出，浮层先关闭',
     ],
   }, null, 2) + '\n');
 } finally {

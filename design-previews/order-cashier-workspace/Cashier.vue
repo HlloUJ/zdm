@@ -11,7 +11,7 @@
           @drop="dropSpec($event, 'catalog')"
         >
           <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
-          <CatalogQuery :query="query" :kind="kind" @query="applyQuery" @kind="switchKind" />
+          <CatalogQuery ref="catalogQuery" :query="query" :kind="kind" @query="applyQuery" @kind="switchKind" />
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
@@ -94,7 +94,7 @@
     </div>
 
     <footer class="t-dialog__footer t-dialog__footer--fullscreen">
-      <t-button theme="default" @click="$emit('exit')">退出</t-button>
+      <t-button theme="default" @click="emit('exit')">退出（或按ESC键）</t-button>
       <t-button :disabled="!lines.length" @click="reviewOpen = true">核对订单</t-button>
     </footer>
 
@@ -106,6 +106,7 @@
       aria-modal="true"
       width="min(680px, 92vw)"
       :cancel-btn="null"
+      :close-on-esc-keydown="true"
       :confirm-btn="{ content: '返回收银台' }"
       @confirm="reviewOpen = false"
     >
@@ -116,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CloseIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
@@ -133,7 +134,7 @@ import {
 type DropZone = 'catalog' | 'selected';
 
 const props = defineProps<{ example: boolean }>();
-defineEmits<{ exit: [] }>();
+const emit = defineEmits<{ exit: [] }>();
 
 const kind = ref<CatalogKind>('全部');
 const query = ref(defaultQuery());
@@ -146,6 +147,7 @@ const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null
 const overZone = ref<DropZone | null>(null);
 const grid = ref<HTMLElement | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
+const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
 const columns = ref(1);
 
 const visibleProducts = computed(() => filterCatalog(kind.value, query.value));
@@ -171,6 +173,16 @@ watch(grid, (element, _, onCleanup) => {
   syncColumns();
   onCleanup(() => observer.disconnect());
 });
+
+onMounted(() => window.addEventListener('keydown', exitOnEscape, true));
+onBeforeUnmount(() => window.removeEventListener('keydown', exitOnEscape, true));
+
+function exitOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.isComposing || event.repeat || reviewOpen.value || dragging.value) return;
+  if (catalogQuery.value?.closePopups()) return;
+  event.preventDefault();
+  emit('exit');
+}
 
 function remaining(item: Spec) {
   return maxQuantity(item) - (order.value.find((line) => line.specId === item.id)?.quantity ?? 0);
