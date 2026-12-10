@@ -78,6 +78,17 @@ class StoreSelectionCenterTest {
       return List.of(view);
     });
     specChanges = mock(CatalogSpecChanges.class);
+    when(finished.selectionCenterMetadata(anyLong(), any())).thenAnswer(i -> finishedDetail(i.getArgument(0)));
+    when(accessory.selectionCenterMetadata(anyLong(), any())).thenAnswer(i -> accessory.selectionCenterDetail(i.getArgument(0)));
+    when(specChanges.selectionSpecs(any(), any(), anyLong())).thenAnswer(i -> {
+      CatalogSpecChanges.Kind kind = i.getArgument(0);
+      List<Long> productIds = i.getArgument(1);
+      var variant = new ObjectMapper().createObjectNode().put("stock", 10).put("displayMode", "single");
+      var price = new BigDecimal(kind == CatalogSpecChanges.Kind.FINISHED ? "20" : "12");
+      Map<Long, List<CatalogSpecChanges.SelectionSpec>> result = new java.util.HashMap<>();
+      productIds.forEach(id -> result.put(id, List.of(new CatalogSpecChanges.SelectionSpec(id, variant, null, price))));
+      return result;
+    });
     catalog = new StoreSelectionCatalog(jdbc, scopes, guard, finished, accessory, specChanges, new ObjectMapper());
     transactions = new DataSourceTransactionManager(datasource);
     targets = org.mockito.Mockito.spy(new com.zdm.platform.storeexit.StoreExitTargetService(jdbc,
@@ -269,51 +280,31 @@ class StoreSelectionCenterTest {
   private String context() { return StoreSelectionCatalog.key(identity.get()); }
   private void employee(long account,long store) { identity.set(new CityPartnerStoreScope.Store(1L,store,1L,account,"员工")); }
 
-  @org.junit.jupiter.params.ParameterizedTest
-  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-  void displaysOnlyPartiallyRemovedLayeredRowsAndTheirStoreLevelPrices(boolean reordered) throws Exception {
-    var active = new StoreFinishedProductService.PoolSku(1L, "白 / 10003", 1, BigDecimal.TEN,
-        new BigDecimal("20"), "layered", Map.of("color", "白", "size", "10003"), null, null, null, null);
-    var dimensions = List.of(new FinishedSpecDimension("color", "颜色", List.of("白", "黑")),
-        new FinishedSpecDimension("size", "尺寸", List.of("10003")));
-    when(finished.selectionCenterDetail(1L)).thenReturn(new StoreFinishedProductService.PoolDetail(
-        1L, "餐桌", "", 1, null, List.of(), null, "", "餐桌", Map.of(), List.of(),
-        reordered ? dimensions.reversed() : dimensions,
-        List.of(active), Map.of(), "门店级别"));
+  @Test void usesTheSameEffectiveRowsForDisplayPriceAndStock() throws Exception {
     var json = new ObjectMapper();
-    var archived = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree("""
-        {"variant":{"variantLabel":"黑 / 10003","displayMode":"layered","stock":3,"costPrice":8,
-           "salesAttributes":{"color":"黑","size":"10003"}},
-         "guide":{"price":78},"tiers":[{"storeLevelId":2,"price":456},{"storeLevelId":1,"price":19}],
-         "peerSkuIds":[1]}
+    var live = json.readTree("""
+        {"variantLabel":"白 / 大","displayMode":"layered","stock":2,"salesAttributes":{"size":"大"}}
         """);
-    if (reordered) archived.set("dimensions", json.valueToTree(dimensions));
-    var formerPeer = archived.deepCopy();
-    ((com.fasterxml.jackson.databind.node.ObjectNode) formerPeer.at("/variant/salesAttributes")).put("color", "灰");
-    archived.putArray("peerSkuIds").add(6);
-    var oldGeneration = archived.deepCopy();
-    oldGeneration.putArray("peerSkuIds").add(97);
-    var replaced = archived.deepCopy();
-    ((com.fasterxml.jackson.databind.node.ObjectNode) replaced.at("/variant/salesAttributes")).put("color", "白");
-    when(specChanges.editorTasks(CatalogSpecChanges.Kind.FINISHED, 1L, CatalogSpecChanges.OPERATIONS)).thenReturn(List.of(
-        new CatalogSpecChanges.Task(2L, "removed", archived, true, true, false),
-        new CatalogSpecChanges.Task(3L, "removed", oldGeneration, true, true, false),
-        new CatalogSpecChanges.Task(4L, "removed", replaced, true, false, true),
-        new CatalogSpecChanges.Task(5L, "removed", archived, false, true, false),
-        new CatalogSpecChanges.Task(6L, "removed", formerPeer, true, true, false)));
+    var archive = json.readTree("""
+        {"skuPosition":0,"dimensions":[{"key":"size","name":"尺寸","values":["小"],"valuePosition":0}],
+         "variant":{"variantLabel":"白 / 小","displayMode":"layered","stock":3,"salesAttributes":{"size":"小"}}}
+        """);
+    when(finished.selectionCenterMetadata(anyLong(), any())).thenReturn(new StoreFinishedProductService.PoolDetail(
+        1L, "餐桌", "", 2, null, List.of(), null, "", "餐桌", Map.of(), List.of(),
+        List.of(new FinishedSpecDimension("size", "尺寸", List.of("大"))), List.of(), Map.of(), "门店级别"));
+    when(specChanges.selectionSpecs(CatalogSpecChanges.Kind.FINISHED, List.of(1L), 1L)).thenReturn(Map.of(1L, List.of(
+        new CatalogSpecChanges.SelectionSpec(1L, live, null, new BigDecimal("20")),
+        new CatalogSpecChanges.SelectionSpec(2L, archive.path("variant"), archive, new BigDecimal("40")))));
 
     var detail = catalog.displayDetail(context(), "finished", 1L);
-    var snapshot = json.valueToTree(detail.information());
-    assertThat(snapshot.path("skus")).hasSize(1);
-    var removed = snapshot.path("removedSpecs");
-    assertThat(removed).hasSize(2);
-    assertThat(removed.get(0).path("skuId").asLong()).isEqualTo(2L);
-    assertThat(removed.get(1).path("skuId").asLong()).isEqualTo(6L);
-    assertThat(removed.get(0).path("partnerPrice").decimalValue()).isEqualByComparingTo("19");
-    assertThat(removed.get(0).path("supplierRemoved").asBoolean()).isTrue();
-    assertThat(removed.get(0).path("operationsRemoved").asBoolean()).isTrue();
-    assertThat(removed.toString()).doesNotContain("costPrice", "guide", "tiers", "456");
-    assertThat(catalog.detail(context(), "finished", 1L).information()).doesNotContainKey("removedSpecs");
+    var information = json.valueToTree(detail.information());
+    assertThat(information.has("removedSpecs")).isFalse();
+    assertThat(information.path("totalStock").asInt()).isEqualTo(5);
+    assertThat(information.path("skus")).extracting(row -> row.path("skuId").asLong()).containsExactly(2L, 1L);
+    assertThat(detail.product().priceMin()).isEqualByComparingTo("20");
+    assertThat(detail.product().priceMax()).isEqualByComparingTo("40");
+    assertThat(catalog.detail(context(), "finished", 1L).information().get("skus") instanceof List<?> skus
+        ? skus.size() : -1).isEqualTo(1);
   }
 
   @Test void mixedCatalogSortLiteralSearchCategoriesAndScope() {

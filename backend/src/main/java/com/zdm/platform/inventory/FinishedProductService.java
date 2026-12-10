@@ -638,6 +638,16 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       return null;
     }
     supplierNames.attach(List.of(product));
+    attachCatalogContent(product);
+    product.setMarkupPrices(priceService.listPrices(product.getId()));
+    product.setGuidePrices(guidePriceService.listPrices(product.getId()));
+    product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
+        .eq(FinishedProductVariant::getFinishedProductId, product.getId())
+        .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
+    return product;
+  }
+
+  void attachCatalogContent(FinishedProduct product) {
     List<Long> imageIds = jdbcTemplate.queryForList("""
         SELECT media_id FROM media_references
         WHERE business_domain = ? AND business_id = ?
@@ -652,16 +662,10 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     product.setMainImageUrl(mediaAssetService.publicUrl(product.getMainImageMediaId()));
     product.setVideoUrl(mediaAssetService.publicUrl(product.getVideoMediaId()));
     product.setDetail(detailContent.render(product.getDetail()));
-    product.setMarkupPrices(priceService.listPrices(product.getId()));
-    product.setGuidePrices(guidePriceService.listPrices(product.getId()));
-    product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
-        .eq(FinishedProductVariant::getFinishedProductId, product.getId())
-        .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
     product.setAttributes(attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(FinishedProductAttributeEntry.class)
             .eq(FinishedProductAttributeEntry::getFinishedProductId, product.getId())
             .orderByAsc(FinishedProductAttributeEntry::getId)));
-    return product;
   }
   @Override
   public FinishedProduct getById(java.io.Serializable id) {

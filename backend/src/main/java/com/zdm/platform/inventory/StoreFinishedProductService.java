@@ -239,19 +239,35 @@ public class StoreFinishedProductService {
         + " AND status='selling' AND operations_deleted=FALSE", Long.class, id);
     if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
     FinishedProduct product = publicProduct(id);
-    String categoryName = poolCategoryPath(product.getCategoryId());
     List<PoolSku> skus = (product.getVariants() == null ? List.<FinishedProductVariant>of()
         : product.getVariants()).stream().map(sku -> new PoolSku(sku.getId(),
             sku.getVariantLabel(), sku.getStock(), guidePrice(product, sku.getId()),
             partnerPrice(store, product, sku.getId()), sku.getDisplayMode(),
             sku.getSalesAttributes(), sku.getMaterial(), sku.getLengthValue(),
             sku.getColor(), sku.getSizeValue(), sku.getSpecGroupIds())).toList();
-    return new PoolDetail(id, product.getName(), product.getSku(), product.getTotalStock(),
+    return poolDetail(store, product, skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : Map.of());
+  }
+
+  PoolDetail selectionCenterMetadata(Long id, List<String> salesKeys) {
+    var store = scopes.require();
+    var product = productMapper.selectById(id);
+    if (product == null || !"selling".equals(product.getStatus()) || Boolean.TRUE.equals(product.getOperationsDeleted())) {
+      throw new IllegalArgumentException("商品当前不可用");
+    }
+    products.attachCatalogContent(product);
+    return poolDetail(store, product, List.of(),
+        product.getAttributeTemplateSnapshot() == null ? attributeNamesForKeys(salesKeys) : Map.of());
+  }
+
+  private PoolDetail poolDetail(CityPartnerStoreScope.Store store, FinishedProduct product, List<PoolSku> skus,
+      Map<String, String> legacyAttributeNames) {
+    String categoryName = poolCategoryPath(product.getCategoryId());
+    return new PoolDetail(product.getId(), product.getName(), product.getSku(), product.getTotalStock(),
         product.getMainImageUrl(), product.getMainImageUrls() == null ? List.of()
             : product.getMainImageUrls(), product.getVideoUrl(), product.getDetail(),
         categoryName, product.getAttributeDisplayOrder(), product.getAttributes() == null ? List.of()
             : product.getAttributes(), product.getSpecDimensions() == null ? List.of()
-            : product.getSpecDimensions(), skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot()),
+            : product.getSpecDimensions(), skus, product.getAttributeTemplateSnapshot() == null ? legacyAttributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot()),
         store.storeLevelId() == null ? null
             : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId()));
   }

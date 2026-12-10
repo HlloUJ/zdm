@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.zdm.platform.common.StoreLevelPricingDirectory;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.support.SpringContainerTestSupport;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
@@ -43,6 +46,10 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
   @Autowired private StoreSelectionCatalog catalog;
   @Autowired private CatalogSpecChanges specChanges;
   @Autowired private PlatformTransactionManager transactions;
+  @Autowired private FinishedProductService finishedProducts;
+  @Autowired private AccessoryProductService accessoryProducts;
+  @Autowired private StoreLevelPricingDirectory pricingLevels;
+  @Autowired private ObjectMapper json;
   @DynamicPropertySource static void datasource(DynamicPropertyRegistry registry) {
     registry.add("spring.datasource.url",MYSQL::getJdbcUrl);registry.add("spring.datasource.username",MYSQL::getUsername);registry.add("spring.datasource.password",MYSQL::getPassword);
   }
@@ -254,4 +261,127 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     mvc.perform(detail).andExpect(status().isBadRequest());
   }
+
+  @ParameterizedTest
+  @EnumSource(CatalogSpecChanges.Kind.class)
+  void effectiveDetailKeepsSupplierOrderThroughRemovalsSameNameReplacementAndPriceSave(CatalogSpecChanges.Kind kind)
+      throws Exception {
+    long id = kind == CatalogSpecChanges.Kind.FINISHED ? 69800L : 69810L;
+    String name = "规格顺序回归-" + kind.key;
+    String context = "1:" + id + ":1";
+    String base = "/api/admin/store-product-center";
+    var dimensions = json.readTree("""
+        [{"key":"color","name":"选项","values":["选项1","选项2"]},
+         {"key":"size","name":"数值","values":["100.00","200.00"]}]
+        """);
+    jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(?,?,1)", id, name);
+    jdbc.update("INSERT INTO stores(id,tenant_id,name,type,store_level_id,status) VALUES(?,1,?,'cityPartner',?,'enabled')",
+        id, name, id);
+    jdbc.update("INSERT INTO " + kind.products()
+        + "(id,name,sku,total_stock,status,source_status,operations_deleted,spec_dimensions)"
+        + " VALUES(?,?,?,4,'selling','selling',FALSE,?)", id, name, name, dimensions.toString());
+    String variantInsert = "INSERT INTO " + kind.variants() + "(id," + kind.productKey()
+        + ",variant_label,stock,cost_price,display_mode,sales_attributes,sku_order) VALUES(?,?,?,1,1000,'layered',?,?)";
+    String priceInsert = "INSERT INTO " + kind.key + "_product_prices(" + kind.productKey()
+        + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
+        + " VALUES(?,?,?,?,?,?,1000,?,'manual')";
+    var before = json.createObjectNode();
+    before.set("规格维度", dimensions);
+    var rows = before.putArray("销售规格");
+    var tiers = before.putArray("层级价格");
+    var originalIds = List.of(id + 1, id + 2, id + 3, id + 4);
+    var originalPrices = List.of(4000, 5000, 4000, 5000);
+    var sourceOrders = List.of(1, 4, 2, 3);
+    for (int index = 0; index < originalIds.size(); index++) {
+      long sku = originalIds.get(index);
+      String option = index < 2 ? "选项1" : "选项2";
+      String number = index % 2 == 0 ? "100.00" : "200.00";
+      String label = option + " / " + number;
+      var attributes = json.createObjectNode().put("color", option).put("size", number);
+      int price = originalPrices.get(index);
+      jdbc.update(variantInsert, sku, id, label, attributes.toString(), sourceOrders.get(index));
+      jdbc.update(priceInsert, id, sku, label, id, name, java.math.BigDecimal.valueOf(price, 3), price);
+      rows.addObject().put("skuId", sku).put("variantLabel", label).put("stock", 1).put("costPrice", 1000)
+          .put("displayMode", "layered").set("salesAttributes", attributes);
+      tiers.addObject().put("skuId", sku).put("storeLevelId", id).put("price", price);
+    }
+    identity(id, StoreSelectionCatalog.FINISHED_PERMISSION, StoreSelectionCatalog.ACCESSORY_PERMISSION);
+    var detail = get(base + "/products/{type}/{id}", kind.key, id).param("context", context);
+    assertEffectiveRows(detail, originalIds, originalPrices);
+
+    var transaction = new TransactionTemplate(transactions);
+    long last = originalIds.getLast();
+    transaction.executeWithoutResult(status -> {
+      specChanges.sourceSaved(kind, id, Set.of(), Set.of(last), true, true, false, before, List.of());
+      jdbc.update("UPDATE " + kind.products() + " SET total_stock=3 WHERE id=?", id);
+    });
+    assertEffectiveRows(detail, originalIds, originalPrices);
+    transaction.executeWithoutResult(status -> specChanges.finishOperations(kind, id, List.of(), List.of(last)));
+    assertEffectiveRows(detail, originalIds.subList(0, 3), originalPrices.subList(0, 3));
+
+    long old = originalIds.get(2);
+    long replacement = id + 5;
+    transaction.executeWithoutResult(status -> {
+      jdbc.update(variantInsert, replacement, id, "选项2 / 100.00", rows.get(2).path("salesAttributes").toString(), 5);
+      jdbc.update(priceInsert, id, replacement, "选项2 / 100.00", id, name, 5, 5000);
+      specChanges.sourceSaved(kind, id, Set.of(replacement), Set.of(old), true, true, false, before, List.of());
+    });
+    assertEffectiveRows(detail, originalIds.subList(0, 3), originalPrices.subList(0, 3));
+
+    transaction.executeWithoutResult(status ->
+        specChanges.finishOperations(kind, id, List.of(replacement), List.of(old)));
+    var currentIds = List.of(originalIds.get(0), originalIds.get(1), replacement);
+    assertEffectiveRows(detail, currentIds, List.of(4000, 5000, 5000));
+    mvc.perform(get(base + "/products").param("context", context).param("keyword", name))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.records[0].priceMin").value(4000))
+        .andExpect(jsonPath("$.data.records[0].priceMax").value(5000));
+
+    savePricesOnly(kind, id, currentIds, List.of(4100, 5000, 5000));
+    identity(id, StoreSelectionCatalog.FINISHED_PERMISSION, StoreSelectionCatalog.ACCESSORY_PERMISSION);
+    assertEffectiveRows(detail, currentIds, List.of(4100, 5000, 5000));
+  }
+
+  private void assertEffectiveRows(RequestBuilder detail, List<Long> ids, List<Integer> prices) throws Exception {
+    var result = mvc.perform(detail).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.totalStock").value(ids.size()))
+        .andExpect(jsonPath("$.data.information.skus.length()").value(ids.size()))
+        .andExpect(jsonPath("$.data.information.removedSpecs").doesNotExist());
+    for (int index = 0; index < ids.size(); index++) {
+      String row = "$.data.information.skus[" + index + "]";
+      result.andExpect(jsonPath(row + ".skuId").value(ids.get(index)))
+          .andExpect(jsonPath(row + ".partnerPrice").value(prices.get(index)))
+          .andExpect(jsonPath(row + ".operationsRemoved").doesNotExist());
+    }
+  }
+
+  private void savePricesOnly(CatalogSpecChanges.Kind kind, long id, List<Long> skuIds, List<Integer> prices)
+      throws Exception {
+    var operator = new CurrentIdentity(1L, 1L, 1L, 1L, "admin", null, null, "运营定价", "all",
+        List.of("OPERATOR"), List.of("all"));
+    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(operator, null, List.of()));
+    long revision = jdbc.queryForObject("SELECT operations_spec_revision FROM " + kind.products() + " WHERE id=?",
+        Long.class, id);
+    var request = json.createObjectNode().put("expectedSpecRevision", revision);
+    var guides = request.putArray("guidePrices");
+    var tiers = request.putArray("markupPrices");
+    var levels = pricingLevels.listOperationalPricingLevels();
+    for (int index = 0; index < skuIds.size(); index++) {
+      long skuId = skuIds.get(index);
+      int price = prices.get(index);
+      guides.addObject().put("skuId", skuId).put("costPrice", 1000)
+          .put("priceCoefficient", java.math.BigDecimal.valueOf(price, 3)).put("price", price).put("priceSource", "manual");
+      for (var level : levels) {
+        int levelPrice = level.id() == id ? price : price + 1000;
+        tiers.addObject().put("skuId", skuId).put("storeLevelId", level.id()).put("costPrice", 1000)
+            .put("priceCoefficient", java.math.BigDecimal.valueOf(levelPrice, 3))
+            .put("price", levelPrice).put("priceSource", "manual");
+      }
+    }
+    if (kind == CatalogSpecChanges.Kind.FINISHED) {
+      finishedProducts.updateOperationWithDetails(id, json.treeToValue(request, FinishedProduct.class), true);
+    } else {
+      accessoryProducts.updateOperationWithDetails(id, json.treeToValue(request, AccessoryProduct.class), true);
+    }
+  }
+
 }

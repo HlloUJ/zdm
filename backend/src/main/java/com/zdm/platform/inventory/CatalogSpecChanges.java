@@ -44,6 +44,16 @@ public class CatalogSpecChanges {
   public record Task(long skuId, String state, JsonNode snapshot, boolean handled,
       boolean supplierRemoved, boolean operationsRemoved) {}
   record OperationsSpec(long skuId, JsonNode snapshot) {}
+  record SelectionSpec(long skuId, JsonNode variant, JsonNode archive, BigDecimal partnerPrice) {}
+  private static final String RETAINED_OPERATIONS_ARCHIVE = """
+      CASE WHEN t.task_state='removed' THEN t.snapshot
+        ELSE JSON_EXTRACT(t.snapshot,'$.previousRemoval.archive') END
+      """;
+  private static final String PENDING_OPERATIONS_REMOVAL = """
+      t.listing_id=0 AND t.handled=FALSE
+      AND (t.task_state='removed' OR (t.task_state='pricing'
+        AND JSON_UNQUOTE(JSON_EXTRACT(t.snapshot,'$.previousRemoval.state'))='pending'))
+      """;
   record Owner(long product, long listing) {}
   static final Comparator<JsonNode> REMOVAL_ORDER = Comparator
       .comparingLong((JsonNode snapshot) -> snapshot.path("removalRevision").asLong()).reversed()
@@ -269,15 +279,13 @@ public class CatalogSpecChanges {
     named.query("""
         SELECT t.product_id,t.sku_id,v.sku_order,
           CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED) AS sku_removed_at,
-          CASE WHEN t.task_state='removed' THEN t.snapshot
-            ELSE JSON_EXTRACT(t.snapshot,'$.previousRemoval.archive') END AS retained_snapshot
+          %s AS retained_snapshot
         FROM catalog_spec_tasks t
         LEFT JOIN %s v ON v.%s=t.product_id AND v.id=t.sku_id
-        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND t.listing_id=0 AND t.handled=FALSE
-          AND (t.task_state='removed' OR (t.task_state='pricing'
-            AND JSON_UNQUOTE(JSON_EXTRACT(t.snapshot,'$.previousRemoval.state'))='pending'))
+        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND %s
         ORDER BY t.product_id,t.sku_id
-        """.formatted(kind.variants(), kind.productKey()), Map.of("kind", kind.key, "products", products), row -> {
+        """.formatted(RETAINED_OPERATIONS_ARCHIVE, kind.variants(), kind.productKey(), PENDING_OPERATIONS_REMOVAL),
+        Map.of("kind", kind.key, "products", products), row -> {
       var archive = readSnapshot(row.getString("retained_snapshot"));
       if (archive != null && archive.path("variant").isObject()) {
         includeLegacyOrder(archive, row);
@@ -286,6 +294,54 @@ public class CatalogSpecChanges {
       }
     });
     return result;
+  }
+
+  Map<Long, List<SelectionSpec>> selectionSpecs(Kind kind, Collection<Long> products, Long storeLevel) {
+    if (products.isEmpty()) return Map.of();
+    var parameters = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+        .addValue("kind", kind.key).addValue("products", products).addValue("storeLevel", storeLevel);
+    Map<Long, List<SelectionSpec>> result = new HashMap<>();
+    // The two SELECTs are disjoint: pending removals use the last effective operations snapshot.
+    named.query("""
+        SELECT v.%1$s AS product_id,v.id AS sku_id,v.sku_order,NULL AS sku_removed_at,
+          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'displayMode',v.display_mode,
+            'salesAttributes',v.sales_attributes,'specGroupIds',v.spec_group_ids,'material',v.material,
+            'lengthValue',v.length_value,'color',v.color,'sizeValue',v.size_value) AS variant,
+          price.price AS partner_price,NULL AS archive,NULL AS spec_group_ids
+        FROM %2$s v
+        LEFT JOIN %3$s price ON price.%1$s=v.%1$s AND price.sku_id=v.id AND price.store_level_id=:storeLevel
+        WHERE v.%1$s IN (:products) AND v.spec_deleted=FALSE AND NOT EXISTS (
+          SELECT 1 FROM catalog_spec_tasks t
+          WHERE t.product_kind=:kind AND t.product_id=v.%1$s AND t.listing_id=0 AND t.sku_id=v.id
+            AND (t.task_state='removed' OR t.handled=FALSE)
+        )
+        UNION ALL
+        SELECT t.product_id,t.sku_id,v.sku_order,CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED),
+          NULL,NULL,%4$s,v.spec_group_ids
+        FROM catalog_spec_tasks t
+        LEFT JOIN %2$s v ON v.%1$s=t.product_id AND v.id=t.sku_id
+        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND %5$s
+        ORDER BY product_id,sku_order,sku_id
+        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices",
+        RETAINED_OPERATIONS_ARCHIVE, PENDING_OPERATIONS_REMOVAL), parameters, row -> {
+      var archive = archivedSnapshot(row.getString("archive"), null, row.getString("spec_group_ids"));
+      var variant = archive == null ? readSnapshot(row.getString("variant")) : archive.path("variant");
+      if (variant == null || !variant.isObject()) return;
+      includeLegacyOrder(archive, row);
+      var price = archive == null ? row.getBigDecimal("partner_price") : archivedPartnerPrice(archive, storeLevel);
+      result.computeIfAbsent(row.getLong("product_id"), ignored -> new ArrayList<>())
+          .add(new SelectionSpec(row.getLong("sku_id"), variant, archive, price));
+    });
+    return result;
+  }
+
+  private static BigDecimal archivedPartnerPrice(JsonNode archive, Long storeLevel) {
+    if (storeLevel != null) {
+      for (JsonNode tier : archive.path("tiers")) {
+        if (tier.path("storeLevelId").asLong() == storeLevel) return decimal(tier.path("price"));
+      }
+    }
+    return null;
   }
 
   private static void includeLegacyOrder(JsonNode snapshot, ResultSet row) throws SQLException {

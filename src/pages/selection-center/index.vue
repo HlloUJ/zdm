@@ -861,7 +861,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
       </template>
       </t-loading>
     </main>
-    <SelectionDetail :detail="detail" :adding="Boolean(detail && adding.includes(keyOf(detail.product)))" :adding-indicator="Boolean(detail && addingIndicator(keyOf(detail.product)))" @close="closeDetail" @add="add" />
+    <SelectionDetail :detail="detail" preserve-sku-order :adding="Boolean(detail && adding.includes(keyOf(detail.product)))" :adding-indicator="Boolean(detail && addingIndicator(keyOf(detail.product)))" @close="closeDetail" @add="add" />
     <AdminDialog
       v-model:visible="resultVisible"
       header="商品加入门店结果"

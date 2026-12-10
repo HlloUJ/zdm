@@ -22117,6 +22117,24 @@
           "reason": "规格日志与选品详情已获授权的展示修正",
           "before": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n",
           "after": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nimport InlineRemovedSpecAction from '@/pages/finished-stock/shared/InlineRemovedSpecAction.vue';\nimport type { TableRowData } from 'tdesign-vue-next';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst removedRowClass = ({ row }: { row: TableRowData }) => row.removalMessage ? 'selection-removed-spec' : '';\nconst removedRowAttributes = ({ row }: { row: TableRowData }) => row.removalMessage\n  ? { tabindex: 0, 'aria-label': `${row.label}，${row.removalMessage}` }\n  : {};\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
+          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            :row-class-name=\"removedRowClass\"\n            :row-attributes=\"removedRowAttributes\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n              <InlineRemovedSpecAction v-if=\"row.removalMessage\" :message=\"row.removalMessage\" :show-remove=\"false\" />\n            </template>\n          </t-table>\n        </t-card>\n",
+          "after": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
+          "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
         }
       ]
     },
@@ -22281,6 +22299,12 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
           "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
+        },
+        {
+          "task": "032",
+          "reason": "选品详情按运营生效规格和接口返回顺序展示",
+          "before": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n",
+          "after": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" preserve-sku-order :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n"
         }
       ]
     },
