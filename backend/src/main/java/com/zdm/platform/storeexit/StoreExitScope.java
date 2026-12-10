@@ -29,6 +29,9 @@ public record StoreExitScope(long storeId, long tenantId, Map<String, List<Long>
     ids.put("store_selection_batches", List.copyOf(jdbc.queryForList(
         "SELECT id FROM store_selection_batches WHERE tenant_id=? AND store_id=? ORDER BY id",
         Long.class, tenantId, storeId)));
+    ids.put("store_sales_orders", List.copyOf(jdbc.queryForList(
+        "SELECT id FROM store_sales_orders WHERE tenant_id=? AND store_id=? ORDER BY id",
+        Long.class, tenantId, storeId)));
     ids.put("store_customer_followups", List.copyOf(jdbc.queryForList("""
         SELECT f.id FROM store_customer_followups f JOIN store_customers c ON c.id=f.customer_id
         WHERE c.store_id=? ORDER BY f.id

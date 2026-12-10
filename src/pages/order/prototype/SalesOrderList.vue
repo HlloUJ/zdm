@@ -1,5 +1,27 @@
 <template>
   <div class="sales-order-list">
+    <div class="sales-order-filter-card">
+      <AdminListPage
+        :tabs="tabs"
+        :active-tab="activeTab"
+        :filters="designFilters"
+        :filter-values="filterValues"
+        :table-props="{ data: [], columns: [], rowKey: 'id', showHeader: false }"
+        @update:filter-values="emit('update:filterValues', $event)"
+        @tab-change="emit('tabChange', $event)"
+        @search="emit('search')"
+        @reset="emit('reset')"
+      >
+        <template #filter-createdRange
+          ><t-date-range-picker
+            :value="dateRange"
+            data-design-control="order-filter-dates"
+            :placeholder="['开始日期', '结束日期']"
+            clearable
+            @change="changeDates"
+        /></template>
+      </AdminListPage>
+    </div>
     <AdminListPage
       :table-props="{
         rowKey: 'id',
@@ -8,56 +30,30 @@
         showHeader: false,
         tableLayout: 'fixed',
         rowClassName: 'order-card-row',
+        empty: error || loading ? ' ' : undefined,
       }"
       @page-change="emit('pageChange', $event)"
     >
-      <template #topContent>
-        <div class="sales-order-filter-card">
-          <AdminListPage
-            :tabs="tabs"
-            :active-tab="activeTab"
-            :filters="designFilters"
-            :filter-values="filterValues"
-            :table-props="{ data: [], columns: [], rowKey: 'id', showHeader: false }"
-            @update:filter-values="emit('update:filterValues', $event)"
-            @tab-change="emit('tabChange', $event)"
-            @search="emit('search')"
-            @reset="emit('reset')"
-          >
-            <template #filter-createdRange
-              ><t-date-range-picker
-                :value="dateRange"
-                data-design-control="order-filter-dates"
-                :placeholder="['开始日期', '结束日期']"
-                clearable
-                @change="changeDates"
-            /></template>
-          </AdminListPage>
-        </div>
-        <div class="sales-order-toolbar">
-          <AdminListToolbar :has-actions="actions.length > 0"
-            ><t-button
-              v-for="action in actions"
-              :key="action.id"
-              :theme="buttonTheme('create')"
-              @click="emit('action', action.id)"
-              ><template #icon><t-icon name="add" /></template>{{ action.label }}</t-button
-            ></AdminListToolbar
-          >
-        </div>
+      <template v-if="error" #topContent>
+        <t-alert theme="error" :message="error">
+          <template #operation><t-link theme="primary" @click="emit('retry')">重试</t-link></template>
+        </t-alert>
+      </template>
+      <template v-if="!error && !loading" #empty>
+        <t-empty size="large" title="暂无订单" />
       </template>
       <template #order="{ row: order }">
         <article class="order-card" :data-order-id="order.id">
           <header class="order-card__header">
             <div class="order-card__identity">
               <strong
-                ><span>{{ order.id }}</span></strong
+                ><span>{{ order.number }}</span></strong
               ><t-button
                 :theme="buttonTheme('reset')"
                 variant="text"
                 shape="square"
-                :aria-label="`复制订单号 ${order.id}`"
-                @click="copyNumber(order.id)"
+                :aria-label="`复制订单号 ${order.number}`"
+                @click="copyNumber(order.number)"
               >
                 <template #icon><t-icon name="copy" /></template> </t-button
               ><t-tag theme="primary" variant="light">{{
@@ -79,7 +75,7 @@
             <div class="order-meta">
               <div>
                 <span class="meta-label">客户</span><strong class="customer-name">{{ order.customerName }}</strong
-                ><span class="meta-phone">{{ maskPhone(order.phone) }}</span>
+                ><span class="meta-phone">{{ order.phone }}</span>
               </div>
               <div>
                 <span class="meta-label">负责人</span><span>{{ order.ownerName }}</span>
@@ -91,69 +87,39 @@
                 <span class="meta-label">创建时间</span><span>{{ dateTime(order.createdAt) }}</span>
               </div>
             </div>
-            <div class="order-card__actions">
-              <t-button
-                v-if="can('detail', order)"
-                :theme="buttonTheme('view')"
-                variant="outline"
-                @click="emit('action', 'detail', order)"
-                >详情</t-button
-              >
-              <t-button
-                v-if="
-                  ['confirmed', 'shipped'].includes(order.status) &&
-                  shipmentProgress(order).pending > 0 &&
-                  can('plan', order)
-                "
-                class="order-card__dispatch"
-                :theme="buttonTheme('view')"
-                @click="emit('action', 'plan', order)"
-                >安排发货</t-button
-              >
-              <t-dropdown
-                v-if="moreActions(order).length"
-                :options="moreActions(order)"
-                :min-column-width="240"
-                :max-column-width="360"
-                trigger="click"
-                @click="(option: { value?: string | number }) => emit('action', String(option.value), order)"
-                ><t-button :theme="buttonTheme('reset')" variant="outline"
-                  >操作<template #suffix><t-icon name="chevron-down" /></template></t-button
-              ></t-dropdown>
-            </div>
           </div>
           <div class="metric-band" :class="{ lean: !isExpanded(order.id) }">
             <div class="order-summary__business">
               <div class="order-metric">
                 <div class="order-metric__label">成交金额</div>
                 <div class="money">
-                  <span>¥</span><strong class="order-metric__amount">{{ decimal(pricing(order).total) }}</strong>
+                  <span>¥</span><strong class="order-metric__amount">{{ decimal(order.total) }}</strong>
                 </div>
               </div>
               <div class="order-metric">
                 <div class="order-metric__label">收款情况</div>
-                <div class="order-metric__received">已收 {{ currency(pricing(order).net) }}</div>
-                <div v-if="pricing(order).outstanding" class="order-metric__outstanding">
-                  待收 {{ currency(pricing(order).outstanding) }}
+                <div class="order-metric__received">已收 {{ currency(order.received) }}</div>
+                <div v-if="order.outstanding" class="order-metric__outstanding">
+                  待收 {{ currency(order.outstanding) }}
                 </div>
-                <div v-else-if="!pricing(order).refund" class="order-metric__paid">已收齐</div>
-                <div v-if="pricing(order).refund" class="order-metric__outstanding">
-                  待退款 {{ currency(pricing(order).refund) }}
+                <div v-else-if="!order.refund" class="order-metric__paid">已收齐</div>
+                <div v-if="order.refund" class="order-metric__outstanding">
+                  待退款 {{ currency(order.refund) }}
                 </div>
               </div>
               <div class="order-metric">
                 <div class="order-metric__label">发货进度</div>
                 <div class="shipping-value">
-                  <span>已发 {{ shipmentProgress(order).shipped }} / 共 {{ orderQuantity(order) }}</span
-                  ><span class="order-metric__progress-label">{{ shipmentProgress(order).label }}</span>
+                  <span>已发 {{ order.shipped }} / 共 {{ order.quantity }}</span
+                  ><span class="order-metric__progress-label">{{ shipmentLabel(order) }}</span>
                 </div>
                 <t-progress :percentage="orderProgress(order)" :label="false" size="small" />
               </div>
               <div class="order-metric">
                 <div class="order-metric__label">异常</div>
-                <t-space v-if="warnings(order).length" break-line size="small"
-                  ><t-tag v-for="warning in warnings(order)" :key="warning" theme="danger" variant="light">{{
-                    warning === '延期' ? '有延期' : warning
+                <t-space v-if="order.warnings.length" break-line size="small"
+                  ><t-tag v-for="warning in order.warnings" :key="warning" theme="danger" variant="light">{{
+                    warningLabel(warning)
                   }}</t-tag></t-space
                 ><t-tag v-else theme="success" variant="light">无异常</t-tag>
               </div>
@@ -171,7 +137,7 @@
             </div>
             <div class="goods-scroll" tabindex="0" aria-label="商品明细，可横向滚动">
               <t-table
-                row-key="sku"
+                row-key="id"
                 :data="order.lines"
                 :columns="goodsColumns"
                 :pagination="undefined"
@@ -180,16 +146,16 @@
                 <template #product="{ row }"
                   ><div class="order-product">
                     <span
-                      v-if="productImage(order, row)"
+                      v-if="row.imageUrl"
                       class="order-product__preview"
                       role="button"
                       tabindex="0"
                       :aria-label="`查看${row.name}大图`"
-                      @click="previewProduct(order, row)"
-                      @keydown.enter="previewProduct(order, row)"
-                      @keydown.space.prevent="previewProduct(order, row)"
+                      @click="previewProduct(row)"
+                      @keydown.enter="previewProduct(row)"
+                      @keydown.space.prevent="previewProduct(row)"
                     >
-                      <img class="order-product__image" :src="productImage(order, row)" :alt="row.name" /> </span
+                      <img class="order-product__image" :src="row.imageUrl" :alt="row.name" /> </span
                     ><span v-else class="order-product__empty">暂无图片</span>
                     <div class="order-product__text">
                       <span class="order-product__name">{{ row.name }}</span
@@ -204,8 +170,8 @@
                     >（已取消 {{ row.cancelled }}）</span
                   ></template
                 >
-                <template #amount="{ row }">{{ currency(lineAmount(order, row)) }}</template>
-                <template #shipment="{ row }">已发 {{ row.shipped }} / 待发 {{ remaining(row) }}</template>
+                <template #amount="{ row }">{{ currency(row.amount) }}</template>
+                <template #shipment="{ row }">已发 {{ row.shipped }} / 待发 {{ row.pending }}</template>
               </t-table>
               <div class="scroll-hint">横向滚动查看全部商品字段</div>
             </div>
@@ -220,36 +186,32 @@
     >
       <img v-if="previewVisible" :src="previewUrl" :alt="previewTitle" />
     </AdminMediaPreviewDialog>
-    <div class="zdm-admin-pagination">
+    <div v-if="!error && Number(visiblePagination.total) > Number(visiblePagination.pageSize)" class="zdm-admin-pagination">
       <t-pagination v-bind="visiblePagination" @change="emit('pageChange', $event)" />
     </div>
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { PageInfo, TableProps } from 'tdesign-vue-next';
 import {
   AdminListPage,
   AdminMediaPreviewDialog,
   adminFeedback,
-  type ListAction,
   type ListFilter,
   type FilterValues,
 } from '@/components/foundation';
-import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
-import { pricing, remaining, shipmentProgress, warnings, statuses, type Order, type Line } from './model';
-import { salesActions } from './resources';
-import sampleTable from './assets/product-table.png';
-import sampleChair from './assets/product-chair.png';
+import type { SalesOrder, SalesOrderLine, SalesOrderWarning } from '@/services/storeSalesOrders';
+import { statuses } from '../status';
 const props = defineProps<{
-  rows: Order[];
+  rows: SalesOrder[];
+  loading: boolean;
+  error: string;
   tabs: { value: string; label: string }[];
   activeTab: string;
   filters: ListFilter[];
   filterValues: FilterValues;
-  actions: ListAction[];
-  can: (action: string, order?: Order) => boolean;
   expandedOrderIds: Array<string | number>;
   pagination: TableProps['pagination'];
 }>();
@@ -258,9 +220,9 @@ const emit = defineEmits<{
   tabChange: [value: string | number];
   search: [];
   reset: [];
-  action: [action: string, order?: Order];
+  retry: [];
   pageChange: [info: PageInfo];
-  expandChange: [keys: Array<string | number>];
+  expandChange: [id: string];
 }>();
 const visiblePagination = computed(() => ({
   ...props.pagination,
@@ -281,17 +243,13 @@ function changeDates(value: unknown) {
   const dates = Array.isArray(value) ? value : [];
   emit('update:filterValues', { ...props.filterValues, start: dates[0], end: dates[1] });
 }
-const maskPhone = (phone: string) => phone.replace(/^(\d{3})\d+(\d{4})$/, '$1****$2');
 const decimal = (value: number) =>
   value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const currency = (value: number) => `¥ ${decimal(value)}`;
-const dateTime = (value: string) => new Date(value).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16);
+const dateTime = (value: string) => value.replace('T', ' ').slice(0, 16);
 const isExpanded = (id: string) => props.expandedOrderIds.includes(id);
 function toggleExpansion(id: string) {
-  emit(
-    'expandChange',
-    isExpanded(id) ? props.expandedOrderIds.filter((key) => key !== id) : [...props.expandedOrderIds, id],
-  );
+  emit('expandChange', id);
 }
 async function copyNumber(id: string) {
   try {
@@ -301,37 +259,24 @@ async function copyNumber(id: string) {
     await adminFeedback.error('复制失败，请重试');
   }
 }
-const orderQuantity = (order: Order) => order.lines.reduce((sum, line) => sum + line.quantity - line.cancelled, 0);
-const orderProgress = (order: Order) =>
-  Math.round((shipmentProgress(order).shipped / Math.max(1, orderQuantity(order))) * 100);
-const lineAmount = (order: Order, line: Line) =>
-  line.cancelled === line.quantity
-    ? 0
-    : line.billingQuantity * line.price * (order.discountMode === 'items' ? line.discount / 100 : 1);
-const isSampleProduct = (order: Order, line: Line) =>
-  ['CT-001', 'CH-001'].includes(line.sku) && order.logs.some((log) => log.action === '载入示例订单');
+const warningLabels: Record<SalesOrderWarning, string> = {
+  restock: '缺货待补', late: '有延期', refund: '待退款', shipment: '发货异常', payment: '收款异常',
+};
+const warningLabel = (warning: SalesOrderWarning) => warningLabels[warning];
+const shipmentLabel = (order: SalesOrder) => order.pending === 0 ? '全部发货' : order.shipped > 0 ? '部分发货' : '未发货';
+const orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.shipped / Math.max(1, order.quantity) * 100));
 const previewVisible = ref(false);
 const previewUrl = ref('');
 const previewTitle = ref('');
-const productImage = (order: Order, line: Line) =>
-  line.imageUrl || (isSampleProduct(order, line) ? (line.sku === 'CH-001' ? sampleChair : sampleTable) : '');
-function previewProduct(order: Order, line: Line) {
-  const url = productImage(order, line);
-  if (!url) return;
-  previewUrl.value = url;
+watch(() => props.rows, () => {
+  previewVisible.value = false;
+  previewUrl.value = '';
+});
+function previewProduct(line: SalesOrderLine) {
+  if (!line.imageUrl) return;
+  previewUrl.value = line.imageUrl;
   previewTitle.value = line.name;
   previewVisible.value = true;
-}
-function moreActions(order: Order) {
-  const ids = ['copy'];
-  if (order.status === 'pending') ids.unshift('edit', 'confirm');
-  if (order.status !== 'cancelled') ids.push('receipt');
-  ids.push('refund');
-  if (['confirmed', 'shipped'].includes(order.status) && shipmentProgress(order).pending) ids.push('supply');
-  if (!['completed', 'cancelled'].includes(order.status)) ids.push('cancel', 'terms');
-  return ids
-    .filter((id) => props.can(id, order))
-    .map((value) => ({ value, content: salesActions.find((a) => a[0] === value)![1] }));
 }
 const goodsColumns = [
   { colKey: 'product', title: '商品信息', width: 320 },
@@ -343,7 +288,7 @@ const goodsColumns = [
 ];
 </script>
 <style scoped>
-/* Approved source: order-design-v3, scheme 1. Layout only; business handlers retained. */
+/* Approved source: order-design-v3, scheme 1. */
 :global(.admin-layout .page.sales-order-page) {
   background: var(--td-bg-color-page);
 }
@@ -357,6 +302,7 @@ const goodsColumns = [
   margin-inline: auto;
 }
 .sales-order-list > :deep(.zdm-official-list-page) {
+  margin-block-start: var(--td-comp-margin-l);
   padding: 0;
   background: transparent;
 }
@@ -367,6 +313,9 @@ const goodsColumns = [
   border-collapse: separate;
   border-spacing: 0;
 }
+.sales-order-list > :deep(.zdm-official-list-page > .t-table .t-table__empty-row:has(> td > .t-table__empty > .t-empty)) {
+  background: transparent;
+}
 .sales-order-list :deep(.order-card-row),
 .sales-order-list :deep(.order-card-row:hover) {
   background: transparent;
@@ -376,22 +325,18 @@ const goodsColumns = [
   border: 0;
   background: transparent;
 }
+.sales-order-list :deep(.order-card-row:first-child > td) {
+  padding-block-start: 0;
+}
 .sales-order-filter-card :deep(.t-table) {
   display: none;
 }
 .sales-order-filter-card :deep(.zdm-official-list-page__grid-filters) {
   margin-bottom: 0;
 }
-.sales-order-toolbar {
-  margin: var(--td-comp-margin-xl) 0 0;
-}
 .order-card__identity strong {
   font: var(--td-font-mark-medium);
   color: var(--order-identity-color);
-}
-.order-card__actions {
-  flex: none;
-  justify-content: flex-end;
 }
 .goods-scroll {
   min-width: 0;
@@ -463,8 +408,7 @@ const goodsColumns = [
   padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-xl);
   border-bottom: 1px solid var(--td-component-stroke);
 }
-.order-card__identity,
-.order-card__actions {
+.order-card__identity {
   display: flex;
   align-items: center;
   gap: var(--td-comp-margin-s);

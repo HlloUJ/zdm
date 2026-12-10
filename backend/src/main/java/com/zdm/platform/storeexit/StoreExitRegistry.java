@@ -28,6 +28,9 @@ public final class StoreExitRegistry {
     all.add(sql("payment", List.of("store_payment_name_events", "store_payment_names")));
     all.add(indirect("customer-followups", "store_customer_followups", "customer_id", "store_customers"));
     all.add(sql("customers", List.of("store_customers"), List.of("customer-followups")));
+    all.add(indirect("sales-orders-lines", "store_sales_order_lines", "order_id", "store_sales_orders"));
+    all.add(new SqlModule("sales-orders", List.of("store_sales_orders"), List.of("sales-orders-lines"),
+        scope -> new Clause("tenant_id=? AND store_id=?", new Object[]{scope.tenantId(), scope.storeId()})));
     all.add(new SqlModule("catalog-spec-tasks", List.of("catalog_spec_tasks"), List.of(),
         scope -> new Clause("tenant_id=? AND store_id=?", new Object[]{scope.tenantId(), scope.storeId()})));
     all.add(sql("finished-prices", List.of("store_finished_sale_prices")));
