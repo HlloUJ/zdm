@@ -1,6 +1,6 @@
 package com.zdm.platform.order;
 
-import com.zdm.platform.inventory.CityPartnerStoreScope;
+import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.security.DataScope;
 import com.zdm.platform.security.PermissionGuard;
 import java.math.BigDecimal;
@@ -72,20 +72,16 @@ public class StoreSalesOrderService {
   private record Warning(String code, String condition) {}
 
   private final NamedParameterJdbcTemplate jdbc;
-  private final CityPartnerStoreScope scopes;
   private final PermissionGuard permissions;
 
-  public StoreSalesOrderService(NamedParameterJdbcTemplate jdbc, CityPartnerStoreScope scopes,
-      PermissionGuard permissions) {
+  public StoreSalesOrderService(NamedParameterJdbcTemplate jdbc, PermissionGuard permissions) {
     this.jdbc = jdbc;
-    this.scopes = scopes;
     this.permissions = permissions;
   }
 
   @Transactional(readOnly = true)
   public Page list(Query query) {
-    var store = scopes.require();
-    var identity = permissions.identity();
+    var identity = requireStoreIdentity();
     DataScope.requireConfigured(identity);
     var granted = STATUSES.stream().filter(status -> permissions.hasPermission(PREFIX + "." + status + ".view")).toList();
     if (granted.isEmpty()) throw new AccessDeniedException("无权查看销售订单");
@@ -95,12 +91,12 @@ public class StoreSalesOrderService {
     validate(query, status);
 
     var params = new MapSqlParameterSource()
-        .addValue("tenant", store.tenantId()).addValue("store", store.storeId())
+        .addValue("tenant", identity.tenantId()).addValue("store", identity.storeId())
         .addValue("statuses", granted).addValue("status", status).addValue("today", LocalDate.now(STORE_ZONE));
     String scope = SCOPED;
     if (!DataScope.isAll(identity)) {
       scope += " AND o.owner_account_id=:account";
-      params.addValue("account", store.accountId());
+      params.addValue("account", identity.accountId());
     }
     var counts = new LinkedHashMap<String, Long>();
     jdbc.query("SELECT o.status,COUNT(*) AS total FROM store_sales_orders o WHERE " + scope + " GROUP BY o.status",
@@ -125,6 +121,21 @@ public class StoreSalesOrderService {
         order.outstanding(), order.refund(), order.quantity(), order.shipped(), order.pending(), order.warnings(),
         List.copyOf(lines.getOrDefault(order.id(), List.of())))).toList();
     return new Page(status, statuses, owners, items, total);
+  }
+
+  private CurrentIdentity requireStoreIdentity() {
+    CurrentIdentity identity = permissions.identity();
+    if (!"admin".equals(identity.clientCode()) || identity.tenantId() == null || identity.storeId() == null) {
+      throw new AccessDeniedException("请先切换到城市合伙人门店身份");
+    }
+    Boolean enabled = jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM stores
+          WHERE id=:store AND tenant_id=:tenant AND type='cityPartner' AND status='enabled')
+        """, Map.of("store", identity.storeId(), "tenant", identity.tenantId()), Boolean.class);
+    if (!Boolean.TRUE.equals(enabled)) {
+      throw new AccessDeniedException("当前身份不属于可用的城市合伙人门店");
+    }
+    return identity;
   }
 
   private static void validate(Query query, String status) {
