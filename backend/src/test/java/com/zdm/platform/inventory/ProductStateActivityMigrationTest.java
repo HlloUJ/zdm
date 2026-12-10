@@ -1,9 +1,12 @@
 package com.zdm.platform.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.nio.file.Path;
 import java.sql.DriverManager;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -25,6 +28,9 @@ class ProductStateActivityMigrationTest {
    assertThat(value(statement,"SELECT operator_client_code FROM product_state_activity WHERE kind='store-finished' AND record_id=99741")).isEqualTo("supply-chain");
    assertThat(value(statement,"SELECT occurred_at FROM product_state_activity WHERE kind='store-finished' AND record_id=99741")).startsWith("2020-01-02 12:00:00");
    // Preserve the V157 migration assertions above, then use current application code only on the current schema.
+   configuration.target("184").load().migrate();
+   statement.execute("SET @reset_store_product_database=DATABASE()");
+   ScriptUtils.executeSqlScript(connection, new FileSystemResource(Path.of("audit", "reset-store-product-data.sql")));
    configuration.target(org.flywaydb.core.api.MigrationVersion.LATEST).load().migrate();
    long sourceId=Long.parseLong(value(statement,"SELECT new_id FROM catalog_id_migration WHERE type_code=1 AND old_id=99701"));
    var activity=new ProductStateActivityService(new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword())));

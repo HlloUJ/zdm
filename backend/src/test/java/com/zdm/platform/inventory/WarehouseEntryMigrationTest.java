@@ -21,7 +21,8 @@ class WarehouseEntryMigrationTest {
    statement.executeUpdate("INSERT INTO product_state_activity(kind,business_client_code,record_id,state,occurred_at) VALUES('store-finished','store',99173,'warehouse','2026-10-23')");
    statement.executeUpdate("INSERT INTO store_finished_operation_logs(tenant_id,store_id,listing_id,finished_product_id,product_name,operation_type,operation_summary,before_status,after_status,change_details,operator_name,operated_at) VALUES(1,99173,99173,99171,'门店迁移商品','OFF_SHELF','下架','selling','warehouse',JSON_OBJECT('下架原因','门店价格调整','详细说明','门店说明'),'门店人','2026-10-23 08:00:00')");
    String productsBefore;try(var rows=statement.executeQuery("SELECT CONCAT(name,':',created_at) FROM finished_products WHERE id=99171")){rows.next();productsBefore=rows.getString(1);}
-   Flyway.configure().dataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword()).load().migrate();
+   // The V186 reset retires the historical store ingress checked below.
+   Flyway.configure().dataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword()).target("184").load().migrate();
    try(var rows=statement.executeQuery("SELECT business_client_code,warehouse_entry_type,warehouse_entry_reason,warehouse_entry_detail FROM product_state_activity WHERE kind='finished' AND record_id=(SELECT new_id FROM catalog_id_migration WHERE type_code=1 AND old_id=99171) ORDER BY business_client_code")) {
     assertThat(rows.next()).isTrue(); assertThat(rows.getString(1)).isEqualTo("admin"); assertThat(rows.getString(2)).isEqualTo("recycleRestore"); assertThat(rows.getString(3)).isNull(); assertThat(rows.getString(4)).isNull();
     assertThat(rows.next()).isTrue(); assertThat(rows.getString(1)).isEqualTo("supply-chain"); assertThat(rows.getString(2)).isEqualTo("offShelf"); assertThat(rows.getString(3)).isEqualTo("真实供应链下架原因"); assertThat(rows.getString(4)).isEqualTo("供应链说明");

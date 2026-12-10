@@ -1733,6 +1733,29 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void clearRecyclePreservesReselectionAfterCollectingItsCandidates() {
+    long productId = salePriceFixture();
+    var previous = products.changeStatus(productId, "recycle", null, null);
+    StoreAccessoryProductService clearing = org.mockito.Mockito.spy(org.springframework.test.util.AopTestUtils
+        .<StoreAccessoryProductService>getUltimateTargetObject(products));
+    // Replace the original selection after the candidate query, before the purge acquires its row lock.
+    org.mockito.Mockito.doAnswer(invocation -> {
+      products.purge(productId);
+      products.select(List.of(productId));
+      products.changeStatus(productId, "recycle", null, null);
+      return invocation.callRealMethod();
+    }).when(clearing).purge(org.mockito.ArgumentMatchers.eq(productId),
+        org.mockito.ArgumentMatchers.nullable(String.class));
+
+    assertThatThrownBy(clearing::clearRecycle).isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("重新选入");
+    var replacement = products.detail(productId);
+    assertThat(replacement.editVersion()).isNotEqualTo(previous.editVersion());
+    assertThat(replacement.localStatus()).isEqualTo("recycle");
+  }
+
+  @Test
+  @Transactional
   void allHeldStatesShareStockOutAndOnlyExistingRecycleItemsAreCleared() {
     long listing=salePriceFixture();
     products.changeStatus(listing,"recycle",null,null);

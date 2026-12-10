@@ -487,19 +487,16 @@ public class StoreAccessoryProductService {
   }
 
   @Transactional
-  public void purgeBatch(List<Long> ids) {
-    for (Long id : ids) { purge(id); }
-  }
-
-  @Transactional
   public void clearRecycle() {
     var store = scopes.require();
-    List<Long> ids = jdbc.queryForList("""
-        SELECT listing.accessory_product_id FROM store_accessory_products listing
+    var recycled = jdbc.queryForList("""
+        SELECT listing.accessory_product_id, listing.edit_version FROM store_accessory_products listing
         JOIN accessory_products product ON product.id = listing.accessory_product_id
         WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle' AND product.total_stock > 0
-        """, Long.class, store.tenantId(), store.storeId());
-    purgeBatch(ids);
+        """, store.tenantId(), store.storeId());
+    for (var row : recycled) {
+      purge(number(row.get("accessory_product_id")), (String) row.get("edit_version"));
+    }
   }
 
   @Transactional
