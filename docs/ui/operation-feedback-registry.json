@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "4c9201497903487aa4925c57ce6abc51d56fbbeb848cc19c419cd9ced682ff34",
+      "script": "87c40f18471a7d5a36330b837fa50b5418ec842e5569fd4d64ddaf19eaf1a345",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -4658,7 +4658,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 227,
+      "patchCount": 229,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5685,6 +5685,18 @@
         {
           "before": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n",
           "after": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <span :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <t-form-item\n                            v-if=\"layeredSpecError(row.id, field.key)\"\n                            label-width=\"0\"\n                            v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                          >\n                            {{ row[field.key] || '-' }}\n                          </t-form-item>\n                          <span v-else :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n",
+          "after": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n  const errors = new Map<number, Record<string, string>>();\n  if (!specSubmitted.value || isOperationsEdit.value) return errors;\n  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));\n  const activeIds = new Set(specRows.value.map(({ id }) => id));\n  const rows = salesSpecRows.value;\n  rows.forEach((row, rowIndex) => {\n    const rowErrors: Record<string, string> = {};\n    for (const field of fields) {\n      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};\n      // A merged cell must show the error even if it comes from a row below the visible cell.\n      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {\n        if (!activeIds.has(member.id)) continue;\n        const message = attributeMessage(field, member[field.key], member);\n        if (message) {\n          rowErrors[field.key] = message;\n          break;\n        }\n      }\n    }\n    errors.set(row.id, rowErrors);\n  });\n  return errors;\n});\nconst layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n"
         }
       ]
     },

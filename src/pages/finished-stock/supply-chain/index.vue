@@ -469,7 +469,14 @@
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <template v-if="displayLayeredFields.includes(field.key)">
-                          <span :class="{ 'readonly-spec-value': isOperationsEdit }">{{ row[field.key] || '-' }}</span>
+                          <t-form-item
+                            v-if="layeredSpecError(row.id, field.key)"
+                            label-width="0"
+                            v-bind="fieldFeedback(true, layeredSpecError(row.id, field.key))"
+                          >
+                            {{ row[field.key] || '-' }}
+                          </t-form-item>
+                          <span v-else :class="{ 'readonly-spec-value': isOperationsEdit }">{{ row[field.key] || '-' }}</span>
                           <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                             <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                           </div>
@@ -2236,6 +2243,31 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
+const layeredSpecErrors = computed(() => {
+  const errors = new Map<number, Record<string, string>>();
+  if (!specSubmitted.value || isOperationsEdit.value) return errors;
+  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));
+  const activeIds = new Set(specRows.value.map(({ id }) => id));
+  const rows = salesSpecRows.value;
+  rows.forEach((row, rowIndex) => {
+    const rowErrors: Record<string, string> = {};
+    for (const field of fields) {
+      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};
+      // A merged cell must show the error even if it comes from a row below the visible cell.
+      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {
+        if (!activeIds.has(member.id)) continue;
+        const message = attributeMessage(field, member[field.key], member);
+        if (message) {
+          rowErrors[field.key] = message;
+          break;
+        }
+      }
+    }
+    errors.set(row.id, rowErrors);
+  });
+  return errors;
+});
+const layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';
 const styledSpecColumns = computed(() =>
   withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),
 );
