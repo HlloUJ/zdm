@@ -27,9 +27,10 @@ public class BundleController {
   }
   @GetMapping("/page") @Transactional(readOnly=true)
   public ApiResponse<?> page(@RequestParam(defaultValue="all") String tab,@RequestParam(defaultValue="") String keyword,
-      @RequestParam(required=false) String member,@RequestParam(defaultValue="1") int page) {
+      @RequestParam(required=false) String member,@RequestParam(defaultValue="1") int page,
+      @RequestParam(defaultValue="10") int pageSize) {
     var s=operations.store();
-    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"page",reader.search(s,tab,keyword,member,page)));
+    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"page",reader.search(s,tab,keyword,member,page,pageSize)));
   }
   @GetMapping("/suggestions") @Transactional(readOnly=true)
   public ApiResponse<?> suggestions(@RequestParam String tab,@RequestParam String keyword) {

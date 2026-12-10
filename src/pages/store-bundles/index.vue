@@ -38,16 +38,7 @@
           <t-alert v-if="listError" theme="error" :message="listError"
             ><template #operation><t-link @click="refresh">重试</t-link></template></t-alert
           >
-          <footer class="bh-pagination">
-            <t-pagination
-              v-model:current="page"
-              :page-size="10"
-              :total="result?.total ?? 0"
-              :total-content="() => '共 ' + (result?.total ?? 0) + (grouped ? ' 款商品' : ' 套')"
-              :show-page-size="false"
-              :show-jumper="false"
-            />
-          </footer>
+          <AdminPagination v-model:current="page" v-model:page-size="pageSize" :total="result?.total ?? 0" />
         </div>
       </main>
     </div>
@@ -149,7 +140,7 @@
 import { computed, ref, shallowRef, watch, onBeforeUnmount, nextTick } from 'vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
-import { AdminConfirmDialog, AdminDialog } from '@/components/foundation';
+import { AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';
 import { getLoginUser } from '@/services/auth';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import registry from '@/components/foundation/actions/button-functions.json';
@@ -175,6 +166,7 @@ import './layout.css';
 const names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };
 const tab = ref<Tab>('all'),
   page = ref(1),
+  pageSize = ref(10),
   keyword = ref(''),
   chosen = ref(''),
   applied = ref(''),
@@ -226,10 +218,10 @@ async function refresh() {
   const seq = ++listSeq;
   listError.value = '';
   try {
-    const data = await getPage(tab.value, applied.value, exact.value, page.value);
+    const data = await getPage(tab.value, applied.value, exact.value, page.value, pageSize.value);
     if (seq !== listSeq) return;
     context.value = data.context;
-    const last = Math.max(1, Math.ceil(data.page.total / 10));
+    const last = Math.max(1, Math.ceil(data.page.total / pageSize.value));
     if (page.value > last) {
       page.value = last;
       return;
@@ -243,7 +235,7 @@ async function refresh() {
   }
 }
 watch(
-  [page, tab, applied, exact],
+  [page, pageSize, tab, applied, exact],
   () => {
     selected.value = [];
     result.value = undefined;

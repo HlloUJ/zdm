@@ -90,20 +90,21 @@ public class BundleReader {
         });
     return ids.stream().map(current::get).filter(Objects::nonNull).toList();
   }
-  Page search(Store s,String tab,String term,String selected,int page) {
-    if(page<1) throw new IllegalArgumentException("分页参数无效");
+  Page search(Store s,String tab,String term,String selected,int page,int pageSize) {
+    if(page<1 || (pageSize!=10 && pageSize!=20 && pageSize!=50)) throw new IllegalArgumentException("分页参数无效");
     var args=scope(s);
     Map<String,Long> counts=new HashMap<>(Map.of("warehouse",0L,"selling",0L,"recycle",0L));
     db.query("SELECT shelf,COUNT(*) FROM store_bundles WHERE tenant_id=:tenant AND store_id=:store GROUP BY shelf",args,
         (org.springframework.jdbc.core.RowCallbackHandler)r->counts.put(r.getString(1),r.getLong(2)));
     counts.put("all",counts.get("warehouse")+counts.get("selling"));
     String source=match(s,tab,term,selected,args);
-    args.put("offset",((long)page-1)*10);
+    args.put("offset",((long)page-1)*pageSize);
+    args.put("limit",pageSize);
     boolean grouped=!tab.equals("recycle") && (!term.isBlank()||selected!=null&&!selected.isBlank());
     String distinct=grouped?"m.member_type,m.product_id":"b.id";
     long total=db.queryForObject("SELECT COUNT(DISTINCT "+distinct+") "+source,args,Long.class);
     if(total==0) return new Page(List.of(),List.of(),0,counts);
-    String limit="LIMIT 10 OFFSET :offset";
+    String limit="LIMIT :limit OFFSET :offset";
     if(!grouped) {
       var ids=db.queryForList("SELECT b.id "+source+" GROUP BY b.id,b.created_at ORDER BY b.created_at DESC,b.id DESC "+limit,args,Long.class);
       return new Page(hydrate(s,ids),List.of(),total,counts);

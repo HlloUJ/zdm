@@ -1786,7 +1786,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "fb954588596dc411f2c9ec0edbbb9baf27a9d2267526eaf6215a507e185b2800",
+      "script": "a5681d290a8b15705865d14ff7c2446ce026aaa9090f5b34589a7a65e768ebe3",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1947,7 +1947,7 @@
     },
     "src/pages/store-bundles/index.vue": {
       "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
-      "patchCount": 2,
+      "patchCount": 7,
       "patches": [
         {
           "before": "    const c = await getCatalog();",
@@ -1956,6 +1956,26 @@
         {
           "before": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.id.split(':')[1]));\n    if (seq !== detailSeq) return;\n",
           "after": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n"
+        },
+        {
+          "before": "          >\n          <footer class=\"bh-pagination\">\n            <t-pagination\n              v-model:current=\"page\"\n              :page-size=\"10\"\n              :total=\"result?.total ?? 0\"\n              :total-content=\"() => '共 ' + (result?.total ?? 0) + (grouped ? ' 款商品' : ' 套')\"\n              :show-page-size=\"false\"\n              :show-jumper=\"false\"\n            />\n          </footer>\n        </div>\n",
+          "after": "          >\n          <AdminPagination v-model:current=\"page\" v-model:page-size=\"pageSize\" :total=\"result?.total ?? 0\" />\n        </div>\n"
+        },
+        {
+          "before": "import AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport { AdminConfirmDialog, AdminDialog } from '@/components/foundation';\nimport { getLoginUser } from '@/services/auth';\n",
+          "after": "import AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport { AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';\nimport { getLoginUser } from '@/services/auth';\n"
+        },
+        {
+          "before": "  page = ref(1),\n  keyword = ref(''),\n",
+          "after": "  page = ref(1),\n  pageSize = ref(10),\n  keyword = ref(''),\n"
+        },
+        {
+          "before": "  try {\n    const data = await getPage(tab.value, applied.value, exact.value, page.value);\n    if (seq !== listSeq) return;\n    context.value = data.context;\n    const last = Math.max(1, Math.ceil(data.page.total / 10));\n    if (page.value > last) {\n",
+          "after": "  try {\n    const data = await getPage(tab.value, applied.value, exact.value, page.value, pageSize.value);\n    if (seq !== listSeq) return;\n    context.value = data.context;\n    const last = Math.max(1, Math.ceil(data.page.total / pageSize.value));\n    if (page.value > last) {\n"
+        },
+        {
+          "before": "watch(\n  [page, tab, applied, exact],\n  () => {\n",
+          "after": "watch(\n  [page, pageSize, tab, applied, exact],\n  () => {\n"
         }
       ]
     },

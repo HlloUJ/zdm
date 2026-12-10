@@ -10,9 +10,9 @@ export interface Results {
   total: number;
   counts: Record<Tab, number>;
 }
-export const getPage = (tab: Tab, keyword: string, member: string, page: number) =>
+export const getPage = (tab: Tab, keyword: string, member: string, page: number, pageSize: number) =>
   request<{ context: string; page: Results }>(
-    base + '/page?' + new URLSearchParams({ tab, keyword, member, page: String(page) }),
+    base + '/page?' + new URLSearchParams({ tab, keyword, member, page: String(page), pageSize: String(pageSize) }),
   );
 export const suggest = (tab: Tab, keyword: string) =>
   request<Product[]>(base + '/suggestions?' + new URLSearchParams({ tab, keyword }));

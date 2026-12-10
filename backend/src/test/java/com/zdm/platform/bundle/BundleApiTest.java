@@ -2,6 +2,9 @@ package com.zdm.platform.bundle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.zdm.platform.inventory.StoreAccessoryProductService;
 import com.zdm.platform.inventory.StoreFinishedProductService;
 import com.zdm.platform.inventory.StoreSelectionCatalog;
@@ -24,6 +27,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc(addFilters = false)
 @Testcontainers
 class BundleApiTest extends SpringContainerTestSupport {
   @Container static final MySQLContainer<?> MYSQL = com.zdm.platform.support.MySqlTestDatabase.create()
@@ -34,6 +38,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     r.add("spring.datasource.password", MYSQL::getPassword);
   }
   @Autowired JdbcTemplate db;
+  @Autowired org.springframework.test.web.servlet.MockMvc mvc;
   @Autowired BundleReader reader;
   @Autowired BundleOperations operations;
   @Autowired BundleController controller;
@@ -69,11 +74,11 @@ class BundleApiTest extends SpringContainerTestSupport {
     var first=operations.save(context,null,List.of(a,b));
     var replacement=operations.save(context,null,List.of(a,c));
     operations.change(context,first,"shelf");
-    assertThat(reader.search(scope,"selling","",a.id(),1).hits().getFirst().matches()).extracting(BundleReader.Bundle::id).containsExactly(first);
-    var hit=reader.search(scope,"selling","服务1","",1).hits().getFirst();
+    assertThat(reader.search(scope,"selling","",a.id(),1,10).hits().getFirst().matches()).extracting(BundleReader.Bundle::id).containsExactly(first);
+    var hit=reader.search(scope,"selling","服务1","",1,10).hits().getFirst();
     assertThat(hit.product().price()).containsExactly("0.00","0.00");
     assertThat(reader.suggest(scope,"selling","68943")).isEmpty();
-    assertThat(reader.search(scope,"selling","服务3","",1).hits()).isEmpty();
+    assertThat(reader.search(scope,"selling","服务3","",1,10).hits()).isEmpty();
     assertThatThrownBy(()->operations.save(context,null,List.of(b,a))).hasMessage("组合已存在");
     operations.change(context,first,"delete");
     operations.change(context,replacement,"delete");
@@ -81,13 +86,58 @@ class BundleApiTest extends SpringContainerTestSupport {
     var batch=controller.actions(new BundleController.Action(context,"restore-stock",List.of(first,replacement))).data();
     assertThat(batch.successCount()).isEqualTo(1);
     assertThat(batch.failures()).containsExactly(new BundleController.Failure(first,"组合已存在"));
-    assertThat(reader.search(scope,"selling","",a.id(),1).hits()).isEmpty();
+    assertThat(reader.search(scope,"selling","",a.id(),1,10).hits()).isEmpty();
     login(other,BundleOperations.MANAGE);
     var otherScope=operations.store();
-    assertThat(reader.search(otherScope,"all","","",1).total()).isZero();
+    assertThat(reader.search(otherScope,"all","","",1,10).total()).isZero();
     assertThatThrownBy(()->operations.change(context,first,"purge")).isInstanceOf(AccessDeniedException.class);
     assertThatThrownBy(()->operations.change(StoreSelectionCatalog.key(otherScope),first,"purge")).hasMessage("组合套装不存在");
     assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(otherScope),null,List.of(a,b))).hasMessage("商品当前不可挑选");
+  }
+  @Test void pageSizePaginatesBundlesAndMemberGroupsAndKeepsRecycleUngrouped() throws Exception {
+    long store = 68360;
+    int firstId = 683600;
+    db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,'分页门店','cityPartner','enabled')", store);
+    // A shared member and a different second member make group counts differ from bundle counts.
+    for (int i = 0; i <= 53; i++) {
+      db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name)"
+          + " VALUES(?,1,?,?,1,1,'店员')", firstId + i, store, "分页服务" + i);
+    }
+    for (int i = 1; i <= 76; i++) {
+      boolean recycled = i > 53;
+      int member = firstId + (recycled ? i - 53 : i);
+      int bundle = firstId + i;
+      db.update("INSERT INTO store_bundles(id,store_id,tenant_id,shelf,member_signature,created_at)"
+          + " VALUES(?,?,1,?,?,'2026-01-01 00:00:00')",bundle,store,recycled ? "recycle" : "warehouse",String.valueOf(bundle));
+      db.update("INSERT INTO store_bundle_members(bundle_id,member_type,product_id,product_name,quantity,position_index)"
+          + " VALUES(?,'service',?,'公共服务',1,0),(?,'service',?,'搭配服务',1,1)",bundle,firstId,bundle,member);
+    }
+    login(store, BundleOperations.MANAGE);
+    String path = "/api/admin/store-bundles/page";
+    mvc.perform(get(path)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.page.total").value(53))
+        .andExpect(jsonPath("$.data.page.bundles.length()").value(10));
+    mvc.perform(get(path).param("pageSize","20").param("page","2")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.page.bundles.length()").value(20))
+        .andExpect(jsonPath("$.data.page.bundles[0].id").value(firstId + 33));
+    mvc.perform(get(path).param("pageSize","50").param("page","2")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.page.bundles.length()").value(3))
+        .andExpect(jsonPath("$.data.page.bundles[0].id").value(firstId + 3));
+
+    var grouped = reader.search(operations.store(),"all","分页","",1,20);
+    assertThat(grouped.total()).isEqualTo(54);
+    assertThat(grouped.hits()).hasSize(20);
+    assertThat(grouped.hits().getFirst().matches()).hasSize(53);
+    mvc.perform(get(path).param("keyword","分页").param("pageSize","20").param("page","2"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.hits.length()").value(20))
+        .andExpect(jsonPath("$.data.page.hits[0].product.id").value("service:" + (firstId + 20)));
+    mvc.perform(get(path).param("tab","recycle").param("keyword","分页").param("pageSize","20").param("page","2"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.total").value(23))
+        .andExpect(jsonPath("$.data.page.bundles.length()").value(3))
+        .andExpect(jsonPath("$.data.page.bundles[0].id").value(firstId + 56))
+        .andExpect(jsonPath("$.data.page.hits.length()").value(0));
+    mvc.perform(get(path).param("pageSize","15")).andExpect(status().isBadRequest());
+    mvc.perform(get(path).param("page","0")).andExpect(status().isBadRequest());
   }
   @Test void productMembersUseTheirOwnStoreListingAcrossUpstreamPurgeAndReselection() {
     long a=68101, b=68102, source=68109;
@@ -104,21 +154,21 @@ class BundleApiTest extends SpringContainerTestSupport {
     db.update("UPDATE store_finished_products SET status='recycle' WHERE store_id=? AND finished_product_id=?",b,source);
     login(b,BundleOperations.MANAGE);
     var scope=operations.store();
-    var old=reader.search(scope,"selling","","",1).bundles().getFirst();
+    var old=reader.search(scope,"selling","","",1,10).bundles().getFirst();
     var product=old.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow();
     assertThat(product.product().sourceStatus()).isEqualTo("回收站");
     assertThat(product.quantity()).isEqualTo(2);
     assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(scope),null,List.of(new BundleOperations.Input("finished:"+source,BigDecimal.ONE),member(b)))).hasMessage("商品当前不可挑选");
     db.update("DELETE FROM store_finished_products WHERE store_id=? AND finished_product_id=?",b,source);
-    var deleted=reader.search(scope,"selling","","",1).bundles().getFirst().members().getFirst();
+    var deleted=reader.search(scope,"selling","","",1,10).bundles().getFirst().members().getFirst();
     assertThat(deleted.product().sourceStatus()).isEqualTo("彻底删除");
     assertThat(deleted.quantity()).isEqualTo(2);
     db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",b,source);
-    var after=reader.search(scope,"selling","","",1).bundles().getFirst();
+    var after=reader.search(scope,"selling","","",1,10).bundles().getFirst();
     assertThat(after.id()).isEqualTo(old.id());
     assertThat(after.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
     login(a,BundleOperations.MANAGE);
-    var other=reader.search(operations.store(),"selling","","",1).bundles().getFirst();
+    var other=reader.search(operations.store(),"selling","","",1,10).bundles().getFirst();
     assertThat(other.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
   }
 
@@ -173,7 +223,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     accessoryProducts.changeStatus(68201L, "recycle", null, null);
     accessoryProducts.changeStatus(68201L, "warehouse", null, null);
 
-    var retained = reader.search(scope, "selling", "", "", 1).bundles().getFirst();
+    var retained = reader.search(scope, "selling", "", "", 1,10).bundles().getFirst();
     assertThat(retained.id()).isEqualTo(bundle);
     assertThat(retained.members()).filteredOn(m -> !m.product().kind().equals("服务"))
         .allSatisfy(m -> assertThat(m.product().sourceStatus()).isEqualTo("已放入仓库"));
@@ -212,7 +262,7 @@ class BundleApiTest extends SpringContainerTestSupport {
       assertThat(List.of(first.get(15,java.util.concurrent.TimeUnit.SECONDS),second.get(15,java.util.concurrent.TimeUnit.SECONDS)))
           .containsExactlyInAnyOrder("saved","组合已存在");
     }
-    assertThat(reader.search(operations.store(),"all","","",1).total()).isOne();
+    assertThat(reader.search(operations.store(),"all","","",1,10).total()).isOne();
   }
   @Test void invalidQuantityAndUnpricedSku() {
     assertThatThrownBy(()->BundleOperations.validate(List.of(member(1),new BundleOperations.Input("accessory:2",new BigDecimal("1.5")))))
