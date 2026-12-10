@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {realpathSync} from 'node:fs';
-import {storeProductCutoverOptions,verifyReviewedCombination} from '../dev/acceptance-reviewed-combination.mjs';
+import {mkdtempSync,realpathSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {reviewedDevelopment,storeProductCutoverOptions,verifyReviewedCombination} from '../dev/acceptance-reviewed-combination.mjs';
 
 test('ordinary preview updates and recovery do not arm the database reset', () => {
   for (const action of ['publish','sync','recover']) assert.equal(storeProductCutoverOptions(action,[]),null);
@@ -27,4 +29,12 @@ test('an explicitly reviewed preview requires its exact previous version and tas
   };
   assert.throws(()=>verifyReviewedCombination({...proposed,run}),/双亲|父提交/);
   assert.throws(()=>verifyReviewedCombination({...proposed,run,tasks:[...proposed.tasks,{branch:'another',revision:main}]}),/其他任务/);
+});
+
+test('an unrelated or missing validation receipt cannot authorise a reviewed publication', t => {
+  const common=mkdtempSync(join(tmpdir(),'reviewed-evidence-'));
+  t.after(()=>rmSync(common,{recursive:true,force:true}));
+  const check=run=>reviewedDevelopment('.', 'a'.repeat(40), common, 'b'.repeat(40), run);
+  assert.throws(()=>check('invalid'),/运行编号无效/);
+  assert.throws(()=>check('1700000000000-1234'),/不属于当前候选/);
 });

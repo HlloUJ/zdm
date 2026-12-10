@@ -6,7 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from './acceptance-runtime.mjs';
-import { storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
+import { reviewedDevelopment, storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
 import { published } from './quality-entry.mjs';
 import { contextVariable, locked, measured, observe, observer, ready, rootFor } from './quality/timing-events.mjs';
 
@@ -39,11 +39,12 @@ export function acceptance(cwd, command, argument, ...adapters) {
   }, source || {});
 }
 
-function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, checkDevelopment = directory => {
-  published(directory, ['dev']);
+function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, checkDevelopment = (directory, cutover) => {
   const head=run(directory,'git',['rev-parse','HEAD']);
   const base=run(directory,'git',['rev-parse','refs/remotes/origin/main']);
   const common=realpathSync(run(directory,'git',['rev-parse','--path-format=absolute','--git-common-dir']));
+  if (cutover) reviewedDevelopment(directory, base, common, head, process.env.ZDM_REVIEWED_SOURCE_DEV_RUN);
+  else published(directory, ['dev']);
   const report=new EvidenceStore(common).report('dev',{head,base});
   if (report?.status!=='passed' || report.tree!==run(directory,'git',['rev-parse','HEAD^{tree}']))
     throw Error('5274 缺少当前源码树的开发验证回执');
@@ -95,7 +96,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     const taskGit = inRepo(cwd);
     validated = taskGit('rev-parse', 'HEAD');
     if (!taskGit('branch','--show-current') || taskGit('branch','--show-current') === 'main') throw Error('请在任务分支发布。');
-    evidence=checkDevelopment(cwd);
+    evidence=checkDevelopment(cwd, cutover);
   }
   try {
     mkdirSync(lockPath);

@@ -13,6 +13,19 @@ export function storeProductCutoverOptions(command, args) {
   return {directory:realpathSync(directory), revision, project, database};
 }
 
+// An explicitly supplied run must also pass the published validator's current-input and
+// log-integrity check. This lets the two isolated checkouts finish their full gates independently.
+export function reviewedDevelopment(directory, base, common, head, runId) {
+  if (!runId) return published(directory, ['dev'], base);
+  if (!/^\d{13}-[a-f0-9-]+$/.test(runId)) throw Error('开发验证运行编号无效');
+  const report = new EvidenceStore(common).report('dev', {head, base});
+  if (report?.run !== runId || report.standard !== 'V1.2' || report.status !== 'passed' ||
+      report.head !== head || report.base !== base || report.pending.length) {
+    throw Error('指定开发验证尚未通过或不属于当前候选及主线');
+  }
+  published(directory, ['assert-dev'], base);
+}
+
 export function verifyReviewedCombination({cutover, cwd, commonDir, main, state, branch, revision, tasks, run}) {
   const dir = cutover.directory;
   const git = (...args) => run(dir, 'git', args);
@@ -32,7 +45,7 @@ export function verifyReviewedCombination({cutover, cwd, commonDir, main, state,
       'backend/src/main/resources/db/migration/V186__use_store_catalog_product_keys.sql')
     throw Error('本次门店商品切换只允许引入 V186 迁移');
   // Execute the verification policy from the published main revision against this exact merge.
-  published(dir, ['dev'], main);
+  reviewedDevelopment(dir, main, commonDir, cutover.revision, process.env.ZDM_REVIEWED_COMBINATION_DEV_RUN);
   exact();
   const proof = new EvidenceStore(commonDir);
   const report=proof.report('dev',{head:cutover.revision,base:main});
