@@ -50,6 +50,7 @@ const salesPage = productWarehouseUrl('/store/order-management/sales');
 const prototypePage = productWarehouseUrl('/store/order-management/fulfillment');
 
 test('sales orders list is empty with an old prototype cache and never shows demo data on API failure', async ({ page }) => {
+  await page.setViewportSize({ width: 1184, height: 860 });
   await setup(page);
   const legacy = '{"version":1,"context":{"tenantId":1,"storeId":2,"identityId":7,"accountId":7},"orders":[{"id":"XS-DEMO-001","customerName":"旧演示客户"}]}';
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: legacyCacheKey, value: legacy });
@@ -65,8 +66,11 @@ test('sales orders list is empty with an old prototype cache and never shows dem
     await expect(page.locator('.t-tabs__nav-item').filter({ hasText: new RegExp('^' + label + '（0）$') })).toBeVisible();
   const queryCard = page.locator('.sales-order-filter-card');
   const results = page.locator('.sales-order-list > .zdm-official-list-page');
-  const emptyOrderList = results.getByText('暂无订单', { exact: true });
+  const emptyRow = results.locator('.t-table__empty-row');
+  const emptyOrderList = emptyRow.getByText('暂无订单', { exact: true });
   await expect(emptyOrderList).toBeVisible();
+  await expect(emptyRow.locator('.t-empty__image svg')).toBeVisible();
+  await expect(emptyRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(queryCard.getByText('暂无订单', { exact: true })).toHaveCount(0);
   await expect.poll(async () => {
     const [queryBox, resultBox] = await Promise.all([queryCard.boundingBox(), results.boundingBox()]);

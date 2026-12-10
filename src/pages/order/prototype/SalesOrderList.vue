@@ -30,7 +30,7 @@
         showHeader: false,
         tableLayout: 'fixed',
         rowClassName: 'order-card-row',
-        empty: error || loading ? ' ' : '暂无订单',
+        empty: error || loading ? ' ' : undefined,
       }"
       @page-change="emit('pageChange', $event)"
     >
@@ -38,6 +38,9 @@
         <t-alert theme="error" :message="error">
           <template #operation><t-link theme="primary" @click="emit('retry')">重试</t-link></template>
         </t-alert>
+      </template>
+      <template v-if="!error && !loading" #empty>
+        <t-empty size="small" title="暂无订单" />
       </template>
       <template #order="{ row: order }">
         <article class="order-card" :data-order-id="order.id">
@@ -309,6 +312,9 @@ const goodsColumns = [
 .sales-order-list > :deep(.zdm-official-list-page > .t-table > .t-table__content > table) {
   border-collapse: separate;
   border-spacing: 0;
+}
+.sales-order-list > :deep(.zdm-official-list-page > .t-table .t-table__empty-row:has(> td > .t-table__empty > .t-empty)) {
+  background: transparent;
 }
 .sales-order-list :deep(.order-card-row),
 .sales-order-list :deep(.order-card-row:hover) {
