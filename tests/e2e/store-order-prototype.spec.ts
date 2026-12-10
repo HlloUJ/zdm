@@ -63,7 +63,15 @@ test('sales orders list is empty with an old prototype cache and never shows dem
   await page.goto(salesPage);
   for (const label of ['待确认', '已确认', '已发货', '已完成', '已取消'])
     await expect(page.locator('.t-tabs__nav-item').filter({ hasText: new RegExp('^' + label + '（0）$') })).toBeVisible();
-  await expect(page.getByText('暂无订单', { exact: true })).toBeVisible();
+  const queryCard = page.locator('.sales-order-filter-card');
+  const results = page.locator('.sales-order-list > .zdm-official-list-page');
+  const emptyOrderList = results.getByText('暂无订单', { exact: true });
+  await expect(emptyOrderList).toBeVisible();
+  await expect(queryCard.getByText('暂无订单', { exact: true })).toHaveCount(0);
+  await expect.poll(async () => {
+    const [queryBox, resultBox] = await Promise.all([queryCard.boundingBox(), results.boundingBox()]);
+    return queryBox && resultBox ? resultBox.y - (queryBox.y + queryBox.height) : 0;
+  }).toBeGreaterThan(0);
   await expect(page.getByText(/旧演示客户|XS-DEMO|示例订单/)).toHaveCount(0);
   await expect(page.locator('.order-card, .zdm-admin-pagination')).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), legacyCacheKey)).toBe(legacy);
@@ -75,7 +83,7 @@ test('sales orders list is empty with an old prototype cache and never shows dem
   await expect(page.locator('.order-card')).toHaveCount(0);
   fail = false;
   await page.getByText('重试', { exact: true }).click();
-  await expect(page.getByText('暂无订单', { exact: true })).toBeVisible();
+  await expect(emptyOrderList).toBeVisible();
   expect(writes).toEqual([]);
 });
 

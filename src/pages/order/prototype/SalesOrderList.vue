@@ -1,5 +1,27 @@
 <template>
   <div class="sales-order-list">
+    <div class="sales-order-filter-card">
+      <AdminListPage
+        :tabs="tabs"
+        :active-tab="activeTab"
+        :filters="designFilters"
+        :filter-values="filterValues"
+        :table-props="{ data: [], columns: [], rowKey: 'id', showHeader: false }"
+        @update:filter-values="emit('update:filterValues', $event)"
+        @tab-change="emit('tabChange', $event)"
+        @search="emit('search')"
+        @reset="emit('reset')"
+      >
+        <template #filter-createdRange
+          ><t-date-range-picker
+            :value="dateRange"
+            data-design-control="order-filter-dates"
+            :placeholder="['开始日期', '结束日期']"
+            clearable
+            @change="changeDates"
+        /></template>
+      </AdminListPage>
+    </div>
     <AdminListPage
       :table-props="{
         rowKey: 'id',
@@ -12,30 +34,8 @@
       }"
       @page-change="emit('pageChange', $event)"
     >
-      <template #topContent>
-        <div class="sales-order-filter-card">
-          <AdminListPage
-            :tabs="tabs"
-            :active-tab="activeTab"
-            :filters="designFilters"
-            :filter-values="filterValues"
-            :table-props="{ data: [], columns: [], rowKey: 'id', showHeader: false }"
-            @update:filter-values="emit('update:filterValues', $event)"
-            @tab-change="emit('tabChange', $event)"
-            @search="emit('search')"
-            @reset="emit('reset')"
-          >
-            <template #filter-createdRange
-              ><t-date-range-picker
-                :value="dateRange"
-                data-design-control="order-filter-dates"
-                :placeholder="['开始日期', '结束日期']"
-                clearable
-                @change="changeDates"
-            /></template>
-          </AdminListPage>
-        </div>
-        <t-alert v-if="error" theme="error" :message="error">
+      <template v-if="error" #topContent>
+        <t-alert theme="error" :message="error">
           <template #operation><t-link theme="primary" @click="emit('retry')">重试</t-link></template>
         </t-alert>
       </template>
@@ -299,6 +299,7 @@ const goodsColumns = [
   margin-inline: auto;
 }
 .sales-order-list > :deep(.zdm-official-list-page) {
+  margin-block-start: var(--td-comp-margin-l);
   padding: 0;
   background: transparent;
 }
@@ -317,6 +318,9 @@ const goodsColumns = [
   padding: var(--td-comp-margin-l) 0 0;
   border: 0;
   background: transparent;
+}
+.sales-order-list :deep(.order-card-row:first-child > td) {
+  padding-block-start: 0;
 }
 .sales-order-filter-card :deep(.t-table) {
   display: none;
