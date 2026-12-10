@@ -2,6 +2,7 @@ import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
 import { installPaymentNameMocks } from './store-payment-name-mocks';
+import { installSalesOrdersMock, salesOrderFixture } from './store-sales-order-mocks';
 
 async function setup(page: Page, store = false, paymentNames: string[] = []) {
   await installAdminApiMocks(page);
@@ -91,8 +92,8 @@ for (const width of [1366, 768, 390]) {
   test(`order tables keep independent page sizes and correct totals at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await setup(page, true);
-    await page.goto(productWarehouseUrl('/store/order-management/sales'));
-    await expect(page.getByText(/^XS\d{13}$/).first()).toBeVisible();
+    await page.goto(productWarehouseUrl('/store/order-management/fulfillment'));
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('zdm-order-prototype-v1:')))).toBe(true);
     await page.evaluate(() => {
       const key = Object.keys(localStorage).find((key) => key.startsWith('zdm-order-prototype-v1:'))!;
       const state = JSON.parse(localStorage.getItem(key)!);
@@ -112,20 +113,12 @@ for (const width of [1366, 768, 390]) {
             voided: false,
           },
         ],
-        logs: Array.from({ length: 25 }, (_, logIndex) => ({
-          id: `log${logIndex}`,
-          at: '2026-10-01T10:00:00',
-          actor: '分页测试',
-          action: `分页日志${logIndex}`,
-          before: '{}',
-          after: '{}',
-        })),
       }));
       localStorage.setItem(key, JSON.stringify(state));
     });
     const pager = page.locator('main .t-pagination');
     const table = page.locator('main .t-table:has(.t-pagination)');
-    await page.goto(productWarehouseUrl('/store/order-management/fulfillment'));
+    await page.reload();
     await expect(pager.locator('.t-pagination__total')).toHaveText('共 30 条数据');
     await expect(table.locator('tbody > tr')).toHaveCount(10);
     await pager.locator('.t-pagination__btn-next').click();
@@ -134,16 +127,14 @@ for (const width of [1366, 768, 390]) {
     await choosePageSize(page, 20);
     await expect(table.locator('tbody > tr')).toHaveCount(20);
 
+    await installSalesOrdersMock(page, Array.from({ length: 30 }, (_, index) => salesOrderFixture(index + 1)));
     await page.goto(productWarehouseUrl('/store/order-management/sales'));
-    await page.getByRole('button', { name: '详情', exact: true }).first().click();
-    await expect(page.getByRole('main').getByText('金额计算过程', { exact: true })).toBeVisible();
-    await expect(pager.locator('.t-pagination__total')).toHaveText('共 25 条数据');
-    await expect(table.locator('tbody > tr')).toHaveCount(5);
+    await expect(pager.locator('.t-pagination__total')).toHaveText('共 30 条数据');
+    await expect(page.locator('.order-card')).toHaveCount(10);
     await pager.locator('.t-pagination__btn-next').click();
-    await expect(table.getByText('分页日志5', { exact: true })).toBeVisible();
-    await pager.locator('.t-pagination__btn-prev').click();
-    await choosePageSize(page, 20);
-    await expect(table.locator('tbody > tr')).toHaveCount(20);
+    await expect(page.getByText('XS0000000000011', { exact: true })).toBeVisible();
+    await choosePageSize(page, 20, ['3 条/页', '10 条/页', '20 条/页']);
+    await expect(page.locator('.order-card')).toHaveCount(20);
   });
 
   test(`store payment configuration defaults to 10 and pages the matching records at ${width}px`, async ({ page }) => {

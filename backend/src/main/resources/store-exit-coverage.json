@@ -1213,6 +1213,19 @@
       "disposition": "module",
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"
     },
+    "store_sales_order_lines": {
+      "columns": ["cancelled_quantity", "id", "image_url", "line_amount", "order_id", "product_name", "quantity",
+        "reserved_quantity", "shipped_quantity", "sku", "specification", "unit", "unit_price"],
+      "disposition": "module",
+      "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"
+    },
+    "store_sales_orders": {
+      "columns": ["created_at", "creator_name", "customer_name", "customer_phone", "due_date", "id",
+        "net_received_amount", "order_no", "owner_account_id", "owner_name", "status", "status_at",
+        "store_id", "tenant_id", "total_amount"],
+      "disposition": "module",
+      "basis": "V1.3第三章；门店销售订单属于对应门店私有业务数据"
+    },
     "store_services": {
       "columns": [
         "created_at",
@@ -1447,6 +1460,7 @@
     "store_price_rules/category_id/store_categories/id/CASCADE",
     "store_price_rules/role_id/roles/id/CASCADE",
     "store_price_rules/store_id/stores/id/CASCADE",
+    "store_sales_order_lines/order_id/store_sales_orders/id/NO ACTION",
     "store_selection_batch_items/batch_id/store_selection_batches/id/NO ACTION",
     "store_services/store_id/stores/id/NO ACTION",
     "stores/store_level_id/store_levels/id/NO ACTION",
@@ -1743,6 +1757,10 @@
     "store_customers.created_by_account_id": {
       "kind": "live",
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
+    },
+    "store_sales_orders.owner_account_id": {
+      "kind": "live",
+      "basis": "V1.3：销售订单当前负责人账号决定本人数据范围，退出范围外的引用保留主体"
     },
     "store_customers.owner_account_id": {
       "kind": "live",

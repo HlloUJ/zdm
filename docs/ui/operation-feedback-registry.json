@@ -905,19 +905,16 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "aae142f183390e46451c7d734f6a72266e055ba4b7d542f955eb389808184a44",
+      "script": "7000dd523f5ae67dea1d28f9dae36562fe0c458f4a4a1c8a5e2e62149aad587b",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
-        "click → (option: { value?: string | number }) => emit('action', String(option.value), order)": "@order",
-        "click → copyNumber(order.id)": "view",
-        "click → emit('action', 'detail', order)": "view",
-        "click → emit('action', 'plan', order)": "form",
-        "click → emit('action', action.id)": "@order",
-        "click → previewProduct(order, row)": "view",
+        "click → copyNumber(order.number)": "view",
+        "click → emit('retry')": "query",
+        "click → previewProduct(row)": "view",
         "click → toggleExpansion(order.id)": "view",
         "close → previewVisible = false": "view",
-        "keydown → previewProduct(order, row)": "view",
+        "keydown → previewProduct(row)": "view",
         "keydown → toggleExpansion(order.id)": "view",
         "page-change → emit('pageChange', $event)": "query",
         "reset → emit('reset')": "query",
@@ -927,9 +924,8 @@
       }
     },
     "src/pages/order/prototype/index.vue": {
-      "script": "e379ba5e9149c707418b6923187fa5483ef70ea1bca54abc4b4afc21d3b54ba7",
+      "script": "68e7fb81846825a0a4f42190d6e308ec99c2140f86ed4945f34334843e038d18",
       "actions": {
-        "action → openAction": "@order",
         "action → openSetting()": "form",
         "click → deletingSetting = row; deleteSettingVisible = true;": "single",
         "click → loadSettings": "query",
@@ -950,15 +946,10 @@
         "confirm → confirmToggleSetting": "single",
         "confirm → deleteSetting": "single",
         "confirm → logDetail = null": "view",
-        "expand-change → updateOrderExpansion": "view",
-        "page-change → changePage": "query",
         "page-change → updateListPagination(detailPagination, $event)": "query",
         "page-change → updateListPagination(fulfillmentPagination, $event)": "query",
         "page-change → updateListPagination(settingsPagination, $event)": "query",
-        "reset → reset": "query",
         "save → saveEditorOnce": "form",
-        "search → search": "query",
-        "tab-change → switchTab": "query",
         "update:visible → !$event && (logDetail = null)": "view",
         "update:visible → !$event && (proofUrl = '')": "view"
       }
@@ -1834,6 +1825,33 @@
         "focusout → handleLeave": "view",
         "keydown → dismiss": "view"
       }
+    },
+    "src/pages/order/sales/CashierDock.vue": {
+      "script": "a854672e21758ca78d617abd6943aabd8d90e1b82be9546aced54e5025fb03b5",
+      "actions": {
+        "blur → keyboardFocus = false": "view",
+        "click → activate": "view",
+        "focus → focusFromKeyboard": "view",
+        "lostpointercapture → cancelPress": "view",
+        "pointercancel → cancelPress": "view",
+        "pointerdown → beginPress": "view",
+        "pointerenter → hovering = $event.pointerType === 'mouse'": "view",
+        "pointerleave → hovering = false": "view",
+        "pointermove → movePress": "view",
+        "pointerup → endPress": "view"
+      }
+    },
+    "src/pages/order/sales/index.vue": {
+      "script": "5440c05ac622c25fc4ea240d3ce3ec43b1f38a56b74c95277284c928d0919c7d",
+      "actions": {
+        "click → retryScope": "query",
+        "expand-change → updateExpansion": "view",
+        "page-change → changePage": "query",
+        "reset → reset": "query",
+        "retry → load": "query",
+        "search → search": "query",
+        "tab-change → switchStatus": "query"
+      }
     }
   },
   "dependencies": {
@@ -1894,8 +1912,8 @@
     "src/composables/useCommodityModule.ts": "1ebe5fe2b88d0d5e629b0ae948bd5212d787c217ae42a2963f3ef86b09b68259",
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
-    "src/pages/order/prototype/model.ts": "4654bbcfe84a5ac3f4a0dba6f63fe418277c4236fc1e1f988f91954d78f77b15",
-    "src/router/index.ts": "5428996fcf233344b94b1d87838d075917d75be23dcfaed8bdbefd0d404450b4",
+    "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
+    "src/router/index.ts": "23efd2081dfe9d6c043f7c9f807159d5fcdafa2a0e5fdab5f81641df550b5186",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
@@ -5488,7 +5506,7 @@
     },
     "src/pages/order/prototype/index.vue": {
       "baseSha256": "ff3c5f3cbc085070d7ce4d9a0457c1441a23759cd18681c34794378ebcd6ac02",
-      "patchCount": 31,
+      "patchCount": 41,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5632,6 +5650,46 @@
         {
           "before": "const settingColumns = [\n  { colKey: 'name', title: '名称' },\n",
           "after": "const settingColumns = [\n  listRowNumberColumn(),\n  { colKey: 'name', title: '名称' },\n"
+        },
+        {
+          "before": "  <div class=\"admin-layout\">\n    <AdminTopNav />\n    <div class=\"admin-shell\">\n      <AdminSideMenu />\n      <main class=\"page\" :class=\"{ 'sales-order-page': page === 'sales' && !selected }\">\n        <t-loading :loading=\"reading.indicator.value || checkingScope\">\n        <div v-if=\"scopeVerified\">\n          <template v-if=\"selected\">\n            <AdminDetailPage :title=\"selected.id\" :items=\"detailItems\">\n",
+          "after": "  <div class=\"admin-layout\">\n    <AdminTopNav />\n    <div class=\"admin-shell\">\n      <AdminSideMenu />\n      <main class=\"page\">\n        <t-loading :loading=\"reading.indicator.value || checkingScope\">\n        <div v-if=\"scopeVerified\">\n          <template v-if=\"selected\">\n            <AdminDetailPage :title=\"selected.id\" :items=\"detailItems\">\n"
+        },
+        {
+          "before": "                >\n              </AdminListPage>\n            </AdminDetailPage>\n          </template>\n          <SalesOrderList\n            v-else-if=\"page === 'sales'\"\n            v-model:filter-values=\"filterDraft\"\n            :tabs=\"tabs\"\n            :active-tab=\"status\"\n            :filters=\"filters\"\n            :actions=\"toolbarActions\"\n            :rows=\"rows\"\n            :can=\"can\"\n            :expanded-order-ids=\"expandedOrderIds\"\n            :pagination=\"{\n              current: pageNumber,\n              pageSize,\n              total: filtered.length,\n              showJumper: true,\n              showPageSize: true,\n            }\"\n            @expand-change=\"updateOrderExpansion\"\n            @tab-change=\"switchTab\"\n            @search=\"search\"\n            @reset=\"reset\"\n            @action=\"openAction\"\n            @page-change=\"changePage\"\n          />\n          <AdminListPage\n            v-else-if=\"page === 'fulfillment'\"\n            :table-props=\"{\n              rowKey: 'id',\n",
+          "after": "                >\n              </AdminListPage>\n            </AdminDetailPage>\n          </template>\n          <AdminListPage\n            v-else-if=\"page === 'fulfillment'\"\n            :table-props=\"{\n              rowKey: 'id',\n"
+        },
+        {
+          "before": "  AdminDialog,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListAction,\n  type ListFilter,\n  type FilterValues,\n} from '@/components/foundation';\nimport { buttonTheme, buttonFunctionFor } from '@/components/foundation/actions/buttonFunctions';\nimport { formConfirmation } from '@/components/foundation/actions/confirmation';\nimport { getLoginUser } from '@/services/auth';\n",
+          "after": "  AdminDialog,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListAction,\n} from '@/components/foundation';\nimport { buttonTheme, buttonFunctionFor } from '@/components/foundation/actions/buttonFunctions';\nimport { formConfirmation } from '@/components/foundation/actions/confirmation';\nimport { getLoginUser } from '@/services/auth';\n"
+        },
+        {
+          "before": "import { getUserFunctionAudience } from '@/services/functionAudience';\nimport { useFormFeedback } from '@/utils/formValidation';\nimport { rejectFormSubmission } from '@/utils/submitValidation';\nimport OrderEditor from './OrderEditor.vue';\nimport SalesOrderList from './SalesOrderList.vue';\nimport OrderActionDialog, { type ActionForm } from './OrderActionDialog.vue';\nimport { generateOrderNumber } from './orderNumber';\nimport {\n  listStorePaymentNames,\n  listStorePaymentNameOptions,\n  createStorePaymentName,\n",
+          "after": "import { getUserFunctionAudience } from '@/services/functionAudience';\nimport { useFormFeedback } from '@/utils/formValidation';\nimport { rejectFormSubmission } from '@/utils/submitValidation';\nimport OrderEditor from './OrderEditor.vue';\nimport OrderActionDialog, { type ActionForm } from './OrderActionDialog.vue';\nimport { generateOrderNumber } from './orderNumber';\nimport { statuses } from '../status';\nimport {\n  listStorePaymentNames,\n  listStorePaymentNameOptions,\n  createStorePaymentName,\n"
+        },
+        {
+          "before": "  type StorePaymentNameOption,\n} from '@/services/storePaymentNames';\nimport { prefix, salesActions, taskActions, type SalesAction } from './resources';\nimport {\n  statuses,\n  clone,\n  uid,\n  now,\n  money,\n",
+          "after": "  type StorePaymentNameOption,\n} from '@/services/storePaymentNames';\nimport { prefix, salesActions, taskActions, type SalesAction } from './resources';\nimport {\n  clone,\n  uid,\n  now,\n  money,\n"
+        },
+        {
+          "before": "  type Context,\n  type State,\n  type Order,\n  type Log,\n  type Status,\n} from './model';\nconst operations = useOperationPreflight();\nconst reading = useContentRequest();\nconst scopeReads = ref(0);\n",
+          "after": "  type Context,\n  type State,\n  type Order,\n  type Log,\n} from './model';\nconst operations = useOperationPreflight();\nconst reading = useContentRequest();\nconst scopeReads = ref(0);\n"
+        },
+        {
+          "before": "  },\n  { deep: true, immediate: true },\n);\nconst page = computed(() =>\n  route.path.endsWith('/fulfillment') ? 'fulfillment' : route.path.endsWith('/settings') ? 'settings' : 'sales',\n);\nwatch(page, () => {\n  selectedId.value = '';\n});\n",
+          "after": "  },\n  { deep: true, immediate: true },\n);\nconst page = computed(() =>\n  route.path.endsWith('/fulfillment') ? 'fulfillment' : 'settings',\n);\nwatch(page, () => {\n  selectedId.value = '';\n});\n"
+        },
+        {
+          "before": "        user.value.roles.includes('SUPER_ADMIN') ||\n        (user.value.dataPermission === 'self' && o.ownerId === user.value.id)),\n  ),\n);\nconst expandedOrderIds = ref<Array<string | number>>([]);\nasync function updateOrderExpansion(keys: Array<string | number>) {\n  await runScopedRead(() => {\n    expandedOrderIds.value = keys;\n  });\n}\nconst status = ref<Status>('pending'),\n  selectedId = ref('');\nconst selected = computed(() => scopedOrders.value.find((o) => o.id === selectedId.value));\nconst can = (a: string, o?: Order) => hasPermission(user.value, `${prefix}.sales.${o?.status ?? status.value}.${a}`);\nconst canTask = (a: string) => hasPermission(user.value, `${prefix}.fulfillment.${a}`);\nconst canSetting = (a: string) => hasPermission(user.value, `${prefix}.settings.nature.${a}`);\nconst tabs = computed(() =>\n  statuses\n    .filter((s) => hasPermission(user.value, `${prefix}.sales.${s.value}.view`))\n    .map((s) => ({\n      ...s,\n      label: `${s.label}（${scopedOrders.value.filter((order) => order.status === s.value).length}）`,\n    })),\n);\nwatch(\n  tabs,\n  (list) => {\n    if (list.length && !list.some((s) => s.value === status.value)) status.value = list[0]!.value;\n  },\n  { immediate: true },\n);\nconst filterDraft = ref<FilterValues>({}),\n  applied = ref<FilterValues>({}),\n  pageNumber = ref(1),\n  pageSize = ref(10);\nconst detailPagination = ref({ current: 1, pageSize: 5 });\nconst fulfillmentPagination = ref({ current: 1, pageSize: 10 });\nconst settingsPagination = ref({ current: 1, pageSize: 10, pageSizeOptions: [10, 20, 50] });\nasync function updateListPagination(pagination: { current: number; pageSize: number }, info: PageInfo) {\n",
+          "after": "        user.value.roles.includes('SUPER_ADMIN') ||\n        (user.value.dataPermission === 'self' && o.ownerId === user.value.id)),\n  ),\n);\nconst selectedId = ref('');\nconst selected = computed(() => scopedOrders.value.find((o) => o.id === selectedId.value));\nconst can = (a: string, o?: Order) => hasPermission(user.value, `${prefix}.sales.${o?.status ?? 'pending'}.${a}`);\nconst canTask = (a: string) => hasPermission(user.value, `${prefix}.fulfillment.${a}`);\nconst canSetting = (a: string) => hasPermission(user.value, `${prefix}.settings.nature.${a}`);\nconst detailPagination = ref({ current: 1, pageSize: 5 });\nconst fulfillmentPagination = ref({ current: 1, pageSize: 10 });\nconst settingsPagination = ref({ current: 1, pageSize: 10, pageSizeOptions: [10, 20, 50] });\nasync function updateListPagination(pagination: { current: number; pageSize: number }, info: PageInfo) {\n"
+        },
+        {
+          "before": "watch(\n  () => selected.value?.logs.length ?? 0,\n  (total) => clampListPage(detailPagination.value, total),\n);\nconst filters = computed<ListFilter[]>(() => [\n  { key: 'keyword', label: '订单', searchScope: '订单号/客户姓名/联系电话' },\n  {\n    key: 'owner',\n    label: '负责人',\n    kind: 'select',\n    options: Array.from(\n      new Map(scopedOrders.value.map((o) => [o.ownerId, { label: o.ownerName, value: o.ownerId }])).values(),\n    ),\n  },\n  {\n    key: 'payment',\n    label: '收款状态',\n    kind: 'select',\n    options: ['未收款', '部分收款', '已收齐'].map((x) => ({ label: x, value: x })),\n  },\n  ...(status.value === 'shipped'\n    ? [\n        {\n          key: 'shipment',\n          label: '发货进度',\n          kind: 'select' as const,\n          options: ['部分发货', '全部发货'].map((x) => ({ label: x, value: x })),\n        },\n      ]\n    : []),\n  {\n    key: 'warning',\n    label: '异常',\n    kind: 'select',\n    options: ['缺货待补', '延期', '待退款', '发货异常', '收款异常'].map((x) => ({ label: x, value: x })),\n  },\n  { key: 'start', label: '创建开始日期' },\n  { key: 'end', label: '创建结束日期' },\n]);\nconst paymentStatus = (o: Order) =>\n  pricing(o).outstanding === 0 ? '已收齐' : pricing(o).net > 0 ? '部分收款' : '未收款';\nconst dateOnly = (value: string) =>\n  value ? new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }) : '';\nconst filtered = computed(() =>\n  scopedOrders.value\n    .filter((o) => o.status === status.value)\n    .filter((o) => {\n      const f = applied.value;\n      const text = String(f.keyword ?? '').trim();\n      return (\n        (!text || `${o.id} ${o.customerName} ${o.phone}`.includes(text)) &&\n        (!f.owner || o.ownerId === Number(f.owner)) &&\n        (!f.payment || paymentStatus(o) === f.payment) &&\n        (!f.shipment || shipmentProgress(o).label === f.shipment) &&\n        (!f.warning || warnings(o).includes(String(f.warning))) &&\n        (!f.start || (Boolean(o.createdAt) && dateOnly(o.createdAt) >= String(f.start))) &&\n        (!f.end || (Boolean(o.createdAt) && dateOnly(o.createdAt) <= String(f.end)))\n      );\n    })\n    .sort((a, b) => b.statusAt.localeCompare(a.statusAt)),\n);\nconst rows = computed(() =>\n  filtered.value.slice((pageNumber.value - 1) * pageSize.value, pageNumber.value * pageSize.value),\n);\nfunction applySearch() {\n  expandedOrderIds.value = [];\n  applied.value = { ...filterDraft.value };\n  pageNumber.value = 1;\n}\nasync function search() {\n  await runScopedRead(applySearch);\n}\nasync function reset() {\n  await runScopedRead(() => {\n    filterDraft.value = {};\n    applySearch();\n  });\n}\nasync function switchTab(v: string | number) {\n  await runScopedRead(() => {\n    status.value = String(v) as Status;\n    filterDraft.value = {};\n    applySearch();\n  });\n}\nasync function changePage(info: PageInfo) {\n  if (info.current === pageNumber.value && info.pageSize === pageSize.value) return;\n  await runScopedRead(() => {\n    expandedOrderIds.value = [];\n    pageNumber.value = info.current;\n    pageSize.value = info.pageSize;\n  });\n}\nconst toolbarActions = computed<ListAction[]>(() =>\n  can('create') ? [{ id: 'create', label: '新增订单', function: 'create', icon: 'add' }] : [],\n);\nconst editingOrder = ref(blankOrder(context.value, state.value.orders)),\n  editorAction = ref('create'),\n  editing = computed(() => editorAction.value === 'edit'),\n  editorVisible = ref(false);\n",
+          "after": "watch(\n  () => selected.value?.logs.length ?? 0,\n  (total) => clampListPage(detailPagination.value, total),\n);\nconst paymentStatus = (o: Order) =>\n  pricing(o).outstanding === 0 ? '已收齐' : pricing(o).net > 0 ? '部分收款' : '未收款';\nconst editingOrder = ref(blankOrder(context.value, state.value.orders)),\n  editorAction = ref('create'),\n  editing = computed(() => editorAction.value === 'edit'),\n  editorVisible = ref(false);\n"
+        },
+        {
+          "before": "  scopeVerified,\n  (verified) => {\n    if (verified) return;\n    selectedId.value = '';\n    expandedOrderIds.value = [];\n    editorVisible.value = false;\n    actionVisible.value = false;\n    settingVisible.value = false;\n    toggleSettingVisible.value = false;\n",
+          "after": "  scopeVerified,\n  (verified) => {\n    if (verified) return;\n    selectedId.value = '';\n    editorVisible.value = false;\n    actionVisible.value = false;\n    settingVisible.value = false;\n    toggleSettingVisible.value = false;\n"
         }
       ]
     },
