@@ -413,6 +413,16 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
         .content(json.writeValueAsBytes(price))));
     assertThat(saved.path("specChanges").size()).isEqualTo(1);
     assertThat(saved.path("specChanges").get(0).path("skuId").asLong()).isEqualTo(second);
+    var inventoryLog = json.readTree(jdbc.queryForObject("""
+        SELECT change_details FROM finished_operation_logs
+        WHERE product_id=? AND business_client_code='admin' AND operation_type='UPDATE'
+        ORDER BY id DESC LIMIT 1
+        """, String.class, id));
+    assertThat(inventoryLog.at("/销售规格/before"))
+        .noneMatch(row -> List.of(first, second).contains(row.path("skuId").asLong()));
+    assertThat(inventoryLog.at("/销售规格/after"))
+        .anyMatch(row -> row.path("skuId").asLong() == first)
+        .noneMatch(row -> row.path("skuId").asLong() == second);
     assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE sku_id=?",java.math.BigDecimal.class,original))
         .isEqualByComparingTo("37");
     supplied.withArray("variants").remove(2);

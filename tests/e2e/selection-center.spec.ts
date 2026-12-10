@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import type { CenterProduct, CenterCategory, CenterRemovedSku } from '../../src/services/storeSelectionCenter';
+import type { CenterProduct, CenterCategory, CenterSku } from '../../src/services/storeSelectionCenter';
 const productImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6bEAAAAASUVORK5CYII=';
 const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
 async function fixture(
@@ -17,7 +17,7 @@ async function fixture(
     longSalesHeaders?: boolean;
     longSingleSpec?: boolean;
     singleSpecs?: boolean;
-    removedSpecs?: CenterRemovedSku[];
+    detailSkus?: CenterSku[];
     descriptionMedia?: 'image' | 'video';
     thumbnailRatios?: boolean;
     beforeDetailResponse?: () => Promise<void>;
@@ -171,8 +171,7 @@ async function fixture(
               { key: 'color', name: '颜色', values: ['白', '黑'] },
               { key: 'size', name: '尺寸', values: ['小', '大'] },
             ],
-            removedSpecs: options.removedSpecs,
-            skus: [
+            skus: options.detailSkus ?? [
               {
                 skuId: 1,
                 label: options.longSingleSpec ? '超长完整商品规格内容'.repeat(18) : '实际规格',
@@ -730,30 +729,19 @@ for (const width of [1440, 640]) {
   }
 }
 
-test('shows a partially removed specification in place with a read-only tooltip', async ({ page }) => {
-  await fixture(page, { removedSpecs: [{
-    skuId: 3,
-    label: '黑 / 小',
-    stock: 1,
-    partnerPrice: 10,
-    displayMode: 'layered',
-    salesAttributes: { color: '黑', size: '小' },
-    supplierRemoved: true,
-    operationsRemoved: true,
-  }] });
+test('shows only effective specifications in the catalog response order', async ({ page }) => {
+  await fixture(page, { detailSkus: [
+    { skuId: 2, label: '黑 / 大', stock: 1, partnerPrice: 5000, displayMode: 'layered',
+      salesAttributes: { color: '黑', size: '大' } },
+    { skuId: 1, label: '白 / 小', stock: 1, partnerPrice: 4000, displayMode: 'layered',
+      salesAttributes: { color: '白', size: '小' } },
+  ] });
   await page.goto('/store/selection-center');
   await page.locator('.product-card').first().click();
-  const table = page.locator('.t-drawer--open .selection-sales-table');
-  await expect(table.locator('tbody tr')).toHaveCount(3);
-  const row = table.locator('tbody tr.selection-removed-spec');
-  await expect(row).toHaveCount(1);
-  await expect(row.locator('td').first()).toHaveText('黑');
-  await expect(row.locator('td').first()).toHaveCSS('text-decoration-line', 'line-through');
-  await expect(row.locator('td').first()).toHaveCSS('color', 'rgba(0, 0, 0, 0.6)');
-  await row.hover();
-  const tooltip = page.locator('.spec-removal-popup').getByRole('tooltip');
-  await expect(tooltip).toHaveText('供应链、运营均已删除此规格');
-  await expect(tooltip.getByRole('button')).toHaveCount(0);
+  const rows = page.locator('.t-drawer--open .selection-sales-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('td')).toHaveText(['黑', '大', '¥ 5,000', '1']);
+  await expect(rows.nth(1).locator('td')).toHaveText(['白', '小', '¥ 4,000', '1']);
 });
 
 for (const fails of [false, true]) {

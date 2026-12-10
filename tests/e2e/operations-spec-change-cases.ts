@@ -67,7 +67,6 @@ export function registerOperationsSpecChangeCase(
     };
     let attempts = 0;
     let saved = false;
-    let priced = false;
     const product = () => ({
       ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
       id: 1, name: '供应链规格删除测试商品', categoryId: 5, supplierId: 2,
@@ -80,27 +79,18 @@ export function registerOperationsSpecChangeCase(
       })),
       specChanges: [
         { ...removed, handled: saved },
-        ...(!priced ? [{ skuId: 13, state: 'pricing' }] : []),
+        ...(!saved ? [{ skuId: 13, state: 'pricing' }] : []),
       ],
-      operationsSpecRevision: priced ? 6 : saved ? 5 : 4,
+      operationsSpecRevision: saved ? 5 : 4,
     });
     await page.route(endpoint, (route) => route.fulfill({ json: ok([product()]) }));
     await page.route(endpoint + '/1', async (route) => {
       if (route.request().method() === 'PUT') {
-        if (saved) {
-          expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
-            expectedSpecRevision: 5,
-            removedSkuIds: [],
-            guidePrices: [expect.objectContaining({ skuId: 11, price: 28 }), expect.objectContaining({ skuId: 13, price: 20 })],
-          }));
-          priced = true;
-          return route.fulfill({ json: ok(product()) });
-        }
         attempts++;
         expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
           expectedSpecRevision: 4,
           removedSkuIds: [12],
-          guidePrices: [expect.objectContaining({ skuId: 11, price: 28 })],
+          guidePrices: [expect.objectContaining({ skuId: 11, price: 28 }), expect.objectContaining({ skuId: 13, price: 20 })],
         }));
         if (attempts === 1) {
           return route.fulfill({ status: 400, json: { code: 400, message: '请稍后再保存规格' } });
@@ -169,15 +159,11 @@ export function registerOperationsSpecChangeCase(
     await expect(historical).toHaveCount(0);
     await save.click();
     await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
-    await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(1);
-    await edit.click();
-    const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });
-    await expect(newSpec.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
-    await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
-    await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
-    await save.click();
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
     await edit.click();
+    const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });
+    await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
+    await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
     await expect(newSpec.getByText('供应链新增', { exact: true })).toHaveCount(0);
     await expect(historical).toHaveCount(0);
     expect(attempts).toBe(2);

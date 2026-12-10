@@ -7,8 +7,10 @@ import com.zdm.platform.security.PermissionGuard;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,13 +39,7 @@ public class StoreSelectionCatalog {
   public record Detail(Product product, Map<String, Object> information) {
     public Detail { information = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(information)); }
   }
-  public record RemovedSku(long skuId, String label, Integer stock, BigDecimal partnerPrice, String displayMode,
-      Map<String, String> salesAttributes, String material, String lengthValue, String color, String sizeValue,
-      boolean supplierRemoved, boolean operationsRemoved) {}
-  private record ArchivedSpec(CatalogSpecChanges.Task task, List<String> values, int leaf) {
-    String leafValue() { return values.get(leaf); }
-    JsonNode snapshot() { return task.snapshot(); }
-  }
+  private record DisplayDimension(String key, String name, List<String> values) {}
 
   private final JdbcTemplate jdbc;
   private final NamedParameterJdbcTemplate named;
@@ -129,9 +125,9 @@ public class StoreSelectionCatalog {
     var store = require(context);
     validatePage(page, pageSize, List.of(5, 10, 20, 40));
     var args = parameters(store);
+    // Match the operations tab's effective state, which treats zero stock as sold out.
     String sql = "SELECT * FROM (" + sourceSelect("finished") + " UNION ALL " + sourceSelect("accessory")
-        + ") catalog WHERE status='selling'"
-        + " AND operations_deleted=FALSE";
+        + ") catalog WHERE status='selling' AND operations_deleted=FALSE AND total_stock<>0";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
       sql += " AND LOCATE(:keyword,name)>0"; args.put("keyword", keyword.trim());
@@ -163,7 +159,15 @@ public class StoreSelectionCatalog {
     var rows = named.queryForList(sql + " ORDER BY created_at DESC,product_type ASC,id DESC LIMIT :limit OFFSET :offset", args);
     addColleagueNames(store, "finished", rows);
     addColleagueNames(store, "accessory", rows);
-    return new Page(rows.stream().map(this::project).toList(), total == null ? 0 : total, page, pageSize);
+    Map<String, Map<Long, List<CatalogSpecChanges.SelectionSpec>>> specs = new LinkedHashMap<>();
+    for (var kind : CatalogSpecChanges.Kind.values()) {
+      var ids = rows.stream().filter(row -> kind.key.equals(row.get("product_type")))
+          .map(row -> number(row.get("id"))).toList();
+      specs.put(kind.key, specChanges.selectionSpecs(kind, ids, store.storeLevelId()));
+    }
+    return new Page(rows.stream().map(row ->
+            displayProduct(row, specs.get(row.get("product_type")).getOrDefault(number(row.get("id")), List.of()))).toList(),
+        total == null ? 0 : total, page, pageSize);
   }
 
   @Transactional(readOnly = true)
@@ -176,18 +180,19 @@ public class StoreSelectionCatalog {
     var selected = named.queryForList("SELECT id,product_id,added_at FROM store_selection_items WHERE tenant_id=:tenant"
         + " AND store_id=:store AND account_id=:account AND product_type=:type ORDER BY added_at DESC,id DESC"
         + " LIMIT :limit OFFSET :offset", args);
-    var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
-    var prices = specChanges.selectionBasketPrices(kind,
+    var specs = specChanges.selectionSpecs(kind(type),
         selected.stream().map(entry -> number(entry.get("product_id"))).toList(), store.storeLevelId());
     List<Product> rows = new ArrayList<>();
     for (var entry : selected) {
-      var row = sourceRow(store, type, number(entry.get("product_id")));
+      Long id = number(entry.get("product_id"));
+      var row = sourceRow(store, type, id);
       if (row == null) {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
             false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
       } else {
-        Long id = number(row.get("id"));
-        rows.add(project(row, media.publicImageUrl(number(row.get("main_image_media_id"))), prices.getOrDefault(id, List.of())));
+        var presentation = specs.getOrDefault(id, List.of());
+        if (!operationsSelling(row)) presentation = presentation.stream().filter(spec -> spec.archive() == null).toList();
+        rows.add(displayProduct(row, media.publicImageUrl(number(row.get("main_image_media_id"))), presentation));
       }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);
@@ -246,17 +251,36 @@ public class StoreSelectionCatalog {
   }
 
   static boolean operationsSelling(Map<String, Object> row) {
-    return row != null && "selling".equals(row.get("status"))
-        && !flag(row.get("operations_deleted"));
+    return row != null && "selling".equals(row.get("status")) && !flag(row.get("operations_deleted"));
   }
 
-  private Map<String, Object> information(String type, Long id) {
+  private static boolean visibleInCatalog(Map<String, Object> row) {
+    return operationsSelling(row) && number(row.get("total_stock")) != 0;
+  }
+
+  private Map<String, Object> information(Map<String, Object> row) {
+    String type = (String) row.get("product_type");
+    Long id = number(row.get("id"));
     Object detail = "finished".equals(type) ? finished.selectionCenterDetail(id) : accessory.selectionCenterDetail(id);
     Map<String, Object> map = json.convertValue(detail, new TypeReference<LinkedHashMap<String, Object>>() {});
     List<Map<String, Object>> skus = json.convertValue(map.get("skus"), new TypeReference<List<Map<String, Object>>>() {});
     skus.forEach(sku -> sku.remove("guidePrice"));
     map.put("skus", skus);
     return map;
+  }
+
+  private Map<String, Object> catalogInformation(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
+    var keys = new LinkedHashSet<String>();
+    specs.forEach(spec -> spec.variant().path("salesAttributes").fieldNames().forEachRemaining(keys::add));
+    var salesKeys = List.copyOf(keys);
+    long id = number(row.get("id"));
+    Object detail = "finished".equals(row.get("product_type"))
+        ? finished.selectionCenterMetadata(id, salesKeys) : accessory.selectionCenterMetadata(id, salesKeys);
+    return json.convertValue(detail, new TypeReference<LinkedHashMap<String, Object>>() {});
+  }
+
+  private static CatalogSpecChanges.Kind kind(String type) {
+    return "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
   }
 
   @Transactional(readOnly = true)
@@ -269,123 +293,132 @@ public class StoreSelectionCatalog {
     return detail(context, type, id, true);
   }
 
-  private Detail detail(String context, String type, Long id, boolean includeRemovedSpecs) {
+  private Detail detail(String context, String type, Long id, boolean catalogView) {
     var store = require(context); validType(type);
     var row = sourceRow(store, type, id);
-    if (!operationsSelling(row)) { throw new IllegalArgumentException("商品当前不可用"); }
+    boolean available = catalogView ? visibleInCatalog(row) : operationsSelling(row);
+    if (!available) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
-    Map<String, Object> info = information(type, id);
-    if (includeRemovedSpecs) {
-      var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
-      var removed = removedSpecs(kind, id, store.storeLevelId(), info);
-      if (!removed.isEmpty()) info.put("removedSpecs", removed);
+    if (!catalogView) {
+      var info = information(row);
+      var skus = json.valueToTree(info.get("skus"));
+      var prices = new ArrayList<BigDecimal>();
+      for (var sku : skus) {
+        var price = CatalogSpecChanges.decimal(sku.path("partnerPrice"));
+        if (price != null) prices.add(price);
+      }
+      return new Detail(project(row, (String) info.get("imageUrl"), prices, prices.isEmpty() || prices.size() < skus.size()), info);
     }
-    return new Detail(project(row, info), info);
+
+    var specs = specChanges.selectionSpecs(kind(type), List.of(id), store.storeLevelId()).getOrDefault(id, List.of());
+    var info = catalogInformation(row, specs);
+    applySpecOrder(info, specs);
+    return new Detail(displayProduct(row, info, specs), info);
   }
 
-  private List<RemovedSku> removedSpecs(CatalogSpecChanges.Kind kind, long product, Long storeLevel,
-      Map<String, Object> information) {
-    JsonNode dimensions = json.valueToTree(information.get("specDimensions"));
-    JsonNode active = json.valueToTree(information.get("skus"));
-    if (dimensions.isEmpty() || active.isEmpty()) return List.of();
-
-    var keys = new ArrayList<String>();
-    dimensions.forEach(dimension -> keys.add(dimension.path("key").asText()));
-    var activePaths = new HashSet<List<String>>();
-    var activePeers = new LinkedHashMap<Long, List<String>>();
-    for (JsonNode sku : active) {
-      if (!"layered".equals(sku.path("displayMode").asText())) return List.of();
-      var values = dimensionValues(sku, keys);
-      activePaths.add(values);
-      activePeers.put(sku.path("skuId").asLong(), values);
+  private void applySpecOrder(Map<String, Object> info, List<CatalogSpecChanges.SelectionSpec> specs) {
+    var ordered = new ArrayList<>(specs.stream().filter(spec -> spec.archive() == null).toList());
+    Map<String, DisplayDimension> dimensions = new LinkedHashMap<>();
+    addDimensions(dimensions, json.valueToTree(info.get("specDimensions")));
+    var names = new LinkedHashMap<>(json.convertValue(info.get("attributeNames"), new TypeReference<Map<String, String>>() {}));
+    var pending = specs.stream().filter(spec -> spec.archive() != null)
+        .sorted(Comparator.comparing(CatalogSpecChanges.SelectionSpec::archive, CatalogSpecChanges.REMOVAL_ORDER))
+        .toList();
+    for (var spec : pending) {
+      var archive = spec.archive();
+      long position = archive.path("skuPosition").asLong(-1);
+      if (position < 0) {
+        position = 0;
+        while (position < ordered.size() && ordered.get((int) position).skuId() < spec.skuId()) position++;
+      }
+      ordered.add((int) Math.min(position, ordered.size()), spec);
+      archive.path("attributeNames").fields().forEachRemaining(field -> names.putIfAbsent(field.getKey(), field.getValue().asText()));
+      addDimensions(dimensions, archive.path("dimensions"));
     }
-
-    var archives = new LinkedHashMap<Long, ArchivedSpec>();
-    for (var task : specChanges.editorTasks(kind, product, CatalogSpecChanges.OPERATIONS)) {
-      if (!"removed".equals(task.state()) || !task.handled() || task.snapshot() == null) continue;
-      var archive = task.snapshot();
-      var variant = archive.path("variant");
-      if (!variant.isObject() || !"layered".equals(variant.path("displayMode").asText())) continue;
-      var values = dimensionValues(variant, keys);
-      var archivedDimensions = archive.path("dimensions");
-      int leaf = keys.indexOf(archivedDimensions.path(archivedDimensions.size() - 1).path("key").asText());
-      if (leaf < 0) leaf = keys.size() - 1;
-      if (!values.get(leaf).isEmpty()) archives.put(task.skuId(), new ArchivedSpec(task, values, leaf));
+    if (ordered.stream().allMatch(spec -> "layered".equals(spec.variant().path("displayMode").asText()))) {
+      ordered.sort((left, right) -> {
+        for (var dimension : dimensions.values()) {
+          int difference = Integer.compare(
+              dimension.values().indexOf(dimensionValue(left.variant(), dimension.key())),
+              dimension.values().indexOf(dimensionValue(right.variant(), dimension.key())));
+          if (difference != 0) return difference;
+        }
+        return 0;
+      });
     }
-
-    var result = new ArrayList<RemovedSku>();
-    for (var row : archives.values()) {
-      if (activePaths.contains(row.values()) || !hasActivePeer(row, activePeers, archives)) continue;
-      var task = row.task();
-      var archive = row.snapshot();
-      var variant = archive.path("variant");
-      var attributes = variant.path("salesAttributes");
-      Map<String, String> sales = attributes.isObject()
-          ? json.convertValue(attributes, new TypeReference<LinkedHashMap<String, String>>() {}) : Map.of();
-      result.add(new RemovedSku(task.skuId(), variant.path("variantLabel").asText(""),
-          variant.path("stock").isNumber() ? variant.path("stock").intValue() : null,
-          archivedPartnerPrice(archive, storeLevel), "layered", sales,
-          variant.path("material").asText(null), variant.path("lengthValue").asText(null),
-          variant.path("color").asText(null), variant.path("sizeValue").asText(null),
-          task.supplierRemoved(), task.handled()));
+    for (var dimension : dimensions.values()) {
+      var values = new HashSet<String>();
+      specs.forEach(spec -> values.add(dimensionValue(spec.variant(), dimension.key())));
+      dimension.values().removeIf(value -> !values.contains(value));
     }
-    return result;
+    info.put("specDimensions", dimensions.values().stream().filter(dimension -> !dimension.values().isEmpty()).toList());
+    info.put("attributeNames", names);
+    info.put("skus", ordered.stream().map(StoreSelectionCatalog::displaySku).toList());
+    info.put("totalStock", specs.stream().mapToLong(spec -> spec.variant().path("stock").asLong()).sum());
   }
 
-  private static boolean hasActivePeer(ArchivedSpec row, Map<Long, List<String>> active, Map<Long, ArchivedSpec> archives) {
-    var peers = new ArrayList<Long>();
-    row.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
-    var visited = new HashSet<Long>();
-    for (int index = 0; index < peers.size(); index++) {
-      long sku = peers.get(index);
-      if (!visited.add(sku)) continue;
-      var remaining = active.get(sku);
-      if (remaining != null && row.leafValue().equals(remaining.get(row.leaf()))) return true;
-      var archived = archives.get(sku);
-      if (archived != null && row.leaf() == archived.leaf() && row.leafValue().equals(archived.leafValue())) {
-        archived.snapshot().path("peerSkuIds").forEach(peer -> peers.add(peer.asLong()));
+  private static void addDimensions(Map<String, DisplayDimension> dimensions, JsonNode source) {
+    for (var dimension : source) {
+      String key = dimension.path("key").asText();
+      if (key.isEmpty()) continue;
+      var display = dimensions.computeIfAbsent(key,
+          ignored -> new DisplayDimension(key, dimension.path("name").asText(key), new ArrayList<>()));
+      for (var value : dimension.path("values")) {
+        String text = value.asText();
+        if (!display.values().contains(text)) {
+          long position = dimension.path("valuePosition").asLong(display.values().size());
+          display.values().add((int) Math.max(0, Math.min(position, display.values().size())), text);
+        }
       }
     }
-    return false;
   }
 
-  private static List<String> dimensionValues(JsonNode sku, List<String> keys) {
-    return keys.stream().map(key -> {
-      String legacyKey = switch (key) {
-        case "length" -> "lengthValue";
-        case "size" -> "sizeValue";
-        default -> key;
-      };
-      return sku.path("salesAttributes").path(key).asText(sku.path(legacyKey).asText("")).trim();
-    }).toList();
+  private static String dimensionValue(JsonNode variant, String key) {
+    String legacyKey = switch (key) {
+      case "length" -> "lengthValue";
+      case "size" -> "sizeValue";
+      default -> key;
+    };
+    return variant.path("salesAttributes").path(key).asText(variant.path(legacyKey).asText(""));
   }
 
-  private static BigDecimal archivedPartnerPrice(JsonNode archive, Long storeLevel) {
-    if (storeLevel != null) {
-      for (JsonNode price : archive.path("tiers")) {
-        if (price.path("storeLevelId").asLong() == storeLevel) return CatalogSpecChanges.decimal(price.path("price"));
-      }
-    }
-    return null;
+  private static Map<String, Object> displaySku(CatalogSpecChanges.SelectionSpec spec) {
+    var variant = spec.variant();
+    var stock = variant.path("stock");
+    var attributes = variant.path("salesAttributes");
+    Map<String, Object> sku = new LinkedHashMap<>();
+    sku.put("skuId", spec.skuId());
+    sku.put("label", variant.path("variantLabel").asText(""));
+    sku.put("stock", stock.isNumber() ? stock.intValue() : null);
+    sku.put("partnerPrice", spec.partnerPrice());
+    sku.put("displayMode", variant.path("displayMode").asText("single"));
+    sku.put("salesAttributes", attributes.isObject() ? attributes : Map.of());
+    var groups = variant.path("specGroupIds");
+    if (groups.isObject() && !groups.isEmpty()) sku.put("specGroupIds", groups);
+    sku.put("material", variant.path("material").asText(null));
+    sku.put("lengthValue", variant.path("lengthValue").asText(null));
+    sku.put("color", variant.path("color").asText(null));
+    sku.put("sizeValue", variant.path("sizeValue").asText(null));
+    return sku;
   }
 
-  private Product project(Map<String, Object> row) {
-    String type = (String) row.get("product_type");
-    return project(row, operationsSelling(row) ? information(type, number(row.get("id"))) : Map.of());
+  private Product displayProduct(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
+    return displayProduct(row, catalogInformation(row, specs), specs);
   }
 
-  private Product project(Map<String, Object> row, Map<String, Object> info) {
-    List<BigDecimal> prices = new ArrayList<>();
-    if (info.get("skus") instanceof List<?> skus) {
-      for (Object item : skus) {
-        Object price = ((Map<?, ?>) item).get("partnerPrice");
-        prices.add(price == null ? null : new BigDecimal(price.toString()));
-      }
-    }
-    return project(row, (String) info.get("imageUrl"), prices);
+  private Product displayProduct(Map<String, Object> row, Map<String, Object> info,
+      List<CatalogSpecChanges.SelectionSpec> specs) {
+    return displayProduct(row, (String) info.get("imageUrl"), specs);
   }
 
-  private Product project(Map<String, Object> row, String imageUrl, List<BigDecimal> skuPrices) {
+  private Product displayProduct(Map<String, Object> row, String imageUrl, List<CatalogSpecChanges.SelectionSpec> specs) {
+    var selectable = specs.stream().filter(spec -> spec.archive() == null).toList();
+    boolean incomplete = selectable.isEmpty() || selectable.stream().anyMatch(spec -> spec.partnerPrice() == null);
+    var prices = specs.stream().map(CatalogSpecChanges.SelectionSpec::partnerPrice).filter(price -> price != null).toList();
+    return project(row, imageUrl, prices, incomplete);
+  }
+
+  private Product project(Map<String, Object> row, String imageUrl, List<BigDecimal> prices, boolean incomplete) {
     String type = (String) row.get("product_type");
     List<String> reasons = new ArrayList<>();
     boolean added = flag(row.get("added_to_store"));
@@ -395,12 +428,12 @@ public class StoreSelectionCatalog {
     if (!operationsSelling(row) && unavailable == null) { reasons.add(unavailableReason(row)); }
     if (sold) { reasons.add("该商品已售完，无法加入门店。"); }
     if (!canMaintain(type)) { reasons.add("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限"); }
-    var prices = skuPrices.stream().filter(java.util.Objects::nonNull).toList();
-    if (prices.isEmpty() || prices.size() < skuPrices.size()) { reasons.add("请先完善当前门店级别的商品价格配置"); }
+    if (incomplete) { reasons.add("请先完善当前门店级别的商品价格配置"); }
     String colleague = (String) row.get("selected_by_name");
     return new Product(type, number(row.get("id")), (String) row.get("name"), number(row.get("category_id")),
         time(row.get("created_at")), imageUrl,
-        prices.stream().min(BigDecimal::compareTo).orElse(null), prices.stream().max(BigDecimal::compareTo).orElse(null),
+        prices.stream().min(BigDecimal::compareTo).map(BigDecimal::stripTrailingZeros).orElse(null),
+        prices.stream().max(BigDecimal::compareTo).map(BigDecimal::stripTrailingZeros).orElse(null),
         sold, added, row.get("selection_id") != null || colleague != null, colleague,
         unavailable == null && reasons.isEmpty() && colleague == null, unavailable, reasons, number(row.get("selection_id")), time(row.get("added_at")));
   }

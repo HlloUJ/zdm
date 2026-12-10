@@ -412,7 +412,6 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     boolean specActivatedOrRemoved = false;
     if (priceOnly) {
       var tasks = specChanges.editorTasks(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS);
-      specChanges.includeHistoryInLog(before, tasks);
       CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(),existing.getOperationsSpecRevision());
       var costs = sourceCosts(existing);
       var guides = request.getGuidePrices();
@@ -432,7 +431,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       var confirmed = new LinkedHashSet<>(activePrices);
       confirmed.retainAll(pricing);
       specActivatedOrRemoved = !confirmed.isEmpty() || !removals.isEmpty();
-      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(before, tasks);
+      specChanges.projectEditLog(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS, before, tasks, specActivatedOrRemoved);
       if (!activePrices.isEmpty()) {
         var activeGuides = guides.stream().filter(price -> activePrices.contains(price.getSkuId())).toList();
         var activeTiers = tiers.stream().filter(price -> activePrices.contains(price.getSkuId())).toList();
@@ -446,7 +445,6 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         guidePriceService.replacePrices(id,activeGuides);
         if (!confirmed.isEmpty()) {
           priceService.requireCompletePrices(id,existing.getVariants());
-          specChanges.recordBeforePricingLog(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS, before, confirmed);
         }
         jdbcTemplate.update("UPDATE finished_products SET guide_price=(SELECT g.price FROM finished_product_guide_prices g "
             + "JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
@@ -505,8 +503,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     updated.presentChanges(editorTasks);
     var after = operationLogs.snapshot(updated);
     if (priceOnly) {
-      specChanges.includeHistoryInLog(after, editorTasks);
-      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(after, editorTasks);
+      specChanges.projectEditLog(SPEC_KIND, id, CatalogSpecChanges.OPERATIONS, after, editorTasks, specActivatedOrRemoved);
     }
     if (specActivatedOrRemoved) {
       operationLogs.recordSpecOperation(updated, before, after);
@@ -641,6 +638,16 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       return null;
     }
     supplierNames.attach(List.of(product));
+    attachCatalogContent(product);
+    product.setMarkupPrices(priceService.listPrices(product.getId()));
+    product.setGuidePrices(guidePriceService.listPrices(product.getId()));
+    product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
+        .eq(FinishedProductVariant::getFinishedProductId, product.getId())
+        .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
+    return product;
+  }
+
+  void attachCatalogContent(FinishedProduct product) {
     List<Long> imageIds = jdbcTemplate.queryForList("""
         SELECT media_id FROM media_references
         WHERE business_domain = ? AND business_id = ?
@@ -655,16 +662,10 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     product.setMainImageUrl(mediaAssetService.publicUrl(product.getMainImageMediaId()));
     product.setVideoUrl(mediaAssetService.publicUrl(product.getVideoMediaId()));
     product.setDetail(detailContent.render(product.getDetail()));
-    product.setMarkupPrices(priceService.listPrices(product.getId()));
-    product.setGuidePrices(guidePriceService.listPrices(product.getId()));
-    product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
-        .eq(FinishedProductVariant::getFinishedProductId, product.getId())
-        .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
     product.setAttributes(attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(FinishedProductAttributeEntry.class)
             .eq(FinishedProductAttributeEntry::getFinishedProductId, product.getId())
             .orderByAsc(FinishedProductAttributeEntry::getId)));
-    return product;
   }
   @Override
   public FinishedProduct getById(java.io.Serializable id) {

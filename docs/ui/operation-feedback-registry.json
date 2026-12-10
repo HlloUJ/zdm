@@ -608,7 +608,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "a552fe121072dc95a73eb525cf7e95da79cb512a5b98dfd52028a0696960f0f9",
+      "script": "9538c553e99c65e53027e2d106f0ebc3ce86236b7510bf955b4e00ab6b3fb8e3",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -675,7 +675,7 @@
       }
     },
     "src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue": {
-      "script": "9792b60017414872273e2beac4683f83085b95b8d8ee31280c50330d96ea0b0f",
+      "script": "4b533b990039c3fadb540efed8bd3a3b93256811f2ebb85a1677969a45255808",
       "actions": {
         "close → preview = null": "view",
         "preview → (media, type) => (preview = { url: media.url, kind: type })": "view",
@@ -683,7 +683,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "84d6480521d92f6d0cdfb3a038d4d577f8ff3c20ba371dd60f1400883c7c7ab2",
+      "script": "8c0e7f0a54612c865727781aeb17048b3b590667b906668b4b739b4ebf769165",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -1849,12 +1849,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "bb05595449e49f0c3abd551c407b288720676a75584c3d6e6a24e2efb06b7fe5",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "c7c4365dc451f51b95aef2ae0175f19f6bca2eee7b76d2ac90aca2b53b81f8c0",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "35df76a90f1dd121c9b1b8726a670d9880902f673465d86b6e7bb78a355f7684",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "faf256a18132667d6890422a6a1a464cbc5334289ac5efd5ba109483dabc1394",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "28e1d2cf6c842517a0c971ec2711cee659b1864f38f37c7bdcb0b2f6a7d785ef",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "6b92bd2fa6d8ae2b4b8f1b87e9af486bafa9b291c9f9a64a52ac430b9205e9bc",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -1873,11 +1873,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "b21b1d7e8e2e0cb0469d7eacfb14417d22881b41d7f137de96c99f91d5cc4f5d",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "2c4d4a41cb758e57ca7ba95f9cf73ed72be4c0cc081f4d08ef6f37eaa96cd798",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "775860efa920e34996b6e0249dc6e326fc2ee8a040c414818c2fb519b8626881",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "dfbc043575f8a18d4e4fe626487950e95a9e6f91bc9c3107b2eaa4e838243d9d",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "95d1f83de7f83f3946c86fc7b68a4295bc5b63df8abd514c4bebe96281c455b5",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "4360485e223c1d6343283f29284000cd4e4dc13cbc008650ff5cb191c5d0bd3f",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "8b26d7bb468ca8e73cccde2396b255e0dddbb933b3b14143572dddaeb5e05565",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1895,7 +1895,7 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "4654bbcfe84a5ac3f4a0dba6f63fe418277c4236fc1e1f988f91954d78f77b15",
-    "src/router/index.ts": "4831c53f82037dd5e079dacee3ee7a11eeaac79399d3cdd2856233ba06f6d34d",
+    "src/router/index.ts": "5428996fcf233344b94b1d87838d075917d75be23dcfaed8bdbefd0d404450b4",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
@@ -1926,9 +1926,9 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "8b09f90256a4ab9e0513d13c5b80c9949706b8b175ac32ad1918ab0e73198156",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "9a2cb80ce378c1ed005b012cda0f19a4b079f2ca400db125a1873d6b17fa1da2",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
-    "src/services/catalogSpecChanges.ts": "0361f2b484de9161c7848d5eea580350bf4326da097e7a11f0d39318c04ca838"
+    "src/services/catalogSpecChanges.ts": "f38a532568fde7b6e22b2fd508a8428c22d499e4807974826a50202d14d8a741"
   },
   "approvedChanges": {
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
@@ -2444,7 +2444,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 147,
+      "patchCount": 151,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3186,12 +3186,28 @@
         {
           "before": "  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\n",
           "after": "  const leaf = displayLayeredFields.value.at(-1);\n  const visible = visibleSalesSpecRows(rows, (row) => ({\n    skuId: row.skuId,\n    removed: row.removedSpec?.handled,\n    dimensions: displayLayeredFields.value.map((key) => row[key]),\n    groupIds: displayLayeredFields.value.map((key) => row.specGroupIds?.[key]),\n    firstGroupSkuIds: row.removedSpec?.snapshot?.firstGroupSkuIds,\n    removalFirstGroupIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.[0]?.key),\n    peerSkuIds: row.removedSpec?.snapshot?.peerSkuIds,\n    removalLeafIndex: displayLayeredFields.value.findIndex((key) => key === row.removedSpec?.snapshot?.dimensions?.at(-1)?.key),\n  }));\n  return leaf ? orderLayeredRows(visible, displaySpecDimensions.value) : visible;\n});\n"
+        },
+        {
+          "before": "import { finishedStockFormIssues } from '../shared/finishedStockFormValidation';",
+          "after": "import { finishedStockFormIssues, isOperationsSpecPriceComplete } from '../shared/finishedStockFormValidation';"
+        },
+        {
+          "before": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value)",
+          "after": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value, true)"
+        },
+        {
+          "before": "  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);",
+          "after": "  const rows = mergeRemovedSpecRows<SpecRow>(\n    specRows.value, historical, (row) => row.skuId, (row) => row.removedSpec?.snapshot,\n  );"
+        },
+        {
+          "before": "  const rows = [\n    ...(removals.length ? specRows.value.filter(changedPrice) : specRows.value),\n    ...editableArchivedRows.value.filter(changedPrice),\n  ];",
+          "after": "  const priceLevelIds = productPriceLevels.value.map((level) => level.id);\n  const activeRows = removals.length\n    ? specRows.value.filter((row) => changedPrice(row) || (\n      row.skuId != null && pendingPrices.value.has(row.skuId) && isOperationsSpecPriceComplete(row, priceLevelIds)\n    ))\n    : specRows.value;\n  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];"
         }
       ]
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 94,
+      "patchCount": 97,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3686,6 +3702,18 @@
         {
           "before": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n",
           "after": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: number | string | null | undefined) => {\n  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';\n  const amount = Number(value);\n  return Number.isFinite(amount) ? amount.toFixed(2) : '-';\n};\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n"
+        },
+        {
+          "before": "const changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));\nconst removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !changedPriceRows.value.length);",
+          "after": "function priceComplete(item: StoreSkuPrice) {\n  const draft = drafts[item.skuId];\n  return isValidSpecPriceNumber(draft.price) && isValidSpecPriceNumber(draft.coefficient);\n}\n\nconst changedPriceRows = computed(() => pricingSkus.value.filter(priceChanged));\nconst priceRowsWithRemovals = computed(() => pricingSkus.value.filter((item) =>\n  priceChanged(item) || (ready.value && selectedLeaf.value && pendingPrices.value.has(item.skuId) && priceComplete(item)),\n));\nconst removalOnly = computed(() => removedSkuIds.value.length > 0 && !categoryChanged.value && !priceRowsWithRemovals.value.length);"
+        },
+        {
+          "before": "    const rows = removals.length && !categoryChanged.value\n      ? changedPriceRows.value",
+          "after": "    const rows = removals.length && !categoryChanged.value\n      ? priceRowsWithRemovals.value"
+        },
+        {
+          "before": "          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),",
+          "after": "          !priceComplete(item),"
         },
         {
           "before": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n",
@@ -6800,7 +6828,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 35,
+      "patchCount": 36,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6947,6 +6975,10 @@
         {
           "before": "      v-model:visible=\"resultVisible\"\n      header=\"加入门店结果\"\n      width=\"min(760px, 90vw)\"\n",
           "after": "      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n      width=\"min(760px, 90vw)\"\n"
+        },
+        {
+          "before": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n",
+          "after": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" preserve-sku-order :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n"
         },
         {
           "before": "} from '@/services/storeSelectionCenter';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n",
@@ -9175,7 +9207,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 21,
+      "patchCount": 24,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -9296,6 +9328,18 @@
         {
           "before": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n",
           "after": ".selection-sales-table :deep(.selection-sales-heading),\n.selection-sales-table :deep(.selection-sales-cell) {\n  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n  white-space: nowrap;\n}\n"
+        },
+        {
+          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nimport InlineRemovedSpecAction from '@/pages/finished-stock/shared/InlineRemovedSpecAction.vue';\nimport type { TableRowData } from 'tdesign-vue-next';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() => (props.detail ? selectionSalesModel(props.detail.information) : null));\nconst removedRowClass = ({ row }: { row: TableRowData }) => row.removalMessage ? 'selection-removed-spec' : '';\nconst removedRowAttributes = ({ row }: { row: TableRowData }) => row.removalMessage\n  ? { tabindex: 0, 'aria-label': `${row.label}，${row.removalMessage}` }\n  : {};\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
+          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\nconst mediaPreview = ref<{ url?: string; mediaType: string } | null>(null);\nconst images = computed(() => props.detail?.information.imageUrls ?? []);\nconst video = computed(() => props.detail?.information.videoUrl);\nconst model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
+        },
+        {
+          "before": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            :row-class-name=\"removedRowClass\"\n            :row-attributes=\"removedRowAttributes\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n              <InlineRemovedSpecAction v-if=\"row.removalMessage\" :message=\"row.removalMessage\" :show-remove=\"false\" />\n            </template>\n          </t-table>\n        </t-card>\n",
+          "after": "            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n"
+        },
+        {
+          "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
+          "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
         }
       ]
     },
@@ -10193,8 +10237,150 @@
       }
     },
     {
+      "revision": "ff42c97237ecf909b3d8b0334fa7c0c5e76377f3",
+      "sha256": "3629553a3e7c1e3cc46c4f144ffa2a47ac066b1d6f00d06ec0560ff6a1034cd0",
+      "pages": {
+        "src/pages/selection-center/index.vue": {
+          "script": "2e03c1198a7f07a67f18040e61ea3f4093eb84c0230b4a7b11619321b32d0fb0",
+          "actions": {
+            "add → add": "single",
+            "change → changeBasketPage": "query",
+            "choose → queryCategory": "query",
+            "clear → query = ''; search();": "query",
+            "click → add(p)": "single",
+            "click → changeView('basket')": "view",
+            "click → changeView('browse')": "view",
+            "click → clearSelectedCategory": "query",
+            "click → loadBrowse(retryRefresh)": "query",
+            "click → openDetail(p)": "view",
+            "click → remove(p.selectionId)": "single",
+            "click → search": "query",
+            "click → submit": "@perItem",
+            "click → syncContext": "query",
+            "click → toggleState(item.value)": "query",
+            "click → toggleType(item.value)": "query",
+            "close → detail = null": "view",
+            "enter → search": "query",
+            "keydown → openDetail(p)": "view"
+          }
+        },
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "552f6e0dadf90d73a851da57a7a309237d3a2f9e49f826f6593ec3b6f6e0f4de",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/index.vue": "ae8804a7ddac0c076a928f8360d4f31bba72b8e47d79ae9f5cb4335464a2a576"
+      },
+      "source": "src/services/storeSelectionCenter.ts"
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "fea93e243caea425f8ce25370841d61df9ab6ef404cbbadd5619fb93096f82a2",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "3aa4c38ae1551fb72d62c73216df5de75197689703c96dc753794e522357475d",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/index.vue",
+      "sha256": "bf778db5d6a718d97a8a66033ce2e19de88abe7c91e18f952468825516c5263f",
+      "pages": {
+        "src/pages/selection-center/index.vue": {
+          "script": "e51afd968d44eeeed1f1525e8d9932d651e8a49776e20a42b6ce637c563cf1f6",
+          "actions": {
+            "add → add": "single",
+            "change → changeBasketPage": "query",
+            "choose → queryCategory": "query",
+            "clear → query = ''; search();": "query",
+            "click → add(p)": "single",
+            "click → changeView('basket')": "view",
+            "click → changeView('browse')": "view",
+            "click → clearSelectedCategory": "query",
+            "click → loadBrowse(retryRefresh)": "query",
+            "click → openDetail(p)": "view",
+            "click → remove(p.selectionId)": "single",
+            "click → search": "query",
+            "click → submit": "@perItem",
+            "click → syncContext": "query",
+            "click → toggleState(item.value)": "query",
+            "click → toggleType(item.value)": "query",
+            "close → closeDetail": "view",
+            "enter → search": "query",
+            "keydown → openDetail(p)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/index.vue": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
+      "sha256": "a153cc4e5c78badfa2c64db9e7b26de567636d4562df8ff21b53448586c17163",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
+      "sha256": "f97984f12a42109db717a98750288777355c709f1a13b320a719afdf2ca43900",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java",
+      "sha256": "60d5bd868425de70286989d28f1c2b0ece43a451b26263ba52b0bb4318cfedf1",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java",
+      "sha256": "bcd17134b9c34a3cb2dca3e41e141413c7b8984ecfeefff2b7b3067145b64b49",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java",
+      "sha256": "b96e5c0e95b6f7c9e889695cb25c04efb2964afac36a882b62a74259ea811a88",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
       "source": "src/services/storeSelectionCenter.ts",
       "sha256": "bc13221299879e9879af7d41789ef5bc0e743bf91c8be96cb2f7d6830a0a5d73",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/router/index.ts",
+      "sha256": "4831c53f82037dd5e079dacee3ee7a11eeaac79399d3cdd2856233ba06f6d34d",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/router/index.ts",
+      "sha256": "90a12135522f37b701fc3266966706bd0a027eadc6f6d67aa77f72f986373a5a",
       "pages": {},
       "beforeChanges": {}
     }

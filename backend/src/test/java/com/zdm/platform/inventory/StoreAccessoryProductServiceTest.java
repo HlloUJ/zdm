@@ -1590,6 +1590,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(storeLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
     assertThat(storeLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
     assertThat(storeLog.at("/销售规格/after/0").has("costPrice")).isFalse();
+    assertThat(storeLog.at("/销售规格/before")).noneMatch(row -> row.path("skuId").asLong() == 99603L);
+    assertThat(storeLog.at("/销售规格/after")).noneMatch(row -> row.path("skuId").asLong() == 99603L);
     assertThat(storeLog.at("/销售规格/before/0/salePrice").decimalValue()).isEqualByComparingTo("135");
     assertThat(storeLog.at("/销售规格/after/0/salePrice").decimalValue()).isEqualByComparingTo("135");
     assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);

@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -40,7 +43,22 @@ public class CatalogSpecChanges {
   static final long OPERATIONS = 0;
   public record Task(long skuId, String state, JsonNode snapshot, boolean handled,
       boolean supplierRemoved, boolean operationsRemoved) {}
+  record OperationsSpec(long skuId, JsonNode snapshot) {}
+  record SelectionSpec(long skuId, JsonNode variant, JsonNode archive, BigDecimal partnerPrice) {}
+  private static final String RETAINED_OPERATIONS_ARCHIVE = """
+      CASE WHEN t.task_state='removed' THEN t.snapshot
+        ELSE JSON_EXTRACT(t.snapshot,'$.previousRemoval.archive') END
+      """;
+  private static final String PENDING_OPERATIONS_REMOVAL = """
+      t.store_id=0 AND t.handled=FALSE
+      AND (t.task_state='removed' OR (t.task_state='pricing'
+        AND JSON_UNQUOTE(JSON_EXTRACT(t.snapshot,'$.previousRemoval.state'))='pending'))
+      """;
   record Owner(long product, long storeId) {}
+  static final Comparator<JsonNode> REMOVAL_ORDER = Comparator
+      .comparingLong((JsonNode snapshot) -> snapshot.path("removalRevision").asLong()).reversed()
+      .thenComparing(Comparator.comparingLong((JsonNode snapshot) -> snapshot.path("removedAt").asLong()).reversed())
+      .thenComparingLong(snapshot -> snapshot.path("skuPosition").asLong(Long.MAX_VALUE));
   private record ListingCategory(long storeId, Long categoryId) {}
   interface Dimension {
     String key();
@@ -154,24 +172,6 @@ public class CatalogSpecChanges {
     }).filter(d -> !d.values().isEmpty()).toList();
   }
 
-  Map<Long, List<BigDecimal>> selectionBasketPrices(Kind kind, Collection<Long> productIds, Long storeLevel) {
-    if (productIds.isEmpty()) return Map.of();
-    var args = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
-        .addValue("ids", productIds).addValue("kind", kind.key).addValue("level", storeLevel);
-    Map<Long, List<BigDecimal>> prices = new HashMap<>();
-    named.query("""
-        SELECT v.%1$s product_id, price.price FROM %2$s v
-        LEFT JOIN %3$s price ON price.%1$s=v.%1$s AND price.sku_id=v.id AND price.store_level_id=:level
-        WHERE v.%1$s IN (:ids) AND v.spec_deleted=FALSE AND NOT EXISTS (
-          SELECT 1 FROM catalog_spec_tasks t
-          WHERE t.product_kind=:kind AND t.product_id=v.%1$s AND t.store_id=0 AND t.sku_id=v.id
-            AND (t.task_state='removed' OR t.handled=FALSE))
-        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices"), args, row -> {
-          prices.computeIfAbsent(row.getLong("product_id"), id -> new ArrayList<>()).add(row.getBigDecimal("price"));
-        });
-    return prices;
-  }
-
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds) {
     return tasks(kind, products, storeIds, false);
   }
@@ -182,6 +182,7 @@ public class CatalogSpecChanges {
     named.query("""
         SELECT t.product_id,t.store_id,t.sku_id,t.task_state,
           CASE WHEN t.task_state='removed' THEN t.snapshot END AS snapshot,t.handled,v.spec_group_ids,
+          v.sku_order,CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED) AS sku_removed_at,
           t.task_state='removed' AND COALESCE(v.spec_deleted,TRUE) AS supplier_removed,
           t.task_state='removed' AND COALESCE(ops.task_state='removed' AND ops.handled,FALSE) AS operations_removed,
           CASE WHEN t.task_state='removed' AND t.handled=FALSE
@@ -201,6 +202,7 @@ public class CatalogSpecChanges {
           var owner = new Owner(row.getLong("product_id"), row.getLong("store_id"));
           var snapshot = archivedSnapshot(row.getString("snapshot"), row.getString("legacy_peer_ids"),
               row.getString("spec_group_ids"));
+          includeLegacyOrder(snapshot, row);
           var operationsPrices = readSnapshot(row.getString("operations_prices"));
           if (snapshot instanceof ObjectNode archive && operationsPrices instanceof ObjectNode prices) {
             copyOperationsPrices(archive, prices, row.getObject("store_level_id", Long.class));
@@ -269,6 +271,85 @@ public class CatalogSpecChanges {
 
   Map<Owner, List<Task>> editorTasks(Kind kind, long product, Collection<Long> storeIds) {
     return tasks(kind, List.of(product), storeIds, true);
+  }
+
+  Map<Long, List<OperationsSpec>> retainedOperationsSpecs(Kind kind, Collection<Long> products) {
+    if (products.isEmpty()) return Map.of();
+    Map<Long, List<OperationsSpec>> result = new HashMap<>();
+    named.query("""
+        SELECT t.product_id,t.sku_id,v.sku_order,
+          CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED) AS sku_removed_at,
+          %s AS retained_snapshot
+        FROM catalog_spec_tasks t
+        LEFT JOIN %s v ON v.%s=t.product_id AND v.id=t.sku_id
+        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND %s
+        ORDER BY t.product_id,t.sku_id
+        """.formatted(RETAINED_OPERATIONS_ARCHIVE, kind.variants(), kind.productKey(), PENDING_OPERATIONS_REMOVAL),
+        Map.of("kind", kind.key, "products", products), row -> {
+      var archive = readSnapshot(row.getString("retained_snapshot"));
+      if (archive != null && archive.path("variant").isObject()) {
+        includeLegacyOrder(archive, row);
+        result.computeIfAbsent(row.getLong("product_id"), ignored -> new ArrayList<>())
+            .add(new OperationsSpec(row.getLong("sku_id"), archive));
+      }
+    });
+    return result;
+  }
+
+  Map<Long, List<SelectionSpec>> selectionSpecs(Kind kind, Collection<Long> products, Long storeLevel) {
+    if (products.isEmpty()) return Map.of();
+    var parameters = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+        .addValue("kind", kind.key).addValue("products", products).addValue("storeLevel", storeLevel);
+    Map<Long, List<SelectionSpec>> result = new HashMap<>();
+    // The two SELECTs are disjoint: pending removals use the last effective operations snapshot.
+    named.query("""
+        SELECT v.%1$s AS product_id,v.id AS sku_id,v.sku_order,NULL AS sku_removed_at,
+          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'displayMode',v.display_mode,
+            'salesAttributes',v.sales_attributes,'specGroupIds',v.spec_group_ids,'material',v.material,
+            'lengthValue',v.length_value,'color',v.color,'sizeValue',v.size_value) AS variant,
+          price.price AS partner_price,NULL AS archive,NULL AS spec_group_ids
+        FROM %2$s v
+        LEFT JOIN %3$s price ON price.%1$s=v.%1$s AND price.sku_id=v.id AND price.store_level_id=:storeLevel
+        WHERE v.%1$s IN (:products) AND v.spec_deleted=FALSE AND NOT EXISTS (
+          SELECT 1 FROM catalog_spec_tasks t
+          WHERE t.product_kind=:kind AND t.product_id=v.%1$s AND t.store_id=0 AND t.sku_id=v.id
+            AND (t.task_state='removed' OR t.handled=FALSE)
+        )
+        UNION ALL
+        SELECT t.product_id,t.sku_id,v.sku_order,CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED),
+          NULL,NULL,%4$s,v.spec_group_ids
+        FROM catalog_spec_tasks t
+        LEFT JOIN %2$s v ON v.%1$s=t.product_id AND v.id=t.sku_id
+        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND %5$s
+        ORDER BY product_id,sku_order,sku_id
+        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices",
+        RETAINED_OPERATIONS_ARCHIVE, PENDING_OPERATIONS_REMOVAL), parameters, row -> {
+      var archive = archivedSnapshot(row.getString("archive"), null, row.getString("spec_group_ids"));
+      var variant = archive == null ? readSnapshot(row.getString("variant")) : archive.path("variant");
+      if (variant == null || !variant.isObject()) return;
+      includeLegacyOrder(archive, row);
+      var price = archive == null ? row.getBigDecimal("partner_price") : archivedPartnerPrice(archive, storeLevel);
+      result.computeIfAbsent(row.getLong("product_id"), ignored -> new ArrayList<>())
+          .add(new SelectionSpec(row.getLong("sku_id"), variant, archive, price));
+    });
+    return result;
+  }
+
+  private static BigDecimal archivedPartnerPrice(JsonNode archive, Long storeLevel) {
+    if (storeLevel != null) {
+      for (JsonNode tier : archive.path("tiers")) {
+        if (tier.path("storeLevelId").asLong() == storeLevel) return decimal(tier.path("price"));
+      }
+    }
+    return null;
+  }
+
+  private static void includeLegacyOrder(JsonNode snapshot, ResultSet row) throws SQLException {
+    if (!(snapshot instanceof ObjectNode archive) || archive.hasNonNull("removalRevision")) return;
+    Long order = row.getObject("sku_order", Long.class);
+    if (!archive.hasNonNull("skuPosition") && order != null && order > 0) archive.put("skuPosition", order - 1);
+    Long removedAt = row.getObject("sku_removed_at", Long.class);
+    if (!archive.hasNonNull("removedAt") && removedAt != null) archive.put("removedAt", removedAt);
   }
 
   List<Task> sourceHistory(Kind kind, long product) {
@@ -425,18 +506,22 @@ public class CatalogSpecChanges {
     }
   }
 
-  void recordEffectiveStock(Map<String, Object> snapshot, List<Task> tasks) {
+  void projectEditLog(Kind kind, long product, long storeId, Map<String, Object> snapshot, List<Task> tasks,
+      boolean recordStock) {
+    includeHistoryInLog(snapshot, tasks);
     Set<Long> pending = pricing(tasks);
-    long stock = 0;
-    for (JsonNode row : json.valueToTree(snapshot.get("销售规格"))) {
-      if (!"handled".equals(row.path("specRemoval").asText()) && !pending.contains(row.path("skuId").asLong())) {
-        stock += row.path("stock").asLong();
+    if (!pending.isEmpty()) excludePendingPricesFromLog(kind, product, storeId, snapshot, pending);
+    if (recordStock) {
+      long stock = 0;
+      for (JsonNode row : json.valueToTree(snapshot.get("销售规格"))) {
+        if (!"handled".equals(row.path("specRemoval").asText())) stock += row.path("stock").asLong();
       }
+      snapshot.put("总库存", stock);
     }
-    snapshot.put("总库存", stock);
   }
 
-  void recordBeforePricingLog(Kind kind, long product, long storeId, Map<String, Object> snapshot, Set<Long> skuIds) {
+  private void excludePendingPricesFromLog(Kind kind, long product, long storeId, Map<String, Object> snapshot,
+      Set<Long> skuIds) {
     for (String field : List.of("销售规格", "指导价", "层级价格")) {
       var visible = json.createArrayNode();
       for (JsonNode row : json.valueToTree(snapshot.get(field))) {
@@ -686,14 +771,25 @@ public class CatalogSpecChanges {
     session.clearCache();
     if (!published) return;
     var hidden = pricing(tasks(kind, product, OPERATIONS));
+    Map<Long, JsonNode> stillRetained = held && removed.stream().anyMatch(hidden::contains)
+        ? retainedOperationsSpecs(kind, List.of(product)).getOrDefault(product, List.of()).stream()
+            .collect(Collectors.toMap(OperationsSpec::skuId, OperationsSpec::snapshot))
+        : Map.of();
+    long removalRevision = removed.isEmpty() ? 0
+        : jdbc.queryForObject("SELECT spec_revision FROM " + kind.products() + " WHERE id=?", Long.class, product);
     for (long sku : added) put(kind, product, OPERATIONS, sku, "pricing", null, false);
     for (long sku : removed) {
       boolean awaitingOperationsPrice = hidden.contains(sku);
-      if (held) put(kind, product, OPERATIONS, sku, "removed", removedSnapshots.get(sku), awaitingOperationsPrice);
-      else if (awaitingOperationsPrice) clear(kind, product, OPERATIONS, sku, "pricing");
+      if (held) {
+        var retained = stillRetained.get(sku);
+        var removedSnapshot = removedSnapshots.get(sku).put("removalRevision", removalRevision);
+        put(kind, product, OPERATIONS, sku, "removed", retained == null ? removedSnapshot : retained,
+            awaitingOperationsPrice && retained == null);
+      } else if (awaitingOperationsPrice) clear(kind, product, OPERATIONS, sku, "pricing");
       if (awaitingOperationsPrice) continue;
       for (var store : stores) {
-        put(kind, product, store.storeId(), sku, "removed", snapshot(store.snapshot(), sku, newVariants), false);
+        var archive = snapshot(store.snapshot(), sku, newVariants).put("removalRevision", removalRevision);
+        put(kind, product, store.storeId(), sku, "removed", archive, false);
       }
     }
     deletedDrafts.forEach((sku, snapshot) -> {
@@ -789,8 +885,14 @@ public class CatalogSpecChanges {
 
   private ObjectNode snapshot(JsonNode source, long sku, List<? extends CatalogSpecVariant> newVariants) {
     var result = json.createObjectNode();
+    int skuPosition = 0;
     for (var variant : source.path("销售规格")) {
-      if (variant.path("skuId").asLong() == sku) { result.set("variant",variant); break; }
+      if (variant.path("skuId").asLong() == sku) {
+        result.set("variant", variant);
+        result.put("skuPosition", skuPosition);
+        break;
+      }
+      skuPosition++;
     }
     var attributes = result.path("variant").path("salesAttributes");
     var names = result.putObject("attributeNames");
@@ -803,7 +905,16 @@ public class CatalogSpecChanges {
       if (attributes.hasNonNull(key)) {
         var saved = dimensions.addObject();
         saved.put("key",key).set("name",dim.get("name"));
-        saved.putArray("values").add(attributes.get(key).asText());
+        String value = attributes.get(key).asText();
+        saved.putArray("values").add(value);
+        int valuePosition = 0;
+        for (var entry : dim.path("values")) {
+          if (value.equals(entry.asText())) {
+            saved.put("valuePosition", valuePosition);
+            break;
+          }
+          valuePosition++;
+        }
       }
     }
     var peers = result.putArray("peerSkuIds");

@@ -1,11 +1,10 @@
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import type { CenterDetail } from '@/services/storeSelectionCenter';
 import { orderLayeredRows } from '@/pages/finished-stock/management/layeredSpecs';
-import { removedSpecMessage } from '@/pages/finished-stock/shared/inlineRemovedSpecs';
-export function selectionSalesModel(info: CenterDetail['information']) {
+export function selectionSalesModel(info: CenterDetail['information'], preserveSkuOrder = false) {
   const dimensions = info.specDimensions ?? [];
   const layered = info.skus.length > 0 && info.skus.every((s) => s.displayMode === 'layered') ? dimensions : [];
-  const skus = [...info.skus, ...(info.removedSpecs ?? [])];
+  const skus = info.skus;
   const extra = [...new Set(skus.flatMap((s) => Object.keys(s.salesAttributes ?? {})))].filter(
     (k) => !dimensions.some((d) => d.key === k),
   );
@@ -26,29 +25,25 @@ export function selectionSalesModel(info: CenterDetail['information']) {
     ...extra.map((key) => ({ colKey: key, title: info.attributeNames[key] || key })),
     { colKey: 'stock', title: '可供库存' },
   ];
-  const rows = orderLayeredRows(
-    skus.map((sku) => ({
-      material: sku.material,
-      length: sku.lengthValue,
-      color: sku.color,
-      size: sku.sizeValue,
-      ...(sku.salesAttributes ?? {}),
-      skuId: sku.skuId,
-      label: sku.label,
-      stock: sku.stock ?? '—',
-      removalMessage: 'supplierRemoved' in sku ? removedSpecMessage(sku) : undefined,
-      partnerPrice: sku.partnerPrice ?? null,
-      price: sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
-    })),
-    layered,
-  );
+  const rows = skus.map((sku) => ({
+    material: sku.material,
+    length: sku.lengthValue,
+    color: sku.color,
+    size: sku.sizeValue,
+    ...(sku.salesAttributes ?? {}),
+    skuId: sku.skuId,
+    label: sku.label,
+    stock: sku.stock ?? '—',
+    partnerPrice: sku.partnerPrice ?? null,
+    price: sku.partnerPrice == null ? '—' : `¥ ${Number(sku.partnerPrice).toLocaleString('zh-CN')}`,
+  }));
   return {
     columns: columns.map((column) => ({
       ...column,
       thClassName: 'selection-sales-heading',
       className: 'selection-sales-cell',
     })),
-    rows,
+    rows: preserveSkuOrder ? rows : orderLayeredRows(rows, layered),
   };
 }
 export function selectionAttributes(info: CenterDetail['information']) {

@@ -41,7 +41,7 @@ export function registerStoreSpecChangeCase(
     });
   }
 
-  test('store handles one removed SKU independently from pricing another', async ({ page }) => {
+  test('store saves a removed SKU and a new SKU with a complete automatic price', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 820 });
     await login(page);
     const pending = { skuId: 101, state: 'pricing' };
@@ -96,14 +96,9 @@ export function registerStoreSpecChangeCase(
         writes++;
         const body = route.request().postDataJSON();
         expect(body.expectedSpecRevision).toBe(revision);
-        if (revision === 3) {
-          expect(body.removedSkuIds).toEqual([102]);
-          expect(body.skus).toEqual([]);
-          tasks = [pending, { ...deleted, handled: true }];
-        } else {
-          expect(body.skus).toEqual([{ skuId: 101, priceMode: 'auto', saleCoefficient: 7, salePrice: 28000 }]);
-          tasks = [{ ...deleted, handled: true }];
-        }
+        expect(body.removedSkuIds).toEqual([102]);
+        expect(body.skus).toEqual([{ skuId: 101, priceMode: 'auto', saleCoefficient: 7, salePrice: 28000 }]);
+        tasks = [{ ...deleted, handled: true }];
         revision++;
       }
       return route.fulfill({ json: ok(record()) });
@@ -170,12 +165,6 @@ export function registerStoreSpecChangeCase(
     deleted.supplierRemoved = true;
     await edit.click();
     await expect(historical).toHaveCount(1);
-    await stage();
-    await footer.getByRole('button', { name: '确认保存', exact: true }).click();
-    await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
-    expect(writes).toBe(1);
-    await edit.click();
-    await expect(historical).toHaveCount(0);
     const newSpec = table.getByRole('row').filter({ hasText: '供应链新增' });
     await expect(newSpec.getByRole('cell', { name: '1.8米 供应链新增', exact: true }).locator('.t-tag')).toHaveClass(/t-tag--primary/);
     const mode = newSpec.locator('.price-source-badge');
@@ -203,7 +192,13 @@ export function registerStoreSpecChangeCase(
     await expect(price).toHaveValue('28000.00');
     await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
     await expect(table.getByText('保存该规格', { exact: true })).toHaveCount(0);
+    await footer.getByRole('button', { name: '取消', exact: true }).click();
+    await edit.click();
+    await expect(newSpec.getByPlaceholder('售价', { exact: true })).toHaveValue('28000.00');
+    await stage();
     await footer.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
+    expect(writes).toBe(1);
     await expect(page.getByText('门店测试商品', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('规格变更', { exact: true })).toHaveCount(0);
   });

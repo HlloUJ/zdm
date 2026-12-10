@@ -48,21 +48,23 @@ export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | nu
   return isPositiveIntegerQuantity(row.quantity) || (previous != null && previous.stock === row.quantity);
 }
 
+function priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {
+  return priceLevelIds.every((id) => {
+    const editor = row.markupPrices[id];
+    return isValidSpecPriceNumber(editor?.coefficient) && isValidSpecPriceNumber(editor?.price);
+  });
+}
+
+export function isOperationsSpecPriceComplete(row: SpecRow, priceLevelIds: number[]) {
+  return isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)
+    && priceLevelsComplete(row, priceLevelIds);
+}
+
 export function finishedStockFormIssues(input: FinishedStockValidationInput): FormIssue[] {
   const issues: FormIssue[] = [];
   const { client, specRows, priceLevelIds } = input;
-  const priceLevelsComplete = (row: SpecRow) =>
-    priceLevelIds.every((id) => {
-      const editor = row.markupPrices[id];
-      return isValidSpecPriceNumber(editor?.coefficient) && isValidSpecPriceNumber(editor?.price);
-    });
   if (input.operationsEdit) {
-    const valid =
-      specRows.length > 0 &&
-      specRows.every(
-        (row) =>
-          isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide) && priceLevelsComplete(row),
-      );
+    const valid = specRows.length > 0 && specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));
     return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];
   }
   const reactivatedRows = specRows.filter((row) => row.reactivatedFromSkuId != null);
@@ -90,7 +92,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     (row) =>
       (client === 'supply-chain' ? isValidSourceSpecCost(row, input.previousProduct) : isValidSpecPriceNumber(row.cost)) &&
       (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&
-      priceLevelsComplete(row),
+      priceLevelsComplete(row, priceLevelIds),
   );
   const missingAttribute = input.attributeFields.find(
     (field) =>
