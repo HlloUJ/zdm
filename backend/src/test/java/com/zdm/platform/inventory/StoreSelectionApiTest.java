@@ -107,6 +107,11 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         mvc.perform(get(base + "/products/{type}/{id}", type, id).param("context",context)).andExpect(status().isBadRequest());
       }
     }
+    jdbc.update("UPDATE media_assets SET access_level='private' WHERE id=69761");
+    assertThat(scopedBasketRow(base,context,"finished",69761).path("imageUrl").isNull()).isTrue();
+    jdbc.update("UPDATE media_assets SET access_level='public',status='deleted' WHERE id=69761");
+    assertThat(scopedBasketRow(base,context,"accessory",69761).path("imageUrl").isNull()).isTrue();
+    jdbc.update("UPDATE media_assets SET status='confirmed' WHERE id=69761");
     var joined = service.join(context,"basket-operations-states-1");
     assertThat(joined.successCount()).isEqualTo(2);
     assertThat(joined.failureCount()).isEqualTo(6);

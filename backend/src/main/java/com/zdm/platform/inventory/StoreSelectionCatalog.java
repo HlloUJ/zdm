@@ -185,7 +185,7 @@ public class StoreSelectionCatalog {
       } else {
         Long id = number(row.get("id"));
         var prices = "finished".equals(type) ? finished.selectionBasketPrices(store, id) : accessory.selectionBasketPrices(store, id);
-        rows.add(project(row, media.publicUrl(number(row.get("main_image_media_id"))), prices));
+        rows.add(project(row, media.publicImageUrl(number(row.get("main_image_media_id"))), prices));
       }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);

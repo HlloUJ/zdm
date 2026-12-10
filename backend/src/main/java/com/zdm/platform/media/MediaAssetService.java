@@ -121,6 +121,14 @@ public class MediaAssetService extends ServiceImpl<MediaAssetMapper, MediaAsset>
     return asset == null || "deleted".equals(asset.getStatus()) ? null : publicUrl(asset);
   }
 
+  public String publicImageUrl(Long mediaId) {
+    if (mediaId == null) return null;
+    MediaAsset asset = getById(mediaId);
+    if (asset == null || "deleted".equals(asset.getStatus())
+        || !"image".equals(asset.getMediaType()) || !"public".equals(asset.getAccessLevel())) return null;
+    return publicUrl(asset);
+  }
+
   public Map<Long, String> publicUrls(Collection<Long> mediaIds) {
     if (mediaIds.isEmpty()) {
       return Map.of();
