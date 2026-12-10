@@ -831,6 +831,3 @@
 body:has(#selection-center-app) .media-stage {
   background: var(--td-bg-color-secondarycontainer);
 }
-body:has(#selection-center-app) .media-stage > img {
-  object-fit: contain;
-}

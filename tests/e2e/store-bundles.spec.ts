@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Product } from '../../src/pages/store-bundles/bundleModel';
 
+const productImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 test('套装编辑回显已选售完商品，查询后才筛选，取消保留列表', async ({ page }) => {
   const user = {
     id: 11,
@@ -59,7 +61,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     if (path.endsWith('/store-accessory-products/9'))
       data = {
         id: 9, productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
-        totalStock: 2, attributes: [], attributeNames: {}, specDimensions: [],
+        totalStock: 2, imageUrls: [productImage], attributes: [], attributeNames: {}, specDimensions: [],
         skus: [
           { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
           { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
@@ -92,7 +94,12 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(listTitle).toHaveCSS('color', titleColor);
   await expect(page.locator('.bh-full-name-tip:visible')).toHaveText(product.name);
   await listTitle.click();
-  await expect(page.locator('.t-drawer--open .selection-sales-table')).toBeVisible();
+  const detailDrawer = page.locator('.t-drawer--open');
+  await expect(detailDrawer.locator('.selection-sales-table')).toBeVisible();
+  await expect(detailDrawer.locator('.media-stage')).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+  const detailImage = detailDrawer.locator('.media-stage > img');
+  await expect(detailImage).toHaveCSS('object-fit', 'contain');
+  await expect(detailImage).toHaveCSS('object-position', '50% 50%');
   await page.keyboard.press('Escape');
   await expect(page.locator('.t-drawer--open .selection-sales-table')).toHaveCount(0);
   await page.getByText('编辑', { exact: true }).click();
@@ -354,7 +361,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     id: 'accessory:10',
     name: '测试可选配件',
     sourceStatus: '已上架',
-    image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    image: productImage,
     price: ['123456789.01', '987654321.09'],
   };
   catalogProducts.push(availableProduct, {
