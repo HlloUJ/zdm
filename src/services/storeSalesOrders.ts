@@ -1,0 +1,68 @@
+import type { Status } from '@/pages/order/status';
+import { request } from './http';
+
+export type SalesOrderWarning = 'restock' | 'late' | 'refund' | 'shipment' | 'payment';
+
+export interface SalesOrderLine {
+  id: string;
+  sku: string;
+  name: string;
+  specification: string;
+  unit: string;
+  imageUrl: string | null;
+  price: number;
+  amount: number;
+  quantity: number;
+  cancelled: number;
+  shipped: number;
+  pending: number;
+}
+
+export interface SalesOrder {
+  id: string;
+  number: string;
+  status: Status;
+  customerName: string;
+  phone: string;
+  ownerName: string;
+  creator: string;
+  createdAt: string;
+  total: number;
+  received: number;
+  outstanding: number;
+  refund: number;
+  quantity: number;
+  shipped: number;
+  pending: number;
+  warnings: SalesOrderWarning[];
+  lines: SalesOrderLine[];
+}
+
+export interface SalesOrderPage {
+  status: Status;
+  statuses: { status: Status; count: number }[];
+  owners: { id: string; name: string }[];
+  items: SalesOrder[];
+  total: number;
+}
+
+export interface SalesOrderQuery {
+  status?: Status;
+  page: number;
+  pageSize: number;
+  keyword?: string;
+  owner?: string;
+  payment?: string;
+  shipment?: string;
+  warning?: string;
+  start?: string;
+  end?: string;
+}
+
+export function listStoreSalesOrders(query: SalesOrderQuery, signal?: AbortSignal) {
+  const parameters = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') parameters.set(name, String(value));
+  }
+  return request<SalesOrderPage>(`/store/sales-orders?${parameters}`, { signal });
+}

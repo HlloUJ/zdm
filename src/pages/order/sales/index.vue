@@ -1,0 +1,253 @@
+<template>
+  <div class="admin-layout">
+    <AdminTopNav />
+    <div class="admin-shell">
+      <AdminSideMenu />
+      <main class="page sales-order-page">
+        <t-loading :loading="reading.indicator.value">
+          <t-alert v-if="scopeError" theme="error" :message="scopeError">
+            <template #operation><t-link theme="primary" @click="retryScope">重试</t-link></template>
+          </t-alert>
+          <SalesOrderList
+            v-if="scopeVerified"
+            v-model:filter-values="filterDraft"
+            :tabs="tabs"
+            :active-tab="activeStatus"
+            :filters="filters"
+            :rows="rows"
+            :loading="reading.pending.value"
+            :error="loadError"
+            :expanded-order-ids="expanded"
+            :pagination="{ current: page, pageSize, total: result?.total ?? 0, showPageSize: true }"
+            @expand-change="updateExpansion"
+            @tab-change="switchStatus"
+            @search="search"
+            @reset="reset"
+            @page-change="changePage"
+            @retry="load"
+          />
+        </t-loading>
+      </main>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import type { PageInfo } from 'tdesign-vue-next';
+import AdminTopNav from '@/components/AdminTopNav.vue';
+import AdminSideMenu from '@/components/AdminSideMenu.vue';
+import type { FilterValues, ListFilter } from '@/components/foundation';
+import { useContentRequest } from '@/composables/useContentRequest';
+import { getLoginUser } from '@/services/auth';
+import { ApiError } from '@/services/http';
+import {
+  isCurrentStoreScopeVerified,
+  requireCurrentStoreScope,
+  startCurrentStoreScopeMonitor,
+} from '@/services/storeScopeValidity';
+import { listStoreSalesOrders, type SalesOrderPage } from '@/services/storeSalesOrders';
+import { statuses, type Status } from '../status';
+import SalesOrderList from '../prototype/SalesOrderList.vue';
+
+const warningOptions = [
+  { value: 'restock', label: '缺货待补' },
+  { value: 'late', label: '延期' },
+  { value: 'refund', label: '待退款' },
+  { value: 'shipment', label: '发货异常' },
+  { value: 'payment', label: '收款异常' },
+];
+const reading = useContentRequest();
+const user = computed(getLoginUser);
+const scope = computed(() => [user.value.tenantId, user.value.storeId, user.value.identityId, user.value.id].join(':'));
+const scopeVerified = computed(isCurrentStoreScopeVerified);
+const scopeError = ref('');
+const loadError = ref('');
+const result = shallowRef<SalesOrderPage>();
+const requestedStatus = ref<Status>();
+const activeStatus = computed(() => requestedStatus.value ?? result.value?.status ?? '');
+const filterDraft = ref<FilterValues>({});
+const applied = shallowRef<FilterValues>({});
+const page = ref(1);
+const pageSize = ref(10);
+const expanded = ref<Array<string | number>>([]);
+let controller: AbortController | undefined;
+let stopScopeMonitor: (() => void) | undefined;
+
+const tabs = computed(() =>
+  (result.value?.statuses ?? []).map(({ status, count }) => ({
+    value: status,
+    label: `${statuses.find((entry) => entry.value === status)?.label}（${count}）`,
+  })),
+);
+const filters = computed<ListFilter[]>(() => [
+  { key: 'keyword', label: '订单', searchScope: '订单号/客户姓名/联系电话' },
+  {
+    key: 'owner',
+    label: '负责人',
+    kind: 'select',
+    options: (result.value?.owners ?? []).map(({ id, name }) => ({ value: id, label: name })),
+  },
+  {
+    key: 'payment',
+    label: '收款状态',
+    kind: 'select',
+    options: [
+      { value: 'unpaid', label: '未收款' },
+      { value: 'partial', label: '部分收款' },
+      { value: 'paid', label: '已收齐' },
+    ],
+  },
+  {
+    key: 'warning',
+    label: '异常',
+    kind: 'select',
+    options: warningOptions,
+  },
+  ...(activeStatus.value === 'shipped'
+    ? [{
+        key: 'shipment',
+        label: '发货进度',
+        kind: 'select' as const,
+        options: [
+          { value: 'partial', label: '部分发货' },
+          { value: 'full', label: '全部发货' },
+        ],
+      }]
+    : []),
+]);
+const rows = computed(() => reading.pending.value || loadError.value ? [] : result.value?.items ?? []);
+
+function clearResult() {
+  controller?.abort();
+  reading.cancel();
+  result.value = undefined;
+  expanded.value = [];
+  loadError.value = '';
+}
+
+async function load() {
+  if (!scopeVerified.value) return;
+  controller?.abort();
+  controller = new AbortController();
+  const signal = controller.signal;
+  const request = reading.start();
+  const requestScope = scope.value;
+  loadError.value = '';
+  const field = (name: string) => String(applied.value[name] ?? '').trim() || undefined;
+  try {
+    const data = await listStoreSalesOrders({
+      status: requestedStatus.value,
+      page: page.value,
+      pageSize: pageSize.value,
+      keyword: field('keyword'),
+      owner: field('owner'),
+      payment: field('payment'),
+      shipment: field('shipment'),
+      warning: field('warning'),
+      start: field('start'),
+      end: field('end'),
+    }, signal);
+    if (!request.current() || requestScope !== scope.value || !scopeVerified.value) return;
+
+    result.value = data;
+    const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value));
+    if (page.value > lastPage) {
+      page.value = lastPage;
+      await load();
+      return;
+    }
+  } catch (error) {
+    if (!request.current() || signal.aborted || requestScope !== scope.value) return;
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      result.value = undefined;
+      requestedStatus.value = undefined;
+      filterDraft.value = {};
+      applied.value = {};
+      page.value = 1;
+      expanded.value = [];
+    }
+    loadError.value = error instanceof Error ? error.message : '销售订单加载失败';
+  } finally {
+    request.finish();
+  }
+}
+
+async function updateExpansion(id: string) {
+  const previous = result.value;
+  const currentScope = scope.value;
+  try {
+    await requireCurrentStoreScope();
+    if (previous === result.value && currentScope === scope.value && scopeVerified.value) {
+      expanded.value = expanded.value.includes(id)
+        ? expanded.value.filter((entry) => entry !== id)
+        : [...expanded.value, id];
+    }
+  } catch (error) {
+    if (previous === result.value && currentScope === scope.value) onScopeError(error);
+  }
+}
+
+function search() {
+  applied.value = { ...filterDraft.value };
+  page.value = 1;
+  expanded.value = [];
+  void load();
+}
+
+function reset() {
+  filterDraft.value = {};
+  search();
+}
+
+function switchStatus(value: string | number) {
+  const status = result.value?.statuses.find((entry) => entry.status === value)?.status;
+  if (!status || status === activeStatus.value) return;
+  requestedStatus.value = status;
+  reset();
+}
+
+function changePage(info: PageInfo) {
+  if (page.value === info.current && pageSize.value === info.pageSize) return;
+  page.value = info.pageSize === pageSize.value ? info.current : 1;
+  pageSize.value = info.pageSize;
+  expanded.value = [];
+  void load();
+}
+
+function onScopeError(error: unknown) {
+  clearResult();
+  scopeError.value = error instanceof Error ? error.message : '门店身份核验失败';
+}
+
+async function retryScope() {
+  try {
+    await requireCurrentStoreScope();
+  } catch (error) {
+    onScopeError(error);
+  }
+}
+
+watch(scope, () => {
+  clearResult();
+  scopeError.value = '';
+  requestedStatus.value = undefined;
+  filterDraft.value = {};
+  applied.value = {};
+  page.value = 1;
+}, { flush: 'sync' });
+watch(scopeVerified, (verified) => {
+  if (verified) {
+    scopeError.value = '';
+    void load();
+  } else {
+    clearResult();
+  }
+}, { immediate: true, flush: 'sync' });
+
+onMounted(() => { stopScopeMonitor = startCurrentStoreScopeMonitor(onScopeError); });
+onBeforeUnmount(() => {
+  stopScopeMonitor?.();
+  controller?.abort();
+});
+</script>

@@ -106,7 +106,13 @@ const router = createRouter({
       component: () => import('@/pages/customer/index.vue'),
     },
     { path: '/store/order-management', redirect: '/store/order-management/sales' },
-    ...(['sales', 'fulfillment', 'settings'] as const).map((part) => ({
+    {
+      path: '/store/order-management/sales',
+      name: 'storeOrder-sales',
+      component: () => import('@/pages/order/sales/index.vue'),
+      meta: { permissionPrefix: 'store.order-management.sales' },
+    },
+    ...(['fulfillment', 'settings'] as const).map((part) => ({
       path: `/store/order-management/${part}`,
       name: `storeOrder-${part}`,
       component: () => import('@/pages/order/prototype/index.vue'),

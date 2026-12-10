@@ -3,8 +3,10 @@ import { getUserFunctionAudience } from './functionAudience';
 
 /** Local task preview only; never modifies the signed-in user's real grants. */
 export function canPreviewStoreOrders(user: LoginUser, permission?: string) {
-  if (permission === 'store.order-management.settings' || permission?.startsWith('store.order-management.settings.'))
-    return false;
+  if (['sales', 'settings'].some((part) => {
+    const prefix = 'store.order-management.' + part;
+    return permission === prefix || permission?.startsWith(prefix + '.');
+  })) return false;
   if (!import.meta.env.DEV || typeof window === 'undefined') return false;
   const { hostname, port, protocol } = window.location;
   return (
