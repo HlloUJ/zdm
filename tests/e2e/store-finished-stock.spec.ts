@@ -57,7 +57,7 @@ async function storeLogin(page: Page) {
 
 function product(overrides: Record<string, unknown> = {}) {
   return {
-    id: 41,
+    editVersion: 'selection-v1',
     productId: 91,
     name: '门店测试商品',
     merchantCode: 'STORE-91',
@@ -375,12 +375,13 @@ test('store uses a direct menu, selects an operations product, and edits only it
       records = [product()];
     },
   });
-  await page.route('**/api/admin/store-finished-products/41/edit-categories', (route) =>
+  await page.route('**/api/admin/store-finished-products/91/edit-categories', (route) =>
     route.fulfill({ json: ok([{ id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 1.5 }]) }),
   );
-  await page.route('**/api/admin/store-finished-products/41', async (route) => {
+  await page.route('**/api/admin/store-finished-products/91', async (route) => {
     if (route.request().method() === 'PUT') {
       saleWrites++;
+      expect(route.request().headers()['x-edit-version']).toBe('selection-v1');
       const body = route.request().postDataJSON();
       expect(body).toEqual({
         storeCategoryId: 7,
@@ -448,7 +449,7 @@ test('store uses a direct menu, selects an operations product, and edits only it
   await main.getByText(/仓库中（1）/).click();
   await expect(main.getByText('门店测试商品')).toBeVisible();
   await main.getByText('编辑', { exact: true }).click();
-  await expect(page).toHaveURL(/\/store\/finished-stock-management\/41\/edit$/);
+  await expect(page).toHaveURL(/\/store\/finished-stock-management\/products\/91\/edit$/);
   await expect(page.locator('.t-drawer--open')).toHaveCount(0);
   await expect(main.getByRole('heading', { name: '编辑商品', exact: true })).toBeVisible();
   await expect(main.locator('.form-anchor-nav')).toHaveText('图文描述基础信息销售信息');
@@ -513,7 +514,7 @@ test('retained store detail displays its own fields after source purge', async (
     skus: [{ ...product().skus[0], salesAttributes: { attribute_57: '天然纹理' } }],
   });
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([blocked]) }));
-  await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(blocked) }));
+  await page.route('**/api/admin/store-finished-products/91', (route) => route.fulfill({ json: ok(blocked) }));
   await page.goto(productWarehouseUrl('/store/finished-stock-management'));
   await page.getByText(/回收站（1）/).click();
   const main = page.getByRole('main');
@@ -552,7 +553,7 @@ for (const source of ['供应链', '运营端']) {
         });
       await page.route('**/api/admin/store-finished-products**', (route) => {
         const path = new URL(route.request().url()).pathname;
-        if (path.endsWith('/41/shelf-check')) return route.fulfill({ json: ok(true) });
+        if (path.endsWith('/91/shelf-check')) return route.fulfill({ json: ok(true) });
         if (path.endsWith('/all-batch-shelf')) {
           batchAttempts++;
           return route.fulfill({
@@ -568,7 +569,7 @@ for (const source of ['供应链', '运营端']) {
           writes++;
           return route.fulfill({ json: ok(true) });
         }
-        if (path.endsWith('/41')) return route.fulfill({ json: ok(latest()) });
+        if (path.endsWith('/91')) return route.fulfill({ json: ok(latest()) });
         return route.fulfill({ json: ok(path.endsWith('/categories') ? [] : [latest()]) });
       });
       await page.goto(productWarehouseUrl('/store/finished-stock-management'));
@@ -597,7 +598,7 @@ for (const source of ['供应链', '运营端']) {
       await expect(overlay).toHaveCount(0);
       if (action === '勾选') await expect(main.locator('tbody .t-checkbox')).toHaveClass(/t-is-checked/);
       if (action === '主图') await expect(page.locator('.t-image-viewer:visible,.t-dialog:visible').first()).toBeVisible();
-      if (action === '编辑') await expect(page).toHaveURL(/41\/edit$/);
+      if (action === '编辑') await expect(page).toHaveURL(/91\/edit$/);
       if (action === '上架' || action === '删除') await expect(page.locator('.t-dialog:visible')).toBeVisible();
       if (action === '确认上架') await expect.poll(() => writes).toBe(1);
       expect(writes).toBe(action === '确认上架' ? 1 : 0);
@@ -643,7 +644,7 @@ for (const entry of ['门店详情', '选品中心详情']) {
     });
     await page.route('**/api/admin/store-finished-products**', (route) => {
       const path = new URL(route.request().url()).pathname;
-      if (path.endsWith('/41')) return route.fulfill({ json: ok(value) });
+      if (path.endsWith('/91')) return route.fulfill({ json: ok(value) });
       return route.fulfill({
         json: ok(path.endsWith('/categories') || entry === '选品中心详情' ? [] : [value]),
       });
@@ -684,7 +685,7 @@ test('store submission race reports its local missing price and refreshes the up
     });
   await page.route('**/api/admin/store-finished-products**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/41/shelf-check')) return route.fulfill({ json: ok(!unavailable) });
+    if (path.endsWith('/91/shelf-check')) return route.fulfill({ json: ok(!unavailable) });
     if (route.request().method() !== 'GET') {
       unavailable = true;
       return route.fulfill({
@@ -887,8 +888,8 @@ test('store list applies keyword and store category only after query', async ({ 
   await page.route('**/api/admin/store-finished-products', (route) =>
     route.fulfill({
       json: ok([
-        product({ id: 41, productId: 91, name: '餐桌商品', categoryId: 8, storeCategoryId: 3 }),
-        product({ id: 42, productId: 92, name: '沙发商品', categoryId: 8, storeCategoryId: 4 }),
+        product({ productId: 91, name: '餐桌商品', categoryId: 8, storeCategoryId: 3 }),
+        product({ productId: 92, name: '沙发商品', categoryId: 8, storeCategoryId: 4 }),
       ]),
     }),
   );
@@ -936,16 +937,16 @@ test('store list applies keyword and store category only after query', async ({ 
 
 test('store batch shelf matches shared confirmation and partial failure feedback', async ({ page }) => {
   await storeLogin(page);
-  const records = [product({ id: 41, name: '成功商品' }), product({ id: 42, name: '失败商品' })];
+  const records = [product({ productId: 91, name: '成功商品' }), product({ productId: 92, name: '失败商品' })];
   const requests: number[][] = [];
   let failSecond = true;
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok(records) }));
   await page.route('**/api/admin/store-finished-products/all-batch-shelf', (route) => {
     const { ids } = route.request().postDataJSON();
     requests.push(ids);
-    const failed = ids.filter((id: number) => id === 42 && failSecond);
+    const failed = ids.filter((id: number) => id === 92 && failSecond);
     for (const id of ids.filter((id: number) => !failed.includes(id))) {
-      const item = records.find((record) => record.id === id)!;
+      const item = records.find((record) => record.productId === id)!;
       item.status = 'selling';
       item.effectiveStatus = 'selling';
     }
@@ -981,7 +982,7 @@ test('store batch shelf matches shared confirmation and partial failure feedback
   await expect(result).toContainText('成功上架1件，失败1件。');
   await expect(result.locator('tbody')).toContainText('请先配置门店销售价格');
   await expect(main.locator('tbody .t-checkbox.t-is-checked')).toHaveCount(0);
-  expect(requests).toEqual([[42, 41]]);
+  expect(requests).toEqual([[91, 92]]);
   await result.getByRole('button', { name: '确认', exact: true }).click();
   failSecond = false;
   await main.locator('thead .t-checkbox').click();
@@ -990,7 +991,7 @@ test('store batch shelf matches shared confirmation and partial failure feedback
   await expect(result).toContainText('成功上架1件，失败0件。');
   await expect(main.locator('.finished-row-warning')).toHaveCount(0);
   await expect(main.getByText('暂无商品', { exact: true })).toBeVisible();
-  expect(requests).toEqual([[42, 41], [42]]);
+  expect(requests).toEqual([[91, 92], [92]]);
 });
 
 for (const scenario of [
@@ -1135,7 +1136,8 @@ test('store batch off shelf uses operations reason dialog and failure feedback',
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('商品已售完，不能下架', { exact: true })).toBeVisible();
   expect(payload).toEqual({
-    ids: [41],
+    ids: [91],
+    editVersions: { 91: 'selection-v1' },
     target: 'warehouse',
     operation: 'offShelf',
     reason: '商品暂停售卖',
@@ -1159,7 +1161,7 @@ test('store batch off shelf uses operations reason dialog and failure feedback',
 test('store list header checkbox selects and clears only the current page', async ({ page }) => {
   await storeLogin(page);
   const records = Array.from({ length: 15 }, (_, index) =>
-    product({ id: index + 1, productId: index + 101, name: `门店分页商品${index + 1}` }),
+    product({ productId: index + 101, name: `门店分页商品${index + 1}` }),
   );
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok(records) }));
   await page.goto(productWarehouseUrl('/store/finished-stock-management'));
@@ -1294,7 +1296,7 @@ test('warehouse row keeps selection and ordered independent upstream labels', as
   const blocked = product({ upstreamStates: [{ source: 'supply-chain', state: 'purged' }, { source: 'admin', state: 'warehouse' }] });
   await page.route('**/api/admin/store-finished-products**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    return route.fulfill({ json: ok(path.endsWith('/categories') ? [] : path.endsWith('/41') ? blocked : [blocked]) });
+    return route.fulfill({ json: ok(path.endsWith('/categories') ? [] : path.endsWith('/91') ? blocked : [blocked]) });
   });
   await page.goto(productWarehouseUrl('/store/finished-stock-management'));
   const main = page.getByRole('main');
@@ -1317,8 +1319,8 @@ test('store editor requires category, leaves missing prices empty, and follows o
     skus: [{ ...product().skus[0], salePrice: null, priceMode: 'manual' }],
   });
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([record]) }));
-  await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(record) }));
-  await page.route('**/api/admin/store-finished-products/41/edit-categories', (route) =>
+  await page.route('**/api/admin/store-finished-products/91', (route) => route.fulfill({ json: ok(record) }));
+  await page.route('**/api/admin/store-finished-products/91/edit-categories', (route) =>
     route.fulfill({
       json: ok([
         { id: 5, parentId: null, name: '一级分类', status: 'enabled', coefficient: null },
@@ -1328,7 +1330,7 @@ test('store editor requires category, leaves missing prices empty, and follows o
       ]),
     }),
   );
-  await page.goto(productWarehouseUrl('/store/finished-stock-management/41/edit'));
+  await page.goto(productWarehouseUrl('/store/finished-stock-management/products/91/edit'));
   const main = page.getByRole('main');
   const input = main.locator('.store-sale-price-input input');
   await expect(input).toHaveValue('');
@@ -1371,7 +1373,7 @@ test('store editor requires category, leaves missing prices empty, and follows o
   await expect(main.locator('.store-sale-coefficient-input .t-input')).toHaveClass(/t-is-error/);
   await expect(main.getByText('请输入系数', { exact: true })).toBeVisible();
   await expectPriceTableStable(table, geometry);
-  await expect(page).toHaveURL(/\/41\/edit$/);
+  await expect(page).toHaveURL(/\/91\/edit$/);
   await coefficientInput.fill('1.6');
   await input.fill('');
   await main.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
@@ -1382,7 +1384,7 @@ test('store editor requires category, leaves missing prices empty, and follows o
   await input.blur();
   await expect(table.locator('.t-input__tips')).toHaveCount(0);
   await expectPriceTableStable(table, geometry);
-  await expect(page).toHaveURL(/\/41\/edit$/);
+  await expect(page).toHaveURL(/\/91\/edit$/);
 });
 
 test('unpriced store selection follows the first configured category and supports manual entry without a rule', async ({ page }) => {
@@ -1390,12 +1392,12 @@ test('unpriced store selection follows the first configured category and support
   const sku = { ...product().skus[0], salePrice: null, saleCoefficient: null };
   const record = product({ storeCategoryId: null, storeCategoryName: '', categoryCoefficient: null, skus: [sku] });
   await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([record]) }));
-  await page.route('**/api/admin/store-finished-products/41', (route) => {
+  await page.route('**/api/admin/store-finished-products/91', (route) => {
     if (route.request().method() !== 'PUT') return route.fulfill({ json: ok(record) });
     const saved = route.request().postDataJSON();
     return route.fulfill({ json: ok(product({ storeCategoryId: 9, categoryCoefficient: null, skus: saved.skus })) });
   });
-  await page.route('**/api/admin/store-finished-products/41/edit-categories', (route) =>
+  await page.route('**/api/admin/store-finished-products/91/edit-categories', (route) =>
     route.fulfill({
       json: ok([
         { id: 7, parentId: null, name: '有系数分类', status: 'enabled', coefficient: 1.5 },
@@ -1403,7 +1405,7 @@ test('unpriced store selection follows the first configured category and support
       ]),
     }),
   );
-  await page.goto(productWarehouseUrl('/store/finished-stock-management/41/edit'));
+  await page.goto(productWarehouseUrl('/store/finished-stock-management/products/91/edit'));
   const main = page.getByRole('main');
   const price = main.getByPlaceholder('售价', { exact: true });
   const coefficient = main.getByPlaceholder('系数', { exact: true });
@@ -1432,7 +1434,7 @@ test('unpriced store selection follows the first configured category and support
   await expect(source).toHaveText('手');
 
   const saving = page.waitForRequest((request) =>
-    request.method() === 'PUT' && new URL(request.url()).pathname === '/api/admin/store-finished-products/41',
+    request.method() === 'PUT' && new URL(request.url()).pathname === '/api/admin/store-finished-products/91',
   );
   await save.click();
   expect((await saving).postDataJSON()).toEqual({
@@ -1457,11 +1459,11 @@ test('store editor keeps wide sales specifications inside the content area', asy
       },
     ],
   });
-  await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(record) }));
-  await page.route('**/api/admin/store-finished-products/41/edit-categories', (route) =>
+  await page.route('**/api/admin/store-finished-products/91', (route) => route.fulfill({ json: ok(record) }));
+  await page.route('**/api/admin/store-finished-products/91/edit-categories', (route) =>
     route.fulfill({ json: ok([{ id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 1.5 }]) }),
   );
-  await page.goto(productWarehouseUrl('/store/finished-stock-management/41/edit'));
+  await page.goto(productWarehouseUrl('/store/finished-stock-management/products/91/edit'));
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: '编辑商品', exact: true })).toBeVisible();
   const noPageOverflow = () =>
@@ -1517,7 +1519,7 @@ for (const [status, tab] of [['recycle', '回收站']] as const) {
       ],
     };
     await page.route('**/api/admin/store-finished-products', (route) => route.fulfill({ json: ok([old]) }));
-    await page.route('**/api/admin/store-finished-products/41', (route) => route.fulfill({ json: ok(latest) }));
+    await page.route('**/api/admin/store-finished-products/91', (route) => route.fulfill({ json: ok(latest) }));
     await page.goto(productWarehouseUrl('/store/finished-stock-management'));
     const main = page.locator('main.page');
     await main.getByText(`${tab}（1）`, { exact: true }).click();
@@ -1560,7 +1562,7 @@ test('single off shelf marks the existing required reason and keeps details opti
   let payload: Record<string, unknown> | undefined;
   await page.route('**/api/admin/store-finished-products**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith('/41/status') && route.request().method() === 'PUT') {
+    if (path.endsWith('/91/status') && route.request().method() === 'PUT') {
       payload = route.request().postDataJSON();
       record = product({ status: 'warehouse', effectiveStatus: 'warehouse' });
       return route.fulfill({ json: ok(record) });
@@ -1599,3 +1601,53 @@ registerStoreBatchSalePriceTests('finished-stock-management', storeLogin, produc
 registerStoreCategoryAdjustmentTests('finished-stock-management', storeLogin, product);
 
 registerStoreSpecChangeCase('/store/finished-stock-management', 'store-finished-products', storeLogin, product);
+
+test('an open editor cannot save its former selection after the same product is selected again', async ({ page }) => {
+  await storeLogin(page);
+  let record = product();
+  const versions: string[] = [];
+  await page.route('**/api/admin/store-finished-products', route => route.fulfill({ json: ok([record]) }));
+  await page.route('**/api/admin/store-finished-products/91/edit-categories', route =>
+    route.fulfill({ json: ok([{ id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 1.5 }]) }));
+  await page.route('**/api/admin/store-finished-products/91', route => {
+    if (route.request().method() === 'PUT') {
+      versions.push(route.request().headers()['x-edit-version']);
+      return route.fulfill({ status: 409, json: { code: 409, message: '该商品已重新选入，请刷新后再操作' } });
+    }
+    return route.fulfill({ json: ok(record) });
+  });
+  await page.goto(productWarehouseUrl('/store/finished-stock-management/products/91/edit'));
+  const price = page.locator('.store-sale-price-input input');
+  await expect(price).toHaveValue('150.00');
+  await price.fill('140');
+  await price.blur();
+  record = product({ editVersion: 'selection-v2' });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('main').getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+  await expect(page.getByText('该商品已重新选入，请刷新后再操作', { exact: true })).toBeVisible();
+  expect(versions).toEqual(['selection-v1']);
+  await expect(price).toHaveValue('140.00');
+});
+
+test('batch shelf keeps the version that was checked before a list refresh', async ({ page }) => {
+  await storeLogin(page);
+  let record = product();
+  await page.route('**/api/admin/store-finished-products', route => route.fulfill({ json: ok([record]) }));
+  await page.route('**/api/admin/store-finished-products/list/categories', route => route.fulfill({ json: ok([]) }));
+  await page.route('**/api/admin/store-finished-products/all-batch-shelf', route => route.fulfill({ json: ok({
+    total: 1, successCount: 0, failureCount: 1,
+    failures: [{ id: 91, code: 'STALE', reason: '该商品已重新选入，请刷新后再操作' }],
+  }) }));
+  await page.goto(productWarehouseUrl('/store/finished-stock-management'));
+  const main = page.getByRole('main');
+  await main.locator('tbody .t-checkbox').click();
+  const shelf = main.getByRole('button', { name: '批量上架', exact: true });
+  await expect(shelf).toBeEnabled();
+  record = product({ editVersion: 'selection-v2', name: '重新选入的商品' });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(main.getByText('重新选入的商品', { exact: true })).toBeVisible();
+  await shelf.click();
+  const request = page.waitForRequest('**/store-finished-products/all-batch-shelf');
+  await page.locator('.t-dialog:visible').getByRole('button', { name: '确认批量上架', exact: true }).click();
+  expect((await request).postDataJSON()).toEqual({ ids: [91], editVersions: { 91: 'selection-v1' } });
+});

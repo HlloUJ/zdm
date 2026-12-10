@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from './acceptance-runtime.mjs';
+import { storeProductCutoverOptions, verifyReviewedCombination } from './acceptance-reviewed-combination.mjs';
 import { published } from './quality-entry.mjs';
 import { contextVariable, locked, measured, observe, observer, ready, rootFor } from './quality/timing-events.mjs';
 
@@ -52,6 +53,10 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     throw Error('5274 缺少当前任务的判级，请按实际时点补评并通知');
   return { tree: report.tree, base, planId: report.planId, run: report.run, assessments: report.assessments };
 }) {
+  const cutover = storeProductCutoverOptions(command, argument);
+  const runtimeFor = directory => runtimeFactory(directory, run, cutover ? {
+    storeProductReset: { project: cutover.project, database: cutover.database },
+  } : {});
   const git = (...args) => run(cwd, 'git', args);
   const commonDir = realpathSync(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
   const statePath = join(commonDir, 'zdm-acceptance.json');
@@ -113,7 +118,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
         throw new Error('运行目录必须对应现有验收分支的准确版本，或当前 origin/main。');
       }
       state = { directory, main: git('merge-base', main, revision), revision, tasks: seed ? [{ branch: seed, revision }] : [] };
-      const runtime = runtimeFactory(directory, run);
+      const runtime = runtimeFor(directory);
       runtime.check();
       save(state);
       return state;
@@ -126,7 +131,8 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     const changedPaths = (from, to) => git('diff', '--no-renames', '--name-only', '-z', from, to).split('\0').filter(Boolean);
     const active = runtimeGit('rev-parse', 'HEAD');
     if (command === 'recover' && state.pending && [state.revision, state.pending].includes(active)) {
-      const runtime = runtimeFactory(state.directory, run);
+      const runtime = runtimeFor(state.directory);
+      runtime.protectRollback?.(state.revision, state.pending);
       runtimeGit('switch', '--detach', state.revision);
       runtime.reload(changedPaths(state.revision, state.pending));
       runtime.check();
@@ -135,7 +141,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       return state;
     }
     if (command === 'recover' && !state.pending && active === state.revision) {
-      runtimeFactory(state.directory, run).check();
+      runtimeFor(state.directory).check();
       return state;
     }
     if (state.pending || active !== state.revision) {
@@ -184,7 +190,7 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       if (!recorded) {
         throw new Error('当前任务提交与 5274 的待验收版本不同。');
       }
-      runtimeFactory(state.directory, run).check();
+      runtimeFor(state.directory).check();
       if (recorded.evidence) verifyReceipt(recorded.evidence);
       return { branch, revision, preview: state.revision };
     }
@@ -215,14 +221,18 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
       catch (error) { console.error('退役任务资源回收待重试：'+error.message); }
     };
     if (main === state.main && JSON.stringify(tasks) === JSON.stringify(state.tasks)) {
-      const runtime=runtimeFactory(state.directory, run);
+      const runtime=runtimeFor(state.directory);
       runtime.check();
       const result=commitPublication(() => state);
       collectAfterHandoff(runtime,state);
       return result;
     }
-    let combined = main;
-    for (const task of tasks) {
+    let reviewed;
+    if (cutover) {
+      reviewed = verifyReviewedCombination({cutover, cwd, commonDir, main, state, branch, revision, tasks, run});
+    }
+    let combined = reviewed?.revision ?? main;
+    for (const task of reviewed ? [] : tasks) {
       const args = ['merge-tree', '--write-tree', combined, task.revision];
       let tree;
       try {
@@ -234,17 +244,20 @@ function runAcceptance(cwd, command, argument, runtimeFactory = createRuntime, c
     }
 
     const next = { ...state, main, revision: combined, tasks };
-    const runtime = runtimeFactory(state.directory, run);
+    if (reviewed) next.reviewedStoreProductCutover = reviewed;
+    const runtime = runtimeFor(state.directory);
     const changed = changedPaths(state.revision, combined);
     runtime.prepare(state.revision, combined, changed);
     save({ ...state, pending: combined });
     try {
+      runtime.beforeSwitch?.(state.revision, combined);
       runtimeGit('switch', '--detach', combined);
       runtime.reload(changed);
       runtime.check();
       commitPublication(() => save(next));
     } catch (error) {
       try {
+        runtime.protectRollback?.(state.revision, combined);
         runtimeGit('switch', '--detach', state.revision);
         runtime.reload(changed);
         runtime.check();

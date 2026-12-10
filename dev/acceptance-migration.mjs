@@ -1,7 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { closeSync, mkdtempSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beginsCatalogCutover, beginsSlabCutover, projectCatalogIds } from './acceptance-catalog-id.mjs';
+import { runStoreProductFlyway } from './acceptance-store-product-runtime.mjs';
+import {
+  beginsStoreProductReset, prepareStoreProductResetProof, storeProductResetClock,
+  verifyStoreProductResetProof,
+} from './acceptance-store-product-reset.mjs';
 
 function checkIsolation(config, identity, stage, historicalMigrations) {
   const privateResource = value => !value.external && value.name?.startsWith(identity + '_');
@@ -112,7 +117,7 @@ function verifyFiles(stage, project) {
   }
 }
 
-export function rehearseMigration(directory, revision, backup, config, run) {
+export function rehearseMigration(directory, revision, backup, config, run, options = {}) {
   const stage = mkdtempSync(join(dirname(backup), 'migration-preflight-'));
   const identity = 'zdm_acceptance_check_' + randomBytes(6).toString('hex');
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(COMPOSE_|ZDM_)/.test(key)));
@@ -156,10 +161,25 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     const catalog = beginsCatalogCutover(stage, mysql);
     const slabs = beginsSlabCutover(stage, mysql);
     const startMinute = Math.floor(Date.now() / 60000);
-    const queries = snapshotQueries(mysql, identity + '_rows');
-    captureRows(stage, mysql, queries.before, 'before.rows');
-    const callbacks = join(stage, 'backend/src/main/resources/db/migration');
-    writeFileSync(join(callbacks, 'afterMigrate__zz_' + identity + '.sql'), queries.callback, { flag: 'wx', mode: 0o600 });
+    const observer = identity + '_rows';
+    const reset = beginsStoreProductReset(stage, mysql, options);
+    if (reset && (catalog || slabs)) throw Error('独立商品换号迁移须在门店商品重置前完成');
+    let queries;
+    if (reset) {
+      runStoreProductFlyway(project, true);
+      const proof = prepareStoreProductResetProof(mysql);
+      const start = storeProductResetClock(mysql);
+      const resetSql = readFileSync(join(stage, 'backend/audit/reset-store-product-data.sql'),'utf8');
+      mysql('SET @reset_store_product_database=DATABASE();\n' + resetSql);
+      const window = {start, end: storeProductResetClock(mysql)};
+      runStoreProductFlyway(project);
+      verifyStoreProductResetProof(mysql, proof, window);
+    } else {
+      queries = snapshotQueries(mysql, observer);
+      captureRows(stage, mysql, queries.before, 'before.rows');
+      const callbacks = join(stage, 'backend/src/main/resources/db/migration');
+      writeFileSync(join(callbacks, 'afterMigrate__zz_' + identity + '.sql'), queries.callback, { flag: 'wx', mode: 0o600 });
+    }
     compose('build', 'ledger');
     ledgerImage=imageId();
     if (!/^sha256:[a-f0-9]{64}$/.test(ledgerImage)) throw Error('未定位本次演练的独占账本镜像');
@@ -168,8 +188,9 @@ export function rehearseMigration(directory, revision, backup, config, run) {
     const health = compose('exec', '-T', 'backend', 'curl', '--fail', '--silent', '--show-error', '--max-time', '3',
       '--retry', '100', '--retry-delay', '2', '--retry-all-errors', 'http://127.0.0.1:8080/actuator/health');
     if (JSON.parse(health).status !== 'UP') throw new Error('迁移演练的候选后端未通过健康检查。');
-    captureRows(stage, mysql, queries.after, 'after.rows');
     verifyFiles(stage, project);
+    if (reset) return;
+    captureRows(stage, mysql, queries.after, 'after.rows');
     try {
       run(stage, 'cmp', ['-s', 'before.rows', 'after.rows']);
     } catch (error) {

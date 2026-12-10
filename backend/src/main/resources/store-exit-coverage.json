@@ -1,7 +1,7 @@
 {
   "tables": {
     "store_bundle_members": {
-      "columns": ["bundle_id", "member_type", "position_index", "product_id", "product_name", "quantity", "record_id"],
+      "columns": ["bundle_id", "member_type", "position_index", "product_id", "product_name", "quantity"],
       "disposition": "module",
       "basis": "组合套装 V1.2：成员记录按所属门店套装清理，成员引用的商品及服务由各自模块处理"
     },
@@ -15,7 +15,6 @@
         "batch_id",
         "error_code",
         "id",
-        "listing_id",
         "product_id",
         "product_name",
         "product_type",
@@ -512,7 +511,7 @@
       "basis": "供应链商品的首次上架历史核对记录由商品维护模块保留。"
     },
     "catalog_spec_tasks": {
-      "columns": ["handled", "listing_id", "product_id", "product_kind", "sku_id", "snapshot", "store_id", "task_state", "tenant_id"],
+      "columns": ["handled", "product_id", "product_kind", "sku_id", "snapshot", "store_id", "task_state", "tenant_id"],
       "disposition": "module",
       "basis": "规格处理记录按租户及门店归属清理，包含待办和已完成的规格快照。运营和其他门店的记录独立保存。"
     },
@@ -619,6 +618,7 @@
         "id",
         "media_id",
         "owner_client_code",
+        "product_store_scope",
         "reference_kind",
         "retention_reason",
         "store_id",
@@ -700,6 +700,7 @@
         "operator_client_code",
         "record_id",
         "state",
+        "store_id",
         "warehouse_entry_detail",
         "warehouse_entry_reason",
         "warehouse_entry_type"
@@ -961,7 +962,6 @@
         "before_status",
         "change_details",
         "id",
-        "listing_id",
         "operated_at",
         "operation_summary",
         "operation_type",
@@ -976,16 +976,16 @@
     },
     "store_accessory_products": {
       "columns": [
-        "spec_revision",
         "accessory_product_id",
         "created_at",
-        "id",
+        "edit_version",
         "invalidated_at",
         "invalidated_reason",
         "invalidated_snapshot",
         "sale_price_attention",
         "selected_by_account_id",
         "selection_generation",
+        "spec_revision",
         "status",
         "store_category_id",
         "store_id",
@@ -997,11 +997,12 @@
     },
     "store_accessory_sale_prices": {
       "columns": [
-        "listing_id",
         "price_mode",
+        "product_id",
         "sale_coefficient",
         "sale_price",
         "sku_id",
+        "store_id",
         "updated_at",
         "updated_by_account_id"
       ],
@@ -1126,7 +1127,6 @@
         "change_details",
         "finished_product_id",
         "id",
-        "listing_id",
         "operated_at",
         "operation_summary",
         "operation_type",
@@ -1141,16 +1141,16 @@
     },
     "store_finished_products": {
       "columns": [
-        "spec_revision",
         "created_at",
+        "edit_version",
         "finished_product_id",
-        "id",
         "invalidated_at",
         "invalidated_reason",
         "invalidated_snapshot",
         "sale_price_attention",
         "selected_by_account_id",
         "selection_generation",
+        "spec_revision",
         "status",
         "store_category_id",
         "store_id",
@@ -1162,11 +1162,12 @@
     },
     "store_finished_sale_prices": {
       "columns": [
-        "listing_id",
         "price_mode",
+        "product_id",
         "sale_coefficient",
         "sale_price",
         "sku_id",
+        "store_id",
         "updated_at",
         "updated_by_account_id"
       ],
@@ -1423,8 +1424,9 @@
     "store_accessory_products/accessory_product_id/accessory_products/id/NO ACTION",
     "store_accessory_products/store_category_id/store_categories/id/NO ACTION",
     "store_accessory_products/store_id/stores/id/CASCADE",
-    "store_accessory_sale_prices/listing_id/store_accessory_products/id/CASCADE",
+    "store_accessory_sale_prices/product_id/store_accessory_products/accessory_product_id/CASCADE",
     "store_accessory_sale_prices/sku_id/accessory_product_variants/id/NO ACTION",
+    "store_accessory_sale_prices/store_id/store_accessory_products/store_id/CASCADE",
     "store_bundle_members/bundle_id/store_bundles/id/CASCADE",
     "store_bundles/store_id/stores/id/NO ACTION",
     "store_categories/parent_id/store_categories/id/NO ACTION",
@@ -1439,8 +1441,9 @@
     "store_finished_products/finished_product_id/finished_products/id/NO ACTION",
     "store_finished_products/store_category_id/store_categories/id/NO ACTION",
     "store_finished_products/store_id/stores/id/CASCADE",
-    "store_finished_sale_prices/listing_id/store_finished_products/id/CASCADE",
+    "store_finished_sale_prices/product_id/store_finished_products/finished_product_id/CASCADE",
     "store_finished_sale_prices/sku_id/finished_product_variants/id/NO ACTION",
+    "store_finished_sale_prices/store_id/store_finished_products/store_id/CASCADE",
     "store_payment_name_events/payment_name_id/store_payment_names/id/NO ACTION",
     "store_payment_name_events/store_id/stores/id/NO ACTION",
     "store_payment_names/store_id/stores/id/NO ACTION",

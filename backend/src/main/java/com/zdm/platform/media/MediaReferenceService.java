@@ -35,8 +35,9 @@ public class MediaReferenceService {
 
   @Transactional
   public void replace(String domain, Long businessId, Map<String, Long> requested) {
-    storeFence.requireParent(domain, businessId);
     CurrentIdentity identity = identityProvider.require();
+    storeFence.requireParent(domain, businessId, identity.storeId());
+    long scope = com.zdm.platform.storeexit.StoreExitMediaDomains.isProductDomain(domain) ? identity.storeId() : 0;
     Map<String, Long> desired = new LinkedHashMap<>();
     requested.forEach((field, mediaId) -> {
       if (mediaId != null) {
@@ -44,7 +45,7 @@ public class MediaReferenceService {
       }
     });
     Map<String, MediaReference> existing = new LinkedHashMap<>();
-    referenceMapper.selectBusinessReferences(domain, businessId)
+    referenceMapper.selectBusinessReferences(domain, businessId, scope)
         .forEach(reference -> existing.put(reference.getFieldKey(), reference));
     java.util.stream.Stream.concat(existing.values().stream().map(MediaReference::getMediaId), desired.values().stream())
         .distinct().sorted().forEach(id -> assetService.getBaseMapper().selectByIdForUpdate(id));
@@ -86,10 +87,16 @@ public class MediaReferenceService {
 
   @Transactional
   public void removeBusiness(String domain, Long businessId, String reason) {
-    List<Long> released = referenceMapper.selectBusinessReferences(domain, businessId).stream()
+    long scope = 0;
+    if (com.zdm.platform.storeexit.StoreExitMediaDomains.isProductDomain(domain)) {
+      Long store = identityProvider.require().storeId();
+      storeFence.requireParent(domain, businessId, store);
+      scope = store;
+    }
+    List<Long> released = referenceMapper.selectBusinessReferences(domain, businessId, scope).stream()
         .map(MediaReference::getMediaId).toList();
     released.stream().distinct().sorted().forEach(id -> assetService.getBaseMapper().selectByIdForUpdate(id));
-    referenceMapper.deleteBusinessReferences(domain, businessId);
+    referenceMapper.deleteBusinessReferences(domain, businessId, scope);
     released.forEach(retention::released);
     cleanupService.enqueueAfterCommit(released, reason);
   }

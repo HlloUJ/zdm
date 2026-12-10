@@ -30,12 +30,28 @@ public class StoreExitTargetService {
     return new TreeSet<>(storeIds).stream().filter(this::lockStore).toList();
   }
 
+  public boolean lockProduct(String table, long storeId, long productId) {
+    return lockProduct(table, storeId, productId, true);
+  }
+
+  private boolean lockProduct(String table, long storeId, long productId, boolean required) {
+    String column = StoreExitMediaDomains.productColumn(table);
+    if (column == null) throw new IllegalArgumentException("门店商品类型无效");
+    if (!lockStore(storeId)) return false;
+    var rows = jdbc.queryForList("SELECT " + column + " FROM " + table
+        + " WHERE store_id=? AND " + column + "=? FOR UPDATE", Long.class, storeId, productId);
+    if (required && rows.isEmpty()) throw new IllegalArgumentException("门店业务对象已不存在，不能继续写入");
+    return !rows.isEmpty();
+  }
+
   public boolean lockParent(String table, Long id) {
     return lockParent(table, id, null, true);
   }
 
   /** A derived-media job may find a historical parent that has already been removed. */
   public boolean lockExistingParent(String table, Long id, Long expectedStore) {
+    if (StoreExitMediaDomains.productColumn(table) != null)
+      return lockProduct(table, Objects.requireNonNull(expectedStore), id, false);
     return lockParent(table, id, Objects.requireNonNull(expectedStore), false);
   }
 
@@ -62,7 +78,7 @@ public class StoreExitTargetService {
   }
 
   private String ownerSql(String table, Long id) {
-    if (id == null || !StoreExitMediaDomains.PARENTS.containsValue(table)) {
+    if (id == null || !StoreExitMediaDomains.PARENTS.containsValue(table) || StoreExitMediaDomains.productColumn(table) != null) {
       throw new IllegalArgumentException("门店业务对象类型或标识不合法");
     }
     return "store_customer_followups".equals(table)

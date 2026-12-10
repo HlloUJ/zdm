@@ -47,6 +47,7 @@ class StoreSelectionCenterTest {
     }
     String migration = Files.readString(Path.of("src/main/resources/db/migration/V173__store_selection_center.sql"));
     for (String sql : migration.split(";")) { if (!sql.isBlank()) { jdbc.execute(sql); } }
+    jdbc.execute("ALTER TABLE store_selection_batch_items DROP COLUMN listing_id");
     jdbc.execute("CREATE TABLE stores(id BIGINT PRIMARY KEY,tenant_id BIGINT,name VARCHAR(60))");
     jdbc.update("INSERT INTO stores VALUES(10,1,'门店甲'),(20,1,'门店乙')");
     jdbc.execute("CREATE TABLE accounts(id BIGINT PRIMARY KEY,display_name VARCHAR(80) NOT NULL)");
@@ -55,7 +56,7 @@ class StoreSelectionCenterTest {
     jdbc.update("INSERT INTO product_categories(id,parent_id,scope,name,tenant_id,sort_order) VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
     for (String type : List.of("finished", "accessory")) {
       jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6))");
-      jdbc.execute("CREATE TABLE store_" + type + "_products(id BIGINT PRIMARY KEY AUTO_INCREMENT,store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),UNIQUE(store_id," + type + "_product_id,selection_generation))");
+      jdbc.execute("CREATE TABLE store_" + type + "_products(store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),PRIMARY KEY(store_id," + type + "_product_id))");
     }
     seed("finished", 1, "餐桌", 4, "2026-01-01 00:00:00");
     seed("accessory", 1, "桌脚", 5, "2026-02-01 00:00:00");
@@ -68,13 +69,13 @@ class StoreSelectionCenterTest {
     when(finished.select(any())).thenAnswer(i -> {
       Long id = ((List<Long>) i.getArgument(0)).getFirst();
       jdbc.update("INSERT INTO store_finished_products(store_id,finished_product_id,status) VALUES(?,?,'warehouse')", identity.get().storeId(), id);
-      var view = mock(StoreFinishedProductService.ProductView.class);when(view.id()).thenReturn(id);return List.of(view);
+      var view = mock(StoreFinishedProductService.ProductView.class);when(view.productId()).thenReturn(id);return List.of(view);
     });
     when(accessory.select(any())).thenAnswer(i -> {
       Long id = ((List<Long>) i.getArgument(0)).getFirst();
       jdbc.update("INSERT INTO store_accessory_products(store_id,accessory_product_id,status) VALUES(?,?,'warehouse')", identity.get().storeId(), id);
       var view = mock(StoreAccessoryProductService.ProductView.class);
-      when(view.id()).thenReturn(id);
+      when(view.productId()).thenReturn(id);
       return List.of(view);
     });
     specChanges = mock(CatalogSpecChanges.class);

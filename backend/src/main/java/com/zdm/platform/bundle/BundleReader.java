@@ -14,11 +14,11 @@ public class BundleReader {
   public record Bundle(long id, LocalDateTime createdAt, String shelf, List<Member> members) {}
   public record Hit(Product product, List<Bundle> matches) {}
   public record Page(List<Bundle> bundles, List<Hit> hits, long total, Map<String,Long> counts) {}
-  private record Saved(long bundleId, LocalDateTime created, String shelf, String type, long recordId,
-                       String displayId,String name,int quantity) {
-    String key() { return BundleCatalog.key(type,recordId); }
+  private record Saved(long bundleId, LocalDateTime created, String shelf, String type, long productId,
+                       String name,int quantity) {
+    String key() { return BundleCatalog.key(type,productId); }
     Product deleted() {
-      return new Product(key(),displayId,BundleCatalog.kind(type),name,"service".equals(type)?"删除":"彻底删除",null,null,null,null);
+      return new Product(key(),Long.toString(productId),BundleCatalog.kind(type),name,"service".equals(type)?"删除":"彻底删除",null,null,null,null);
     }
   }
   private final NamedParameterJdbcTemplate db;
@@ -27,11 +27,11 @@ public class BundleReader {
 
   private static final String MATCH = """
       FROM store_bundles b JOIN store_bundle_members m ON m.bundle_id=b.id
-      LEFT JOIN store_finished_products fl ON m.member_type='finished' AND fl.id=m.record_id AND fl.store_id=b.store_id
+      LEFT JOIN store_finished_products fl ON m.member_type='finished' AND fl.finished_product_id=m.product_id AND fl.store_id=b.store_id
       LEFT JOIN finished_products fp ON fp.id=fl.finished_product_id
-      LEFT JOIN store_accessory_products al ON m.member_type='accessory' AND al.id=m.record_id AND al.store_id=b.store_id
+      LEFT JOIN store_accessory_products al ON m.member_type='accessory' AND al.accessory_product_id=m.product_id AND al.store_id=b.store_id
       LEFT JOIN accessory_products ap ON ap.id=al.accessory_product_id
-      LEFT JOIN store_services s ON m.member_type='service' AND s.id=m.record_id AND s.store_id=b.store_id
+      LEFT JOIN store_services s ON m.member_type='service' AND s.id=m.product_id AND s.store_id=b.store_id
       WHERE b.store_id=:store AND b.tenant_id=:tenant
       """;
   private static Map<String,Object> scope(Store s) {
@@ -43,7 +43,7 @@ public class BundleReader {
     String sql=MATCH+("all".equals(tab)?" AND b.shelf<>'recycle'":" AND b.shelf=:tab");
     if (selected!=null && !selected.isBlank()) {
       args.put("key",selected);
-      return sql+" AND CONCAT(m.member_type,':',m.record_id)=:key";
+      return sql+" AND CONCAT(m.member_type,':',m.product_id)=:key";
     }
     if (!keyword.isBlank()) {
       args.put("term",keyword.strip());
@@ -52,19 +52,19 @@ public class BundleReader {
     return sql;
   }
   private List<String> keys(String source,Map<String,Object> args,String limit) {
-    return db.queryForList("SELECT CONCAT(m.member_type,':',m.record_id) "+source+
-        " GROUP BY m.member_type,m.record_id ORDER BY MAX(b.created_at) DESC,m.member_type,m.record_id "+limit,args,String.class);
+    return db.queryForList("SELECT CONCAT(m.member_type,':',m.product_id) "+source+
+        " GROUP BY m.member_type,m.product_id ORDER BY MAX(b.created_at) DESC,m.member_type,m.product_id "+limit,args,String.class);
   }
   private List<Bundle> hydrate(Store store,List<Long> ids) {
     if (ids.isEmpty()) return List.of();
     var args=scope(store); args.put("ids",ids);
     var rows=db.query("""
-        SELECT b.id,b.created_at,b.shelf,m.member_type,m.record_id,m.product_id,m.product_name,m.quantity
+        SELECT b.id,b.created_at,b.shelf,m.member_type,m.product_id,m.product_name,m.quantity
         FROM store_bundles b JOIN store_bundle_members m ON m.bundle_id=b.id
         WHERE b.tenant_id=:tenant AND b.store_id=:store AND b.id IN (:ids)
         ORDER BY b.created_at DESC,b.id DESC,m.position_index
         """,args,(r,i)->new Saved(r.getLong(1),r.getTimestamp(2).toLocalDateTime(),r.getString(3),r.getString(4),
-            r.getLong(5),r.getString(6),r.getString(7),r.getInt(8)));
+            r.getLong(5),r.getString(6),r.getInt(7)));
     var products=catalog.products(store,rows.stream().map(Saved::key).collect(java.util.stream.Collectors.toSet()));
     Map<Long,Bundle> bundles=new LinkedHashMap<>();
     for (var row:rows) {
@@ -81,11 +81,11 @@ public class BundleReader {
     if(ids.isEmpty()) return List.of();
     var current=catalog.products(s,new LinkedHashSet<>(ids));
     args.put("keys",ids);
-    db.query("SELECT m.member_type,m.record_id,m.product_id,m.product_name "+source+
-        " AND CONCAT(m.member_type,':',m.record_id) IN (:keys) ORDER BY b.created_at DESC",args,
+    db.query("SELECT m.member_type,m.product_id,m.product_name "+source+
+        " AND CONCAT(m.member_type,':',m.product_id) IN (:keys) ORDER BY b.created_at DESC",args,
         (org.springframework.jdbc.core.RowCallbackHandler)r->{
           String type=r.getString(1),key=BundleCatalog.key(type,r.getLong(2));
-          current.putIfAbsent(key,new Product(key,r.getString(3),BundleCatalog.kind(type),r.getString(4),
+          current.putIfAbsent(key,new Product(key,r.getString(2),BundleCatalog.kind(type),r.getString(3),
               type.equals("service")?"删除":"彻底删除",null,null,null,null));
         });
     return ids.stream().map(current::get).filter(Objects::nonNull).toList();
@@ -100,7 +100,7 @@ public class BundleReader {
     String source=match(s,tab,term,selected,args);
     args.put("offset",((long)page-1)*10);
     boolean grouped=!tab.equals("recycle") && (!term.isBlank()||selected!=null&&!selected.isBlank());
-    String distinct=grouped?"m.member_type,m.record_id":"b.id";
+    String distinct=grouped?"m.member_type,m.product_id":"b.id";
     long total=db.queryForObject("SELECT COUNT(DISTINCT "+distinct+") "+source,args,Long.class);
     if(total==0) return new Page(List.of(),List.of(),0,counts);
     String limit="LIMIT 10 OFFSET :offset";
@@ -111,7 +111,7 @@ public class BundleReader {
     var keys=keys(source,args,limit);
     if(keys.isEmpty()) return new Page(List.of(),List.of(),total,counts);
     args.put("keys",keys);
-    var ids=db.queryForList("SELECT DISTINCT b.id "+source+" AND CONCAT(m.member_type,':',m.record_id) IN (:keys)",args,Long.class);
+    var ids=db.queryForList("SELECT DISTINCT b.id "+source+" AND CONCAT(m.member_type,':',m.product_id) IN (:keys)",args,Long.class);
     var bundles=hydrate(s,ids);
     Map<String,Hit> hits=new HashMap<>();
     Set<String> keySet=new HashSet<>(keys);

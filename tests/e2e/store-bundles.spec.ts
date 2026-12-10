@@ -17,7 +17,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     permissions: ['store.bundle-management.manage'],
   };
   const product: Product = {
-    id: 'accessory:9',
+    id: 'accessory:19',
     displayId: '19',
     name: '加厚透明防撞护角',
     kind: '配件',
@@ -58,9 +58,9 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
           total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
       };
-    if (path.endsWith('/store-accessory-products/9'))
+    if (path.endsWith('/store-accessory-products/19'))
       data = {
-        id: 9, productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
+        editVersion: 'v1', productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
         totalStock: 2, imageUrls: [productImage], attributes: [], attributeNames: {}, specDimensions: [],
         skus: [
           { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
@@ -106,7 +106,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
-  const selectedProduct = editor.locator('[data-member="accessory:9"]');
+  const selectedProduct = editor.locator('[data-member="accessory:19"]');
   const { thumbnailGap, nameGap, standardGap } = await selectedProduct.evaluate(row => {
     const thumbnail = row.querySelector('.ds-pull .bo-thumb')!.getBoundingClientRect();
     const tag = row.querySelector('.t-tag')!.getBoundingClientRect();

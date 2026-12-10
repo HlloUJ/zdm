@@ -8,8 +8,8 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface MediaReferenceMapper extends BaseMapper<MediaReference> {
-  @Select("SELECT * FROM media_references WHERE business_domain = #{domain} AND business_id = #{businessId}")
-  List<MediaReference> selectBusinessReferences(String domain, Long businessId);
+  @Select("SELECT * FROM media_references WHERE business_domain = #{domain} AND business_id = #{businessId} AND product_store_scope = #{scope}")
+  List<MediaReference> selectBusinessReferences(String domain, Long businessId, long scope);
 
   @Select("SELECT COUNT(*) FROM media_references WHERE media_id = #{mediaId}")
   long countByMediaId(Long mediaId);
@@ -17,6 +17,6 @@ public interface MediaReferenceMapper extends BaseMapper<MediaReference> {
   @Select("SELECT COUNT(*) FROM media_references")
   long countAll();
 
-  @Delete("DELETE FROM media_references WHERE business_domain = #{domain} AND business_id = #{businessId}")
-  int deleteBusinessReferences(String domain, Long businessId);
+  @Delete("DELETE FROM media_references WHERE business_domain = #{domain} AND business_id = #{businessId} AND product_store_scope = #{scope}")
+  int deleteBusinessReferences(String domain, Long businessId, long scope);
 }

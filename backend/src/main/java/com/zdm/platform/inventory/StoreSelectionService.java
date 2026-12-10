@@ -175,10 +175,9 @@ public class StoreSelectionService {
     if (exists != null && exists > 0) { throw new IllegalArgumentException("该商品已加入门店，请勿重复添加。"); }
     var product = catalog.detail(context, type, productId).product();
     if (!product.canAdd()) { throw new IllegalArgumentException(product.reasons().getFirst()); }
-    Long listing;
-    if ("finished".equals(type)) { listing = finished.select(List.of(productId)).getFirst().id(); }
-    else { listing = accessory.select(List.of(productId)).getFirst().id(); }
-    jdbc.update("UPDATE store_selection_batch_items SET status='success',listing_id=? WHERE id=?", listing, itemId);
+    if ("finished".equals(type)) { finished.select(List.of(productId)); }
+    else { accessory.select(List.of(productId)); }
+    jdbc.update("UPDATE store_selection_batch_items SET status='success' WHERE id=?", itemId);
     jdbc.update("DELETE FROM store_selection_items WHERE id=? AND tenant_id=? AND store_id=? AND account_id=?",
         item.get("selection_id"), store.tenantId(), store.storeId(), store.accountId());
   }

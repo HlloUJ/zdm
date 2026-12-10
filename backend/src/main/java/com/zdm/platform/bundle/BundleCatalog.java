@@ -55,21 +55,21 @@ public class BundleCatalog {
     Set<Long> finishedIds=ids(requested,"finished");
     Set<Long> accessoryIds=ids(requested,"accessory");
     var finishedListings = finished.bundleListings(finishedIds);
-    var returnedFinished = returnedToWarehouse("store-finished", finishedListings.stream()
-        .filter(p -> "warehouse".equals(p.status())).map(StoreFinishedProductService.ProductView::id).toList());
+    var returnedFinished = returnedToWarehouse(store.storeId(), "store-finished", finishedListings.stream()
+        .filter(p -> "warehouse".equals(p.status())).map(StoreFinishedProductService.ProductView::productId).toList());
     for (var p : finishedListings) {
-      var product=new Product(key("finished",p.id()),p.productId().toString(),kind("finished"),p.name(),
-          returnedFinished.contains(p.id()) ? "已放入仓库" : status(p.effectiveStatus()),
+      var product=new Product(key("finished",p.productId()),p.productId().toString(),kind("finished"),p.name(),
+          returnedFinished.contains(p.productId()) ? "已放入仓库" : status(p.effectiveStatus()),
           p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
     }
     var accessoryListings = accessories.bundleListings(accessoryIds);
-    var returnedAccessories = returnedToWarehouse("store-accessory", accessoryListings.stream()
-        .filter(p -> "warehouse".equals(p.status())).map(StoreAccessoryProductService.ProductView::id).toList());
+    var returnedAccessories = returnedToWarehouse(store.storeId(), "store-accessory", accessoryListings.stream()
+        .filter(p -> "warehouse".equals(p.status())).map(StoreAccessoryProductService.ProductView::productId).toList());
     for (var p : accessoryListings) {
-      var product=new Product(key("accessory",p.id()),p.productId().toString(),kind("accessory"),p.name(),
-          returnedAccessories.contains(p.id()) ? "已放入仓库" : status(p.effectiveStatus()),
+      var product=new Product(key("accessory",p.productId()),p.productId().toString(),kind("accessory"),p.name(),
+          returnedAccessories.contains(p.productId()) ? "已放入仓库" : status(p.effectiveStatus()),
           p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
           prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
       result.put(product.id(),product);
@@ -94,16 +94,16 @@ public class BundleCatalog {
     }
     return result;
   }
-  private Set<Long> returnedToWarehouse(String kind, List<Long> listingIds) {
-    if (listingIds.isEmpty()) return Set.of();
+  private Set<Long> returnedToWarehouse(long storeId, String kind, List<Long> productIds) {
+    if (productIds.isEmpty()) return Set.of();
 
-    List<Object> args = new ArrayList<>(List.of(kind));
-    args.addAll(listingIds);
-    String placeholders = String.join(",", Collections.nCopies(listingIds.size(), "?"));
+    List<Object> args = new ArrayList<>(List.of(storeId, kind));
+    args.addAll(productIds);
+    String placeholders = String.join(",", Collections.nCopies(productIds.size(), "?"));
     return new HashSet<>(jdbc.queryForList("""
         SELECT record_id
         FROM product_state_activity
-        WHERE kind = ? AND business_client_code = 'store' AND state = 'warehouse'
+        WHERE store_id = ? AND kind = ? AND business_client_code = 'store' AND state = 'warehouse'
           AND operator_client_code = 'store' AND warehouse_entry_type IN ('offShelf', 'recycleRestore')
           AND record_id IN (%s)
         """.formatted(placeholders), Long.class, args.toArray()));

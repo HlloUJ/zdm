@@ -683,7 +683,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "9438beb7209591ebb84b65787a1df0d14d736e65e5b07a97cc18269a65b2cfc2",
+      "script": "84d6480521d92f6d0cdfb3a038d4d577f8ff3c20ba371dd60f1400883c7c7ab2",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -701,13 +701,13 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "2345cef742d6ea48908a1a03474778ba8c4c0c9880e7d0d1dbd7fd055aee4d79",
+      "script": "07d47d84bcc7dcce134791850d6fa5f8f7954bf11fbcabd826a19b4d780a4ece",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
         "cancel → confirm = null": "view",
         "cancel → offShelfVisible = false": "view",
-        "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+        "change → (checked: boolean) => toggleRow(row, checked)": "view",
         "change → activeTab = String($event) as StoreFinishedTab; resetSelection();": "view",
         "change → changeListCategory": "form",
         "change → togglePage": "form",
@@ -1786,7 +1786,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "0a041f77f7da0a14bc1af3ead8e2febe55652e58310072f0d224a76983a6f9b3",
+      "script": "fb954588596dc411f2c9ec0edbbb9baf27a9d2267526eaf6215a507e185b2800",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1844,7 +1844,7 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "e3da52672afa9875cd6deb1bce9a5718b120de785a4d02b7b2980078cfe8c0b3",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "da21b67f9c253ce7231bf769693c52c409813360c709cbf5025e1b896099c2d8",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
@@ -1855,7 +1855,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "faf256a18132667d6890422a6a1a464cbc5334289ac5efd5ba109483dabc1394",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "6b92bd2fa6d8ae2b4b8f1b87e9af486bafa9b291c9f9a64a52ac430b9205e9bc",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -1872,13 +1872,13 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureService.java": "36e34933b0a05355b2640d27c8db614f1890b70d221b1720cf641bba490d5890",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "9b22f319b0eb0c219c919ef482e2be37a6d84d5179844efbcc977eb1bdada6b7",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "931bc46f46b838bcd14c9a41ff88fdb82bee6b1be9b2ced037d8fcd99a12d463",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "64e2cecd7ecc2e7a7206c0e42817a9b33b22955c8dc48589ebf84f58e1cb2e35",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "b21b1d7e8e2e0cb0469d7eacfb14417d22881b41d7f137de96c99f91d5cc4f5d",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "24ba0ccdb12afc5e3074298c63a6386a4bbe3f543769596de04f0312d73146fc",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "dfbc043575f8a18d4e4fe626487950e95a9e6f91bc9c3107b2eaa4e838243d9d",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "f8fa50588d25172cf0a573c79a9503dc398b211f4a8f918e2bfd70cba03997a1",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "8081d9fe57a3497bab5da53aa83495d02c6e223250e10b126e9dff30ac8db597",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "5d7c84c81f297be7a754aeba18148fcd09d2202010ec960b5ff4b4ae70348949",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
@@ -1895,24 +1895,24 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "4654bbcfe84a5ac3f4a0dba6f63fe418277c4236fc1e1f988f91954d78f77b15",
-    "src/router/index.ts": "5428996fcf233344b94b1d87838d075917d75be23dcfaed8bdbefd0d404450b4",
+    "src/router/index.ts": "4831c53f82037dd5e079dacee3ee7a11eeaac79399d3cdd2856233ba06f6d34d",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
     "src/services/finishedProducts.ts": "be074eca2a2bd8b3c6a7bd7c3c66dfb6ba52d49ac16873b9667669018e2cee80",
     "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
-    "src/services/productAllBatchShelf.ts": "e0a375da8e7ec5e5a5120af9eba54c22c86d38276cfee61d689f5f1275828fd9",
-    "src/services/productBatchDelete.ts": "d9e266a4777681d53ad70c5c68efb5a2694f081db5e386dccd9a36a2a4b6cf75",
+    "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
+    "src/services/productBatchDelete.ts": "bfb5b32d7e8d4194366a3fa2089c13deb4867ba659cf63170b42ff31ddcdac01",
     "src/services/productCategories.ts": "ddc032c2427d3a5fffa0170d177b0d7815a1c05b2c42ec7adfaebf929c5cf5b3",
     "src/services/slabColors.ts": "ff06c7b43bac424f3887c93b448888d0743f9019b47e0fe4e263d4134e94c3f3",
     "src/services/slabGrades.ts": "efd7e152cee269ba9f801cee2819e93563bdebc8d6065ccba711fe217e6348eb",
     "src/services/slabOrigins.ts": "613f4cdf780f7a1dccecdef9f63b587bde3bddf831a2c4e301c2f2f879605363",
     "src/services/slabTextures.ts": "3baf894387d4465b8a2767751d9e527b2486a273124644963a0469c001ff64cd",
     "src/services/slabVarieties.ts": "c49e1428c48ebdcb48f7cb5a9354e630911bfe483da3d0623ce886db91c279dc",
-    "src/services/storeAccessoryStock.ts": "f9124fa4c1767d0c85328b67b48971280ae084affc6f1a58b8a2b9b26d782d53",
+    "src/services/storeAccessoryStock.ts": "8960e6e7cba13bdfc6b9c8110478a3bd895f8db7fe5e7143161d42f4265a21c0",
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
-    "src/services/storeFinishedStock.ts": "e7f6f8a345f2d015578e370a4103ab2a5fd3fdabf813bd8cf49e4579e59414eb",
+    "src/services/storeFinishedStock.ts": "2ff4e0eb28ddd1a1aaae43ea0aa48e54e76c880ad884d902b3d9f3c2f255219f",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
     "src/services/storeSelectionCenter.ts": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
     "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
@@ -1921,12 +1921,12 @@
     "src/utils/submitValidation.ts": "9c992f808de42cf274883ec1df1c857d3594fc912056070c335b03f783182d81",
     "src/services/productBatchFeedback.ts": "1fbc6bc81362257c4caf08559614018de4027781013f9f38f8cc349e59a4e894",
     "src/pages/finished-stock/store/storeSalePriceLines.ts": "030022d460fdabcf0397b23b3203de0648a710a09022db3f2e56687d866447e0",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreBatchCategoryRequest.java": "4c0cdf1704dcf94c4be915c1283f555c649e0efee6a680fdd9b3597ea93f693f",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreBatchCategoryRequest.java": "9d8ed1a230f64b59d1c9332cd367c493d90479fa1374947372c519b52e210c17",
     "src/services/storeServices.ts": "1fd2049c39c5363eface2e56f0a66b95017efa38507c02ed39442dba2b54be86",
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "f342cd103abe251dd689c9f4bf69b6de89a4b62c67cdb4d542cf783f62960263",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "965013c8e47b27442bfdd66a4ce302524cbb7e69f57ce8e9c24b8ef0fb3f37f1",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "0361f2b484de9161c7848d5eea580350bf4326da097e7a11f0d39318c04ca838"
   },
@@ -1947,11 +1947,15 @@
     },
     "src/pages/store-bundles/index.vue": {
       "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
-      "patchCount": 1,
+      "patchCount": 2,
       "patches": [
         {
           "before": "    const c = await getCatalog();",
           "after": "    const c = await getCatalog(!original);"
+        },
+        {
+          "before": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.id.split(':')[1]));\n    if (seq !== detailSeq) return;\n",
+          "after": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n"
         }
       ]
     },
@@ -3167,7 +3171,7 @@
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 90,
+      "patchCount": 94,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3662,12 +3666,28 @@
         {
           "before": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n",
           "after": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: number | string | null | undefined) => {\n  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';\n  const amount = Number(value);\n  return Number.isFinite(amount) ? amount.toFixed(2) : '-';\n};\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n"
+        },
+        {
+          "before": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n",
+          "after": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => ({ id: props.product.productId, specChanges: props.product.specChanges }));\nconst lastSpecDimensionKey = computed(() =>\n"
+        },
+        {
+          "before": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.id);\n    props.product.skus.forEach((item) => {\n",
+          "after": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.productId);\n    props.product.skus.forEach((item) => {\n"
+        },
+        {
+          "before": "});\nconst formOperation = useOperationPreflight(() => props.product.id);\nformOperation.onInvalidate(() => { saving.value = false; });\n",
+          "after": "});\nconst formOperation = useOperationPreflight(() => props.product.productId);\nformOperation.onInvalidate(() => { saving.value = false; });\n"
+        },
+        {
+          "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
+          "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
         }
       ]
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 114,
+      "patchCount": 157,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4251,6 +4271,178 @@
         {
           "before": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      ids.forEach((id) => delete shelfErrors[id]);\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n",
           "after": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n"
+        },
+        {
+          "before": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.id === editingId && priceEditable\"\n          :key=\"editingId\"\n",
+          "after": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.productId === editingId && priceEditable\"\n          :key=\"editingId\"\n"
+        },
+        {
+          "before": "              class=\"finished-stock-table\"\n              row-key=\"id\"\n              :data=\"pageRows\"\n",
+          "after": "              class=\"finished-stock-table\"\n              row-key=\"productId\"\n              :data=\"pageRows\"\n"
+        },
+        {
+          "before": "                ><t-checkbox\n                  :checked=\"selected.includes(row.id)\"\n                  @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n              /></template>\n",
+          "after": "                ><t-checkbox\n                  :checked=\"selectedIds.has(row.productId)\"\n                  @change=\"(checked: boolean) => toggleRow(row, checked)\"\n              /></template>\n"
+        },
+        {
+          "before": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.id}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n",
+          "after": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.productId}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n"
+        },
+        {
+          "before": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.id}`)\" size=\"small\" />\n                      </span>\n",
+          "after": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.productId}`)\" size=\"small\" />\n                      </span>\n"
+        },
+        {
+          "before": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.id}`))\"\n      :action=\"confirm?.label || ''\"\n",
+          "after": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.productId}`))\"\n      :action=\"confirm?.label || ''\"\n"
+        },
+        {
+          "before": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n",
+          "after": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport { storeEditVersions, type StoreProductSelection } from '@/services/storeProductSelection';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n"
+        },
+        {
+          "before": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst user = getLoginUser();\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(user, `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(user, `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n",
+          "after": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst storeContext = computed(() => {\n  const user = getLoginUser();\n  return [user.tenantId, user.storeId, user.identityId].join(':');\n});\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(getLoginUser(), `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(getLoginUser(), `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n"
+        },
+        {
+          "before": "}\nconst selected = ref<number[]>([]);\n\n",
+          "after": "}\nconst selected = ref<StoreProductSelection[]>([]);\nconst selectedIds = computed(() => new Set(selected.value.map(row => row.productId)));\n\n"
+        },
+        {
+          "before": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(rows.value, descending.value)\n  ).filter(\n",
+          "after": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(descending.value ? rows.value : [...rows.value].reverse(), descending.value)\n  ).filter(\n"
+        },
+        {
+          "before": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.id));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selected.value.includes(id)),\n);\n",
+          "after": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.productId));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selectedIds.value.has(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selectedIds.value.has(id)),\n);\n"
+        },
+        {
+          "before": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ ids: number[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; ids?: number[] } | null>(null);\nconst {\n",
+          "after": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ products: StoreProductSelection[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; products?: StoreProductSelection[] } | null>(null);\nconst {\n"
+        },
+        {
+          "before": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const ids = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  const names = new Map(rows.value.map(row => [row.id, row.productId]));\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(ids, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = { ...result, failures: result.failures.map(f => ({ ...f, id: names.get(f.id) ?? f.id })) };\n    categoryDialog.value = false;\n",
+          "after": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const products = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(products, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = result;\n    categoryDialog.value = false;\n"
+        },
+        {
+          "before": "  selected,\n  activeTab,\n);\n",
+          "after": "  selected,\n  () => storeContext.value + '/' + activeTab.value,\n);\n"
+        },
+        {
+          "before": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', ids: [...selected.value] };\n  else if (action === 'batch-purge') {\n",
+          "after": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', products: [...selected.value] };\n  else if (action === 'batch-purge') {\n"
+        },
+        {
+          "before": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', ids: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n",
+          "after": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', products: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n"
+        },
+        {
+          "before": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.id}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row.id], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n      }\n",
+          "after": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.productId}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.productId}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.productId));\n      }\n"
+        },
+        {
+          "before": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n",
+          "after": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.productId } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n"
+        },
+        {
+          "before": "async function load() {\n  loading.value = true;\n",
+          "after": "async function load() {\n  const context = storeContext.value;\n  loading.value = true;\n"
+        },
+        {
+          "before": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n",
+          "after": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    if (context !== storeContext.value) return;\n    rows.value = products;\n"
+        },
+        {
+          "before": "  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    loading.value = false;\n  }\n",
+          "after": "  } catch (error) {\n    if (context === storeContext.value) adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    if (context === storeContext.value) loading.value = false;\n  }\n"
+        },
+        {
+          "before": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n",
+          "after": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(products: StoreProductSelection[], isCurrent: () => boolean = () => true, preflight = false) {\n  const context = storeContext.value;\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n"
+        },
+        {
+          "before": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent()) return false;\n    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n    if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');\n    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    return !missing;\n  } catch (error) {\n",
+          "after": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent() || context !== storeContext.value) return false;\n    rows.value = latest;\n    const versions = new Map(latest.map(row => [row.productId, row.editVersion]));\n    selected.value = selected.value.filter(row => versions.has(row.productId));\n    const unavailable = products.find(row => versions.get(row.productId) !== row.editVersion || !versions.has(row.productId));\n    if (!unavailable) return true;\n    const message = versions.has(unavailable.productId) ? '该商品已重新选入，请刷新后再操作' : '商品不存在或不可访问';\n    if (preflight) throw new OperationBlockedError(message);\n    adminFeedback.warning(message);\n    return false;\n  } catch (error) {\n"
+        },
+        {
+          "before": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row.id]))) return;\n  const latest = rows.value.find((item) => item.id === row.id);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function toggleRow(id: number, checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n}\nasync function togglePage(checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id));\n    selected.value = [...new Set([...selected.value, ...available])];\n  } else selected.value = selected.value.filter((id) => !ids.includes(id));\n}\n",
+          "after": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row]))) return;\n  const latest = rows.value.find((item) => item.productId === row.productId);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function selectProducts(products: StoreProductSelection[], checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability(products, isCurrent)) || !isCurrent()) return;\n  const ids = new Set(products.map(row => row.productId));\n  if (checked) {\n    selected.value = [...selected.value, ...products.filter(row => !selectedIds.value.has(row.productId))\n      .map(({ productId, editVersion }) => ({ productId, editVersion }))];\n  } else {\n    selected.value = selected.value.filter(row => !ids.has(row.productId));\n  }\n}\nfunction toggleRow(row: StoreProductSelection, checked: boolean) {\n  return selectProducts([row], checked);\n}\nfunction togglePage(checked: boolean) {\n  return selectProducts(pageRows.value, checked);\n}\n"
+        },
+        {
+          "before": "  try {\n    const latest = await getStoreFinishedProduct(row.id);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    detailVisible.value = true;\n",
+          "after": "  try {\n    const latest = await getStoreFinishedProduct(row.productId);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.productId === latest.productId ? latest : item));\n    detailVisible.value = true;\n"
+        },
+        {
+          "before": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
+          "after": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.productId === product.productId ? product : item));\n  await closeEdit();\n"
+        },
+        {
+          "before": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [product.id], batch: false };\n    offShelf.reason = '';\n",
+          "after": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [product], batch: false };\n    offShelf.reason = '';\n"
+        },
+        {
+          "before": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [...selected.value], batch: true };\n    offShelf.reason = '';\n",
+          "after": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [...selected.value], batch: true };\n    offShelf.reason = '';\n"
+        },
+        {
+          "before": "  }\n  confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };\n}\n",
+          "after": "  }\n  confirm.value = { kind: action.kind, label: action.label, products: [...selected.value] };\n}\n"
+        },
+        {
+          "before": "  if (submittingOffShelf.value) return;\n  const ids = pendingOffShelf.value?.ids;\n  if (!ids) return;\n  if (!(await refreshAvailability(ids))) {\n    offShelfVisible.value = false;\n",
+          "after": "  if (submittingOffShelf.value) return;\n  const pending = pendingOffShelf.value;\n  const products = pending?.products;\n  if (!pending || !products) return;\n  if (!(await refreshAvailability(products)) || pending !== pendingOffShelf.value) {\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "before": "  }\n  const pending = pendingOffShelf.value;\n  if (!pending) return;\n  submittingOffShelf.value = true;\n",
+          "after": "  }\n  submittingOffShelf.value = true;\n"
+        },
+        {
+          "before": "      await Promise.all(\n        pending.ids.map(async (id) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [id],\n            'offShelf',\n",
+          "after": "      await Promise.all(\n        pending.products.map(async (product) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [product],\n            'offShelf',\n"
+        },
+        {
+          "before": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.ids[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n",
+          "after": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.products[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "before": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.ids))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n",
+          "after": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.products))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n"
+        },
+        {
+          "before": "  if (action.kind === 'shelf' && action.product) {\n    const id = action.product.id;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([id], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n        if (!current()) return;\n",
+          "after": "  if (action.kind === 'shelf' && action.product) {\n    const product = action.product;\n    const id = product.productId;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([product], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(product, 'selling');\n        if (!current()) return;\n"
+        },
+        {
+          "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n",
+          "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([product], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "before": "  confirming.value = true;\n  const ids = action.ids ?? (action.product ? [action.product.id] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.ids) {\n      const ids = [...action.ids];\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const displayIds = Object.fromEntries(rows.value.map((row) => [row.id, row.productId]));\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n",
+          "after": "  confirming.value = true;\n  const products = action.products ?? (action.product ? [action.product] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.products) {\n      const ids = products.map(row => row.productId);\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const versions = storeEditVersions(products);\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n"
+        },
+        {
+          "before": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, displayIds)\n            : await shelfProductsFromAll(resource, ids, displayIds);\n      } catch (error) {\n",
+          "after": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, versions)\n            : await shelfProductsFromAll(resource, ids, versions);\n      } catch (error) {\n"
+        },
+        {
+          "before": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(ids))) {\n      confirm.value = null;\n",
+          "after": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(products))) {\n      confirm.value = null;\n"
+        },
+        {
+          "before": "    }\n    const selectedCount = action.ids?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product.id);\n    else if (action.kind === 'batch-purge' && action.ids)\n      await Promise.all(\n        action.ids.map(async (id) => {\n          await purgeStoreFinishedProducts([id]);\n          rows.value = rows.value.filter((item) => item.id !== id);\n        }),\n",
+          "after": "    }\n    const selectedCount = action.products?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product);\n    else if (action.kind === 'batch-purge' && action.products)\n      await Promise.all(\n        action.products.map(async (product) => {\n          await purgeStoreFinishedProducts([product]);\n          rows.value = rows.value.filter(item => item.productId !== product.productId);\n        }),\n"
+        },
+        {
+          "before": "            : 'warehouse';\n      if (action.ids)\n        await Promise.all(\n          action.ids.map(async (id) => {\n            const changed = await changeStoreFinishedStatusBatch([id], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product.id, target);\n    }\n",
+          "after": "            : 'warehouse';\n      if (action.products)\n        await Promise.all(\n          action.products.map(async (product) => {\n            const changed = await changeStoreFinishedStatusBatch([product], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product, target);\n    }\n"
+        },
+        {
+          "before": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(ids)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n",
+          "after": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(products)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n"
+        },
+        {
+          "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
+          "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
         }
       ]
     },

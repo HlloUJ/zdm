@@ -48,6 +48,7 @@ for (const surface of surfaces)
       const products = [71, 72, 73, 74, 75].map((id) => ({
         id,
         productId: id + 1000,
+        editVersion: 'v' + id,
         effectiveStatus: id === 72 ? 'selling' : 'warehouse',
         name: `批量商品${id}`,
         status: id === 72 ? 'selling' : 'warehouse',
@@ -73,7 +74,10 @@ for (const surface of surfaces)
       let requests = 0;
       await page.route(`**/api/admin/${surface.resource}/all-batch-shelf`, (route) => {
         requests++;
-        const ids = route.request().postDataJSON().ids as number[];
+        const payload = route.request().postDataJSON();
+        const ids = (payload.ids as number[]).map(id => surface.client === 'store' ? id - 1000 : id);
+        if (surface.client === 'store') expect(payload.editVersions).toEqual(Object.fromEntries(ids.map(id => [id + 1000, 'v' + id])));
+        else expect(payload.editVersions).toBeUndefined();
         expect(new Set(ids)).toEqual(new Set(tab === 'all' ? [71, 72, 73, 74, 75] : [71, 73, 74, 75]));
         Object.assign(
           products.find((p) => p.id === 71)!,
@@ -87,7 +91,7 @@ for (const surface of surfaces)
         const failures = ids
           .filter((id) => id !== 71)
           .map((id) => ({
-            id,
+            id: surface.client === 'store' ? id + 1000 : id,
             code: 'VALIDATION_FAILED',
             reason:
               id === 72

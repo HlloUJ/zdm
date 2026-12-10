@@ -42,14 +42,14 @@ export function registerStoreBatchSalePriceTests(
       }
       const data = path.endsWith('/edit-categories')
         ? [{ id: 7, parentId: null, name: '门店分类', status: 'enabled', coefficient: 1.5 }]
-        : path.endsWith('/41')
+        : path.endsWith('/91')
           ? record
           : path.endsWith(`/${resource}`)
             ? [record]
             : [];
       return route.fulfill({ json: { code: 0, data } });
     });
-    await page.goto(productWarehouseUrl(`/store/${module}/41/edit`));
+    await page.goto(productWarehouseUrl(`/store/${module}/products/91/edit`));
     const main = page.getByRole('main');
     const button = main.getByRole('button', { name: '批量填写', exact: true });
     await expect(button).toBeEnabled();

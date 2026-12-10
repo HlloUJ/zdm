@@ -94,29 +94,32 @@ class BundleApiTest extends SpringContainerTestSupport {
     db.update("INSERT INTO finished_products(id,name,total_stock,source_status,status,operations_deleted) VALUES(?,'两店商品',2,'purged','recycle',TRUE)",source);
     for (long store : List.of(a,b)) {
       db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')",store,"成员门店"+store);
-      db.update("INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(?,1,?,?,'selling',1)",store,store,source);
+      db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",store,source);
       db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,'搭配服务',1,1,'店员')",store,store);
       login(store,BundleOperations.MANAGE);
       String context=StoreSelectionCatalog.key(operations.store());
-      long bundle=operations.save(context,null,List.of(new BundleOperations.Input("finished:"+store,BigDecimal.valueOf(2)),member(store)));
+      long bundle=operations.save(context,null,List.of(new BundleOperations.Input("finished:"+source,BigDecimal.valueOf(2)),member(store)));
       operations.change(context,bundle,"shelf");
     }
-    db.update("UPDATE store_finished_products SET status='recycle' WHERE id=?",b);
+    db.update("UPDATE store_finished_products SET status='recycle' WHERE store_id=? AND finished_product_id=?",b,source);
     login(b,BundleOperations.MANAGE);
     var scope=operations.store();
     var old=reader.search(scope,"selling","","",1).bundles().getFirst();
-    var product=old.members().stream().filter(m->m.product().id().equals("finished:"+b)).findFirst().orElseThrow();
+    var product=old.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow();
     assertThat(product.product().sourceStatus()).isEqualTo("回收站");
     assertThat(product.quantity()).isEqualTo(2);
-    assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(scope),null,List.of(new BundleOperations.Input("finished:"+b,BigDecimal.ONE),member(b)))).hasMessage("商品当前不可挑选");
-    db.update("DELETE FROM store_finished_products WHERE id=?",b);
-    db.update("INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(68103,1,?,?,'warehouse',1)",b,source);
+    assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(scope),null,List.of(new BundleOperations.Input("finished:"+source,BigDecimal.ONE),member(b)))).hasMessage("商品当前不可挑选");
+    db.update("DELETE FROM store_finished_products WHERE store_id=? AND finished_product_id=?",b,source);
+    var deleted=reader.search(scope,"selling","","",1).bundles().getFirst().members().getFirst();
+    assertThat(deleted.product().sourceStatus()).isEqualTo("彻底删除");
+    assertThat(deleted.quantity()).isEqualTo(2);
+    db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",b,source);
     var after=reader.search(scope,"selling","","",1).bundles().getFirst();
     assertThat(after.id()).isEqualTo(old.id());
-    assertThat(after.members().stream().filter(m->m.product().id().equals("finished:"+b)).findFirst().orElseThrow().product().available()).isFalse();
+    assertThat(after.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
     login(a,BundleOperations.MANAGE);
     var other=reader.search(operations.store(),"selling","","",1).bundles().getFirst();
-    assertThat(other.members().stream().filter(m->m.product().id().equals("finished:"+a)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
+    assertThat(other.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
   }
 
   @Test void creationRequiresListedStockAndKeepsReturnedMembersInExistingBundles() {
@@ -129,18 +132,18 @@ class BundleApiTest extends SpringContainerTestSupport {
         (68203,'售完成品',0,'soldOut','selling')
         """);
     db.update("""
-        INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES
-        (68201,1,68200,68201,'selling',1),
-        (68202,1,68200,68202,'warehouse',1),
-        (68203,1,68200,68203,'selling',1)
+        INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES
+        (UUID(),1,68200,68201,'selling',1),
+        (UUID(),1,68200,68202,'warehouse',1),
+        (UUID(),1,68200,68203,'selling',1)
         """);
     db.update("""
         INSERT INTO accessory_products(id,name,total_stock,source_status,status) VALUES
         (68201,'上架配件',2,'selling','selling')
         """);
     db.update("""
-        INSERT INTO store_accessory_products(id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id)
-        VALUES(68201,1,68200,68201,'selling',1)
+        INSERT INTO store_accessory_products(edit_version,tenant_id,store_id,accessory_product_id,status,selected_by_account_id)
+        VALUES(UUID(),1,68200,68201,'selling',1)
         """);
     db.update("""
         INSERT INTO store_services(id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name) VALUES

@@ -8015,6 +8015,30 @@
           "reason": "门店缺少层级价或指导价的规格显示短横线",
           "before": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: unknown) => (value == null || value === '—' ? '' : Number(value).toFixed(2));\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n",
           "after": "    // TDesign treats a string title matching a cell slot as a header slot, which has no row.\n    const title = column.colKey === 'stock' ? '数量' : column.title;\n    return typeof title === 'string' ? { ...column, title: () => title } : column;\n  });\n}\nconst readonlyPrice = (value: number | string | null | undefined) => {\n  if (value == null || (typeof value === 'string' && value.trim() === '')) return '-';\n  const amount = Number(value);\n  return Number.isFinite(amount) ? amount.toFixed(2) : '-';\n};\nconst productFormRoot = ref<HTMLElement>();\nconst formRef = ref<FormInstanceFunctions>();\nconst form = reactive<{ categoryId?: number }>({ categoryId: props.product.storeCategoryId ?? undefined });\nconst rules = { categoryId: [{ required: true, message: '请选择门店分类', type: 'error' as const }] };\nconst categories = ref<StoreFinishedEditCategory[]>([]);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n",
+          "after": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => ({ id: props.product.productId, specChanges: props.product.specChanges }));\nconst lastSpecDimensionKey = computed(() =>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.id);\n    props.product.skus.forEach((item) => {\n",
+          "after": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.productId);\n    props.product.skus.forEach((item) => {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "});\nconst formOperation = useOperationPreflight(() => props.product.id);\nformOperation.onInvalidate(() => { saving.value = false; });\n",
+          "after": "});\nconst formOperation = useOperationPreflight(() => props.product.productId);\nformOperation.onInvalidate(() => { saving.value = false; });\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
+          "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
         }
       ]
     },
@@ -9149,6 +9173,264 @@
           "reason": "移除门店列表预警容器",
           "before": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      ids.forEach((id) => delete shelfErrors[id]);\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n",
           "after": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.id === editingId && priceEditable\"\n          :key=\"editingId\"\n",
+          "after": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.productId === editingId && priceEditable\"\n          :key=\"editingId\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "              class=\"finished-stock-table\"\n              row-key=\"id\"\n              :data=\"pageRows\"\n",
+          "after": "              class=\"finished-stock-table\"\n              row-key=\"productId\"\n              :data=\"pageRows\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                ><t-checkbox\n                  :checked=\"selected.includes(row.id)\"\n                  @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n              /></template>\n",
+          "after": "                ><t-checkbox\n                  :checked=\"selectedIds.has(row.productId)\"\n                  @change=\"(checked: boolean) => toggleRow(row, checked)\"\n              /></template>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.id}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n",
+          "after": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.productId}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.id}`)\" size=\"small\" />\n                      </span>\n",
+          "after": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.productId}`)\" size=\"small\" />\n                      </span>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.id}`))\"\n      :action=\"confirm?.label || ''\"\n",
+          "after": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.productId}`))\"\n      :action=\"confirm?.label || ''\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n",
+          "after": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport { storeEditVersions, type StoreProductSelection } from '@/services/storeProductSelection';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst user = getLoginUser();\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(user, `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(user, `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n",
+          "after": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst storeContext = computed(() => {\n  const user = getLoginUser();\n  return [user.tenantId, user.storeId, user.identityId].join(':');\n});\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(getLoginUser(), `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(getLoginUser(), `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "}\nconst selected = ref<number[]>([]);\n\n",
+          "after": "}\nconst selected = ref<StoreProductSelection[]>([]);\nconst selectedIds = computed(() => new Set(selected.value.map(row => row.productId)));\n\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(rows.value, descending.value)\n  ).filter(\n",
+          "after": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(descending.value ? rows.value : [...rows.value].reverse(), descending.value)\n  ).filter(\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.id));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selected.value.includes(id)),\n);\n",
+          "after": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.productId));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selectedIds.value.has(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selectedIds.value.has(id)),\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ ids: number[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; ids?: number[] } | null>(null);\nconst {\n",
+          "after": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ products: StoreProductSelection[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; products?: StoreProductSelection[] } | null>(null);\nconst {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const ids = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  const names = new Map(rows.value.map(row => [row.id, row.productId]));\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(ids, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = { ...result, failures: result.failures.map(f => ({ ...f, id: names.get(f.id) ?? f.id })) };\n    categoryDialog.value = false;\n",
+          "after": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const products = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(products, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = result;\n    categoryDialog.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  selected,\n  activeTab,\n);\n",
+          "after": "  selected,\n  () => storeContext.value + '/' + activeTab.value,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', ids: [...selected.value] };\n  else if (action === 'batch-purge') {\n",
+          "after": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', products: [...selected.value] };\n  else if (action === 'batch-purge') {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', ids: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n",
+          "after": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', products: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.id}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row.id], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n      }\n",
+          "after": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.productId}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.productId}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.productId));\n      }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n",
+          "after": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.productId } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function load() {\n  loading.value = true;\n",
+          "after": "async function load() {\n  const context = storeContext.value;\n  loading.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n",
+          "after": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    if (context !== storeContext.value) return;\n    rows.value = products;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    loading.value = false;\n  }\n",
+          "after": "  } catch (error) {\n    if (context === storeContext.value) adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    if (context === storeContext.value) loading.value = false;\n  }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n",
+          "after": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(products: StoreProductSelection[], isCurrent: () => boolean = () => true, preflight = false) {\n  const context = storeContext.value;\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent()) return false;\n    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n    if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');\n    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    return !missing;\n  } catch (error) {\n",
+          "after": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent() || context !== storeContext.value) return false;\n    rows.value = latest;\n    const versions = new Map(latest.map(row => [row.productId, row.editVersion]));\n    selected.value = selected.value.filter(row => versions.has(row.productId));\n    const unavailable = products.find(row => versions.get(row.productId) !== row.editVersion || !versions.has(row.productId));\n    if (!unavailable) return true;\n    const message = versions.has(unavailable.productId) ? '该商品已重新选入，请刷新后再操作' : '商品不存在或不可访问';\n    if (preflight) throw new OperationBlockedError(message);\n    adminFeedback.warning(message);\n    return false;\n  } catch (error) {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row.id]))) return;\n  const latest = rows.value.find((item) => item.id === row.id);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function toggleRow(id: number, checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n}\nasync function togglePage(checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id));\n    selected.value = [...new Set([...selected.value, ...available])];\n  } else selected.value = selected.value.filter((id) => !ids.includes(id));\n}\n",
+          "after": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row]))) return;\n  const latest = rows.value.find((item) => item.productId === row.productId);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function selectProducts(products: StoreProductSelection[], checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability(products, isCurrent)) || !isCurrent()) return;\n  const ids = new Set(products.map(row => row.productId));\n  if (checked) {\n    selected.value = [...selected.value, ...products.filter(row => !selectedIds.value.has(row.productId))\n      .map(({ productId, editVersion }) => ({ productId, editVersion }))];\n  } else {\n    selected.value = selected.value.filter(row => !ids.has(row.productId));\n  }\n}\nfunction toggleRow(row: StoreProductSelection, checked: boolean) {\n  return selectProducts([row], checked);\n}\nfunction togglePage(checked: boolean) {\n  return selectProducts(pageRows.value, checked);\n}\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  try {\n    const latest = await getStoreFinishedProduct(row.id);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    detailVisible.value = true;\n",
+          "after": "  try {\n    const latest = await getStoreFinishedProduct(row.productId);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.productId === latest.productId ? latest : item));\n    detailVisible.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
+          "after": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.productId === product.productId ? product : item));\n  await closeEdit();\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [product.id], batch: false };\n    offShelf.reason = '';\n",
+          "after": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [product], batch: false };\n    offShelf.reason = '';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [...selected.value], batch: true };\n    offShelf.reason = '';\n",
+          "after": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [...selected.value], batch: true };\n    offShelf.reason = '';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  }\n  confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };\n}\n",
+          "after": "  }\n  confirm.value = { kind: action.kind, label: action.label, products: [...selected.value] };\n}\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (submittingOffShelf.value) return;\n  const ids = pendingOffShelf.value?.ids;\n  if (!ids) return;\n  if (!(await refreshAvailability(ids))) {\n    offShelfVisible.value = false;\n",
+          "after": "  if (submittingOffShelf.value) return;\n  const pending = pendingOffShelf.value;\n  const products = pending?.products;\n  if (!pending || !products) return;\n  if (!(await refreshAvailability(products)) || pending !== pendingOffShelf.value) {\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  }\n  const pending = pendingOffShelf.value;\n  if (!pending) return;\n  submittingOffShelf.value = true;\n",
+          "after": "  }\n  submittingOffShelf.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "      await Promise.all(\n        pending.ids.map(async (id) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [id],\n            'offShelf',\n",
+          "after": "      await Promise.all(\n        pending.products.map(async (product) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [product],\n            'offShelf',\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.ids[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n",
+          "after": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.products[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.ids))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n",
+          "after": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.products))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (action.kind === 'shelf' && action.product) {\n    const id = action.product.id;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([id], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n        if (!current()) return;\n",
+          "after": "  if (action.kind === 'shelf' && action.product) {\n    const product = action.product;\n    const id = product.productId;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([product], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(product, 'selling');\n        if (!current()) return;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n",
+          "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([product], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  confirming.value = true;\n  const ids = action.ids ?? (action.product ? [action.product.id] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.ids) {\n      const ids = [...action.ids];\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const displayIds = Object.fromEntries(rows.value.map((row) => [row.id, row.productId]));\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n",
+          "after": "  confirming.value = true;\n  const products = action.products ?? (action.product ? [action.product] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.products) {\n      const ids = products.map(row => row.productId);\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const versions = storeEditVersions(products);\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, displayIds)\n            : await shelfProductsFromAll(resource, ids, displayIds);\n      } catch (error) {\n",
+          "after": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, versions)\n            : await shelfProductsFromAll(resource, ids, versions);\n      } catch (error) {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(ids))) {\n      confirm.value = null;\n",
+          "after": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(products))) {\n      confirm.value = null;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    const selectedCount = action.ids?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product.id);\n    else if (action.kind === 'batch-purge' && action.ids)\n      await Promise.all(\n        action.ids.map(async (id) => {\n          await purgeStoreFinishedProducts([id]);\n          rows.value = rows.value.filter((item) => item.id !== id);\n        }),\n",
+          "after": "    }\n    const selectedCount = action.products?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product);\n    else if (action.kind === 'batch-purge' && action.products)\n      await Promise.all(\n        action.products.map(async (product) => {\n          await purgeStoreFinishedProducts([product]);\n          rows.value = rows.value.filter(item => item.productId !== product.productId);\n        }),\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "            : 'warehouse';\n      if (action.ids)\n        await Promise.all(\n          action.ids.map(async (id) => {\n            const changed = await changeStoreFinishedStatusBatch([id], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product.id, target);\n    }\n",
+          "after": "            : 'warehouse';\n      if (action.products)\n        await Promise.all(\n          action.products.map(async (product) => {\n            const changed = await changeStoreFinishedStatusBatch([product], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product, target);\n    }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(ids)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n",
+          "after": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(products)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
+          "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
         }
       ]
     },

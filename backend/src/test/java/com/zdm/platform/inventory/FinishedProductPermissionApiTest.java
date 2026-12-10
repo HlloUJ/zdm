@@ -825,8 +825,8 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(kept).hasSize(2);
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99026,1,'规格测试门店','cityPartner','enabled')");
     jdbc.update("""
-        INSERT INTO store_finished_products(id,tenant_id,store_id,finished_product_id,status,selected_by_account_id)
-        VALUES(99026,1,99026,?,'warehouse',1)
+        INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id)
+        VALUES(UUID(),1,99026,?,'warehouse',1)
         """, id);
     edit.put("status", edit.path("sourceStatus").asText())
         .put("expectedSpecRevision", edit.path("specRevision").asLong()).put("totalStock", 7);
@@ -840,11 +840,11 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(updatedSkuIds).containsExactlyElementsOf(kept.stream().map(row -> row.path("id").asLong()).toList());
     assertThat(jdbc.queryForList("""
         SELECT sku_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=?
-          AND listing_id=0 AND task_state='removed' AND handled=FALSE
+          AND store_id=0 AND task_state='removed' AND handled=FALSE
         """, Long.class, "finished", id)).containsExactlyInAnyOrderElementsOf(removed);
     assertThat(jdbc.queryForList("""
         SELECT sku_id FROM catalog_spec_tasks WHERE product_kind=? AND product_id=?
-          AND listing_id=99026 AND task_state='removed' AND handled=FALSE
+          AND store_id=99026 AND task_state='removed' AND handled=FALSE
         """, Long.class, "finished", id)).containsExactlyInAnyOrderElementsOf(removed);
     var log = json.readTree(jdbc.queryForObject("""
         SELECT change_details FROM finished_operation_logs WHERE product_id=?

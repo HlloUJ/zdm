@@ -2,7 +2,7 @@ export const kinds = ['成品现货', '配件', '服务'] as const;
 export type Kind = (typeof kinds)[number];
 export type Price = [string, string];
 export interface Product {
-  /** Typed store record identity. Different product types have independent ID sequences. */
+  /** Product type and unified catalog ID, or service type and service ID. */
   id: string;
   displayId: string;
   kind: Kind;

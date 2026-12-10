@@ -19,16 +19,15 @@ public class StoreExitMedia {
 
   public List<Long> mediaIds(StoreExitScope scope) {
     List<Long> result = new ArrayList<>();
-    DOMAINS.forEach((table, domain) -> scope.ids(table).forEach(id -> result.addAll(jdbc.queryForList(
-        "SELECT media_id FROM media_references WHERE business_domain=? AND business_id=?", Long.class, domain, id))));
+    eachDomain(scope, (where, args) ->
+        result.addAll(jdbc.queryForList("SELECT media_id FROM media_references WHERE " + where, Long.class, args)));
     // Uploaded assets are not assumed exclusive; only ask the normal lifecycle to reevaluate them.
     result.addAll(jdbc.queryForList("SELECT id FROM media_assets WHERE store_id=?", Long.class, scope.storeId()));
     return result.stream().distinct().sorted().toList();
   }
 
   public void release(StoreExitScope scope, String operationId, List<Long> mediaIds) {
-    DOMAINS.forEach((table, domain) -> scope.ids(table).forEach(id -> jdbc.update(
-        "DELETE FROM media_references WHERE business_domain=? AND business_id=?", domain, id)));
+    eachDomain(scope, (where, args) -> jdbc.update("DELETE FROM media_references WHERE " + where, args));
     for (Long mediaId : mediaIds) {
       retention.released(mediaId);
       jdbc.update("INSERT IGNORE INTO store_exit_tasks(operation_id,media_id) VALUES (?,?)", operationId, mediaId);
@@ -36,11 +35,20 @@ public class StoreExitMedia {
   }
 
   public void verify(StoreExitScope scope) {
-    DOMAINS.forEach((table, domain) -> scope.ids(table).forEach(id -> {
-      Long count = jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain=? AND business_id=?",
-          Long.class, domain, id);
-      if (count != null && count > 0) { throw new IllegalStateException("门店媒体引用残留"); }
-    }));
+    eachDomain(scope, (where, args) -> {
+      Long count = jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE " + where, Long.class, args);
+      if (count != null && count > 0) throw new IllegalStateException("门店媒体引用残留");
+    });
+  }
+
+  private void eachDomain(StoreExitScope scope, java.util.function.BiConsumer<String, Object[]> action) {
+    DOMAINS.forEach((table, domain) -> {
+      if (StoreExitMediaDomains.isProductDomain(domain)) {
+        action.accept("business_domain=? AND store_id=?", new Object[]{domain, scope.storeId()});
+      } else {
+        scope.ids(table).forEach(id -> action.accept("business_domain=? AND business_id=?", new Object[]{domain, id}));
+      }
+    });
   }
 
   public Map<String, String> releaseCheckpoints(List<Long> mediaIds) {

@@ -404,7 +404,7 @@ async function openDetail(p: Product) {
   const seq = ++detailSeq;
   try {
     const type = p.kind === '配件' ? 'accessory' : 'finished';
-    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.id.split(':')[1]));
+    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));
     if (seq !== detailSeq) return;
     detail.value = {
       product: p,
