@@ -90,12 +90,20 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
             + " VALUES(?,?,'白色',69761,'选品清单级别',1,17,2000,'manual'),(?,?,'白色',69762,'其他级别',1,17,8000,'manual')",id,id,id,id);
         assertThat(service.add(context,type,id)).isTrue();
       }
+      // Unconfirmed additions and removed SKUs can still have tier prices in storage.
+      jdbc.update("INSERT INTO " + type + "_product_variants(id," + key + ",variant_label,stock,cost_price,spec_deleted)"
+          + " VALUES(69771,69761,'待运营确认',1,17,FALSE),(69772,69761,'已移除',1,17,TRUE)");
+      jdbc.update("INSERT INTO " + type + "_product_prices(" + key + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
+          + " VALUES(69761,69771,'待运营确认',69761,'选品清单级别',1,17,6600,'manual'),(69761,69772,'已移除',69761,'选品清单级别',1,17,7700,'manual')");
+      jdbc.update("INSERT INTO catalog_spec_tasks(product_kind,product_id,store_id,sku_id,task_state,snapshot,handled)"
+          + " VALUES(?,69761,0,69771,'pricing',NULL,FALSE),(?,69761,0,69772,'removed',?,FALSE)",type,type,
+          "{\"variant\":{\"skuId\":69772,\"variantLabel\":\"已移除\",\"stock\":1},\"tiers\":[{\"storeLevelId\":69761,\"price\":7700}]}");
       for (int index = 0; index < 3; index++) {
         long id = 69761L + index;
         String state = List.of("warehouse","recycle","purged").get(index);
         jdbc.update("UPDATE " + type + "_products SET status=?, operations_deleted=? WHERE id=?",
             "purged".equals(state) ? "recycle" : state, "purged".equals(state), id);
-        jdbc.update("UPDATE " + type + "_product_prices SET price=2200 WHERE " + key + "=? AND store_level_id=?", id, storeId);
+        jdbc.update("UPDATE " + type + "_product_prices SET price=2200 WHERE " + key + "=? AND sku_id=? AND store_level_id=?", id, id, storeId);
         var record = scopedBasketRow(base,context,type,id);
         assertThat(record.path("operationsUnavailableState").asText()).isEqualTo(state);
         assertThat(record.path("name").asText()).isEqualTo(type + id);

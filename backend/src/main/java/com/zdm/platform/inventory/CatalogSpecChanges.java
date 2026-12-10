@@ -154,6 +154,24 @@ public class CatalogSpecChanges {
     }).filter(d -> !d.values().isEmpty()).toList();
   }
 
+  Map<Long, List<BigDecimal>> selectionBasketPrices(Kind kind, Collection<Long> productIds, Long storeLevel) {
+    if (productIds.isEmpty()) return Map.of();
+    var args = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+        .addValue("ids", productIds).addValue("kind", kind.key).addValue("level", storeLevel);
+    Map<Long, List<BigDecimal>> prices = new HashMap<>();
+    named.query("""
+        SELECT v.%1$s product_id, price.price FROM %2$s v
+        LEFT JOIN %3$s price ON price.%1$s=v.%1$s AND price.sku_id=v.id AND price.store_level_id=:level
+        WHERE v.%1$s IN (:ids) AND v.spec_deleted=FALSE AND NOT EXISTS (
+          SELECT 1 FROM catalog_spec_tasks t
+          WHERE t.product_kind=:kind AND t.product_id=v.%1$s AND t.store_id=0 AND t.sku_id=v.id
+            AND (t.task_state='removed' OR t.handled=FALSE))
+        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices"), args, row -> {
+          prices.computeIfAbsent(row.getLong("product_id"), id -> new ArrayList<>()).add(row.getBigDecimal("price"));
+        });
+    return prices;
+  }
+
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds) {
     return tasks(kind, products, storeIds, false);
   }

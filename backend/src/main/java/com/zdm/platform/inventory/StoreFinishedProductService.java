@@ -259,12 +259,6 @@ public class StoreFinishedProductService {
             : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId()));
   }
 
-  // Only used for rows already present in the current employee's selection.
-  List<BigDecimal> selectionBasketPrices(CityPartnerStoreScope.Store store, Long id) {
-    var product = publicProduct(id);
-    return product.getVariants().stream().map(sku -> partnerPrice(store, product, sku.getId())).toList();
-  }
-
   private String poolCategoryPath(Long categoryId) {
     List<String> names = new ArrayList<>();
     java.util.Set<Long> visited = new java.util.HashSet<>();

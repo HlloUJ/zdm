@@ -176,6 +176,9 @@ public class StoreSelectionCatalog {
     var selected = named.queryForList("SELECT id,product_id,added_at FROM store_selection_items WHERE tenant_id=:tenant"
         + " AND store_id=:store AND account_id=:account AND product_type=:type ORDER BY added_at DESC,id DESC"
         + " LIMIT :limit OFFSET :offset", args);
+    var kind = "finished".equals(type) ? CatalogSpecChanges.Kind.FINISHED : CatalogSpecChanges.Kind.ACCESSORY;
+    var prices = specChanges.selectionBasketPrices(kind,
+        selected.stream().map(entry -> number(entry.get("product_id"))).toList(), store.storeLevelId());
     List<Product> rows = new ArrayList<>();
     for (var entry : selected) {
       var row = sourceRow(store, type, number(entry.get("product_id")));
@@ -184,8 +187,7 @@ public class StoreSelectionCatalog {
             false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
       } else {
         Long id = number(row.get("id"));
-        var prices = "finished".equals(type) ? finished.selectionBasketPrices(store, id) : accessory.selectionBasketPrices(store, id);
-        rows.add(project(row, media.publicImageUrl(number(row.get("main_image_media_id"))), prices));
+        rows.add(project(row, media.publicImageUrl(number(row.get("main_image_media_id"))), prices.getOrDefault(id, List.of())));
       }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);
