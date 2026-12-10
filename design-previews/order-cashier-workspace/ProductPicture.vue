@@ -1,14 +1,11 @@
 <template>
-  <div class="product-picture" aria-hidden="true">
+  <span class="product-picture" aria-hidden="true">
     <img v-if="'url' in picture" :src="picture.url" alt="" draggable="false" />
-    <div v-else-if="'bundle' in picture" class="product-picture__bundle">
-      <img v-for="url in picture.bundle" :key="url" :src="url" alt="" draggable="false" />
-    </div>
-    <div v-else-if="'sprite' in picture" class="product-picture__sprite">
+    <span v-else-if="'sprite' in picture" class="product-picture__sprite">
       <img :src="accessories" alt="" draggable="false" :style="spritePosition(picture.sprite)" />
-    </div>
+    </span>
     <component v-else :is="picture.icon === 'install' ? ToolsIcon : VehicleIcon" class="product-picture__icon" />
-  </div>
+  </span>
 </template>
 
 <script setup lang="ts">

@@ -1,207 +1,102 @@
 <template>
-  <main class="cashier" :data-plan="plan" :aria-label="bundleLayout ? '收银台' : undefined">
-    <header v-if="!bundleLayout" class="cashier__header">
-      <h1>收银台</h1>
-      <t-button theme="default" variant="text" @click="$emit('exit')">
-        <template #icon><CloseIcon /></template>退出
-      </t-button>
-    </header>
-
-    <div :class="bundleLayout ? 'ds-workspace cashier__bundle-workspace' : 'cashier__workbench'">
-      <section
-        :class="bundleLayout ? 'ds-pane ds-catalog-pane cashier__bundle-catalog' : 'catalog-panel'"
-        aria-labelledby="catalog-heading"
-      >
-        <header :class="bundleLayout ? 'ds-pane-head' : 'pane-heading'">
-          <component :is="bundleLayout ? 'h3' : 'h2'" id="catalog-heading">待选商品</component>
-          <span v-if="!bundleLayout" class="minor number">{{ visibleProducts.length }} 款</span>
-        </header>
-        <CatalogQuery :query="query" :kind="kind" :bundle-layout="bundleLayout" @query="applyQuery" @kind="switchKind" />
-
-        <div
-          ref="catalogScroll"
-          class="catalog-scroll"
-          :class="{ 'ds-scroll ds-catalog-scroll': bundleLayout }"
-          tabindex="0"
-          aria-label="商品查询结果"
+  <main class="cashier" data-plan="01" aria-label="收银台">
+    <div class="cashier__body t-dialog__body--fullscreen">
+      <div class="ds-workspace cashier__bundle-workspace">
+        <section
+          class="ds-pane ds-catalog-pane"
+          :class="{ 'ds-drop-active': overZone === 'catalog' }"
+          aria-labelledby="catalog-heading"
+          @dragover="allowDrop($event, 'catalog')"
+          @dragleave="leaveDropZone($event, 'catalog')"
+          @drop="dropSpec($event, 'catalog')"
         >
-          <div v-if="!visibleProducts.length" class="catalog-empty">
-            <t-empty description="暂无符合条件的商品" />
-          </div>
-          <t-table
-            v-else-if="plan === '05'"
-            :data="visibleProducts"
-            :columns="catalogColumns"
-            :expanded-row-keys="activeId ? [activeId] : []"
-            :expand-icon="false"
-            row-key="id"
-            size="small"
-            class="catalog-table"
-          >
-            <template #product="{ row }">
-              <div class="catalog-table__product" :data-product="row.id">
-                <ProductPicture :picture="row.picture" />
-                <div>
-                  <div class="product-name" :title="row.name">{{ row.name }}</div>
-                  <small class="minor">{{ row.id }} · {{ row.category ?? row.kind }}</small>
-                </div>
+          <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
+          <CatalogQuery :query="query" :kind="kind" @query="applyQuery" @kind="switchKind" />
+
+          <div class="ds-drop-surface">
+            <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
+              <div v-if="!visibleProducts.length" class="catalog-empty">
+                <t-empty :description="kind === '套装' ? '套装暂未展示' : '暂无商品'" />
               </div>
-            </template>
-            <template #specs="{ row }">
-              <span v-if="row.specs.length === 1">{{ specName(row.specs[0]) }}</span>
-              <span v-else>{{ row.specs.length }} 个规格</span>
-            </template>
-            <template #action="{ row }">
-              <t-button
-                size="small"
-                :theme="activeId === row.id ? 'primary' : 'default'"
-                variant="outline"
-                :disabled="!canPick(row)"
-                :aria-expanded="row.specs.length > 1 ? activeId === row.id : undefined"
-                :aria-label="row.name + ' ' + actionLabel(row)"
-                @click="selectProduct(row)"
-              >{{ actionLabel(row) }}</t-button>
-            </template>
-            <template #expandedRow="{ row }">
-              <BatchSpecPicker
-                :key="row.id"
-                v-model="batchQuantities"
-                :product="row"
-                :remaining="remaining"
-                @add="append"
-              />
-            </template>
-          </t-table>
-
-          <div
-            v-else
-            ref="grid"
-            :class="bundleLayout ? 'ds-cards cashier__bundle-cards' : 'catalog-grid'"
-            :style="bundleLayout ? undefined : { '--catalog-columns': columns }"
-          >
-            <template v-for="(product, index) in visibleProducts" :key="product.id">
-              <article
-                class="catalog-product"
-                :class="{ 'catalog-product--active': activeId === product.id, 'ds-card': bundleLayout }"
-                :data-product="product.id"
-                :draggable="plan === '04' && canPick(product)"
-                @dragstart="startDrag($event, product)"
-                @dragend="endDrag"
-              >
-                <ProductPicture
-                  :picture="product.picture"
-                  :class="{ 'catalog-product__service-picture': bundleLayout && product.kind === '服务' }"
-                />
-                <div v-if="bundleLayout && chosenProducts.has(product.id)" class="ds-card-tags">
-                  <t-tag theme="primary" variant="light" size="small">已挑选</t-tag>
-                </div>
-                <div class="catalog-product__body">
-                  <div class="product-name" :title="product.name">{{ product.name }}</div>
-                  <span v-if="bundleLayout && product.category" class="minor catalog-product__meta">{{ product.category }}</span>
-                  <span v-else-if="!bundleLayout" class="minor catalog-product__meta">{{ product.id }} · {{ product.category ?? product.kind }}</span>
-                  <div class="catalog-product__actions">
-                    <span v-if="product.specs.every((item) => item.stock === 0)" class="minor sold-out">已售完</span>
-                    <span v-else class="minor catalog-product__spec-count">
-                      {{ product.specs.length === 1 ? specName(product.specs[0]) : product.specs.length + ' 个规格' }}
+              <div v-else ref="grid" class="ds-cards">
+                <template v-for="(product, index) in visibleProducts" :key="product.id">
+                  <button
+                    type="button"
+                    class="ds-card cashier-product-card"
+                    :class="{ 'cashier-product-card--active': activeId === product.id }"
+                    :data-product="product.id"
+                    :aria-label="product.name"
+                    :aria-expanded="activeId === product.id"
+                    :aria-controls="activeId === product.id ? 'inline-picker' : undefined"
+                    draggable="false"
+                    @dragstart.prevent
+                    @click="selectProduct(product)"
+                  >
+                    <ProductPicture
+                      :picture="product.picture"
+                      :class="{ 'cashier-product-card__service': product.kind === '服务' }"
+                    />
+                    <span v-if="chosenProducts.has(product.id)" class="ds-card-tags">
+                      <t-tag theme="primary" variant="light" size="small">已挑选</t-tag>
                     </span>
-                    <t-button
-                      size="small"
-                      :theme="activeId === product.id ? 'primary' : 'default'"
-                      variant="outline"
-                      :disabled="!canPick(product)"
-                      :aria-expanded="product.specs.length > 1 ? activeId === product.id : undefined"
-                      :aria-label="product.name + ' ' + actionLabel(product)"
-                      @click="selectProduct(product)"
-                    >{{ actionLabel(product) }}</t-button>
-                  </div>
-                </div>
-              </article>
+                    <span class="cashier-product-card__body">
+                      <span class="cashier-product-card__name" :title="product.name">{{ product.name }}</span>
+                      <span v-if="product.category" class="bo-meta">{{ product.category }}</span>
+                      <span class="bo-meta cashier-product-card__specs">
+                        {{ product.specs.length === 1 ? specName(product.specs[0]) : product.specs.length + ' 个规格' }}
+                      </span>
+                    </span>
+                  </button>
 
-              <section
-                v-if="plan === '01' && activeProduct && index === expansionIndex"
-                class="inline-picker"
-                aria-labelledby="inline-heading"
-              >
-                <header class="picker-heading">
-                  <div class="picker-heading__identity">
-                    <h3 id="inline-heading">选择规格</h3>
-                    <span class="minor">{{ activeProduct.name }}</span>
-                  </div>
-                  <t-button theme="default" variant="text" shape="square" aria-label="收起规格" @click="closePicker">
-                    <template #icon><CloseIcon /></template>
-                  </t-button>
-                </header>
-                <SingleSpecPicker v-model="selected" mode="inline" :product="activeProduct" :remaining="remaining" />
-                <SpecActions v-model="quantity" mode="inline" :spec="selectedSpec" :remaining="selectedRemaining" @add="addSelected" />
-              </section>
-            </template>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="plan === '03'" class="spec-panel" aria-labelledby="spec-heading">
-        <header class="pane-heading"><h2 id="spec-heading">选择规格</h2></header>
-        <template v-if="activeProduct">
-          <div class="spec-panel__body">
-            <div class="spec-panel__product">
-              <ProductPicture :picture="activeProduct.picture" />
-              <div>
-                <h3>{{ activeProduct.name }}</h3>
-                <span class="minor">{{ activeProduct.id }} · {{ activeProduct.kind }}</span>
+                  <section
+                    v-if="activeProduct && index === expansionIndex"
+                    id="inline-picker"
+                    class="inline-picker"
+                    aria-labelledby="inline-heading"
+                  >
+                    <header class="picker-heading">
+                      <div class="picker-heading__identity">
+                        <h3 id="inline-heading">选择规格</h3>
+                        <span class="bo-meta">{{ activeProduct.name }}</span>
+                      </div>
+                      <t-button theme="default" variant="text" shape="square" aria-label="收起规格" @click="closePicker">
+                        <template #icon><CloseIcon /></template>
+                      </t-button>
+                    </header>
+                    <SingleSpecPicker
+                      v-model="selected"
+                      :product="activeProduct"
+                      :remaining="remaining"
+                      @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
+                      @drag-end="clearDrag"
+                    />
+                    <SpecActions v-model="quantity" :spec="selectedSpec" :remaining="selectedRemaining" @add="addSelected" />
+                  </section>
+                </template>
               </div>
             </div>
-            <SingleSpecPicker v-model="selected" mode="column" :product="activeProduct" :remaining="remaining" />
           </div>
-          <SpecActions v-model="quantity" mode="column" :spec="selectedSpec" :remaining="selectedRemaining" @add="addSelected" />
-        </template>
-        <div v-else class="spec-panel__empty"><t-empty description="从左侧选择商品" /></div>
-      </section>
+        </section>
 
-      <BundleOrderPanel v-if="bundleLayout" :lines="lines" :total="total" @quantity="setOrderQuantity" @remove="remove" />
-      <OrderPanel v-else :lines="lines" :total="total" @quantity="setOrderQuantity" @remove="remove" @review="reviewOpen = true">
-        <template v-if="plan === '04'" #staging>
-          <div
-            class="drop-target"
-            :class="{ 'drop-target--over': over }"
-            @dragover.prevent="over = Boolean(draggingId)"
-            @dragleave="over = false"
-            @drop.prevent="receiveDrop"
-          >
-            <DragMoveIcon aria-hidden="true" />
-            <span>{{ over ? '松开后选择规格' : '拖入商品后选择规格' }}</span>
-          </div>
-          <section v-if="activeProduct" class="drop-picker" aria-labelledby="drop-heading">
-            <header class="picker-heading">
-              <div class="drop-picker__product">
-                <ProductPicture :picture="activeProduct.picture" />
-                <div><h3 id="drop-heading">{{ activeProduct.name }}</h3><span class="minor">待加入 · 未计入订单</span></div>
-              </div>
-              <t-button theme="default" variant="text" shape="square" aria-label="取消待选规格" @click="closePicker">
-                <template #icon><CloseIcon /></template>
-              </t-button>
-            </header>
-            <SingleSpecPicker v-model="selected" mode="drop" :product="activeProduct" :remaining="remaining" />
-            <SpecActions v-model="quantity" mode="drop" :spec="selectedSpec" :remaining="selectedRemaining" @add="addSelected" />
-          </section>
-        </template>
-      </OrderPanel>
+        <BundleOrderPanel
+          :lines="lines"
+          :total="total"
+          :drop-active="overZone === 'selected'"
+          @quantity="setOrderQuantity"
+          @remove="remove"
+          @drag-start="(event, spec) => startDrag(event, spec, 'selected')"
+          @drag-end="clearDrag"
+          @drag-over="allowDrop($event, 'selected')"
+          @drag-leave="leaveDropZone($event, 'selected')"
+          @drop-spec="dropSpec($event, 'selected')"
+        />
+      </div>
     </div>
 
-    <footer v-if="bundleLayout" class="t-dialog__footer t-dialog__footer--fullscreen">
+    <footer class="t-dialog__footer t-dialog__footer--fullscreen">
       <t-button theme="default" @click="$emit('exit')">退出</t-button>
       <t-button :disabled="!lines.length" @click="reviewOpen = true">核对订单</t-button>
     </footer>
-
-    <SpecDrawer
-      v-if="plan === '02' && activeProduct"
-      :key="activeProduct.id"
-      v-model:selected="selected"
-      v-model:quantity="quantity"
-      :product="activeProduct"
-      :remaining="remaining"
-      @close="closePicker"
-      @add="addSelected"
-    />
 
     <t-dialog
       v-model:visible="reviewOpen"
@@ -222,43 +117,36 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { CloseIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
-import BatchSpecPicker from './BatchSpecPicker.vue';
+import { CloseIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
-import OrderPanel from './OrderPanel.vue';
 import PriceTable from './PriceTable.vue';
 import ProductPicture from './ProductPicture.vue';
 import SingleSpecPicker from './SingleSpecPicker.vue';
 import SpecActions from './SpecActions.vue';
-import SpecDrawer from './SpecDrawer.vue';
 import {
   categoryExists, defaultQuery, demoProduct, demoSpec, filterCatalog, initialOrder, maxQuantity, money,
   productsById, specName, specsById,
-  type CatalogKind, type OrderLine, type PlanId, type Product, type Query, type Selection, type Spec,
+  type CatalogKind, type OrderLine, type Product, type Query, type Selection, type Spec,
 } from './model';
 
-const props = defineProps<{ plan: PlanId; example: boolean }>();
+type DropZone = 'catalog' | 'selected';
+
+const props = defineProps<{ example: boolean }>();
 defineEmits<{ exit: [] }>();
-const bundleLayout = computed(() => props.plan === '01');
+
 const kind = ref<CatalogKind>('全部');
 const query = ref(defaultQuery());
 const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
 const activeId = ref<string | null>(props.example ? demoProduct : null);
 const selected = ref<string | null>(props.example ? demoSpec : null);
 const quantity = ref(1);
-const batchQuantities = ref<Record<string, number>>(props.example ? { [demoSpec]: 1, '812003-03': 1 } : {});
 const reviewOpen = ref(false);
-const draggingId = ref<string | null>(null);
-const over = ref(false);
+const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null);
+const overZone = ref<DropZone | null>(null);
 const grid = ref<HTMLElement | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
-const columns = ref(props.plan === '03' ? 3 : 4);
-const catalogColumns = [
-  { colKey: 'product', title: '商品' },
-  { colKey: 'specs', title: '可选规格', width: 124 },
-  { colKey: 'action', title: '操作', width: 110, align: 'right' as const },
-];
+const columns = ref(1);
 
 const visibleProducts = computed(() => filterCatalog(kind.value, query.value));
 const activeProduct = computed(() => activeId.value ? productsById.get(activeId.value) : undefined);
@@ -277,70 +165,42 @@ const expansionIndex = computed(() => {
 watch(selected, () => { quantity.value = 1; });
 watch(grid, (element, _, onCleanup) => {
   if (!element) return;
-  const observer = new ResizeObserver(([entry]) => {
-    if (bundleLayout.value) {
-      const gap = parseFloat(getComputedStyle(element).columnGap);
-      // Match the 164px minimum from the bundle editor's auto-fill grid.
-      columns.value = Math.max(1, Math.floor((entry.contentRect.width + gap) / (164 + gap)));
-      return;
-    }
-    const limit = props.plan === '03' ? 3 : 4;
-    columns.value = Math.max(1, Math.min(limit, Math.floor((entry.contentRect.width + 12) / 160)));
-  });
+  const syncColumns = () => { columns.value = getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length; };
+  const observer = new ResizeObserver(syncColumns);
   observer.observe(element);
+  syncColumns();
   onCleanup(() => observer.disconnect());
 });
 
 function remaining(item: Spec) {
   return maxQuantity(item) - (order.value.find((line) => line.specId === item.id)?.quantity ?? 0);
 }
-function canPick(product: Product) {
-  return product.specs.some((item) => remaining(item) > 0);
-}
-function actionLabel(product: Product) {
-  if (!canPick(product)) return product.specs.every((item) => item.stock === 0) ? '不可选' : '已选';
-  if (product.specs.length === 1) return '加入';
-  if (activeId.value === product.id && (props.plan === '01' || props.plan === '05')) return '收起规格';
-  return '选规格';
-}
 function closePicker() {
   activeId.value = null;
   selected.value = null;
-  batchQuantities.value = {};
 }
-function selectProduct(product: Product, dropping = false) {
-  if (!canPick(product)) return;
-  if (product.specs.length === 1) {
-    append([{ specId: product.specs[0].id, quantity: 1 }]);
-    return;
-  }
+function selectProduct(product: Product) {
   if (activeId.value === product.id) {
-    if (!dropping && (props.plan === '01' || props.plan === '05')) closePicker();
+    closePicker();
     return;
   }
-  closePicker();
   activeId.value = product.id;
-  if (props.plan === '01' || props.plan === '05') {
-    void nextTick(() => {
-      catalogScroll.value?.querySelector('.inline-picker, .batch-picker')?.scrollIntoView({ block: 'nearest' });
-    });
-  }
+  selected.value = product.specs.length === 1 ? product.specs[0].id : null;
+  quantity.value = 1;
+  void nextTick(() => {
+    catalogScroll.value?.querySelector('#inline-picker')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
-function append(selections: Selection[]) {
-  for (const { specId, quantity: amount } of selections) {
-    const offer = specsById.get(specId);
-    if (!offer || !Number.isInteger(amount) || amount <= 0) continue;
-    const addition = Math.min(remaining(offer.spec), amount);
-    if (addition < 1) continue;
-    const line = order.value.find((item) => item.specId === specId);
-    if (line) line.quantity += addition;
-    else order.value.push({ specId, quantity: addition });
-  }
+function addSpec(spec: Spec, amount: number) {
+  const addition = Math.min(remaining(spec), amount);
+  if (addition <= 0) return false;
+  const line = order.value.find((item) => item.specId === spec.id);
+  if (line) line.quantity += addition;
+  else order.value.push({ specId: spec.id, quantity: addition });
+  return true;
 }
 function addSelected() {
-  if (!selectedSpec.value || selectedRemaining.value === 0) return;
-  append([{ specId: selectedSpec.value.id, quantity: quantity.value }]);
-  closePicker();
+  if (selectedSpec.value && addSpec(selectedSpec.value, quantity.value)) closePicker();
 }
 function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.specId === id);
@@ -361,19 +221,58 @@ function switchKind(value: CatalogKind) {
   const category = categoryExists(value, query.value.category) ? query.value.category : '';
   applyQuery({ ...query.value, category });
 }
-function startDrag(event: DragEvent, product: Product) {
-  if (props.plan !== '04' || !event.dataTransfer || !canPick(product)) return;
-  draggingId.value = product.id;
-  event.dataTransfer.effectAllowed = 'copy';
-  event.dataTransfer.setData('text/plain', product.id);
+function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
+  const transfer = event.dataTransfer;
+  const product = specsById.get(spec.id)?.product;
+  if (!transfer || !product || (from === 'catalog' && remaining(spec) <= 0)) {
+    event.preventDefault();
+    return;
+  }
+
+  const amount = from === 'catalog' && selected.value === spec.id ? quantity.value : 1;
+  dragging.value = { from, spec, amount };
+  transfer.effectAllowed = from === 'catalog' ? 'copy' : 'move';
+  transfer.setData('text/plain', spec.id);
+  const source = event.currentTarget as HTMLElement;
+  const thumbnail = source.closest('[data-order-spec]')?.querySelector('.bo-thumb')
+    ?? grid.value?.querySelector('[data-product="' + product.id + '"] .product-picture');
+  const preview = document.createElement('div');
+  preview.className = 'ds-drag-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  if (thumbnail) {
+    const photo = thumbnail.cloneNode(true) as HTMLElement;
+    photo.classList.add('bo-thumb');
+    preview.append(photo);
+  }
+  const label = document.createElement('span');
+  label.className = 'ds-drag-name';
+  label.textContent = product.name + ' · ' + specName(spec);
+  preview.append(label);
+  document.body.append(preview);
+  transfer.setDragImage(preview, 10, 14);
+  requestAnimationFrame(() => preview.remove());
 }
-function endDrag() {
-  draggingId.value = null;
-  over.value = false;
+function allowDrop(event: DragEvent, target: DropZone) {
+  if (!dragging.value || dragging.value.from === target || !event.dataTransfer) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = target === 'selected' ? 'copy' : 'move';
+  overZone.value = target;
 }
-function receiveDrop() {
-  const product = draggingId.value ? productsById.get(draggingId.value) : undefined;
-  if (product) selectProduct(product, true);
-  endDrag();
+function leaveDropZone(event: DragEvent, zone: DropZone) {
+  const target = event.relatedTarget;
+  const inside = event.currentTarget instanceof Element && target instanceof Node && event.currentTarget.contains(target);
+  if (overZone.value === zone && !inside) overZone.value = null;
+}
+function clearDrag() {
+  dragging.value = null;
+  overZone.value = null;
+}
+function dropSpec(event: DragEvent, target: DropZone) {
+  const source = dragging.value;
+  if (!source || source.from === target) return;
+  event.preventDefault();
+  if (target === 'selected') addSpec(source.spec, source.amount);
+  else remove(source.spec.id);
+  clearDrag();
 }
 </script>

@@ -1,9 +1,16 @@
 <template>
   <aside class="order-panel order-panel--bundle" aria-label="当前订单">
-    <section class="ds-pane ds-members-pane" aria-labelledby="bundle-order-members">
+    <section
+      class="ds-pane ds-members-pane"
+      :class="{ 'ds-drop-active': dropActive }"
+      aria-labelledby="bundle-order-members"
+      @dragover="$emit('drag-over', $event)"
+      @dragleave="$emit('drag-leave', $event)"
+      @drop="$emit('drop-spec', $event)"
+    >
       <header class="ds-pane-head">
         <h3 id="bundle-order-members">已选商品</h3>
-        <span class="ds-caption" aria-live="polite" data-order-count>{{ lines.length }} 项</span>
+        <span class="ds-caption" aria-live="polite" data-order-count>{{ dropActive ? '松开即可加入' : lines.length + ' 项' }}</span>
       </header>
       <div class="ds-drop-surface">
         <div v-if="lines.length" class="ds-members ds-scroll" tabindex="0" aria-labelledby="bundle-order-members">
@@ -16,12 +23,30 @@
             table-layout="fixed"
           >
             <template #preview="{ row }">
-              <ProductPicture class="bo-thumb" :class="{ 'bo-thumb--service': row.product.kind === '服务' }" :picture="row.product.picture" />
+              <div
+                class="ds-pull"
+                draggable="true"
+                tabindex="0"
+                :aria-label="'移除 ' + row.product.name + ' ' + specName(row.spec) + '，按 Delete 键'"
+                title="拖回待选商品区可移除"
+                @dragstart="$emit('drag-start', $event, row.spec)"
+                @dragend="$emit('drag-end')"
+                @keydown.delete.prevent="$emit('remove', row.specId)"
+              >
+                <DragMoveIcon class="ds-grip" aria-hidden="true" />
+                <ProductPicture class="bo-thumb" :class="{ 'bo-thumb--service': row.product.kind === '服务' }" :picture="row.product.picture" />
+              </div>
             </template>
             <template #name="{ row }">
-              <div class="bo-copy">
-                <span class="bo-name">{{ row.product.name }}</span>
-                <span class="bo-meta">{{ specName(row.spec) }}</span>
+              <div
+                class="bo-copy cashier-member-copy"
+                draggable="true"
+                title="拖回待选商品区可移除"
+                @dragstart="$emit('drag-start', $event, row.spec)"
+                @dragend="$emit('drag-end')"
+              >
+                <span class="bo-name" :title="row.product.name">{{ row.product.name }}</span>
+                <span class="bo-meta" :title="specName(row.spec)">{{ specName(row.spec) }}</span>
               </div>
             </template>
             <template #quantity="{ row }">
@@ -37,20 +62,11 @@
                 @change="(value: string | number) => $emit('quantity', row.specId, value)"
               />
             </template>
-            <template #remove="{ row }">
-              <t-button
-                theme="default"
-                variant="text"
-                shape="square"
-                :aria-label="'移除 ' + row.product.name + ' ' + specName(row.spec)"
-                @click="$emit('remove', row.specId)"
-              ><template #icon><DeleteIcon /></template></t-button>
-            </template>
           </t-table>
         </div>
         <div v-else class="ds-empty-drop">
-          <AddCircleIcon aria-hidden="true" />
-          <p>选择规格后显示已选商品</p>
+          <DragMoveIcon aria-hidden="true" />
+          <p>将规格卡片拖到这里</p>
         </div>
       </div>
     </section>
@@ -66,20 +82,27 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AddCircleIcon, DeleteIcon } from 'tdesign-icons-vue-next';
+import { DragMoveIcon } from 'tdesign-icons-vue-next';
 import { useReceiptColumns } from '@/pages/store-bundles/editor/receiptColumns';
 import PriceTable from './PriceTable.vue';
 import ProductPicture from './ProductPicture.vue';
-import { maxQuantity, specName, type OrderLine } from './model';
+import { maxQuantity, specName, type OrderLine, type Spec } from './model';
 
-const props = defineProps<{ lines: OrderLine[]; total: number }>();
-defineEmits<{ remove: [id: string]; quantity: [id: string, value: string | number] }>();
+const props = defineProps<{ lines: OrderLine[]; total: number; dropActive: boolean }>();
+defineEmits<{
+  remove: [id: string];
+  quantity: [id: string, value: string | number];
+  'drag-start': [event: DragEvent, spec: Spec];
+  'drag-end': [];
+  'drag-over': [event: DragEvent];
+  'drag-leave': [event: DragEvent];
+  'drop-spec': [event: DragEvent];
+}>();
 
 const columns = [
-  { colKey: 'preview', title: '', width: 50 },
+  { colKey: 'preview', title: '', width: 72 },
   { colKey: 'name', title: '商品' },
   { colKey: 'quantity', title: '数量', width: 128 },
-  { colKey: 'remove', title: '操作', width: 56, align: 'center' as const },
 ];
 const rowAttributes = ({ row }: { row: OrderLine }) => ({ 'data-order-spec': row.specId });
 const receipt = ref<HTMLElement | null>(null);

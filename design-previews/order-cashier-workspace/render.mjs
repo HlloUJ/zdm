@@ -6,158 +6,179 @@ import { chromium } from 'playwright';
 
 const review = join(dirname(fileURLToPath(import.meta.url)), 'review');
 const html = pathToFileURL(join(review, 'preview.html')).href;
-const viewport = { width: 1440, height: 900 };
+const desktop = { width: 1440, height: 900 };
+const compact = { width: 1225, height: 860 };
+const wide = { width: 1745, height: 860 };
+const cramped = { width: 820, height: 440 };
 const deviceScaleFactor = 1.5;
-const files = [
-  ['01', '01-card-expand.png'],
-  ['02', '02-spec-drawer.png'],
-  ['03', '03-three-columns.png'],
-  ['04', '04-drag-and-pick.png'],
-  ['05', '05-batch-specs.png'],
-];
-const capturePlan = process.argv.find((argument) => argument.startsWith('--plan='))?.slice('--plan='.length);
-const captureFiles = capturePlan ? files.filter(([plan]) => plan === capturePlan) : files;
-assert.ok(captureFiles.length, '没有匹配的效果图方案');
+const checkOnly = process.argv.includes('--check-only');
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'zh-CN', reducedMotion: 'reduce', offline: true });
+const context = await browser.newContext({
+  viewport: desktop, deviceScaleFactor, locale: 'zh-CN', reducedMotion: 'reduce', offline: true,
+});
 const page = await context.newPage();
 page.setDefaultTimeout(6500);
+
 const errors = [];
 const requests = [];
 page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 page.on('request', (request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
 
-const cart = page.locator('.order-panel');
-const total = cart.locator('[data-order-total]');
-const orderItems = cart.locator('[data-order-spec]');
-const product = (id) => page.locator('[data-product="' + id + '"]');
+const total = page.locator('.order-panel [data-order-total]');
+const orders = page.locator('[data-order-spec]');
+const sku = (id) => page.locator('[data-order-spec="' + id + '"]');
+const card = (id) => page.locator('[data-product="' + id + '"]');
+const specCard = (id) => page.locator('[data-catalog-spec="' + id + '"]');
 const button = (name) => page.getByRole('button', { name, exact: true });
 const type = (name) => page.locator('.catalog-query__tabs').getByText(name, { exact: true }).click();
+const dropZone = page.locator('.ds-catalog-pane .ds-catalog-scroll');
+const selectedZone = page.locator('.ds-members-pane > .ds-drop-surface');
 
-async function visit(id, capture = true) {
-  const base = html + (capture ? '?capture' : '');
-  await page.goto(base + '#' + id);
-  await page.reload();
-  await page.locator('.cashier[data-plan="' + id + '"]').waitFor();
-}
-async function expectTotal(amount) {
-  await total.getByText(amount, { exact: true }).waitFor();
-}
-async function confirmAssets() {
+async function visit(viewport, suffix) {
+  await page.setViewportSize(viewport);
+  const url = html + suffix;
+  if (page.url() === url) await page.reload();
+  else await page.goto(url);
+  await page.locator('.cashier[data-plan="01"]').waitFor();
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, (image) => image.decode()));
   });
 }
+async function expectTotal(amount) {
+  await total.getByText(amount, { exact: true }).waitFor();
+}
+async function capture(file) {
+  if (!checkOnly) await page.screenshot({ path: join(review, file), animations: 'disabled' });
+}
+async function selectSpec(name) {
+  const radio = page.getByRole('radio', { name, exact: true });
+  await page.locator('#inline-picker label').filter({ has: radio }).click();
+}
+async function layout() {
+  return page.evaluate(() => {
+    const el = (selector) => document.querySelector(selector);
+    const box = (selector) => el(selector).getBoundingClientRect();
+    const query = el('.ds-query-row');
+    const body = el('.cashier__body');
+    const tracks = getComputedStyle(el('.ds-workspace')).gridTemplateColumns.split(' ').map(parseFloat);
+    return {
+      queryOffset: Math.abs(box('.ds-kind-tabs').top - box('.t-auto-complete').top),
+      queryOverflow: query.scrollWidth - query.clientWidth,
+      bodyOverflow: body.scrollHeight - body.clientHeight,
+      bodyWidth: document.documentElement.scrollWidth,
+      split: tracks[0] / el('.ds-workspace').clientWidth,
+      paneTopOffset: Math.abs(box('.ds-catalog-pane').top - box('.ds-members-pane').top),
+      footerBottom: box('.t-dialog__footer--fullscreen').bottom,
+    };
+  });
+}
 
 try {
-  if (!process.argv.includes('--check-only')) for (const [id, file] of captureFiles) {
-    await visit(id);
-    await expectTotal('¥2,820.00');
-    assert.equal(await orderItems.count(), 3);
-    assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 1);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
-    await confirmAssets();
-    if (id === '02') await page.getByRole('dialog').getByText('1.6 m / 云白', { exact: true }).waitFor();
-    if (id === '05') await button('加入 2 个规格').waitFor();
-    await page.screenshot({ path: join(review, file), animations: 'disabled' });
-  }
-  if (!process.argv.includes('--check-only')) console.log('已渲染方案 ' + captureFiles.map(([id]) => id).join('、'));
-
-  await visit('01');
-  assert.equal(await page.locator('.cashier__header').count(), 0);
+  await visit(desktop, '?capture#01');
+  await expectTotal('¥2,820.00');
+  assert.equal(await orders.count(), 3);
+  assert.equal(await page.locator('.cashier-product-card button').count(), 0);
+  assert.equal(await page.locator('[data-product][draggable="true"]').count(), 0);
+  assert.equal(await specCard('812003-02').getAttribute('draggable'), 'true');
+  assert.equal(await specCard('812003-04').getAttribute('draggable'), 'false');
+  assert.equal(await page.locator('.ds-members th').getByText('操作', { exact: true }).count(), 0);
+  assert.equal(await page.locator('.ds-members .ds-grip:visible').count(), 3);
+  assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 1);
   assert.equal(await page.locator('.ds-receipt tfoot [data-order-total]').count(), 1);
-  assert.equal(await page.locator('.t-dialog__footer--fullscreen').getByRole('button', { name: '核对订单' }).count(), 1);
-  await button('加入已选商品').click();
+  const sizes = await page.locator('.ds-members tbody tr').evaluateAll((rows) => rows.map((row) => ({
+    image: row.querySelector('.bo-thumb').getBoundingClientRect().height,
+    nameAndSpec: row.querySelector('.cashier-member-copy').getBoundingClientRect().height,
+  })));
+  assert.ok(sizes.every(({ image, nameAndSpec }) => image === 44 && nameAndSpec <= image));
+  await capture('01-card-expand.png');
+
+  await specCard('812003-02').dragTo(selectedZone);
   await expectTotal('¥5,000.00');
-  assert.equal(await orderItems.count(), 4);
-  assert.equal(await cart.locator('[data-order-spec="812003-02"]').count(), 1);
-  await button('核对订单').click();
-  await page.getByRole('dialog').getByText('¥5,000.00', { exact: true }).waitFor();
-  await button('返回收银台').click();
-  const addedQuantity = cart.locator('[data-order-spec="812003-02"] input');
+  assert.equal(await orders.count(), 4);
+  const addedQuantity = sku('812003-02').locator('input');
   await addedQuantity.fill('2');
   await addedQuantity.press('Tab');
   await expectTotal('¥7,180.00');
-  await button('移除 云白岩板餐桌 1.6 m / 云白').click();
+  await button('核对订单').click();
+  await page.getByRole('dialog').getByText('¥7,180.00', { exact: true }).waitFor();
+  await button('返回收银台').click();
+
+  await sku('812003-02').locator('.ds-pull').dragTo(page.locator('.ds-receipt-pane'));
+  await expectTotal('¥7,180.00');
+  assert.equal(await page.locator('.ds-drop-active').count(), 0);
+  await sku('812003-02').locator('.cashier-member-copy').dragTo(dropZone);
   await expectTotal('¥2,820.00');
+  assert.equal(await sku('812003-02').count(), 0);
+  assert.equal(await sku('812003-01').count(), 1);
+  await sku('812003-01').locator('.ds-pull').dragTo(dropZone);
+  await expectTotal('¥840.00');
+  await sku('630001-01').locator('.ds-pull').press('Delete');
+  await expectTotal('¥720.00');
+  assert.equal(await orders.count(), 1);
+  console.log('具体规格可拖入已选区，移除按规格生效，非有效落点保持订单');
 
-  await visit('02');
-  const drawer = page.getByRole('dialog');
-  await drawer.getByText('浅灰', { exact: true }).click();
-  await drawer.getByText('1.6 m / 浅灰', { exact: true }).waitFor();
-  await button('加入已选商品').click();
-  await expectTotal('¥5,010.00');
-  assert.equal(await cart.locator('[data-order-spec="812003-03"]').count(), 1);
+  await visit(compact, '?capture#01');
+  await button('收起规格').click();
+  const narrow = await layout();
+  assert.equal(narrow.bodyWidth, compact.width);
+  assert.ok(narrow.queryOffset < 2);
+  assert.ok(Math.abs(narrow.split - 0.6) < 0.005);
+  assert.equal(narrow.paneTopOffset, 0);
+  assert.ok(narrow.footerBottom <= compact.height);
+  await capture('01-compact.png');
 
-  await visit('03');
-  await page.locator('.spec-panel').getByText('1.4 m / 云白', { exact: true }).click();
-  await button('加入已选商品').click();
-  await expectTotal('¥4,800.00');
-  assert.equal(await orderItems.count(), 3);
+  await visit(cramped, '#01');
+  const extreme = await layout();
+  assert.equal(extreme.bodyWidth, cramped.width);
+  assert.ok(extreme.queryOffset < 2 && extreme.queryOverflow > 0);
+  assert.ok(extreme.bodyOverflow > 0);
+  assert.ok(Math.abs(extreme.split - 0.6) < 0.005);
+  assert.equal(extreme.paneTopOffset, 0);
+  assert.ok(extreme.footerBottom <= cramped.height);
+  assert.equal(await page.locator('.ds-members .ds-grip:visible').count(), 0);
+  assert.equal(await page.locator('.ds-pull[draggable="true"]').count(), 3);
+  assert.equal(await page.getByRole('radio', { name: '02 右侧抽屉' }).count(), 0);
+  console.log('窄宽保持分栏和同行查询，空间不足时局部滚动');
 
-  await visit('04');
-  await button('取消待选规格').click();
-  await product('812003').dragTo(page.locator('.drop-target'), { sourcePosition: { x: 12, y: 138 } });
-  await page.locator('.drop-picker').waitFor();
-  await expectTotal('¥2,820.00');
-  assert.equal(await orderItems.count(), 3);
-  assert.equal(await button('加入已选商品').isDisabled(), true);
-  await page.getByPlaceholder('请选择规格').click();
-  await page.getByText('1.6 m / 云白 · ¥2,180.00', { exact: true }).click();
-  await button('加入已选商品').click();
-  await expectTotal('¥5,000.00');
+  await visit(wide, '?capture&empty#01');
+  await expectTotal('-');
+  assert.equal(await page.locator('.ds-empty-drop .t-icon').count(), 1);
+  await page.locator('.ds-empty-drop').getByText('将规格卡片拖到这里', { exact: true }).waitFor();
+  assert.equal(await page.locator('.ds-empty-drop').evaluate((el) => getComputedStyle(el).borderStyle), 'dashed');
+  assert.equal(await button('核对订单').isDisabled(), true);
+  await capture('01-empty.png');
 
-  await visit('05');
-  await button('加入 2 个规格').click();
-  await expectTotal('¥7,190.00');
-  assert.equal(await orderItems.count(), 5);
-  assert.equal(await cart.locator('[data-order-spec="812003-02"]').count(), 1);
-  assert.equal(await cart.locator('[data-order-spec="812003-03"]').count(), 1);
-  const count = cart.locator('[data-order-spec="812003-02"] input');
-  await count.fill('2');
-  await count.press('Tab');
-  await expectTotal('¥9,370.00');
-  console.log('卡下展开、抽屉、固定规格栏、拖入待选及批量加入通过');
-
-  await page.setViewportSize({ width: 1745, height: 860 });
-  await visit('01', false);
-  const layout = await page.evaluate(() => {
-    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-    const tabs = box('.catalog-query__tabs');
-    const fields = box('.catalog-query .t-auto-complete');
-    const members = box('.ds-members-pane');
-    const receipt = box('.ds-receipt-pane');
-    const footer = box('.t-dialog__footer--fullscreen');
-    return { queryOffset: Math.abs(tabs.top - fields.top), membersHeight: members.height, receiptHeight: receipt.height, footerBottom: footer.bottom };
-  });
-  assert.ok(layout.queryOffset < 2);
-  assert.ok(Math.abs(layout.membersHeight / layout.receiptHeight - 1.04) < 0.01);
-  assert.ok(layout.footerBottom <= 860);
-  assert.equal(await page.getByText('仅看有货', { exact: true }).count(), 0);
+  await visit(wide, '#01');
   await button('从空单体验').click();
   await expectTotal('-');
-  assert.equal(await page.locator('.ds-empty-drop').count(), 1);
-  assert.equal(await button('核对订单').isDisabled(), true);
-  await button('云白岩板餐桌 选规格').click();
+  await card('812003').locator('img').dragTo(selectedZone);
+  assert.equal(await orders.count(), 0);
+  await button('云白岩板餐桌').click();
+  await expectTotal('-');
   assert.equal(await button('加入已选商品').isDisabled(), true);
   assert.equal(await page.getByRole('radio', { name: '1.8 m / 云白', exact: true }).isDisabled(), true);
-  await type('套装');
-  await product('960012').waitFor();
-  assert.equal(await page.locator('[data-product]').count(), 1);
-  await button('岩板餐桌椅组合 加入').click();
-  await expectTotal('¥3,200.00');
-  await type('服务');
-  assert.equal(await page.locator('[data-product]').count(), 2);
-  assert.equal(await product('630021').count(), 0);
+  await specCard('812003-04').dragTo(selectedZone);
+  assert.equal(await orders.count(), 0);
+
+  await specCard('812003-02').dragTo(selectedZone);
+  await expectTotal('¥2,180.00');
+  assert.equal(await sku('812003-02').count(), 1);
+  await specCard('812003-02').dragTo(selectedZone);
+  await expectTotal('¥4,360.00');
+  assert.equal(await orders.count(), 1);
+  const quantity = sku('812003-02').locator('input');
+  await quantity.fill('1');
+  await quantity.press('Tab');
+  await expectTotal('¥2,180.00');
+
   await type('配件');
-  assert.equal(await product('720045').count(), 0);
-  assert.equal(await product('720041').count(), 0);
+  assert.equal(await card('720041').count(), 0);
+  assert.equal(await card('720045').count(), 0);
   await page.getByPlaceholder('请输入商品名称/ID').fill('810032');
   await button('查询').click();
   assert.equal(await page.locator('[data-product]').count(), 1);
-  await product('810032').waitFor();
   await button('重置').click();
   assert.equal(await page.locator('[data-product]').count(), 3);
   await page.getByPlaceholder('请输入商品名称/ID').fill('黄铜');
@@ -170,37 +191,49 @@ try {
   await page.locator('.t-tree').getByText('拉手', { exact: true }).click();
   await button('查询').click();
   assert.equal(await page.locator('[data-product]').count(), 1);
-  await product('810032').waitFor();
+  await button('黄铜拉手').click();
+  await selectSpec('96 mm');
+  await button('加入已选商品').click();
+  await expectTotal('¥2,212.00');
   await type('成品');
   assert.equal(await page.locator('[data-product]').count(), 3);
+
+  await type('套装');
+  assert.equal(await page.locator('[data-product]').count(), 0);
+  await page.getByText('套装暂未展示', { exact: true }).waitFor();
+  await type('服务');
+  assert.equal(await page.locator('[data-product]').count(), 2);
+  assert.equal(await card('630021').count(), 0);
+  await button('上门安装').click();
+  await expectTotal('¥2,212.00');
+  await page.getByRole('radio', { name: '单次服务', exact: true }).waitFor();
+  await button('加入已选商品').click();
+  await expectTotal('¥2,332.00');
+
   await button('恢复示例订单').click();
   await expectTotal('¥2,820.00');
-  await page.getByText('03 三栏工作台', { exact: true }).click();
-  await page.locator('.cashier[data-plan="03"]').waitFor();
-  await type('配件');
-  await page.getByText('仅看有货', { exact: true }).click();
-  await button('查询').click();
-  await product('720045').waitFor();
-  assert.equal(await product('720041').count(), 0);
-  assert.equal(await button('透明防撞护角 不可选').isDisabled(), true);
-  await page.getByText('01 卡片下展开', { exact: true }).click();
-  await page.locator('.t-dialog__footer--fullscreen').getByRole('button', { name: '退出' }).click();
+  await button('退出').click();
   await button('打开收银台').click();
-  await page.locator('.cashier[data-plan="01"]').waitFor();
-  console.log('离线预览的空单、资格过滤、库存、订单明细和切换通过');
+  await expectTotal('¥2,820.00');
+  console.log('单品与服务点击选规格、筛选、空态、合计及预览重开通过');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(requests, []);
   await writeFile(join(review, 'render.json'), JSON.stringify({
-    viewport, deviceScaleFactor, chromium: browser.version(), files: Object.fromEntries(files), locale: 'zh-CN',
+    plan: '01', deviceScaleFactor, chromium: browser.version(), locale: 'zh-CN',
+    files: {
+      '01-card-expand.png': desktop,
+      '01-compact.png': compact,
+      '01-empty.png': wide,
+    },
     verified: [
-      '五案使用同一示例订单和 1440 × 900 的效果图视口',
-      '01 在 1745 × 860 复核无顶部标题栏、同行查询、上下分区、原生底栏、空态及合计行',
-      '选定规格后才记入订单，不同规格分行，同一规格数量合并',
-      '右侧抽屉按长度和颜色选规格，拖放后先进入待选区，批量一次加入多个规格',
-      '报价单价和订单总价、调数量、移除行及核对订单',
-      '订单空态、套装和服务范围、排除仓库商品、已售完禁选、名称/ID 联想查询、门店分类及跨类型清理、重置',
-      '方案切换、从空单体验、退出和重开，离线无网络请求和页面错误',
+      '只保留方案 01，类别页签保留套装，套装示例暂缓',
+      '整卡仅点击查看规格，商品卡片与售罄规格不能拖入订单',
+      '具体规格可拖入空订单和有明细的订单，同规格合并，不同规格分行',
+      '移除操作列，已选规格可拖回候选区，非有效落点保持原订单',
+      '标准字号，两行内容不超过 44px 缩略图，空态沿用组合套装虚线容器',
+      '1225 × 860、820 × 440 保持左右分栏、同行查询和局部滚动',
+      '名称/ID、分类筛选、数量和金额、退出重开，离线无网络请求和页面错误',
     ],
   }, null, 2) + '\n');
 } finally {

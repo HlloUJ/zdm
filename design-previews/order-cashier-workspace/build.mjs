@@ -28,7 +28,7 @@ const css = output.find((asset) => asset.type === 'asset' && asset.fileName.ends
 if (!code || !css) throw new Error('收银台预览资源生成不完整');
 
 const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
-  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>收银台 · 五案设计预览</title>'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>收银台 · 01 号设计预览</title>'
   + '<style>' + String(css).replace(/<\/style/gi, '<\\/style') + '</style></head><body><div id="app"></div>'
   + '<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script></body></html>';
 const review = join(here, 'review');
