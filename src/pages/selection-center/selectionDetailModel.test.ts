@@ -54,6 +54,7 @@ describe('selection detail configuration', () => {
     }));
     const model = selectionSalesModel(info);
     expect(model.rows.map((r) => r.skuId)).toEqual([3, 2, 1]);
+    expect(selectionSalesModel(info, true).rows.map((row) => row.skuId)).toEqual([1, 2, 3]);
     expect(model.columns.map((c) => c.colKey)).toEqual(['color', 'size', 'price', 'stock']);
     expect(model).not.toHaveProperty('span');
     expect(model.rows.map((r) => [r.color, r.size, r.stock, r.price])).toEqual([

@@ -236,23 +236,38 @@ public class StoreFinishedProductService {
   public PoolDetail selectionCenterDetail(Long id) {
     var store = scopes.require();
     Long available = jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=?"
-        + " AND status='selling' AND source_status IN ('selling','soldOut')"
-        + " AND operations_deleted=FALSE", Long.class, id);
+        + " AND status='selling' AND operations_deleted=FALSE", Long.class, id);
     if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
     FinishedProduct product = publicProduct(id);
-    String categoryName = poolCategoryPath(product.getCategoryId());
     List<PoolSku> skus = (product.getVariants() == null ? List.<FinishedProductVariant>of()
         : product.getVariants()).stream().map(sku -> new PoolSku(sku.getId(),
             sku.getVariantLabel(), sku.getStock(), guidePrice(product, sku.getId()),
             partnerPrice(store, product, sku.getId()), sku.getDisplayMode(),
             sku.getSalesAttributes(), sku.getMaterial(), sku.getLengthValue(),
             sku.getColor(), sku.getSizeValue(), sku.getSpecGroupIds())).toList();
-    return new PoolDetail(id, product.getName(), product.getSku(), product.getTotalStock(),
+    return poolDetail(store, product, skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : Map.of());
+  }
+
+  PoolDetail selectionCenterMetadata(Long id, List<String> salesKeys) {
+    var store = scopes.require();
+    var product = productMapper.selectById(id);
+    if (product == null || !"selling".equals(product.getStatus()) || Boolean.TRUE.equals(product.getOperationsDeleted())) {
+      throw new IllegalArgumentException("商品当前不可用");
+    }
+    products.attachCatalogContent(product);
+    return poolDetail(store, product, List.of(),
+        product.getAttributeTemplateSnapshot() == null ? attributeNamesForKeys(salesKeys) : Map.of());
+  }
+
+  private PoolDetail poolDetail(CityPartnerStoreScope.Store store, FinishedProduct product, List<PoolSku> skus,
+      Map<String, String> legacyAttributeNames) {
+    String categoryName = poolCategoryPath(product.getCategoryId());
+    return new PoolDetail(product.getId(), product.getName(), product.getSku(), product.getTotalStock(),
         product.getMainImageUrl(), product.getMainImageUrls() == null ? List.of()
             : product.getMainImageUrls(), product.getVideoUrl(), product.getDetail(),
         categoryName, product.getAttributeDisplayOrder(), product.getAttributes() == null ? List.of()
             : product.getAttributes(), product.getSpecDimensions() == null ? List.of()
-            : product.getSpecDimensions(), skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot()),
+            : product.getSpecDimensions(), skus, product.getAttributeTemplateSnapshot() == null ? legacyAttributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot()),
         store.storeLevelId() == null ? null
             : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId()));
   }
@@ -613,7 +628,6 @@ public class StoreFinishedProductService {
     Long previousCategory = number(listing.get("store_category_id"));
     if (!Objects.equals(previousCategory, categoryId)) { changes.put("门店分类", change(context.categoryName(previousCategory), context.categoryName(categoryId))); }
     Map<String, Object> beforeSales = salesEditSnapshot(beforeView, store.storeLevelId());
-    specChanges.includeHistoryInLog(beforeSales, beforeView.specChanges());
     if (product.getAttributeDisplayOrder() != null) { beforeSales.put("字段顺序", product.getAttributeDisplayOrder()); }
     boolean salesChanged = false;
     var editedArchives = new LinkedHashMap<Long, ObjectNode>();
@@ -686,8 +700,7 @@ public class StoreFinishedProductService {
     var confirmed = new LinkedHashSet<>(prepared.keySet());
     confirmed.retainAll(pending);
     boolean specActivatedOrRemoved = !confirmed.isEmpty() || !removed.isEmpty();
-    if (specActivatedOrRemoved) specChanges.recordEffectiveStock(beforeSales, beforeView.specChanges());
-    if (!confirmed.isEmpty()) specChanges.recordBeforePricingLog(SPEC_KIND, product.getId(), id, beforeSales, confirmed);
+    specChanges.projectEditLog(SPEC_KIND, product.getId(), id, beforeSales, beforeView.specChanges(), specActivatedOrRemoved);
     prepared.forEach((skuId, price) -> salePrices.save(id, skuId, price, store.accountId()));
     specChanges.finishStore(SPEC_KIND,product.getId(),id,prepared.keySet(),removed,editedArchives);
     jdbc.update("UPDATE store_finished_products SET store_category_id=? WHERE id=? AND tenant_id=? AND store_id=?",
@@ -695,8 +708,7 @@ public class StoreFinishedProductService {
     ProductView updated = detail(id);
     if (salesChanged || specActivatedOrRemoved) {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
-      specChanges.includeHistoryInLog(afterSales, updated.specChanges());
-      if (specActivatedOrRemoved) specChanges.recordEffectiveStock(afterSales, updated.specChanges());
+      specChanges.projectEditLog(SPEC_KIND, product.getId(), id, afterSales, updated.specChanges(), specActivatedOrRemoved);
       if (product.getAttributeDisplayOrder() != null) { afterSales.put("字段顺序", product.getAttributeDisplayOrder()); }
       beforeSales.forEach((field, beforeValue) -> {
         if ((specActivatedOrRemoved && "总库存".equals(field))

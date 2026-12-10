@@ -53,7 +53,7 @@ const attributeNames = computed(() => ({
   ]),
   ...props.product.attributeNames,
 }));
-const displayDimensions = computed(() => dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value));
+const displayDimensions = computed(() => dimensionsWithRemovedSpecs(props.product.specDimensions, removedSpecs.value, true));
 const displayVariants = computed(() => {
   const active = props.product.skus.map((sku): FinishedProductVariant => ({
     id: sku.skuId,
@@ -84,8 +84,10 @@ const displayVariants = computed(() => {
       costPrice: task.snapshot?.tiers?.[0]?.price ?? variant?.costPrice ?? undefined,
     };
   });
-  const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);
   const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));
+  const rows = mergeRemovedSpecRows(
+    active, historical, (variant) => variant.id, (variant) => variant.id == null ? undefined : history.get(variant.id)?.snapshot,
+  );
   const fields = rows[0]?.displayMode === 'layered' ? displayDimensions.value : [];
   return visibleSalesSpecRows(rows, (variant) => {
     const archive = variant.id == null ? undefined : history.get(variant.id);

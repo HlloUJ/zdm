@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSpecEditorCellSpan, visibleSalesSpecRows, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';
+import { createSpecEditorCellSpan, dimensionsWithRemovedSpecs, mergeRemovedSpecRows, visibleSalesSpecRows, withSpecEditorCellStyles } from '../shared/inlineRemovedSpecs';
 import { reactive } from 'vue';
 import { copySpecDimensions, editableSalesFields, layeredCellSpan, orderLayeredRows } from './layeredSpecs';
 
@@ -7,6 +7,24 @@ const dimensions = [
   { key: 'attribute_2', name: '尺寸', values: ['大', '小'] },
   { key: 'attribute_1', name: '颜色', values: ['白', '黑'] },
 ];
+
+it('先还原最近删除的行和属性选项，保留删除前的顺序', () => {
+  type Row = { id: number; snapshot?: { skuPosition: number; removalRevision: number } };
+  const active: Row[] = [{ id: 72 }, { id: 64 }, { id: 88 }];
+  const archived: Row[] = [
+    { id: 15, snapshot: { skuPosition: 0, removalRevision: 8 } },
+    { id: 21, snapshot: { skuPosition: 1, removalRevision: 9 } },
+  ];
+  expect(mergeRemovedSpecRows(active, archived, (row) => row.id, (row) => row.snapshot).map((row) => row.id))
+    .toEqual([15, 72, 21, 64, 88]);
+  expect(dimensionsWithRemovedSpecs([{ key: 'size', name: '尺寸', values: ['中', '小'] }], [
+    { skuId: 15, state: 'removed', snapshot: {
+      skuPosition: 0, removalRevision: 8,
+      variant: { variantLabel: '大', salesAttributes: { size: '大' } },
+      dimensions: [{ key: 'size', name: '尺寸', values: ['大'], valuePosition: 0 }],
+    } },
+  ], true)[0].values).toEqual(['大', '中', '小']);
+});
 
 describe('分层规格保存与回填', () => {
   it('保留非模板顺序和选项顺序，支持从响应式商品读取，草稿修改不污染原记录', () => {
