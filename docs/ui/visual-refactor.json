@@ -22608,6 +22608,41 @@
           "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
           "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
           "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n",
+          "after": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError, OperationBlockedError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n",
+          "after": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  centerSelectionDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n",
+          "after": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  closeDetail();\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  if (!context.value || detailPendingKey.value === keyOf(p)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = trackProductRead();\n  try {\n    const response = await centerDetail(context.value.key, p.type, p.id);\n    if (seq !== detailSequence) return;\n    Object.assign(response.product, confirmed.get(keyOf(p)));\n    updateProduct(p, response.product);\n    detail.value = response;\n  } catch (e) {\n    if (seq === detailSequence) fail(e);\n  } finally {\n    pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n",
+          "after": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  const owner = context.value?.key;\n  const fromBasket = view.value === 'basket';\n  const selectionId = fromBasket ? p.selectionId : null;\n  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = selectionId == null ? trackProductRead() : null;\n  try {\n    const response = selectionId == null\n      ? await centerDetail(owner, p.type, p.id)\n      : await centerSelectionDetail(owner, selectionId);\n    if (seq !== detailSequence) return;\n    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;\n    if (confirmed) {\n      Object.assign(response.product, confirmed.get(keyOf(p)));\n      updateProduct(p, response.product);\n    }\n    detail.value = response;\n  } catch (e) {\n    if (seq !== detailSequence) return;\n    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);\n    else fail(e);\n  } finally {\n    if (confirmed) pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  detail.value = null;\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n",
+          "after": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  closeDetail();\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  closeDetail();\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n"
         }
       ]
     },
@@ -22647,6 +22682,11 @@
           "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
           "before": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-product > img {\n  width: 128px;\n  height: 92px;\n}\n.selection-center .basket-summary {\n",
           "after": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-summary {\n"
+        },
+        {
+          "reason": "033 验收反馈将选品清单名称下方的标签间距对齐 TDesign 紧凑间距。",
+          "before": ".basket-product-info {\n  display: grid;\n  gap: 12px;\n}\n",
+          "after": ".basket-product-info {\n  display: grid;\n  gap: var(--td-comp-margin-xs);\n}\n"
         }
       ],
       "approvedBusinessPatches": [

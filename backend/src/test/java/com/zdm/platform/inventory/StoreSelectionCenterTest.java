@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -78,8 +79,8 @@ class StoreSelectionCenterTest {
     }).when(accessory).selectFromCenter(anyLong());
 
     specChanges = mock(CatalogSpecChanges.class);
-    when(finished.selectionCenterMetadata(anyLong(), any())).thenAnswer(i -> finishedDetail(i.getArgument(0)));
-    when(accessory.selectionCenterMetadata(anyLong(), any())).thenAnswer(i -> accessory.selectionCenterDetail(i.getArgument(0)));
+    when(finished.selectionCenterMetadata(anyLong(), any(), anyBoolean())).thenAnswer(i -> finishedDetail(i.getArgument(0)));
+    when(accessory.selectionCenterMetadata(anyLong(), any(), anyBoolean())).thenAnswer(i -> accessory.selectionCenterDetail(i.getArgument(0)));
     when(specChanges.selectionSpecs(any(), any(), anyLong())).thenAnswer(i -> {
       CatalogSpecChanges.Kind kind = i.getArgument(0);
       List<Long> productIds = i.getArgument(1);
@@ -289,7 +290,7 @@ class StoreSelectionCenterTest {
         {"skuPosition":0,"dimensions":[{"key":"size","name":"尺寸","values":["小"],"valuePosition":0}],
          "variant":{"variantLabel":"白 / 小","displayMode":"layered","stock":3,"salesAttributes":{"size":"小"}}}
         """);
-    when(finished.selectionCenterMetadata(anyLong(), any())).thenReturn(new StoreFinishedProductService.PoolDetail(
+    when(finished.selectionCenterMetadata(anyLong(), any(), anyBoolean())).thenReturn(new StoreFinishedProductService.PoolDetail(
         1L, "餐桌", "", 2, null, List.of(), null, "", "餐桌", Map.of(), List.of(),
         List.of(new FinishedSpecDimension("size", "尺寸", List.of("大"))), List.of(), Map.of(), "门店级别"));
     when(specChanges.selectionSpecs(CatalogSpecChanges.Kind.FINISHED, List.of(1L), 1L)).thenReturn(Map.of(1L, List.of(

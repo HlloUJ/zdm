@@ -9,6 +9,7 @@ async function fixture(
     singlePermission?: boolean;
     basket?: boolean | 'large';
     basketRow?: (product: CenterProduct, index: number) => Partial<CenterProduct>;
+    basketDetailMissing?: (product: CenterProduct) => boolean;
     catalogCount?: number;
     racingColleague?: { productId: number; name: string };
     media?: 'image' | 'video' | 'both';
@@ -66,6 +67,9 @@ async function fixture(
     addedAt: null,
   }));
   let selection: CenterProduct[] = options.basket ? rows.slice(0, large ? 53 : 12).map((r) => ({ ...r, inSelection: true })) : [];
+  const basketProduct = (product: CenterProduct, index: number) => ({
+    ...product, ...options.basketRow?.(product, index),
+  });
   let colleagueSelected = false;
   function project(row: CenterProduct): CenterProduct {
     const mine = selection.some((item) => item.id === row.id && item.type === row.type);
@@ -129,9 +133,22 @@ async function fixture(
         }),
       });
     }
-    if (path.startsWith('/products/')) {
-      const id = Number(path.split('/').pop()),
-        product = project(rows.find((r) => r.id === id)!);
+    const selectionDetail = path.match(/^\/selection\/(\d+)\/detail$/);
+    if (path.startsWith('/products/') || selectionDetail) {
+      let product: CenterProduct;
+      if (selectionDetail) {
+        const row = selection.find((item) => item.selectionId === Number(selectionDetail[1]));
+        if (!row) return route.fulfill({ status: 400, json: { code: 400, message: '清单记录不存在或无权操作' } });
+        product = basketProduct(row, selection.filter((item) => item.type === row.type).indexOf(row));
+        if (options.basketDetailMissing?.(product)) {
+          return route.fulfill({
+            status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' },
+            json: { code: 400, message: '该商品已删除，无法查看详情' },
+          });
+        }
+      } else {
+        product = project(rows.find((r) => r.id === Number(path.split('/').pop()))!);
+      }
       await options.beforeDetailResponse?.();
       return route.fulfill({
         json: ok({
@@ -213,7 +230,7 @@ async function fixture(
       return route.fulfill({
         json: ok({
           page: {
-            records: items.map((item, i) => ({ ...item, ...options.basketRow?.(item, i) })).slice((pageNum - 1) * size, pageNum * size),
+            records: items.map(basketProduct).slice((pageNum - 1) * size, pageNum * size),
             total: items.length,
             page: pageNum,
             pageSize: size,
@@ -1038,8 +1055,12 @@ test('basket shows only current operations labels below names and retains unavai
       await expect(label).toHaveText(text);
       await expect(label).toHaveClass(new RegExp(`t-tag--${theme}\\b`));
       await expect(label).toHaveClass(new RegExp(`t-tag--${variant}\\b`));
-      expect(await label.evaluate((el) => el.getBoundingClientRect().top >= el.closest('.basket-product-info')!
-        .querySelector('.product-name')!.getBoundingClientRect().bottom)).toBe(true);
+      const gap = await row.locator('.basket-product-info').evaluate((info) => {
+        const title = info.querySelector('.product-name')!.getBoundingClientRect();
+        const labels = info.querySelector('.t-space')!.getBoundingClientRect();
+        return labels.top - title.bottom;
+      });
+      expect(gap).toBeCloseTo(4, 1);
       await expect(row.getByText('移除', { exact: true })).toBeVisible();
     }
     await expect(rows.first().locator('.basket-thumbnail img')).toHaveJSProperty('naturalWidth', 1);
@@ -1059,6 +1080,60 @@ test('basket shows only current operations labels below names and retains unavai
   await expect(restored.getByText(/该商品已被/)).toHaveCount(0);
   await expect(restored.locator('.basket-thumbnail img')).toHaveJSProperty('naturalWidth', 1);
   await expect(restored.locator('.basket-price')).toHaveText('¥ 2,200');
+});
+
+test('basket opens retained product details and uses a warning toast when the details are gone', async ({ page }) => {
+  const states = ['warehouse', 'recycle', 'purged'] as const;
+  await fixture(page, {
+    basket: true,
+    media: 'image',
+    basketRow: (row, i) => ({
+      name: i === 3 ? '商品当前不可用' : `${row.type}-${i}`,
+      operationsUnavailableState: states[i] ?? null,
+      canAdd: i > 3 && row.canAdd,
+    }),
+    basketDetailMissing: (product) => product.name === '商品当前不可用',
+  });
+  await page.goto('/store/selection-center?view=basket');
+  const drawer = page.locator('.t-drawer--open');
+  for (const [type, tab] of [['finished', '成品现货'], ['accessory', '配件']]) {
+    await page.locator('.selection-tabs').getByText(`${tab}（6）`, { exact: true }).click();
+    const rows = page.locator('.basket-row');
+    await expect(rows.first().locator('.product-name')).toHaveText(`${type}-0`);
+    for (let i = 0; i < states.length; i++) {
+      await rows.nth(i).click();
+      await expect(drawer.locator('.product-name')).toHaveText(`${type}-${i}`);
+      await expect(drawer.locator('.media-stage img')).toHaveJSProperty('naturalWidth', 1);
+      await expect(drawer.getByRole('button', { name: '加入清单', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toHaveCount(0);
+    }
+    await rows.nth(3).press('Enter');
+    await expect(page.locator('.t-message.t-is-warning').getByText('该商品已删除，无法查看详情', { exact: true }).last()).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('.selection-center .t-alert')).toHaveCount(0);
+    await expect(rows.nth(3).getByText('移除', { exact: true })).toBeVisible();
+  }
+});
+
+test('a late basket detail response is discarded after switching basket tabs', async ({ page }) => {
+  let release!: () => void;
+  const heldResponse = new Promise<void>((resolve) => { release = resolve; });
+  await fixture(page, { basket: true, beforeDetailResponse: () => heldResponse });
+  await page.goto('/store/selection-center?view=basket');
+  const request = page.waitForRequest('**/store-product-center/selection/100/detail?**');
+  const response = page.waitForResponse('**/store-product-center/selection/100/detail?**');
+  try {
+    await page.locator('.basket-row').first().click();
+    await request;
+    await page.locator('.selection-tabs').getByText('配件（6）', { exact: true }).click();
+    await expect(page.locator('.basket-row').first().locator('.product-name')).toHaveText('金属桌脚');
+  } finally {
+    release();
+  }
+  await response;
+  await expect(page.locator('.t-drawer--open')).toHaveCount(0);
+  await expect(page.locator('.basket-row').first().locator('.product-name')).toHaveText('金属桌脚');
 });
 
 test('basket price heading is concise for both product types without changing values', async ({ page }) => {

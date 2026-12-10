@@ -250,13 +250,15 @@ public class StoreFinishedProductService {
     return poolDetail(store, product, skus, product.getAttributeTemplateSnapshot() == null ? poolAttributeNames(skus) : Map.of());
   }
 
-  PoolDetail selectionCenterMetadata(Long id, List<String> salesKeys) {
+  // StoreSelectionCatalog proves ownership before requesting metadata from an existing selection.
+  PoolDetail selectionCenterMetadata(Long id, List<String> salesKeys, boolean fromBasket) {
     var store = scopes.require();
     var product = productMapper.selectById(id);
-    if (product == null || !"selling".equals(product.getStatus()) || Boolean.TRUE.equals(product.getOperationsDeleted())) {
+    if (product == null || (!fromBasket &&
+        (!"selling".equals(product.getStatus()) || Boolean.TRUE.equals(product.getOperationsDeleted())))) {
       throw new IllegalArgumentException("商品当前不可用");
     }
-    products.attachCatalogContent(product);
+    products.attachCatalogContent(product, fromBasket);
     return poolDetail(store, product, List.of(),
         product.getAttributeTemplateSnapshot() == null ? attributeNamesForKeys(salesKeys) : Map.of());
   }

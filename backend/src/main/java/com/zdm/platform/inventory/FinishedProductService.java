@@ -648,6 +648,10 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
   }
 
   void attachCatalogContent(FinishedProduct product) {
+    attachCatalogContent(product, false);
+  }
+
+  void attachCatalogContent(FinishedProduct product, boolean publicMediaOnly) {
     List<Long> imageIds = jdbcTemplate.queryForList("""
         SELECT media_id FROM media_references
         WHERE business_domain = ? AND business_id = ?
@@ -658,10 +662,18 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       imageIds = List.of(product.getMainImageMediaId());
     }
     product.setMainImageMediaIds(imageIds);
-    product.setMainImageUrls(imageIds.stream().map(mediaAssetService::publicUrl).toList());
-    product.setMainImageUrl(mediaAssetService.publicUrl(product.getMainImageMediaId()));
-    product.setVideoUrl(mediaAssetService.publicUrl(product.getVideoMediaId()));
-    product.setDetail(detailContent.render(product.getDetail()));
+    if (publicMediaOnly) {
+      product.setMainImageUrls(imageIds.stream().map(mediaAssetService::publicImageUrl)
+          .filter(java.util.Objects::nonNull).toList());
+      product.setMainImageUrl(mediaAssetService.publicImageUrl(product.getMainImageMediaId()));
+      product.setVideoUrl(mediaAssetService.readablePublicUrl(product.getVideoMediaId()));
+      product.setDetail(detailContent.renderPublic(product.getDetail()));
+    } else {
+      product.setMainImageUrls(imageIds.stream().map(mediaAssetService::publicUrl).toList());
+      product.setMainImageUrl(mediaAssetService.publicUrl(product.getMainImageMediaId()));
+      product.setVideoUrl(mediaAssetService.publicUrl(product.getVideoMediaId()));
+      product.setDetail(detailContent.render(product.getDetail()));
+    }
     product.setAttributes(attributeEntryMapper.selectList(
         Wrappers.lambdaQuery(FinishedProductAttributeEntry.class)
             .eq(FinishedProductAttributeEntry::getFinishedProductId, product.getId())

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -71,6 +72,14 @@ final class FinishedProductDetailContent {
   }
 
   String render(String html, Function<Long, String> mediaUrl) {
+    return render(html, mediaUrl, id -> true);
+  }
+
+  String renderPublic(String html) {
+    return render(html, assets::readablePublicUrl, assets::isReadablePublicId);
+  }
+
+  private String render(String html, Function<Long, String> mediaUrl, Predicate<String> publicIdVisible) {
     Document document = clean(html);
     for (Element media : document.select("img, video")) {
       String source = media.attr("src");
@@ -81,7 +90,8 @@ final class FinishedProductDetailContent {
         } else {
           media.attr("src", url);
         }
-      } else if (!source.matches("/api/open/media/[a-zA-Z0-9-]+")) {
+      } else if (!source.matches("/api/open/media/[a-zA-Z0-9-]+")
+          || !publicIdVisible.test(source.substring(PUBLIC_PREFIX.length()))) {
         media.remove();
       }
     }

@@ -105,6 +105,8 @@ export const centerProducts = (
 ) => request<CenterPage>(`${base}/products?${params({ context, ...filter })}`);
 export const centerDetail = (context: string, type: ProductType, id: number) =>
   request<CenterDetail>(`${base}/products/${type}/${id}?${params({ context })}`);
+export const centerSelectionDetail = (context: string, selectionId: number) =>
+  request<CenterDetail>(`${base}/selection/${selectionId}/detail?${params({ context })}`);
 export const centerSelection = (context: string, type: ProductType, page: number, pageSize: number) =>
   request<{ page: CenterPage; counts: Record<ProductType, number> }>(
     `${base}/selection?${params({ context, type, page, pageSize })}`,

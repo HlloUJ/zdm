@@ -117,7 +117,7 @@
 }
 .basket-product-info {
   display: grid;
-  gap: 12px;
+  gap: var(--td-comp-margin-xs);
 }
 .basket-price {
   font: var(--td-font-body-medium);

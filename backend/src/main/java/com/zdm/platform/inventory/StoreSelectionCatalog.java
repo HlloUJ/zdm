@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zdm.platform.common.OperationBlockedException;
 import com.zdm.platform.security.PermissionGuard;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -190,8 +191,7 @@ public class StoreSelectionCatalog {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
             false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
       } else {
-        var presentation = specs.getOrDefault(id, List.of());
-        if (!operationsSelling(row)) presentation = presentation.stream().filter(spec -> spec.archive() == null).toList();
+        var presentation = basketSpecs(row, specs.getOrDefault(id, List.of()));
         rows.add(displayProduct(row, media.publicImageUrl(number(row.get("main_image_media_id"))), presentation));
       }
     }
@@ -269,13 +269,15 @@ public class StoreSelectionCatalog {
     return map;
   }
 
-  private Map<String, Object> catalogInformation(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
+  private Map<String, Object> catalogInformation(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs,
+      boolean fromBasket) {
     var keys = new LinkedHashSet<String>();
     specs.forEach(spec -> spec.variant().path("salesAttributes").fieldNames().forEachRemaining(keys::add));
     var salesKeys = List.copyOf(keys);
     long id = number(row.get("id"));
     Object detail = "finished".equals(row.get("product_type"))
-        ? finished.selectionCenterMetadata(id, salesKeys) : accessory.selectionCenterMetadata(id, salesKeys);
+        ? finished.selectionCenterMetadata(id, salesKeys, fromBasket)
+        : accessory.selectionCenterMetadata(id, salesKeys, fromBasket);
     return json.convertValue(detail, new TypeReference<LinkedHashMap<String, Object>>() {});
   }
 
@@ -291,6 +293,29 @@ public class StoreSelectionCatalog {
   @Transactional(readOnly = true)
   public Detail displayDetail(String context, String type, Long id) {
     return detail(context, type, id, true);
+  }
+
+  @Transactional(readOnly = true)
+  public Detail selectionDetail(String context, Long selectionId) {
+    var store = require(context);
+    var items = jdbc.queryForList("""
+        SELECT product_type, product_id FROM store_selection_items
+        WHERE id=? AND tenant_id=? AND store_id=? AND account_id=?
+        """, selectionId, store.tenantId(), store.storeId(), store.accountId());
+    if (items.isEmpty()) throw new IllegalArgumentException("清单记录不存在或无权操作");
+    var item = items.getFirst();
+    String type = validType((String) item.get("product_type"));
+    var row = sourceRow(store, type, number(item.get("product_id")));
+    if (row == null) throw new OperationBlockedException("该商品已删除，无法查看详情");
+    if (!selectionId.equals(number(row.get("selection_id")))) {
+      throw new IllegalArgumentException("清单记录不存在或无权操作");
+    }
+    return catalogDetail(store, row, true);
+  }
+
+  private static List<CatalogSpecChanges.SelectionSpec> basketSpecs(Map<String, Object> row,
+      List<CatalogSpecChanges.SelectionSpec> specs) {
+    return operationsSelling(row) ? specs : specs.stream().filter(spec -> spec.archive() == null).toList();
   }
 
   private Detail detail(String context, String type, Long id, boolean catalogView) {
@@ -310,8 +335,15 @@ public class StoreSelectionCatalog {
       return new Detail(project(row, (String) info.get("imageUrl"), prices, prices.isEmpty() || prices.size() < skus.size()), info);
     }
 
+    return catalogDetail(store, row, false);
+  }
+
+  private Detail catalogDetail(CityPartnerStoreScope.Store store, Map<String, Object> row, boolean fromBasket) {
+    String type = (String) row.get("product_type");
+    Long id = number(row.get("id"));
     var specs = specChanges.selectionSpecs(kind(type), List.of(id), store.storeLevelId()).getOrDefault(id, List.of());
-    var info = catalogInformation(row, specs);
+    if (fromBasket) specs = basketSpecs(row, specs);
+    var info = catalogInformation(row, specs, fromBasket);
     applySpecOrder(info, specs);
     return new Detail(displayProduct(row, info, specs), info);
   }
@@ -403,7 +435,7 @@ public class StoreSelectionCatalog {
   }
 
   private Product displayProduct(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
-    return displayProduct(row, catalogInformation(row, specs), specs);
+    return displayProduct(row, catalogInformation(row, specs, false), specs);
   }
 
   private Product displayProduct(Map<String, Object> row, Map<String, Object> info,

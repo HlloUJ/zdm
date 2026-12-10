@@ -7,7 +7,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { PageInfo } from 'tdesign-vue-next';
 import { useRoute, useRouter } from 'vue-router';
 import { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
-import { ApiError } from '@/services/http';
+import { ApiError, OperationBlockedError } from '@/services/http';
 import {
   centerContext,
   centerCategories,
@@ -17,6 +17,7 @@ import {
   removeCenterSelection as requestSelectionRemoval,
   joinCenterSelection,
   centerDetail,
+  centerSelectionDetail,
   categoryTree,
   centerPrice,
   selectionLabel,
@@ -291,6 +292,7 @@ async function changeView(value: string) {
   window.scrollTo(0, 0);
 }
 function changeBasketPage(info: PageInfo) {
+  closeDetail();
   basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;
   basketPageSize.value = info.pageSize;
   void loadBasket();
@@ -302,20 +304,30 @@ function updateProduct(product: CenterProduct, changes: Partial<CenterProduct>) 
   if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);
 }
 async function openDetail(p: CenterProduct) {
-  if (!context.value || detailPendingKey.value === keyOf(p)) return;
+  const owner = context.value?.key;
+  const fromBasket = view.value === 'basket';
+  const selectionId = fromBasket ? p.selectionId : null;
+  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;
   const seq = ++detailSequence;
   detailPendingKey.value = keyOf(p);
-  const confirmed = trackProductRead();
+  const confirmed = selectionId == null ? trackProductRead() : null;
   try {
-    const response = await centerDetail(context.value.key, p.type, p.id);
+    const response = selectionId == null
+      ? await centerDetail(owner, p.type, p.id)
+      : await centerSelectionDetail(owner, selectionId);
     if (seq !== detailSequence) return;
-    Object.assign(response.product, confirmed.get(keyOf(p)));
-    updateProduct(p, response.product);
+    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;
+    if (confirmed) {
+      Object.assign(response.product, confirmed.get(keyOf(p)));
+      updateProduct(p, response.product);
+    }
     detail.value = response;
   } catch (e) {
-    if (seq === detailSequence) fail(e);
+    if (seq !== detailSequence) return;
+    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);
+    else fail(e);
   } finally {
-    pendingProductReads.delete(confirmed);
+    if (confirmed) pendingProductReads.delete(confirmed);
     if (seq === detailSequence) detailPendingKey.value = null;
   }
 }
@@ -400,13 +412,14 @@ watch([selectedTypes, selectedStates, selectedCategory], () => {
   void resetBrowse();
 });
 watch(basketTab, (type) => {
+  closeDetail();
   basketItems.value = [];
   basketTotal.value = counts.value[type];
   basketPage.value = 1;
   void loadBasket();
 });
 watch(view, () => {
-  detail.value = null;
+  closeDetail();
   categoryOpen.value = false;
   void loadBasket();
   if (view.value === 'browse') void resetBrowse();

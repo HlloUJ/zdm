@@ -1182,7 +1182,7 @@
       }
     },
     "src/pages/selection-center/index.vue": {
-      "script": "3859fc680f82d8c0b0cc7fbf7d492783b95fbf05fd22080b52ee6c505f3b3530",
+      "script": "533313f65e5c057f7d41dd09909e8c74b313deb59d89dca658bdfa4bf5d2be23",
       "actions": {
         "add → add": "single",
         "change → changeBasketPage": "query",
@@ -1873,13 +1873,13 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "b21b1d7e8e2e0cb0469d7eacfb14417d22881b41d7f137de96c99f91d5cc4f5d",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "775860efa920e34996b6e0249dc6e326fc2ee8a040c414818c2fb519b8626881",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "1cad63889132a21b00af4210a8c4ea9939c6fbf2ca2d77286ceb0098bb5126b4",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "dfbc043575f8a18d4e4fe626487950e95a9e6f91bc9c3107b2eaa4e838243d9d",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "4360485e223c1d6343283f29284000cd4e4dc13cbc008650ff5cb191c5d0bd3f",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "1b9a6b9c8816c09d49b82eb8662e864963e56e223c2648412e31b6e07c1203c8",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
-    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "8b26d7bb468ca8e73cccde2396b255e0dddbb933b3b14143572dddaeb5e05565",
+    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "94133019cde775e42ae59a65b5125fbd85e57f87b581091e8067dc838719b96b",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",
@@ -6828,7 +6828,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 36,
+      "patchCount": 41,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6991,6 +6991,26 @@
         {
           "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
           "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
+        },
+        {
+          "before": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n",
+          "after": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError, OperationBlockedError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n"
+        },
+        {
+          "before": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n",
+          "after": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  centerSelectionDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n"
+        },
+        {
+          "before": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n",
+          "after": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  closeDetail();\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n"
+        },
+        {
+          "before": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  if (!context.value || detailPendingKey.value === keyOf(p)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = trackProductRead();\n  try {\n    const response = await centerDetail(context.value.key, p.type, p.id);\n    if (seq !== detailSequence) return;\n    Object.assign(response.product, confirmed.get(keyOf(p)));\n    updateProduct(p, response.product);\n    detail.value = response;\n  } catch (e) {\n    if (seq === detailSequence) fail(e);\n  } finally {\n    pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n",
+          "after": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  const owner = context.value?.key;\n  const fromBasket = view.value === 'basket';\n  const selectionId = fromBasket ? p.selectionId : null;\n  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = selectionId == null ? trackProductRead() : null;\n  try {\n    const response = selectionId == null\n      ? await centerDetail(owner, p.type, p.id)\n      : await centerSelectionDetail(owner, selectionId);\n    if (seq !== detailSequence) return;\n    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;\n    if (confirmed) {\n      Object.assign(response.product, confirmed.get(keyOf(p)));\n      updateProduct(p, response.product);\n    }\n    detail.value = response;\n  } catch (e) {\n    if (seq !== detailSequence) return;\n    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);\n    else fail(e);\n  } finally {\n    if (confirmed) pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n"
+        },
+        {
+          "before": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  detail.value = null;\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n",
+          "after": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  closeDetail();\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  closeDetail();\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n"
         }
       ]
     },
@@ -10381,6 +10401,24 @@
     {
       "source": "src/router/index.ts",
       "sha256": "90a12135522f37b701fc3266966706bd0a027eadc6f6d67aa77f72f986373a5a",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
+      "sha256": "ba55f56c00c8fe56c2bcbef5725bdd534ea03cf16214cec4e39bc4fd87058c88",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
+      "sha256": "8d735cde96041dfebba8661ed00503162370f0599f67796889e82c368ab10b95",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "7591acf33fbbeed79e9d3d91ac6cc0662e5ea9e57f4139d5432c39c201f757e0",
       "pages": {},
       "beforeChanges": {}
     }
