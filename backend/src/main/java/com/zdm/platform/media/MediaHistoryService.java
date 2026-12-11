@@ -15,6 +15,8 @@ public class MediaHistoryService {
   private StoreMediaBusinessFence storeFence;
   @org.springframework.beans.factory.annotation.Autowired
   private MediaPreviewReferenceService previewReferences;
+  @org.springframework.beans.factory.annotation.Autowired
+  private com.zdm.platform.security.CurrentIdentityProvider identities;
   private final JdbcTemplate jdbc;
   private final MediaAssetMapper assets;
   private final MediaStorageService storage;
@@ -29,18 +31,19 @@ public class MediaHistoryService {
 
   @Transactional
   public void retain(String domain, Long logId, Map<String, Long> media) {
-    storeFence.requireParent(domain, logId);
+    Long ownerStore = com.zdm.platform.storeexit.StoreExitMediaDomains.isProductDomain(domain) ? identities.require().storeId() : null;
+    storeFence.requireParent(domain, logId, ownerStore);
     media.entrySet().stream().filter(entry -> entry.getValue() != null)
         .sorted(Map.Entry.comparingByValue()).forEach(entry -> {
           MediaAsset asset = assets.selectByIdForUpdate(entry.getValue());
           if (asset == null) {
             return;
           }
-          reference(asset, domain, logId, entry.getKey(), "HISTORY");
+          reference(asset, domain, logId, entry.getKey(), "HISTORY", ownerStore);
           if (asset.getHistoryPreviewMediaId() != null) {
             MediaAsset preview = assets.selectByIdForUpdate(asset.getHistoryPreviewMediaId());
             if (preview != null && !"deleted".equals(preview.getStatus())) {
-              reference(preview, domain, logId, entry.getKey() + ":preview", "PREVIEW");
+              reference(preview, domain, logId, entry.getKey() + ":preview", "PREVIEW", ownerStore);
               jdbc.update("UPDATE media_assets SET unreferenced_since=NULL WHERE id=?", preview.getId());
             }
           }
@@ -48,12 +51,12 @@ public class MediaHistoryService {
         });
   }
 
-  private void reference(MediaAsset asset, String domain, Long id, String field, String kind) {
+  private void reference(MediaAsset asset, String domain, Long id, String field, String kind, Long ownerStore) {
     jdbc.update("""
         INSERT INTO media_references
           (media_id,business_domain,business_id,field_key,owner_client_code,tenant_id,store_id,reference_kind)
         VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE media_id=VALUES(media_id)
-        """, asset.getId(), domain, id, field, asset.getOwnerClientCode(), asset.getTenantId(), asset.getStoreId(), kind);
+        """, asset.getId(), domain, id, field, asset.getOwnerClientCode(), asset.getTenantId(), ownerStore != null ? ownerStore : asset.getStoreId(), kind);
   }
 
   public List<Long> deletedLogIds() {
@@ -71,7 +74,7 @@ public class MediaHistoryService {
             AND __SCOPE__ AND (a.history_preview_state IS NULL OR a.history_preview_state <> 'ready'
               OR (EXISTS (SELECT 1 FROM media_assets p WHERE p.id=a.history_preview_media_id AND p.status<>'deleted')
                 AND NOT EXISTS (SELECT 1 FROM media_references p WHERE p.media_id=a.history_preview_media_id
-                  AND p.business_domain=r.business_domain AND p.business_id=r.business_id
+                  AND p.business_domain=r.business_domain AND p.business_id=r.business_id AND p.product_store_scope=r.product_store_scope
                   AND p.field_key=CONCAT(r.field_key,':preview') AND p.reference_kind='PREVIEW'))))
         ORDER BY a.updated_at, a.id LIMIT 100
         """.replace("__SCOPE__", previewReferences.eligibleHistorySql()), Long.class);
@@ -152,9 +155,24 @@ public class MediaHistoryService {
 
   @Transactional
   public void release(String domain, Long logId) {
-    List<Long> ids = jdbc.queryForList("SELECT media_id FROM media_references WHERE business_domain=? AND business_id=? AND reference_kind IN ('HISTORY','PREVIEW')", Long.class, domain, logId);
+    if (com.zdm.platform.storeexit.StoreExitMediaDomains.isProductDomain(domain))
+      throw new IllegalArgumentException("释放门店商品媒体需要门店和商品");
+    releaseReferences(domain, logId, 0L, " AND reference_kind IN ('HISTORY','PREVIEW')");
+  }
+
+  @Transactional
+  public void releaseStoreProduct(String domain, long storeId, long productId) {
+    if (!com.zdm.platform.storeexit.StoreExitMediaDomains.isProductDomain(domain))
+      throw new IllegalArgumentException("商品媒体域无效");
+    storeFence.requireParent(domain, productId, storeId);
+    releaseReferences(domain, productId, storeId, "");
+  }
+
+  private void releaseReferences(String domain, long businessId, long scope, String kindFilter) {
+    String where = " WHERE business_domain=? AND business_id=? AND product_store_scope=?" + kindFilter;
+    List<Long> ids = jdbc.queryForList("SELECT media_id FROM media_references" + where, Long.class, domain, businessId, scope);
     ids.stream().distinct().sorted().forEach(assets::selectByIdForUpdate);
-    jdbc.update("DELETE FROM media_references WHERE business_domain=? AND business_id=? AND reference_kind IN ('HISTORY','PREVIEW')", domain, logId);
+    jdbc.update("DELETE FROM media_references" + where, domain, businessId, scope);
     ids.forEach(retention::released);
   }
 

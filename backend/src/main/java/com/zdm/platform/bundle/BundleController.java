@@ -14,6 +14,9 @@ public class BundleController {
   public record Action(String context,String action,List<Long> ids) {}
   public record Failure(Long id,String reason) {}
   public record Result(int successCount,List<Failure> failures) {}
+  record Catalog(String context, List<BundleCatalog.Category> categories, List<BundleCatalog.Product> products,
+      BundleReader.Bundle bundle) {}
+  record Detail(String context, BundleCatalog.Product product, Object information, boolean canAdd) {}
   private final com.zdm.platform.media.MediaStorageService storage;
   private final BundleOperations operations;
   private final BundleCatalog catalog;
@@ -27,19 +30,37 @@ public class BundleController {
   }
   @GetMapping("/page") @Transactional(readOnly=true)
   public ApiResponse<?> page(@RequestParam(defaultValue="all") String tab,@RequestParam(defaultValue="") String keyword,
-      @RequestParam(required=false) String member,@RequestParam(defaultValue="1") int page) {
+      @RequestParam(required=false) String member,@RequestParam(defaultValue="1") int page,
+      @RequestParam(defaultValue="10") int pageSize) {
     var s=operations.store();
-    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"page",reader.search(s,tab,keyword,member,page)));
+    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"page",reader.search(s,tab,keyword,member,page,pageSize)));
   }
   @GetMapping("/suggestions") @Transactional(readOnly=true)
   public ApiResponse<?> suggestions(@RequestParam String tab,@RequestParam String keyword) {
     return ApiResponse.ok(reader.suggest(operations.store(),tab,keyword));
   }
   @GetMapping("/catalog") @Transactional(readOnly=true)
-  public ApiResponse<?> catalog() {
-    var s=operations.store();
-    return ApiResponse.ok(Map.of("context",StoreSelectionCatalog.key(s),"categories",catalog.categories(s),
-        "products",catalog.products(s,null).values().stream().filter(BundleCatalog.Product::available).toList()));
+  public ApiResponse<Catalog> catalog(@RequestParam(defaultValue = "false") boolean creating,
+      @RequestParam(required = false) Long bundleId) {
+    var store = operations.store();
+    var current = catalog.products(store, null);
+    var products = current.values().stream()
+        .filter(creating ? BundleCatalog.Product::availableForCreation : BundleCatalog.Product::available)
+        .toList();
+    var bundle = bundleId == null ? null : reader.find(store, bundleId, current);
+    if (bundle != null && "recycle".equals(bundle.shelf())) {
+      throw new IllegalArgumentException("回收站套装不可编辑");
+    }
+    return ApiResponse.ok(new Catalog(StoreSelectionCatalog.key(store), catalog.categories(store), products, bundle));
+  }
+
+  @GetMapping("/products/{type}/{id}") @Transactional(readOnly=true)
+  public ApiResponse<Detail> detail(@PathVariable String type, @PathVariable long id,
+      @RequestParam(defaultValue = "false") boolean creating) {
+    var store = operations.store();
+    var detail = catalog.detail(type, id);
+    boolean canAdd = creating ? detail.product().availableForCreation() : detail.product().available();
+    return ApiResponse.ok(new Detail(StoreSelectionCatalog.key(store), detail.product(), detail.information(), canAdd));
   }
   @GetMapping("/services/{id}/images/{mediaId}")
   public org.springframework.http.ResponseEntity<org.springframework.core.io.Resource> serviceImage(@PathVariable long id,@PathVariable long mediaId) {

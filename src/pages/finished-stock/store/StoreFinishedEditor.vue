@@ -335,7 +335,7 @@ function scrollToFormSection(key: string) {
   });
 }
 const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));
-const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);
+const { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => ({ id: props.product.productId, specChanges: props.product.specChanges }));
 const lastSpecDimensionKey = computed(() =>
   dimensionsWithRemovedSpecs(props.product.specDimensions, visibleRemovedSpecs.value).at(-1)?.key,
 );
@@ -508,7 +508,7 @@ function toggleSource(id: number) {
 }
 onMounted(async () => {
   try {
-    categories.value = await listStoreFinishedEditCategories(props.product.id);
+    categories.value = await listStoreFinishedEditCategories(props.product.productId);
     props.product.skus.forEach((item) => {
       if (unpricedPending.has(item.skuId)) changeDraftCategory(drafts[item.skuId], item, coefficient.value, true);
     });
@@ -517,7 +517,7 @@ onMounted(async () => {
     adminFeedback.error(getSafeErrorMessage(error, '门店分类加载失败'));
   }
 });
-const formOperation = useOperationPreflight(() => props.product.id);
+const formOperation = useOperationPreflight(() => props.product.productId);
 formOperation.onInvalidate(() => { saving.value = false; });
 const serverFeedback = useBoundServerFields(ready, productFormRoot, () => {
   const fields: Record<string, unknown> = { storeCategoryId: form.categoryId };
@@ -555,7 +555,7 @@ async function save() {
     )
       return rejectFormSubmission(productFormRoot.value);
     reportFieldError = serverFeedback.begin();
-    const product = await saveStoreFinishedEdit(props.product.id, {
+    const product = await saveStoreFinishedEdit(props.product, {
       storeCategoryId: categoryId,
       ...(removals.length ? { removedSkuIds: removals } : {}),
       expectedSpecRevision: props.product.specRevision,

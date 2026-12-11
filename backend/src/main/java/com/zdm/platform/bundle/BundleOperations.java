@@ -76,10 +76,15 @@ public class BundleOperations {
     var keys=validate(members);
     var live=catalog.products(s,keys);
     Map<String,Map<String,Object>> history=new HashMap<>();
-    if(id!=null) for(var row:db.queryForList("SELECT member_type,record_id,product_id,product_name FROM store_bundle_members WHERE bundle_id=?",id))
-      history.put(row.get("member_type")+":"+row.get("record_id"),row);
-    for(String key:keys) if(!history.containsKey(key) && (!live.containsKey(key)||!live.get(key).available()))
-      throw new IllegalArgumentException("商品当前不可挑选");
+    if(id!=null) for(var row:db.queryForList("SELECT member_type,product_id,product_name FROM store_bundle_members WHERE bundle_id=?",id))
+      history.put(row.get("member_type")+":"+row.get("product_id"),row);
+    for (String key : keys) {
+      if (history.containsKey(key)) continue;
+      var product = live.get(key);
+      if (product == null || !(id == null ? product.availableForCreation() : product.available())) {
+        throw new IllegalArgumentException("商品当前不可挑选");
+      }
+    }
     try {
       if(id==null) {
         db.update("INSERT INTO store_bundles(tenant_id,store_id,member_signature) VALUES(?,?,?)",s.tenantId(),s.storeId(),signature(keys));
@@ -92,8 +97,8 @@ public class BundleOperations {
     int position=0;
     for(var m:members) {
       var product=live.get(m.id());var previous=history.get(m.id());var parts=m.id().split(":");
-      db.update("INSERT INTO store_bundle_members(bundle_id,member_type,record_id,product_id,product_name,quantity,position_index) VALUES(?,?,?,?,?,?,?)",
-          id,parts[0],Long.parseLong(parts[1]),product==null?previous.get("product_id"):product.displayId(),
+      db.update("INSERT INTO store_bundle_members(bundle_id,member_type,product_id,product_name,quantity,position_index) VALUES(?,?,?,?,?,?)",
+          id,parts[0],Long.parseLong(parts[1]),
           product==null?previous.get("product_name"):product.name(),m.quantity(),position++);
     }
     return id;

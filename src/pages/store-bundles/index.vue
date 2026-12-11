@@ -38,16 +38,7 @@
           <t-alert v-if="listError" theme="error" :message="listError"
             ><template #operation><t-link @click="refresh">重试</t-link></template></t-alert
           >
-          <footer class="bh-pagination">
-            <t-pagination
-              v-model:current="page"
-              :page-size="10"
-              :total="result?.total ?? 0"
-              :total-content="() => '共 ' + (result?.total ?? 0) + (grouped ? ' 款商品' : ' 套')"
-              :show-page-size="false"
-              :show-jumper="false"
-            />
-          </footer>
+          <AdminPagination v-model:current="page" v-model:page-size="pageSize" :total="result?.total ?? 0" />
         </div>
       </main>
     </div>
@@ -61,6 +52,7 @@
       >
         <BundleEditor
           ref="editor"
+          :key="editing.session"
           :context="editing.context"
           :original="editing.original"
           :trees="editing.trees"
@@ -73,7 +65,11 @@
         />
       </div>
     </Transition>
-    <SelectionDetail :detail="detail?.record ?? null" @close="detail = null">
+    <SelectionDetail
+      :detail="detail?.record ?? null"
+      preserve-sku-order
+      @close="detail = null"
+    >
       <template #sku-price="{ value }">
         <span :class="{ 'bh-warning-text': value == null }">{{ detailSkuPrice(value) }}</span>
       </template>
@@ -87,7 +83,7 @@
           <t-button
             v-if="editing && editor"
             theme="primary"
-            :disabled="editor.selected.has(detail.product.id) || !!unavailableState(detail.product)"
+            :disabled="editor.selected.has(detail.product.id) || !detail.canAdd"
             @click="editor.add(detail.product)"
             >{{ editor.selected.has(detail.product.id) ? '已添加到组合' : '添加到组合' }}</t-button
           >
@@ -149,32 +145,31 @@
 import { computed, ref, shallowRef, watch, onBeforeUnmount, nextTick } from 'vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
-import { AdminConfirmDialog, AdminDialog } from '@/components/foundation';
+import { AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';
 import { getLoginUser } from '@/services/auth';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import registry from '@/components/foundation/actions/button-functions.json';
 import { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';
-import { categoryTree, type CategoryNode, type CenterDetail } from '@/services/storeSelectionCenter';
+import { categoryTree, type CategoryNode } from '@/services/storeSelectionCenter';
 import SelectionDetail from '@/pages/selection-center/components/SelectionDetail.vue';
-import { getStoreFinishedProduct } from '@/services/storeFinishedStock';
-import { getStoreFinishedProduct as getAccessory } from '@/services/storeAccessoryStock';
+import { bundleProductDetail } from './productDetailModel';
 import BrowseLayouts from './BrowseLayouts.vue';
 import ProductAutocomplete from './ProductAutocomplete.vue';
 import BundleEditor from './BundleEditor.vue';
 import {
   money,
-  unavailableState,
   type Product,
   type Bundle,
   type BundleAction,
   type BundleBatchAction,
 } from './bundleModel';
-import { getPage, suggest, getCatalog, actOnBundles, type Results, type Tab } from './api';
+import { getPage, suggest, getCatalog, getProductDetail, actOnBundles, type Results, type Tab } from './api';
 import './layout.css';
 
 const names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };
 const tab = ref<Tab>('all'),
   page = ref(1),
+  pageSize = ref(10),
   keyword = ref(''),
   chosen = ref(''),
   applied = ref(''),
@@ -194,12 +189,13 @@ const editor = ref<InstanceType<typeof BundleEditor>>(),
   editorLayer = ref<HTMLElement>();
 const editorClosing = ref(false);
 const editing = shallowRef<{
+  session: number;
   original?: Bundle;
   context: string;
   products: Product[];
   trees: Record<'finished' | 'accessory', CategoryNode[]>;
 } | null>(null);
-const detail = shallowRef<{ product: Product; record: CenterDetail } | null>(null);
+const detail = shallowRef<{ record: ReturnType<typeof bundleProductDetail>; product: Product; canAdd: boolean } | null>(null);
 const pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(
   null,
 );
@@ -226,10 +222,10 @@ async function refresh() {
   const seq = ++listSeq;
   listError.value = '';
   try {
-    const data = await getPage(tab.value, applied.value, exact.value, page.value);
+    const data = await getPage(tab.value, applied.value, exact.value, page.value, pageSize.value);
     if (seq !== listSeq) return;
     context.value = data.context;
-    const last = Math.max(1, Math.ceil(data.page.total / 10));
+    const last = Math.max(1, Math.ceil(data.page.total / pageSize.value));
     if (page.value > last) {
       page.value = last;
       return;
@@ -243,7 +239,7 @@ async function refresh() {
   }
 }
 watch(
-  [page, tab, applied, exact],
+  [page, pageSize, tab, applied, exact],
   () => {
     selected.value = [];
     result.value = undefined;
@@ -298,15 +294,17 @@ function matches(p: Product) {
 async function edit(original?: Bundle) {
   const seq = ++editorSeq;
   try {
-    const c = await getCatalog();
+    const c = await getCatalog(!original, original?.id);
     if (seq !== editorSeq) return;
     if (context.value && c.context !== context.value) {
       await refresh();
       return;
     }
+    if (original && !c.bundle) throw new Error('组合套装不存在');
     editorClosing.value = false;
     editing.value = {
-      original,
+      session: seq,
+      original: c.bundle ?? undefined,
       products: c.products,
       context: c.context,
       trees: { finished: categoryTree(c.categories, 'finished'), accessory: categoryTree(c.categories, 'accessory') },
@@ -395,54 +393,52 @@ async function apply() {
   }
 }
 const detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);
+function refreshDisplayedProduct(product: Product, canAdd: boolean) {
+  const current = result.value;
+  const replace = (previous: Product) => previous.id === product.id ? product : previous;
+  const updateBundle = (bundle: Bundle) => ({
+    ...bundle,
+    members: bundle.members.map((member) => ({ ...member, product: replace(member.product) })),
+  });
+  if (current) {
+    result.value = {
+      ...current,
+      bundles: current.bundles.map(updateBundle),
+      hits: current.hits.map((hit) => ({ product: replace(hit.product), matches: hit.matches.map(updateBundle) })),
+    };
+  }
+  if (editing.value) {
+    const products = canAdd
+      ? editing.value.products.map(replace)
+      : editing.value.products.filter((candidate) => candidate.id !== product.id);
+    editing.value = { ...editing.value, products };
+    editor.value?.refreshProduct(product);
+  }
+}
+
 async function openDetail(p: Product) {
   if (p.kind === '服务') return;
-  if (p.sourceStatus === '彻底删除') {
-    adminFeedback.warning('该商品已删除，无法查看详情');
-    return;
-  }
   const seq = ++detailSeq;
+  const openedEditor = editor.value;
   try {
     const type = p.kind === '配件' ? 'accessory' : 'finished';
-    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.id.split(':')[1]));
-    if (seq !== detailSeq) return;
+    const creating = !!editing.value && !editing.value.original;
+    const latest = await getProductDetail(type, p.displayId, creating);
+    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;
+    refreshDisplayedProduct(latest.product, latest.canAdd);
     detail.value = {
-      product: p,
-      record: {
-        product: {
-          type,
-          id: r.productId,
-          name: r.name,
-          categoryId: r.categoryId ?? null,
-          sourceCreatedAt: r.createdAt ?? '',
-          imageUrl: r.imageUrl ?? null,
-          priceMin: p.price ? Number(p.price[0]) : null,
-          priceMax: p.price ? Number(p.price[1]) : null,
-          soldOut: p.sourceStatus === '已售完',
-          addedToStore: true,
-          inSelection: false,
-          selectedByName: null,
-          canAdd: false,
-          reasons: [],
-          selectionId: null,
-          addedAt: null,
-        },
-        information: {
-          ...r,
-          categoryName: r.storeCategoryName || '未设置门店分类',
-          videoUrl: r.videoUrl ?? null,
-          detail: r.detail ?? '',
-          attributeNames: r.attributeNames ?? {},
-          skus: r.skus.map((s) => ({
-            ...s,
-            displayMode: s.displayMode ?? 'single',
-            partnerPrice: r.storeCategoryId ? s.salePrice : null,
-          })),
-        },
-      },
+      record: bundleProductDetail(type, latest.product, latest.information),
+      product: latest.product,
+      canAdd: latest.canAdd,
     };
   } catch (e) {
-    if (seq === detailSeq) fail(e);
+    if (seq !== detailSeq || openedEditor !== editor.value) return;
+    const reason = getSafeErrorMessage(e);
+    if (reason === '本门店商品不存在或不可访问' || reason === '来源商品不存在') {
+      adminFeedback.warning('该商品已删除，无法查看详情');
+      return;
+    }
+    fail(e);
   }
 }
 watch(

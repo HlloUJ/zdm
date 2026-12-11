@@ -37,8 +37,10 @@ public class MediaPreviewReferenceService {
       String join = "store_customer_followups".equals(domain.getValue())
           ? " JOIN store_customers c ON c.id=p.customer_id JOIN stores s ON s.id=c.store_id"
           : " JOIN stores s ON s.id=p.store_id";
+      String column = StoreExitMediaDomains.productColumn(domain.getValue());
+      String parent = column == null ? "p.id=r.business_id" : "p." + column + "=r.business_id AND p.store_id=r.store_id";
       eligible.add("(r.business_domain='" + domain.getKey() + "' AND EXISTS (SELECT 1 FROM " + domain.getValue()
-          + " p" + join + " WHERE p.id=r.business_id" + restriction + "))");
+          + " p" + join + " WHERE " + parent + restriction + "))");
     }
     return "(" + String.join(" OR ", eligible) + ")";
   }
@@ -48,12 +50,13 @@ public class MediaPreviewReferenceService {
   /** Hold roots and existing business parents until the outer preview transaction ends. */
   @Transactional(propagation = Propagation.MANDATORY)
   public List<Long> lockHistoryReferences(Long mediaId) {
-    var rows = jdbc.query("SELECT r.id,r.business_domain,r.business_id FROM media_references r WHERE r.media_id=? AND r.reference_kind='HISTORY' AND "
-        + eligibleHistorySql() + " ORDER BY r.id", (rs, index) -> new History(rs.getLong(1), rs.getString(2), rs.getLong(3), null), mediaId);
+    var rows = jdbc.query("SELECT r.id,r.business_domain,r.business_id,r.store_id FROM media_references r WHERE r.media_id=? AND r.reference_kind='HISTORY' AND "
+        + eligibleHistorySql() + " ORDER BY r.id", (rs, index) -> new History(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getObject(4,Long.class)), mediaId);
     List<History> histories = new ArrayList<>();
     for (var row : rows) {
       String table = StoreExitMediaDomains.PARENTS.get(row.domain());
-      Long owner = table == null ? null : targets.parentStoreId(table, row.businessId());
+      Long owner = StoreExitMediaDomains.isProductDomain(row.domain()) ? row.storeId()
+          : table == null ? null : targets.parentStoreId(table, row.businessId());
       if (table == null || owner != null) { histories.add(new History(row.id(), row.domain(), row.businessId(), owner)); }
     }
     Set<Long> writable = Set.copyOf(targets.lockStores(histories.stream().map(History::storeId).filter(java.util.Objects::nonNull).toList()));

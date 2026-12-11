@@ -10,7 +10,7 @@ export function registerStoreSpecChangeCase(
   modulePath: string,
   api: string,
   login: (page: Page) => Promise<void>,
-  fixture: (overrides?: Record<string, unknown>) => { id: number; skus: { skuId: number; label: string }[] },
+  fixture: (overrides?: Record<string, unknown>) => { productId: number; skus: { skuId: number; label: string }[] },
 ) {
   for (const [title, makeFixture, verify] of [
     ['store keeps a locally removed row when the original group still has a same-name peer',
@@ -33,8 +33,8 @@ export function registerStoreSpecChangeCase(
       const endpoint = '**/api/admin/' + api;
       const ok = (data: unknown) => ({ code: 0, data });
       await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
-      await page.route(endpoint + '/' + product.id + '/edit-categories', (route) => route.fulfill({ json: ok([]) }));
-      await page.route(endpoint + '/' + product.id, (route) => route.fulfill({ json: ok(product) }));
+      await page.route(endpoint + '/' + product.productId + '/edit-categories', (route) => route.fulfill({ json: ok([]) }));
+      await page.route(endpoint + '/' + product.productId, (route) => route.fulfill({ json: ok(product) }));
       await page.goto(productWarehouseUrl(modulePath));
       await page.getByText('编辑', { exact: true }).first().click();
       await verify(page, survivingValue);
@@ -86,12 +86,12 @@ export function registerStoreSpecChangeCase(
     });
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route('**/api/admin/' + api, route => route.fulfill({ json: ok([record()]) }));
-    await page.route('**/api/admin/' + api + '/41/edit-categories', route =>
+    await page.route('**/api/admin/' + api + '/91/edit-categories', route =>
       route.fulfill({ json: ok([
         { id: 7, parentId: null, name: '门店餐桌', status: 'enabled', coefficient: 7 },
         { id: 9, parentId: null, name: '未配置系数', status: 'enabled', coefficient: null },
       ]) }));
-    await page.route('**/api/admin/' + api + '/41', async route => {
+    await page.route('**/api/admin/' + api + '/91', async route => {
       if (route.request().method() === 'PUT') {
         writes++;
         const body = route.request().postDataJSON();

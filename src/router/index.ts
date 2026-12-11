@@ -45,7 +45,14 @@ const router = createRouter({
       component: () => import('@/modules/accessory/routes').then((m) => m.StoreAccessory),
     },
     {
-      path: '/store/accessory-management/:id/edit',
+      path: '/store/accessory-management/:legacyId/edit',
+      redirect: () => {
+        adminFeedback.warning('商品编辑链接已更新，请从列表重新打开');
+        return '/store/accessory-management';
+      },
+    },
+    {
+      path: '/store/accessory-management/products/:id/edit',
       name: 'storeAccessoryEdit',
       component: () => import('@/modules/accessory/routes').then((m) => m.StoreAccessory),
       meta: { permissionPrefix: 'store.accessory-management' },
@@ -85,7 +92,14 @@ const router = createRouter({
       component: () => import('@/pages/finished-stock/store/index.vue'),
     },
     {
-      path: '/store/finished-stock-management/:id/edit',
+      path: '/store/finished-stock-management/:legacyId/edit',
+      redirect: () => {
+        adminFeedback.warning('商品编辑链接已更新，请从列表重新打开');
+        return '/store/finished-stock-management';
+      },
+    },
+    {
+      path: '/store/finished-stock-management/products/:id/edit',
       name: 'storeFinishedStockEdit',
       component: () => import('@/pages/finished-stock/store/index.vue'),
       meta: { permissionPrefix: 'store.finished-stock-management' },

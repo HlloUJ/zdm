@@ -33,22 +33,13 @@ public final class StoreExitRegistry {
         scope -> new Clause("tenant_id=? AND store_id=?", new Object[]{scope.tenantId(), scope.storeId()})));
     all.add(new SqlModule("catalog-spec-tasks", List.of("catalog_spec_tasks"), List.of(),
         scope -> new Clause("tenant_id=? AND store_id=?", new Object[]{scope.tenantId(), scope.storeId()})));
-    all.add(indirect("finished-prices", "store_finished_sale_prices", "listing_id", "store_finished_products"));
+    all.add(sql("finished-prices", List.of("store_finished_sale_prices")));
     all.add(sql("finished-listings", List.of("store_finished_products"), List.of("finished-prices", "store-product-state", "catalog-spec-tasks")));
-    all.add(indirect("accessory-prices", "store_accessory_sale_prices", "listing_id", "store_accessory_products"));
+    all.add(sql("accessory-prices", List.of("store_accessory_sale_prices")));
     all.add(sql("accessory-listings", List.of("store_accessory_products"), List.of("accessory-prices", "store-product-state", "catalog-spec-tasks")));
-    all.add(new SqlModule("store-product-state", List.of("product_state_activity"), List.of(), scope -> {
-      List<Object> args = new ArrayList<>();
-      List<String> predicates = new ArrayList<>();
-      STATE_ACTIVITY_PARENTS.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-        List<Long> ids = scope.ids(entry.getValue());
-        if (!ids.isEmpty()) {
-          predicates.add("(kind=? AND record_id IN (" + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + "))");
-          args.add(entry.getKey().substring(0, entry.getKey().indexOf('/'))); args.addAll(ids);
-        }
-      });
-      return new Clause(predicates.isEmpty() ? "1=0" : "business_client_code='store' AND (" + String.join(" OR ", predicates) + ")", args.toArray());
-    }));
+    all.add(new SqlModule("store-product-state", List.of("product_state_activity"), List.of(),
+        scope -> new Clause("business_client_code='store' AND kind IN ('store-finished','store-accessory') AND store_id=?",
+            new Object[]{scope.storeId()})));
     all.add(sql("product-logs", List.of("store_finished_operation_logs", "store_accessory_operation_logs")));
     all.add(indirect("sessions", "auth_sessions", "identity_id", "account_identities"));
     all.add(indirect("invite-history", "employee_invite_acceptances", "invite_id", "employee_invites"));

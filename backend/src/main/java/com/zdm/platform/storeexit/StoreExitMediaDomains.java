@@ -11,5 +11,15 @@ public final class StoreExitMediaDomains {
       "STORE_ACCESSORY_INVALIDATION", "store_accessory_products",
       "STORE_FINISHED_PRODUCT_LOG", "store_finished_operation_logs",
       "STORE_ACCESSORY_PRODUCT_LOG", "store_accessory_operation_logs");
+  public static String productColumn(String table) {
+    if ("store_finished_products".equals(table)) return "finished_product_id";
+    if ("store_accessory_products".equals(table)) return "accessory_product_id";
+    return null;
+  }
+
+  public static boolean isProductDomain(String domain) {
+    return productColumn(PARENTS.get(domain)) != null;
+  }
+
   private StoreExitMediaDomains() { }
 }

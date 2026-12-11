@@ -5,17 +5,10 @@ export type AllBatchShelfResource =
 export async function shelfProductsFromAll(
   resource: AllBatchShelfResource,
   ids: number[],
-  displayIds?: Record<number, number>,
+  editVersions?: Record<number, string>,
 ) {
-  const result = await request<BatchShelfResult>(`/admin/${resource}/all-batch-shelf`, {
+  return request<BatchShelfResult>(`/admin/${resource}/all-batch-shelf`, {
     method: 'POST',
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, editVersions }),
   });
-  // Requests always use scoped record IDs. Keep the selected row's displayed product ID even if it was deleted during submission.
-  return displayIds
-    ? {
-        ...result,
-        failures: result.failures.map((failure) => ({ ...failure, id: displayIds[failure.id] ?? failure.id })),
-      }
-    : result;
 }

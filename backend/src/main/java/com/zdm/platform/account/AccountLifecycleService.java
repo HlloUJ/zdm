@@ -324,16 +324,9 @@ public class AccountLifecycleService {
           remaining += " AND (store_id IS NULL OR store_id NOT IN (" + ids + "))";
         } else if ("store_customer_followups".equals(reference.table())) {
           remaining += " AND customer_id NOT IN (SELECT id FROM store_customers WHERE store_id IN (" + ids + "))";
-        } else if ("store_finished_sale_prices".equals(reference.table())) {
-          remaining += " AND listing_id NOT IN (SELECT id FROM store_finished_products WHERE store_id IN (" + ids + "))";
-        } else if ("store_accessory_sale_prices".equals(reference.table())) {
-          remaining += " AND listing_id NOT IN (SELECT id FROM store_accessory_products WHERE store_id IN (" + ids + "))";
         } else if ("employee_invite_acceptances".equals(reference.table())) {
           remaining += " AND invite_id NOT IN (SELECT id FROM employee_invites WHERE store_id IN (" + ids + "))";
-        } else if ("product_state_activity".equals(reference.table())) {
-          remaining += " AND NOT(business_client_code='store' AND ((kind='store-finished' AND record_id IN "
-              + "(SELECT id FROM store_finished_products WHERE store_id IN (" + ids + "))) OR (kind='store-accessory' AND record_id IN "
-              + "(SELECT id FROM store_accessory_products WHERE store_id IN (" + ids + ")))))";
+
         }
       }
     return remaining;

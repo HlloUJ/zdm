@@ -1,8 +1,9 @@
 import { dependencyCache } from './acceptance-dependencies.mjs';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { catalogMigration, slabMigration } from './acceptance-catalog-id.mjs';
 import { rehearseMigration } from './acceptance-migration.mjs';
+import { storeProductRuntime } from './acceptance-store-product-runtime.mjs';
 
 const migrationDir = 'backend/src/main/resources/db/migration/';
 const frontendInput = /^(src\/|public\/|index\.html$|vite\.config\.|tsconfig|\.npmrc$|package(?:-lock)?\.json$)/;
@@ -14,7 +15,7 @@ const frontendLabel = 'gui/' + process.getuid() + '/' + frontendService;
 const loginURL = 'http://127.0.0.1:5274/login';
 const healthURL = 'http://127.0.0.1:8281/actuator/health';
 
-export function createRuntime(directory, run) {
+export function createRuntime(directory, run, options = {}) {
   const privateDir = join(directory, '.private');
   const settings = JSON.parse(readFileSync(join(privateDir, 'acceptance-runtime.json'), 'utf8'));
   const git = (...args) => run(directory, 'git', args);
@@ -55,10 +56,12 @@ export function createRuntime(directory, run) {
     return config;
   }
 
-  function checkRunningBindings(allowMissing = false) {
-    const frontend = run(directory, 'launchctl', ['print', frontendLabel]);
-    if (!frontend.split('\n').some((line) => line.trim() === 'working directory = ' + directory)) {
-      throw new Error('5274 前端运行目录与登记不一致。');
+  function checkRunningBindings(allowMissing = false, frontendPaused = false) {
+    if (!frontendPaused) {
+      const frontend = run(directory, 'launchctl', ['print', frontendLabel]);
+      if (!frontend.split('\n').some((line) => line.trim() === 'working directory = ' + directory)) {
+        throw new Error('5274 前端运行目录与登记不一致。');
+      }
     }
     const mounts = [
       ['backend', '/workspace/backend', join(directory, 'backend'), 'bind'],
@@ -111,28 +114,41 @@ export function createRuntime(directory, run) {
     renameSync(link, join(directory, 'node_modules'));
   }
 
-  function recordBackup() {
+  function recordBackup(stable = false) {
     const gitCommon = git('rev-parse', '--path-format=absolute', '--git-common-dir');
     const backups = join(gitCommon, 'zdm-acceptance-data');
     mkdirSync(backups, { recursive: true, mode: 0o700 });
     const dump = join(backups, new Date().toISOString().replaceAll(':', '-') + '.sql');
     const output = openSync(dump + '.partial', 'wx', 0o600);
+    const order = stable ? ' --skip-comments --skip-dump-date --order-by-primary' : '';
     try {
       run(directory, 'docker', ['compose', 'exec', '-T', 'mysql', 'sh', '-ec',
-        'export MYSQL_PWD="$MYSQL_PASSWORD"; exec mysqldump --single-transaction --hex-blob --no-tablespaces --set-gtid-purged=OFF -u "$MYSQL_USER" "$MYSQL_DATABASE"',
+        'export MYSQL_PWD="$MYSQL_PASSWORD"; exec mysqldump' + order + ' --single-transaction --hex-blob --no-tablespaces --set-gtid-purged=OFF -u "$MYSQL_USER" "$MYSQL_DATABASE"',
       ], { stdio: ['ignore', output, 'pipe'] });
+      fsyncSync(output);
     } finally {
       closeSync(output);
     }
     renameSync(dump + '.partial', dump);
+    const parent = openSync(backups,'r');
+    try { fsyncSync(parent); } finally { closeSync(parent); }
     console.log('已保存 5274 迁移前的数据库备份：' + dump);
     return dump;
   }
 
+  const cutover = storeProductRuntime({directory,run,settings,request:options.storeProductReset,git,compose,
+    recordBackup,checkBindings,checkRunningBindings});
+
   return {
+    beforeSwitch: cutover.beforeSwitch,
+    protectRollback: cutover.protectRollback,
     installDependencies: useDependencies,
-    collectDependencies: (state, previous) => sweep(state, previous, previousDependencies),
+    collectDependencies(state, previous) {
+      cutover.published(state.revision);
+      return sweep(state, previous, previousDependencies);
+    },
     check() {
+      cutover.check();
       checkBindings();
       probe(healthURL, true);
       probe(loginURL);
@@ -143,30 +159,33 @@ export function createRuntime(directory, run) {
       checkRunningBindings();
       if (!existsSync(join(directory, 'node_modules'))) dependencies(previous);
       if (changed.some((file) => frontendInput.test(file))) dependencies(candidate);
+      const reset = cutover.prepare(previous,candidate);
       const migrations = changed.filter((file) => file.startsWith(migrationDir) || file === catalogMigration || file === slabMigration);
       if (migrations.length) {
         const existing = new Set(git('ls-tree', '-r', '--name-only', previous, migrationDir, catalogMigration, slabMigration).split('\n'));
         if (migrations.some((file) => existing.has(file))) {
           throw new Error('候选会修改已展示的迁移。当前验收库保留原状，请先完成该迁移的隔离验证与兼容修订。');
         }
-        rehearseMigration(directory, candidate, recordBackup(), config, run);
+        rehearseMigration(directory, candidate, recordBackup(), config, run, {storeProductReset:reset});
       }
     },
     reload(changed) {
-      checkBindings();
-      if (changed.some(file => [frontendInput, backendInput, ledgerInput, composeInput].some(input => input.test(file)))) {
-        checkRunningBindings(true);
-      }
-      if (changed.some((file) => ledgerInput.test(file) || composeInput.test(file))) {
-        compose('up', '-d', '--no-deps', '--build', 'ledger');
-      }
-      if (changed.some((file) => backendInput.test(file) || ledgerInput.test(file) || composeInput.test(file))) {
-        compose('up', '-d', '--no-deps', '--force-recreate', 'backend');
-      }
-      if (changed.some((file) => frontendInput.test(file))) {
-        useDependencies(git('rev-parse', 'HEAD'));
-        run(directory, 'launchctl', ['kickstart', '-k', frontendLabel]);
-      }
+      cutover.reload(changed, () => {
+        checkBindings();
+        if (changed.some(file => [frontendInput, backendInput, ledgerInput, composeInput].some(input => input.test(file)))) {
+          checkRunningBindings(true);
+        }
+        if (changed.some((file) => ledgerInput.test(file) || composeInput.test(file))) {
+          compose('up', '-d', '--no-deps', '--build', 'ledger');
+        }
+        if (changed.some((file) => backendInput.test(file) || ledgerInput.test(file) || composeInput.test(file))) {
+          compose('up', '-d', '--no-deps', '--force-recreate', 'backend');
+        }
+        if (changed.some((file) => frontendInput.test(file))) {
+          useDependencies(git('rev-parse', 'HEAD'));
+          run(directory, 'launchctl', ['kickstart', '-k', frontendLabel]);
+        }
+      });
     },
   };
 }

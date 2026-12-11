@@ -51,6 +51,10 @@ public class StoreSelectionController {
       @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "10") int pageSize) {
     return ApiResponse.ok(new Selection(catalog.selection(context, type, page, pageSize), catalog.counts(context)));
   }
+  @GetMapping("/selection/{id}/detail")
+  public ApiResponse<StoreSelectionCatalog.Detail> selectionDetail(@RequestParam String context, @PathVariable Long id) {
+    return ApiResponse.ok(catalog.selectionDetail(context, id));
+  }
   @PostMapping("/selection")
   public ApiResponse<Boolean> add(@Valid @RequestBody Add input) { return ApiResponse.ok(service.add(input.context(), input.type(), input.productId())); }
   @DeleteMapping("/selection/{id}")

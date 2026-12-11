@@ -37,7 +37,7 @@ public class AccessorySupplyEditAuditService {
     this.jdbc = jdbc; this.json = json; this.identities = identities; this.history = history; this.salePrices = salePrices;
   }
 
-  record StoreSnapshot(long id, long storeId, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
+  record StoreSnapshot(long storeId, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
   record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores,
       List<CatalogSpecChanges.Task> sourceHistory) {}
 
@@ -47,14 +47,14 @@ public class AccessorySupplyEditAuditService {
     writableStores.forEach(salePrices::lockCategories);
     String storeIds = writableStores.isEmpty() ? "NULL" : writableStores.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     var stores = jdbc.query("""
-        SELECT listing.id,listing.store_id,store.store_level_id
+        SELECT listing.store_id,listing.store_category_id,store.store_level_id
         FROM store_accessory_products listing JOIN stores store ON store.id=listing.store_id
         JOIN accessory_products product ON product.id=listing.accessory_product_id
         WHERE listing.accessory_product_id=?
           AND listing.store_id IN (%s)
-        ORDER BY listing.id FOR UPDATE
-        """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("id"), row.getLong("store_id"),
-            storeSnapshot(snapshot, row.getLong("id"), row.getObject("store_level_id", Long.class))), product.getId());
+        ORDER BY listing.store_id FOR UPDATE
+        """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("store_id"),
+            storeSnapshot(snapshot, product.getId(), row.getLong("store_id"), row.getObject("store_category_id", Long.class), row.getObject("store_level_id", Long.class))), product.getId());
     return new EditContext(snapshot, product.getSourceStatus(), stores,
         specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()));
   }
@@ -103,11 +103,11 @@ public class AccessorySupplyEditAuditService {
       if (!exitTargets.lockStore(store.storeId())) { continue; }
       Long level = jdbc.queryForObject("SELECT store_level_id FROM stores WHERE id=?", Long.class, store.storeId());
       if (StoreSalePriceBasis.from(store.snapshot(), level).equals(StoreSalePriceBasis.from(after, level))) { continue; }
-      salePrices.synchronizeSupplyEdit(store.id(), store.snapshot(), after, actor.accountId());
+      salePrices.synchronizeSupplyEdit(store.storeId(), product.getId(), store.snapshot(), after, actor.accountId());
     }
   }
 
-  private JsonNode storeSnapshot(JsonNode source, long listing, Long level) {
+  private JsonNode storeSnapshot(JsonNode source, long productId, long storeId, Long categoryId, Long level) {
     ObjectNode result = (ObjectNode) source.deepCopy();
     result.remove(List.of("供应商", "状态", "下架原因", "详细说明", "下架时间"));
     var tiers = json.createArrayNode();
@@ -126,10 +126,7 @@ public class AccessorySupplyEditAuditService {
       guides.add(safe);
     });
     result.set("指导价", guides);
-    Map<String,Object> listingRow = jdbc.queryForMap("SELECT store_id,store_category_id FROM store_accessory_products WHERE id=?", listing);
-    Long storeId = ((Number) listingRow.get("store_id")).longValue();
-    Long categoryId = listingRow.get("store_category_id") instanceof Number number ? number.longValue() : null;
-    var pricing = salePrices.context(storeId, List.of(listing));
+    var pricing = salePrices.context(storeId, List.of(productId));
     source.path("销售规格").forEach(value -> {
       ObjectNode sku = (ObjectNode) value;
       // Work only on the deep copy; no supplier costs survive in store history.
@@ -143,7 +140,7 @@ public class AccessorySupplyEditAuditService {
       JsonNode tier = null;
       for (JsonNode price : tiers) { if (price.path("skuId").asLong() == sku.path("skuId").asLong()) { tier = price; break; } }
       java.math.BigDecimal base = tier != null && tier.path("price").isNumber() ? tier.path("price").decimalValue() : null;
-      var effective = pricing.effective(listing, sku.path("skuId").asLong(), categoryId, base);
+      var effective = pricing.effective(productId, sku.path("skuId").asLong(), categoryId, base);
       row.set("salePrice", json.valueToTree(effective.amount()));
       row.set("saleCoefficient", json.valueToTree(effective.coefficient()));
       row.put("priceMode", effective.mode());

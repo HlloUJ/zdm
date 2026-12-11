@@ -683,7 +683,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "6bfc1f2657d0b349b1b0d2ecc31c4d44119bb4add213d5777ae7e1e5ca54cd09",
+      "script": "8c0e7f0a54612c865727781aeb17048b3b590667b906668b4b739b4ebf769165",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -701,13 +701,13 @@
       }
     },
     "src/pages/finished-stock/store/index.vue": {
-      "script": "2345cef742d6ea48908a1a03474778ba8c4c0c9880e7d0d1dbd7fd055aee4d79",
+      "script": "07d47d84bcc7dcce134791850d6fa5f8f7954bf11fbcabd826a19b4d780a4ece",
       "actions": {
         "cancel → categoryDialog = false": "view",
         "cancel → closeEdit": "view",
         "cancel → confirm = null": "view",
         "cancel → offShelfVisible = false": "view",
-        "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+        "change → (checked: boolean) => toggleRow(row, checked)": "view",
         "change → activeTab = String($event) as StoreFinishedTab; resetSelection();": "view",
         "change → changeListCategory": "form",
         "change → togglePage": "form",
@@ -776,7 +776,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "4c9201497903487aa4925c57ce6abc51d56fbbeb848cc19c419cd9ced682ff34",
+      "script": "87c40f18471a7d5a36330b837fa50b5418ec842e5569fd4d64ddaf19eaf1a345",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -1173,7 +1173,7 @@
       }
     },
     "src/pages/selection-center/index.vue": {
-      "script": "e51afd968d44eeeed1f1525e8d9932d651e8a49776e20a42b6ce637c563cf1f6",
+      "script": "533313f65e5c057f7d41dd09909e8c74b313deb59d89dca658bdfa4bf5d2be23",
       "actions": {
         "add → add": "single",
         "change → changeBasketPage": "query",
@@ -1193,7 +1193,8 @@
         "click → toggleType(item.value)": "query",
         "close → closeDetail": "view",
         "enter → search": "query",
-        "keydown → openDetail(p)": "view"
+        "keydown → openDetail(p)": "view",
+        "confirm → resultVisible = false": "view"
       }
     },
     "src/pages/slab/color/index.vue": {
@@ -1648,7 +1649,7 @@
       }
     },
     "src/pages/store-bundles/BundleEditor.vue": {
-      "script": "e3c05da75aab7d98d214b8eba000fbc8880b73fbbbe66cfb97ebf8123162d9cf",
+      "script": "657983fdda612201ac813f8dd3d7ffb7a24494a88f431f9282a04f1ddc17c63c",
       "actions": {
         "add → add": "form",
         "confirm → save": "form",
@@ -1721,7 +1722,7 @@
       }
     },
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
-      "script": "97f7428543b9e27cf76b1145581876b7a11183cc405a69298b53ac905663e5eb",
+      "script": "7a32c9b4cfc7ad5426097f498d4fb98dc9b63163248b7f608d717af660d4adc9",
       "actions": {
         "change → switchKind": "query",
         "choose → chooseCategory": "query",
@@ -1777,7 +1778,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "13d35ceb45269feabeecb70aecd73601bb7c9ad3726cf89f3da1615faddd5f50",
+      "script": "11dfdba83622e54f8c032da3e4bebd5ae9d751a335a09eaf9e5b73c7f670b42d",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1862,7 +1863,7 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "e3da52672afa9875cd6deb1bce9a5718b120de785a4d02b7b2980078cfe8c0b3",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "da21b67f9c253ce7231bf769693c52c409813360c709cbf5025e1b896099c2d8",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
@@ -1873,7 +1874,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "28e1d2cf6c842517a0c971ec2711cee659b1864f38f37c7bdcb0b2f6a7d785ef",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "621f409c4ff3c2b04a69c93a9fae433e76c95cd6697eff188686a10f49991c76",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "6b92bd2fa6d8ae2b4b8f1b87e9af486bafa9b291c9f9a64a52ac430b9205e9bc",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -1890,14 +1891,14 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureService.java": "36e34933b0a05355b2640d27c8db614f1890b70d221b1720cf641bba490d5890",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "9b22f319b0eb0c219c919ef482e2be37a6d84d5179844efbcc977eb1bdada6b7",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "bad0de1f286089a375293af9371b69c7b6aa30e7b87b57465613c6db761e7391",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "64e2cecd7ecc2e7a7206c0e42817a9b33b22955c8dc48589ebf84f58e1cb2e35",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "01e1aff85305bff9a5d91fe8ee5f0a3d9c7a2422882d5e8e19db896363189c55",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "a7d88f945e35b3f4a8167e11076af8b2e51609967a5fd6be42b2ffc3995123a8",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "ff00ac1a8857f4b68c45f76121f637cef46ca059e78167b9e9b7d525643e1afa",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "fe9d95c1daaf5fb90517652debb36d7aa1495736e5133599e2ac0f3450bdf89a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "b36fbc51396b43e38febc1cf8c971f61618ee4046a7adf981c3d53628f259b68",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "8081d9fe57a3497bab5da53aa83495d02c6e223250e10b126e9dff30ac8db597",
-    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "9a97d570e93790dabbb4fc0c87232a039699bc047c857bc403ec2f94b61c1ea9",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "d08e109a517917790ee4399f64ec2dab8992182a814b822933346e490ecabf0b",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
+    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "94133019cde775e42ae59a65b5125fbd85e57f87b581091e8067dc838719b96b",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",
@@ -1920,35 +1921,155 @@
     "src/services/finishedProducts.ts": "be074eca2a2bd8b3c6a7bd7c3c66dfb6ba52d49ac16873b9667669018e2cee80",
     "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
-    "src/services/productAllBatchShelf.ts": "e0a375da8e7ec5e5a5120af9eba54c22c86d38276cfee61d689f5f1275828fd9",
-    "src/services/productBatchDelete.ts": "d9e266a4777681d53ad70c5c68efb5a2694f081db5e386dccd9a36a2a4b6cf75",
+    "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
+    "src/services/productBatchDelete.ts": "bfb5b32d7e8d4194366a3fa2089c13deb4867ba659cf63170b42ff31ddcdac01",
     "src/services/productCategories.ts": "ddc032c2427d3a5fffa0170d177b0d7815a1c05b2c42ec7adfaebf929c5cf5b3",
     "src/services/slabColors.ts": "ff06c7b43bac424f3887c93b448888d0743f9019b47e0fe4e263d4134e94c3f3",
     "src/services/slabGrades.ts": "efd7e152cee269ba9f801cee2819e93563bdebc8d6065ccba711fe217e6348eb",
     "src/services/slabOrigins.ts": "613f4cdf780f7a1dccecdef9f63b587bde3bddf831a2c4e301c2f2f879605363",
     "src/services/slabTextures.ts": "3baf894387d4465b8a2767751d9e527b2486a273124644963a0469c001ff64cd",
     "src/services/slabVarieties.ts": "c49e1428c48ebdcb48f7cb5a9354e630911bfe483da3d0623ce886db91c279dc",
-    "src/services/storeAccessoryStock.ts": "f9124fa4c1767d0c85328b67b48971280ae084affc6f1a58b8a2b9b26d782d53",
+    "src/services/storeAccessoryStock.ts": "8960e6e7cba13bdfc6b9c8110478a3bd895f8db7fe5e7143161d42f4265a21c0",
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
-    "src/services/storeFinishedStock.ts": "e7f6f8a345f2d015578e370a4103ab2a5fd3fdabf813bd8cf49e4579e59414eb",
+    "src/services/storeFinishedStock.ts": "2ff4e0eb28ddd1a1aaae43ea0aa48e54e76c880ad884d902b3d9f3c2f255219f",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
-    "src/services/storeSelectionCenter.ts": "a893cab4444e123353c1449a9e87cb2b1a96261c48fcbe8786dc4a2dff56e22c",
+    "src/services/storeSelectionCenter.ts": "50c54c319bca47267cf5925e8d0964e4a2ddd7a2df30071ea68eabdc0e73666b",
     "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
     "src/services/suppliers.ts": "f5579765b4b38f877224844aebae45b01fb96f416025ebf2c8f46561fc032d1b",
     "src/services/templateVersions.ts": "42e913c2dbedd6d4d02f03496d3506a1b90026d5765489690684d3c0baf53114",
     "src/utils/submitValidation.ts": "9c992f808de42cf274883ec1df1c857d3594fc912056070c335b03f783182d81",
     "src/services/productBatchFeedback.ts": "1fbc6bc81362257c4caf08559614018de4027781013f9f38f8cc349e59a4e894",
     "src/pages/finished-stock/store/storeSalePriceLines.ts": "030022d460fdabcf0397b23b3203de0648a710a09022db3f2e56687d866447e0",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreBatchCategoryRequest.java": "4c0cdf1704dcf94c4be915c1283f555c649e0efee6a680fdd9b3597ea93f693f",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreBatchCategoryRequest.java": "9d8ed1a230f64b59d1c9332cd367c493d90479fa1374947372c519b52e210c17",
     "src/services/storeServices.ts": "1fd2049c39c5363eface2e56f0a66b95017efa38507c02ed39442dba2b54be86",
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "b3c917b413139259397dee547c6977535083f6cb53c5f49e59b3e38c47948e7d",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "cff5eef0061d276a54fe9e011824023e3cef19ea2e64087136400dea8379ed96",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "f38a532568fde7b6e22b2fd508a8428c22d499e4807974826a50202d14d8a741"
   },
   "approvedChanges": {
+    "src/pages/store-bundles/editor/CatalogSearch.vue": {
+      "baseSha256": "426e331f27b4fcde2c2df9da7fcf843723fc1e9321501fa7c8dfb41c92eb151a",
+      "patchCount": 2,
+      "patches": [
+        {
+          "before": "<t-form-item class=\"ds-stock-field\" :label-width=\"0\">",
+          "after": "<t-form-item v-if=\"showStockFilter\" class=\"ds-stock-field\" :label-width=\"0\">"
+        },
+        {
+          "before": "  filters: CatalogFilters;\n  storeCategoryTrees:",
+          "after": "  filters: CatalogFilters;\n  showStockFilter: boolean;\n  storeCategoryTrees:"
+        }
+      ]
+    },
+    "src/pages/store-bundles/index.vue": {
+      "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
+      "patchCount": 19,
+      "patches": [
+        {
+          "before": "    const c = await getCatalog();",
+          "after": "    const c = await getCatalog(!original);"
+        },
+        {
+          "before": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.id.split(':')[1]));\n    if (seq !== detailSeq) return;\n",
+          "after": "    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n"
+        },
+        {
+          "before": "          >\n          <footer class=\"bh-pagination\">\n            <t-pagination\n              v-model:current=\"page\"\n              :page-size=\"10\"\n              :total=\"result?.total ?? 0\"\n              :total-content=\"() => '共 ' + (result?.total ?? 0) + (grouped ? ' 款商品' : ' 套')\"\n              :show-page-size=\"false\"\n              :show-jumper=\"false\"\n            />\n          </footer>\n        </div>\n",
+          "after": "          >\n          <AdminPagination v-model:current=\"page\" v-model:page-size=\"pageSize\" :total=\"result?.total ?? 0\" />\n        </div>\n"
+        },
+        {
+          "before": "import AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport { AdminConfirmDialog, AdminDialog } from '@/components/foundation';\nimport { getLoginUser } from '@/services/auth';\n",
+          "after": "import AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport { AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';\nimport { getLoginUser } from '@/services/auth';\n"
+        },
+        {
+          "before": "  page = ref(1),\n  keyword = ref(''),\n",
+          "after": "  page = ref(1),\n  pageSize = ref(10),\n  keyword = ref(''),\n"
+        },
+        {
+          "before": "  try {\n    const data = await getPage(tab.value, applied.value, exact.value, page.value);\n    if (seq !== listSeq) return;\n    context.value = data.context;\n    const last = Math.max(1, Math.ceil(data.page.total / 10));\n    if (page.value > last) {\n",
+          "after": "  try {\n    const data = await getPage(tab.value, applied.value, exact.value, page.value, pageSize.value);\n    if (seq !== listSeq) return;\n    context.value = data.context;\n    const last = Math.max(1, Math.ceil(data.page.total / pageSize.value));\n    if (page.value > last) {\n"
+        },
+        {
+          "before": "watch(\n  [page, tab, applied, exact],\n  () => {\n",
+          "after": "watch(\n  [page, pageSize, tab, applied, exact],\n  () => {\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "        />\n      </div>\n    </Transition>\n    <SelectionDetail :detail=\"detail?.record ?? null\" @close=\"detail = null\">\n      <template #sku-price=\"{ value }\">\n        <span :class=\"{ 'bh-warning-text': value == null }\">{{ detailSkuPrice(value) }}</span>\n      </template>\n",
+          "after": "        />\n      </div>\n    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      :pending-store-spec-ids=\"detail?.pendingSpecIds\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n      <template #sku-price=\"{ value }\">\n        <span :class=\"{ 'bh-warning-text': value == null }\">{{ detailSkuPrice(value) }}</span>\n      </template>\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "          <t-button\n            v-if=\"editing && editor\"\n            theme=\"primary\"\n            :disabled=\"editor.selected.has(detail.product.id) || !!unavailableState(detail.product)\"\n            @click=\"editor.add(detail.product)\"\n            >{{ editor.selected.has(detail.product.id) ? '已添加到组合' : '添加到组合' }}</t-button\n          >\n",
+          "after": "          <t-button\n            v-if=\"editing && editor\"\n            theme=\"primary\"\n            :disabled=\"editor.selected.has(detail.product.id) || !detail.canAdd\"\n            @click=\"editor.add(detail.product)\"\n            >{{ editor.selected.has(detail.product.id) ? '已添加到组合' : '添加到组合' }}</t-button\n          >\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport registry from '@/components/foundation/actions/button-functions.json';\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { categoryTree, type CategoryNode, type CenterDetail } from '@/services/storeSelectionCenter';\nimport SelectionDetail from '@/pages/selection-center/components/SelectionDetail.vue';\nimport { getStoreFinishedProduct } from '@/services/storeFinishedStock';\nimport { getStoreFinishedProduct as getAccessory } from '@/services/storeAccessoryStock';\nimport BrowseLayouts from './BrowseLayouts.vue';\nimport ProductAutocomplete from './ProductAutocomplete.vue';\nimport BundleEditor from './BundleEditor.vue';\nimport {\n  money,\n  unavailableState,\n  type Product,\n  type Bundle,\n  type BundleAction,\n  type BundleBatchAction,\n} from './bundleModel';\nimport { getPage, suggest, getCatalog, actOnBundles, type Results, type Tab } from './api';\nimport './layout.css';\n\nconst names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };\n",
+          "after": "import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport registry from '@/components/foundation/actions/button-functions.json';\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { categoryTree, type CategoryNode } from '@/services/storeSelectionCenter';\nimport SelectionDetail from '@/pages/selection-center/components/SelectionDetail.vue';\nimport { bundleProductDetail } from './productDetailModel';\nimport BrowseLayouts from './BrowseLayouts.vue';\nimport ProductAutocomplete from './ProductAutocomplete.vue';\nimport BundleEditor from './BundleEditor.vue';\nimport {\n  money,\n  type Product,\n  type Bundle,\n  type BundleAction,\n  type BundleBatchAction,\n} from './bundleModel';\nimport { getPage, suggest, getCatalog, getProductDetail, actOnBundles, type Results, type Tab } from './api';\nimport './layout.css';\n\nconst names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<{ product: Product; record: CenterDetail } | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n",
+          "after": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<(ReturnType<typeof bundleProductDetail> & { product: Product; canAdd: boolean }) | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "async function edit(original?: Bundle) {\n  const seq = ++editorSeq;\n  try {\n    const c = await getCatalog(!original);\n    if (seq !== editorSeq) return;\n    if (context.value && c.context !== context.value) {\n      await refresh();\n      return;\n    }\n    editorClosing.value = false;\n    editing.value = {\n      original,\n      products: c.products,\n      context: c.context,\n      trees: { finished: categoryTree(c.categories, 'finished'), accessory: categoryTree(c.categories, 'accessory') },\n",
+          "after": "async function edit(original?: Bundle) {\n  const seq = ++editorSeq;\n  try {\n    const c = await getCatalog(!original, original?.id);\n    if (seq !== editorSeq) return;\n    if (context.value && c.context !== context.value) {\n      await refresh();\n      return;\n    }\n    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n      trees: { finished: categoryTree(c.categories, 'finished'), accessory: categoryTree(c.categories, 'accessory') },\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  if (p.sourceStatus === '彻底删除') {\n    adminFeedback.warning('该商品已删除，无法查看详情');\n    return;\n  }\n  const seq = ++detailSeq;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n    detail.value = {\n      product: p,\n      record: {\n        product: {\n          type,\n          id: r.productId,\n          name: r.name,\n          categoryId: r.categoryId ?? null,\n          sourceCreatedAt: r.createdAt ?? '',\n          imageUrl: r.imageUrl ?? null,\n          priceMin: p.price ? Number(p.price[0]) : null,\n          priceMax: p.price ? Number(p.price[1]) : null,\n          soldOut: p.sourceStatus === '已售完',\n          addedToStore: true,\n          inSelection: false,\n          selectedByName: null,\n          canAdd: false,\n          reasons: [],\n          selectionId: null,\n          addedAt: null,\n        },\n        information: {\n          ...r,\n          categoryName: r.storeCategoryName || '未设置门店分类',\n          videoUrl: r.videoUrl ?? null,\n          detail: r.detail ?? '',\n          attributeNames: r.attributeNames ?? {},\n          skus: r.skus.map((s) => ({\n            ...s,\n            displayMode: s.displayMode ?? 'single',\n            partnerPrice: r.storeCategoryId ? s.salePrice : null,\n          })),\n        },\n      },\n    };\n  } catch (e) {\n    if (seq === detailSeq) fail(e);\n  }\n}\nwatch(\n",
+          "after": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nfunction refreshDisplayedProduct(product: Product, canAdd: boolean) {\n  const current = result.value;\n  const replace = (previous: Product) => previous.id === product.id ? product : previous;\n  const updateBundle = (bundle: Bundle) => ({\n    ...bundle,\n    members: bundle.members.map((member) => ({ ...member, product: replace(member.product) })),\n  });\n  if (current) {\n    result.value = {\n      ...current,\n      bundles: current.bundles.map(updateBundle),\n      hits: current.hits.map((hit) => ({ product: replace(hit.product), matches: hit.matches.map(updateBundle) })),\n    };\n  }\n  if (editing.value) {\n    const products = canAdd\n      ? editing.value.products.map(replace)\n      : editing.value.products.filter((candidate) => candidate.id !== product.id);\n    editing.value = { ...editing.value, products };\n    editor.value?.refreshProduct(product);\n  }\n}\n\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  const seq = ++detailSeq;\n  const openedEditor = editor.value;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const creating = !!editing.value && !editing.value.original;\n    const latest = await getProductDetail(type, p.displayId, creating);\n    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      ...bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n  } catch (e) {\n    if (seq !== detailSeq || openedEditor !== editor.value) return;\n    const reason = getSafeErrorMessage(e);\n    if (reason === '本门店商品不存在或不可访问' || reason === '来源商品不存在') {\n      adminFeedback.warning('该商品已删除，无法查看详情');\n      return;\n    }\n    fail(e);\n  }\n}\nwatch(\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "      >\n        <BundleEditor\n          ref=\"editor\"\n          :context=\"editing.context\"\n          :original=\"editing.original\"\n          :trees=\"editing.trees\"\n",
+          "after": "      >\n        <BundleEditor\n          ref=\"editor\"\n          :key=\"editing.session\"\n          :context=\"editing.context\"\n          :original=\"editing.original\"\n          :trees=\"editing.trees\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "  editorLayer = ref<HTMLElement>();\nconst editorClosing = ref(false);\nconst editing = shallowRef<{\n  original?: Bundle;\n  context: string;\n  products: Product[];\n",
+          "after": "  editorLayer = ref<HTMLElement>();\nconst editorClosing = ref(false);\nconst editing = shallowRef<{\n  session: number;\n  original?: Bundle;\n  context: string;\n  products: Product[];\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n",
+          "after": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      session: seq,\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      :pending-store-spec-ids=\"detail?.pendingSpecIds\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n",
+          "after": "    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<(ReturnType<typeof bundleProductDetail> & { product: Product; canAdd: boolean }) | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n",
+          "after": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<{ record: ReturnType<typeof bundleProductDetail>; product: Product; canAdd: boolean } | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      ...bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n",
+          "after": "    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      record: bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n"
+        }
+      ]
+    },
     "src/components/AdminTopNav.vue": {
       "baseSha256": "9677f792262aaf73a7701fa412194f10bc5621bf49976bedb26ae57b6a17f70f",
       "patchCount": 6,
@@ -3177,7 +3298,7 @@
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 93,
+      "patchCount": 97,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3684,12 +3805,28 @@
         {
           "before": "          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),",
           "after": "          !priceComplete(item),"
+        },
+        {
+          "before": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n",
+          "after": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => ({ id: props.product.productId, specChanges: props.product.specChanges }));\nconst lastSpecDimensionKey = computed(() =>\n"
+        },
+        {
+          "before": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.id);\n    props.product.skus.forEach((item) => {\n",
+          "after": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.productId);\n    props.product.skus.forEach((item) => {\n"
+        },
+        {
+          "before": "});\nconst formOperation = useOperationPreflight(() => props.product.id);\nformOperation.onInvalidate(() => { saving.value = false; });\n",
+          "after": "});\nconst formOperation = useOperationPreflight(() => props.product.productId);\nformOperation.onInvalidate(() => { saving.value = false; });\n"
+        },
+        {
+          "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
+          "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
         }
       ]
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 114,
+      "patchCount": 157,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4273,6 +4410,178 @@
         {
           "before": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      ids.forEach((id) => delete shelfErrors[id]);\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n",
           "after": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n"
+        },
+        {
+          "before": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.id === editingId && priceEditable\"\n          :key=\"editingId\"\n",
+          "after": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.productId === editingId && priceEditable\"\n          :key=\"editingId\"\n"
+        },
+        {
+          "before": "              class=\"finished-stock-table\"\n              row-key=\"id\"\n              :data=\"pageRows\"\n",
+          "after": "              class=\"finished-stock-table\"\n              row-key=\"productId\"\n              :data=\"pageRows\"\n"
+        },
+        {
+          "before": "                ><t-checkbox\n                  :checked=\"selected.includes(row.id)\"\n                  @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n              /></template>\n",
+          "after": "                ><t-checkbox\n                  :checked=\"selectedIds.has(row.productId)\"\n                  @change=\"(checked: boolean) => toggleRow(row, checked)\"\n              /></template>\n"
+        },
+        {
+          "before": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.id}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n",
+          "after": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.productId}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n"
+        },
+        {
+          "before": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.id}`)\" size=\"small\" />\n                      </span>\n",
+          "after": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.productId}`)\" size=\"small\" />\n                      </span>\n"
+        },
+        {
+          "before": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.id}`))\"\n      :action=\"confirm?.label || ''\"\n",
+          "after": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.productId}`))\"\n      :action=\"confirm?.label || ''\"\n"
+        },
+        {
+          "before": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n",
+          "after": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport { storeEditVersions, type StoreProductSelection } from '@/services/storeProductSelection';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n"
+        },
+        {
+          "before": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst user = getLoginUser();\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(user, `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(user, `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n",
+          "after": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst storeContext = computed(() => {\n  const user = getLoginUser();\n  return [user.tenantId, user.storeId, user.identityId].join(':');\n});\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(getLoginUser(), `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(getLoginUser(), `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n"
+        },
+        {
+          "before": "}\nconst selected = ref<number[]>([]);\n\n",
+          "after": "}\nconst selected = ref<StoreProductSelection[]>([]);\nconst selectedIds = computed(() => new Set(selected.value.map(row => row.productId)));\n\n"
+        },
+        {
+          "before": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(rows.value, descending.value)\n  ).filter(\n",
+          "after": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(descending.value ? rows.value : [...rows.value].reverse(), descending.value)\n  ).filter(\n"
+        },
+        {
+          "before": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.id));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selected.value.includes(id)),\n);\n",
+          "after": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.productId));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selectedIds.value.has(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selectedIds.value.has(id)),\n);\n"
+        },
+        {
+          "before": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ ids: number[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; ids?: number[] } | null>(null);\nconst {\n",
+          "after": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ products: StoreProductSelection[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; products?: StoreProductSelection[] } | null>(null);\nconst {\n"
+        },
+        {
+          "before": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const ids = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  const names = new Map(rows.value.map(row => [row.id, row.productId]));\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(ids, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = { ...result, failures: result.failures.map(f => ({ ...f, id: names.get(f.id) ?? f.id })) };\n    categoryDialog.value = false;\n",
+          "after": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const products = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(products, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = result;\n    categoryDialog.value = false;\n"
+        },
+        {
+          "before": "  selected,\n  activeTab,\n);\n",
+          "after": "  selected,\n  () => storeContext.value + '/' + activeTab.value,\n);\n"
+        },
+        {
+          "before": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', ids: [...selected.value] };\n  else if (action === 'batch-purge') {\n",
+          "after": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', products: [...selected.value] };\n  else if (action === 'batch-purge') {\n"
+        },
+        {
+          "before": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', ids: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n",
+          "after": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', products: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n"
+        },
+        {
+          "before": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.id}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row.id], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n      }\n",
+          "after": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.productId}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.productId}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.productId));\n      }\n"
+        },
+        {
+          "before": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n",
+          "after": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.productId } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n"
+        },
+        {
+          "before": "async function load() {\n  loading.value = true;\n",
+          "after": "async function load() {\n  const context = storeContext.value;\n  loading.value = true;\n"
+        },
+        {
+          "before": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n",
+          "after": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    if (context !== storeContext.value) return;\n    rows.value = products;\n"
+        },
+        {
+          "before": "  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    loading.value = false;\n  }\n",
+          "after": "  } catch (error) {\n    if (context === storeContext.value) adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    if (context === storeContext.value) loading.value = false;\n  }\n"
+        },
+        {
+          "before": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n",
+          "after": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(products: StoreProductSelection[], isCurrent: () => boolean = () => true, preflight = false) {\n  const context = storeContext.value;\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n"
+        },
+        {
+          "before": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent()) return false;\n    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n    if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');\n    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    return !missing;\n  } catch (error) {\n",
+          "after": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent() || context !== storeContext.value) return false;\n    rows.value = latest;\n    const versions = new Map(latest.map(row => [row.productId, row.editVersion]));\n    selected.value = selected.value.filter(row => versions.has(row.productId));\n    const unavailable = products.find(row => versions.get(row.productId) !== row.editVersion || !versions.has(row.productId));\n    if (!unavailable) return true;\n    const message = versions.has(unavailable.productId) ? '该商品已重新选入，请刷新后再操作' : '商品不存在或不可访问';\n    if (preflight) throw new OperationBlockedError(message);\n    adminFeedback.warning(message);\n    return false;\n  } catch (error) {\n"
+        },
+        {
+          "before": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row.id]))) return;\n  const latest = rows.value.find((item) => item.id === row.id);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function toggleRow(id: number, checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n}\nasync function togglePage(checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id));\n    selected.value = [...new Set([...selected.value, ...available])];\n  } else selected.value = selected.value.filter((id) => !ids.includes(id));\n}\n",
+          "after": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row]))) return;\n  const latest = rows.value.find((item) => item.productId === row.productId);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function selectProducts(products: StoreProductSelection[], checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability(products, isCurrent)) || !isCurrent()) return;\n  const ids = new Set(products.map(row => row.productId));\n  if (checked) {\n    selected.value = [...selected.value, ...products.filter(row => !selectedIds.value.has(row.productId))\n      .map(({ productId, editVersion }) => ({ productId, editVersion }))];\n  } else {\n    selected.value = selected.value.filter(row => !ids.has(row.productId));\n  }\n}\nfunction toggleRow(row: StoreProductSelection, checked: boolean) {\n  return selectProducts([row], checked);\n}\nfunction togglePage(checked: boolean) {\n  return selectProducts(pageRows.value, checked);\n}\n"
+        },
+        {
+          "before": "  try {\n    const latest = await getStoreFinishedProduct(row.id);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    detailVisible.value = true;\n",
+          "after": "  try {\n    const latest = await getStoreFinishedProduct(row.productId);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.productId === latest.productId ? latest : item));\n    detailVisible.value = true;\n"
+        },
+        {
+          "before": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
+          "after": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.productId === product.productId ? product : item));\n  await closeEdit();\n"
+        },
+        {
+          "before": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [product.id], batch: false };\n    offShelf.reason = '';\n",
+          "after": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [product], batch: false };\n    offShelf.reason = '';\n"
+        },
+        {
+          "before": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [...selected.value], batch: true };\n    offShelf.reason = '';\n",
+          "after": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [...selected.value], batch: true };\n    offShelf.reason = '';\n"
+        },
+        {
+          "before": "  }\n  confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };\n}\n",
+          "after": "  }\n  confirm.value = { kind: action.kind, label: action.label, products: [...selected.value] };\n}\n"
+        },
+        {
+          "before": "  if (submittingOffShelf.value) return;\n  const ids = pendingOffShelf.value?.ids;\n  if (!ids) return;\n  if (!(await refreshAvailability(ids))) {\n    offShelfVisible.value = false;\n",
+          "after": "  if (submittingOffShelf.value) return;\n  const pending = pendingOffShelf.value;\n  const products = pending?.products;\n  if (!pending || !products) return;\n  if (!(await refreshAvailability(products)) || pending !== pendingOffShelf.value) {\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "before": "  }\n  const pending = pendingOffShelf.value;\n  if (!pending) return;\n  submittingOffShelf.value = true;\n",
+          "after": "  }\n  submittingOffShelf.value = true;\n"
+        },
+        {
+          "before": "      await Promise.all(\n        pending.ids.map(async (id) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [id],\n            'offShelf',\n",
+          "after": "      await Promise.all(\n        pending.products.map(async (product) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [product],\n            'offShelf',\n"
+        },
+        {
+          "before": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.ids[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n",
+          "after": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.products[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "before": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.ids))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n",
+          "after": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.products))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n"
+        },
+        {
+          "before": "  if (action.kind === 'shelf' && action.product) {\n    const id = action.product.id;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([id], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n        if (!current()) return;\n",
+          "after": "  if (action.kind === 'shelf' && action.product) {\n    const product = action.product;\n    const id = product.productId;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([product], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(product, 'selling');\n        if (!current()) return;\n"
+        },
+        {
+          "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n",
+          "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([product], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "before": "  confirming.value = true;\n  const ids = action.ids ?? (action.product ? [action.product.id] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.ids) {\n      const ids = [...action.ids];\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const displayIds = Object.fromEntries(rows.value.map((row) => [row.id, row.productId]));\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n",
+          "after": "  confirming.value = true;\n  const products = action.products ?? (action.product ? [action.product] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.products) {\n      const ids = products.map(row => row.productId);\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const versions = storeEditVersions(products);\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n"
+        },
+        {
+          "before": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, displayIds)\n            : await shelfProductsFromAll(resource, ids, displayIds);\n      } catch (error) {\n",
+          "after": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, versions)\n            : await shelfProductsFromAll(resource, ids, versions);\n      } catch (error) {\n"
+        },
+        {
+          "before": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(ids))) {\n      confirm.value = null;\n",
+          "after": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(products))) {\n      confirm.value = null;\n"
+        },
+        {
+          "before": "    }\n    const selectedCount = action.ids?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product.id);\n    else if (action.kind === 'batch-purge' && action.ids)\n      await Promise.all(\n        action.ids.map(async (id) => {\n          await purgeStoreFinishedProducts([id]);\n          rows.value = rows.value.filter((item) => item.id !== id);\n        }),\n",
+          "after": "    }\n    const selectedCount = action.products?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product);\n    else if (action.kind === 'batch-purge' && action.products)\n      await Promise.all(\n        action.products.map(async (product) => {\n          await purgeStoreFinishedProducts([product]);\n          rows.value = rows.value.filter(item => item.productId !== product.productId);\n        }),\n"
+        },
+        {
+          "before": "            : 'warehouse';\n      if (action.ids)\n        await Promise.all(\n          action.ids.map(async (id) => {\n            const changed = await changeStoreFinishedStatusBatch([id], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product.id, target);\n    }\n",
+          "after": "            : 'warehouse';\n      if (action.products)\n        await Promise.all(\n          action.products.map(async (product) => {\n            const changed = await changeStoreFinishedStatusBatch([product], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product, target);\n    }\n"
+        },
+        {
+          "before": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(ids)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n",
+          "after": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(products)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n"
+        },
+        {
+          "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
+          "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
         }
       ]
     },
@@ -4421,7 +4730,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 227,
+      "patchCount": 229,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5448,6 +5757,18 @@
         {
           "before": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n",
           "after": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <span :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <t-form-item\n                            v-if=\"layeredSpecError(row.id, field.key)\"\n                            label-width=\"0\"\n                            v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                          >\n                            {{ row[field.key] || '-' }}\n                          </t-form-item>\n                          <span v-else :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n",
+          "after": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n  const errors = new Map<number, Record<string, string>>();\n  if (!specSubmitted.value || isOperationsEdit.value) return errors;\n  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));\n  const activeIds = new Set(specRows.value.map(({ id }) => id));\n  const rows = salesSpecRows.value;\n  rows.forEach((row, rowIndex) => {\n    const rowErrors: Record<string, string> = {};\n    for (const field of fields) {\n      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};\n      // A merged cell must show the error even if it comes from a row below the visible cell.\n      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {\n        if (!activeIds.has(member.id)) continue;\n        const message = attributeMessage(field, member[field.key], member);\n        if (message) {\n          rowErrors[field.key] = message;\n          break;\n        }\n      }\n    }\n    errors.set(row.id, rowErrors);\n  });\n  return errors;\n});\nconst layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n"
         }
       ]
     },
@@ -6650,7 +6971,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 33,
+      "patchCount": 42,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6801,6 +7122,42 @@
         {
           "before": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n",
           "after": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" preserve-sku-order :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n"
+        },
+        {
+          "before": "} from '@/services/storeSelectionCenter';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n",
+          "after": "} from '@/services/storeSelectionCenter';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n"
+        },
+        {
+          "before": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n                  <div>\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n",
+          "after": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <t-image v-if=\"p.imageUrl\" :key=\"p.imageUrl\" class=\"basket-thumbnail\" :src=\"p.imageUrl\" :alt=\"p.name\" fit=\"cover\" shape=\"round\">\n                    <template #loading><t-icon name=\"image\" /></template>\n                    <template #error><span role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span></template>\n                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'admin', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n"
+        },
+        {
+          "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
+          "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
+        },
+        {
+          "before": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n",
+          "after": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError, OperationBlockedError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n"
+        },
+        {
+          "before": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n",
+          "after": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  centerSelectionDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n"
+        },
+        {
+          "before": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n",
+          "after": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  closeDetail();\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n"
+        },
+        {
+          "before": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  if (!context.value || detailPendingKey.value === keyOf(p)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = trackProductRead();\n  try {\n    const response = await centerDetail(context.value.key, p.type, p.id);\n    if (seq !== detailSequence) return;\n    Object.assign(response.product, confirmed.get(keyOf(p)));\n    updateProduct(p, response.product);\n    detail.value = response;\n  } catch (e) {\n    if (seq === detailSequence) fail(e);\n  } finally {\n    pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n",
+          "after": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  const owner = context.value?.key;\n  const fromBasket = view.value === 'basket';\n  const selectionId = fromBasket ? p.selectionId : null;\n  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = selectionId == null ? trackProductRead() : null;\n  try {\n    const response = selectionId == null\n      ? await centerDetail(owner, p.type, p.id)\n      : await centerSelectionDetail(owner, selectionId);\n    if (seq !== detailSequence) return;\n    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;\n    if (confirmed) {\n      Object.assign(response.product, confirmed.get(keyOf(p)));\n      updateProduct(p, response.product);\n    }\n    detail.value = response;\n  } catch (e) {\n    if (seq !== detailSequence) return;\n    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);\n    else fail(e);\n  } finally {\n    if (confirmed) pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n"
+        },
+        {
+          "before": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  detail.value = null;\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n",
+          "after": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  closeDetail();\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  closeDetail();\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n"
+        },
+        {
+          "before": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      ><t-alert theme=\"warning\"",
+          "after": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      @confirm=\"resultVisible = false\"\n      ><t-alert theme=\"warning\""
         }
       ]
     },
@@ -9421,6 +9778,24 @@
           "after": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip),\n:global(.product-name-tooltip .t-popup__content) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active),\n:global(.product-name-tooltip[data-popper-reference-hidden]) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n"
         }
       ]
+    },
+    "src/pages/store-bundles/BundleEditor.vue": {
+      "baseSha256": "bd4391a590214bf68b64700dc74524aa073561e1c10d1619e91e7b3823433a77",
+      "patchCount": 2,
+      "patches": [
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  members.value.push({ product: p, quantity: 1 });\n  error.value = '';\n}\nfunction remove(p: Product) {\n  if (saving.value) return;\n  members.value = members.value.filter((m) => m.product.id !== p.id);\n",
+          "after": "  members.value.push({ product: p, quantity: 1 });\n  error.value = '';\n}\nfunction refreshProduct(product: Product) {\n  const member = members.value.find((item) => item.product.id === product.id);\n  if (member) member.product = product;\n}\nfunction remove(p: Product) {\n  if (saving.value) return;\n  members.value = members.value.filter((m) => m.product.id !== p.id);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "    saving.value = false;\n  }\n}\ndefineExpose({ add, selected });\n</script>\n",
+          "after": "    saving.value = false;\n  }\n}\ndefineExpose({ add, refreshProduct, selected });\n</script>\n"
+        }
+      ]
     }
   },
   "concurrentRevisions": [
@@ -10173,6 +10548,48 @@
     {
       "source": "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java",
       "sha256": "b96e5c0e95b6f7c9e889695cb25c04efb2964afac36a882b62a74259ea811a88",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "bc13221299879e9879af7d41789ef5bc0e743bf91c8be96cb2f7d6830a0a5d73",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/router/index.ts",
+      "sha256": "4831c53f82037dd5e079dacee3ee7a11eeaac79399d3cdd2856233ba06f6d34d",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/router/index.ts",
+      "sha256": "90a12135522f37b701fc3266966706bd0a027eadc6f6d67aa77f72f986373a5a",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
+      "sha256": "ba55f56c00c8fe56c2bcbef5725bdd534ea03cf16214cec4e39bc4fd87058c88",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
+      "sha256": "8d735cde96041dfebba8661ed00503162370f0599f67796889e82c368ab10b95",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "7591acf33fbbeed79e9d3d91ac6cc0662e5ea9e57f4139d5432c39c201f757e0",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "335e09487172da6df12ef1c5af56663f2cb25b7b5ecee685fb8ce20de71a0333",
       "pages": {},
       "beforeChanges": {}
     }

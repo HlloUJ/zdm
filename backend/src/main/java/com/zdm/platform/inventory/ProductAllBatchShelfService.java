@@ -40,13 +40,13 @@ public class ProductAllBatchShelfService {
     transaction=new TransactionTemplate(manager);
     transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
-  public OperationsBatchShelfService.Result shelf(String resource, List<Long> requested) {
-    return execute(resource, requested, false);
+  public OperationsBatchShelfService.Result shelf(String resource, List<Long> requested, java.util.Map<Long,String> editVersions) {
+    return execute(resource, requested, false, editVersions);
   }
-  public OperationsBatchShelfService.Result delete(String resource, List<Long> requested) {
-    return execute(resource, requested, true);
+  public OperationsBatchShelfService.Result delete(String resource, List<Long> requested, java.util.Map<Long,String> editVersions) {
+    return execute(resource, requested, true, editVersions);
   }
-  private OperationsBatchShelfService.Result execute(String resource, List<Long> requested, boolean deleting) {
+  private OperationsBatchShelfService.Result execute(String resource, List<Long> requested, boolean deleting, java.util.Map<Long,String> editVersions) {
     boolean store=resource.startsWith("store-");
     String kind=switch(resource) {
       case "finished-products", "store-finished-products" -> "finished-stock-management";
@@ -66,7 +66,7 @@ public class ProductAllBatchShelfService {
     for(Long id:ids) {
       try {
         transaction.executeWithoutResult(status -> {
-          if(store) { shelfStore(resource,prefix,id,deleting); }
+          if(store) { shelfStore(resource,prefix,id,deleting,StoreProductEditVersion.forProduct(editVersions,id)); }
           else { shelfSource(resource,prefix,id,deleting); }
         });
       } catch(AccessDeniedException error) {
@@ -114,25 +114,25 @@ public class ProductAllBatchShelfService {
       default -> throw new IllegalArgumentException("商品模块不正确");
     }
   }
-  private void shelfStore(String resource,String prefix,Long id,boolean deleting) {
+  private void shelfStore(String resource,String prefix,Long id,boolean deleting,String version) {
     var store=scopes.require();
     boolean isAccessory="store-accessory-products".equals(resource);
     String kind=isAccessory?"accessory":"finished";
     // Match single-item shelving: source, category rules, then listing. Deletion does not lock pricing.
-    var sourceIds=jdbc.queryForList("SELECT "+kind+"_product_id FROM store_"+kind+"_products WHERE id=? AND tenant_id=? AND store_id=?",Long.class,id,store.tenantId(),store.storeId());
+    var sourceIds=jdbc.queryForList("SELECT "+kind+"_product_id FROM store_"+kind+"_products WHERE "+kind+"_product_id=? AND tenant_id=? AND store_id=?",Long.class,id,store.tenantId(),store.storeId());
     if(sourceIds.isEmpty()) { throw new AccessDeniedException("商品不存在或无权操作"); }
     var stocks=jdbc.queryForList("SELECT total_stock FROM "+kind+"_products WHERE id=? FOR UPDATE",Integer.class,sourceIds.getFirst());
     if (!deleting) {
       if (isAccessory) { accessorySalePrices.lockCategories(store.storeId()); }
       else { finishedSalePrices.lockCategories(store.storeId()); }
     }
-    var states=jdbc.queryForList("SELECT status FROM store_"+kind+"_products WHERE id=? AND tenant_id=? AND store_id=? FOR UPDATE",String.class,id,store.tenantId(),store.storeId());
+    var states=jdbc.queryForList("SELECT status FROM store_"+kind+"_products WHERE "+kind+"_product_id=? AND tenant_id=? AND store_id=? FOR UPDATE",String.class,id,store.tenantId(),store.storeId());
     if(states.isEmpty() || stocks.isEmpty()) { throw new AccessDeniedException("商品不存在或无权操作"); }
     String state=states.getFirst();
     if(stocks.getFirst()!=null && stocks.getFirst()==0) { state="soldOut"; }
     requireStateView(prefix,state); requireAction(prefix,state,deleting);
-    if(isAccessory) { storeAccessory.changeStatus(id,deleting ? "recycle" : "selling",null,null); }
-    else { storeFinished.changeStatus(id,deleting ? "recycle" : "selling",null,null); }
+    if(isAccessory) { storeAccessory.changeStatus(id,deleting ? "recycle" : "selling",null,null,version); }
+    else { storeFinished.changeStatus(id,deleting ? "recycle" : "selling",null,null,version); }
   }
   private void requireStateView(String prefix,String state) {
     guard.requireAnyPermission(prefix+".view",prefix+"."+("soldOut".equals(state)?"sold-out":state)+".view");

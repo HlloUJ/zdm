@@ -26,7 +26,7 @@ public class StoreAccessorySalePriceService {
       return a == null || b == null ? a == b : a.compareTo(b) == 0;
     }
   }
-  public record Key(Long listingId, Long skuId) {}
+  public record Key(Long productId, Long skuId) {}
   public record Context(Map<Long, Category> categories, Map<Key, Price> prices, java.util.Set<Long> usableLeaves) {
     public Context(Map<Long, Category> categories, Map<Key, Price> prices) {
       this(java.util.Collections.unmodifiableMap(new LinkedHashMap<>(categories)), Map.copyOf(prices),
@@ -43,8 +43,8 @@ public class StoreAccessorySalePriceService {
       for (Category current = categories.get(id); current != null && seen.add(current.id()); current = categories.get(current.parentId())) { names.addFirst(current.name()); }
       return String.join(" / ", names);
     }
-    public Price effective(Long listingId, Long skuId, Long categoryId, BigDecimal partnerPrice) {
-      Price saved = prices.get(new Key(listingId, skuId));
+    public Price effective(Long productId, Long skuId, Long categoryId, BigDecimal partnerPrice) {
+      Price saved = prices.get(new Key(productId, skuId));
       // An unclassified selection starts in following mode until the store sets its prices.
       if (saved == null) { return new Price(null, categoryId == null ? "auto" : "manual", null); }
       if (!"auto".equals(saved.mode())) { return saved; }
@@ -63,20 +63,20 @@ public class StoreAccessorySalePriceService {
     jdbc.queryForList("SELECT id FROM store_categories WHERE store_id=? AND scope='accessory' ORDER BY id FOR UPDATE", storeId);
     jdbc.queryForList("SELECT id FROM store_price_rules WHERE store_id=? AND kind='price' AND scope='accessory' ORDER BY id FOR UPDATE", storeId);
   }
-  public Context context(Long storeId, List<Long> listingIds) {
+  public Context context(Long storeId, List<Long> productIds) {
     Map<Long, Category> categories = new LinkedHashMap<>();
     StoreSalePriceCategories.query(jdbc, storeId, "accessory",
         (row, index) -> new Category(row.getLong("id"), row.getObject("parent_id", Long.class),
             row.getString("name"), row.getString("status"), row.getBigDecimal("coefficient")))
         .forEach(category -> categories.put(category.id(), category));
     Map<Key, Price> prices = new LinkedHashMap<>();
-    if (!listingIds.isEmpty()) {
-      String placeholders = String.join(",", java.util.Collections.nCopies(listingIds.size(), "?"));
-      var args = new java.util.ArrayList<Object>(); args.add(storeId); args.addAll(listingIds);
+    if (!productIds.isEmpty()) {
+      String placeholders = String.join(",", java.util.Collections.nCopies(productIds.size(), "?"));
+      var args = new java.util.ArrayList<Object>(); args.add(storeId); args.addAll(productIds);
       jdbc.queryForList("""
-          SELECT price.* FROM store_accessory_sale_prices price JOIN store_accessory_products listing ON listing.id=price.listing_id
-          WHERE listing.store_id=? AND listing.id IN (
-          """ + placeholders + ")", args.toArray()).forEach(row -> prices.put(new Key(((Number) row.get("listing_id")).longValue(), ((Number) row.get("sku_id")).longValue()), new Price((BigDecimal) row.get("sale_price"), (String) row.get("price_mode"), (BigDecimal) row.get("sale_coefficient"))));
+          SELECT price.* FROM store_accessory_sale_prices price
+          WHERE price.store_id=? AND price.product_id IN (
+          """ + placeholders + ")", args.toArray()).forEach(row -> prices.put(new Key(((Number) row.get("product_id")).longValue(), ((Number) row.get("sku_id")).longValue()), new Price((BigDecimal) row.get("sale_price"), (String) row.get("price_mode"), (BigDecimal) row.get("sale_coefficient"))));
     }
     return new Context(categories, prices);
   }
@@ -89,22 +89,21 @@ public class StoreAccessorySalePriceService {
       throw new OperationBlockedException("请选择本门店已启用的末级分类");
     }
   }
-  public void save(Long listingId, Long skuId, Price price, Long accountId) {
+  public void save(Long storeId, Long productId, Long skuId, Price price, Long accountId) {
     jdbc.update("""
-        INSERT INTO store_accessory_sale_prices (listing_id,sku_id,sale_price,price_mode,sale_coefficient,updated_by_account_id) VALUES (?,?,?,?,?,?)
+        INSERT INTO store_accessory_sale_prices (store_id,product_id,sku_id,sale_price,price_mode,sale_coefficient,updated_by_account_id) VALUES (?,?,?,?,?,?,?)
         ON DUPLICATE KEY UPDATE sale_price=VALUES(sale_price),price_mode=VALUES(price_mode),sale_coefficient=VALUES(sale_coefficient),updated_by_account_id=VALUES(updated_by_account_id)
-        """, listingId, skuId, price.amount(), price.mode(), price.coefficient(), accountId);
+        """, storeId, productId, skuId, price.amount(), price.mode(), price.coefficient(), accountId);
   }
   /** Source product, category rules and listing are locked by the caller. */
-  public void synchronizeSupplyEdit(Long listingId, JsonNode before, JsonNode snapshot, Long accountId) {
-    if (!exitTargets.lockParent("store_accessory_products", listingId)) {
+  public void synchronizeSupplyEdit(Long storeId, Long productId, JsonNode before, JsonNode snapshot, Long accountId) {
+    if (!exitTargets.lockProduct("store_accessory_products", storeId, productId)) {
       throw new org.springframework.security.access.AccessDeniedException("门店已退出，不能同步售价");
     }
-    var listing = jdbc.queryForMap("SELECT * FROM store_accessory_products WHERE id=? FOR UPDATE", listingId);
-    Long storeId = ((Number) listing.get("store_id")).longValue();
+    var listing = jdbc.queryForMap("SELECT * FROM store_accessory_products WHERE store_id=? AND accessory_product_id=? FOR UPDATE", storeId, productId);
     Long categoryId = listing.get("store_category_id") instanceof Number n ? n.longValue() : null;
     Long level = jdbc.queryForObject("SELECT store_level_id FROM stores WHERE id=?", Long.class, storeId);
-    var context = context(storeId, List.of(listingId));
+    var context = context(storeId, List.of(productId));
     var previous = new java.util.HashMap<Long, Price>();
     for (JsonNode sku : before.path("销售规格")) {
       var amount = sku.path("salePrice");
@@ -113,9 +112,8 @@ public class StoreAccessorySalePriceService {
           sku.path("priceMode").asText("manual"), coefficient.isNumber() ? coefficient.decimalValue() : null));
     }
     BigDecimal categoryCoefficient = context.coefficient(categoryId);
-    long product = ((Number)listing.get("accessory_product_id")).longValue();
-    var pending = new HashSet<>(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.ACCESSORY,product,0)));
-    pending.addAll(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.ACCESSORY,product,listingId)));
+    var pending = new HashSet<>(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.ACCESSORY,productId,0)));
+    pending.addAll(CatalogSpecChanges.pricing(specChanges.tasks(CatalogSpecChanges.Kind.ACCESSORY,productId,storeId)));
     var beforeBasis = StoreSalePriceBasis.from(before,level);
     var afterBasis = StoreSalePriceBasis.from(snapshot,level);
     boolean structural = !beforeBasis.skus().equals(afterBasis.skus());
@@ -130,7 +128,7 @@ public class StoreAccessorySalePriceService {
           partner = price.path("price").decimalValue(); break;
         }
       }
-      Price saved = context.prices().get(new Key(listingId, skuId));
+      Price saved = context.prices().get(new Key(productId, skuId));
       Price prior = previous.getOrDefault(skuId, saved);
       Price next = prior;
       if (prior == null || "auto".equals(prior.mode())) {
@@ -138,7 +136,7 @@ public class StoreAccessorySalePriceService {
         if (amount != null) next = new Price(amount, "auto", categoryCoefficient);
         else if (prior == null) next = new Price(null, "manual", null);
       }
-      if (!next.sameValues(saved)) save(listingId, skuId, next, accountId);
+      if (!next.sameValues(saved)) save(storeId, productId, skuId, next, accountId);
     }
   }
 
@@ -152,7 +150,7 @@ public class StoreAccessorySalePriceService {
     var args = new java.util.ArrayList<Object>(); args.add(storeId); args.addAll(eligibleIds);
     jdbc.update("""
         UPDATE store_accessory_sale_prices price
-        JOIN store_accessory_products listing ON listing.id=price.listing_id
+        JOIN store_accessory_products listing ON listing.store_id=price.store_id AND listing.accessory_product_id=price.product_id
         JOIN stores store ON store.id=listing.store_id AND store.tenant_id=listing.tenant_id
         JOIN store_price_rules rule ON rule.store_id=listing.store_id AND rule.tenant_id=listing.tenant_id
           AND rule.category_id=listing.store_category_id AND rule.kind='price' AND rule.scope='accessory'
