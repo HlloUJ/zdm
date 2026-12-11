@@ -249,7 +249,7 @@ try {
   await page.locator('.cashier-query-suggestions').waitFor({ state: 'hidden' });
   assert.equal(await groups.count(), 0);
   assert.equal(await page.locator('.order-panel').getByRole('button', { name: '搭配商品', exact: true }).count(), 0);
-  await page.getByText('搜索后可直接拖入规格', { exact: true }).waitFor();
+  await page.getByText('搜索后可直接将商品规格拖入已选商品', { exact: true }).waitFor();
   await page.locator('.ds-empty-drop').getByText('将规格卡片拖到这里', { exact: true }).waitFor();
   assert.equal(await button('核对订单').isDisabled(), true);
   await capture('01-empty.png');
@@ -357,7 +357,7 @@ try {
   await searchInput.hover();
   await page.locator('.catalog-query .t-input__suffix-clear').click();
   assert.equal(await searchInput.inputValue(), '');
-  await page.getByText('搜索后可直接拖入规格', { exact: true }).waitFor();
+  await page.getByText('搜索后可直接将商品规格拖入已选商品', { exact: true }).waitFor();
   await expectTotal('¥2,254.00');
   console.log('本店可售商品与启用服务查询、方形联想缩略图和清空搜索通过');
 

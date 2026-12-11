@@ -39,7 +39,7 @@
               <div v-else class="catalog-empty">
                 <div class="catalog-search-start">
                   <SearchIcon aria-hidden="true" />
-                  <p>搜索后可直接拖入规格</p>
+                  <p>搜索后可直接将商品规格拖入已选商品</p>
                 </div>
               </div>
             </div>
