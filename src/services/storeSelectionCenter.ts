@@ -28,6 +28,7 @@ export interface CenterProduct {
   imageUrl: string | null;
   priceMin: number | null;
   priceMax: number | null;
+  operationsUnavailableState?: 'warehouse' | 'recycle' | 'purged' | null;
   soldOut: boolean;
   addedToStore: boolean;
   inSelection: boolean;
@@ -46,7 +47,7 @@ export interface CenterPage {
 export interface CenterSku {
   skuId: number;
   label: string;
-  stock: number;
+  stock: number | null;
   partnerPrice: number | null;
   displayMode: 'single' | 'layered';
   salesAttributes?: Record<string, string>;
@@ -104,6 +105,8 @@ export const centerProducts = (
 ) => request<CenterPage>(`${base}/products?${params({ context, ...filter })}`);
 export const centerDetail = (context: string, type: ProductType, id: number) =>
   request<CenterDetail>(`${base}/products/${type}/${id}?${params({ context })}`);
+export const centerSelectionDetail = (context: string, selectionId: number) =>
+  request<CenterDetail>(`${base}/selection/${selectionId}/detail?${params({ context })}`);
 export const centerSelection = (context: string, type: ProductType, page: number, pageSize: number) =>
   request<{ page: CenterPage; counts: Record<ProductType, number> }>(
     `${base}/selection?${params({ context, type, page, pageSize })}`,

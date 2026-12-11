@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { database, window } from './fixtures/store-product-reset.mjs';
+import { storeKeyMigration } from '../dev/acceptance-store-product-reset.mjs';
 import { rehearseMigration } from '../dev/acceptance-migration.mjs';
 
 const dbPath = '/var/lib/mysql';
@@ -14,18 +16,30 @@ const named = (source, target) => ({ type: 'volume', source, target });
 const rawHex = value => Buffer.from(value).toString('hex').toUpperCase();
 
 // Model the Compose and SQL client boundaries. Real MySQL executes the same queries in the R4 rehearsal.
-function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile, catalog = false, originalReference = "kept.jpg" } = {}) {
+function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile, catalog = false, storeReset = false, originalReference = "kept.jpg" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'zdm-migration-contract-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const backup = join(dir, 'original.sql');
   writeFileSync(backup, 'isolated fixture');
   const operations = [];
+  const phases=[];
+  let source, result;
+  if (storeReset) {
+    source=database(t,false);
+    result=database(t,true);
+    if (storeReset==='changed order') result.db.exec('UPDATE orders SET amount=1');
+  }
   let candidateRunning = false;
   let projected = false;
   let stage, projectName, built = false;
   const imageId = 'sha256:'+'e'.repeat(64);
   function run(cwd, program, args, options) {
     if (program === 'tar') mkdirSync(join(cwd, 'backend/src/main/resources/db/migration'), { recursive: true });
+    if (program === 'tar' && storeReset) {
+      writeFileSync(join(cwd,storeKeyMigration),'fixture migration');
+      mkdirSync(join(cwd,'backend/audit'),{recursive:true});
+      writeFileSync(join(cwd,'backend/audit/reset-store-product-data.sql'),'fixture reset');
+    }
     if (program === 'tar' && catalog) {
       mkdirSync(join(cwd,'backend/src/main/java/db/migration'),{recursive:true});
       writeFileSync(join(cwd,'backend/src/main/java/db/migration/V177__rekey_catalog_records.java'),'fixture');
@@ -64,7 +78,12 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
     }
     if (command[0] === 'up') {
       candidateRunning ||= command.includes('backend');
-      if (candidateRunning) {
+      if (candidateRunning && storeReset) {
+        assert.ok(phases.includes('proof'));
+        phases.push('start');
+        const migrations=join(stage,'backend/src/main/resources/db/migration');
+        assert.ok(!readdirSync(migrations).some(name=>name.startsWith('afterMigrate__')));
+      } else if (candidateRunning) {
         const callbacks = join(stage, 'backend/src/main/resources/db/migration');
         const name = readdirSync(callbacks).find(file => file.startsWith("afterMigrate__"));
         assert.match(name, /^afterMigrate__/);
@@ -77,6 +96,19 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
     }
     if (command[0] === 'build') { built=true; return ''; }
     if (command[0] === 'run') {
+      if (storeReset && !command.includes('tar')) {
+        assert.ok(command.includes('--no-deps') && command.includes('backend') && !command.includes('--service-ports'));
+        assert.equal(candidateRunning,false);
+        const mode = command.at(-1);
+        assert.equal(mode, phases.includes('reset') ? 'migrate' : 'inspect');
+        assert.match(options.input,/class StoreKeyFlyway/);
+        const phase = mode === 'inspect' ? 'preflight' : 'migrate';
+        phases.push(phase);
+        if (storeReset==='failed '+phase) throw Error('runner unavailable');
+        const receipt = 'ZDM-V186-FLYWAY-' + mode;
+        assert.ok(options.input.includes('System.out.println("' + receipt + '");'));
+        return storeReset==='missing '+phase+' receipt' ? '' : receipt;
+      }
       assert(command.includes('tar'));
       assert.equal(readFileSync(options.stdio[0], 'utf8'), 'archive');
       return '';
@@ -95,6 +127,17 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
     assert(command.includes('mysql'));
     const query = command.includes('-e') ? command.at(-1) : readFileSync(options.stdio[0], 'utf8');
     if (query === 'isolated fixture') return '';
+    if (storeReset) {
+      assert.equal(candidateRunning,false);
+      if (query.startsWith('SET @reset_store_product_database')) {
+        assert.ok(query.endsWith('fixture reset'));
+        phases.push('reset');
+        return '';
+      }
+      if (query.includes('DATE_FORMAT(CURRENT_TIMESTAMP')) return phases.includes('reset') ? window.end : window.start;
+      if (phases.includes('migrate') && !phases.includes('proof')) phases.push('proof');
+      return (phases.includes('migrate') ? result : source).mysql(query);
+    }
     if (catalog) {
       if (query.startsWith('SELECT COUNT(*) FROM flyway_schema_history')) return candidateRunning?'2':'0';
       if (query.startsWith('SELECT COUNT(*) FROM information_schema.tables')) return '0';
@@ -117,13 +160,13 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
       createHash('sha256').update(value).digest('hex') + '\n');
     return '';
   }
-  const rehearse = () => rehearseMigration(dir, 'candidate', backup, { services: { backend: { volumes: [] } } }, run);
+  const rehearse = () => rehearseMigration(dir, 'candidate', backup, { services: { backend: { volumes: [] } } }, run,{storeProductReset:Boolean(storeReset)});
   const checkCleanup = () => {
     assert.equal(operations.at(-1), 'down');
     assert.equal(existsSync(stage), false);
     assert.equal(readFileSync(backup, 'utf8'), 'isolated fixture');
   };
-  return { rehearse, operations, checkCleanup, get stage() { return stage; }, backup };
+  return { rehearse, operations, phases, checkCleanup, get stage() { return stage; }, backup };
 }
 
 test('migration rehearsal accepts intact original values and rejects changes with equal row counts', t => {
@@ -192,4 +235,33 @@ test('a second tag protects a rehearsal image and its recovery record', t => {
   const f = fixture(t, { sharedImage: true });
   assert.throws(f.rehearse, error => error.cause?.message.includes('引用已变化'));
   assert.ok(existsSync(f.stage));
+});
+
+test('store reset uses Flyway alone, verifies the database, then starts the isolated application', t => {
+  const good=fixture(t,{storeReset:true});
+  good.rehearse();
+  assert.deepEqual(good.phases,['preflight','reset','migrate','proof','start']);
+  good.checkCleanup();
+
+  const changed=fixture(t,{storeReset:'changed order'});
+  assert.throws(changed.rehearse,/orders/);
+  assert.deepEqual(changed.phases,['preflight','reset','migrate','proof']);
+  changed.checkCleanup();
+
+  const broken=fixture(t,{storeReset:'failed preflight'});
+  assert.throws(broken.rehearse,/Flyway.*V186 检查失败/);
+  assert.deepEqual(broken.phases,['preflight']);
+  broken.checkCleanup();
+
+  const migration=fixture(t,{storeReset:'failed migrate'});
+  assert.throws(migration.rehearse,/Flyway.*V186 迁移失败/);
+  assert.deepEqual(migration.phases,['preflight','reset','migrate']);
+  migration.checkCleanup();
+
+  for (const phase of ['preflight','migrate']) {
+    const missing=fixture(t,{storeReset:'missing '+phase+' receipt'});
+    assert.throws(missing.rehearse,/Flyway.*失败/);
+    assert.deepEqual(missing.phases,phase==='preflight' ? ['preflight'] : ['preflight','reset','migrate']);
+    missing.checkCleanup();
+  }
 });

@@ -28,7 +28,7 @@ export function stateActivityColumns(status: string, toggleTimeSort?: () => void
   ];
 }
 interface ActivityRecord {
-  id: number;
+  id?: number;
   stateOperatedAt?: string;
   createdAt?: string;
 }
@@ -41,7 +41,9 @@ export function sortByStateActivity<T extends ActivityRecord>(records: T[], desc
   return [...records].sort((a, b) => {
     const left = timestamp(a.stateOperatedAt);
     const right = timestamp(b.stateOperatedAt);
-    if (left === null || right === null) return left !== null ? -1 : right !== null ? 1 : direction * (a.id - b.id);
-    return direction * (left - right || a.id - b.id);
+    // Store products arrive in selection order; other inventories retain their numeric tie-breaker.
+    const tie = a.id != null && b.id != null ? direction * (a.id - b.id) : 0;
+    if (left === null || right === null) return left !== null ? -1 : right !== null ? 1 : tie;
+    return direction * (left - right) || tie;
   });
 }

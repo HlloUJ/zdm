@@ -12,7 +12,13 @@
       <header class="ds-pane-head">
         <h3 id="ds-catalog-title">待选商品</h3>
       </header>
-      <CatalogSearch :filters="filters" :store-category-trees="trees" :products="products" @search="applyFilters" />
+      <CatalogSearch
+        :filters="filters"
+        :store-category-trees="trees"
+        :products="products"
+        :show-stock-filter="editing"
+        @search="applyFilters"
+      />
       <div class="ds-drop-surface">
         <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="ds-catalog-title">
           <div v-if="filteredProducts.length" class="ds-cards">

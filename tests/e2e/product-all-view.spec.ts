@@ -37,6 +37,7 @@ async function setup(page: Page, surface: Surface, permissions = ['all']) {
   const records = ['warehouse', 'selling', 'soldOut', 'recycle'].map((state, i) => ({
     id: 900 + i,
     productId: 900 + i,
+    editVersion: 'select-' + (900 + i),
     name: `汇总商品-${state}`,
     sku: `ALL-${i}`,
     serialNo: `ALL-${i}`,
@@ -618,6 +619,6 @@ for (const surface of surfaces.filter(item => item.client === 'store')) {
     await expect(main.locator('tbody tr')).toHaveCount(1);
     await expect(main.locator('tbody tr').first()).toContainText('汇总商品-selling');
     await expect(main.getByText('分类层级调整', { exact: true })).toHaveCount(1);
-    expect(submissions).toEqual([{ ids: expect.arrayContaining([900, 901]), tab: 'all', categoryId: 6 }]);
+    expect(submissions).toEqual([{ ids: expect.arrayContaining([900, 901]), tab: 'all', categoryId: 6, editVersions: { 900: 'select-900', 901: 'select-901' } }]);
   });
 }

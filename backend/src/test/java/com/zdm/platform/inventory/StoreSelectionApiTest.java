@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -250,12 +251,12 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE " + kind.products() + " SET source_status='warehouse' WHERE id=?", id);
     mvc.perform(list).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.total").value(1))
-        .andExpect(jsonPath("$.data.records[0].canAdd").value(false));
+        .andExpect(jsonPath("$.data.records[0].canAdd").value(true));
     mvc.perform(detail).andExpect(status().isOk());
     mvc.perform(post(base + "/selection").contentType("application/json")
         .content("""
             {"context":"%s","type":"%s","productId":%d}
-            """.formatted(context, type, id))).andExpect(status().isBadRequest());
+            """.formatted(context, type, id))).andExpect(status().isOk());
 
     jdbc.update("UPDATE " + kind.products() + " SET source_status='selling',total_stock=0 WHERE id=?", id);
     mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
@@ -384,4 +385,157 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     }
   }
 
+
+  @Test void basketReadsLiveOperationsStateMediaAndTierPriceAndJoinsEachItemIndependently() throws Exception {
+    long storeId = 69761L;
+    String context = "1:69761:1";
+    String base = "/api/admin/store-product-center";
+    String image = "10000000-0000-0000-0000-000000069761";
+    jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(69761,'选品清单级别',1),(69762,'其他级别',2)");
+    jdbc.update("INSERT INTO stores(id,tenant_id,name,type,store_level_id,status) VALUES(?,1,'清单测试店','cityPartner',?,'enabled')", storeId, storeId);
+    jdbc.update("INSERT INTO media_assets(id,public_id,storage_key,media_type,mime_type,owner_client_code,status)"
+        + " VALUES(69761,?,'selection-basket-test','image','image/png','ADMIN','confirmed')", image);
+    basketIdentity(1L, 1L, storeId, "admin", StoreSelectionCatalog.FINISHED_PERMISSION, StoreSelectionCatalog.ACCESSORY_PERMISSION);
+    for (String type : List.of("finished","accessory")) {
+      String key = type + "_product_id";
+      for (long id = 69761; id <= 69764; id++) {
+        jdbc.update("INSERT INTO " + type + "_products(id,name,sku,total_stock,status,source_status,operations_deleted,main_image_media_id)"
+            + " VALUES(?,?,?,5,'selling','warehouse',FALSE,69761)", id, type + id, "selection-basket-" + type + id);
+        jdbc.update("INSERT INTO " + type + "_product_variants(id," + key + ",variant_label,stock,cost_price)"
+            + " VALUES(?,?,'白色',5,17)",id,id);
+        jdbc.update("INSERT INTO " + type + "_product_prices(" + key + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
+            + " VALUES(?,?,'白色',69761,'选品清单级别',1,17,2000,'manual'),(?,?,'白色',69762,'其他级别',1,17,8000,'manual')",id,id,id,id);
+        assertThat(service.add(context,type,id)).isTrue();
+      }
+      // Unconfirmed additions and removed SKUs can still have tier prices in storage.
+      jdbc.update("INSERT INTO " + type + "_product_variants(id," + key + ",variant_label,stock,cost_price,spec_deleted)"
+          + " VALUES(69771,69761,'待运营确认',1,17,FALSE),(69772,69761,'已移除',1,17,TRUE)");
+      jdbc.update("INSERT INTO " + type + "_product_prices(" + key + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
+          + " VALUES(69761,69771,'待运营确认',69761,'选品清单级别',1,17,6600,'manual'),(69761,69772,'已移除',69761,'选品清单级别',1,17,7700,'manual')");
+      jdbc.update("INSERT INTO catalog_spec_tasks(product_kind,product_id,store_id,sku_id,task_state,snapshot,handled)"
+          + " VALUES(?,69761,0,69771,'pricing',NULL,FALSE),(?,69761,0,69772,'removed',?,FALSE)",type,type,
+          "{\"variant\":{\"skuId\":69772,\"variantLabel\":\"已移除\",\"stock\":1},\"tiers\":[{\"storeLevelId\":69761,\"price\":7700}]}");
+      for (int index = 0; index < 3; index++) {
+        long id = 69761L + index;
+        String state = List.of("warehouse","recycle","purged").get(index);
+        jdbc.update("UPDATE " + type + "_products SET status=?, operations_deleted=? WHERE id=?",
+            "purged".equals(state) ? "recycle" : state, "purged".equals(state), id);
+        jdbc.update("UPDATE " + type + "_product_prices SET price=2200 WHERE " + key + "=? AND sku_id=? AND store_level_id=?", id, id, storeId);
+        var record = scopedBasketRow(base,context,type,id);
+        assertThat(record.path("operationsUnavailableState").asText()).isEqualTo(state);
+        assertThat(record.path("name").asText()).isEqualTo(type + id);
+        assertThat(record.path("imageUrl").asText()).isEqualTo("/api/open/media/" + image);
+        assertThat(record.path("priceMin").decimalValue()).isEqualByComparingTo("2200");
+        assertThat(record.path("priceMax").decimalValue()).isEqualByComparingTo("2200");
+        assertThat(record.path("canAdd").asBoolean()).isFalse();
+        assertThat(record.path("reasons").size()).isZero();
+        mvc.perform(get(base + "/products/{type}/{id}", type, id).param("context",context)).andExpect(status().isBadRequest());
+        mvc.perform(get(base + "/selection/{id}/detail", record.path("selectionId").asLong()).param("context",context))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.product.operationsUnavailableState").value(state))
+            .andExpect(jsonPath("$.data.product.inSelection").value(true))
+            .andExpect(jsonPath("$.data.product.canAdd").value(false))
+            .andExpect(jsonPath("$.data.information.name").value(type + id))
+            .andExpect(jsonPath("$.data.information.imageUrls[0]").value("/api/open/media/" + image))
+            .andExpect(jsonPath("$.data.information.skus.length()").value(1))
+            .andExpect(jsonPath("$.data.information.skus[0].partnerPrice").value(2200))
+            .andExpect(jsonPath("$.data.information.skus[0].costPrice").doesNotExist())
+            .andExpect(jsonPath("$.data.information.skus[0].guidePrice").doesNotExist());
+      }
+    }
+    jdbc.update("UPDATE finished_products SET detail=? WHERE id=69761",
+        "<p>保留说明</p><p><img src='media:69761'><img src='/api/open/media/" + image + "'></p>");
+    long finishedSelection = scopedBasketRow(base,context,"finished",69761).path("selectionId").asLong();
+    long accessorySelection = scopedBasketRow(base,context,"accessory",69761).path("selectionId").asLong();
+    jdbc.update("UPDATE media_assets SET access_level='private' WHERE id=69761");
+    assertThat(scopedBasketRow(base,context,"finished",69761).path("imageUrl").isNull()).isTrue();
+    var privateMedia = mvc.perform(get(base + "/selection/{id}/detail", finishedSelection).param("context",context))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.imageUrls").isEmpty())
+        .andExpect(jsonPath("$.data.information.skus[0].partnerPrice").value(2200))
+        .andReturn().getResponse();
+    assertThat(json.readTree(privateMedia.getContentAsByteArray()).at("/data/information/detail").asText())
+        .contains("保留说明").doesNotContain(image, "media:69761");
+    jdbc.update("UPDATE media_assets SET access_level='public',status='deleted' WHERE id=69761");
+    assertThat(scopedBasketRow(base,context,"accessory",69761).path("imageUrl").isNull()).isTrue();
+    mvc.perform(get(base + "/selection/{id}/detail", accessorySelection).param("context",context))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.imageUrls").isEmpty())
+        .andExpect(jsonPath("$.data.information.skus[0].partnerPrice").value(2200));
+    jdbc.update("UPDATE media_assets SET status='confirmed' WHERE id=69761");
+    var joined = service.join(context,"basket-operations-states-1");
+    assertThat(joined.successCount()).isEqualTo(2);
+    assertThat(joined.failureCount()).isEqualTo(6);
+    assertThat(joined.failures()).extracting(StoreSelectionService.Failure::code).containsOnly("SOURCE_UNAVAILABLE");
+    assertThat(joined.failures()).extracting(StoreSelectionService.Failure::reason).containsOnly(
+        "该商品已被运营放入仓库，无法加入门店。","该商品已被运营放入回收站，无法加入门店。","该商品已被运营彻底删除，无法加入门店。");
+    for (String type : List.of("finished","accessory")) {
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_" + type + "_products WHERE store_id=? AND status='warehouse'",Long.class,storeId)).isEqualTo(1);
+      jdbc.update("UPDATE " + type + "_products SET status='selling',operations_deleted=FALSE WHERE id BETWEEN 69761 AND 69763");
+      var restored = scopedBasketRow(base,context,type,69761);
+      assertThat(restored.path("operationsUnavailableState").isNull()).isTrue();
+      assertThat(restored.path("canAdd").asBoolean()).isTrue();
+    }
+    assertThat(service.join(context,"basket-operations-states-2").successCount()).isEqualTo(6);
+    jdbc.update("INSERT INTO store_selection_items(tenant_id,store_id,account_id,product_type,product_id) VALUES(1,?,1,'finished',69799)",storeId);
+    var missing = scopedBasketRow(base,context,"finished",69799);
+    assertThat(missing.path("operationsUnavailableState").isNull()).isTrue();
+    assertThat(missing.path("name").asText()).isEqualTo("商品当前不可用");
+    assertThat(missing.path("priceMin").isNull()).isTrue();
+    assertThat(missing.path("imageUrl").isNull()).isTrue();
+    mvc.perform(get(base + "/selection/{id}/detail", missing.path("selectionId").asLong()).param("context",context))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().string("X-Zdm-Operation-Blocked", "true"))
+        .andExpect(jsonPath("$.message").value("该商品已删除，无法查看详情"));
+  }
+
+  @Test void basketDetailsRequireTheCurrentAccountStoreTenantAndASelectionPermission() throws Exception {
+    long selectionId = 69781L;
+    String ownContext = "1:69781:1";
+    String detailUrl = "/api/admin/store-product-center/selection/{id}/detail";
+    jdbc.update("INSERT INTO accounts(id,phone,display_name) VALUES(69783,'13869069783','其他租户测试')");
+    jdbc.update("INSERT INTO tenants(id,account_id,business_types) VALUES(69783,69783,'cityPartner')");
+    jdbc.update("INSERT INTO stores(id,tenant_id,name,type) VALUES"
+        + "(69781,1,'清单详情测试店','cityPartner'),(69782,1,'其他门店测试','cityPartner'),"
+        + "(69783,69783,'其他租户门店测试','cityPartner')");
+    jdbc.update("INSERT INTO finished_products(id,name,sku,total_stock,status,source_status,operations_deleted)"
+        + " VALUES(69781,'清单私有读权限测试商品','basket-read-scope',1,'warehouse','selling',FALSE)");
+    jdbc.update("INSERT INTO store_selection_items(id,tenant_id,store_id,account_id,product_type,product_id)"
+        + " VALUES(?,1,69781,1,'finished',69781)", selectionId);
+    basketIdentity(1L, 1L, 69781L, "admin", StoreSelectionCatalog.FINISHED_PERMISSION);
+    mvc.perform(get(detailUrl, selectionId).param("context",ownContext))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.information.name").value("清单私有读权限测试商品"));
+    mvc.perform(get(detailUrl, selectionId).param("context","1:69782:1")).andExpect(status().isForbidden());
+    for (long[] identity : List.of(new long[]{2,1,69781}, new long[]{1,1,69782}, new long[]{69783,69783,69783})) {
+      basketIdentity(identity[0], identity[1], identity[2], "admin", StoreSelectionCatalog.FINISHED_PERMISSION);
+      String context = identity[1] + ":" + identity[2] + ":" + identity[0];
+      mvc.perform(get(detailUrl, selectionId).param("context",context))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.message").value("清单记录不存在或无权操作"))
+          .andExpect(header().doesNotExist("X-Zdm-Operation-Blocked"));
+    }
+    basketIdentity(1L, 1L, 69781L, "supply-chain", StoreSelectionCatalog.FINISHED_PERMISSION);
+    mvc.perform(get(detailUrl, selectionId).param("context",ownContext)).andExpect(status().isForbidden());
+    basketIdentity(1L, 1L, 69781L, "admin");
+    mvc.perform(get(detailUrl, selectionId).param("context",ownContext)).andExpect(status().isForbidden());
+    basketIdentity(1L, 1L, 69781L, "admin", StoreSelectionCatalog.FINISHED_PERMISSION);
+    service.remove(ownContext, selectionId);
+    mvc.perform(get(detailUrl, selectionId).param("context",ownContext))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("清单记录不存在或无权操作"));
+  }
+
+  private void basketIdentity(long account, long tenant, long store, String client, String... permissions) {
+    var identity = new CurrentIdentity(1L, account, account, null, client, tenant, store, "选品员工", "self",
+        List.of("STORE_ADMIN"), List.of(permissions));
+    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(identity,null,List.of()));
+  }
+
+  private com.fasterxml.jackson.databind.JsonNode scopedBasketRow(String base, String context, String type, long id) throws Exception {
+    var response = mvc.perform(get(base + "/selection").param("context",context).param("type",type))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    var records = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsByteArray()).at("/data/page/records");
+    for (var row : records) { if (row.path("id").asLong() == id) return row; }
+    throw new AssertionError("清单缺少商品 " + id);
+  }
 }

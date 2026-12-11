@@ -20,7 +20,8 @@ class CatalogIdMigrationTest {
   @Test void retriesWithTheSameMappingAndKeepsEachHistoricalOwner() throws Exception {
     var config = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
     config.target("176").load().migrate();
-    var flyway = config.target(org.flywaydb.core.api.MigrationVersion.LATEST).load();
+    // Verify historical store owners before the V186 reset removes those holdings.
+    var flyway = config.target("184").load();
     try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())) {
       var db = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
       long old = 98731;

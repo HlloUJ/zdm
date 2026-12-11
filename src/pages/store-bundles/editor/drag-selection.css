@@ -53,10 +53,10 @@
 .ds-card:is(:hover, :focus-within) { border-color: var(--td-brand-color); }
 .ds-card .bo-product { display: flex; align-items: stretch; flex-direction: column; gap: 0; }
 .ds-card .bo-product .bo-thumb {
-  width: 100%; height: clamp(86px, 12vh, 124px); border-radius: 0;
+  width: 100%; height: auto; aspect-ratio: 1; max-height: 220px; border-radius: 0;
   background-color: var(--td-bg-color-container); border-bottom: 1px solid var(--td-component-stroke);
 }
-.ds-card .bo-thumb img { object-fit: cover; }
+.ds-card .bo-product .bo-thumb img { object-fit: contain; }
 .ds-card .bo-thumb--service { background: var(--td-bg-color-secondarycontainer); color: var(--td-text-color-secondary); }
 .ds-card .bo-thumb .t-icon { width: 32px; height: 32px; }
 .ds-card .bo-copy { position: relative; padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s) 0; gap: var(--td-comp-margin-xxs); }

@@ -8069,6 +8069,30 @@
           "reason": "保留删除前的规格顺序及确认价格完整的新规格",
           "before": "          (!isValidSpecPriceNumber(drafts[item.skuId].price) || !isValidSpecPriceNumber(drafts[item.skuId].coefficient)),",
           "after": "          !priceComplete(item),"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => props.product);\nconst lastSpecDimensionKey = computed(() =>\n",
+          "after": "const pendingPrices = computed(() => new Set(props.product.specChanges?.filter(task => task.state === 'pricing').map(task => task.skuId)));\nconst { visibleRemovedSpecs, removedSkuIds, stageRemoval, resetRemovedSpecs } = useRemovedSpecDraft(() => ({ id: props.product.productId, specChanges: props.product.specChanges }));\nconst lastSpecDimensionKey = computed(() =>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.id);\n    props.product.skus.forEach((item) => {\n",
+          "after": "  try {\n    categories.value = await listStoreFinishedEditCategories(props.product.productId);\n    props.product.skus.forEach((item) => {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "});\nconst formOperation = useOperationPreflight(() => props.product.id);\nformOperation.onInvalidate(() => { saving.value = false; });\n",
+          "after": "});\nconst formOperation = useOperationPreflight(() => props.product.productId);\nformOperation.onInvalidate(() => { saving.value = false; });\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
+          "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
         }
       ]
     },
@@ -9203,6 +9227,264 @@
           "reason": "移除门店列表预警容器",
           "before": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      ids.forEach((id) => delete shelfErrors[id]);\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n",
           "after": "      } catch (error) {\n        adminFeedback.error(batchRequestError(error, batchOperation.value));\n        return;\n      }\n      selected.value = [];\n      confirm.value = null;\n      allBatchResultVisible.value = true;\n      await load();\n      page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));\n      return;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.id === editingId && priceEditable\"\n          :key=\"editingId\"\n",
+          "after": "        <StoreFinishedEditor\n          v-if=\"editingId && current && current.productId === editingId && priceEditable\"\n          :key=\"editingId\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "              class=\"finished-stock-table\"\n              row-key=\"id\"\n              :data=\"pageRows\"\n",
+          "after": "              class=\"finished-stock-table\"\n              row-key=\"productId\"\n              :data=\"pageRows\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                ><t-checkbox\n                  :checked=\"selected.includes(row.id)\"\n                  @change=\"(checked: boolean) => toggleRow(row.id, checked)\"\n              /></template>\n",
+          "after": "                ><t-checkbox\n                  :checked=\"selectedIds.has(row.productId)\"\n                  @change=\"(checked: boolean) => toggleRow(row, checked)\"\n              /></template>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.id}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n",
+          "after": "                    hover=\"color\"\n                    :disabled=\"operations.pending(`${action.id}:${row.productId}`)\"\n                    @click=\"handleStoreRowButton(action.id, row)\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.id}`)\" size=\"small\" />\n                      </span>\n",
+          "after": "                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`${action.id}:${row.productId}`)\" size=\"small\" />\n                      </span>\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.id}`))\"\n      :action=\"confirm?.label || ''\"\n",
+          "after": "      :visible=\"Boolean(confirm)\"\n      :loading=\"confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.productId}`))\"\n      :action=\"confirm?.label || ''\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n",
+          "after": "import { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport { storeEditVersions, type StoreProductSelection } from '@/services/storeProductSelection';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst user = getLoginUser();\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(user, `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(user, `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n",
+          "after": "const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));\nconst storeContext = computed(() => {\n  const user = getLoginUser();\n  return [user.tenantId, user.storeId, user.identityId].join(':');\n});\nconst prefix = `store.${commodity.moduleKey}`;\nconst can = (tab: string, action: string) => hasPermission(getLoginUser(), `${prefix}.${tab}.${action}`);\nconst canGlobal = (action: string) => hasPermission(getLoginUser(), `${prefix}.${action}`);\nconst statusLabels: Record<string, string> = {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "}\nconst selected = ref<number[]>([]);\n\n",
+          "after": "}\nconst selected = ref<StoreProductSelection[]>([]);\nconst selectedIds = computed(() => new Set(selected.value.map(row => row.productId)));\n\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(rows.value, descending.value)\n  ).filter(\n",
+          "after": "    ? sortProductsByCreation(rows.value, descending.value)\n    : sortByStateActivity(descending.value ? rows.value : [...rows.value].reverse(), descending.value)\n  ).filter(\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.id));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selected.value.includes(id)),\n);\n",
+          "after": ");\nconst selectablePageIds = computed(() => pageRows.value.map((row) => row.productId));\nconst pageAllSelected = computed(\n  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selectedIds.value.has(id)),\n);\nconst pagePartlySelected = computed(\n  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selectedIds.value.has(id)),\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ ids: number[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; ids?: number[] } | null>(null);\nconst {\n",
+          "after": "const offShelf = reactive({ reason: '', detail: '' });\nconst pendingOffShelf = ref<{ products: StoreProductSelection[]; batch: boolean } | null>(null);\ntype ActionKind =\n  'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';\nconst confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; products?: StoreProductSelection[] } | null>(null);\nconst {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const ids = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  const names = new Map(rows.value.map(row => [row.id, row.productId]));\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(ids, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = { ...result, failures: result.failures.map(f => ({ ...f, id: names.get(f.id) ?? f.id })) };\n    categoryDialog.value = false;\n",
+          "after": "  if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;\n  const products = [...selected.value];\n  const tab = activeTab.value;\n  const isCurrent = captureSelectionContext();\n  submittingCategory.value = true;\n  try {\n    const result = await setStoreCategories(products, categoryId, tab);\n    if (!isCurrent()) return;\n    batchOperation.value = '设置分类';\n    allBatchResult.value = result;\n    categoryDialog.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  selected,\n  activeTab,\n);\n",
+          "after": "  selected,\n  () => storeContext.value + '/' + activeTab.value,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', ids: [...selected.value] };\n  else if (action === 'batch-purge') {\n",
+          "after": "  else if (action === 'batch-delete' && selected.value.length)\n    confirm.value = { kind: 'batch-delete', label: '批量删除', products: [...selected.value] };\n  else if (action === 'batch-purge') {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', ids: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n",
+          "after": "    }\n    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', products: [...selected.value] };\n  } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.id}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row.id], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.id));\n      }\n",
+          "after": "const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {\n  operations.select(`${action}:${row.productId}`);\n  if (action === 'shelf') {\n    await operations.check(`shelf:${row.productId}`, async () => {\n      const current = operations.capture();\n      if (await refreshAvailability([row], current, true)) {\n        requireCondition(await commodity.store.checkStoreProductShelf(row.productId));\n      }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n",
+          "after": "  const currentAction = operations.capture();\n  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row], currentAction))) return;\n  if (!currentAction()) return;\n  if (action === 'detail') void openDetail(row);\n  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.productId } });\n  else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function load() {\n  loading.value = true;\n",
+          "after": "async function load() {\n  const context = storeContext.value;\n  loading.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    rows.value = products;\n",
+          "after": "    const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);\n    if (context !== storeContext.value) return;\n    rows.value = products;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    loading.value = false;\n  }\n",
+          "after": "  } catch (error) {\n    if (context === storeContext.value) adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));\n  } finally {\n    if (context === storeContext.value) loading.value = false;\n  }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n",
+          "after": "const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);\nasync function refreshAvailability(products: StoreProductSelection[], isCurrent: () => boolean = () => true, preflight = false) {\n  const context = storeContext.value;\n  const listWait = !preflight && !confirm.value && !offShelfVisible.value;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent()) return false;\n    rows.value = latest;\n    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));\n    const missing = ids.some((id) => !latest.some((item) => item.id === id));\n    if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');\n    if (missing) adminFeedback.warning('商品不存在或不可访问');\n    return !missing;\n  } catch (error) {\n",
+          "after": "    const latest = await listStoreFinishedProducts();\n    if (!isCurrent() || context !== storeContext.value) return false;\n    rows.value = latest;\n    const versions = new Map(latest.map(row => [row.productId, row.editVersion]));\n    selected.value = selected.value.filter(row => versions.has(row.productId));\n    const unavailable = products.find(row => versions.get(row.productId) !== row.editVersion || !versions.has(row.productId));\n    if (!unavailable) return true;\n    const message = versions.has(unavailable.productId) ? '该商品已重新选入，请刷新后再操作' : '商品不存在或不可访问';\n    if (preflight) throw new OperationBlockedError(message);\n    adminFeedback.warning(message);\n    return false;\n  } catch (error) {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row.id]))) return;\n  const latest = rows.value.find((item) => item.id === row.id);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function toggleRow(id: number, checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;\n  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);\n}\nasync function togglePage(checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  const ids = pageRows.value.map((item) => item.id);\n  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;\n  if (checked) {\n    const available = ids.filter((id) => rows.value.some((item) => item.id === id));\n    selected.value = [...new Set([...selected.value, ...available])];\n  } else selected.value = selected.value.filter((id) => !ids.includes(id));\n}\n",
+          "after": "async function previewRowImage(row: StoreFinishedProduct) {\n  if (!(await refreshAvailability([row]))) return;\n  const latest = rows.value.find((item) => item.productId === row.productId);\n  if (latest?.imageUrl) imagePreview.value = latest.imageUrl;\n}\nasync function selectProducts(products: StoreProductSelection[], checked: boolean) {\n  const isCurrent = captureSelectionContext();\n  if (!isCurrent() || !(await refreshAvailability(products, isCurrent)) || !isCurrent()) return;\n  const ids = new Set(products.map(row => row.productId));\n  if (checked) {\n    selected.value = [...selected.value, ...products.filter(row => !selectedIds.value.has(row.productId))\n      .map(({ productId, editVersion }) => ({ productId, editVersion }))];\n  } else {\n    selected.value = selected.value.filter(row => !ids.has(row.productId));\n  }\n}\nfunction toggleRow(row: StoreProductSelection, checked: boolean) {\n  return selectProducts([row], checked);\n}\nfunction togglePage(checked: boolean) {\n  return selectProducts(pageRows.value, checked);\n}\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  try {\n    const latest = await getStoreFinishedProduct(row.id);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));\n    detailVisible.value = true;\n",
+          "after": "  try {\n    const latest = await getStoreFinishedProduct(row.productId);\n    if (!request.current()) return;\n    current.value = latest;\n    rows.value = rows.value.map((item) => (item.productId === latest.productId ? latest : item));\n    detailVisible.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));\n  await closeEdit();\n",
+          "after": "async function finishEdit(product: StoreFinishedProduct) {\n  rows.value = rows.value.map((item) => (item.productId === product.productId ? product : item));\n  await closeEdit();\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [product.id], batch: false };\n    offShelf.reason = '';\n",
+          "after": "  if (kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [product], batch: false };\n    offShelf.reason = '';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { ids: [...selected.value], batch: true };\n    offShelf.reason = '';\n",
+          "after": "  if (action.kind === 'off-shelf') {\n    pendingOffShelf.value = { products: [...selected.value], batch: true };\n    offShelf.reason = '';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  }\n  confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };\n}\n",
+          "after": "  }\n  confirm.value = { kind: action.kind, label: action.label, products: [...selected.value] };\n}\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (submittingOffShelf.value) return;\n  const ids = pendingOffShelf.value?.ids;\n  if (!ids) return;\n  if (!(await refreshAvailability(ids))) {\n    offShelfVisible.value = false;\n",
+          "after": "  if (submittingOffShelf.value) return;\n  const pending = pendingOffShelf.value;\n  const products = pending?.products;\n  if (!pending || !products) return;\n  if (!(await refreshAvailability(products)) || pending !== pendingOffShelf.value) {\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  }\n  const pending = pendingOffShelf.value;\n  if (!pending) return;\n  submittingOffShelf.value = true;\n",
+          "after": "  }\n  submittingOffShelf.value = true;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "      await Promise.all(\n        pending.ids.map(async (id) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [id],\n            'offShelf',\n",
+          "after": "      await Promise.all(\n        pending.products.map(async (product) => {\n          const changed = await changeStoreFinishedStatusBatch(\n            [product],\n            'offShelf',\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.ids[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n",
+          "after": "          );\n          for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n        }),\n      );\n    else await changeStoreFinishedStatus(pending.products[0], 'offShelf', offShelf.reason, offShelf.detail);\n    offShelfVisible.value = false;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.ids))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n",
+          "after": "    if (!pending.batch && await reportFieldError(error)) return;\n    if (await refreshAvailability(pending.products))\n      adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  if (action.kind === 'shelf' && action.product) {\n    const id = action.product.id;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([id], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(id, 'selling');\n        if (!current()) return;\n",
+          "after": "  if (action.kind === 'shelf' && action.product) {\n    const product = action.product;\n    const id = product.productId;\n    return operations.execute(`shelf:${id}`, async (current) => {\n      try {\n        if (!(await refreshAvailability([product], current, true)) || !current()) return;\n        await changeStoreFinishedStatus(product, 'selling');\n        if (!current()) return;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([id], current, true).catch(() => undefined);\n      }\n",
+          "after": "        adminFeedback.actionError({ action: '上架', error });\n        await refreshAvailability([product], current, true).catch(() => undefined);\n      }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  confirming.value = true;\n  const ids = action.ids ?? (action.product ? [action.product.id] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.ids) {\n      const ids = [...action.ids];\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const displayIds = Object.fromEntries(rows.value.map((row) => [row.id, row.productId]));\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n",
+          "after": "  confirming.value = true;\n  const products = action.products ?? (action.product ? [action.product] : []);\n  try {\n    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.products) {\n      const ids = products.map(row => row.productId);\n      const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';\n      const versions = storeEditVersions(products);\n      batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, displayIds)\n            : await shelfProductsFromAll(resource, ids, displayIds);\n      } catch (error) {\n",
+          "after": "          action.kind === 'batch-delete'\n            ? await deleteProductsBatch(resource, ids, versions)\n            : await shelfProductsFromAll(resource, ids, versions);\n      } catch (error) {\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(ids))) {\n      confirm.value = null;\n",
+          "after": "    }\n    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(products))) {\n      confirm.value = null;\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "    }\n    const selectedCount = action.ids?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product.id);\n    else if (action.kind === 'batch-purge' && action.ids)\n      await Promise.all(\n        action.ids.map(async (id) => {\n          await purgeStoreFinishedProducts([id]);\n          rows.value = rows.value.filter((item) => item.id !== id);\n        }),\n",
+          "after": "    }\n    const selectedCount = action.products?.length ?? 0;\n    const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;\n    if (action.kind === 'clear') await clearStoreFinishedRecycle();\n    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product);\n    else if (action.kind === 'batch-purge' && action.products)\n      await Promise.all(\n        action.products.map(async (product) => {\n          await purgeStoreFinishedProducts([product]);\n          rows.value = rows.value.filter(item => item.productId !== product.productId);\n        }),\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "            : 'warehouse';\n      if (action.ids)\n        await Promise.all(\n          action.ids.map(async (id) => {\n            const changed = await changeStoreFinishedStatusBatch([id], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product.id, target);\n    }\n",
+          "after": "            : 'warehouse';\n      if (action.products)\n        await Promise.all(\n          action.products.map(async (product) => {\n            const changed = await changeStoreFinishedStatusBatch([product], target);\n            for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));\n          }),\n        );\n      else if (action.product) await changeStoreFinishedStatus(action.product, target);\n    }\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(ids)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n",
+          "after": "  } catch (error) {\n    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(products)))\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n"
+        },
+        {
+          "task": "033",
+          "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
+          "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
+          "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
         }
       ]
     },
@@ -12414,6 +12696,18 @@
           "reason": "031 验收反馈：批量填写按选定属性范围更新有效规格已填写的可编辑字段",
           "before": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    (isOperationsEdit.value || !isSavedSpec(row)) && batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  if (lockSavedSpecs.value && batchFillMatchedRows.value.every(isSavedSpec)) return [];\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n",
           "after": "  (batchFillFilters[field] ?? []).includes(value);\nconst batchFillMatchedRows = computed(() =>\n  specRows.value.filter((row) =>\n    batchFilterFields.value.every((field) => {\n      const selectedValues = batchFillFilters[field] ?? [];\n      return selectedValues.length === 0 || selectedValues.includes(String(row[field] || ''));\n    }),\n  ),\n);\nconst batchEditableSalesFields = computed(() => {\n  const layeredFields = confirmedSpecMode.value === 'layered' ? confirmedLayeredFields.value : [];\n  return editableSalesFields(salesAttributeFields.value, layeredFields);\n});\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <span :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <t-form-item\n                            v-if=\"layeredSpecError(row.id, field.key)\"\n                            label-width=\"0\"\n                            v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                          >\n                            {{ row[field.key] || '-' }}\n                          </t-form-item>\n                          <span v-else :class=\"{ 'readonly-spec-value': isOperationsEdit }\">{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n                          </div>\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
+          "before": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n",
+          "after": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n  const errors = new Map<number, Record<string, string>>();\n  if (!specSubmitted.value || isOperationsEdit.value) return errors;\n  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));\n  const activeIds = new Set(specRows.value.map(({ id }) => id));\n  const rows = salesSpecRows.value;\n  rows.forEach((row, rowIndex) => {\n    const rowErrors: Record<string, string> = {};\n    for (const field of fields) {\n      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};\n      // A merged cell must show the error even if it comes from a row below the visible cell.\n      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {\n        if (!activeIds.has(member.id)) continue;\n        const message = attributeMessage(field, member[field.key], member);\n        if (message) {\n          rowErrors[field.key] = message;\n          break;\n        }\n      }\n    }\n    errors.set(row.id, rowErrors);\n  });\n  return errors;\n});\nconst layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n"
         }
       ]
     },
@@ -20020,6 +20314,13 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n",
           "after": "      meta: { permissionPrefix: 'store.finished-stock-management' },\n    },\n    {\n      path: '/store/bundle-management',\n      name: 'storeBundleManagement',\n      component: () => import('@/pages/store-bundles/index.vue'),\n    },\n"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    ...(['sales', 'fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
+          "after": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    {\n      path: '/store/order-management/sales',\n      name: 'storeOrder-sales',\n      component: () => import('@/pages/order/sales/index.vue'),\n      meta: { permissionPrefix: 'store.order-management.sales' },\n    },\n    ...(['fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -21801,6 +22102,90 @@
           "before": "import {\n  AdminListPage,\n  AdminDialog,\n  adminFeedback,\n  type ListAction,\n",
           "after": "import {\n  AdminListPage,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListAction,\n",
           "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "        columns: [{ colKey: 'order', title: '' }],\n        showHeader: false,\n        tableLayout: 'fixed',\n        rowClassName: 'order-card-row',\n      }\"\n      @page-change=\"emit('pageChange', $event)\"\n    >\n      <template #topContent>\n",
+          "after": "        columns: [{ colKey: 'order', title: '' }],\n        showHeader: false,\n        tableLayout: 'fixed',\n        rowClassName: 'order-card-row',\n        empty: error || loading ? ' ' : '暂无订单',\n      }\"\n      @page-change=\"emit('pageChange', $event)\"\n    >\n      <template #topContent>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "                @change=\"changeDates\"\n            /></template>\n          </AdminListPage>\n        </div>\n        <div class=\"sales-order-toolbar\">\n          <AdminListToolbar :has-actions=\"actions.length > 0\"\n            ><t-button\n              v-for=\"action in actions\"\n              :key=\"action.id\"\n              :theme=\"buttonTheme('create')\"\n              @click=\"emit('action', action.id)\"\n              ><template #icon><t-icon name=\"add\" /></template>{{ action.label }}</t-button\n            ></AdminListToolbar\n          >\n        </div>\n      </template>\n      <template #order=\"{ row: order }\">\n        <article class=\"order-card\" :data-order-id=\"order.id\">\n          <header class=\"order-card__header\">\n            <div class=\"order-card__identity\">\n              <strong\n                ><span>{{ order.id }}</span></strong\n              ><t-button\n                :theme=\"buttonTheme('reset')\"\n                variant=\"text\"\n                shape=\"square\"\n                :aria-label=\"`复制订单号 ${order.id}`\"\n                @click=\"copyNumber(order.id)\"\n              >\n                <template #icon><t-icon name=\"copy\" /></template> </t-button\n              ><t-tag theme=\"primary\" variant=\"light\">{{\n                statuses.find((s) => s.value === order.status)?.label\n",
+          "after": "                @change=\"changeDates\"\n            /></template>\n          </AdminListPage>\n        </div>\n        <t-alert v-if=\"error\" theme=\"error\" :message=\"error\">\n          <template #operation><t-link theme=\"primary\" @click=\"emit('retry')\">重试</t-link></template>\n        </t-alert>\n      </template>\n      <template #order=\"{ row: order }\">\n        <article class=\"order-card\" :data-order-id=\"order.id\">\n          <header class=\"order-card__header\">\n            <div class=\"order-card__identity\">\n              <strong\n                ><span>{{ order.number }}</span></strong\n              ><t-button\n                :theme=\"buttonTheme('reset')\"\n                variant=\"text\"\n                shape=\"square\"\n                :aria-label=\"`复制订单号 ${order.number}`\"\n                @click=\"copyNumber(order.number)\"\n              >\n                <template #icon><t-icon name=\"copy\" /></template> </t-button\n              ><t-tag theme=\"primary\" variant=\"light\">{{\n                statuses.find((s) => s.value === order.status)?.label\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "          <div class=\"business-intro\">\n            <div class=\"order-meta\">\n              <div>\n                <span class=\"meta-label\">客户</span><strong class=\"customer-name\">{{ order.customerName }}</strong\n                ><span class=\"meta-phone\">{{ maskPhone(order.phone) }}</span>\n              </div>\n              <div>\n                <span class=\"meta-label\">负责人</span><span>{{ order.ownerName }}</span>\n              </div>\n",
+          "after": "          <div class=\"business-intro\">\n            <div class=\"order-meta\">\n              <div>\n                <span class=\"meta-label\">客户</span><strong class=\"customer-name\">{{ order.customerName }}</strong\n                ><span class=\"meta-phone\">{{ order.phone }}</span>\n              </div>\n              <div>\n                <span class=\"meta-label\">负责人</span><span>{{ order.ownerName }}</span>\n              </div>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "              <div class=\"meta-secondary\">\n                <span class=\"meta-label\">创建时间</span><span>{{ dateTime(order.createdAt) }}</span>\n              </div>\n            </div>\n            <div class=\"order-card__actions\">\n              <t-button\n                v-if=\"can('detail', order)\"\n                :theme=\"buttonTheme('view')\"\n                variant=\"outline\"\n                @click=\"emit('action', 'detail', order)\"\n                >详情</t-button\n              >\n              <t-button\n                v-if=\"\n                  ['confirmed', 'shipped'].includes(order.status) &&\n                  shipmentProgress(order).pending > 0 &&\n                  can('plan', order)\n                \"\n                class=\"order-card__dispatch\"\n                :theme=\"buttonTheme('view')\"\n                @click=\"emit('action', 'plan', order)\"\n                >安排发货</t-button\n              >\n              <t-dropdown\n                v-if=\"moreActions(order).length\"\n                :options=\"moreActions(order)\"\n                :min-column-width=\"240\"\n                :max-column-width=\"360\"\n                trigger=\"click\"\n                @click=\"(option: { value?: string | number }) => emit('action', String(option.value), order)\"\n                ><t-button :theme=\"buttonTheme('reset')\" variant=\"outline\"\n                  >操作<template #suffix><t-icon name=\"chevron-down\" /></template></t-button\n              ></t-dropdown>\n            </div>\n          </div>\n          <div class=\"metric-band\" :class=\"{ lean: !isExpanded(order.id) }\">\n            <div class=\"order-summary__business\">\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">成交金额</div>\n                <div class=\"money\">\n                  <span>¥</span><strong class=\"order-metric__amount\">{{ decimal(pricing(order).total) }}</strong>\n                </div>\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">收款情况</div>\n                <div class=\"order-metric__received\">已收 {{ currency(pricing(order).net) }}</div>\n                <div v-if=\"pricing(order).outstanding\" class=\"order-metric__outstanding\">\n                  待收 {{ currency(pricing(order).outstanding) }}\n                </div>\n                <div v-else-if=\"!pricing(order).refund\" class=\"order-metric__paid\">已收齐</div>\n                <div v-if=\"pricing(order).refund\" class=\"order-metric__outstanding\">\n                  待退款 {{ currency(pricing(order).refund) }}\n                </div>\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">发货进度</div>\n                <div class=\"shipping-value\">\n                  <span>已发 {{ shipmentProgress(order).shipped }} / 共 {{ orderQuantity(order) }}</span\n                  ><span class=\"order-metric__progress-label\">{{ shipmentProgress(order).label }}</span>\n                </div>\n                <t-progress :percentage=\"orderProgress(order)\" :label=\"false\" size=\"small\" />\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">异常</div>\n                <t-space v-if=\"warnings(order).length\" break-line size=\"small\"\n                  ><t-tag v-for=\"warning in warnings(order)\" :key=\"warning\" theme=\"danger\" variant=\"light\">{{\n                    warning === '延期' ? '有延期' : warning\n                  }}</t-tag></t-space\n                ><t-tag v-else theme=\"success\" variant=\"light\">无异常</t-tag>\n              </div>\n            </div>\n",
+          "after": "              <div class=\"meta-secondary\">\n                <span class=\"meta-label\">创建时间</span><span>{{ dateTime(order.createdAt) }}</span>\n              </div>\n            </div>\n          </div>\n          <div class=\"metric-band\" :class=\"{ lean: !isExpanded(order.id) }\">\n            <div class=\"order-summary__business\">\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">成交金额</div>\n                <div class=\"money\">\n                  <span>¥</span><strong class=\"order-metric__amount\">{{ decimal(order.total) }}</strong>\n                </div>\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">收款情况</div>\n                <div class=\"order-metric__received\">已收 {{ currency(order.received) }}</div>\n                <div v-if=\"order.outstanding\" class=\"order-metric__outstanding\">\n                  待收 {{ currency(order.outstanding) }}\n                </div>\n                <div v-else-if=\"!order.refund\" class=\"order-metric__paid\">已收齐</div>\n                <div v-if=\"order.refund\" class=\"order-metric__outstanding\">\n                  待退款 {{ currency(order.refund) }}\n                </div>\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">发货进度</div>\n                <div class=\"shipping-value\">\n                  <span>已发 {{ order.shipped }} / 共 {{ order.quantity }}</span\n                  ><span class=\"order-metric__progress-label\">{{ shipmentLabel(order) }}</span>\n                </div>\n                <t-progress :percentage=\"orderProgress(order)\" :label=\"false\" size=\"small\" />\n              </div>\n              <div class=\"order-metric\">\n                <div class=\"order-metric__label\">异常</div>\n                <t-space v-if=\"order.warnings.length\" break-line size=\"small\"\n                  ><t-tag v-for=\"warning in order.warnings\" :key=\"warning\" theme=\"danger\" variant=\"light\">{{\n                    warningLabel(warning)\n                  }}</t-tag></t-space\n                ><t-tag v-else theme=\"success\" variant=\"light\">无异常</t-tag>\n              </div>\n            </div>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "              <strong>商品明细</strong><span>{{ order.lines.length }} 项</span>\n            </div>\n            <div class=\"goods-scroll\" tabindex=\"0\" aria-label=\"商品明细，可横向滚动\">\n              <t-table\n                row-key=\"sku\"\n                :data=\"order.lines\"\n                :columns=\"goodsColumns\"\n                :pagination=\"undefined\"\n                table-layout=\"fixed\"\n              >\n                <template #product=\"{ row }\"\n                  ><div class=\"order-product\">\n                    <span\n                      v-if=\"productImage(order, row)\"\n                      class=\"order-product__preview\"\n                      role=\"button\"\n                      tabindex=\"0\"\n                      :aria-label=\"`查看${row.name}大图`\"\n                      @click=\"previewProduct(order, row)\"\n                      @keydown.enter=\"previewProduct(order, row)\"\n                      @keydown.space.prevent=\"previewProduct(order, row)\"\n                    >\n                      <img class=\"order-product__image\" :src=\"productImage(order, row)\" :alt=\"row.name\" /> </span\n                    ><span v-else class=\"order-product__empty\">暂无图片</span>\n                    <div class=\"order-product__text\">\n                      <span class=\"order-product__name\">{{ row.name }}</span\n                      ><span class=\"order-product__sku\">{{ row.sku }}</span>\n",
+          "after": "              <strong>商品明细</strong><span>{{ order.lines.length }} 项</span>\n            </div>\n            <div class=\"goods-scroll\" tabindex=\"0\" aria-label=\"商品明细，可横向滚动\">\n              <t-table\n                row-key=\"id\"\n                :data=\"order.lines\"\n                :columns=\"goodsColumns\"\n                :pagination=\"undefined\"\n                table-layout=\"fixed\"\n              >\n                <template #product=\"{ row }\"\n                  ><div class=\"order-product\">\n                    <span\n                      v-if=\"row.imageUrl\"\n                      class=\"order-product__preview\"\n                      role=\"button\"\n                      tabindex=\"0\"\n                      :aria-label=\"`查看${row.name}大图`\"\n                      @click=\"previewProduct(row)\"\n                      @keydown.enter=\"previewProduct(row)\"\n                      @keydown.space.prevent=\"previewProduct(row)\"\n                    >\n                      <img class=\"order-product__image\" :src=\"row.imageUrl\" :alt=\"row.name\" /> </span\n                    ><span v-else class=\"order-product__empty\">暂无图片</span>\n                    <div class=\"order-product__text\">\n                      <span class=\"order-product__name\">{{ row.name }}</span\n                      ><span class=\"order-product__sku\">{{ row.sku }}</span>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "                  }}<span v-if=\"row.cancelled\" class=\"order-product__cancelled\"\n                    >（已取消 {{ row.cancelled }}）</span\n                  ></template\n                >\n                <template #amount=\"{ row }\">{{ currency(lineAmount(order, row)) }}</template>\n                <template #shipment=\"{ row }\">已发 {{ row.shipped }} / 待发 {{ remaining(row) }}</template>\n              </t-table>\n              <div class=\"scroll-hint\">横向滚动查看全部商品字段</div>\n            </div>\n          </section>\n",
+          "after": "                  }}<span v-if=\"row.cancelled\" class=\"order-product__cancelled\"\n                    >（已取消 {{ row.cancelled }}）</span\n                  ></template\n                >\n                <template #amount=\"{ row }\">{{ currency(row.amount) }}</template>\n                <template #shipment=\"{ row }\">已发 {{ row.shipped }} / 待发 {{ row.pending }}</template>\n              </t-table>\n              <div class=\"scroll-hint\">横向滚动查看全部商品字段</div>\n            </div>\n          </section>\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "      @close=\"previewVisible = false\"\n    >\n      <img v-if=\"previewVisible\" :src=\"previewUrl\" :alt=\"previewTitle\" />\n    </AdminMediaPreviewDialog>\n    <div class=\"zdm-admin-pagination\">\n      <t-pagination v-bind=\"visiblePagination\" @change=\"emit('pageChange', $event)\" />\n    </div>\n  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, ref } from 'vue';\nimport type { PageInfo, TableProps } from 'tdesign-vue-next';\nimport {\n  AdminListPage,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListAction,\n  type ListFilter,\n  type FilterValues,\n} from '@/components/foundation';\nimport AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { pricing, remaining, shipmentProgress, warnings, statuses, type Order, type Line } from './model';\nimport { salesActions } from './resources';\nimport sampleTable from './assets/product-table.png';\nimport sampleChair from './assets/product-chair.png';\nconst props = defineProps<{\n  rows: Order[];\n  tabs: { value: string; label: string }[];\n  activeTab: string;\n  filters: ListFilter[];\n  filterValues: FilterValues;\n  actions: ListAction[];\n  can: (action: string, order?: Order) => boolean;\n  expandedOrderIds: Array<string | number>;\n  pagination: TableProps['pagination'];\n}>();\nconst emit = defineEmits<{\n  'update:filterValues': [value: FilterValues];\n  tabChange: [value: string | number];\n  search: [];\n  reset: [];\n  action: [action: string, order?: Order];\n  pageChange: [info: PageInfo];\n  expandChange: [keys: Array<string | number>];\n}>();\nconst visiblePagination = computed(() => ({\n  ...props.pagination,\n  showJumper: false,\n",
+          "after": "      @close=\"previewVisible = false\"\n    >\n      <img v-if=\"previewVisible\" :src=\"previewUrl\" :alt=\"previewTitle\" />\n    </AdminMediaPreviewDialog>\n    <div v-if=\"!error && Number(visiblePagination.total) > Number(visiblePagination.pageSize)\" class=\"zdm-admin-pagination\">\n      <t-pagination v-bind=\"visiblePagination\" @change=\"emit('pageChange', $event)\" />\n    </div>\n  </div>\n</template>\n<script setup lang=\"ts\">\nimport { computed, ref, watch } from 'vue';\nimport type { PageInfo, TableProps } from 'tdesign-vue-next';\nimport {\n  AdminListPage,\n  AdminMediaPreviewDialog,\n  adminFeedback,\n  type ListFilter,\n  type FilterValues,\n} from '@/components/foundation';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport type { SalesOrder, SalesOrderLine, SalesOrderWarning } from '@/services/storeSalesOrders';\nimport { statuses } from '../status';\nconst props = defineProps<{\n  rows: SalesOrder[];\n  loading: boolean;\n  error: string;\n  tabs: { value: string; label: string }[];\n  activeTab: string;\n  filters: ListFilter[];\n  filterValues: FilterValues;\n  expandedOrderIds: Array<string | number>;\n  pagination: TableProps['pagination'];\n}>();\nconst emit = defineEmits<{\n  'update:filterValues': [value: FilterValues];\n  tabChange: [value: string | number];\n  search: [];\n  reset: [];\n  retry: [];\n  pageChange: [info: PageInfo];\n  expandChange: [id: string];\n}>();\nconst visiblePagination = computed(() => ({\n  ...props.pagination,\n  showJumper: false,\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "function changeDates(value: unknown) {\n  const dates = Array.isArray(value) ? value : [];\n  emit('update:filterValues', { ...props.filterValues, start: dates[0], end: dates[1] });\n}\nconst maskPhone = (phone: string) => phone.replace(/^(\\d{3})\\d+(\\d{4})$/, '$1****$2');\nconst decimal = (value: number) =>\n  value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nconst currency = (value: number) => `¥ ${decimal(value)}`;\nconst dateTime = (value: string) => new Date(value).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16);\nconst isExpanded = (id: string) => props.expandedOrderIds.includes(id);\nfunction toggleExpansion(id: string) {\n  emit(\n    'expandChange',\n    isExpanded(id) ? props.expandedOrderIds.filter((key) => key !== id) : [...props.expandedOrderIds, id],\n  );\n}\nasync function copyNumber(id: string) {\n  try {\n    await navigator.clipboard.writeText(id);\n",
+          "after": "function changeDates(value: unknown) {\n  const dates = Array.isArray(value) ? value : [];\n  emit('update:filterValues', { ...props.filterValues, start: dates[0], end: dates[1] });\n}\nconst decimal = (value: number) =>\n  value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nconst currency = (value: number) => `¥ ${decimal(value)}`;\nconst dateTime = (value: string) => value.replace('T', ' ').slice(0, 16);\nconst isExpanded = (id: string) => props.expandedOrderIds.includes(id);\nfunction toggleExpansion(id: string) {\n  emit('expandChange', id);\n}\nasync function copyNumber(id: string) {\n  try {\n    await navigator.clipboard.writeText(id);\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "  } catch {\n    await adminFeedback.error('复制失败，请重试');\n  }\n}\nconst orderQuantity = (order: Order) => order.lines.reduce((sum, line) => sum + line.quantity - line.cancelled, 0);\nconst orderProgress = (order: Order) =>\n  Math.round((shipmentProgress(order).shipped / Math.max(1, orderQuantity(order))) * 100);\nconst lineAmount = (order: Order, line: Line) =>\n  line.cancelled === line.quantity\n    ? 0\n    : line.billingQuantity * line.price * (order.discountMode === 'items' ? line.discount / 100 : 1);\nconst isSampleProduct = (order: Order, line: Line) =>\n  ['CT-001', 'CH-001'].includes(line.sku) && order.logs.some((log) => log.action === '载入示例订单');\nconst previewVisible = ref(false);\nconst previewUrl = ref('');\nconst previewTitle = ref('');\nconst productImage = (order: Order, line: Line) =>\n  line.imageUrl || (isSampleProduct(order, line) ? (line.sku === 'CH-001' ? sampleChair : sampleTable) : '');\nfunction previewProduct(order: Order, line: Line) {\n  const url = productImage(order, line);\n  if (!url) return;\n  previewUrl.value = url;\n  previewTitle.value = line.name;\n  previewVisible.value = true;\n}\nfunction moreActions(order: Order) {\n  const ids = ['copy'];\n  if (order.status === 'pending') ids.unshift('edit', 'confirm');\n  if (order.status !== 'cancelled') ids.push('receipt');\n  ids.push('refund');\n  if (['confirmed', 'shipped'].includes(order.status) && shipmentProgress(order).pending) ids.push('supply');\n  if (!['completed', 'cancelled'].includes(order.status)) ids.push('cancel', 'terms');\n  return ids\n    .filter((id) => props.can(id, order))\n    .map((value) => ({ value, content: salesActions.find((a) => a[0] === value)![1] }));\n}\nconst goodsColumns = [\n  { colKey: 'product', title: '商品信息', width: 320 },\n  { colKey: 'specification', title: '规格', width: 180 },\n  { colKey: 'price', title: '单价', width: 120 },\n",
+          "after": "  } catch {\n    await adminFeedback.error('复制失败，请重试');\n  }\n}\nconst warningLabels: Record<SalesOrderWarning, string> = {\n  restock: '缺货待补', late: '有延期', refund: '待退款', shipment: '发货异常', payment: '收款异常',\n};\nconst warningLabel = (warning: SalesOrderWarning) => warningLabels[warning];\nconst shipmentLabel = (order: SalesOrder) => order.pending === 0 ? '全部发货' : order.shipped > 0 ? '部分发货' : '未发货';\nconst orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.shipped / Math.max(1, order.quantity) * 100));\nconst previewVisible = ref(false);\nconst previewUrl = ref('');\nconst previewTitle = ref('');\nwatch(() => props.rows, () => {\n  previewVisible.value = false;\n  previewUrl.value = '';\n});\nfunction previewProduct(line: SalesOrderLine) {\n  if (!line.imageUrl) return;\n  previewUrl.value = line.imageUrl;\n  previewTitle.value = line.name;\n  previewVisible.value = true;\n}\nconst goodsColumns = [\n  { colKey: 'product', title: '商品信息', width: 320 },\n  { colKey: 'specification', title: '规格', width: 180 },\n  { colKey: 'price', title: '单价', width: 120 },\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "  { colKey: 'shipment', title: '发货进度', width: 150 },\n];\n</script>\n<style scoped>\n/* Approved source: order-design-v3, scheme 1. Layout only; business handlers retained. */\n:global(.admin-layout .page.sales-order-page) {\n  background: var(--td-bg-color-page);\n}\n.sales-order-list {\n",
+          "after": "  { colKey: 'shipment', title: '发货进度', width: 150 },\n];\n</script>\n<style scoped>\n/* Approved source: order-design-v3, scheme 1. */\n:global(.admin-layout .page.sales-order-page) {\n  background: var(--td-bg-color-page);\n}\n.sales-order-list {\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "}\n.sales-order-filter-card :deep(.zdm-official-list-page__grid-filters) {\n  margin-bottom: 0;\n}\n.sales-order-toolbar {\n  margin: var(--td-comp-margin-xl) 0 0;\n}\n.order-card__identity strong {\n  font: var(--td-font-mark-medium);\n  color: var(--order-identity-color);\n}\n.order-card__actions {\n  flex: none;\n  justify-content: flex-end;\n}\n.goods-scroll {\n  min-width: 0;\n  max-width: 100%;\n  overflow-x: auto;\n",
+          "after": "}\n.sales-order-filter-card :deep(.zdm-official-list-page__grid-filters) {\n  margin-bottom: 0;\n}\n.order-card__identity strong {\n  font: var(--td-font-mark-medium);\n  color: var(--order-identity-color);\n}\n.goods-scroll {\n  min-width: 0;\n  max-width: 100%;\n  overflow-x: auto;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "034",
+          "reason": "按用户执行授权接入只读销售订单列表，移出原型操作及演示数据来源。",
+          "before": "  gap: var(--td-comp-margin-l);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-xl);\n  border-bottom: 1px solid var(--td-component-stroke);\n}\n.order-card__identity,\n.order-card__actions {\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  flex-wrap: wrap;\n",
+          "after": "  gap: var(--td-comp-margin-l);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-xl);\n  border-bottom: 1px solid var(--td-component-stroke);\n}\n.order-card__identity {\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  flex-wrap: wrap;\n",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -22305,6 +22690,69 @@
           "reason": "选品详情按运营生效规格和接口返回顺序展示",
           "before": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n",
           "after": "      </template>\n      </t-loading>\n    </main>\n    <SelectionDetail :detail=\"detail\" preserve-sku-order :adding=\"Boolean(detail && adding.includes(keyOf(detail.product)))\" :adding-indicator=\"Boolean(detail && addingIndicator(keyOf(detail.product)))\" @close=\"closeDetail\" @add=\"add\" />\n    <AdminDialog\n      v-model:visible=\"resultVisible\"\n      header=\"商品加入门店结果\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "} from '@/services/storeSelectionCenter';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n",
+          "after": "} from '@/services/storeSelectionCenter';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n                  <div>\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n",
+          "after": "                  <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n                  <t-image v-if=\"p.imageUrl\" :key=\"p.imageUrl\" class=\"basket-thumbnail\" :src=\"p.imageUrl\" :alt=\"p.name\" fit=\"cover\" shape=\"round\">\n                    <template #loading><t-icon name=\"image\" /></template>\n                    <template #error><span role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span></template>\n                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'admin', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "                </div>\n                <div class=\"basket-price\">¥ {{ centerPrice(p) }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n",
+          "after": "                </div>\n                <div class=\"basket-price\">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>\n                <t-link hover=\"color\" :theme=\"buttonTheme('remove')\" :disabled=\"operations.pending(`remove:${context?.key}:${p.selectionId}`)\" @click.stop=\"remove(p.selectionId)\"><template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>移除</t-link>\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n",
+          "after": "import type { PageInfo } from 'tdesign-vue-next';\nimport { useRoute, useRouter } from 'vue-router';\nimport { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';\nimport { ApiError, OperationBlockedError } from '@/services/http';\nimport {\n  centerContext,\n  centerCategories,\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n",
+          "after": "  removeCenterSelection as requestSelectionRemoval,\n  joinCenterSelection,\n  centerDetail,\n  centerSelectionDetail,\n  categoryTree,\n  centerPrice,\n  selectionLabel,\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n",
+          "after": "  window.scrollTo(0, 0);\n}\nfunction changeBasketPage(info: PageInfo) {\n  closeDetail();\n  basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;\n  basketPageSize.value = info.pageSize;\n  void loadBasket();\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  if (!context.value || detailPendingKey.value === keyOf(p)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = trackProductRead();\n  try {\n    const response = await centerDetail(context.value.key, p.type, p.id);\n    if (seq !== detailSequence) return;\n    Object.assign(response.product, confirmed.get(keyOf(p)));\n    updateProduct(p, response.product);\n    detail.value = response;\n  } catch (e) {\n    if (seq === detailSequence) fail(e);\n  } finally {\n    pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n",
+          "after": "  if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);\n}\nasync function openDetail(p: CenterProduct) {\n  const owner = context.value?.key;\n  const fromBasket = view.value === 'basket';\n  const selectionId = fromBasket ? p.selectionId : null;\n  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;\n  const seq = ++detailSequence;\n  detailPendingKey.value = keyOf(p);\n  const confirmed = selectionId == null ? trackProductRead() : null;\n  try {\n    const response = selectionId == null\n      ? await centerDetail(owner, p.type, p.id)\n      : await centerSelectionDetail(owner, selectionId);\n    if (seq !== detailSequence) return;\n    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;\n    if (confirmed) {\n      Object.assign(response.product, confirmed.get(keyOf(p)));\n      updateProduct(p, response.product);\n    }\n    detail.value = response;\n  } catch (e) {\n    if (seq !== detailSequence) return;\n    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);\n    else fail(e);\n  } finally {\n    if (confirmed) pendingProductReads.delete(confirmed);\n    if (seq === detailSequence) detailPendingKey.value = null;\n  }\n}\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "从本店本人已选清单读取商品详情，资料已清除时显示标准警告提示。",
+          "before": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  detail.value = null;\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n",
+          "after": "  void resetBrowse();\n});\nwatch(basketTab, (type) => {\n  closeDetail();\n  basketItems.value = [];\n  basketTotal.value = counts.value[type];\n  basketPage.value = 1;\n  void loadBasket();\n});\nwatch(view, () => {\n  closeDetail();\n  categoryOpen.value = false;\n  void loadBasket();\n  if (view.value === 'browse') void resetBrowse();\n"
+        },
+        {
+          "task": "033",
+          "stage": "before-migrations",
+          "reason": "关闭已展示的选品清单入仓结果弹窗。",
+          "before": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      ><t-alert theme=\"warning\"",
+          "after": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      @confirm=\"resultVisible = false\"\n      ><t-alert theme=\"warning\""
         }
       ]
     },
@@ -22344,6 +22792,11 @@
           "reason": "任务 027 将选品清单主图和正文与成品现货列表对齐",
           "before": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-product > img {\n  width: 128px;\n  height: 92px;\n}\n.selection-center .basket-summary {\n",
           "after": "  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-summary {\n"
+        },
+        {
+          "reason": "033 验收反馈将选品清单名称下方的标签间距对齐 TDesign 紧凑间距。",
+          "before": ".basket-product-info {\n  display: grid;\n  gap: 12px;\n}\n",
+          "after": ".basket-product-info {\n  display: grid;\n  gap: var(--td-comp-margin-xs);\n}\n"
         }
       ],
       "approvedBusinessPatches": [
@@ -22395,6 +22848,20 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  border: 0;\n}\n.media-thumbnails > .t-tag {\n  justify-content: center;\n}\n\n.selection-center .basket-product {\n",
           "after": "  border: 0;\n}\n\n.selection-center .basket-product {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "}\n.basket-product > img {\n  flex: none;\n  width: 64px;\n",
+          "after": "}\n.basket-product .basket-thumbnail {\n  flex: none;\n  display: grid;\n  place-items: center;\n  width: 64px;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "033",
+          "reason": "选品清单在商品名称下方显示运营异常标签，缺失主图或价格时显示占位。",
+          "before": "  border-radius: var(--td-radius-medium);\n  object-fit: cover;\n}\n.basket-product > div {\n  display: grid;\n",
+          "after": "  border-radius: var(--td-radius-medium);\n  background: var(--td-bg-color-secondarycontainer);\n  color: var(--td-text-color-placeholder);\n}\n.basket-product-info {\n  display: grid;\n"
         }
       ]
     }

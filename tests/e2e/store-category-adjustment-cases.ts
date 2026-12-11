@@ -24,11 +24,11 @@ export function registerStoreCategoryAdjustmentTests(
     await login(page);
     const records = [
       product({ name: '一级待调整', storeCategoryId: 7 }),
-      product({ id: 42, productId: 92, name: '二级待调整', storeCategoryId: 8 }),
-      product({ id: 43, productId: 93, name: '三级已归类', storeCategoryId: 9 }),
-      product({ id: 44, productId: 94, name: '未归类商品', storeCategoryId: null }),
-      product({ id: 45, productId: 95, name: '在售待调整', storeCategoryId: 7, effectiveStatus: 'selling' }),
-      product({ id: 46, productId: 96, name: '回收站商品', storeCategoryId: 7, effectiveStatus: 'recycle' }),
+      product({ productId: 92, name: '二级待调整', storeCategoryId: 8 }),
+      product({ productId: 93, name: '三级已归类', storeCategoryId: 9 }),
+      product({ productId: 94, name: '未归类商品', storeCategoryId: null }),
+      product({ productId: 95, name: '在售待调整', storeCategoryId: 7, effectiveStatus: 'selling' }),
+      product({ productId: 96, name: '回收站商品', storeCategoryId: 7, effectiveStatus: 'recycle' }),
     ];
     await page.route(api, (route) => route.fulfill({ json: ok(records) }));
     await page.route(`${api}/list/categories`, (route) => route.fulfill({ json: ok(categories) }));
@@ -81,7 +81,7 @@ export function registerStoreCategoryAdjustmentTests(
     await expect(tags).toHaveCount(1);
 
     records.push(...Array.from({ length: 10 }, (_, index) =>
-      product({ id: 50 + index, productId: 100 + index, name: `待调整商品 ${index}`, storeCategoryId: 7 }),
+      product({ productId: 100 + index, name: `待调整商品 ${index}`, storeCategoryId: 7 }),
     ));
     await page.reload();
     await flagLabel.click();
@@ -101,9 +101,9 @@ export function registerStoreCategoryAdjustmentTests(
     ];
     const records = [
       product({ name: '直属启用父分类', storeCategoryId: 7 }),
-      product({ id: 42, productId: 92, name: '直属停用父分类', storeCategoryId: 8 }),
-      product({ id: 43, productId: 93, name: '直属停用末级', storeCategoryId: 9 }),
-      product({ id: 44, productId: 94, name: '直属启用末级', storeCategoryId: 10 }),
+      product({ productId: 92, name: '直属停用父分类', storeCategoryId: 8 }),
+      product({ productId: 93, name: '直属停用末级', storeCategoryId: 9 }),
+      product({ productId: 94, name: '直属启用末级', storeCategoryId: 10 }),
     ];
     await page.route(api, route => route.fulfill({ json: ok(records) }));
     await page.route(`${api}/list/categories`, route => route.fulfill({ json: ok(tree) }));
@@ -158,10 +158,10 @@ export function registerStoreCategoryAdjustmentTests(
     await login(page);
     const record = product({ storeCategoryId: 7, storeCategoryName: '休闲椅' });
     await page.route(api, (route) => route.fulfill({ json: ok([record]) }));
-    await page.route(`${api}/41`, (route) => route.fulfill({ json: ok(record) }));
+    await page.route(`${api}/91`, (route) => route.fulfill({ json: ok(record) }));
     const tree = categories.map(item => ({ ...item }));
-    await page.route(`${api}/41/edit-categories`, (route) => route.fulfill({ json: ok(tree) }));
-    await page.goto(productWarehouseUrl(`/store/${module}/41/edit`));
+    await page.route(`${api}/91/edit-categories`, (route) => route.fulfill({ json: ok(tree) }));
+    await page.goto(productWarehouseUrl(`/store/${module}/products/91/edit`));
     const main = page.getByRole('main');
     const save = main.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true });
     await expect(save).toBeDisabled();

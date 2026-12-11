@@ -45,6 +45,7 @@ for (const [client, path, resource] of surfaces) {
       const products = [71, 72, 73].map((id) => ({
         id,
         productId: id + 1000,
+        editVersion: 'v' + id,
         name: `删除商品${id}`,
         status: state,
         sourceStatus: state,
@@ -72,7 +73,9 @@ for (const [client, path, resource] of surfaces) {
       let requests = 0;
       await page.route(`**/api/admin/${resource}/batch-delete`, (route) => {
         requests++;
-        expect(route.request().postDataJSON()).toEqual({ ids: expect.arrayContaining([71, 72, 73]) });
+        expect(route.request().postDataJSON()).toEqual(client === 'store'
+          ? { ids: expect.arrayContaining([1071, 1072, 1073]), editVersions: { 1071: 'v71', 1072: 'v72', 1073: 'v73' } }
+          : { ids: expect.arrayContaining([71, 72, 73]) });
         products[0].status = 'recycle';
         products[0].sourceStatus = 'recycle';
         products[0].effectiveStatus = 'recycle';
@@ -84,8 +87,8 @@ for (const [client, path, resource] of surfaces) {
               successCount: 1,
               failureCount: 2,
               failures: [
-                { id: 72, code: 'VALIDATION_FAILED', reason: '来源商品已失效' },
-                { id: 73, code: 'VALIDATION_FAILED', reason: '来源商品已失效' },
+                { id: client === 'store' ? 1072 : 72, code: 'VALIDATION_FAILED', reason: '来源商品已失效' },
+                { id: client === 'store' ? 1073 : 73, code: 'VALIDATION_FAILED', reason: '来源商品已失效' },
               ],
             },
           },

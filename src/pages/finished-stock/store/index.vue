@@ -5,7 +5,7 @@
       <AdminSideMenu />
       <main class="page zdm-admin-responsive-page" :class="{ 'page--form': editingId }">
         <StoreFinishedEditor
-          v-if="editingId && current && current.id === editingId && priceEditable"
+          v-if="editingId && current && current.productId === editingId && priceEditable"
           :key="editingId"
           :product="current"
           @cancel="closeEdit"
@@ -117,7 +117,7 @@
             <t-table
               :key="activeTab"
               class="finished-stock-table"
-              row-key="id"
+              row-key="productId"
               :data="pageRows"
               :columns="columns"
               :sort="tableSort"
@@ -132,8 +132,8 @@
               /></template>
               <template #select="{ row }"
                 ><t-checkbox
-                  :checked="selected.includes(row.id)"
-                  @change="(checked: boolean) => toggleRow(row.id, checked)"
+                  :checked="selectedIds.has(row.productId)"
+                  @change="(checked: boolean) => toggleRow(row, checked)"
               /></template>
               <template #product="{ row }">
                 <ProductListIdentity
@@ -184,11 +184,11 @@
                     :key="action.id"
                     :theme="buttonTheme(buttonFunctionFor('stock', action.id))"
                     hover="color"
-                    :disabled="operations.pending(`${action.id}:${row.id}`)"
+                    :disabled="operations.pending(`${action.id}:${row.productId}`)"
                     @click="handleStoreRowButton(action.id, row)"
                     ><template #prefix-icon>
                       <span class="row-loading-slot">
-                        <t-loading v-if="operations.checkingIndicator(`${action.id}:${row.id}`)" size="small" />
+                        <t-loading v-if="operations.checkingIndicator(`${action.id}:${row.productId}`)" size="small" />
                       </span>
                     </template>{{ action.label }}</t-link
                   >
@@ -259,7 +259,7 @@
     <AdminConfirmDialog
       :function="confirm ? buttonFunctionFor('store-confirm', confirm.kind) : 'close'"
       :visible="Boolean(confirm)"
-      :loading="confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.id}`))"
+      :loading="confirming || (confirm?.kind === 'shelf' && operations.pending(`shelf:${confirm.product?.productId}`))"
       :action="confirm?.label || ''"
       object-type="商品"
       :description="confirm ? batchConfirmDescriptions[confirm.kind] : undefined"
@@ -362,6 +362,7 @@ import { storeCategoryTree } from './storeCategoryTree';
 import { storeSalePriceLines } from './storeSalePriceLines';
 import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';
 import { shelfProductsFromAll } from '@/services/productAllBatchShelf';
+import { storeEditVersions, type StoreProductSelection } from '@/services/storeProductSelection';
 import type { BatchShelfResult } from '@/services/operationsBatchShelf';
 const batchOperation = ref<'上架' | '删除' | '设置分类'>('上架');
 const allBatchResultVisible = ref(false);
@@ -422,10 +423,13 @@ import { AdminListLayout, AdminPagination } from '@/components/foundation';
 const route = useRoute();
 const router = useRouter();
 const editingId = computed(() => (route.name === commodity.storeEditRoute ? Number(route.params.id) : null));
-const user = getLoginUser();
+const storeContext = computed(() => {
+  const user = getLoginUser();
+  return [user.tenantId, user.storeId, user.identityId].join(':');
+});
 const prefix = `store.${commodity.moduleKey}`;
-const can = (tab: string, action: string) => hasPermission(user, `${prefix}.${tab}.${action}`);
-const canGlobal = (action: string) => hasPermission(user, `${prefix}.${action}`);
+const can = (tab: string, action: string) => hasPermission(getLoginUser(), `${prefix}.${tab}.${action}`);
+const canGlobal = (action: string) => hasPermission(getLoginUser(), `${prefix}.${action}`);
 const statusLabels: Record<string, string> = {
   all: '全部',
   warehouse: '仓库中',
@@ -534,7 +538,8 @@ function categoryAdjustmentFor(row: StoreFinishedProduct) {
   if (row.storeCategoryId == null || !isAllProductStatus(row.effectiveStatus)) return undefined;
   return categoryAdjustments.value.get(row.storeCategoryId);
 }
-const selected = ref<number[]>([]);
+const selected = ref<StoreProductSelection[]>([]);
+const selectedIds = computed(() => new Set(selected.value.map(row => row.productId)));
 
 const confirming = ref(false);
 const batchConfirmDescriptions: Partial<Record<ActionKind, string>> = {
@@ -548,7 +553,7 @@ const submittingOffShelf = ref(false);
 const filteredRows = computed(() =>
   (activeTab.value === 'all'
     ? sortProductsByCreation(rows.value, descending.value)
-    : sortByStateActivity(rows.value, descending.value)
+    : sortByStateActivity(descending.value ? rows.value : [...rows.value].reverse(), descending.value)
   ).filter(
     (row) =>
       (activeTab.value === 'all'
@@ -570,12 +575,12 @@ watch(
     }
   },
 );
-const selectablePageIds = computed(() => pageRows.value.map((row) => row.id));
+const selectablePageIds = computed(() => pageRows.value.map((row) => row.productId));
 const pageAllSelected = computed(
-  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selected.value.includes(id)),
+  () => selectablePageIds.value.length > 0 && selectablePageIds.value.every((id) => selectedIds.value.has(id)),
 );
 const pagePartlySelected = computed(
-  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selected.value.includes(id)),
+  () => !pageAllSelected.value && selectablePageIds.value.some((id) => selectedIds.value.has(id)),
 );
 const current = ref<StoreFinishedProduct | null>(null);
 const detailVisible = ref(false);
@@ -597,10 +602,10 @@ const offShelfVisible = ref(false);
 const offShelfFormRoot = ref();
 const offShelfFeedback = useFormFeedback(offShelfVisible);
 const offShelf = reactive({ reason: '', detail: '' });
-const pendingOffShelf = ref<{ ids: number[]; batch: boolean } | null>(null);
+const pendingOffShelf = ref<{ products: StoreProductSelection[]; batch: boolean } | null>(null);
 type ActionKind =
   'batch-delete' | 'shelf' | 'delete' | 'restore' | 'purge' | 'batch-shelf' | 'batch-restore' | 'batch-purge' | 'clear';
-const confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; ids?: number[] } | null>(null);
+const confirm = ref<{ kind: ActionKind; label: string; product?: StoreFinishedProduct; products?: StoreProductSelection[] } | null>(null);
 const {
   logsVisible,
   logTotal,
@@ -642,16 +647,15 @@ const canSetCategory = computed(() => activeTab.value === 'all'
 watch([activeTab, canSetCategory], () => { categoryDialog.value = false; });
 async function submitCategory(categoryId: number) {
   if (!categoryDialog.value || !canSetCategory.value || submittingCategory.value || !selected.value.length) return;
-  const ids = [...selected.value];
+  const products = [...selected.value];
   const tab = activeTab.value;
   const isCurrent = captureSelectionContext();
-  const names = new Map(rows.value.map(row => [row.id, row.productId]));
   submittingCategory.value = true;
   try {
-    const result = await setStoreCategories(ids, categoryId, tab);
+    const result = await setStoreCategories(products, categoryId, tab);
     if (!isCurrent()) return;
     batchOperation.value = '设置分类';
-    allBatchResult.value = { ...result, failures: result.failures.map(f => ({ ...f, id: names.get(f.id) ?? f.id })) };
+    allBatchResult.value = result;
     categoryDialog.value = false;
     selected.value = [];
     allBatchResultVisible.value = true;
@@ -709,7 +713,7 @@ const storeToolbarActions = computed<FinishedStockToolbarAction[]>(() => [
 const { hasBatchActions, selectionColumns, captureSelectionContext } = useListBatchSelection(
   storeToolbarActions,
   selected,
-  activeTab,
+  () => storeContext.value + '/' + activeTab.value,
 );
 const storeRowButtons = (row: StoreFinishedProduct): FinishedStockRowAction[] =>
   finishedStockActions[row.effectiveStatus]
@@ -720,31 +724,31 @@ const handleStoreToolbarAction = (action: string) => {
   else if (action === 'batch-set-category' && selected.value.length && canSetCategory.value) categoryDialog.value = true;
   else if (action === 'batch') prepareBatch();
   else if (action === 'batch-delete' && selected.value.length)
-    confirm.value = { kind: 'batch-delete', label: '批量删除', ids: [...selected.value] };
+    confirm.value = { kind: 'batch-delete', label: '批量删除', products: [...selected.value] };
   else if (action === 'batch-purge') {
     if (!selected.value.length) {
       adminFeedback.warning('请先选择商品');
       return;
     }
-    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', ids: [...selected.value] };
+    confirm.value = { kind: 'batch-purge', label: '批量彻底删除', products: [...selected.value] };
   } else if (action === 'clear') confirm.value = { kind: 'clear', label: '清空回收站' };
 };
 const handleStoreRowButton = async (action: string, row: StoreFinishedProduct) => {
-  operations.select(`${action}:${row.id}`);
+  operations.select(`${action}:${row.productId}`);
   if (action === 'shelf') {
-    await operations.check(`shelf:${row.id}`, async () => {
+    await operations.check(`shelf:${row.productId}`, async () => {
       const current = operations.capture();
-      if (await refreshAvailability([row.id], current, true)) {
-        requireCondition(await commodity.store.checkStoreProductShelf(row.id));
+      if (await refreshAvailability([row], current, true)) {
+        requireCondition(await commodity.store.checkStoreProductShelf(row.productId));
       }
     }, () => prepareAction('shelf', row));
     return;
   }
   const currentAction = operations.capture();
-  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row.id], currentAction))) return;
+  if (!['detail', 'purge'].includes(action) && !(await refreshAvailability([row], currentAction))) return;
   if (!currentAction()) return;
   if (action === 'detail') void openDetail(row);
-  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.id } });
+  else if (action === 'edit') void router.push({ name: commodity.storeEditRoute, params: { id: row.productId } });
   else prepareAction(action === 'offShelf' ? 'off-shelf' : (action as ActionKind), row);
 };
 const baseColumns: PrimaryTableCol<TableRowData>[] = [
@@ -783,16 +787,18 @@ function stateLabel(value?: string | null) {
   return value ? statusLabels[value] || value : '—';
 }
 async function load() {
+  const context = storeContext.value;
   loading.value = true;
   try {
     const [products, categories] = await Promise.all([listStoreFinishedProducts(), listStoreCategories()]);
+    if (context !== storeContext.value) return;
     rows.value = products;
     listCategories.value = categories;
     if (!tabs.value.some((tab) => tab.value === activeTab.value)) activeTab.value = tabs.value[0]?.value ?? 'warehouse';
   } catch (error) {
-    adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));
+    if (context === storeContext.value) adminFeedback.error(getSafeErrorMessage(error, '商品加载失败'));
   } finally {
-    loading.value = false;
+    if (context === storeContext.value) loading.value = false;
   }
 }
 function resetSelection() {
@@ -807,18 +813,22 @@ function resetFilter() {
 }
 const availabilityReads = ref(0);
 const availabilityIndicator = useDelayedLoading(() => availabilityReads.value > 0);
-async function refreshAvailability(ids: number[], isCurrent: () => boolean = () => true, preflight = false) {
+async function refreshAvailability(products: StoreProductSelection[], isCurrent: () => boolean = () => true, preflight = false) {
+  const context = storeContext.value;
   const listWait = !preflight && !confirm.value && !offShelfVisible.value;
   if (listWait) availabilityReads.value++;
   try {
     const latest = await listStoreFinishedProducts();
-    if (!isCurrent()) return false;
+    if (!isCurrent() || context !== storeContext.value) return false;
     rows.value = latest;
-    selected.value = selected.value.filter((id) => latest.some((item) => item.id === id));
-    const missing = ids.some((id) => !latest.some((item) => item.id === id));
-    if (preflight && missing) throw new OperationBlockedError('商品不存在或不可访问');
-    if (missing) adminFeedback.warning('商品不存在或不可访问');
-    return !missing;
+    const versions = new Map(latest.map(row => [row.productId, row.editVersion]));
+    selected.value = selected.value.filter(row => versions.has(row.productId));
+    const unavailable = products.find(row => versions.get(row.productId) !== row.editVersion || !versions.has(row.productId));
+    if (!unavailable) return true;
+    const message = versions.has(unavailable.productId) ? '该商品已重新选入，请刷新后再操作' : '商品不存在或不可访问';
+    if (preflight) throw new OperationBlockedError(message);
+    adminFeedback.warning(message);
+    return false;
   } catch (error) {
     if (preflight) throw error;
     if (isCurrent()) adminFeedback.error(getSafeErrorMessage(error, '商品状态核验失败，请重试'));
@@ -828,23 +838,26 @@ async function refreshAvailability(ids: number[], isCurrent: () => boolean = () 
   }
 }
 async function previewRowImage(row: StoreFinishedProduct) {
-  if (!(await refreshAvailability([row.id]))) return;
-  const latest = rows.value.find((item) => item.id === row.id);
+  if (!(await refreshAvailability([row]))) return;
+  const latest = rows.value.find((item) => item.productId === row.productId);
   if (latest?.imageUrl) imagePreview.value = latest.imageUrl;
 }
-async function toggleRow(id: number, checked: boolean) {
+async function selectProducts(products: StoreProductSelection[], checked: boolean) {
   const isCurrent = captureSelectionContext();
-  if (!isCurrent() || !(await refreshAvailability([id], isCurrent)) || !isCurrent()) return;
-  selected.value = checked ? [...new Set([...selected.value, id])] : selected.value.filter((item) => item !== id);
-}
-async function togglePage(checked: boolean) {
-  const isCurrent = captureSelectionContext();
-  const ids = pageRows.value.map((item) => item.id);
-  if (!isCurrent() || !(await refreshAvailability(ids, isCurrent)) || !isCurrent()) return;
+  if (!isCurrent() || !(await refreshAvailability(products, isCurrent)) || !isCurrent()) return;
+  const ids = new Set(products.map(row => row.productId));
   if (checked) {
-    const available = ids.filter((id) => rows.value.some((item) => item.id === id));
-    selected.value = [...new Set([...selected.value, ...available])];
-  } else selected.value = selected.value.filter((id) => !ids.includes(id));
+    selected.value = [...selected.value, ...products.filter(row => !selectedIds.value.has(row.productId))
+      .map(({ productId, editVersion }) => ({ productId, editVersion }))];
+  } else {
+    selected.value = selected.value.filter(row => !ids.has(row.productId));
+  }
+}
+function toggleRow(row: StoreProductSelection, checked: boolean) {
+  return selectProducts([row], checked);
+}
+function togglePage(checked: boolean) {
+  return selectProducts(pageRows.value, checked);
 }
 function openPool() {
   const href = router.resolve({ path: '/store/selection-center', query: { view: 'browse' } }).href;
@@ -855,10 +868,10 @@ const detailIndicator = detailRequest.indicator;
 async function openDetail(row: StoreFinishedProduct) {
   const request = detailRequest.start();
   try {
-    const latest = await getStoreFinishedProduct(row.id);
+    const latest = await getStoreFinishedProduct(row.productId);
     if (!request.current()) return;
     current.value = latest;
-    rows.value = rows.value.map((item) => (item.id === latest.id ? latest : item));
+    rows.value = rows.value.map((item) => (item.productId === latest.productId ? latest : item));
     detailVisible.value = true;
   } catch (error) {
     if (request.current()) adminFeedback.error(getSafeErrorMessage(error, '商品详情加载失败'));
@@ -874,7 +887,7 @@ function closeEdit() {
   return router.push({ name: commodity.storeListRoute });
 }
 async function finishEdit(product: StoreFinishedProduct) {
-  rows.value = rows.value.map((item) => (item.id === product.id ? product : item));
+  rows.value = rows.value.map((item) => (item.productId === product.productId ? product : item));
   await closeEdit();
   await load();
 }
@@ -905,7 +918,7 @@ watch(
 );
 function prepareAction(kind: ActionKind | 'off-shelf', product: StoreFinishedProduct) {
   if (kind === 'off-shelf') {
-    pendingOffShelf.value = { ids: [product.id], batch: false };
+    pendingOffShelf.value = { products: [product], batch: false };
     offShelf.reason = '';
     offShelf.detail = '';
     offShelfVisible.value = true;
@@ -933,13 +946,13 @@ async function prepareBatch() {
   }
   if (action.kind !== 'batch-shelf' && !(await refreshAvailability([...selected.value]))) return;
   if (action.kind === 'off-shelf') {
-    pendingOffShelf.value = { ids: [...selected.value], batch: true };
+    pendingOffShelf.value = { products: [...selected.value], batch: true };
     offShelf.reason = '';
     offShelf.detail = '';
     offShelfVisible.value = true;
     return;
   }
-  confirm.value = { kind: action.kind, label: action.label, ids: [...selected.value] };
+  confirm.value = { kind: action.kind, label: action.label, products: [...selected.value] };
 }
 const beginOffShelfFeedback = useServerFields(
   () => offShelfVisible.value, offShelfFormRoot, () => ({ ...offShelf }),
@@ -947,9 +960,10 @@ const beginOffShelfFeedback = useServerFields(
 );
 async function confirmOffShelf() {
   if (submittingOffShelf.value) return;
-  const ids = pendingOffShelf.value?.ids;
-  if (!ids) return;
-  if (!(await refreshAvailability(ids))) {
+  const pending = pendingOffShelf.value;
+  const products = pending?.products;
+  if (!pending || !products) return;
+  if (!(await refreshAvailability(products)) || pending !== pendingOffShelf.value) {
     offShelfVisible.value = false;
     return;
   }
@@ -957,32 +971,30 @@ async function confirmOffShelf() {
     offShelfFeedback.reject('reason', offShelf.reason, '请选择下架原因');
     return rejectFormSubmission(offShelfFormRoot.value);
   }
-  const pending = pendingOffShelf.value;
-  if (!pending) return;
   submittingOffShelf.value = true;
   const reportFieldError = beginOffShelfFeedback();
   if (pending.batch) offShelfVisible.value = false;
   try {
     if (pending.batch)
       await Promise.all(
-        pending.ids.map(async (id) => {
+        pending.products.map(async (product) => {
           const changed = await changeStoreFinishedStatusBatch(
-            [id],
+            [product],
             'offShelf',
             offShelf.reason,
             offShelf.detail.trim(),
           );
-          for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));
+          for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));
         }),
       );
-    else await changeStoreFinishedStatus(pending.ids[0], 'offShelf', offShelf.reason, offShelf.detail);
+    else await changeStoreFinishedStatus(pending.products[0], 'offShelf', offShelf.reason, offShelf.detail);
     offShelfVisible.value = false;
     selected.value = [];
     adminFeedback.success(pending.batch ? '已批量下架' : '商品已下架');
     await load();
   } catch (error) {
     if (!pending.batch && await reportFieldError(error)) return;
-    if (await refreshAvailability(pending.ids))
+    if (await refreshAvailability(pending.products))
       adminFeedback.error(getSafeErrorMessage(error, pending.batch ? '操作失败' : '下架失败'));
     else offShelfVisible.value = false;
   } finally {
@@ -993,11 +1005,12 @@ async function runConfirmed() {
   const action = confirm.value;
   if (!action || confirming.value) return;
   if (action.kind === 'shelf' && action.product) {
-    const id = action.product.id;
+    const product = action.product;
+    const id = product.productId;
     return operations.execute(`shelf:${id}`, async (current) => {
       try {
-        if (!(await refreshAvailability([id], current, true)) || !current()) return;
-        await changeStoreFinishedStatus(id, 'selling');
+        if (!(await refreshAvailability([product], current, true)) || !current()) return;
+        await changeStoreFinishedStatus(product, 'selling');
         if (!current()) return;
         confirm.value = null;
         selected.value = [];
@@ -1007,23 +1020,23 @@ async function runConfirmed() {
         if (!current()) return;
         confirm.value = null;
         adminFeedback.actionError({ action: '上架', error });
-        await refreshAvailability([id], current, true).catch(() => undefined);
+        await refreshAvailability([product], current, true).catch(() => undefined);
       }
     });
   }
   confirming.value = true;
-  const ids = action.ids ?? (action.product ? [action.product.id] : []);
+  const products = action.products ?? (action.product ? [action.product] : []);
   try {
-    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.ids) {
-      const ids = [...action.ids];
+    if ((action.kind === 'batch-shelf' || action.kind === 'batch-delete') && action.products) {
+      const ids = products.map(row => row.productId);
       const resource = commodity.scope === 'accessory' ? 'store-accessory-products' : 'store-finished-products';
-      const displayIds = Object.fromEntries(rows.value.map((row) => [row.id, row.productId]));
+      const versions = storeEditVersions(products);
       batchOperation.value = action.kind === 'batch-delete' ? '删除' : '上架';
       try {
         allBatchResult.value =
           action.kind === 'batch-delete'
-            ? await deleteProductsBatch(resource, ids, displayIds)
-            : await shelfProductsFromAll(resource, ids, displayIds);
+            ? await deleteProductsBatch(resource, ids, versions)
+            : await shelfProductsFromAll(resource, ids, versions);
       } catch (error) {
         adminFeedback.error(batchRequestError(error, batchOperation.value));
         return;
@@ -1035,19 +1048,19 @@ async function runConfirmed() {
       page.value = Math.min(page.value, Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)));
       return;
     }
-    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(ids))) {
+    if (!['purge', 'batch-purge', 'clear'].includes(action.kind) && !(await refreshAvailability(products))) {
       confirm.value = null;
       return;
     }
-    const selectedCount = action.ids?.length ?? 0;
+    const selectedCount = action.products?.length ?? 0;
     const recycleCount = rows.value.filter((item) => item.status === 'recycle').length;
     if (action.kind === 'clear') await clearStoreFinishedRecycle();
-    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product.id);
-    else if (action.kind === 'batch-purge' && action.ids)
+    else if (action.kind === 'purge' && action.product) await purgeStoreFinishedProduct(action.product);
+    else if (action.kind === 'batch-purge' && action.products)
       await Promise.all(
-        action.ids.map(async (id) => {
-          await purgeStoreFinishedProducts([id]);
-          rows.value = rows.value.filter((item) => item.id !== id);
+        action.products.map(async (product) => {
+          await purgeStoreFinishedProducts([product]);
+          rows.value = rows.value.filter(item => item.productId !== product.productId);
         }),
       );
     else {
@@ -1057,14 +1070,14 @@ async function runConfirmed() {
           : action.kind === 'delete'
             ? 'recycle'
             : 'warehouse';
-      if (action.ids)
+      if (action.products)
         await Promise.all(
-          action.ids.map(async (id) => {
-            const changed = await changeStoreFinishedStatusBatch([id], target);
-            for (const item of changed) rows.value = rows.value.map((row) => (row.id === item.id ? item : row));
+          action.products.map(async (product) => {
+            const changed = await changeStoreFinishedStatusBatch([product], target);
+            for (const item of changed) rows.value = rows.value.map((row) => (row.productId === item.productId ? item : row));
           }),
         );
-      else if (action.product) await changeStoreFinishedStatus(action.product.id, target);
+      else if (action.product) await changeStoreFinishedStatus(action.product, target);
     }
     confirm.value = null;
     selected.value = [];
@@ -1073,7 +1086,7 @@ async function runConfirmed() {
     else adminFeedback.success(action.kind === 'batch-restore' ? '操作已完成' : '操作成功');
     await load();
   } catch (error) {
-    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(ids)))
+    if (['purge', 'batch-purge', 'clear'].includes(action.kind) || (await refreshAvailability(products)))
       adminFeedback.error(getSafeErrorMessage(error, '操作失败'));
     else confirm.value = null;
   } finally {
@@ -1089,6 +1102,17 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('focus', refreshOnSelectionReturn));
 operations.onInvalidate(() => { confirm.value = null; });
+watch(storeContext, () => {
+  closeProductDetail();
+  current.value = null;
+  rows.value = [];
+  pendingOffShelf.value = null;
+  offShelfVisible.value = false;
+  categoryDialog.value = false;
+  allBatchResultVisible.value = false;
+  if (editingId.value) void closeEdit();
+  void load();
+}, { flush: 'sync' });
 
 const contentLoading = useDelayedLoading(() => Boolean(loading.value));
 

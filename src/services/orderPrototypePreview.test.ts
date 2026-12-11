@@ -20,13 +20,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe('local order prototype preview permission boundary', () => {
-  it('opens only order menu, tabs and simulated actions for an ungranted store identity on 5175', () => {
+  it('opens only the fulfillment prototype for an ungranted store identity on 5175', () => {
     location();
-    expect(hasMenuPermission(user, 'store.order-management.sales')).toBe(true);
+    expect(hasMenuPermission(user, 'store.order-management.fulfillment')).toBe(true);
+    expect(hasMenuPermission(user, 'store.order-management.sales')).toBe(false);
     expect(hasPermissionPrefix(user, 'store.order-management.settings')).toBe(false);
     expect(hasPermission(user, 'store.order-management.settings.nature.create')).toBe(false);
-    expect(hasPermission(user, 'store.order-management.sales.pending.view')).toBe(true);
-    expect(hasPermission(user, 'store.order-management.sales.pending.create')).toBe(true);
+    expect(hasPermission(user, 'store.order-management.sales.pending.view')).toBe(false);
+    expect(hasPermission(user, 'store.order-management.sales.pending.create')).toBe(false);
     expect(hasPermission(user, 'store.order-management.fulfillment.ship')).toBe(true);
     expect(hasPermission(user, 'store.finished-stock-management.selling.view')).toBe(false);
     expect(hasMenuPermission(user, 'store.customer-management')).toBe(false);
@@ -42,6 +43,7 @@ describe('local order prototype preview permission boundary', () => {
   ]) {
     it(`retains real permission requirements at ${url}`, () => {
       location(url);
+      expect(hasMenuPermission(user, 'store.order-management.fulfillment')).toBe(false);
       expect(hasMenuPermission(user, 'store.order-management.sales')).toBe(false);
       expect(hasPermission(user, 'store.order-management.sales.pending.create')).toBe(false);
     });
@@ -52,12 +54,15 @@ describe('local order prototype preview permission boundary', () => {
       { ...user, tenantId: undefined, storeId: undefined },
       { ...user, storeType: 'slabSupplier' as const },
       { ...user, clientCode: 'supply-chain' as const },
-    ])
+    ]) {
+      expect(hasMenuPermission(other, 'store.order-management.fulfillment')).toBe(false);
       expect(hasMenuPermission(other, 'store.order-management.sales')).toBe(false);
+    }
   });
   it('disables the exception in production builds', () => {
     location();
     vi.stubEnv('DEV', false);
+    expect(hasPermission(user, 'store.order-management.fulfillment.ship')).toBe(false);
     expect(hasPermission(user, 'store.order-management.sales.pending.create')).toBe(false);
   });
   it('retains ordinary order grants outside the preview', () => {

@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zdm.platform.common.OperationBlockedException;
 import com.zdm.platform.security.PermissionGuard;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -27,7 +28,7 @@ public class StoreSelectionCatalog {
   public record Category(String type, Long id, Long parentId, String name) {}
   public record Product(String type, Long id, String name, Long categoryId, LocalDateTime sourceCreatedAt,
       String imageUrl, BigDecimal priceMin, BigDecimal priceMax, boolean soldOut, boolean addedToStore,
-      boolean inSelection, String selectedByName, boolean canAdd, List<String> reasons, Long selectionId, LocalDateTime addedAt) {
+      boolean inSelection, String selectedByName, boolean canAdd, String operationsUnavailableState, List<String> reasons, Long selectionId, LocalDateTime addedAt) {
     public Product { reasons = List.copyOf(reasons); }
   }
   public record Page(List<Product> records, long total, int page, int pageSize) {
@@ -48,11 +49,12 @@ public class StoreSelectionCatalog {
   private final StoreFinishedProductService finished;
   private final StoreAccessoryProductService accessory;
   private final CatalogSpecChanges specChanges;
+  private final com.zdm.platform.media.MediaAssetService media;
   private final ObjectMapper json;
 
   public StoreSelectionCatalog(JdbcTemplate jdbc, CityPartnerStoreScope scopes, PermissionGuard guard,
       StoreFinishedProductService finished, StoreAccessoryProductService accessory,
-      CatalogSpecChanges specChanges, ObjectMapper json) {
+      CatalogSpecChanges specChanges, com.zdm.platform.media.MediaAssetService media, ObjectMapper json) {
     this.jdbc = jdbc;
     this.named = new NamedParameterJdbcTemplate(jdbc);
     this.scopes = scopes;
@@ -60,6 +62,7 @@ public class StoreSelectionCatalog {
     this.finished = finished;
     this.accessory = accessory;
     this.specChanges = specChanges;
+    this.media = media;
     this.json = json;
   }
 
@@ -103,8 +106,8 @@ public class StoreSelectionCatalog {
   // SQL identifiers are selected exclusively from the validated enum, never request text.
   private String sourceSelect(String type) {
     validType(type);
-    return "SELECT '" + type + "' AS product_type,p.id,p.name,p.category_id,p.created_at,p.total_stock,p.source_status,"
-        + "p.status,p.operations_deleted,p.operations_invalidated_at,"
+    return "SELECT '" + type + "' AS product_type,p.id,p.name,p.category_id,p.created_at,p.total_stock,p.main_image_media_id,"
+        + "p.status,p.operations_deleted,"
         + "EXISTS(SELECT 1 FROM store_" + type + "_products l WHERE l.store_id=:store AND l."
         + type + "_product_id=p.id) AS added_to_store, s.id AS selection_id,s.added_at FROM " + type + "_products p"
         + " LEFT JOIN store_selection_items s ON s.store_id=:store AND s.account_id=:account"
@@ -186,11 +189,10 @@ public class StoreSelectionCatalog {
       var row = sourceRow(store, type, id);
       if (row == null) {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
-            false, false, true, null, false, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
-      } else if (selectableSource(row)) {
-        rows.add(displayProduct(row, specs.getOrDefault(id, List.of())));
+            false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
       } else {
-        rows.add(project(row, null, List.of(), false));
+        var presentation = basketSpecs(row, specs.getOrDefault(id, List.of()));
+        rows.add(displayProduct(row, media.publicImageUrl(number(row.get("main_image_media_id"))), presentation));
       }
     }
     return new Page(rows, count == null ? 0 : count, page, pageSize);
@@ -231,12 +233,25 @@ public class StoreSelectionCatalog {
     unowned.forEach(row -> row.put("selected_by_name", names.get(number(row.get("id")))));
   }
 
-  private static boolean operationsSelling(Map<String, Object> row) {
-    return row != null && "selling".equals(row.get("status")) && !flag(row.get("operations_deleted"));
+  static String operationsUnavailableState(Map<String, Object> row) {
+    if (row == null) return null;
+    if (flag(row.get("operations_deleted"))) return "purged";
+    String state = (String) row.get("status");
+    return "warehouse".equals(state) || "recycle".equals(state) || "purged".equals(state) ? state : null;
   }
 
-  static boolean selectableSource(Map<String, Object> row) {
-    return operationsSelling(row) && List.of("selling", "soldOut").contains(row.get("source_status"));
+  static String unavailableReason(Map<String, Object> row) {
+    String state = operationsUnavailableState(row);
+    if (state == null) return "商品当前不可用，无法加入门店。";
+    return switch (state) {
+      case "warehouse" -> "该商品已被运营放入仓库，无法加入门店。";
+      case "recycle" -> "该商品已被运营放入回收站，无法加入门店。";
+      default -> "该商品已被运营彻底删除，无法加入门店。";
+    };
+  }
+
+  static boolean operationsSelling(Map<String, Object> row) {
+    return row != null && "selling".equals(row.get("status")) && !flag(row.get("operations_deleted"));
   }
 
   private static boolean visibleInCatalog(Map<String, Object> row) {
@@ -254,13 +269,15 @@ public class StoreSelectionCatalog {
     return map;
   }
 
-  private Map<String, Object> catalogInformation(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
+  private Map<String, Object> catalogInformation(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs,
+      boolean fromBasket) {
     var keys = new LinkedHashSet<String>();
     specs.forEach(spec -> spec.variant().path("salesAttributes").fieldNames().forEachRemaining(keys::add));
     var salesKeys = List.copyOf(keys);
     long id = number(row.get("id"));
     Object detail = "finished".equals(row.get("product_type"))
-        ? finished.selectionCenterMetadata(id, salesKeys) : accessory.selectionCenterMetadata(id, salesKeys);
+        ? finished.selectionCenterMetadata(id, salesKeys, fromBasket)
+        : accessory.selectionCenterMetadata(id, salesKeys, fromBasket);
     return json.convertValue(detail, new TypeReference<LinkedHashMap<String, Object>>() {});
   }
 
@@ -278,10 +295,33 @@ public class StoreSelectionCatalog {
     return detail(context, type, id, true);
   }
 
+  @Transactional(readOnly = true)
+  public Detail selectionDetail(String context, Long selectionId) {
+    var store = require(context);
+    var items = jdbc.queryForList("""
+        SELECT product_type, product_id FROM store_selection_items
+        WHERE id=? AND tenant_id=? AND store_id=? AND account_id=?
+        """, selectionId, store.tenantId(), store.storeId(), store.accountId());
+    if (items.isEmpty()) throw new IllegalArgumentException("清单记录不存在或无权操作");
+    var item = items.getFirst();
+    String type = validType((String) item.get("product_type"));
+    var row = sourceRow(store, type, number(item.get("product_id")));
+    if (row == null) throw new OperationBlockedException("该商品已删除，无法查看详情");
+    if (!selectionId.equals(number(row.get("selection_id")))) {
+      throw new IllegalArgumentException("清单记录不存在或无权操作");
+    }
+    return catalogDetail(store, row, true);
+  }
+
+  private static List<CatalogSpecChanges.SelectionSpec> basketSpecs(Map<String, Object> row,
+      List<CatalogSpecChanges.SelectionSpec> specs) {
+    return operationsSelling(row) ? specs : specs.stream().filter(spec -> spec.archive() == null).toList();
+  }
+
   private Detail detail(String context, String type, Long id, boolean catalogView) {
     var store = require(context); validType(type);
     var row = sourceRow(store, type, id);
-    boolean available = catalogView ? visibleInCatalog(row) : selectableSource(row);
+    boolean available = catalogView ? visibleInCatalog(row) : operationsSelling(row);
     if (!available) { throw new IllegalArgumentException("商品当前不可用"); }
     addColleagueNames(store, type, List.of(row));
     if (!catalogView) {
@@ -295,8 +335,15 @@ public class StoreSelectionCatalog {
       return new Detail(project(row, (String) info.get("imageUrl"), prices, prices.isEmpty() || prices.size() < skus.size()), info);
     }
 
+    return catalogDetail(store, row, false);
+  }
+
+  private Detail catalogDetail(CityPartnerStoreScope.Store store, Map<String, Object> row, boolean fromBasket) {
+    String type = (String) row.get("product_type");
+    Long id = number(row.get("id"));
     var specs = specChanges.selectionSpecs(kind(type), List.of(id), store.storeLevelId()).getOrDefault(id, List.of());
-    var info = catalogInformation(row, specs);
+    if (fromBasket) specs = basketSpecs(row, specs);
+    var info = catalogInformation(row, specs, fromBasket);
     applySpecOrder(info, specs);
     return new Detail(displayProduct(row, info, specs), info);
   }
@@ -388,24 +435,29 @@ public class StoreSelectionCatalog {
   }
 
   private Product displayProduct(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
-    return displayProduct(row, catalogInformation(row, specs), specs);
+    return displayProduct(row, catalogInformation(row, specs, false), specs);
   }
 
   private Product displayProduct(Map<String, Object> row, Map<String, Object> info,
       List<CatalogSpecChanges.SelectionSpec> specs) {
+    return displayProduct(row, (String) info.get("imageUrl"), specs);
+  }
+
+  private Product displayProduct(Map<String, Object> row, String imageUrl, List<CatalogSpecChanges.SelectionSpec> specs) {
     var selectable = specs.stream().filter(spec -> spec.archive() == null).toList();
     boolean incomplete = selectable.isEmpty() || selectable.stream().anyMatch(spec -> spec.partnerPrice() == null);
     var prices = specs.stream().map(CatalogSpecChanges.SelectionSpec::partnerPrice).filter(price -> price != null).toList();
-    return project(row, (String) info.get("imageUrl"), prices, incomplete);
+    return project(row, imageUrl, prices, incomplete);
   }
 
   private Product project(Map<String, Object> row, String imageUrl, List<BigDecimal> prices, boolean incomplete) {
     String type = (String) row.get("product_type");
     List<String> reasons = new ArrayList<>();
     boolean added = flag(row.get("added_to_store"));
-    boolean sold = "soldOut".equals(row.get("source_status")) || number(row.get("total_stock")) <= 0;
+    boolean sold = number(row.get("total_stock")) <= 0;
+    String unavailable = operationsUnavailableState(row);
     if (added) { reasons.add("该商品已加入门店，请勿重复添加。"); }
-    if (!selectableSource(row)) { reasons.add("商品已下架，无法加入门店。"); }
+    if (!operationsSelling(row) && unavailable == null) { reasons.add(unavailableReason(row)); }
     if (sold) { reasons.add("该商品已售完，无法加入门店。"); }
     if (!canMaintain(type)) { reasons.add("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限"); }
     if (incomplete) { reasons.add("请先完善当前门店级别的商品价格配置"); }
@@ -415,7 +467,7 @@ public class StoreSelectionCatalog {
         prices.stream().min(BigDecimal::compareTo).map(BigDecimal::stripTrailingZeros).orElse(null),
         prices.stream().max(BigDecimal::compareTo).map(BigDecimal::stripTrailingZeros).orElse(null),
         sold, added, row.get("selection_id") != null || colleague != null, colleague,
-        reasons.isEmpty() && colleague == null, reasons, number(row.get("selection_id")), time(row.get("added_at")));
+        unavailable == null && reasons.isEmpty() && colleague == null, unavailable, reasons, number(row.get("selection_id")), time(row.get("added_at")));
   }
 
   public static Long number(Object value) { return value == null ? null : ((Number) value).longValue(); }

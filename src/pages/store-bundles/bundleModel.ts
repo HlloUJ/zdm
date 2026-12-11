@@ -2,7 +2,7 @@ export const kinds = ['成品现货', '配件', '服务'] as const;
 export type Kind = (typeof kinds)[number];
 export type Price = [string, string];
 export interface Product {
-  /** Typed store record identity. Different product types have independent ID sequences. */
+  /** Product type and unified catalog ID, or service type and service ID. */
   id: string;
   displayId: string;
   kind: Kind;
@@ -22,6 +22,7 @@ export type BundleBatchAction = Exclude<BundleAction, 'edit'> | 'clear-recycle';
 export const isStockProduct = (p: Product) => p.kind !== '服务';
 export const missingPriceText = '缺价';
 export function unavailableState(p: Product) {
+  if (p.sourceStatus === '已放入仓库') return p.sourceStatus;
   if (['停用', '已停用'].includes(p.sourceStatus)) return '已停用';
   if (['回收站', '彻底删除', '删除'].includes(p.sourceStatus)) return '已删除';
 }

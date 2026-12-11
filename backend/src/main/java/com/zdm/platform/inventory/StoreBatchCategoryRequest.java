@@ -11,10 +11,10 @@ import java.util.function.Consumer;
 import org.springframework.security.access.AccessDeniedException;
 
 public record StoreBatchCategoryRequest(String tab, @NotNull @Positive Long categoryId,
-    @NotEmpty List<@NotNull @Positive Long> ids) {
+    @NotEmpty List<@NotNull @Positive Long> ids, java.util.Map<Long,String> editVersions) {
   @FunctionalInterface
   interface Update {
-    void apply(Long id, Long categoryId, Consumer<String> authorize);
+    void apply(Long id, Long categoryId, String expectedVersion, Consumer<String> authorize);
   }
 
   OperationsBatchShelfService.Result execute(String prefix, PermissionGuard guard, Update update) {
@@ -33,7 +33,7 @@ public record StoreBatchCategoryRequest(String tab, @NotNull @Positive Long cate
     var failures = new ArrayList<OperationsBatchShelfService.Failure>();
     for (Long id : selected) {
       try {
-        update.apply(id, categoryId, state -> {
+        update.apply(id, categoryId, StoreProductEditVersion.forProduct(editVersions, id), state -> {
           if (!List.of("warehouse", "selling").contains(state) || !("all".equals(tab) || tab.equals(state))) {
             throw new IllegalArgumentException("商品当前状态不允许在本列表设置分类");
           }

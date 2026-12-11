@@ -8,6 +8,8 @@ async function fixture(
   options: {
     singlePermission?: boolean;
     basket?: boolean | 'large';
+    basketRow?: (product: CenterProduct, index: number) => Partial<CenterProduct>;
+    basketDetailMissing?: (product: CenterProduct) => boolean;
     catalogCount?: number;
     racingColleague?: { productId: number; name: string };
     media?: 'image' | 'video' | 'both';
@@ -65,6 +67,9 @@ async function fixture(
     addedAt: null,
   }));
   let selection: CenterProduct[] = options.basket ? rows.slice(0, large ? 53 : 12).map((r) => ({ ...r, inSelection: true })) : [];
+  const basketProduct = (product: CenterProduct, index: number) => ({
+    ...product, ...options.basketRow?.(product, index),
+  });
   let colleagueSelected = false;
   function project(row: CenterProduct): CenterProduct {
     const mine = selection.some((item) => item.id === row.id && item.type === row.type);
@@ -128,9 +133,22 @@ async function fixture(
         }),
       });
     }
-    if (path.startsWith('/products/')) {
-      const id = Number(path.split('/').pop()),
-        product = project(rows.find((r) => r.id === id)!);
+    const selectionDetail = path.match(/^\/selection\/(\d+)\/detail$/);
+    if (path.startsWith('/products/') || selectionDetail) {
+      let product: CenterProduct;
+      if (selectionDetail) {
+        const row = selection.find((item) => item.selectionId === Number(selectionDetail[1]));
+        if (!row) return route.fulfill({ status: 400, json: { code: 400, message: '清单记录不存在或无权操作' } });
+        product = basketProduct(row, selection.filter((item) => item.type === row.type).indexOf(row));
+        if (options.basketDetailMissing?.(product)) {
+          return route.fulfill({
+            status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' },
+            json: { code: 400, message: '该商品已删除，无法查看详情' },
+          });
+        }
+      } else {
+        product = project(rows.find((r) => r.id === Number(path.split('/').pop()))!);
+      }
       await options.beforeDetailResponse?.();
       return route.fulfill({
         json: ok({
@@ -212,7 +230,7 @@ async function fixture(
       return route.fulfill({
         json: ok({
           page: {
-            records: items.slice((pageNum - 1) * size, pageNum * size),
+            records: items.map(basketProduct).slice((pageNum - 1) * size, pageNum * size),
             total: items.length,
             page: pageNum,
             pageSize: size,
@@ -302,7 +320,16 @@ test('whole basket submits across tabs and pages and reports only failed items',
   await expect(dialog).toContainText('本次加入 53 件商品，成功 52 件，失败 1 件');
   await expect(dialog.locator('tbody tr')).toHaveCount(1);
   await expect(dialog).toContainText('该商品已加入门店，请勿重复添加。');
-  expect(requests.find((r) => r.path === '/join-batches')?.body).toMatchObject({ context: '1:2:7' });
+  await dialog.getByRole('button', { name: '我知道了', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.summary-total')).toContainText('1');
+  await page.locator('.selection-tabs').getByText('配件（1）', { exact: true }).click();
+  const remaining = page.locator('.basket-row');
+  await expect(remaining).toHaveCount(1);
+  await expect(remaining.getByText('移除', { exact: true })).toBeVisible();
+  const joins = requests.filter((r) => r.path === '/join-batches');
+  expect(joins).toHaveLength(1);
+  expect(joins[0].body).toMatchObject({ context: '1:2:7' });
 });
 
 test('unmaintainable type stays browsable with its add control disabled', async ({ page }) => {
@@ -1003,6 +1030,121 @@ for (const productIndex of [0, 1]) {
   }
 }
 
+test('basket shows only current operations labels below names and retains unavailable product information', async ({ page }) => {
+  const states = [
+    { state: 'warehouse', text: '该商品已被运营放入仓库', theme: 'warning', variant: 'light' },
+    { state: 'recycle', text: '该商品已被运营放入回收站', theme: 'warning', variant: 'dark' },
+    { state: 'purged', text: '该商品已被运营彻底删除', theme: 'danger', variant: 'dark' },
+  ] as const;
+  let relisted = false;
+  await fixture(page, {
+    basket: true,
+    basketRow: (row, i) => {
+      const state = !relisted && states[i]?.state;
+      return {
+        name: `${row.type}-${i}`,
+        operationsUnavailableState: state || null,
+        imageUrl: i === 0 || relisted ? productImage : i === 1 ? '/basket-broken-image.png' : null,
+        priceMin: i === 0 || relisted ? 2200 : null,
+        priceMax: i === 0 || relisted ? 2200 : null,
+        reasons: !relisted && i === 1 ? ['请先完善当前门店级别的商品价格配置'] : [],
+        canAdd: !state && row.canAdd,
+      };
+    },
+  });
+  await page.route('**/basket-broken-image.png', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/store/selection-center?view=basket');
+  for (const [type, tab] of [['finished', '成品现货'], ['accessory', '配件']]) {
+    await page.locator('.selection-tabs').getByText(`${tab}（6）`, { exact: true }).click();
+    const rows = page.locator('.basket-row');
+    for (const [i, { text, theme, variant }] of states.entries()) {
+      const row = rows.nth(i);
+      await expect(row.locator('.product-name')).toHaveText(`${type}-${i}`);
+      const label = row.locator('.product-name + .t-space .t-tag');
+      await expect(label).toHaveText(text);
+      await expect(label).toHaveClass(new RegExp(`t-tag--${theme}\\b`));
+      await expect(label).toHaveClass(new RegExp(`t-tag--${variant}\\b`));
+      const gap = await row.locator('.basket-product-info').evaluate((info) => {
+        const title = info.querySelector('.product-name')!.getBoundingClientRect();
+        const labels = info.querySelector('.t-space')!.getBoundingClientRect();
+        return labels.top - title.bottom;
+      });
+      expect(gap).toBeCloseTo(4, 1);
+      await expect(row.getByText('移除', { exact: true })).toBeVisible();
+    }
+    await expect(rows.first().locator('.basket-thumbnail img')).toHaveJSProperty('naturalWidth', 1);
+    await expect(rows.first().locator('.basket-price')).toHaveText('¥ 2,200');
+    await expect(rows.first().locator('.secondary')).toHaveCount(0);
+    for (const i of [1, 2]) {
+      await expect(rows.nth(i).getByRole('img', { name: '暂无商品图片' })).toBeVisible();
+      await expect(rows.nth(i).locator('.basket-price')).toHaveText('—');
+    }
+    await expect(rows.nth(1).getByText('请先完善当前门店级别的商品价格配置')).toBeVisible();
+    await expect(rows.nth(3).getByText(/该商品已被/)).toHaveCount(0);
+  }
+  relisted = true;
+  await page.locator('.selection-tabs').getByText('成品现货（6）', { exact: true }).click();
+  const restored = page.locator('.basket-row').nth(1);
+  await expect(restored.locator('.product-name')).toHaveText('finished-1');
+  await expect(restored.getByText(/该商品已被/)).toHaveCount(0);
+  await expect(restored.locator('.basket-thumbnail img')).toHaveJSProperty('naturalWidth', 1);
+  await expect(restored.locator('.basket-price')).toHaveText('¥ 2,200');
+});
+
+test('basket opens retained product details and uses a warning toast when the details are gone', async ({ page }) => {
+  const states = ['warehouse', 'recycle', 'purged'] as const;
+  await fixture(page, {
+    basket: true,
+    media: 'image',
+    basketRow: (row, i) => ({
+      name: i === 3 ? '商品当前不可用' : `${row.type}-${i}`,
+      operationsUnavailableState: states[i] ?? null,
+      canAdd: i > 3 && row.canAdd,
+    }),
+    basketDetailMissing: (product) => product.name === '商品当前不可用',
+  });
+  await page.goto('/store/selection-center?view=basket');
+  const drawer = page.locator('.t-drawer--open');
+  for (const [type, tab] of [['finished', '成品现货'], ['accessory', '配件']]) {
+    await page.locator('.selection-tabs').getByText(`${tab}（6）`, { exact: true }).click();
+    const rows = page.locator('.basket-row');
+    await expect(rows.first().locator('.product-name')).toHaveText(`${type}-0`);
+    for (let i = 0; i < states.length; i++) {
+      await rows.nth(i).click();
+      await expect(drawer.locator('.product-name')).toHaveText(`${type}-${i}`);
+      await expect(drawer.locator('.media-stage img')).toHaveJSProperty('naturalWidth', 1);
+      await expect(drawer.getByRole('button', { name: '加入清单', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toHaveCount(0);
+    }
+    await rows.nth(3).press('Enter');
+    await expect(page.locator('.t-message.t-is-warning').getByText('该商品已删除，无法查看详情', { exact: true }).last()).toBeVisible();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('.selection-center .t-alert')).toHaveCount(0);
+    await expect(rows.nth(3).getByText('移除', { exact: true })).toBeVisible();
+  }
+});
+
+test('a late basket detail response is discarded after switching basket tabs', async ({ page }) => {
+  let release!: () => void;
+  const heldResponse = new Promise<void>((resolve) => { release = resolve; });
+  await fixture(page, { basket: true, beforeDetailResponse: () => heldResponse });
+  await page.goto('/store/selection-center?view=basket');
+  const request = page.waitForRequest('**/store-product-center/selection/100/detail?**');
+  const response = page.waitForResponse('**/store-product-center/selection/100/detail?**');
+  try {
+    await page.locator('.basket-row').first().click();
+    await request;
+    await page.locator('.selection-tabs').getByText('配件（6）', { exact: true }).click();
+    await expect(page.locator('.basket-row').first().locator('.product-name')).toHaveText('金属桌脚');
+  } finally {
+    release();
+  }
+  await response;
+  await expect(page.locator('.t-drawer--open')).toHaveCount(0);
+  await expect(page.locator('.basket-row').first().locator('.product-name')).toHaveText('金属桌脚');
+});
+
 test('basket price heading is concise for both product types without changing values', async ({ page }) => {
   await fixture(page, { basket: true });
   await page.goto('/store/selection-center?view=basket');
@@ -1241,12 +1383,12 @@ for (const type of ['finished', 'accessory'] as const) {
 }
 
 test('personal pagination uses 51 finished items while the badge and summary include both accessories', async ({ page }) => {
-  await fixture(page, { basket: 'large' });
+  await fixture(page, { basket: 'large', media: 'both' });
   await page.setViewportSize({ width: 1440, height: 850 });
   await page.goto('/store/selection-center?view=basket');
   const rows = page.locator('.basket-row'), pager = page.locator('.zdm-admin-pagination');
   await expect(rows).toHaveCount(10);
-  const thumbnail = rows.first().locator('.basket-product > img');
+  const thumbnail = rows.first().locator('.basket-thumbnail img');
   await expect(thumbnail).toHaveCSS('width', '64px');
   await expect(thumbnail).toHaveCSS('height', '64px');
   await expect(thumbnail).toHaveCSS('object-fit', 'cover');

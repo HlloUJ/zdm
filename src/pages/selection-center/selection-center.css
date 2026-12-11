@@ -105,16 +105,19 @@
   gap: 24px;
   min-width: 0;
 }
-.basket-product > img {
+.basket-product .basket-thumbnail {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 64px;
   height: 64px;
   border-radius: var(--td-radius-medium);
-  object-fit: cover;
+  background: var(--td-bg-color-secondarycontainer);
+  color: var(--td-text-color-placeholder);
 }
-.basket-product > div {
+.basket-product-info {
   display: grid;
-  gap: 12px;
+  gap: var(--td-comp-margin-xs);
 }
 .basket-price {
   font: var(--td-font-body-medium);
@@ -830,7 +833,4 @@
 /* The product detail drawer is rendered outside the selection center root. */
 body:has(#selection-center-app) .media-stage {
   background: var(--td-bg-color-secondarycontainer);
-}
-body:has(#selection-center-app) .media-stage > img {
-  object-fit: contain;
 }

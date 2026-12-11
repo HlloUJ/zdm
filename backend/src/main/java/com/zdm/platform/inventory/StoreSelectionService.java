@@ -168,17 +168,16 @@ public class StoreSelectionService {
       throw new IllegalArgumentException("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限，无法加入门店。");
     }
     var source = catalog.sourceRow(store, type, productId);
-    if (!StoreSelectionCatalog.selectableSource(source)) { throw new IllegalArgumentException("商品已下架，无法加入门店。"); }
+    if (!StoreSelectionCatalog.operationsSelling(source)) { throw new IllegalArgumentException(StoreSelectionCatalog.unavailableReason(source)); }
     // Repeat the store-wide existence query while the shared source lock is held. Recycle/generations count too.
     Long exists = jdbc.queryForObject("SELECT COUNT(*) FROM store_" + type + "_products WHERE store_id=? AND "
         + type + "_product_id=?", Long.class, store.storeId(), productId);
     if (exists != null && exists > 0) { throw new IllegalArgumentException("该商品已加入门店，请勿重复添加。"); }
     var product = catalog.detail(context, type, productId).product();
     if (!product.canAdd()) { throw new IllegalArgumentException(product.reasons().getFirst()); }
-    Long listing;
-    if ("finished".equals(type)) { listing = finished.select(List.of(productId)).getFirst().id(); }
-    else { listing = accessory.select(List.of(productId)).getFirst().id(); }
-    jdbc.update("UPDATE store_selection_batch_items SET status='success',listing_id=? WHERE id=?", listing, itemId);
+    if ("finished".equals(type)) { finished.selectFromCenter(productId); }
+    else { accessory.selectFromCenter(productId); }
+    jdbc.update("UPDATE store_selection_batch_items SET status='success' WHERE id=?", itemId);
     jdbc.update("DELETE FROM store_selection_items WHERE id=? AND tenant_id=? AND store_id=? AND account_id=?",
         item.get("selection_id"), store.tenantId(), store.storeId(), store.accountId());
   }
@@ -186,7 +185,7 @@ public class StoreSelectionService {
   private static String code(String reason) {
     if (reason.contains("已加入门店")) { return "ALREADY_IN_STORE"; }
     if (reason.contains("售完")) { return "SOLD_OUT"; }
-    if (reason.contains("下架")) { return "SOURCE_UNAVAILABLE"; }
+    if (reason.startsWith("该商品已被运营")) { return "SOURCE_UNAVAILABLE"; }
     if (reason.contains("权限")) { return "NO_TYPE_PERMISSION"; }
     if (reason.contains("价格")) { return "PRICE_INCOMPLETE"; }
     return "ITEM_UNAVAILABLE";

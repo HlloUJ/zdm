@@ -1,3 +1,4 @@
+import { storeEditVersions, type StoreProductSelection } from './storeProductSelection';
 import type { CatalogSpecHistory } from './catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from './warehouseEntry';
@@ -24,7 +25,7 @@ export interface StoreSkuPrice {
   sizeValue?: string;
 }
 
-export interface StoreFinishedProduct extends WarehouseEntryInformation, CatalogSpecHistory {
+export interface StoreFinishedProduct extends StoreProductSelection, WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
@@ -34,8 +35,6 @@ export interface StoreFinishedProduct extends WarehouseEntryInformation, Catalog
   storeCategoryId: number | null;
   storeCategoryName: string;
   categoryCoefficient: number | null;
-  id: number;
-  productId: number;
   name: string;
   merchantCode: string;
   status: Exclude<StoreFinishedStatus, 'soldOut'>;
@@ -67,7 +66,6 @@ export const listStoreFinishedCategories = () => request<StorePoolCategory[]>(`$
 
 export interface StoreFinishedLog {
   id: number;
-  listingId?: number;
   productId: number;
   productName: string;
   operationType: string;
@@ -84,9 +82,10 @@ const json = (body: unknown) => JSON.stringify(body);
 
 export const listStoreFinishedProducts = () => request<StoreFinishedProduct[]>(base);
 export const getStoreFinishedProduct = (id: number) => request<StoreFinishedProduct>(`${base}/${id}`);
-export const changeStoreFinishedStatus = (id: number, target: string, reason?: string, detail?: string) =>
-  request<StoreFinishedProduct>(`${base}/${id}/status`, {
+export const changeStoreFinishedStatus = (product: StoreProductSelection, target: string, reason?: string, detail?: string) =>
+  request<StoreFinishedProduct>(`${base}/${product.productId}/status`, {
     method: 'PUT',
+    headers: { 'X-Edit-Version': product.editVersion },
     body: json({
       target: target === 'offShelf' ? 'warehouse' : target,
       operation: target === 'offShelf' ? 'offShelf' : undefined,
@@ -94,20 +93,22 @@ export const changeStoreFinishedStatus = (id: number, target: string, reason?: s
       detail,
     }),
   });
-export const changeStoreFinishedStatusBatch = (ids: number[], target: string, reason?: string, detail?: string) =>
+export const changeStoreFinishedStatusBatch = (products: StoreProductSelection[], target: string, reason?: string, detail?: string) =>
   request<StoreFinishedProduct[]>(`${base}/status/batch`, {
     method: 'PUT',
     body: json({
-      ids,
+      ids: products.map(p => p.productId),
+      editVersions: storeEditVersions(products),
       target: target === 'offShelf' ? 'warehouse' : target,
       operation: target === 'offShelf' ? 'offShelf' : undefined,
       reason,
       detail,
     }),
   });
-export const purgeStoreFinishedProduct = (id: number) => request<boolean>(`${base}/${id}`, { method: 'DELETE' });
-export const purgeStoreFinishedProducts = (productIds: number[]) =>
-  request<boolean>(`${base}/batch`, { method: 'DELETE', body: json({ productIds }) });
+export const purgeStoreFinishedProduct = (product: StoreProductSelection) =>
+  request<boolean>(`${base}/${product.productId}`, { method: 'DELETE', headers: { 'X-Edit-Version': product.editVersion } });
+export const purgeStoreFinishedProducts = (products: StoreProductSelection[]) =>
+  request<boolean>(`${base}/batch`, { method: 'DELETE', body: json({ productIds: products.map(p => p.productId), editVersions: storeEditVersions(products) }) });
 export const clearStoreFinishedRecycle = () => request<boolean>(`${base}/recycle`, { method: 'DELETE' });
 export interface StoreFinishedEditCategory {
   id: number;
@@ -117,23 +118,25 @@ export interface StoreFinishedEditCategory {
   coefficient: number | null;
 }
 export const listStoreCategories = () => request<StoreFinishedEditCategory[]>(`${base}/list/categories`);
-export const setStoreCategories = (ids: number[], categoryId: number, tab: string) =>
+export const setStoreCategories = (products: StoreProductSelection[], categoryId: number, tab: string) =>
   request<import('./operationsBatchShelf').BatchShelfResult>(`${base}/batch-set-category`, {
     method: 'POST',
-    body: json({ ids, categoryId, tab }),
+    body: json({ ids: products.map(p => p.productId), categoryId, tab, editVersions: storeEditVersions(products) }),
   });
 
 export const listStoreFinishedEditCategories = (id: number) =>
   request<StoreFinishedEditCategory[]>(`${base}/${id}/edit-categories`);
 export const saveStoreFinishedEdit = (
-  id: number,
+  product: StoreProductSelection,
   payload: {
     storeCategoryId?: number | null;
     expectedSpecRevision?: number;
     removedSkuIds?: number[];
     skus: { skuId: number; salePrice: number | null; priceMode: 'auto' | 'manual'; saleCoefficient: number | null; preservePricing?: boolean }[];
   },
-) => request<StoreFinishedProduct>(`${base}/${id}`, { method: 'PUT', body: json(payload) });
+) => request<StoreFinishedProduct>(`${base}/${product.productId}`, {
+  method: 'PUT', headers: { 'X-Edit-Version': product.editVersion }, body: json(payload),
+});
 export interface StoreFinishedLogFilter {
   keyword: string;
   operationType: string;

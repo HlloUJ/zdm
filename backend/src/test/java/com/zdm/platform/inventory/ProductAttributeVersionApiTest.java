@@ -98,7 +98,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     assertThat(restoredSku.path("stock").asInt()).isEqualTo(4);
     assertThat(restored.path("specChanges").size()).isZero();
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM " + scope + "_product_variants WHERE id=?", Boolean.class, archivedId)).isFalse();
-    assertThat(jdbc.queryForObject("SELECT task_state FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=0 AND sku_id=?",
+    assertThat(jdbc.queryForObject("SELECT task_state FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=0 AND sku_id=?",
         String.class, scope, id, archivedId)).isEqualTo("pricing");
     restored.putArray("variants");
     restored.put("expectedSpecRevision", 2);
@@ -133,8 +133,8 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     long id = original.path("id").asLong();
     jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99014,1,'草稿归档门店','cityPartner','enabled')");
-    jdbc.update("INSERT INTO store_" + scope + "_products(id,tenant_id,store_id," + scope
-        + "_product_id,selected_by_account_id) VALUES(99015,1,99014,?,1)", id);
+    jdbc.update("INSERT INTO store_" + scope + "_products(edit_version,tenant_id,store_id," + scope
+        + "_product_id,selected_by_account_id) VALUES(UUID(),1,99014,?,1)", id);
     var drafts = original.putArray("deletedSpecDrafts");
     drafts.addObject().put("variantLabel", "未填写的删除草稿").put("displayMode", "single");
     drafts.addObject().put("variantLabel", "有数量的删除草稿").put("displayMode", "single").put("stock", 7);
@@ -153,12 +153,12 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + scope + "_product_variants WHERE "
         + scope + "_product_id=? AND spec_deleted=TRUE AND stock=0", Long.class, id)).isEqualTo(2L);
     var states = jdbc.queryForList("""
-        SELECT CONCAT(listing_id,':',task_state,':',handled) FROM catalog_spec_tasks
-        WHERE product_kind=? AND product_id=? ORDER BY listing_id,sku_id
+        SELECT CONCAT(store_id,':',task_state,':',handled) FROM catalog_spec_tasks
+        WHERE product_kind=? AND product_id=? ORDER BY store_id,sku_id
         """, String.class, scope, id);
-    assertThat(states).containsExactly("0:removed:1", "0:removed:1", "99015:removed:1", "99015:removed:1");
+    assertThat(states).containsExactly("0:removed:1", "0:removed:1", "99014:removed:1", "99014:removed:1");
     var storeSnapshot = json.readTree(jdbc.queryForObject("""
-        SELECT snapshot FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=99015 AND sku_id=?
+        SELECT snapshot FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=99014 AND sku_id=?
         """, String.class, scope, id, sku));
     assertThat(storeSnapshot.path("variant").has("costPrice")).isFalse();
 
@@ -181,9 +181,9 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     assertThat(active.path("totalStock").asInt()).isEqualTo(7);
     assertThat(active.path("variants").get(1).path("id").asLong()).isEqualTo(sku);
     assertThat(jdbc.queryForList("""
-        SELECT CONCAT(listing_id,':',task_state,':',handled) FROM catalog_spec_tasks
-        WHERE product_kind=? AND product_id=? AND sku_id=? ORDER BY listing_id
-        """, String.class, scope, id, sku)).containsExactly("0:pricing:0", "99015:removed:1");
+        SELECT CONCAT(store_id,':',task_state,':',handled) FROM catalog_spec_tasks
+        WHERE product_kind=? AND product_id=? AND sku_id=? ORDER BY store_id
+        """, String.class, scope, id, sku)).containsExactly("0:pricing:0", "99014:removed:1");
   }
 
   @ParameterizedTest @ValueSource(strings={"finished","accessory"})

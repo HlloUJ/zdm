@@ -1,6 +1,7 @@
 import { productWarehouseUrl } from './product-test-navigation';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test } from '@playwright/test';
+import { waitForOpenedDialog } from './dialog-confirmation';
 
 import { installAdminApiMocks } from './admin-api-mocks';
 
@@ -543,6 +544,7 @@ for (const scope of ['finished', 'accessory', 'slab'] as const) {
     await page.getByRole('button', { name: '新增', exact: true }).click();
     const title = `新增${{ finished: '成品', slab: '大板', accessory: '配件' }[scope]}价格配置`;
     const dialog = page.locator('.t-dialog:visible').filter({ has: page.getByText(title, { exact: true }) });
+    await waitForOpenedDialog(dialog);
     await dialog.getByPlaceholder('请选择门店级别', { exact: true }).click();
     await page.locator('.t-select__dropdown:visible').getByText('社区门店', { exact: true }).click();
     await dialog.locator('.price-coefficient-input input').fill('1.50');

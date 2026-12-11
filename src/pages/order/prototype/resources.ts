@@ -1,5 +1,5 @@
 import type { FunctionModule } from '@/services/functionCatalog';
-import { statuses } from './model';
+import { statuses } from '../status';
 export const prefix = 'store.order-management';
 export const salesActions = [
   ['create', '新增订单'],

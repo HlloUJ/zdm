@@ -97,7 +97,7 @@ public class StoreExitCoordinator {
     List<String> retained = List.of("共享商品、SKU、库存及其他组织数据保留",
         "平台安全审计、最小退出凭证及必要任务按规则保留", "媒体按有效引用和既有生命周期处理；不清理备份或承诺擦除离线副本");
     String hash = StoreExitCoverage.hash(RULE_VERSION + schema + encode(new java.util.TreeMap<>(counts))
-        + scope.storeId() + "/" + scope.tenantId() + encode(new java.util.TreeMap<>(scope.parentIds()))
+        + scope.storeId() + "/" + scope.tenantId() + encode(new java.util.TreeMap<>(scope.parentIds())) + encode(scope.productVersions())
         + encode(media.mediaIds(scope)) + encode(accountDecisions) + String.valueOf(store.get("name")));
     return new StoreExitPreview(storeId, tenantId, String.valueOf(store.get("name")), RULE_VERSION, hash, counts, retained, blockers);
   }

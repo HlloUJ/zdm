@@ -139,9 +139,9 @@ class CategoryProductCountRollupTest extends SpringContainerTestSupport {
         id, storeId, parentId, scope, "门店分类" + id);
   }
 
-  private void listing(String scope, long id, long storeId, long categoryId, long productId) {
-    jdbc.update("INSERT INTO store_" + scope + "_products(id,tenant_id,store_id,store_category_id," + scope
-        + "_product_id,status,selected_by_account_id) VALUES(?,1,?,?,?,'warehouse',1)", id, storeId, categoryId, productId);
+  private void listing(String scope, long storeId, long categoryId, long productId) {
+    jdbc.update("INSERT INTO store_" + scope + "_products(tenant_id,store_id,store_category_id," + scope
+        + "_product_id,status,selected_by_account_id,edit_version) VALUES(1,?,?,?,'warehouse',1,UUID())", storeId, categoryId, productId);
   }
 
   @ParameterizedTest
@@ -164,9 +164,9 @@ class CategoryProductCountRollupTest extends SpringContainerTestSupport {
       long productId = 9602401L + index;
       product(scope, productId, null);
       long categoryId = List.of(9602101L, 9602102L, 9602103L, 9602103L, 9602104L).get(index);
-      listing(scope, productId, 9602001, categoryId, productId);
+      listing(scope, 9602001, categoryId, productId);
     }
-    listing(scope, 9602501, 9602002, 9602201, 9602401);
+    listing(scope, 9602002, 9602201, 9602401);
     assertThat(storeCount(9602101, scope)).isEqualTo(5);
     assertThat(storeCount(9602102, scope)).isEqualTo(3);
     assertThat(storeCount(9602103, scope)).isEqualTo(2);
@@ -182,14 +182,14 @@ class CategoryProductCountRollupTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT product_count FROM store_categories WHERE id=9602101", Integer.class)).isEqualTo(1);
     assertThatThrownBy(() -> storeCategories.deleteCategory(9602101L, scope)).hasMessageContaining("下级分类");
     assertThatThrownBy(() -> storeCategories.deleteCategory(9602103L, scope)).hasMessageContaining("已关联商品");
-    jdbc.update("UPDATE store_" + scope + "_products SET store_category_id=9602104 WHERE id=9602403");
+    jdbc.update("UPDATE store_" + scope + "_products SET store_category_id=9602104 WHERE store_id=9602001 AND " + scope + "_product_id=9602403");
     assertThat(storeCount(9602101, scope)).isEqualTo(5);
     assertThat(storeCount(9602102, scope)).isEqualTo(2);
-    jdbc.update("DELETE FROM store_" + scope + "_products WHERE id=9602403");
+    jdbc.update("DELETE FROM store_" + scope + "_products WHERE store_id=9602001 AND " + scope + "_product_id=9602403");
     assertThat(storeCount(9602101, scope)).isEqualTo(4);
 
     // Moving the last listing to its parent leaves an old count on the child.
-    jdbc.update("UPDATE store_" + scope + "_products SET store_category_id=9602102 WHERE id=9602404");
+    jdbc.update("UPDATE store_" + scope + "_products SET store_category_id=9602102 WHERE store_id=9602001 AND " + scope + "_product_id=9602404");
     assertThat(storeCount(9602103, scope)).isZero();
     assertThat(jdbc.queryForObject("SELECT product_count FROM store_categories WHERE id=9602103", Integer.class)).isPositive();
     assertThat(storeCategories.deleteCategoryCheck(9602103L, scope).getId()).isEqualTo(9602103L);

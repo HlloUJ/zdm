@@ -28,6 +28,13 @@ public record WarehouseEntryInformation(String type, String reason, String detai
     }
     return "sourceReentry".equals(type) && "admin".equals(business) ? "sourceShelfEntry" : type;
   }
+  static boolean returnedToStoreWarehouse(String status, java.util.Map<String, Object> activity) {
+    Object entry = activity.get("warehouse_entry_type");
+    return "warehouse".equals(status) && "warehouse".equals(activity.get("activity_state"))
+        && "store".equals(activity.get("state_operator_client_code"))
+        && ("offShelf".equals(entry) || "recycleRestore".equals(entry));
+  }
+
   public static String changedText(Object value) {
     Object text = value instanceof java.util.Map<?, ?> change ? change.get("after") : value;
     return text == null ? null : text.toString();

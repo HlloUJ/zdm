@@ -14,9 +14,6 @@
 .bh-panel .t-table td { vertical-align: middle; }
 /* TDesign 的详情抽屉层级为 1500，商品媒体弹窗在抽屉之上。 */
 .bh-editor-layer { position: relative; z-index: 1499; }
-.bh-pagination {
-  padding: 0 var(--td-comp-paddingLR-xxl) var(--td-comp-paddingTB-xxl);
-}
 .bh-members-row {
   display: flex;
   align-items: center;

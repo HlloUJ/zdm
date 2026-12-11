@@ -2053,6 +2053,7 @@ async function openSpecConversionFixture(
   versionOptions?: {
     groupedDepth?: 2 | 3;
     archivedFirst?: boolean;
+    numericAttributeId?: number;
     sharedLeaf?: boolean;
     retiredLeaf?: boolean;
     retiredGroup?: boolean;
@@ -2128,7 +2129,7 @@ async function openSpecConversionFixture(
       attributeId: index + 2,
       name,
       attributeRole: 'sales',
-      valueType: 'text',
+      valueType: versionOptions?.numericAttributeId === index + 2 ? 'number' : 'text',
       requiredFlag: false,
       skuFlag: versionOptions?.skuFlags?.[index + 2] ?? true,
       sortOrder: index,
@@ -2257,6 +2258,35 @@ async function openSpecConversionFixture(
   await page.getByRole('button', { name: '编辑规格', exact: true }).click();
   return page.locator('.spec-dialog');
 }
+
+test('reactivating a legacy accessory specification shows the numeric error in its locked cell', async ({ page }) => {
+  const dialog = await openSpecConversionFixture(page, 'layered', undefined, {}, {
+    archivedFirst: true,
+    numericAttributeId: 2,
+    firstShelved: true,
+    status: 'selling',
+  });
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  const table = page.locator('.spec-table-block .t-table');
+  const draft = table.locator('tbody tr').first();
+  await draft.getByText('启用', { exact: true }).click();
+
+  const edits: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/accessory-products/95/edit')) edits.push(request.url());
+  });
+  await page.getByRole('button', { name: '确认保存', exact: true }).click();
+
+  await expect(page.getByText('表单校验未通过，请检查标红字段', { exact: true })).toBeVisible();
+  const errorCell = draft.getByRole('cell', { name: '白色 请输入数字', exact: true });
+  await expect(errorCell.locator('.t-form__item.t-is-error')).toBeVisible();
+  await expect(table.getByText('请输入数字', { exact: true })).toHaveCount(1);
+  await expect(errorCell).toHaveAttribute('rowspan', '2');
+  expect(edits).toHaveLength(0);
+
+  await draft.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(table.getByText('请输入数字', { exact: true })).toHaveCount(0);
+});
 
 registerPublishedSpecEditTests((page, mode, groupedDepth, archivedFirst, sharedLeaf, retiredLeaf, retiredGroup) =>
   openSpecConversionFixture(page, mode, ['颜色', '尺寸', '说明'], { attribute_4: '原规格说明' }, {

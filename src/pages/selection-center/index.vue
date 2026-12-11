@@ -7,7 +7,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { PageInfo } from 'tdesign-vue-next';
 import { useRoute, useRouter } from 'vue-router';
 import { AdminPagination, AdminDialog, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
-import { ApiError } from '@/services/http';
+import { ApiError, OperationBlockedError } from '@/services/http';
 import {
   centerContext,
   centerCategories,
@@ -17,6 +17,7 @@ import {
   removeCenterSelection as requestSelectionRemoval,
   joinCenterSelection,
   centerDetail,
+  centerSelectionDetail,
   categoryTree,
   centerPrice,
   selectionLabel,
@@ -29,6 +30,7 @@ import type {
   CenterDetail,
   CenterResult,
 } from '@/services/storeSelectionCenter';
+import ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';
 import ApprovedCategoryPanel from './components/SelectionCategoryPanel.vue';
 import FilterGlyph from './components/FilterGlyph.vue';
 import SelectionDetail from './components/SelectionDetail.vue';
@@ -290,6 +292,7 @@ async function changeView(value: string) {
   window.scrollTo(0, 0);
 }
 function changeBasketPage(info: PageInfo) {
+  closeDetail();
   basketPage.value = info.pageSize === basketPageSize.value ? info.current : 1;
   basketPageSize.value = info.pageSize;
   void loadBasket();
@@ -301,20 +304,30 @@ function updateProduct(product: CenterProduct, changes: Partial<CenterProduct>) 
   if (detail.value && keyOf(detail.value.product) === key) Object.assign(detail.value.product, changes);
 }
 async function openDetail(p: CenterProduct) {
-  if (!context.value || detailPendingKey.value === keyOf(p)) return;
+  const owner = context.value?.key;
+  const fromBasket = view.value === 'basket';
+  const selectionId = fromBasket ? p.selectionId : null;
+  if (!owner || detailPendingKey.value === keyOf(p) || (fromBasket && selectionId == null)) return;
   const seq = ++detailSequence;
   detailPendingKey.value = keyOf(p);
-  const confirmed = trackProductRead();
+  const confirmed = selectionId == null ? trackProductRead() : null;
   try {
-    const response = await centerDetail(context.value.key, p.type, p.id);
+    const response = selectionId == null
+      ? await centerDetail(owner, p.type, p.id)
+      : await centerSelectionDetail(owner, selectionId);
     if (seq !== detailSequence) return;
-    Object.assign(response.product, confirmed.get(keyOf(p)));
-    updateProduct(p, response.product);
+    if (selectionId != null && !basketItems.value.some((item) => item.selectionId === selectionId)) return;
+    if (confirmed) {
+      Object.assign(response.product, confirmed.get(keyOf(p)));
+      updateProduct(p, response.product);
+    }
     detail.value = response;
   } catch (e) {
-    if (seq === detailSequence) fail(e);
+    if (seq !== detailSequence) return;
+    if (fromBasket && e instanceof OperationBlockedError) adminFeedback.warning(e.message);
+    else fail(e);
   } finally {
-    pendingProductReads.delete(confirmed);
+    if (confirmed) pendingProductReads.delete(confirmed);
     if (seq === detailSequence) detailPendingKey.value = null;
   }
 }
@@ -399,13 +412,14 @@ watch([selectedTypes, selectedStates, selectedCategory], () => {
   void resetBrowse();
 });
 watch(basketTab, (type) => {
+  closeDetail();
   basketItems.value = [];
   basketTotal.value = counts.value[type];
   basketPage.value = 1;
   void loadBasket();
 });
 watch(view, () => {
-  detail.value = null;
+  closeDetail();
   categoryOpen.value = false;
   void loadBasket();
   if (view.value === 'browse') void resetBrowse();
@@ -804,16 +818,21 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
               >
                 <div class="basket-product">
                   <t-loading v-if="detailIndicator(keyOf(p))" class="detail-read-indicator" size="small" role="status" aria-label="正在读取商品详情" />
-                  <img :src="p.imageUrl || undefined" :alt="p.name" />
-                  <div>
+                  <t-image v-if="p.imageUrl" :key="p.imageUrl" class="basket-thumbnail" :src="p.imageUrl" :alt="p.name" fit="cover" shape="round">
+                    <template #loading><t-icon name="image" /></template>
+                    <template #error><span role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span></template>
+                  </t-image>
+                  <span v-else class="basket-thumbnail" role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span>
+                  <div class="basket-product-info">
                     <div class="product-name">{{ p.name }}</div>
+                    <ProductUpstreamTags v-if="p.operationsUnavailableState" :states="[{ source: 'admin', state: p.operationsUnavailableState }]" />
                     <t-tag v-if="p.addedToStore" theme="primary" variant="light">已加入门店</t-tag>
                     <t-tag v-if="p.soldOut" theme="warning" variant="light">已售完</t-tag>
                     <t-tag v-if="!canMaintain(p)" theme="default" variant="light">{{ permissionLabel(p) }}</t-tag>
                     <div v-for="reason in p.reasons" :key="reason" class="secondary">{{ reason }}</div>
                   </div>
                 </div>
-                <div class="basket-price">¥ {{ centerPrice(p) }}</div>
+                <div class="basket-price">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>
                 <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><span class="row-loading-slot"><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /></span></template>移除</t-link>
               </div>
 
@@ -869,6 +888,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
       confirm-function="close"
       :confirmation="{ kind: 'close', text: '我知道了' }"
       :cancel-btn="null"
+      @confirm="resultVisible = false"
       ><t-alert theme="warning"
         >本次加入 {{ result?.total }} 件商品，成功 {{ result?.successCount }} 件，失败
         {{ result?.failureCount }} 件</t-alert

@@ -52,36 +52,36 @@ describe('terminal All batch permissions', () => {
   });
 });
 
-it('uses record IDs for the API and preserves displayed IDs for missing or failed store records', async () => {
+it('sends unified product IDs with the versions captured at selection', async () => {
   vi.mocked(request).mockResolvedValueOnce({
     total: 2,
     successCount: 0,
     failureCount: 2,
     failures: [
-      { id: 71, code: 'NOT_ACCESSIBLE', reason: '商品不存在或无权操作' },
-      { id: 72, code: 'VALIDATION_FAILED', reason: '已处于上架状态，不能重复上架' },
+      { id: 1071, code: 'NOT_ACCESSIBLE', reason: '商品不存在或无权操作' },
+      { id: 1072, code: 'VALIDATION_FAILED', reason: '已处于上架状态，不能重复上架' },
     ],
   });
-  const result = await shelfProductsFromAll('store-finished-products', [71, 72], { 71: 1071, 72: 1072 });
+  const result = await shelfProductsFromAll('store-finished-products', [1071, 1072], { 1071: 'v1', 1072: 'v2' });
   expect(request).toHaveBeenLastCalledWith('/admin/store-finished-products/all-batch-shelf', {
     method: 'POST',
-    body: JSON.stringify({ ids: [71, 72] }),
+    body: JSON.stringify({ ids: [1071, 1072], editVersions: { 1071: 'v1', 1072: 'v2' } }),
   });
   expect(result.failures.map((failure) => failure.id)).toEqual([1071, 1072]);
 });
 
-it('batch delete preserves displayed store IDs and does not send reasons', async () => {
+it('batch delete sends unified product IDs and the captured versions', async () => {
   const { deleteProductsBatch } = await import('./productBatchDelete');
   vi.mocked(request).mockResolvedValueOnce({
     total: 1,
     successCount: 0,
     failureCount: 1,
-    failures: [{ id: 71, code: 'STATE', reason: '商品已失效' }],
+    failures: [{ id: 1071, code: 'STATE', reason: '商品已失效' }],
   });
-  const result = await deleteProductsBatch('store-finished-products', [71], { 71: 1071 });
+  const result = await deleteProductsBatch('store-finished-products', [1071], { 1071: 'v1' });
   expect(request).toHaveBeenLastCalledWith('/admin/store-finished-products/batch-delete', {
     method: 'POST',
-    body: JSON.stringify({ ids: [71] }),
+    body: JSON.stringify({ ids: [1071], editVersions: { 1071: 'v1' } }),
   });
   expect(result.failures[0].id).toBe(1071);
 });

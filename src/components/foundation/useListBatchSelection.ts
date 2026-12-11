@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 /** Actions must already be filtered by the current user's permissions and current tab. */
-export function useListBatchSelection<Key extends string | number>(
+export function useListBatchSelection<Key>(
   actions: MaybeRefOrGetter<readonly { batch?: boolean }[]>,
   selected: Ref<Key[]>,
   scope?: MaybeRefOrGetter<unknown>,

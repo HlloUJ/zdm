@@ -198,7 +198,7 @@ public class ProductLifecycleService {
     record(kind, row, "admin", "PURGE", kind == Kind.FINISHED ? "彻底删除运营商品" : null,
         "recycle", "purged", Map.of());
     if (kind == Kind.FINISHED) {
-      jdbc.update("DELETE FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND listing_id=0 AND task_state='removed'","finished",id);
+      jdbc.update("DELETE FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=0 AND task_state='removed'","finished",id);
     }
     // Retained stores still price their own SKUs against these tier and guide prices.
     jdbc.update("UPDATE "+kind.table+" SET operations_deleted=TRUE, operations_received=TRUE WHERE id=?", id);

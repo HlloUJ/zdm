@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Product } from '../../src/pages/store-bundles/bundleModel';
 
+const productImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 test('套装编辑回显已选售完商品，查询后才筛选，取消保留列表', async ({ page }) => {
   const user = {
     id: 11,
@@ -15,7 +17,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     permissions: ['store.bundle-management.manage'],
   };
   const product: Product = {
-    id: 'accessory:9',
+    id: 'accessory:19',
     displayId: '19',
     name: '加厚透明防撞护角',
     kind: '配件',
@@ -56,14 +58,24 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
         page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
           total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
       };
-    if (path.endsWith('/store-accessory-products/9'))
+    if (path.endsWith('/store-bundles/products/accessory/19'))
       data = {
-        id: 9, productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
-        totalStock: 2, attributes: [], attributeNames: {}, specDimensions: [],
-        skus: [
-          { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
-          { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
-        ],
+        context: 'store-2',
+        product,
+        canAdd: true,
+        information: {
+          editVersion: 'v1', productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
+          totalStock: 2, imageUrls: [productImage], attributes: [], attributeNames: {}, specDimensions: [],
+          skus: [
+            { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
+            { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
+          ],
+          specChanges: [{
+            skuId: 3, state: 'removed', handled: false, snapshot: {
+              skuPosition: 1, variant: { variantLabel: '原有规格', displayMode: 'single', stock: 1, salePrice: 10 },
+            },
+          }],
+        },
       };
     if (path.endsWith('/store-bundles/save') && route.request().method() === 'POST') data = 42;
     if (path.endsWith('/store-bundles/catalog'))
@@ -78,7 +90,10 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
             type: 'finished', id: 11 + i, parentId: 10, name: `成品分类${i + 1}`,
           })),
         ],
-        products: catalogProducts,
+        bundle: searchParams.get('bundleId') === '1' ? bundle : null,
+        products: searchParams.get('creating') === 'true'
+          ? catalogProducts.filter(p => p.sourceStatus === '已上架' || p.sourceStatus === '启用')
+          : catalogProducts,
       };
     return route.fulfill({ json: { code: 0, data } });
   });
@@ -90,14 +105,22 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(listTitle).toHaveCSS('color', titleColor);
   await expect(page.locator('.bh-full-name-tip:visible')).toHaveText(product.name);
   await listTitle.click();
-  await expect(page.locator('.t-drawer--open .selection-sales-table')).toBeVisible();
+  const detailDrawer = page.locator('.t-drawer--open');
+  await expect(detailDrawer.locator('.selection-sales-table tbody td:first-child')).toHaveText([
+    '零元规格', '原有规格', '缺价规格',
+  ]);
+  await expect(detailDrawer.getByRole('columnheader', { name: '状态', exact: true })).toHaveCount(0);
+  await expect(detailDrawer.locator('.media-stage')).toHaveCSS('background-color', 'rgb(243, 243, 243)');
+  const detailImage = detailDrawer.locator('.media-stage > img');
+  await expect(detailImage).toHaveCSS('object-fit', 'contain');
+  await expect(detailImage).toHaveCSS('object-position', '50% 50%');
   await page.keyboard.press('Escape');
   await expect(page.locator('.t-drawer--open .selection-sales-table')).toHaveCount(0);
   await page.getByText('编辑', { exact: true }).click();
   const editor = page.locator('.ds-dialog:visible'),
     cards = editor.locator('.ds-card');
   await expect(cards).toHaveCount(2);
-  const selectedProduct = editor.locator('[data-member="accessory:9"]');
+  const selectedProduct = editor.locator('[data-member="accessory:19"]');
   const { thumbnailGap, nameGap, standardGap } = await selectedProduct.evaluate(row => {
     const thumbnail = row.querySelector('.ds-pull .bo-thumb')!.getBoundingClientRect();
     const tag = row.querySelector('.t-tag')!.getBoundingClientRect();
@@ -352,10 +375,22 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
     id: 'accessory:10',
     name: '测试可选配件',
     sourceStatus: '已上架',
+    image: productImage,
     price: ['123456789.01', '987654321.09'],
   };
-  catalogProducts.push(availableProduct);
+  catalogProducts.push(availableProduct, {
+    ...availableProduct, id: 'accessory:11', name: '测试仓库配件', sourceStatus: '仓库中',
+  });
+  const createCatalog = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/store-bundles/catalog'));
   await page.getByRole('button', { name: '新增组合套装' }).click();
+  expect(new URL((await createCatalog).url()).searchParams.get('creating')).toBe('true');
+  await expect(cards.filter({ hasText: '测试仓库配件' })).toHaveCount(0);
+  await expect(cards.filter({ hasText: product.name })).toHaveCount(0);
+  await expect(editor.getByText('仅看有货', { exact: true })).toHaveCount(0);
+  const photo = cards.filter({ hasText: availableProduct.name }).locator('.bo-thumb img');
+  await expect(photo).toHaveCSS('object-fit', 'contain');
+  const photoBox = await photo.locator('..').boundingBox();
+  expect(Math.abs(photoBox!.height - Math.min(photoBox!.width, 220))).toBeLessThanOrEqual(1);
   await cards.filter({ hasText: service.name }).dragTo(members);
   await expect.poll(columnPositions).toEqual(defaultColumns);
   const shortNameWidth = await receipt.getByRole('columnheader', { name: '商品名称' }).evaluate(
@@ -416,4 +451,112 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await page.locator('thead .t-checkbox__input').click();
   await expect(page.getByRole('checkbox',{name:'全选本页套装'})).toBeChecked();
   await expect(page.getByRole('button',{name:'批量删除'})).toBeEnabled();
+});
+
+test('套装详情按供应链规格顺序显示，编辑读取本店最新数据', async ({ page }) => {
+  const user = {
+    id: 11, name: '店员', identityId: 8, tenantId: 1, storeId: 2, storeType: 'cityPartner', clientCode: 'admin',
+    roles: ['STORE_ADMIN'], dataPermission: 'all', permissions: ['store.bundle-management.manage'],
+  };
+  const product: Product = {
+    id: 'accessory:53', displayId: '53', kind: '配件', name: '桌架', sourceStatus: '已上架',
+    storeCategoryId: 3, categoryName: '桌腿', price: ['120.00', '120.00'],
+  };
+  const bundle = { id: 44, shelf: 'warehouse', createdAt: '2026-01-01T10:00:00', members: [{ product, quantity: 2 }] };
+  let removedByStore = false;
+  let current: Product = product;
+  await page.addInitScript((identity) => {
+    localStorage.setItem('zdm-admin-user', JSON.stringify(identity));
+    localStorage.setItem('zdm-admin-token', 'test-token');
+  }, user);
+  await page.route('**/api/**', (route) => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    let data: unknown = [];
+    if (pathname.endsWith('/contexts')) data = [user];
+    if (pathname.endsWith('/store-bundles/page')) data = {
+      context: 'store-2', page: { bundles: [bundle], hits: [], total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
+    };
+    if (pathname.endsWith('/store-bundles/catalog')) data = {
+      context: 'store-2',
+      categories: [{ type: 'accessory', id: 3, parentId: null, name: '桌腿' }],
+      products: current.sourceStatus === '已上架' ? [current] : [],
+      bundle: searchParams.get('bundleId') === '44' ? { ...bundle, members: [{ product: current, quantity: 2 }] } : null,
+    };
+    if (pathname.endsWith('/store-bundles/products/accessory/53')) data = {
+      context: 'store-2', product: current, canAdd: current.sourceStatus === '已上架',
+      information: {
+        productId: 53, storeCategoryId: 3, storeCategoryName: '桌腿', totalStock: 1, imageUrls: [productImage],
+        attributes: [], attributeNames: {},
+        specDimensions: [
+          { key: 'attribute_57', name: '销售属性1（共享）', values: ['选项2', '选项1'] },
+          { key: 'attribute_58', name: '销售属性2（共享）', values: ['2', '1', '3.00'] },
+        ],
+        skus: [
+          ['选项2', '2'], ['选项2', '1'], ['选项1', '2'], ['选项1', '1'], ['选项1', '3.00'],
+        ].map(([group, value], index) => ({
+          skuId: index + 1, label: group + ' / ' + value, stock: 1, salePrice: 120, displayMode: 'layered',
+          salesAttributes: { attribute_57: group, attribute_58: value },
+        })),
+        specChanges: [{
+          skuId: 6, state: 'removed', handled: removedByStore, supplierRemoved: true,
+          snapshot: {
+            skuPosition: 5,
+            dimensions: [
+              { key: 'attribute_57', name: '销售属性1（共享）', values: ['选项2'], valuePosition: 0 },
+              { key: 'attribute_58', name: '销售属性2（共享）', values: ['3.00'], valuePosition: 2 },
+            ],
+            variant: { variantLabel: '选项2 / 3.00', stock: 1, displayMode: 'layered', salePrice: 180,
+              salesAttributes: { attribute_57: '选项2', attribute_58: '3.00' } },
+          },
+        }],
+      },
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto('/store/bundle-management');
+  const detail = page.locator('.t-drawer--open .selection-sales-table');
+  const pending = detail.getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: '选项2', exact: true }) })
+    .filter({ has: page.getByRole('cell', { name: '3.00', exact: true }) });
+  const verifySpecifications = async () => {
+    await expect(detail.getByRole('columnheader')).toHaveText([
+      '销售属性1（共享）', '销售属性2（共享）', '价格', '可供库存',
+    ]);
+    await expect(detail.locator('tbody td:nth-child(-n+2)')).toHaveText([
+      '选项2', '2', '选项2', '1', '选项2', '3.00',
+      '选项1', '2', '选项1', '1', '选项1', '3.00',
+    ]);
+    await expect(pending).toContainText('¥180.00');
+    await expect(detail.getByText('待门店处理', { exact: true })).toHaveCount(0);
+  };
+  await page.locator('.bh-members-row').getByRole('button', { name: product.name }).click();
+  await verifySpecifications();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: '新增组合套装' }).click();
+  const card = page.locator('.ds-card').filter({ hasText: product.name });
+  await card.click();
+  await verifySpecifications();
+  await page.keyboard.press('Escape');
+  removedByStore = true;
+  await card.click();
+  await expect(detail.getByText('1', { exact: true }).first()).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await page.addStyleTag({ content: '.ds-editor-leave-active { transition-duration: 2s !important; }' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.bh-editor-layer')).toHaveClass(/ds-editor-leave-active/);
+
+  current = { ...product, sourceStatus: '已放入仓库', price: ['135.00', '135.00'] };
+  const refresh = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/store-bundles/catalog') && url.searchParams.get('bundleId') === '44';
+  });
+  await page.getByText('编辑', { exact: true }).click();
+  expect((await (await refresh).json()).data.bundle.members[0].product).toEqual(current);
+  const member = page.locator('[data-member="accessory:53"]');
+  await expect(page.locator('.ds-receipt-total')).toContainText('¥270.00');
+  await expect(member.locator('.bo-product--inactive').first()).toHaveAttribute('title', '该商品已放入仓库');
+  await expect(member.getByRole('group', { name: '桌架默认数量' }).getByRole('textbox')).toHaveValue('2');
 });

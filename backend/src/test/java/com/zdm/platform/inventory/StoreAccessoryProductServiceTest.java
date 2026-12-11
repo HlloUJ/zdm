@@ -66,28 +66,29 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void downShelfEndpointsRequireActionPermissionAndPersistWarehouse() throws Exception {
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99791,1,'下架接口门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO accessory_products(id,name,total_stock,status,source_status,operations_deleted) VALUES(99791,'下架接口配件',2,'selling','selling',FALSE)");
-    jdbc.update("INSERT INTO store_accessory_products(id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id) VALUES(99791,1,99791,99791,'selling',1)");
+    jdbc.update("INSERT INTO store_accessory_products(tenant_id,store_id,accessory_product_id,status,selected_by_account_id,edit_version) VALUES(1,99791,99791,'selling',1,UUID())");
+    var version = jdbc.queryForObject("SELECT edit_version FROM store_accessory_products WHERE store_id=99791 AND accessory_product_id=99791",String.class);
     for (boolean batch : List.of(false, true)) {
-      jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE id=99791");
+      jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE accessory_product_id=99791");
       String path = "/api/admin/store-accessory-products/" + (batch ? "status/batch" : "99791/status");
-      String body = (batch ? "{\"ids\":[99791]," : "{")
+      String body = (batch ? "{\"ids\":[99791],\"editVersions\":{\"99791\":\""+version+"\"}," : "{")
           + "\"target\":\"warehouse\",\"operation\":\"offShelf\",\"reason\":\"商品信息调整\",\"detail\":\"更新图片\"}";
       identityWithPermissions(99791L, "store.accessory-management.warehouse.restore");
-      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path)
+      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("X-Edit-Version",version)
           .contentType("application/json").content(body)).andExpect(status().isForbidden());
       identityWithPermissions(99791L, "store.accessory-management.selling." + (batch ? "batch-" : "") + "off-shelf");
-      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path)
+      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("X-Edit-Version",version)
           .contentType("application/json").content(body.replace("\"warehouse\"", "\"offShelf\"")))
           .andExpect(status().isBadRequest());
-      int logsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=99791", Integer.class);
-      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path)
+      int logsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=99791", Integer.class);
+      mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path).header("X-Edit-Version",version)
           .contentType("application/json").content(body)).andExpect(status().isOk())
           .andExpect(jsonPath(batch ? "$.data[0].status" : "$.data.status").value("warehouse"))
           .andExpect(jsonPath(batch ? "$.data[0].warehouseEntryReason" : "$.data.warehouseEntryReason").value("商品信息调整"))
           .andExpect(jsonPath(batch ? "$.data[0].warehouseEntryType" : "$.data.warehouseEntryType").value("offShelf"));
-      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=99791", Integer.class)).isEqualTo(logsBefore + 1);
-      assertThat(jdbc.queryForObject("SELECT operation_type FROM store_accessory_operation_logs WHERE listing_id=99791 ORDER BY id DESC LIMIT 1", String.class)).isEqualTo("OFF_SHELF");
-      assertThat(jdbc.queryForObject("SELECT after_status FROM store_accessory_operation_logs WHERE listing_id=99791 ORDER BY id DESC LIMIT 1", String.class)).isEqualTo("warehouse");
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=99791", Integer.class)).isEqualTo(logsBefore + 1);
+      assertThat(jdbc.queryForObject("SELECT operation_type FROM store_accessory_operation_logs WHERE accessory_product_id=99791 ORDER BY id DESC LIMIT 1", String.class)).isEqualTo("OFF_SHELF");
+      assertThat(jdbc.queryForObject("SELECT after_status FROM store_accessory_operation_logs WHERE accessory_product_id=99791 ORDER BY id DESC LIMIT 1", String.class)).isEqualTo("warehouse");
     }
   }
 
@@ -108,26 +109,26 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var selected=products.select(List.of(99941L)).getFirst();
     assertThat(selected.warehouseEntryType()).isEqualTo("productCenterSelect");
     assertThat(jdbc.queryForObject("""
-        SELECT operation_summary FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='SELECT'
-        """, String.class, selected.id())).isEqualTo("从选品中心挑选放入本店仓库");
-    jdbc.update("UPDATE product_state_activity SET warehouse_entry_type='firstEntry' WHERE kind='store-accessory' AND business_client_code='store' AND record_id=?", selected.id());
-    assertThat(products.detail(selected.id()).warehouseEntryType()).isEqualTo("productCenterSelect");
-    assertThat(jdbc.queryForObject("SELECT warehouse_entry_type FROM product_state_activity WHERE kind='store-accessory' AND business_client_code='store' AND record_id=?", String.class, selected.id())).isEqualTo("firstEntry");
+        SELECT operation_summary FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='SELECT'
+        """, String.class, selected.productId())).isEqualTo("从选品中心挑选放入本店仓库");
+    jdbc.update("UPDATE product_state_activity SET warehouse_entry_type='firstEntry' WHERE kind='store-accessory' AND business_client_code='store' AND record_id=?", selected.productId());
+    assertThat(products.detail(selected.productId()).warehouseEntryType()).isEqualTo("productCenterSelect");
+    assertThat(jdbc.queryForObject("SELECT warehouse_entry_type FROM product_state_activity WHERE kind='store-accessory' AND business_client_code='store' AND record_id=?", String.class, selected.productId())).isEqualTo("firstEntry");
     var validSku = new StoreAccessoryProductService.SalePriceInput(99941L, new BigDecimal("40"), "manual", new BigDecimal("2"));
-    assertThatThrownBy(() -> products.saveEdit(selected.id(), null, List.of(validSku)))
+    assertThatThrownBy(() -> products.saveEdit(selected.productId(), null, List.of(validSku)))
         .isInstanceOfSatisfying(com.zdm.platform.common.FieldValidationException.class,
             error -> assertThat(error.field()).isEqualTo("storeCategoryId"));
     var invalidSku = new StoreAccessoryProductService.SalePriceInput(99941L, new BigDecimal("-1"), "manual", new BigDecimal("2"));
-    assertThatThrownBy(() -> products.saveEdit(selected.id(), 99941L, List.of(invalidSku)))
+    assertThatThrownBy(() -> products.saveEdit(selected.productId(), 99941L, List.of(invalidSku)))
         .isInstanceOfSatisfying(com.zdm.platform.common.FieldValidationException.class,
             error -> assertThat(error.field()).isEqualTo("skus.99941.salePrice"));
-    products.saveEdit(selected.id(), 99941L, List.of(validSku));
+    products.saveEdit(selected.productId(), 99941L, List.of(validSku));
     for (String target : List.of("selling", "offShelf", "recycle", "warehouse")) {
-      var response=products.changeStatus(selected.id(),target,"商品暂停售卖",null);
+      var response=products.changeStatus(selected.productId(),target,"商品暂停售卖",null);
       assertThat(response.stateOperatorName()).isNotBlank();
       assertThat(response.stateOperatedAt()).isNotNull();
       assertThat(response.effectiveStatus()).isEqualTo("offShelf".equals(target) ? "warehouse" : target);
-      var refreshed=products.detail(selected.id());
+      var refreshed=products.detail(selected.productId());
       assertThat(response.stateOperatorName()).isEqualTo(refreshed.stateOperatorName());
       assertThat(response.stateOperatedAt()).isEqualTo(refreshed.stateOperatedAt());
       assertThat(response.createdAt()).isEqualTo(selected.createdAt());
@@ -144,25 +145,25 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var selected=products.select(List.of(99941L)).getFirst();
     assertThat(selected.stateOperatedAt()).isNotNull();
     var created=selected.createdAt();
-    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE id=?",selected.id());
-    stateActivities.record("store-accessory","store",selected.id(),"warehouse","selling",1L,"store");
-    var local = products.detail(selected.id());
+    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE accessory_product_id=?",selected.productId());
+    stateActivities.recordStore("store-accessory",99941L,selected.productId(),"warehouse","selling",1L,"store",null,null,null);
+    var local = products.detail(selected.productId());
     ProductStockState.ACCESSORY.changing(jdbc, 99941L, 2, 0);
     jdbc.update("UPDATE accessory_products SET total_stock=0 WHERE id=99941");
-    var sold = products.detail(selected.id());
+    var sold = products.detail(selected.productId());
     assertThat(sold.effectiveStatus()).isEqualTo("soldOut");
     assertThat(sold.localStatus()).isEqualTo("selling");
     assertThat(sold.upstreamStates()).isEqualTo(local.upstreamStates());
     jdbc.update("UPDATE accessory_products SET source_status='recycle',status='warehouse' WHERE id=99941");
-    assertThat(products.detail(selected.id()).upstreamStates()).isEqualTo(sold.upstreamStates());
+    assertThat(products.detail(selected.productId()).upstreamStates()).isEqualTo(sold.upstreamStates());
     ProductStockState.ACCESSORY.changing(jdbc, 99941L, 0, 2);
     jdbc.update("UPDATE accessory_products SET total_stock=2 WHERE id=99941");
-    var recovered = products.detail(selected.id());
+    var recovered = products.detail(selected.productId());
     assertThat(recovered.effectiveStatus()).isEqualTo("selling");
     assertThat(recovered.stateOperatedAt()).isEqualTo(local.stateOperatedAt());
     assertThat(recovered.createdAt()).isEqualTo(created);
     assertThat(recovered.upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","recycle"), new ProductUpstreamState("admin","warehouse"));
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='SOLD_OUT'", Long.class, selected.id())).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='SOLD_OUT'", Long.class, selected.productId())).isZero();
   }
 
   @Test
@@ -172,17 +173,17 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(99931,'创建人测试商品','creator-test-product',2,'selling','selling',FALSE)");
     identity(99931L);
     var selected = products.select(List.of(99931L)).getFirst();
-    assertThat(jdbc.queryForObject("SELECT selected_by_account_id FROM store_accessory_products WHERE id=?", Long.class, selected.id())).isEqualTo(1L);
-    String historicalName = jdbc.queryForObject("SELECT operator_name FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='SELECT'", String.class, selected.id());
+    assertThat(jdbc.queryForObject("SELECT selected_by_account_id FROM store_accessory_products WHERE accessory_product_id=?", Long.class, selected.productId())).isEqualTo(1L);
+    String historicalName = jdbc.queryForObject("SELECT operator_name FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='SELECT'", String.class, selected.productId());
     assertThat(historicalName).isEqualTo("门店测试员工");
     jdbc.update("UPDATE accounts SET display_name='创建人改名后' WHERE id=1");
-    assertThat(products.detail(selected.id()).createdByName()).isEqualTo("创建人改名后");
-    assertThat(products.list()).filteredOn(item -> item.id().equals(selected.id()))
+    assertThat(products.detail(selected.productId()).createdByName()).isEqualTo("创建人改名后");
+    assertThat(products.list()).filteredOn(item -> item.productId().equals(selected.productId()))
         .allSatisfy(item -> assertThat(item.createdByName()).isEqualTo("创建人改名后"));
-    assertThat(jdbc.queryForObject("SELECT operator_name FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='SELECT'", String.class, selected.id())).isEqualTo(historicalName);
+    assertThat(jdbc.queryForObject("SELECT operator_name FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='SELECT'", String.class, selected.productId())).isEqualTo(historicalName);
     // Creator ownership belongs to the business record even when the SELECT log is absent.
-    jdbc.update("DELETE FROM store_accessory_operation_logs WHERE listing_id=?", selected.id());
-    assertThat(products.detail(selected.id()).createdByName()).isEqualTo("创建人改名后");
+    jdbc.update("DELETE FROM store_accessory_operation_logs WHERE accessory_product_id=?", selected.productId());
+    assertThat(products.detail(selected.productId()).createdByName()).isEqualTo("创建人改名后");
   }
 
   @Test
@@ -290,8 +291,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var selectedProduct = products.select(List.of(99751L)).getFirst();
     assertThat(selectedProduct.createdByName()).isEqualTo(jdbc.queryForObject("SELECT display_name FROM accounts WHERE id=1", String.class));
     assertThat(selectedProduct.createdAt()).isNotNull().isEqualTo(jdbc.queryForObject(
-        "SELECT created_at FROM store_accessory_products WHERE id=?", java.time.LocalDateTime.class, selectedProduct.id()));
-    var listedProduct = products.list().stream().filter(item -> item.id().equals(selectedProduct.id())).findFirst().orElseThrow();
+        "SELECT created_at FROM store_accessory_products WHERE accessory_product_id=?", java.time.LocalDateTime.class, selectedProduct.productId()));
+    var listedProduct = products.list().stream().filter(item -> item.productId().equals(selectedProduct.productId())).findFirst().orElseThrow();
     assertThat(listedProduct.createdByName()).isEqualTo(jdbc.queryForObject("SELECT display_name FROM accounts WHERE id=1", String.class));
     assertThat(listedProduct.createdAt()).isEqualTo(selectedProduct.createdAt());
     var viewJson = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
@@ -397,14 +398,14 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
     insertListProduct(99862L);
     insertListProduct(99863L);
-    jdbc.update("INSERT INTO store_accessory_sale_prices (listing_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES (99862,99872,75,'manual',1)");
+    jdbc.update("INSERT INTO store_accessory_sale_prices (store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES (99861,99862,99872,75,'manual',1)");
     sqlSession.clearCache();
     long beforeThree = selectCount();
     var threeProducts = products.list();
     long three = selectCount() - beforeThree;
     assertThat(threeProducts).hasSize(3);
     for (var product : threeProducts) {
-      assertThat(product).isEqualTo(products.detail(product.id()));
+      assertThat(product).isEqualTo(products.detail(product.productId()));
     }
     System.out.printf("store accessory list SELECT count: one=%d, three=%d%n", one, three);
     assertThat(three).withFailMessage("store list SELECT count: one=%d, three=%d", one, three)
@@ -427,8 +428,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         + "(accessory_product_id,sku_id,variant_label,price_coefficient,cost_price,price) "
         + "VALUES (?,?,'规格 A',1,60,150)", id, skuId);
     jdbc.update("INSERT INTO store_accessory_products "
-        + "(id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id) "
-        + "VALUES (?,1,99861,?,'warehouse',1)", id, id);
+        + "(tenant_id,store_id,accessory_product_id,status,selected_by_account_id,edit_version) "
+        + "VALUES (1,99861,?,'warehouse',1,UUID())", id);
   }
 
   private long selectCount() {
@@ -440,14 +441,14 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void upstreamChangesPreserveLocalDetailPermissions() throws Exception {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,status) VALUES (99861,1,'详情权限门店','cityPartner','enabled'),(99862,1,'其他门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO accessory_products (id,name,total_stock,status,source_status,operations_deleted) VALUES (99861,'详情权限商品',1,'selling','selling',FALSE)");
-    jdbc.update("INSERT INTO store_accessory_products (id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id) VALUES (99861,1,99861,99861,'warehouse',1)");
+    jdbc.update("INSERT INTO store_accessory_products (tenant_id,store_id,accessory_product_id,status,selected_by_account_id,edit_version) VALUES (1,99861,99861,'warehouse',1,UUID())");
     for (String tab : List.of("warehouse", "selling", "soldOut", "recycle")) {
       String scope = switch (tab) {
         case "offShelf" -> "off-shelf";
         case "soldOut" -> "sold-out";
         default -> tab;
       };
-      jdbc.update("UPDATE store_accessory_products SET status=? WHERE id=99861",
+      jdbc.update("UPDATE store_accessory_products SET status=? WHERE accessory_product_id=99861",
           "soldOut".equals(tab) ? "selling" : tab);
       jdbc.update("UPDATE accessory_products SET total_stock=? WHERE id=99861", "soldOut".equals(tab) ? 0 : 1);
       for (String upstream : List.of("source_status", "status")) {
@@ -485,7 +486,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void purgeRequiresLocalRecycleStateAndPurgePermission() throws Exception {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,status) VALUES (99851,1,'权限测试门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO accessory_products (id,name,total_stock,status,source_status,operations_deleted) VALUES (99851,'不可用商品',1,'selling','warehouse',FALSE),(99852,'正常商品',1,'selling','selling',FALSE)");
-    jdbc.update("INSERT INTO store_accessory_products (id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id) VALUES (99851,1,99851,99851,'selling',1),(99852,1,99851,99852,'recycle',1)");
+    jdbc.update("INSERT INTO store_accessory_products (tenant_id,store_id,accessory_product_id,status,selected_by_account_id,edit_version) VALUES (1,99851,99851,'selling',1,UUID()),(1,99851,99852,'recycle',1,UUID())");
 
     identityWithPermissions(99851L, "store.accessory-management.operation-log.view");
     mvc.perform(delete("/api/admin/store-accessory-products/99851")).andExpect(status().isForbidden());
@@ -495,11 +496,11 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     mvc.perform(delete("/api/admin/store-accessory-products/99851")).andExpect(status().isForbidden());
     identityWithPermissions(99851L,"store.accessory-management.recycle.purge");
     mvc.perform(delete("/api/admin/store-accessory-products/99851")).andExpect(status().isBadRequest());
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_products WHERE id=99851",Long.class)).isOne();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=99851 AND operation_type='PURGE'",Long.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_products WHERE accessory_product_id=99851",Long.class)).isOne();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=99851 AND operation_type='PURGE'",Long.class)).isZero();
     identityWithPermissions(99851L, "store.accessory-management.recycle.view");
     mvc.perform(delete("/api/admin/store-accessory-products/99852")).andExpect(status().isForbidden());
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_products WHERE id=99852", Long.class)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_products WHERE accessory_product_id=99852", Long.class)).isEqualTo(1);
   }
 
   @Test
@@ -515,7 +516,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
     identity(99801L);
     assertThat(products.pool()).extracting(StoreAccessoryProductService.PoolProduct::id).contains(99801L);
-    long listingId = products.select(List.of(99801L)).getFirst().id();
+    long listingId = products.select(List.of(99801L)).getFirst().productId();
     assertThat(products.pool()).isEmpty();
     assertThat(products.detail(listingId).skus().getFirst().costPrice()).isEqualByComparingTo("100");
     jdbc.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(99801,99801,'accessory','测试分类')");
@@ -572,20 +573,21 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_product_prices (accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES (99831,99841,'规格 A',99831,'重选测试级别',1.5,10,15,'manual')");
 
     identity(99831L);
-    long historicalId = products.select(List.of(99831L)).getFirst().id();
-    jdbc.update("INSERT INTO store_accessory_sale_prices (listing_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES (?,99841,12,'manual',1)", historicalId);
+    long historicalId = products.select(List.of(99831L)).getFirst().productId();
+    var oldVersion = products.detail(historicalId).editVersion();
+    jdbc.update("INSERT INTO store_accessory_sale_prices (store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES (99831,?,99841,12,'manual',1)", historicalId);
     jdbc.update("UPDATE accessory_products SET source_status='warehouse',source_block_reason='OFF_SHELF',status='recycle',operations_deleted=TRUE WHERE id=99831");
-    jdbc.update("UPDATE store_accessory_products SET invalidated_at=NOW(),invalidated_reason='来源已失效' WHERE id=?", historicalId);
+    jdbc.update("UPDATE store_accessory_products SET invalidated_at=NOW(),invalidated_reason='来源已失效' WHERE accessory_product_id=?", historicalId);
 
     upstreamIdentity("supply-chain");
     lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY, 99831L, "selling");
 
     identity(99831L);
-    assertThat(products.list()).extracting(StoreAccessoryProductService.ProductView::id).containsExactly(historicalId);
+    assertThat(products.list()).extracting(StoreAccessoryProductService.ProductView::productId).containsExactly(historicalId);
     assertThat(products.pool()).isEmpty();
     assertThat(products.detail(historicalId).sourceUnavailable()).isFalse();
     assertThat(products.detail(historicalId).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"),new ProductUpstreamState("admin","warehouse"));
-    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE listing_id=?", BigDecimal.class, historicalId)).isEqualByComparingTo("12");
+    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE product_id=?", BigDecimal.class, historicalId)).isEqualByComparingTo("12");
     assertThat(products.logs()).extracting(StoreAccessoryProductService.LogEntry::operationType)
         .contains("SELECT").doesNotContain("SOURCE_SHELF");
     jdbc.update("UPDATE accessory_products SET status='selling' WHERE id=99831");
@@ -594,10 +596,16 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     products.changeStatus(historicalId, "recycle", null, null);
     products.purge(historicalId);
     assertThat(products.pool()).extracting(StoreAccessoryProductService.PoolProduct::id).containsExactly(99831L);
-    long freshId = products.select(List.of(99831L)).getFirst().id();
-    assertThat(freshId).isNotEqualTo(historicalId);
+    long freshId = products.select(List.of(99831L)).getFirst().productId();
+    assertThat(freshId).isEqualTo(historicalId);
+    assertThat(products.detail(freshId).editVersion()).isNotEqualTo(oldVersion);
+    assertThatThrownBy(() -> products.changeStatus(freshId, "recycle", null, null, oldVersion))
+        .hasMessage("该商品已重新选入，请刷新后再操作");
+    assertThatThrownBy(() -> products.saveEdit(freshId, null, List.of(), null, List.of(), oldVersion))
+        .hasMessage("该商品已重新选入，请刷新后再操作");
+    assertThat(products.detail(freshId).status()).isEqualTo("warehouse");
     assertThat(products.detail(freshId).productId()).isEqualTo(99831L);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE listing_id=?", Long.class, freshId)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE product_id=?", Long.class, freshId)).isZero();
   }
 
   @Test
@@ -605,7 +613,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99821,'日志门店级别',1)");
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99821,1,'日志门店甲','cityPartner',99821,'enabled'),(99822,1,'日志门店乙','cityPartner',99821,'enabled')");
     jdbc.update("INSERT INTO accessory_products (id,name,sku,total_stock,status,source_status,operations_deleted) VALUES (99821,'日志配件','store-log-test',1,'selling','selling',FALSE)");
-    jdbc.update("INSERT INTO store_accessory_products (id,tenant_id,store_id,accessory_product_id,status,selected_by_account_id) VALUES (99821,1,99821,99821,'selling',1),(99822,1,99822,99821,'warehouse',1)");
+    jdbc.update("INSERT INTO store_accessory_products (tenant_id,store_id,accessory_product_id,status,selected_by_account_id,edit_version) VALUES (1,99821,99821,'selling',1,UUID()),(1,99822,99821,'warehouse',1,UUID())");
 
     upstreamIdentity("supply-chain");
     lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY,99821L,"offShelf","其他",null);
@@ -616,11 +624,11 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     lifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY,99821L);
     for (long id : List.of(99821L, 99822L)) {
       identity(id);
-      assertThat(products.detail(id).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","purged"));
+      assertThat(products.detail(99821L).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","purged"));
       assertThat(products.logPage("","","","","",1,10).total()).isZero();
-      assertThatThrownBy(() -> products.detail(id == 99821L ? 99822L : 99821L)).isInstanceOf(IllegalArgumentException.class);
-      products.changeStatus(id,"recycle",null,null);
-      products.purge(id);
+      assertThatThrownBy(() -> products.detail(99822L)).isInstanceOf(IllegalArgumentException.class);
+      products.changeStatus(99821L,"recycle",null,null);
+      products.purge(99821L);
       assertThat(products.list()).isEmpty();
       assertThat(products.logPage("","","","","",1,10).total()).isEqualTo(2);
     }
@@ -635,11 +643,12 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products (id,name,sku,total_stock,status,source_status,operations_deleted) VALUES (99891,'原商品','invalidation-test',2,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99891,99891,'原规格',2,10)");
     identity(99891L);
-    long first = products.select(List.of(99891L)).getFirst().id();
-    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE id=?", first);
+    long first = products.select(List.of(99891L)).getFirst().productId();
+    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE accessory_product_id=?", first);
     identity(99892L);
-    long other = products.select(List.of(99891L)).getFirst().id();
-    jdbc.update("UPDATE store_accessory_products SET invalidated_at=NOW(),invalidated_reason='旧遮罩' WHERE id=?",first);
+    long other = products.select(List.of(99891L)).getFirst().productId();
+    var otherVersion = products.detail(other).editVersion();
+    jdbc.update("UPDATE store_accessory_products SET invalidated_at=NOW(),invalidated_reason='旧遮罩' WHERE store_id=99891 AND accessory_product_id=?",first);
     jdbc.update("UPDATE accessory_products SET name='新商品',selection_generation=selection_generation+1 WHERE id=99891");
     jdbc.update("UPDATE accessory_product_variants SET variant_label='新规格',cost_price=99 WHERE id=99891");
     sqlSession.clearCache();
@@ -650,11 +659,13 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(current.effectiveStatus()).isEqualTo("selling");
     assertThat(current.sourceUnavailable()).isFalse();
     assertThatThrownBy(() -> products.select(List.of(99891L))).hasMessageContaining("本店已存在");
-    assertThatThrownBy(() -> products.detail(other)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(other).isEqualTo(first);
+    assertThatThrownBy(() -> products.changeStatus(other, "recycle", null, null, otherVersion))
+        .hasMessage("该商品已重新选入，请刷新后再操作");
     products.changeStatus(first,"recycle",null,null);
     products.purge(first);
-    long fresh=products.select(List.of(99891L)).getFirst().id();
-    assertThat(fresh).isNotEqualTo(first);
+    long fresh=products.select(List.of(99891L)).getFirst().productId();
+    assertThat(fresh).isEqualTo(first);
     assertThat(products.detail(fresh).productId()).isEqualTo(99891L);
     identity(99892L);
     assertThat(products.detail(other).status()).isEqualTo("warehouse");
@@ -669,7 +680,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products (id,name,sku,total_stock,status,source_status,operations_deleted) VALUES (99893,'提示原商品','reason-test',2,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99893,99893,'原规格',2,10)");
     identity(99893L);
-    long listing = products.select(List.of(99893L)).getFirst().id();
+    long listing = products.select(List.of(99893L)).getFirst().productId();
     upstreamIdentity("supply-chain");
     lifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY, 99893L, "offShelf", "其他", "测试");
     identity(99893L);
@@ -680,7 +691,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     identity(99893L);
     assertThat(products.detail(listing).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","selling"));
     assertThat(products.logPage("","","","","",1,20).total()).isOne();
-    assertThat(jdbc.queryForObject("SELECT invalidated_snapshot FROM store_accessory_products WHERE id=?",String.class,listing)).isNull();
+    assertThat(jdbc.queryForObject("SELECT invalidated_snapshot FROM store_accessory_products WHERE accessory_product_id=?",String.class,listing)).isNull();
   }
 
   @Test
@@ -1085,9 +1096,9 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("auto"));
     identity(99602L);
-    Long otherListing = products.select(List.of(99601L)).getFirst().id();
-    jdbc.update("INSERT INTO store_accessory_sale_prices(listing_id,sku_id,sale_price,price_mode,updated_by_account_id,sale_coefficient) VALUES(?,99601,120,'manual',1,1.2)", otherListing);
-    String historicalLog = jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, listing);
+    Long otherListing = products.select(List.of(99601L)).getFirst().productId();
+    jdbc.update("INSERT INTO store_accessory_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id,sale_coefficient) VALUES(99602,?,99601,120,'manual',1,1.2)", otherListing);
+    String historicalLog = jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, listing);
     upstreamIdentity("supply-chain");
     AccessoryProductService target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(accessoryProducts);
     AccessoryProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
@@ -1095,9 +1106,9 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     specChanges.sourceSaved(KIND, 99601L, java.util.Set.of(), java.util.Set.of(99601L), true, true, false, before.before(), before.stores());
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM accessory_product_variants WHERE id=99601", Boolean.class)).isTrue();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE sku_id=99601", Integer.class)).isZero();
-    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE listing_id=? AND sku_id=99602", BigDecimal.class, listing)).isEqualByComparingTo("300");
+    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE product_id=? AND sku_id=99602", BigDecimal.class, listing)).isEqualByComparingTo("300");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_product_prices WHERE sku_id=99601", Integer.class)).isZero();
-    assertThat(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, listing)).isEqualTo(historicalLog);
+    assertThat(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, listing)).isEqualTo(historicalLog);
   }
 
   @org.junit.jupiter.params.ParameterizedTest
@@ -1106,7 +1117,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void supplyEditSynchronizesFullHistoryAcrossClientsWithoutLeakingStoreCosts(String listingStatus) throws Exception {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("auto"));
-    jdbc.update("UPDATE store_accessory_products SET status=? WHERE id=?", listingStatus, listing);
+    jdbc.update("UPDATE store_accessory_products SET status=? WHERE accessory_product_id=?", listingStatus, listing);
     upstreamIdentity("supply-chain");
     var target = org.springframework.test.util.AopTestUtils.<AccessoryProductService>getUltimateTargetObject(accessoryProducts);
     AccessoryProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
@@ -1118,7 +1129,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     sqlSession.clearCache();
     product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
     supplyEditAudit.record(product, context, accessoryLogs.snapshot(product, false));
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='SOURCE_UPDATE'",Long.class,listing)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='SOURCE_UPDATE'",Long.class,listing)).isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99601 AND business_client_code='admin' AND operation_type='SOURCE_UPDATE'",Long.class)).isZero();
     String audit=jdbc.queryForObject("SELECT change_details FROM accessory_operation_logs WHERE product_id=99601 AND business_client_code='supply-chain' AND operation_type='UPDATE'",String.class);
     var details=new com.fasterxml.jackson.databind.ObjectMapper().readTree(audit);
@@ -1151,9 +1162,9 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     for (String type : List.of("SELECT", "SOURCE_UPDATE", "OPERATIONS_OFF_SHELF")) {
       jdbc.update("""
           INSERT INTO store_accessory_operation_logs
-            (tenant_id,store_id,listing_id,accessory_product_id,product_name,operation_type,operation_summary,operator_name,change_details)
-          SELECT tenant_id,store_id,id,accessory_product_id,'门店历史日志',?,'旧操作文案','测试人员','{}'
-          FROM store_accessory_products WHERE id=?
+            (tenant_id,store_id,accessory_product_id,product_name,operation_type,operation_summary,operator_name,change_details)
+          SELECT tenant_id,store_id,accessory_product_id,'门店历史日志',?,'旧操作文案','测试人员','{}'
+          FROM store_accessory_products WHERE accessory_product_id=?
           """, type, listing);
     }
     var current = products.logPage("门店历史日志", null, null, null, null, 1, 1);
@@ -1168,7 +1179,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         .extracting(log -> log.operationType()).containsExactly("SELECT");
     var retired = jdbc.queryForList("""
         SELECT id FROM store_accessory_operation_logs
-        WHERE listing_id=? AND operation_type IN ('SOURCE_UPDATE','OPERATIONS_OFF_SHELF')
+        WHERE accessory_product_id=? AND operation_type IN ('SOURCE_UPDATE','OPERATIONS_OFF_SHELF')
         """, Long.class, listing);
     assertThat(retired).hasSize(2);
     for (Long id : retired) {
@@ -1185,7 +1196,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void supplyNewSkuWaitsForOperationsAndPreservesStoreStatus(String status) throws Exception {
     Long listing = salePriceFixture();
     products.saveEdit(listing,99601L,saleInputs("manual"));
-    jdbc.update("UPDATE store_accessory_products SET status=? WHERE id=?",status,listing);
+    jdbc.update("UPDATE store_accessory_products SET status=? WHERE accessory_product_id=?",status,listing);
     var event = addSupplySku();
     supplyEditAudit.record(event.product(),event.context(),event.after());
     identity(99601L);
@@ -1193,7 +1204,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(before.status()).isEqualTo(status);
     assertThat(before.skus()).extracting(v -> v.skuId()).containsExactly(99601L,99602L);
     assertThat(before.specChanges()).isEmpty();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type IN ('OFF_SHELF','SOURCE_UPDATE')",Integer.class,listing)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type IN ('OFF_SHELF','SOURCE_UPDATE')",Integer.class,listing)).isZero();
     specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
     if ("recycle".equals(status)) {
       assertThat(products.detail(listing).specChanges()).isEmpty();
@@ -1228,12 +1239,12 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
            "guide":{"skuId":99603,"price":44},"tiers":[{"skuId":99603,"storeLevelId":99601,"price":220}]}
           """;
       jdbc.update("""
-          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,sku_id,task_state,snapshot,handled)
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,store_id,sku_id,task_state,snapshot,handled)
           VALUES('accessory',99601,0,99603,'removed',?,TRUE)
           """, operationsArchive);
       jdbc.update("""
-          INSERT INTO catalog_spec_tasks(product_kind,product_id,listing_id,tenant_id,store_id,sku_id,task_state,snapshot,handled)
-          SELECT 'accessory',99601,id,tenant_id,store_id,99603,'removed',?,TRUE FROM store_accessory_products WHERE id=?
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,tenant_id,store_id,sku_id,task_state,snapshot,handled)
+          SELECT 'accessory',99601,tenant_id,store_id,99603,'removed',?,TRUE FROM store_accessory_products WHERE accessory_product_id=?
           """, storeArchive, listing);
     }
     addSupplySku();
@@ -1302,7 +1313,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(updated.skus().getLast().salePrice()).isEqualByComparingTo("450.00");
     var storeLog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("""
         SELECT change_details FROM store_accessory_operation_logs
-        WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
         """, String.class, listing));
     assertThat(storeLog.at("/总库存/before").asLong()).isEqualTo(3);
     assertThat(storeLog.at("/总库存/after").asLong()).isEqualTo(4);
@@ -1433,7 +1444,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         """);
     jdbc.update("""
         UPDATE catalog_spec_tasks SET snapshot=JSON_REMOVE(snapshot,'$.peerSkuIds')
-        WHERE product_kind=? AND product_id=99601 AND sku_id=99601 AND listing_id=0
+        WHERE product_kind=? AND product_id=99601 AND sku_id=99601 AND store_id=0
         """, "accessory");
     jdbc.update("""
         INSERT INTO accessory_product_variants
@@ -1452,7 +1463,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     Long first = salePriceFixture();
     products.saveEdit(first,99601L,saleInputs("manual"));
     identity(99602L);
-    Long second = products.select(List.of(99601L)).getFirst().id();
+    Long second = products.select(List.of(99601L)).getFirst().productId();
     var event = addSupplySku();
     supplyEditAudit.record(event.product(),event.context(),event.after());
     specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
@@ -1473,15 +1484,15 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     identity(99602L);
     jdbc.update("""
         UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.variant.priceMode','auto','$.variant.saleCoefficient',9)
-        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
-        """, "accessory", second);
+        WHERE product_kind=? AND product_id=99601 AND store_id=99602 AND sku_id=99601
+        """, "accessory");
     assertThat(products.detail(second).specChanges().getFirst().snapshot().at("/variant/salePrice").isNull()).isTrue();
     priceRules.savePriceBatch("accessory", List.of(99603L), new BigDecimal("2"));
-    jdbc.update("UPDATE store_accessory_products SET store_category_id=99603 WHERE id=?", second);
+    jdbc.update("UPDATE store_accessory_products SET store_category_id=99603 WHERE store_id=99602 AND accessory_product_id=?", second);
     jdbc.update("UPDATE stores SET store_level_id=99611 WHERE id=99602");
 
     upstreamIdentity("admin");
-    long staleStoreRevision = jdbc.queryForObject("SELECT spec_revision FROM store_accessory_products WHERE id=?", Long.class, first);
+    long staleStoreRevision = jdbc.queryForObject("SELECT spec_revision FROM store_accessory_products WHERE store_id=99601 AND accessory_product_id=?", Long.class, first);
     var editArchived = new AccessoryProduct();
     editArchived.setExpectedSpecRevision(accessoryProducts.getById(99601L).getOperationsSpecRevision());
     var guide = new AccessoryProductGuidePrice();
@@ -1528,8 +1539,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     // Old pending store snapshots may still contain an earlier upstream price.
     jdbc.update("""
         UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.tiers[0].price',100)
-        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
-        """, "accessory", first);
+        WHERE product_kind=? AND product_id=99601 AND store_id=99601 AND sku_id=99601
+        """, "accessory");
     assertThat(products.detail(first).specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue())
         .isEqualByComparingTo("150");
 
@@ -1566,7 +1577,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var storeArchive = editedStore.specChanges().getFirst();
     assertThat(storeArchive.handled()).isFalse();
     assertThat(storeArchive.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("135");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE listing_id=? AND sku_id=99601",
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_sale_prices WHERE store_id=99601 AND product_id=? AND sku_id=99601",
         Integer.class, first)).isZero();
     var result = products.saveEdit(first,null,List.of(),editedStore.specRevision(),List.of(99601L));
     assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
@@ -1574,7 +1585,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(result.specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
     var storeLog = json.readTree(jdbc.queryForObject("""
         SELECT change_details FROM store_accessory_operation_logs
-        WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
+        WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
         """, String.class, first));
     assertThat(storeLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
     assertThat(storeLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
@@ -1602,8 +1613,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(secondStoreRemoval.snapshot().at("/variant/saleCoefficient").decimalValue()).isEqualByComparingTo("2");
     var storedArchive = json.readTree(jdbc.queryForObject("""
         SELECT snapshot FROM catalog_spec_tasks
-        WHERE product_kind=? AND product_id=99601 AND listing_id=? AND sku_id=99601
-        """, String.class, "accessory", second));
+        WHERE product_kind=? AND product_id=99601 AND store_id=99602 AND sku_id=99601
+        """, String.class, "accessory"));
     assertThat(storedArchive.at("/variant/salePrice").decimalValue()).isEqualByComparingTo("540");
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99603L)))
         .isInstanceOf(IllegalArgumentException.class);
@@ -1614,7 +1625,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void supplySyncPreservesExistingManualEmptySkuAndLastEffectivePriceWhenTierIsRemoved() {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("auto"));
-    jdbc.update("DELETE FROM store_accessory_sale_prices WHERE listing_id=? AND sku_id=99602", listing);
+    jdbc.update("DELETE FROM store_accessory_sale_prices WHERE product_id=? AND sku_id=99602", listing);
     jdbc.update("UPDATE accessory_product_prices SET price=120 WHERE sku_id=99601");
     sqlSession.clearCache();
     var event = addSupplySku();
@@ -1637,7 +1648,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   @Transactional
   void supplyPriceChangeKeepsSellingStatusWhenStorePriceCannotBeCalculated() {
     Long listing = salePriceFixture();
-    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE id=?", listing);
+    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE accessory_product_id=?", listing);
     upstreamIdentity("supply-chain");
     var target = org.springframework.test.util.AopTestUtils.<AccessoryProductService>getUltimateTargetObject(accessoryProducts);
     AccessoryProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(target, "attachDetails", accessoryProducts.getById(99601L));
@@ -1650,7 +1661,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     var updated = products.detail(listing);
     assertThat(updated.status()).isEqualTo("selling");
     assertThat(updated.skus().getFirst().salePrice()).isNull();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
   }
 
   @Test
@@ -1658,23 +1669,23 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   void supplySynchronizationRollsBackNewSkuPricesStatusAndLogsTogether() throws Exception {
     Long listing = salePriceFixture();
     products.saveEdit(listing, 99601L, saleInputs("manual"));
-    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE id=?", listing);
+    jdbc.update("UPDATE store_accessory_products SET status='selling' WHERE accessory_product_id=?", listing);
     jdbc.update("DELETE FROM store_price_rules WHERE store_id=99601 AND kind='price'");
     var connection = org.springframework.jdbc.datasource.DataSourceUtils.getConnection(jdbc.getDataSource());
     var savepoint = connection.setSavepoint();
     var event = addSupplySku();
     supplyEditAudit.record(event.product(), event.context(), event.after());
-    assertThat(jdbc.queryForObject("SELECT status FROM store_accessory_products WHERE id=?", String.class, listing)).isEqualTo("selling");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
+    assertThat(jdbc.queryForObject("SELECT status FROM store_accessory_products WHERE accessory_product_id=?", String.class, listing)).isEqualTo("selling");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
     assertThat(specChanges.tasks(KIND,99601,0)).hasSize(1);
     connection.rollback(savepoint);
     sqlSession.clearCache();
     assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
-    assertThat(jdbc.queryForObject("SELECT status FROM store_accessory_products WHERE id=?", String.class, listing)).isEqualTo("selling");
+    assertThat(jdbc.queryForObject("SELECT status FROM store_accessory_products WHERE accessory_product_id=?", String.class, listing)).isEqualTo("selling");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_product_variants WHERE id=99603", Integer.class)).isZero();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='OFF_SHELF'", Integer.class, listing)).isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99601 AND operation_type IN ('UPDATE','SOURCE_UPDATE')", Integer.class)).isZero();
-    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE listing_id=? AND sku_id=99601", BigDecimal.class, listing)).isEqualByComparingTo("125");
+    assertThat(jdbc.queryForObject("SELECT sale_price FROM store_accessory_sale_prices WHERE store_id=99601 AND product_id=? AND sku_id=99601", BigDecimal.class, listing)).isEqualByComparingTo("125");
   }
 
   @org.junit.jupiter.params.ParameterizedTest
@@ -1724,6 +1735,29 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void clearRecyclePreservesReselectionAfterCollectingItsCandidates() {
+    long productId = salePriceFixture();
+    var previous = products.changeStatus(productId, "recycle", null, null);
+    StoreAccessoryProductService clearing = org.mockito.Mockito.spy(org.springframework.test.util.AopTestUtils
+        .<StoreAccessoryProductService>getUltimateTargetObject(products));
+    // Replace the original selection after the candidate query, before the purge acquires its row lock.
+    org.mockito.Mockito.doAnswer(invocation -> {
+      products.purge(productId);
+      products.select(List.of(productId));
+      products.changeStatus(productId, "recycle", null, null);
+      return invocation.callRealMethod();
+    }).when(clearing).purge(org.mockito.ArgumentMatchers.eq(productId),
+        org.mockito.ArgumentMatchers.nullable(String.class));
+
+    assertThatThrownBy(clearing::clearRecycle).isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("重新选入");
+    var replacement = products.detail(productId);
+    assertThat(replacement.editVersion()).isNotEqualTo(previous.editVersion());
+    assertThat(replacement.localStatus()).isEqualTo("recycle");
+  }
+
+  @Test
+  @Transactional
   void allHeldStatesShareStockOutAndOnlyExistingRecycleItemsAreCleared() {
     long listing=salePriceFixture();
     products.changeStatus(listing,"recycle",null,null);
@@ -1749,7 +1783,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(99611,'同编码商品','可重复编码',3,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO accessory_product_variants(id,accessory_product_id,stock,variant_label,cost_price) VALUES(99611,99611,3,'另一个规格',5)");
     var additional=products.select(List.of(99611L)).getFirst();
-    assertThat(additional.id()).isNotEqualTo(original);
+    assertThat(additional.productId()).isNotEqualTo(original);
     assertThat(additional.productId()).isEqualTo(99611L);
     assertThat(additional.skus()).extracting(sku->sku.skuId()).containsExactly(99611L);
     assertThat(additional.skus().getFirst().costPrice()).isNull();
@@ -1765,7 +1799,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_product_prices(accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(99601,99601,'规格一',99601,'售价级别',1,10,100,'manual'),(99601,99602,'规格二',99601,'售价级别',1,20,200,'manual')");
     identity(99601L);
     priceRules.savePriceBatch("accessory", List.of(99601L), new BigDecimal("1.50"));
-    return products.select(List.of(99601L)).getFirst().id();
+    return products.select(List.of(99601L)).getFirst().productId();
   }
 
   @Test
@@ -1798,7 +1832,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         new StoreAccessoryProductService.SalePriceInput(99601L, new BigDecimal("180"), "manual", new BigDecimal("1.80")),
         new StoreAccessoryProductService.SalePriceInput(99602L, new BigDecimal("500"), "manual", new BigDecimal("2.50"))));
     assertThat(products.detail(id).skus()).extracting(sku -> sku.saleCoefficient().toPlainString()).containsExactly("1.80", "2.50");
-    var editSnapshot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, id));
+    var editSnapshot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, id));
     assertThat(editSnapshot.has("SKU 99601")).isFalse();
     assertThat(editSnapshot.path("销售规格").path("after").size()).isEqualTo(2);
     assertThat(editSnapshot.path("销售规格").path("after").get(0).path("variantLabel").asText()).isEqualTo("规格一");
@@ -1808,12 +1842,12 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(editSnapshot.path("层级价格").path("after").get(0).path("price").decimalValue()).isEqualByComparingTo("100");
     assertThat(editSnapshot.toString()).doesNotContain("costPrice", "供应商");
     assertThat(priceRules.list("price", "accessory").getFirst().coefficient()).isEqualByComparingTo("1.50");
-    Long editLogCount = jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE'", Long.class, id);
+    Long editLogCount = jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='UPDATE'", Long.class, id);
     assertThat(editLogCount).isEqualTo(1L);
     products.saveEdit(id, 99601L, List.of(
         new StoreAccessoryProductService.SalePriceInput(99601L, new BigDecimal("180.00"), "manual", new BigDecimal("1.8")),
         new StoreAccessoryProductService.SalePriceInput(99602L, new BigDecimal("500.00"), "manual", new BigDecimal("2.5"))));
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE'", Long.class, id)).isEqualTo(editLogCount);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_accessory_operation_logs WHERE accessory_product_id=? AND operation_type='UPDATE'", Long.class, id)).isEqualTo(editLogCount);
     products.saveEdit(id, 99601L, saleInputs("auto"));
     assertThat(products.detail(id).skus()).allSatisfy(sku -> assertThat(sku.saleCoefficient()).isEqualByComparingTo("1.50"));
     assertThatThrownBy(() -> products.saveEdit(id, 99601L, List.of(
@@ -1831,7 +1865,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     products.saveEdit(id, 99601L, List.of(
         new StoreAccessoryProductService.SalePriceInput(99601L, new BigDecimal("200"), "manual", new BigDecimal("2")),
         new StoreAccessoryProductService.SalePriceInput(99602L, null, "auto", null)));
-    var snapshot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE listing_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, id));
+    var snapshot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT change_details FROM store_accessory_operation_logs WHERE store_id=99601 AND accessory_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, id));
     for (String field : List.of("销售规格", "指导价", "层级价格")) {
       assertThat(snapshot.path(field).path("before").size()).isEqualTo(1);
       assertThat(snapshot.path(field).path("after").size()).isEqualTo(1);
@@ -1869,7 +1903,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     Long id = salePriceFixture();
     java.util.function.Consumer<String> warehouse = state -> assertThat(state).isEqualTo("warehouse");
     products.setBatchCategory(id, 99602L, warehouse);
-    jdbc.update("UPDATE store_accessory_sale_prices SET price_mode='manual' WHERE listing_id=?", id);
+    jdbc.update("UPDATE store_accessory_sale_prices SET price_mode='manual' WHERE product_id=?", id);
     var empty = List.of(new StoreAccessoryProductService.SalePriceInput(99601L, null, "manual", null),
         new StoreAccessoryProductService.SalePriceInput(99602L, null, "manual", null));
     products.saveEdit(id, 99601L, empty);
@@ -1931,7 +1965,9 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     sqlSession.clearCache();
     identityWithPermissions(99601L, "store.accessory-management.selling.view", "store.accessory-management.selling.batch-set-category");
     mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/store-accessory-products/batch-set-category")
-        .contentType("application/json").content("{\"categoryId\":99602,\"tab\":\"selling\",\"ids\":[" + id + ",99999999]}"))
+        .contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(
+            java.util.Map.of("categoryId", 99602, "tab", "selling", "ids", List.of(id,99999999L),
+                "editVersions", java.util.Map.of(id, products.detail(id).editVersion(), 99999999L, "stale")))))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.successCount").value(1))
         .andExpect(jsonPath("$.data.failureCount").value(1)).andExpect(jsonPath("$.data.failures[0].id").value(99999999));
     var result = products.detail(id);
@@ -1993,7 +2029,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO accessory_products(id,name,total_stock,status,source_status,operations_deleted) VALUES(99605,'一级关联商品',1,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO accessory_product_variants(id,accessory_product_id,variant_label,stock,cost_price) VALUES(99605,99605,'一级规格',1,10)");
     jdbc.update("INSERT INTO accessory_product_prices(accessory_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(99605,99605,'一级规格',99601,'售价级别',1,10,100,'manual')");
-    Long rootListing = products.select(List.of(99605L)).getFirst().id();
+    Long rootListing = products.select(List.of(99605L)).getFirst().productId();
     products.saveEdit(rootListing, root, List.of(new StoreAccessoryProductService.SalePriceInput(99605L, null, "auto", null)));
     jdbc.update("UPDATE accessory_product_prices SET price=120 WHERE sku_id IN (99601,99605)");
     sqlSession.clearCache();
@@ -2045,12 +2081,14 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         new StoreAccessoryProductService.SalePriceInput(99601L, BigDecimal.ONE, "manual", null)))).isInstanceOf(IllegalArgumentException.class);
     identityWithPermissions(99601L, "store.accessory-management.warehouse.view");
     mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/store-accessory-products/" + id)
+        .header("X-Edit-Version", products.detail(id).editVersion())
         .contentType("application/json").content("{\"storeCategoryId\":99602,\"skus\":[]}"))
         .andExpect(status().isForbidden());
     identity(99602L);
     assertThatThrownBy(() -> products.saveEdit(id, 99603L, saleInputs("manual"))).isInstanceOf(IllegalArgumentException.class);
     identityWithPermissions(99601L, "store.accessory-management.warehouse.edit");
     mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/store-accessory-products/" + id)
+        .header("X-Edit-Version", products.detail(id).editVersion())
         .contentType("application/json").content("{\"storeCategoryId\":99602,\"name\":\"伪造名称\",\"storeId\":99602,\"skus\":[{\"skuId\":99601,\"salePrice\":100,\"saleCoefficient\":1,\"priceMode\":\"manual\"},{\"skuId\":99602,\"salePrice\":200,\"saleCoefficient\":1,\"priceMode\":\"manual\"}]}"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("售价商品"));
     assertThatThrownBy(() -> storeCategories.deleteCategory(99602L, "accessory")).hasMessageContaining("已关联商品");
@@ -2092,7 +2130,7 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     assertThat(products.poolDetail(889961L).attributeNames()).containsEntry("attribute_889961","绑定版本原名");
     var selected=products.select(List.of(889961L)).getFirst();
     jdbc.update("UPDATE product_attributes SET name='再次改名' WHERE id=889961");
-    var detail=products.detail(selected.id());
+    var detail=products.detail(selected.productId());
     assertThat(detail.attributeNames()).containsEntry("attribute_889961","绑定版本原名");
     assertThat(detail.attributeDisplayOrder().get("sales")).containsExactly("attribute_889961");
   }

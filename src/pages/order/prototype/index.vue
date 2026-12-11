@@ -3,7 +3,7 @@
     <AdminTopNav />
     <div class="admin-shell">
       <AdminSideMenu />
-      <main class="page" :class="{ 'sales-order-page': page === 'sales' && !selected }">
+      <main class="page">
         <t-loading :loading="reading.indicator.value || checkingScope">
         <div v-if="scopeVerified">
           <template v-if="selected">
@@ -163,30 +163,6 @@
               </AdminListPage>
             </AdminDetailPage>
           </template>
-          <SalesOrderList
-            v-else-if="page === 'sales'"
-            v-model:filter-values="filterDraft"
-            :tabs="tabs"
-            :active-tab="status"
-            :filters="filters"
-            :actions="toolbarActions"
-            :rows="rows"
-            :can="can"
-            :expanded-order-ids="expandedOrderIds"
-            :pagination="{
-              current: pageNumber,
-              pageSize,
-              total: filtered.length,
-              showJumper: true,
-              showPageSize: true,
-            }"
-            @expand-change="updateOrderExpansion"
-            @tab-change="switchTab"
-            @search="search"
-            @reset="reset"
-            @action="openAction"
-            @page-change="changePage"
-          />
           <AdminListPage
             v-else-if="page === 'fulfillment'"
             :table-props="{
@@ -388,8 +364,6 @@ import {
   AdminMediaPreviewDialog,
   adminFeedback,
   type ListAction,
-  type ListFilter,
-  type FilterValues,
 } from '@/components/foundation';
 import { buttonTheme, buttonFunctionFor } from '@/components/foundation/actions/buttonFunctions';
 import { formConfirmation } from '@/components/foundation/actions/confirmation';
@@ -404,9 +378,9 @@ import { getUserFunctionAudience } from '@/services/functionAudience';
 import { useFormFeedback } from '@/utils/formValidation';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import OrderEditor from './OrderEditor.vue';
-import SalesOrderList from './SalesOrderList.vue';
 import OrderActionDialog, { type ActionForm } from './OrderActionDialog.vue';
 import { generateOrderNumber } from './orderNumber';
+import { statuses } from '../status';
 import {
   listStorePaymentNames,
   listStorePaymentNameOptions,
@@ -419,7 +393,6 @@ import {
 } from '@/services/storePaymentNames';
 import { prefix, salesActions, taskActions, type SalesAction } from './resources';
 import {
-  statuses,
   clone,
   uid,
   now,
@@ -449,7 +422,6 @@ import {
   type State,
   type Order,
   type Log,
-  type Status,
 } from './model';
 const operations = useOperationPreflight();
 const reading = useContentRequest();
@@ -550,7 +522,7 @@ watch(
   { deep: true, immediate: true },
 );
 const page = computed(() =>
-  route.path.endsWith('/fulfillment') ? 'fulfillment' : route.path.endsWith('/settings') ? 'settings' : 'sales',
+  route.path.endsWith('/fulfillment') ? 'fulfillment' : 'settings',
 );
 watch(page, () => {
   selectedId.value = '';
@@ -566,37 +538,11 @@ const scopedOrders = computed(() =>
         (user.value.dataPermission === 'self' && o.ownerId === user.value.id)),
   ),
 );
-const expandedOrderIds = ref<Array<string | number>>([]);
-async function updateOrderExpansion(keys: Array<string | number>) {
-  await runScopedRead(() => {
-    expandedOrderIds.value = keys;
-  });
-}
-const status = ref<Status>('pending'),
-  selectedId = ref('');
+const selectedId = ref('');
 const selected = computed(() => scopedOrders.value.find((o) => o.id === selectedId.value));
-const can = (a: string, o?: Order) => hasPermission(user.value, `${prefix}.sales.${o?.status ?? status.value}.${a}`);
+const can = (a: string, o?: Order) => hasPermission(user.value, `${prefix}.sales.${o?.status ?? 'pending'}.${a}`);
 const canTask = (a: string) => hasPermission(user.value, `${prefix}.fulfillment.${a}`);
 const canSetting = (a: string) => hasPermission(user.value, `${prefix}.settings.nature.${a}`);
-const tabs = computed(() =>
-  statuses
-    .filter((s) => hasPermission(user.value, `${prefix}.sales.${s.value}.view`))
-    .map((s) => ({
-      ...s,
-      label: `${s.label}（${scopedOrders.value.filter((order) => order.status === s.value).length}）`,
-    })),
-);
-watch(
-  tabs,
-  (list) => {
-    if (list.length && !list.some((s) => s.value === status.value)) status.value = list[0]!.value;
-  },
-  { immediate: true },
-);
-const filterDraft = ref<FilterValues>({}),
-  applied = ref<FilterValues>({}),
-  pageNumber = ref(1),
-  pageSize = ref(10);
 const detailPagination = ref({ current: 1, pageSize: 5 });
 const fulfillmentPagination = ref({ current: 1, pageSize: 10 });
 const settingsPagination = ref({ current: 1, pageSize: 10, pageSizeOptions: [10, 20, 50] });
@@ -617,98 +563,8 @@ watch(
   () => selected.value?.logs.length ?? 0,
   (total) => clampListPage(detailPagination.value, total),
 );
-const filters = computed<ListFilter[]>(() => [
-  { key: 'keyword', label: '订单', searchScope: '订单号/客户姓名/联系电话' },
-  {
-    key: 'owner',
-    label: '负责人',
-    kind: 'select',
-    options: Array.from(
-      new Map(scopedOrders.value.map((o) => [o.ownerId, { label: o.ownerName, value: o.ownerId }])).values(),
-    ),
-  },
-  {
-    key: 'payment',
-    label: '收款状态',
-    kind: 'select',
-    options: ['未收款', '部分收款', '已收齐'].map((x) => ({ label: x, value: x })),
-  },
-  ...(status.value === 'shipped'
-    ? [
-        {
-          key: 'shipment',
-          label: '发货进度',
-          kind: 'select' as const,
-          options: ['部分发货', '全部发货'].map((x) => ({ label: x, value: x })),
-        },
-      ]
-    : []),
-  {
-    key: 'warning',
-    label: '异常',
-    kind: 'select',
-    options: ['缺货待补', '延期', '待退款', '发货异常', '收款异常'].map((x) => ({ label: x, value: x })),
-  },
-  { key: 'start', label: '创建开始日期' },
-  { key: 'end', label: '创建结束日期' },
-]);
 const paymentStatus = (o: Order) =>
   pricing(o).outstanding === 0 ? '已收齐' : pricing(o).net > 0 ? '部分收款' : '未收款';
-const dateOnly = (value: string) =>
-  value ? new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }) : '';
-const filtered = computed(() =>
-  scopedOrders.value
-    .filter((o) => o.status === status.value)
-    .filter((o) => {
-      const f = applied.value;
-      const text = String(f.keyword ?? '').trim();
-      return (
-        (!text || `${o.id} ${o.customerName} ${o.phone}`.includes(text)) &&
-        (!f.owner || o.ownerId === Number(f.owner)) &&
-        (!f.payment || paymentStatus(o) === f.payment) &&
-        (!f.shipment || shipmentProgress(o).label === f.shipment) &&
-        (!f.warning || warnings(o).includes(String(f.warning))) &&
-        (!f.start || (Boolean(o.createdAt) && dateOnly(o.createdAt) >= String(f.start))) &&
-        (!f.end || (Boolean(o.createdAt) && dateOnly(o.createdAt) <= String(f.end)))
-      );
-    })
-    .sort((a, b) => b.statusAt.localeCompare(a.statusAt)),
-);
-const rows = computed(() =>
-  filtered.value.slice((pageNumber.value - 1) * pageSize.value, pageNumber.value * pageSize.value),
-);
-function applySearch() {
-  expandedOrderIds.value = [];
-  applied.value = { ...filterDraft.value };
-  pageNumber.value = 1;
-}
-async function search() {
-  await runScopedRead(applySearch);
-}
-async function reset() {
-  await runScopedRead(() => {
-    filterDraft.value = {};
-    applySearch();
-  });
-}
-async function switchTab(v: string | number) {
-  await runScopedRead(() => {
-    status.value = String(v) as Status;
-    filterDraft.value = {};
-    applySearch();
-  });
-}
-async function changePage(info: PageInfo) {
-  if (info.current === pageNumber.value && info.pageSize === pageSize.value) return;
-  await runScopedRead(() => {
-    expandedOrderIds.value = [];
-    pageNumber.value = info.current;
-    pageSize.value = info.pageSize;
-  });
-}
-const toolbarActions = computed<ListAction[]>(() =>
-  can('create') ? [{ id: 'create', label: '新增订单', function: 'create', icon: 'add' }] : [],
-);
 const editingOrder = ref(blankOrder(context.value, state.value.orders)),
   editorAction = ref('create'),
   editing = computed(() => editorAction.value === 'edit'),
@@ -1114,7 +970,6 @@ watch(
   (verified) => {
     if (verified) return;
     selectedId.value = '';
-    expandedOrderIds.value = [];
     editorVisible.value = false;
     actionVisible.value = false;
     settingVisible.value = false;

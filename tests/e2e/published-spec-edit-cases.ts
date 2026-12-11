@@ -60,7 +60,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         const source = depth === 2
           ? dialog.locator('.spec-attr-tag').filter({ hasText: layerOrder[0] })
           : groups.last().locator('.spec-group-head');
-        await source.dragTo(groups.first(), { targetPosition: { x: 10, y: 10 } });
+        await source.dragTo(groups.first().locator('.spec-group-head'), { steps: 8 });
         await expect(dialog.locator('.spec-group-title')).toHaveText(layerOrder);
       }
       await expect(values.first().locator('input')).toBeDisabled();

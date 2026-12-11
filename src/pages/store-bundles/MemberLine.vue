@@ -62,7 +62,7 @@
             v-if="!priced && productState"
             size="small"
             variant="light"
-            :theme="archivedTag === '已删除' ? 'danger' : 'warning'"
+            :theme="archivedTag === '已删除' || archivedTag === '已放入仓库' ? 'danger' : 'warning'"
             >{{ archivedTag }}</t-tag
           >
         </div>

@@ -37,16 +37,17 @@ class IndependentProductStatesMigrationTest {
                  (981902,'已解绑','supply-chain','UPDATE','上次售完','selling','soldOut',JSON_OBJECT(),'原操作人','2026-10-20'),
                  (981902,'已解绑','supply-chain','UPDATE','本次售完',NULL,'soldOut',JSON_OBJECT(),'原操作人','2026-11-20')
           """);
-      var before = readReport(sql, "product-state-reconciliation.sql");
-      var latest = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).load();
-      assertThat(latest.migrate().migrationsExecuted).isPositive();
-      var after = readReport(sql, "product-state-reconciliation.sql");
+      var before = readReport(sql, "src/test/resources/audit/v180-product-state-reconciliation.sql");
+      // This historical report reconciles holdings and prices before the explicit V186 reset.
+      var historical = configuration.target("184").load();
+      assertThat(historical.migrate().migrationsExecuted).isPositive();
+      var after = readReport(sql, "src/test/resources/audit/v180-product-state-reconciliation.sql");
       // The bundle memberships, original media references and historical log counts must match exactly.
       assertThat(after.subList(2, 5)).isEqualTo(before.subList(2, 5));
-      var gaps = readReport(sql, "product-state-migration-audit.sql");
+      var gaps = readReport(sql, "audit/product-state-migration-audit.sql");
       assertThat(gaps.getFirst().stream().flatMap(java.util.Collection::stream)).contains("售完前来源状态无可验证记录");
-      assertThat(latest.migrate().migrationsExecuted).isZero();
-      assertThat(readReport(sql, "product-state-reconciliation.sql")).isEqualTo(after);
+      assertThat(historical.migrate().migrationsExecuted).isZero();
+      assertThat(readReport(sql, "src/test/resources/audit/v180-product-state-reconciliation.sql")).isEqualTo(after);
       assertThat(value(sql, "SELECT CONCAT(source_status,':',sold_out_supply_state,':',operations_received) FROM finished_products WHERE id=981901")).isEqualTo("selling:selling:1");
       assertThat(value(sql, "SELECT sold_out_supply_state FROM finished_products WHERE id=981902")).isNull();
       assertThat(value(sql, "SELECT operations_received FROM finished_products WHERE id=981902")).isEqualTo("0");
@@ -58,7 +59,7 @@ class IndependentProductStatesMigrationTest {
   }
 
   private static java.util.List<java.util.List<java.util.List<String>>> readReport(Statement sql, String file) throws Exception {
-    var statements = java.nio.file.Files.readAllLines(java.nio.file.Path.of("audit", file)).stream()
+    var statements = java.nio.file.Files.readAllLines(java.nio.file.Path.of(file)).stream()
         .filter(line -> !line.stripLeading().startsWith("--")).collect(java.util.stream.Collectors.joining("\n"));
     var results = new java.util.ArrayList<java.util.List<java.util.List<String>>>();
     for (String statement : statements.split(";")) {
