@@ -52,6 +52,7 @@
       >
         <BundleEditor
           ref="editor"
+          :key="editing.session"
           :context="editing.context"
           :original="editing.original"
           :trees="editing.trees"
@@ -189,6 +190,7 @@ const editor = ref<InstanceType<typeof BundleEditor>>(),
   editorLayer = ref<HTMLElement>();
 const editorClosing = ref(false);
 const editing = shallowRef<{
+  session: number;
   original?: Bundle;
   context: string;
   products: Product[];
@@ -302,6 +304,7 @@ async function edit(original?: Bundle) {
     if (original && !c.bundle) throw new Error('组合套装不存在');
     editorClosing.value = false;
     editing.value = {
+      session: seq,
       original: c.bundle ?? undefined,
       products: c.products,
       context: c.context,

@@ -515,7 +515,10 @@ test('套装列表、选品详情和编辑使用本店最新规格及待处理�
   await expect(detail.getByText('1', { exact: true }).first()).toBeVisible();
   await expect(pending).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await page.addStyleTag({ content: '.ds-editor-leave-active { transition-duration: 2s !important; }' });
   await page.keyboard.press('Escape');
+  await expect(page.locator('.bh-editor-layer')).toHaveClass(/ds-editor-leave-active/);
 
   current = { ...product, sourceStatus: '已放入仓库', price: ['135.00', '135.00'] };
   const refresh = page.waitForResponse(response => {

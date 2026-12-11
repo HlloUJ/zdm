@@ -1778,7 +1778,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "c7e42e8e0874d4631cd979c5d016a3e548e1db8fa4278cb8c06fba6be8fcbcc3",
+      "script": "1450132e04dbf48975ec1849eb694bc74efa5fca1edbd214db7c6bb2046611b2",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1966,7 +1966,7 @@
     },
     "src/pages/store-bundles/index.vue": {
       "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
-      "patchCount": 13,
+      "patchCount": 16,
       "patches": [
         {
           "before": "    const c = await getCatalog();",
@@ -2031,6 +2031,24 @@
           "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
           "before": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  if (p.sourceStatus === '彻底删除') {\n    adminFeedback.warning('该商品已删除，无法查看详情');\n    return;\n  }\n  const seq = ++detailSeq;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n    detail.value = {\n      product: p,\n      record: {\n        product: {\n          type,\n          id: r.productId,\n          name: r.name,\n          categoryId: r.categoryId ?? null,\n          sourceCreatedAt: r.createdAt ?? '',\n          imageUrl: r.imageUrl ?? null,\n          priceMin: p.price ? Number(p.price[0]) : null,\n          priceMax: p.price ? Number(p.price[1]) : null,\n          soldOut: p.sourceStatus === '已售完',\n          addedToStore: true,\n          inSelection: false,\n          selectedByName: null,\n          canAdd: false,\n          reasons: [],\n          selectionId: null,\n          addedAt: null,\n        },\n        information: {\n          ...r,\n          categoryName: r.storeCategoryName || '未设置门店分类',\n          videoUrl: r.videoUrl ?? null,\n          detail: r.detail ?? '',\n          attributeNames: r.attributeNames ?? {},\n          skus: r.skus.map((s) => ({\n            ...s,\n            displayMode: s.displayMode ?? 'single',\n            partnerPrice: r.storeCategoryId ? s.salePrice : null,\n          })),\n        },\n      },\n    };\n  } catch (e) {\n    if (seq === detailSeq) fail(e);\n  }\n}\nwatch(\n",
           "after": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nfunction refreshDisplayedProduct(product: Product, canAdd: boolean) {\n  const current = result.value;\n  const replace = (previous: Product) => previous.id === product.id ? product : previous;\n  const updateBundle = (bundle: Bundle) => ({\n    ...bundle,\n    members: bundle.members.map((member) => ({ ...member, product: replace(member.product) })),\n  });\n  if (current) {\n    result.value = {\n      ...current,\n      bundles: current.bundles.map(updateBundle),\n      hits: current.hits.map((hit) => ({ product: replace(hit.product), matches: hit.matches.map(updateBundle) })),\n    };\n  }\n  if (editing.value) {\n    const products = canAdd\n      ? editing.value.products.map(replace)\n      : editing.value.products.filter((candidate) => candidate.id !== product.id);\n    editing.value = { ...editing.value, products };\n    editor.value?.refreshProduct(product);\n  }\n}\n\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  const seq = ++detailSeq;\n  const openedEditor = editor.value;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const creating = !!editing.value && !editing.value.original;\n    const latest = await getProductDetail(type, p.displayId, creating);\n    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      ...bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n  } catch (e) {\n    if (seq !== detailSeq || openedEditor !== editor.value) return;\n    const reason = getSafeErrorMessage(e);\n    if (reason === '本门店商品不存在或不可访问' || reason === '来源商品不存在') {\n      adminFeedback.warning('该商品已删除，无法查看详情');\n      return;\n    }\n    fail(e);\n  }\n}\nwatch(\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "      >\n        <BundleEditor\n          ref=\"editor\"\n          :context=\"editing.context\"\n          :original=\"editing.original\"\n          :trees=\"editing.trees\"\n",
+          "after": "      >\n        <BundleEditor\n          ref=\"editor\"\n          :key=\"editing.session\"\n          :context=\"editing.context\"\n          :original=\"editing.original\"\n          :trees=\"editing.trees\"\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "  editorLayer = ref<HTMLElement>();\nconst editorClosing = ref(false);\nconst editing = shallowRef<{\n  original?: Bundle;\n  context: string;\n  products: Product[];\n",
+          "after": "  editorLayer = ref<HTMLElement>();\nconst editorClosing = ref(false);\nconst editing = shallowRef<{\n  session: number;\n  original?: Bundle;\n  context: string;\n  products: Product[];\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
+          "before": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n",
+          "after": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      session: seq,\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n"
         }
       ]
     },
