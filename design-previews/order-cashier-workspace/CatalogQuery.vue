@@ -1,66 +1,89 @@
 <template>
   <form class="catalog-query" role="search" aria-label="待选商品查询" @submit.prevent="submit">
-    <div class="ds-query-row">
-      <t-radio-group
-        class="catalog-query__tabs ds-kind-tabs"
-        theme="button"
-        variant="outline"
-        :value="kind"
-        :options="kinds.map((value) => ({ value, label: value }))"
-        aria-label="商品类型"
-        @change="switchKind"
-      />
+    <div class="catalog-search-row">
       <t-auto-complete
         :value="draft.keyword"
         :options="suggestions"
         :popup-props="suggestionPopup"
         :filterable="false"
+        :autofocus="autofocus"
         :placeholder="controlPlaceholder('商品名称/ID')"
         :input-props="{ autocomplete: 'off', ariaLabel: '商品名称/ID' }"
         data-query-search-scope="商品名称/ID"
+        size="large"
         clearable
         @focus="suggestionsDismissed = false"
         @change="typeKeyword"
         @select="selectSuggestion"
       >
+        <template #prefix-icon><SearchIcon /></template>
         <template #option="{ option }"><span class="query-option-id">{{ option.text }}</span> {{ option.name }}</template>
       </t-auto-complete>
+      <div class="ds-query-actions">
+        <t-button type="submit" size="large" :theme="buttonTheme('search')">查询</t-button>
+        <t-button type="button" size="large" :theme="buttonTheme('reset')" @click="reset">重置</t-button>
+      </div>
+    </div>
+
+    <div class="ds-query-row catalog-browse-row">
+      <span class="catalog-browse-label">浏览补选</span>
+      <t-radio-group
+        class="catalog-query__tabs ds-kind-tabs"
+        theme="button"
+        variant="outline"
+        :value="view === 'browse' ? kind : ''"
+        :options="kinds.map((value) => ({ value, label: value }))"
+        aria-label="浏览补选商品类型"
+        @change="switchKind"
+      />
       <t-tree-select
-        v-model="draft.category"
+        :value="view === 'browse' ? category : ''"
         v-model:popup-visible="categoryOpen"
-        :data="categoryChoices(kind)"
-        :disabled="categoryChoices(kind).length === 0"
+        :data="categoryChoices(categoryKind)"
+        :disabled="categoryChoices(categoryKind).length === 0"
         :placeholder="controlPlaceholder('门店分类', 'select')"
         :tree-props="{ expandAll: true }"
         aria-label="门店分类"
         clearable
+        @change="changeCategory"
       />
-      <div class="ds-query-actions">
-        <t-button type="submit" :theme="buttonTheme('search')">查询</t-button>
-        <t-button type="button" :theme="buttonTheme('reset')" @click="reset">重置</t-button>
-      </div>
     </div>
   </form>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { SearchIcon } from 'tdesign-icons-vue-next';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
-import { categoryChoices, categoryExists, defaultQuery, filterCatalog, kinds, productsById, type CatalogKind, type Query } from './model';
+import {
+  categoryChoices, categoryExists, defaultQuery, filterCatalog, kinds, productsById,
+  type CatalogKind, type CatalogView, type Query,
+} from './model';
 
-const props = defineProps<{ kind: CatalogKind; query: Query }>();
-const emit = defineEmits<{ query: [value: Query]; kind: [value: CatalogKind] }>();
+const props = defineProps<{
+  query: Query;
+  view: CatalogView;
+  kind: CatalogKind;
+  category: string;
+  autofocus: boolean;
+}>();
+const emit = defineEmits<{
+  search: [query: Query];
+  browse: [kind: CatalogKind, category: string];
+}>();
+
 const draft = ref({ ...props.query });
-const suggestionsDismissed = ref(false);
+const suggestionsDismissed = ref(true);
 const categoryOpen = ref(false);
+const categoryKind = computed(() => props.view === 'browse' ? props.kind : '全部');
 const suggestions = computed(() => draft.value.keyword.trim() && !draft.value.productId
-  ? filterCatalog(props.kind, draft.value).map((product) => ({ text: product.id, name: product.name }))
+  ? filterCatalog('全部', { ...draft.value, category: '' }).map((product) => ({ text: product.id, name: product.name }))
   : []
 );
 const suggestionPopup = computed(() => ({
   overlayClassName: 'cashier-query-suggestions',
-  ...(suggestionsDismissed.value ? { visible: false } : {}),
+  ...(suggestionsDismissed.value || !suggestions.value.length ? { visible: false } : {}),
 }));
 
 function closePopups() {
@@ -83,18 +106,24 @@ function typeKeyword(value: string, context?: { e?: Event }) {
 function selectSuggestion(id: string) {
   const product = productsById.get(id);
   if (!product || suggestionsDismissed.value) return;
-  suggestionsDismissed.value = true;
   draft.value.keyword = product.name;
   draft.value.productId = product.id;
+  submit();
 }
-function switchKind(value: CatalogKind) {
-  if (draft.value.category && !categoryExists(value, draft.value.category)) draft.value.category = '';
+function browse(kind: CatalogKind, category: string) {
   closePopups();
-  emit('kind', value);
+  draft.value = defaultQuery();
+  emit('browse', kind, category);
+}
+function switchKind(kind: CatalogKind) {
+  browse(kind, categoryExists(kind, props.category) ? props.category : '');
+}
+function changeCategory(category: string | undefined) {
+  browse(categoryKind.value, category ?? '');
 }
 function submit() {
   closePopups();
-  emit('query', { ...draft.value, keyword: draft.value.keyword.trim() });
+  emit('search', { ...draft.value, keyword: draft.value.keyword.trim() });
 }
 function reset() {
   draft.value = defaultQuery();

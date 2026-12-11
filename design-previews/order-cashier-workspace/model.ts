@@ -4,6 +4,7 @@ import edge from '../bundle-home/assets/table-edge.jpg';
 
 export const kinds = ['全部', '成品', '配件', '套装', '服务'] as const;
 export type CatalogKind = (typeof kinds)[number];
+export type CatalogView = 'search' | 'browse';
 export type ProductKind = Exclude<CatalogKind, '全部' | '套装'>;
 export type Picture = { url: string } | { sprite: number } | { icon: 'install' | 'delivery' };
 
@@ -112,8 +113,7 @@ export const initialOrder: Selection[] = [
   { specId: '630001-01', quantity: 1 },
 ];
 
-export const demoProduct = '812003';
-export const demoSpec = '812003-02';
+export const demoKeyword = '云白岩板';
 
 const moneyFormat = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 export const money = (cents: number) => moneyFormat.format(cents / 100);

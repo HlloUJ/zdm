@@ -11,11 +11,39 @@
           @drop="dropSpec($event, 'catalog')"
         >
           <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
-          <CatalogQuery ref="catalogQuery" :query="query" :kind="kind" @query="applyQuery" @kind="switchKind" />
+          <CatalogQuery
+            ref="catalogQuery"
+            :query="query"
+            :view="view"
+            :kind="kind"
+            :category="category"
+            :autofocus="!example"
+            @search="applySearch"
+            @browse="applyBrowse"
+          />
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
-              <div v-if="!visibleProducts.length" class="catalog-empty">
+              <template v-if="view === 'search'">
+                <div v-if="!query.keyword" class="catalog-empty">
+                  <div class="catalog-search-start">
+                    <SearchIcon aria-hidden="true" />
+                    <p>搜索后可直接拖入规格</p>
+                  </div>
+                </div>
+                <CatalogSearchResults
+                  v-else-if="searchProducts.length"
+                  :products="searchProducts"
+                  :remaining="remaining"
+                  @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
+                  @drag-end="clearDrag"
+                  @add="(spec) => addSpec(spec, 1)"
+                />
+                <div v-else class="catalog-empty">
+                  <t-empty description="未找到可售商品" />
+                </div>
+              </template>
+              <div v-else-if="!visibleProducts.length" class="catalog-empty">
                 <t-empty :description="kind === '套装' ? '套装暂未展示' : '暂无商品'" />
               </div>
               <div v-else ref="grid" class="ds-cards">
@@ -118,17 +146,18 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { CloseIcon } from 'tdesign-icons-vue-next';
+import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
+import CatalogSearchResults from './CatalogSearchResults.vue';
 import PriceTable from './PriceTable.vue';
 import ProductPicture from './ProductPicture.vue';
 import SingleSpecPicker from './SingleSpecPicker.vue';
 import SpecActions from './SpecActions.vue';
 import {
-  categoryExists, defaultQuery, demoProduct, demoSpec, filterCatalog, initialOrder, maxQuantity, money,
+  defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
   productsById, specName, specsById,
-  type CatalogKind, type OrderLine, type Product, type Query, type Selection, type Spec,
+  type CatalogKind, type CatalogView, type OrderLine, type Product, type Query, type Selection, type Spec,
 } from './model';
 
 type DropZone = 'catalog' | 'selected';
@@ -136,11 +165,13 @@ type DropZone = 'catalog' | 'selected';
 const props = defineProps<{ example: boolean }>();
 const emit = defineEmits<{ exit: [] }>();
 
+const view = ref<CatalogView>('search');
 const kind = ref<CatalogKind>('全部');
-const query = ref(defaultQuery());
+const category = ref('');
+const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
 const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
-const activeId = ref<string | null>(props.example ? demoProduct : null);
-const selected = ref<string | null>(props.example ? demoSpec : null);
+const activeId = ref<string | null>(null);
+const selected = ref<string | null>(null);
 const quantity = ref(1);
 const reviewOpen = ref(false);
 const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null);
@@ -150,7 +181,8 @@ const catalogScroll = ref<HTMLElement | null>(null);
 const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
 const columns = ref(1);
 
-const visibleProducts = computed(() => filterCatalog(kind.value, query.value));
+const visibleProducts = computed(() => filterCatalog(kind.value, { keyword: '', category: category.value }));
+const searchProducts = computed(() => query.value.keyword ? filterCatalog('全部', query.value) : []);
 const activeProduct = computed(() => activeId.value ? productsById.get(activeId.value) : undefined);
 const selectedSpec = computed(() => activeProduct.value?.specs.find((item) => item.id === selected.value));
 const selectedRemaining = computed(() => selectedSpec.value ? remaining(selectedSpec.value) : 0);
@@ -223,15 +255,20 @@ function setOrderQuantity(id: string, value: string | number) {
 function remove(id: string) {
   order.value = order.value.filter((item) => item.specId !== id);
 }
-function applyQuery(value: Query) {
-  query.value = value;
-  if (activeId.value && !visibleProducts.value.some((product) => product.id === activeId.value)) closePicker();
+function resetCatalogPosition() {
+  closePicker();
   if (catalogScroll.value) catalogScroll.value.scrollTop = 0;
 }
-function switchKind(value: CatalogKind) {
-  kind.value = value;
-  const category = categoryExists(value, query.value.category) ? query.value.category : '';
-  applyQuery({ ...query.value, category });
+function applySearch(value: Query) {
+  view.value = 'search';
+  query.value = value;
+  resetCatalogPosition();
+}
+function applyBrowse(type: CatalogKind, selectedCategory: string) {
+  view.value = 'browse';
+  kind.value = type;
+  category.value = selectedCategory;
+  resetCatalogPosition();
 }
 function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
   const transfer = event.dataTransfer;
@@ -247,7 +284,7 @@ function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
   transfer.setData('text/plain', spec.id);
   const source = event.currentTarget as HTMLElement;
   const thumbnail = source.closest('[data-order-spec]')?.querySelector('.bo-thumb')
-    ?? grid.value?.querySelector('[data-product="' + product.id + '"] .product-picture');
+    ?? catalogScroll.value?.querySelector('[data-product="' + product.id + '"] .product-picture');
   const preview = document.createElement('div');
   preview.className = 'ds-drag-preview';
   preview.setAttribute('aria-hidden', 'true');
