@@ -19,29 +19,24 @@
             :key="line.specId"
             :data-order-spec="line.specId"
             class="cashier-order-line"
+            :draggable="quantityPointerSpec !== line.specId"
+            tabindex="0"
+            :aria-label="'移除 ' + line.product.name + ' ' + specName(line.spec) + '，按 Delete 键'"
+            title="拖回待选商品区可移除"
+            @pointerdown="startRowPointer($event, line.specId)"
+            @pointerup="quantityPointerSpec = null"
+            @pointercancel="quantityPointerSpec = null"
+            @dragstart="$emit('drag-start', $event, line.spec)"
+            @dragend="$emit('drag-end')"
+            @keydown.delete.self.prevent="$emit('remove', line.specId)"
           >
             <div class="cashier-order-line__product">
-              <div
-                class="ds-pull"
-                draggable="true"
-                tabindex="0"
-                :aria-label="'移除 ' + line.product.name + ' ' + specName(line.spec) + '，按 Delete 键'"
-                title="拖回待选商品区可移除"
-                @dragstart="$emit('drag-start', $event, line.spec)"
-                @dragend="$emit('drag-end')"
-                @keydown.delete.prevent="$emit('remove', line.specId)"
-              >
+              <div class="ds-pull">
                 <DragMoveIcon class="ds-grip" aria-hidden="true" />
                 <ProductPicture class="bo-thumb" :class="{ 'bo-thumb--service': line.product.kind === '服务' }" :picture="line.product.picture" />
               </div>
               <div class="cashier-order-line__description">
-                <div
-                  class="bo-copy cashier-member-copy"
-                  draggable="true"
-                  title="拖回待选商品区可移除"
-                  @dragstart="$emit('drag-start', $event, line.spec)"
-                  @dragend="$emit('drag-end')"
-                >
+                <div class="bo-copy cashier-member-copy">
                   <span class="bo-name" :title="line.product.name">{{ line.product.name }}</span>
                   <span class="bo-meta" :title="specName(line.spec)">{{ specName(line.spec) }}</span>
                 </div>
@@ -54,6 +49,7 @@
                 <strong class="number" data-line-total>{{ money(line.spec.cents * line.quantity) }}</strong>
               </div>
               <t-input-number
+                class="cashier-order-line__quantity"
                 :value="line.quantity"
                 :min="1"
                 :max="maxQuantity(line.spec)"
@@ -92,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { ChevronRightIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
 import ProductPicture from './ProductPicture.vue';
 import { maxQuantity, money, specName, type OrderLine, type Spec } from './model';
@@ -116,4 +112,11 @@ defineEmits<{
 }>();
 
 const quantity = computed(() => props.lines.reduce((count, line) => count + line.quantity, 0));
+const quantityPointerSpec = ref<string | null>(null);
+
+function startRowPointer(event: PointerEvent, specId: string) {
+  const target = event.target;
+  const inQuantityControl = target instanceof Element && target.closest('.cashier-order-line__quantity');
+  quantityPointerSpec.value = inQuantityControl ? specId : null;
+}
 </script>

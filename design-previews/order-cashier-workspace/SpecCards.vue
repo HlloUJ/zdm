@@ -17,7 +17,7 @@
       <span class="cashier-specs__identity">
         <span class="cashier-specs__handle"><DragMoveIcon v-if="remaining(spec) > 0" class="ds-grip" aria-hidden="true" /></span>
         <t-radio v-if="selectable" :value="spec.id" :disabled="remaining(spec) <= 0" :aria-label="specName(spec)" />
-        <span class="cashier-specs__name">{{ specName(spec) }}</span>
+        <span class="cashier-specs__name" :title="compact ? specName(spec) : undefined">{{ specName(spec) }}</span>
       </span>
       <span v-if="!compact" class="bo-meta">
         <template v-if="spec.stock !== null && remaining(spec) > 0">库存 </template><span class="number">{{ availableStock(spec) }}</span>

@@ -102,6 +102,25 @@ try {
   assert.equal(new Set(mainCardPositions).size, 1);
   assert.equal(await mainCards.getByText(/库存|单价/).count(), 0);
   assert.equal(await specCard('812003-02').locator('.cashier-specs__amount').evaluate((element) => getComputedStyle(element).fontWeight), '400');
+  const geometry = await card('812041').evaluate((product) => {
+    const picture = product.querySelector('.catalog-result__picture').getBoundingClientRect();
+    const grid = product.querySelector('.cashier-specs--compact');
+    const cards = Array.from(grid.children, (element) => element.getBoundingClientRect());
+    return {
+      width: picture.width,
+      height: picture.height,
+      imageBottom: picture.bottom,
+      thirdRowBottom: cards[11].bottom,
+      gridBottom: grid.getBoundingClientRect().bottom,
+      firstRowCount: cards.filter((rect) => rect.top === cards[0].top).length,
+      canScroll: grid.scrollHeight > grid.clientHeight,
+    };
+  });
+  assert.ok(Math.abs(geometry.width - geometry.height) < 1);
+  assert.equal(geometry.firstRowCount, 4);
+  assert.ok(Math.abs(geometry.imageBottom - geometry.thirdRowBottom) < 1);
+  assert.ok(Math.abs(geometry.imageBottom - geometry.gridBottom) < 1);
+  assert.equal(geometry.canScroll, true);
   assert.equal(await page.locator('.order-panel table').count(), 0);
   assert.equal(await page.locator('.order-panel').getByText('搭配商品', { exact: true }).count(), 0);
   assert.equal(await pairingResults.count(), 0);
@@ -113,9 +132,9 @@ try {
   await sku('812019-01').locator('[data-line-total]').getByText('¥720.00', { exact: true }).waitFor();
   const sizes = await orders.evaluateAll((rows) => rows.map((row) => ({
     image: row.querySelector('.bo-thumb').getBoundingClientRect().height,
-    nameAndSpec: row.querySelector('.cashier-member-copy').getBoundingClientRect().height,
+    description: row.querySelector('.cashier-order-line__description').getBoundingClientRect().height,
   })));
-  assert.ok(sizes.every(({ image, nameAndSpec }) => image === 44 && nameAndSpec <= image));
+  assert.ok(sizes.every(({ image, description }) => Math.abs(image - description) < 1));
   await capture('01-search-results.png');
 
   await resultProduct('812003').click();
@@ -127,11 +146,19 @@ try {
     items.map((element) => element.getBoundingClientRect().top));
   assert.equal(pairingPositions.length, 2);
   assert.equal(new Set(pairingPositions).size, 1);
+  assert.ok(await pairingItems.evaluateAll((items) =>
+    items.every((item) => getComputedStyle(item).borderStyle === 'solid')));
   assert.equal(await groups.count(), 2);
   assert.equal(await specCard('720042-01').getAttribute('draggable'), 'true');
   await specCard('720042-01').getByText('¥28.00', { exact: true }).waitFor();
   assert.equal(await pairingItems.getByText(/库存|单价/).count(), 0);
-  assert.equal(await specCard('720042-01').locator('.cashier-specs__amount').evaluate((element) => getComputedStyle(element).fontWeight), '400');
+  assert.ok(await specCard('720042-01').evaluate((spec) => {
+    const amount = getComputedStyle(spec.querySelector('.cashier-specs__amount'));
+    const name = getComputedStyle(spec.querySelector('.cashier-specs__name'));
+    const secondary = getComputedStyle(spec.closest('.catalog-pairing-product').querySelector('.bo-meta'));
+    return amount.fontSize === secondary.fontSize && amount.color === secondary.color
+      && parseFloat(amount.fontSize) < parseFloat(name.fontSize) && amount.fontWeight === '400';
+  }));
   await expectTotal('¥2,820.00');
   await capture('01-pairing.png');
   await resultProduct('812041').click();
@@ -143,6 +170,10 @@ try {
   await expectTotal('¥5,000.00');
   assert.equal(await orders.count(), 4);
   const addedQuantity = sku('812003-02').locator('input');
+  await sku('812003-02').locator('.cashier-order-line__quantity').getByRole('button').last().click();
+  await expectTotal('¥7,180.00');
+  await addedQuantity.dragTo(dropZone);
+  await expectTotal('¥7,180.00');
   await addedQuantity.fill('6');
   await addedQuantity.press('Tab');
   await expectTotal('¥15,900.00');
@@ -158,10 +189,14 @@ try {
   await sku('812003-02').locator('.ds-pull').dragTo(page.locator('.cashier-order-summary'));
   await expectTotal('¥7,180.00');
   assert.equal(await page.locator('.ds-drop-active').count(), 0);
-  await sku('812003-02').locator('.cashier-member-copy').dragTo(dropZone);
+  await sku('812003-02').locator('[data-line-total]').dragTo(dropZone);
   await expectTotal('¥2,820.00');
   assert.equal(await sku('812003-02').count(), 0);
   assert.equal(await sku('812003-01').count(), 1);
+  await specCard('812003-02').press('Enter');
+  await expectTotal('¥5,000.00');
+  await sku('812003-02').press('Delete');
+  await expectTotal('¥2,820.00');
 
   await type('成品');
   assert.equal(await searchInput.inputValue(), '');
@@ -188,6 +223,8 @@ try {
   assert.ok(narrow.footerBottom <= compact.height);
   await resultProduct('812003').click();
   await pairingResults.waitFor();
+  assert.ok(await card('812003').locator('.cashier-specs__name').evaluateAll((names) =>
+    names.every((name) => name.scrollWidth <= name.clientWidth + 1)));
   await capture('01-compact.png');
 
   await visit(cramped, '#01');
@@ -199,7 +236,7 @@ try {
   assert.equal(extreme.paneTopOffset, 0);
   assert.ok(extreme.footerBottom <= cramped.height);
   assert.equal(await page.locator('.ds-members .ds-grip:visible').count(), 0);
-  assert.equal(await page.locator('.ds-pull[draggable="true"]').count(), 3);
+  assert.equal(await page.locator('.cashier-order-line[draggable="true"]').count(), 3);
   await resultProduct('812003').click();
   await pairingResults.waitFor();
   assert.ok(await pairingResults.evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1));
@@ -340,10 +377,11 @@ try {
       '精确商品 ID、搜索联想及点击模糊查询中的商品均可确定主商品，搭配紧邻主商品展示',
       '搭配按示例套装成员关系筛出当前订单尚未加入的商品，可在主商品入单前拖入搭配规格',
       '切换商品更新搭配，主商品规格入单时保留搭配，补齐后保留原搜索结果',
-      '主商品和搭配规格统一显示规格名及常规字重价格，桌面三规格一行、两搭配商品一行',
+      '主商品和搭配规格显示次级价格，搭配商品使用两张独立描边卡片',
+      '桌面四规格一行，主图 1:1 展示，三行规格的底边与主图对齐，多余规格局部滚动',
       '搜索入口优先，名称/ID 与联想查询跨类型，已选规格行以短虚线分隔',
       '直接拖规格或按 Enter 加入，售罄规格不出现在搜索结果中，同规格累计数量',
-      '订单单行集中展示名称、规格、单价、数量和小计，调整数量后同步更新小计和底部总价',
+      '订单缩略图与名称、规格、单价的三行高度一致，整行可拖回，数量控件可独立操作',
       '页签和分类切换到卡片补选，保留右侧已选规格、金额、拖回和订单核对',
       '1225 × 860、820 × 440 搭配保留在待选区内，订单总价及核对可见，空态可直接搜索',
       '退出、浮层关闭顺序及离线无网络请求和页面错误',

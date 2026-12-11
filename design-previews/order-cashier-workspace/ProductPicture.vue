@@ -1,6 +1,12 @@
 <template>
   <span class="product-picture" aria-hidden="true">
-    <img v-if="'url' in picture" :src="picture.url" alt="" draggable="false" />
+    <img
+      v-if="'url' in picture"
+      :src="picture.url"
+      :style="picture.previewCrop ? { '--demo-photo-crop': picture.previewCrop } : undefined"
+      alt=""
+      draggable="false"
+    />
     <span v-else-if="'sprite' in picture" class="product-picture__sprite">
       <img :src="accessories" alt="" draggable="false" :style="spritePosition(picture.sprite)" />
     </span>

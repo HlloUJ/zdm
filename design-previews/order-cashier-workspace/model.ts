@@ -6,7 +6,7 @@ export const kinds = ['全部', '成品', '配件', '服务'] as const;
 export type CatalogKind = (typeof kinds)[number];
 export type CatalogView = 'search' | 'browse';
 export type ProductKind = Exclude<CatalogKind, '全部'>;
-export type Picture = { url: string } | { sprite: number } | { icon: 'install' | 'delivery' };
+export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' };
 
 export interface Spec {
   id: string;
@@ -39,7 +39,7 @@ const spec = (id: string, values: string[], cents: number, stock: number | null)
 
 export const products: Product[] = [
   {
-    id: '812003', name: '云白岩板餐桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: table },
+    id: '812003', name: '云白岩板餐桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: table, previewCrop: '21%' },
     specs: [
       spec('812003-01', ['1.4 m', '云白'], 198000, 12),
       spec('812003-02', ['1.6 m', '云白'], 218000, 6),
@@ -48,7 +48,7 @@ export const products: Product[] = [
     ],
   },
   {
-    id: '812019', name: '米白软包餐椅', kind: '成品', state: 'listed', category: '餐椅', picture: { url: chair },
+    id: '812019', name: '米白软包餐椅', kind: '成品', state: 'listed', category: '餐椅', picture: { url: chair, previewCrop: '23%' },
     specs: [
       spec('812019-01', ['米白'], 36000, 24),
       spec('812019-02', ['暖灰'], 38000, 18),
@@ -62,10 +62,21 @@ export const products: Product[] = [
     ],
   },
   {
-    id: '812041', name: '云白岩板伸缩桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: edge },
+    id: '812041', name: '云白岩板伸缩桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: edge, previewCrop: '20%' },
     specs: [
       spec('812041-01', ['1.6 m'], 238000, 4),
       spec('812041-02', ['1.8 m'], 268000, 3),
+      spec('812041-03', ['1.4 m'], 218000, 5),
+      spec('812041-04', ['2.0 m'], 298000, 2),
+      spec('812041-05', ['1.4 m', '浅灰'], 222000, 5),
+      spec('812041-06', ['1.6 m', '浅灰'], 242000, 6),
+      spec('812041-07', ['1.8 m', '浅灰'], 272000, 3),
+      spec('812041-08', ['2.0 m', '浅灰'], 302000, 2),
+      spec('812041-09', ['1.4 m', '暖白'], 228000, 4),
+      spec('812041-10', ['1.6 m', '暖白'], 248000, 3),
+      spec('812041-11', ['1.8 m', '暖白'], 278000, 4),
+      spec('812041-12', ['2.0 m', '暖白'], 308000, 2),
+      spec('812041-13', ['2.2 m', '云白'], 328000, 3),
     ],
   },
   {
