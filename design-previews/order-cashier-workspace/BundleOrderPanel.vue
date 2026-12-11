@@ -19,7 +19,6 @@
             :key="line.specId"
             :data-order-spec="line.specId"
             class="cashier-order-line"
-            :class="{ 'cashier-order-line--showing-pairing': pairingSource === line.specId }"
           >
             <div class="cashier-order-line__product">
               <div
@@ -47,17 +46,6 @@
                   <span class="bo-meta" :title="specName(line.spec)">{{ specName(line.spec) }}</span>
                 </div>
                 <span class="cashier-order-line__unit bo-meta" title="单价">单价 <span class="number">{{ money(line.spec.cents) }}</span></span>
-                <div v-if="pairableSpecs.has(line.specId)" class="cashier-order-line__pairing">
-                  <t-button
-                    class="cashier-pairing-trigger"
-                    theme="primary"
-                    variant="text"
-                    size="small"
-                    :aria-expanded="pairingSource === line.specId"
-                    :aria-controls="pairingSource === line.specId ? 'catalog-pairing-results' : undefined"
-                    @click="$emit('pairing', line.specId)"
-                  >搭配商品 <ChevronRightIcon aria-hidden="true" /></t-button>
-                </div>
               </div>
             </div>
             <div class="cashier-order-line__pricing">
@@ -114,11 +102,8 @@ const props = defineProps<{
   total: number;
   dropActive: boolean;
   incoming: boolean;
-  pairableSpecs: ReadonlySet<string>;
-  pairingSource: string | null;
 }>();
 defineEmits<{
-  pairing: [id: string];
   remove: [id: string];
   quantity: [id: string, value: string | number];
   exit: [];

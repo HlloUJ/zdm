@@ -27,25 +27,16 @@
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
               <CatalogSearchResults
-                v-if="activePairing || (view === 'search' && searchProducts.length)"
-                :id="activePairing ? 'catalog-pairing-results' : undefined"
-                :class="{ 'catalog-results--pairing': activePairing }"
-                :title="activePairing ? '搭配商品' : undefined"
-                :products="activePairing?.products ?? searchProducts"
+                v-if="view === 'search' && searchProducts.length"
+                :products="searchProducts"
+                :selected-product-id="selectedSearchProductId"
+                :pairings="searchPairings"
                 :remaining="remaining"
+                @select="selectSearchProduct"
                 @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
                 @drag-end="clearDrag"
                 @add="(spec) => addSpec(spec, 1)"
-              >
-                <template v-if="activePairing" #context>
-                  <p class="bo-meta">已选 {{ activePairing.anchor.product.name }} · {{ specName(activePairing.anchor.spec) }}</p>
-                </template>
-                <template v-if="activePairing" #actions>
-                  <t-button theme="default" variant="outline" size="small" aria-label="关闭搭配商品" @click="closePairing">
-                    <template #icon><ArrowLeftIcon /></template>返回
-                  </t-button>
-                </template>
-              </CatalogSearchResults>
+              />
               <template v-else-if="view === 'search'">
                 <div v-if="!query.keyword" class="catalog-empty">
                   <div class="catalog-search-start">
@@ -125,9 +116,6 @@
           :total="total"
           :drop-active="overZone === 'selected'"
           :incoming="dragging?.from === 'catalog'"
-          :pairable-specs="pairableSpecs"
-          :pairing-source="pairingSource"
-          @pairing="togglePairing"
           @quantity="setOrderQuantity"
           @remove="remove"
           @exit="emit('exit')"
@@ -161,7 +149,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ArrowLeftIcon, CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
+import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
@@ -189,7 +177,7 @@ const activeId = ref<string | null>(null);
 const selected = ref<string | null>(null);
 const quantity = ref(1);
 const reviewOpen = ref(false);
-const pairingSource = ref<string | null>(null);
+const selectedSearchProductId = ref<string | null>(null);
 const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null);
 const overZone = ref<DropZone | null>(null);
 const grid = ref<HTMLElement | null>(null);
@@ -205,22 +193,10 @@ const selectedRemaining = computed(() => selectedSpec.value ? remaining(selected
 const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
 const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
 const chosenProducts = computed(() => new Set(lines.value.map(({ product }) => product.id)));
-const pairingsByProduct = computed(() => {
-  const pairings = new Map<string, Product[]>();
-  for (const id of chosenProducts.value) {
-    const products = pairingProductsFor(id).filter((product) => !chosenProducts.value.has(product.id));
-    if (products.length) pairings.set(id, products);
-  }
-  return pairings;
-});
-const pairableSpecs = computed(() => new Set(
-  lines.value.filter((line) => pairingsByProduct.value.has(line.product.id)).map((line) => line.specId),
-));
-const activePairing = computed(() => {
-  const anchor = lines.value.find((line) => line.specId === pairingSource.value);
-  if (!anchor) return null;
-  const products = pairingsByProduct.value.get(anchor.product.id);
-  return products ? { anchor, products } : null;
+const searchPairings = computed(() => {
+  const id = selectedSearchProductId.value;
+  if (!id) return [];
+  return pairingProductsFor(id).filter((product) => !chosenProducts.value.has(product.id));
 });
 const expansionIndex = computed(() => {
   const index = visibleProducts.value.findIndex((product) => product.id === activeId.value);
@@ -230,9 +206,6 @@ const expansionIndex = computed(() => {
 });
 
 watch(selected, () => { quantity.value = 1; });
-watch(activePairing, (pairing) => {
-  if (!pairing && pairingSource.value) closePairing();
-});
 watch(grid, (element, _, onCleanup) => {
   if (!element) return;
   const syncColumns = () => { columns.value = getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length; };
@@ -294,32 +267,27 @@ function remove(id: string) {
 function scrollCatalogToTop() {
   if (catalogScroll.value) catalogScroll.value.scrollTop = 0;
 }
-function closePairing() {
-  pairingSource.value = null;
-  scrollCatalogToTop();
-}
-function togglePairing(specId: string) {
-  if (pairingSource.value === specId) {
-    closePairing();
-    return;
-  }
-  pairingSource.value = specId;
-  scrollCatalogToTop();
-}
-function resetCatalogPosition() {
-  closePicker();
-  closePairing();
+function selectSearchProduct(id: string) {
+  selectedSearchProductId.value = id;
+  void nextTick(() => {
+    catalogScroll.value?.querySelector('#catalog-pairing-heading')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 function applySearch(value: Query) {
   view.value = 'search';
   query.value = value;
-  resetCatalogPosition();
+  const exactId = value.productId ?? value.keyword;
+  selectedSearchProductId.value = searchProducts.value.find((product) => product.id === exactId)?.id ?? null;
+  closePicker();
+  scrollCatalogToTop();
 }
 function applyBrowse(type: CatalogKind, selectedCategory: string) {
   view.value = 'browse';
   kind.value = type;
   category.value = selectedCategory;
-  resetCatalogPosition();
+  selectedSearchProductId.value = null;
+  closePicker();
+  scrollCatalogToTop();
 }
 function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
   const transfer = event.dataTransfer;
