@@ -403,8 +403,6 @@ html:has(.cashier-preview) {
 
 .cashier-member-copy .bo-name { font: var(--td-font-mark-medium); }
 .cashier-member-copy > *,
-.price-table__item > *,
-.price-table__name > span:first-child,
 .cashier-order-line__unit-price {
   display: block;
   max-width: 100%;
@@ -414,12 +412,6 @@ html:has(.cashier-preview) {
   white-space: nowrap;
 }
 
-.price-table__item .price-table__name {
-  display: flex;
-  align-items: center;
-  gap: var(--td-comp-margin-xs);
-}
-.price-table__name .t-tag { flex: none; }
 .cashier-order-line__unit {
   display: flex;
   flex-wrap: wrap;
@@ -535,20 +527,76 @@ html:has(.cashier-preview) {
 }
 .cashier-footer-note-tooltip__text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.price-table__item small { font: var(--td-font-body-small); color: var(--td-text-color-secondary); }
-.review-total {
+.t-dialog.cashier-receipt-dialog {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--td-comp-margin-l);
-  border-top: 1px solid var(--td-component-border);
-  margin-top: var(--td-comp-margin-l);
-  padding-top: var(--td-comp-paddingTB-l);
+  flex-direction: column;
+  max-block-size: calc(100dvh - 96px);
 }
-.review-total strong { font: var(--td-font-title-large); }
-.review-note { margin-block-start: var(--td-comp-margin-l); }
-.review-note h4 { margin: 0 0 var(--td-comp-margin-xs); font: var(--td-font-mark-medium); }
-.review-note p { margin: 0; color: var(--td-text-color-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cashier-receipt-dialog > :is(.t-dialog__header, .t-dialog__footer) { flex: none; }
+.cashier-receipt-dialog > .t-dialog__body {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.cashier-receipt-dialog > .t-dialog__body::-webkit-scrollbar { display: none; }
+
+.receipt-preview {
+  padding: var(--td-comp-paddingLR-m);
+  border-radius: var(--td-radius-medium);
+  background: var(--td-bg-color-secondarycontainer);
+}
+.order-receipt {
+  position: relative;
+  margin-block-end: var(--td-comp-margin-xs);
+  padding: var(--td-comp-paddingLR-l);
+  background: var(--td-bg-color-container);
+  color: var(--td-text-color-primary);
+}
+.order-receipt::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--td-comp-margin-xs);
+  background-image:
+    linear-gradient(135deg, var(--td-bg-color-container) 25%, transparent 25%),
+    linear-gradient(225deg, var(--td-bg-color-container) 25%, transparent 25%);
+  background-size: var(--td-comp-margin-s) var(--td-comp-margin-s);
+  background-repeat: repeat-x;
+}
+.order-receipt__items { width: 100%; border-collapse: collapse; }
+.order-receipt__items th {
+  padding-block-end: var(--td-comp-margin-s);
+  border-bottom: 1px dashed var(--td-component-border);
+  text-align: start;
+  font: var(--td-font-body-small);
+  color: var(--td-text-color-secondary);
+}
+.order-receipt__items td { padding-block-start: var(--td-comp-margin-m); vertical-align: top; }
+.order-receipt__items :is(th, td):last-child { padding-inline-start: var(--td-comp-margin-s); text-align: end; }
+.order-receipt__item-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--td-comp-margin-xs); }
+.order-receipt__item-name strong { font: var(--td-font-mark-medium); overflow-wrap: anywhere; }
+.order-receipt__spec, .order-receipt__calculation, .order-receipt__note p {
+  margin: 0;
+  font: var(--td-font-body-small);
+  color: var(--td-text-color-secondary);
+}
+.order-receipt__spec, .order-receipt__note p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.order-receipt__subtotal { font: var(--td-font-mark-medium); }
+.order-receipt__totals {
+  display: grid;
+  gap: var(--td-comp-margin-xs);
+  margin: var(--td-comp-margin-l) 0 0;
+  padding-block-start: var(--td-comp-paddingTB-m);
+  border-top: 1px dashed var(--td-component-border);
+}
+.order-receipt__totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--td-comp-margin-s); }
+.order-receipt__totals dd { margin: 0; }
+.order-receipt__count { font: var(--td-font-body-small); color: var(--td-text-color-secondary); }
+.order-receipt__total { font: var(--td-font-mark-medium); }
+.order-receipt__total dd { font: var(--td-font-headline-small); }
+.order-receipt__note { margin-block-start: var(--td-comp-margin-m); padding-block-start: var(--td-comp-paddingTB-m); border-top: 1px dashed var(--td-component-border); }
+.order-receipt__note h3 { margin: 0 0 var(--td-comp-margin-xs); font: var(--td-font-mark-medium); }
 
 @container cashier-catalog (max-width: 560px) {
   .catalog-result { gap: var(--td-comp-margin-s); }

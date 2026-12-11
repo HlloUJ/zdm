@@ -104,18 +104,15 @@
       role="dialog"
       aria-label="核对订单"
       aria-modal="true"
-      width="min(680px, 92vw)"
+      width="min(480px, 92vw)"
+      placement="center"
+      dialog-class-name="cashier-receipt-dialog"
       :cancel-btn="null"
       :close-on-esc-keydown="true"
-      :confirm-btn="{ content: '返回收银台' }"
-      @confirm="reviewOpen = false"
+      :confirm-btn="{ content: '确认' }"
+      @confirm="confirmOrder"
     >
-      <PriceTable :lines="order" />
-      <div class="review-total"><span>订单总价</span><strong class="number">{{ money(total) }}</strong></div>
-      <div v-if="orderNote.trim()" class="review-note">
-        <h4>订单备注</h4>
-        <p>{{ orderNote }}</p>
-      </div>
+      <OrderReceipt :lines="order" :total="total" :note="orderNote" />
     </t-dialog>
   </main>
 </template>
@@ -130,9 +127,9 @@ import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
 import ManualEntryDialog from './ManualEntryDialog.vue';
-import PriceTable from './PriceTable.vue';
+import OrderReceipt from './OrderReceipt.vue';
 import {
-  catalogOrderLine, defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
+  catalogOrderLine, defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity,
   pairingProductsFor, specName, specsById,
   type ManualEntry, type OrderLine, type Query, type Spec,
 } from './model';
@@ -141,7 +138,7 @@ type DropZone = 'catalog' | 'selected';
 type DragSource = { from: 'catalog'; spec: Spec } | { from: 'selected'; lineId: string };
 
 const props = defineProps<{ example: boolean }>();
-const emit = defineEmits<{ exit: [] }>();
+const emit = defineEmits<{ exit: []; 'order-created': [] }>();
 
 const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
 const order = ref<OrderLine[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
@@ -197,6 +194,12 @@ function saveOrderNote() {
   orderNote.value = noteDraft.text;
   noteOpen.value = false;
   adminFeedback.actionSuccess({ action: '保存', target: '订单备注' });
+}
+function confirmOrder() {
+  if (!reviewOpen.value || !order.value.length) return;
+  reviewOpen.value = false;
+  adminFeedback.success('订单创建成功');
+  emit('order-created');
 }
 function addManualEntry({ pictureUrl, ...entry }: ManualEntry) {
   order.value.push({

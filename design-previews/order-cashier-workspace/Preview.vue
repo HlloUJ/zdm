@@ -1,6 +1,6 @@
 <template>
   <div class="cashier-preview">
-    <Cashier v-if="open" :key="version" :example="example" @exit="open = false">
+    <Cashier v-if="open" :key="version" :example="example" @exit="open = false" @order-created="startCashier(false)">
       <template #preview-tools>
         <t-button v-if="!capture" size="small" theme="default" variant="outline" @click="toggleExample">
           {{ exampleButtonText }}
@@ -27,7 +27,10 @@ const open = ref(true);
 const exampleButtonText = computed(() => example.value ? '从空单体验' : '恢复示例订单');
 
 function toggleExample() {
-  example.value = !example.value;
+  startCashier(!example.value);
+}
+function startCashier(withExample: boolean) {
+  example.value = withExample;
   version.value += 1;
   open.value = true;
 }

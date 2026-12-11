@@ -41,6 +41,8 @@ const suggestions = page.locator('.cashier-query-suggestions');
 const manualEntry = page.getByRole('dialog', { name: '添加商品', exact: true });
 const manualLine = (id) => page.locator('[data-order-line="manual-' + id + '"]');
 const noteDialog = page.getByRole('dialog', { name: '订单备注', exact: true });
+const orderReview = page.getByRole('dialog', { name: '核对订单', exact: true });
+const orderCreatedToast = page.locator('.zdm-admin-feedback').getByText('订单创建成功', { exact: true });
 
 async function visit(viewport, suffix) {
   await page.setViewportSize(viewport);
@@ -202,8 +204,12 @@ try {
   await expectTotal('¥7,180.00');
   await sku('812003-02').locator('[data-line-total]').getByText('¥4,360.00', { exact: true }).waitFor();
   await button('下单').click();
-  await page.getByRole('dialog').getByText('¥7,180.00', { exact: true }).waitFor();
-  await button('返回收银台').click();
+  await orderReview.locator('[data-receipt-total]').getByText('¥7,180.00', { exact: true }).waitFor();
+  await orderReview.getByText('¥2,180.00 × 2', { exact: true }).waitFor();
+  await capture('01-order-receipt.png');
+  await page.keyboard.press('Escape');
+  await orderReview.waitFor({ state: 'hidden' });
+  assert.equal(await orderCreatedToast.count(), 0);
 
   await sku('812003-02').locator('.ds-pull').dragTo(page.locator('.cashier-order-summary'));
   await expectTotal('¥7,180.00');
@@ -547,15 +553,47 @@ try {
   await noteDialog.waitFor({ state: 'hidden' });
 
   await button('下单').click();
-  const orderReview = page.getByRole('dialog', { name: '核对订单', exact: true });
   await orderReview.waitFor();
   const reviewedManual = orderReview.getByRole('row').filter({ hasText: '现场样品餐桌' });
   await reviewedManual.locator('.t-tag--warning').getByText('手动添加', { exact: true }).waitFor();
   await reviewedManual.getByText('定制', { exact: true }).waitFor();
   await reviewedManual.getByText('¥499.00', { exact: true }).waitFor();
   await orderReview.getByText('¥3,615.50', { exact: true }).waitFor();
-  assert.equal(await orderReview.locator('.review-note p').textContent(), note);
-  await button('返回收银台').click();
+  assert.equal(await orderReview.locator('.order-receipt__note p').textContent(), note);
+
+  await page.setViewportSize(cramped);
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector('.cashier-receipt-dialog');
+    return dialog && Math.abs(dialog.getBoundingClientRect().height - dialog.offsetHeight) < 1;
+  });
+  const receiptBody = orderReview.locator('.cashier-receipt-dialog .t-dialog__body');
+  const receiptBounds = await receiptBody.evaluate((body) => {
+    const frame = body.closest('.t-dialog').getBoundingClientRect();
+    return {
+      top: frame.top,
+      bottomGap: window.innerHeight - frame.bottom,
+      overflow: body.scrollHeight - body.clientHeight,
+      scrollbarWidth: getComputedStyle(body).scrollbarWidth,
+      scrollbarDisplay: getComputedStyle(body, '::-webkit-scrollbar').display,
+    };
+  });
+  assert.ok(receiptBounds.top >= 47 && receiptBounds.bottomGap >= 47, JSON.stringify(receiptBounds));
+  assert.ok(receiptBounds.overflow > 0);
+  assert.equal(receiptBounds.scrollbarWidth, 'none');
+  assert.equal(receiptBounds.scrollbarDisplay, 'none');
+  const receiptConfirm = orderReview.getByRole('button', { name: '确认', exact: true });
+  const confirmBounds = await receiptConfirm.boundingBox();
+  await receiptBody.hover();
+  await page.mouse.wheel(0, 1000);
+  await page.waitForFunction(() => document.querySelector('.cashier-receipt-dialog .t-dialog__body').scrollTop > 0);
+  assert.deepEqual(await receiptConfirm.boundingBox(), confirmBounds);
+  await page.mouse.wheel(0, -1000);
+  await page.waitForFunction(() => document.querySelector('.cashier-receipt-dialog .t-dialog__body').scrollTop === 0);
+  await page.keyboard.press('Escape');
+  await orderReview.waitFor({ state: 'hidden' });
+  await page.setViewportSize(wide);
+  assert.equal(await orderCreatedToast.count(), 0);
+  await expectTotal('¥3,615.50');
 
   await button('删除订单备注').click();
   await noteSummary.waitFor({ state: 'hidden' });
@@ -581,6 +619,28 @@ try {
   await page.getByText('未找到可售商品', { exact: true }).waitFor();
   await manualLine(1).getByText('现场样品餐桌', { exact: true }).waitFor();
   console.log('添加商品、定制标签、备注布局和上限、下单及拖回删除通过');
+
+  await searchInput.fill('812003');
+  await searchInput.press('Enter');
+  await pairingResults.waitFor();
+  await openNote.click();
+  await noteInput.fill('周六到店自提。');
+  await noteDialog.getByRole('button', { name: '确认保存', exact: true }).click();
+  await noteDialog.waitFor({ state: 'hidden' });
+  await button('下单').click();
+  await receiptConfirm.click();
+  await orderReview.waitFor({ state: 'hidden' });
+  await orderCreatedToast.waitFor();
+  assert.equal(await orderCreatedToast.count(), 1);
+  await expectTotal('-');
+  assert.equal(await orders.count(), 0);
+  assert.equal(await manualLine(1).count(), 0);
+  assert.equal(await noteSummary.count(), 0);
+  assert.equal(await pairingResults.count(), 0);
+  assert.equal(await searchInput.inputValue(), '');
+  assert.equal(await button('下单').isDisabled(), true);
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.catalog-query input'));
+  console.log('小票限高、无滚动条滑动、确认提示成功与收银台初始化通过');
 
   await visit(wide, '#01');
   await expectTotal('¥2,820.00');
@@ -618,6 +678,7 @@ try {
       '01-manual-entry.png': wide,
       '01-order-note.png': wide,
       '01-order-note-summary.png': wide,
+      '01-order-receipt.png': desktop,
     },
     verified: [
       '搜索框使用请输入商品名称/ID/服务，按回车或从联想项进入规格',
@@ -638,6 +699,9 @@ try {
       '手动录入成品现货、配件和服务，拖回左侧直接移除且不出现在候选区',
       '定制可独立切换，橙色手动添加标签排在定制前，两者随订单明细核对',
       '顶部栏左侧为收银台标识和标题，退出在右侧，底部下单使用前置单据图标',
+      '订单核对使用窄幅小票，逐项显示规格、单价乘数量和小计，底部显示总价及完整备注',
+      '较矮视口中长小票在弹窗内滚动，隐藏滚动条，弹窗离浏览器上下边缘留有间距',
+      '确认后只提示一次订单创建成功，页面留在收银台，清空商品、备注、搜索与搭配并聚焦搜索框',
       '1225 × 860、820 × 440 搭配保留在待选区内，订单总价及核对可见，空态可直接搜索',
       '退出、浮层关闭顺序及离线无网络请求和页面错误',
     ],
