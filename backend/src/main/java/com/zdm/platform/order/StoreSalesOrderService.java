@@ -123,7 +123,7 @@ public class StoreSalesOrderService {
     return new Page(status, statuses, owners, items, total);
   }
 
-  private CurrentIdentity requireStoreIdentity() {
+  CurrentIdentity requireStoreIdentity() {
     CurrentIdentity identity = permissions.identity();
     if (!"admin".equals(identity.clientCode()) || identity.tenantId() == null || identity.storeId() == null) {
       throw new AccessDeniedException("请先切换到城市合伙人门店身份");

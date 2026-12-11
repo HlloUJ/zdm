@@ -905,7 +905,7 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "7000dd523f5ae67dea1d28f9dae36562fe0c458f4a4a1c8a5e2e62149aad587b",
+      "script": "2188a0b5071c476985bd591e6edb03c379be3c37a33f3884d9cb982895c5b634",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
@@ -1828,7 +1828,7 @@
       }
     },
     "src/pages/order/sales/CashierDock.vue": {
-      "script": "a854672e21758ca78d617abd6943aabd8d90e1b82be9546aced54e5025fb03b5",
+      "script": "a6338791b5a49838b1161a70cf6e6ff8d86f2c4b05024affabc010d3b5372dce",
       "actions": {
         "blur → keyboardFocus = false": "view",
         "click → activate": "view",
@@ -1843,15 +1843,126 @@
       }
     },
     "src/pages/order/sales/index.vue": {
-      "script": "5440c05ac622c25fc4ea240d3ce3ec43b1f38a56b74c95277284c928d0919c7d",
+      "script": "31f1a7e52bdd70d50c0b91f72fceb07c9ddf3d67e52015fe6615d3f798d5b79d",
       "actions": {
+        "after-leave → finishCashierClose": "view",
         "click → retryScope": "query",
+        "exit → cashierClosing = true": "view",
         "expand-change → updateExpansion": "view",
+        "open → openCashier": "view",
+        "order-created → load": "query",
         "page-change → changePage": "query",
         "reset → reset": "query",
         "retry → load": "query",
         "search → search": "query",
         "tab-change → switchStatus": "query"
+      }
+    },
+    "src/pages/order/sales/OrderLinePhoto.vue": {
+      "script": "a8165e9efaa962578928245d61bb58f57b9523f23cd9f9dbaa92626b8f0b077f",
+      "actions": {}
+    },
+    "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
+      "script": "6bc4fe907cf56a7d48c7c0a4b2cf0a254a803b1ca6afce98e6e545e8b45acb17",
+      "actions": {
+        "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+        "click → $emit('customize', line.id, !line.customized)": "view",
+        "click → $emit('manual-add')": "view",
+        "click → $emit('note')": "view",
+        "click → $emit('review')": "view",
+        "dragend → $emit('drag-end')": "view",
+        "dragleave → $emit('drag-leave', $event)": "view",
+        "dragover → $emit('drag-over', $event)": "view",
+        "dragstart → startRowDrag($event, line)": "view",
+        "drop → $emit('drop-spec', $event)": "view",
+        "keydown → $emit('remove', line.id)": "view",
+        "pointercancel → controlPointerLine = null": "view",
+        "pointerdown → startRowPointer($event, line.id)": "view",
+        "pointerup → controlPointerLine = null": "view",
+        "remove → $emit('remove-note')": "view"
+      }
+    },
+    "src/pages/order/sales/cashier/Cashier.vue": {
+      "script": "9f476ab6618a467b4a0ca61a9d9a1cabd111c4026a6bc1d8e508539c21afe18d",
+      "actions": {
+        "add → addManualEntry": "form",
+        "add → addSpec": "view",
+        "click → applySearch(query)": "query",
+        "click → emit('exit')": "view",
+        "confirm → confirmOrder": "form",
+        "confirm → saveOrderNote": "form",
+        "customize → setCustomization": "form",
+        "drag-end → clearDrag": "view",
+        "drag-leave → leaveDropZone($event, 'selected')": "view",
+        "drag-over → allowDrop($event, 'selected')": "view",
+        "drag-start → startCatalogDrag": "view",
+        "drag-start → startOrderDrag": "view",
+        "dragleave → leaveDropZone($event, 'catalog')": "view",
+        "dragover → allowDrop($event, 'catalog')": "view",
+        "drop → dropSpec($event, 'catalog')": "form",
+        "drop-spec → dropSpec($event, 'selected')": "form",
+        "manual-add → openManualDialog": "form",
+        "note → openOrderNote": "form",
+        "quantity → setOrderQuantity": "form",
+        "remove → remove": "view",
+        "remove-note → orderNote = ''": "view",
+        "review → reviewOpen = true": "view",
+        "search → applySearch": "query",
+        "select → selectSearchProduct": "query"
+      }
+    },
+    "src/pages/order/sales/cashier/CatalogQuery.vue": {
+      "script": "a165ce38391b04ee37e35803202633442a56cb689fa9d34d57f2147d26ad6043",
+      "actions": {
+        "change → typeKeyword": "query",
+        "clear → clearSearch": "query",
+        "focus → suggestionsDismissed = false": "view",
+        "select → selectSuggestion": "query",
+        "submit → submit": "query"
+      }
+    },
+    "src/pages/order/sales/cashier/CatalogSearchResults.vue": {
+      "script": "cf8eb175c601304c97d03844fe38ff841ea9b6ae3be11855dfae8d87f95368ef",
+      "actions": {
+        "add → $emit('add', $event)": "view",
+        "click → $emit('select', product.id)": "view",
+        "drag-end → $emit('drag-end')": "view",
+        "drag-start → (event, spec) => $emit('drag-start', event, spec)": "view",
+        "dragstart → ": "view"
+      }
+    },
+    "src/pages/order/sales/cashier/ManualEntryDialog.vue": {
+      "script": "3e831e9f37c16977fd60cf0deaae30834860168716baad1dca8ef9d92803f77d",
+      "actions": {
+        "blur → priceTouched = true": "view",
+        "confirm → save": "form",
+        "preview → (value) => previewUrl = value?.url ?? ''": "view",
+        "removed → discard": "form",
+        "update:visible → (open) => { if (!open) previewUrl = ''; }": "view"
+      }
+    },
+    "src/pages/order/sales/cashier/OrderNoteSummary.vue": {
+      "script": "a5ed5d74cf20d125d2ec1d4636188b98d22ca6dd421c45d7631d25dfde481b6b",
+      "actions": {
+        "blur → tipVisible = false": "view",
+        "click → $emit('remove')": "view",
+        "focus → tipVisible = truncated": "view"
+      }
+    },
+    "src/pages/order/sales/cashier/OrderReceipt.vue": {
+      "script": "c9b4a338555d1e42f8b16ffbfc749578ef6a941cea8a70869bfa368420b38cf0",
+      "actions": {}
+    },
+    "src/pages/order/sales/cashier/ProductPicture.vue": {
+      "script": "b5f2744818781d519955d517489477add2e45dcbcb4a81d67f16cb9b6500e8e4",
+      "actions": {}
+    },
+    "src/pages/order/sales/cashier/SpecCards.vue": {
+      "script": "900ef64896b6949b84b0a1e29d02a1e4574f9a928257cc1be8c8706e9be58538",
+      "actions": {
+        "dragend → $emit('drag-end')": "view",
+        "dragstart → $emit('drag-start', $event, spec)": "view",
+        "keydown → addOnEnter($event, spec)": "view"
       }
     }
   },
@@ -1898,7 +2009,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "d08e109a517917790ee4399f64ec2dab8992182a814b822933346e490ecabf0b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
-    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "94133019cde775e42ae59a65b5125fbd85e57f87b581091e8067dc838719b96b",
+    "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "5ce08d30454c6fcb1b3ebd776f79b0a2422db81173c5c15e3a4f61430882ad58",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",

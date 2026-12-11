@@ -258,6 +258,7 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       services.add(service);
     }
     parents.put("STORE_SERVICE_IMAGE", services);
+    parents.put("STORE_SALES_ORDER_IMAGE", List.of(previewOrder(target, null), previewOrder(other, null)));
     for(String kind:List.of("finished","accessory")) {
       long product=supplyListings(kind,target,other);
       parents.put("STORE_"+kind.toUpperCase(java.util.Locale.ROOT)+"_INVALIDATION",List.of(product,product));
@@ -280,6 +281,27 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       assertEquals(0L,jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain=? AND business_id=? AND product_store_scope=? AND reference_kind='PREVIEW'",Long.class,entry.getKey(),entry.getValue().get(0),product ? target : 0),entry.getKey());
       assertEquals(1L,jdbc.queryForObject("SELECT COUNT(*) FROM media_references WHERE business_domain=? AND business_id=? AND product_store_scope=? AND reference_kind='PREVIEW'",Long.class,entry.getKey(),entry.getValue().get(1),product ? other : 0),entry.getKey());
     }
+  }
+
+  @Test void actualCashierOrdersBlockPermanentStoreExit() {
+    long target = store();
+    long order = previewOrder(target, java.util.UUID.randomUUID().toString());
+    var preview = stores.previewDelete(target);
+    assertFalse(preview.eligible());
+    assertTrue(preview.blockers().contains("该门店有收银台创建的订单，订单保留规则明确前不能彻底删除"));
+    assertThrows(IllegalArgumentException.class, () -> stores.deleteStore(target, preview.planHash()));
+    assertEquals(1, count("store_sales_orders", "id", order));
+  }
+
+  private long previewOrder(long store, String requestId) {
+    long order = IDS.incrementAndGet();
+    jdbc.update("""
+        INSERT INTO store_sales_orders
+          (id,tenant_id,store_id,order_no,status,owner_account_id,owner_name,creator_name,
+           total_amount,created_at,status_at,cashier_request_id)
+        VALUES (?,1,?,?,'pending',1,'店员','店员',100,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)
+        """, order, store, "XS-EXIT-" + order, requestId);
+    return order;
   }
 
   private long previewFollowup(long store) {

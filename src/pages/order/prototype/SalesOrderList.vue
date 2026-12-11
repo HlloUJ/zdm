@@ -74,7 +74,7 @@
           <div class="business-intro">
             <div class="order-meta">
               <div>
-                <span class="meta-label">客户</span><strong class="customer-name">{{ order.customerName }}</strong
+                <span class="meta-label">客户</span><strong class="customer-name">{{ order.customerName || '—' }}</strong
                 ><span class="meta-phone">{{ order.phone }}</span>
               </div>
               <div>
@@ -155,11 +155,11 @@
                       @keydown.enter="previewProduct(row)"
                       @keydown.space.prevent="previewProduct(row)"
                     >
-                      <img class="order-product__image" :src="row.imageUrl" :alt="row.name" /> </span
+                      <OrderLinePhoto class="order-product__image" :src="row.imageUrl" :alt="row.name" /> </span
                     ><span v-else class="order-product__empty">暂无图片</span>
                     <div class="order-product__text">
                       <span class="order-product__name">{{ row.name }}</span
-                      ><span class="order-product__sku">{{ row.sku }}</span>
+                      ><span class="order-product__sku">{{ row.sku || '—' }}</span>
                     </div>
                   </div></template
                 >
@@ -184,7 +184,7 @@
       :header="previewTitle"
       @close="previewVisible = false"
     >
-      <img v-if="previewVisible" :src="previewUrl" :alt="previewTitle" />
+      <img v-if="previewVisible && resolvedPreview" :src="resolvedPreview" :alt="previewTitle" />
     </AdminMediaPreviewDialog>
     <div v-if="!error && Number(visiblePagination.total) > Number(visiblePagination.pageSize)" class="zdm-admin-pagination">
       <t-pagination v-bind="visiblePagination" @change="emit('pageChange', $event)" />
@@ -202,8 +202,10 @@ import {
   type FilterValues,
 } from '@/components/foundation';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
+import { useSalesOrderImage } from '@/composables/useSalesOrderImage';
 import type { SalesOrder, SalesOrderLine, SalesOrderWarning } from '@/services/storeSalesOrders';
 import { statuses } from '../status';
+import OrderLinePhoto from '../sales/OrderLinePhoto.vue';
 const props = defineProps<{
   rows: SalesOrder[];
   loading: boolean;
@@ -267,6 +269,7 @@ const shipmentLabel = (order: SalesOrder) => order.pending === 0 ? '全部发货
 const orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.shipped / Math.max(1, order.quantity) * 100));
 const previewVisible = ref(false);
 const previewUrl = ref('');
+const resolvedPreview = useSalesOrderImage(() => previewVisible.value ? previewUrl.value : '');
 const previewTitle = ref('');
 watch(() => props.rows, () => {
   previewVisible.value = false;

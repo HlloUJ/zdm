@@ -22186,6 +22186,55 @@
           "before": "  gap: var(--td-comp-margin-l);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-xl);\n  border-bottom: 1px solid var(--td-component-stroke);\n}\n.order-card__identity,\n.order-card__actions {\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  flex-wrap: wrap;\n",
           "after": "  gap: var(--td-comp-margin-l);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-xl);\n  border-bottom: 1px solid var(--td-component-stroke);\n}\n.order-card__identity {\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  flex-wrap: wrap;\n",
           "stage": "before-migrations"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "                <span class=\"meta-label\">客户</span><strong class=\"customer-name\">{{ order.customerName }}</strong\n",
+          "after": "                <span class=\"meta-label\">客户</span><strong class=\"customer-name\">{{ order.customerName || '—' }}</strong\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "                      <img class=\"order-product__image\" :src=\"row.imageUrl\" :alt=\"row.name\" /> </span\n",
+          "after": "                      <OrderLinePhoto class=\"order-product__image\" :src=\"row.imageUrl\" :alt=\"row.name\" /> </span\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "                      ><span class=\"order-product__sku\">{{ row.sku }}</span>\n",
+          "after": "                      ><span class=\"order-product__sku\">{{ row.sku || '—' }}</span>\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "      <img v-if=\"previewVisible\" :src=\"previewUrl\" :alt=\"previewTitle\" />\n",
+          "after": "      <img v-if=\"previewVisible && resolvedPreview\" :src=\"resolvedPreview\" :alt=\"previewTitle\" />\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n",
+          "after": "import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { useSalesOrderImage } from '@/composables/useSalesOrderImage';\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "import { statuses } from '../status';\n",
+          "after": "import { statuses } from '../status';\nimport OrderLinePhoto from '../sales/OrderLinePhoto.vue';\n"
+        },
+        {
+          "task": "035",
+          "stage": "before-migrations",
+          "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
+          "before": "const previewUrl = ref('');\n",
+          "after": "const previewUrl = ref('');\nconst resolvedPreview = useSalesOrderImage(() => previewVisible.value ? previewUrl.value : '');\n"
         }
       ]
     },

@@ -141,8 +141,90 @@ test('sales cashier stays below the top navigation and docks at the right edge',
 
   const writesBeforeClick = [...writes];
   await icon.click();
-  await expect(page.getByText('收银台暂未开放', { exact: true })).toBeVisible();
+  await expect(page.locator('.cashier')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cashier')).toHaveCount(0);
   expect(writes).toEqual(writesBeforeClick);
+});
+
+test('cashier exits to the existing list, starts empty and clears the workspace only after a successful order', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  const catalogItem = {
+    id: 'finished:812003', displayId: '812003', kind: '成品现货', name: '收银测试餐桌',
+    category: '餐桌', imageUrl: null, specs: [{ id: 'finished:812003:911', values: ['1.4 m / 云白'], cents: 198000, stock: 2 }],
+  };
+  await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
+    route.fulfill({ json: { code: 0, data: { products: [catalogItem], pairings: [] } } }));
+  const submitted: Array<{ requestId: string }> = [];
+  const created = salesOrderFixture(99, { customerName: null, total: 1980 });
+  await page.route(salesOrdersApi, route => {
+    if (route.request().method() === 'POST') {
+      submitted.push(route.request().postDataJSON());
+      return submitted.length === 1
+        ? route.fulfill({ status: 500, json: { code: 500, message: '订单暂时未能保存' } })
+        : route.fulfill({ json: { code: 0, data: { id: created.id, number: created.number } } });
+    }
+    const orders = submitted.length > 1 ? [created] : [];
+    return route.fulfill({ json: { code: 0, data: salesOrdersPage(orders, new URL(route.request().url()).searchParams) } });
+  });
+  await page.goto(salesPage);
+  const entry = page.getByRole('button', { name: '收银台', exact: true });
+  const cashier = page.locator('.cashier');
+  const exit = cashier.getByRole('button', { name: '退出（或按ESC键）' });
+  const query = cashier.getByPlaceholder('请输入商品名称/ID/服务');
+  const addTable = async () => {
+    await query.fill('收银测试餐桌');
+    await query.press('Enter');
+    await cashier.locator('.spec-card').first().press('Enter');
+    await expect(cashier.locator('[data-order-count]')).toContainText('1 项');
+  };
+
+  await entry.click();
+  await expect(cashier).toBeVisible();
+  await expect(query).toHaveValue('');
+  await addTable();
+  await exit.click();
+  await expect(cashier).toHaveCount(0);
+  await expect(entry).toBeFocused();
+
+  await entry.click();
+  await expect(query).toHaveValue('');
+  await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
+  await addTable();
+  await cashier.getByRole('button', { name: '定制', exact: true }).click();
+  await cashier.getByRole('button', { name: '订单备注', exact: true }).click();
+  await page.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
+  await page.getByRole('button', { name: '确认保存', exact: true }).click();
+  await cashier.getByRole('button', { name: '下单', exact: true }).click();
+  const receipt = page.getByRole('dialog', { name: '核对订单' });
+  await expect(receipt.getByText('备注：请提前联系', { exact: true })).toBeVisible();
+  const confirm = receipt.getByRole('button', { name: '确认', exact: true });
+  await confirm.click();
+  await expect(receipt).toBeVisible();
+  await expect(page.getByText(/订单暂时未能保存/)).toBeVisible();
+  await confirm.click();
+  await expect(receipt).toBeHidden();
+  await expect(page.getByText('订单创建成功', { exact: true })).toBeVisible();
+  await expect(query).toHaveValue('');
+  await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
+  expect(submitted[0]).toMatchObject({
+    context: '1:2:7', note: '请提前联系',
+    lines: [{ product: 'finished:812003', spec: 'finished:812003:911', cents: 198000, quantity: 1, customized: true }],
+  });
+  expect(submitted).toHaveLength(2);
+  expect(submitted[1]).toEqual(submitted[0]);
+  await query.blur();
+  await page.keyboard.press('Escape');
+  await expect(cashier).toHaveCount(0);
+  await expect(page.getByText(created.number, { exact: true })).toBeVisible();
+});
+
+test('sales order viewers without the create permission have no cashier entry', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view']);
+  await installSalesOrdersMock(page, []);
+  await page.goto(salesPage);
+  await expect(page.getByText('待确认（0）', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '收银台', exact: true })).toHaveCount(0);
 });
 
 test('sales list shows server rows, order identifiers and summaries without action workflows', async ({ page }) => {

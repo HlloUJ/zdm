@@ -2,6 +2,7 @@
   <div ref="viewport" class="cashier-dock-viewport">
     <div ref="dock" class="cashier-dock" :data-state="state" :style="dockStyle">
       <t-button
+        ref="trigger"
         class="cashier-dock__button"
         aria-label="收银台"
         size="large"
@@ -29,10 +30,12 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { adminFeedback } from '@/components/foundation';
 import mascot from './assets/cashier-mascot.png';
 
 const props = defineProps<{ getTopBoundary: () => number }>();
+const emit = defineEmits<{ open: [] }>();
+const trigger = ref<{ $el: HTMLElement }>();
+defineExpose({ focus: () => trigger.value?.$el.focus() });
 
 const viewport = ref<HTMLElement>();
 const dock = ref<HTMLElement>();
@@ -135,7 +138,7 @@ function focusFromKeyboard(event: FocusEvent) {
 
 function activate(event: MouseEvent) {
   if (dropClick && event.detail !== 0) return;
-  void adminFeedback.info('收银台暂未开放');
+  emit('open');
 }
 
 function syncPosition() {
