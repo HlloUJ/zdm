@@ -1,6 +1,6 @@
 <template>
   <main class="cashier" data-plan="01" aria-label="收银台">
-    <div class="cashier__body t-dialog__body--fullscreen">
+    <div class="cashier__body">
       <div class="ds-workspace cashier__bundle-workspace">
         <section
           class="ds-pane ds-catalog-pane"
@@ -10,23 +10,26 @@
           @dragleave="leaveDropZone($event, 'catalog')"
           @drop="dropSpec($event, 'catalog')"
         >
-          <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
-          <CatalogQuery
-            ref="catalogQuery"
-            :query="query"
-            :view="view"
-            :kind="kind"
-            :category="category"
-            :autofocus="!example"
-            @search="applySearch"
-            @browse="applyBrowse"
-          />
+          <div class="catalog-controls">
+            <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
+            <CatalogQuery
+              ref="catalogQuery"
+              :query="query"
+              :view="view"
+              :kind="kind"
+              :category="category"
+              :autofocus="!example"
+              @search="applySearch"
+              @browse="applyBrowse"
+            />
+          </div>
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
               <CatalogSearchResults
                 v-if="activePairing || (view === 'search' && searchProducts.length)"
                 :id="activePairing ? 'catalog-pairing-results' : undefined"
+                :class="{ 'catalog-results--pairing': activePairing }"
                 :title="activePairing ? '搭配商品' : undefined"
                 :products="activePairing?.products ?? searchProducts"
                 :remaining="remaining"
@@ -38,8 +41,8 @@
                   <p class="bo-meta">已选 {{ activePairing.anchor.product.name }} · {{ specName(activePairing.anchor.spec) }}</p>
                 </template>
                 <template v-if="activePairing" #actions>
-                  <t-button theme="default" variant="text" size="small" aria-label="关闭搭配商品" @click="closePairing">
-                    <template #icon><CloseIcon /></template>返回
+                  <t-button theme="default" variant="outline" size="small" aria-label="关闭搭配商品" @click="closePairing">
+                    <template #icon><ArrowLeftIcon /></template>返回
                   </t-button>
                 </template>
               </CatalogSearchResults>
@@ -121,11 +124,14 @@
           :lines="lines"
           :total="total"
           :drop-active="overZone === 'selected'"
+          :incoming="dragging?.from === 'catalog'"
           :pairable-specs="pairableSpecs"
           :pairing-source="pairingSource"
           @pairing="togglePairing"
           @quantity="setOrderQuantity"
           @remove="remove"
+          @exit="emit('exit')"
+          @review="reviewOpen = true"
           @drag-start="(event, spec) => startDrag(event, spec, 'selected')"
           @drag-end="clearDrag"
           @drag-over="allowDrop($event, 'selected')"
@@ -134,11 +140,6 @@
         />
       </div>
     </div>
-
-    <footer class="t-dialog__footer t-dialog__footer--fullscreen">
-      <t-button theme="default" @click="emit('exit')">退出（或按ESC键）</t-button>
-      <t-button :disabled="!lines.length" @click="reviewOpen = true">核对订单</t-button>
-    </footer>
 
     <t-dialog
       v-model:visible="reviewOpen"
@@ -160,7 +161,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
+import { ArrowLeftIcon, CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';

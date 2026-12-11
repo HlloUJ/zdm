@@ -67,16 +67,18 @@ async function layout() {
     const el = (selector) => document.querySelector(selector);
     const box = (selector) => el(selector).getBoundingClientRect();
     const query = el('.ds-query-row');
-    const body = el('.cashier__body');
     const tracks = getComputedStyle(el('.ds-workspace')).gridTemplateColumns.split(' ').map(parseFloat);
+    const catalog = el('.ds-catalog-scroll');
+    const chosen = el('.ds-members');
     return {
       searchAboveBrowse: box('.catalog-search-row').bottom <= box('.ds-query-row').top,
       queryOverflowMode: getComputedStyle(query).overflowX,
-      bodyOverflow: body.scrollHeight - body.clientHeight,
-      bodyWidth: document.documentElement.scrollWidth,
-      split: tracks[0] / el('.ds-workspace').clientWidth,
-      paneTopOffset: Math.abs(box('.ds-catalog-pane').top - box('.ds-members-pane').top),
-      footerBottom: box('.t-dialog__footer--fullscreen').bottom,
+      catalogOverflow: catalog.scrollHeight - catalog.clientHeight,
+      orderOverflow: chosen.scrollHeight - chosen.clientHeight,
+      viewportScrollWidth: document.documentElement.scrollWidth,
+      split: tracks[0] / (tracks[0] + tracks[1]),
+      paneTopOffset: Math.abs(box('.ds-catalog-pane').top - box('.order-panel').top),
+      footerBottom: box('.cashier-order-footer').bottom,
     };
   });
 }
@@ -94,11 +96,13 @@ try {
   assert.equal(await specCard('812003-04').count(), 0);
   await specCard('812003-02').getByText('6', { exact: true }).waitFor();
   await specCard('812003-02').getByText('¥2,180.00', { exact: true }).waitFor();
-  assert.equal(await page.locator('.ds-members th').getByText('操作', { exact: true }).count(), 0);
+  assert.equal(await page.locator('.order-panel table').count(), 0);
   assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 0);
   assert.equal(await page.locator('.catalog-query__tabs input').count(), 4);
-  assert.equal(await page.locator('.ds-receipt tfoot [data-order-total]').count(), 1);
-  const sizes = await page.locator('.ds-members tbody tr').evaluateAll((rows) => rows.map((row) => ({
+  assert.equal(await page.locator('.cashier-order-footer [data-order-total]').count(), 1);
+  await sku('812019-01').locator('.cashier-order-line__unit').getByText('¥360.00', { exact: true }).waitFor();
+  await sku('812019-01').locator('[data-line-total]').getByText('¥720.00', { exact: true }).waitFor();
+  const sizes = await orders.evaluateAll((rows) => rows.map((row) => ({
     image: row.querySelector('.bo-thumb').getBoundingClientRect().height,
     nameAndSpec: row.querySelector('.cashier-member-copy').getBoundingClientRect().height,
   })));
@@ -126,11 +130,12 @@ try {
   await addedQuantity.fill('2');
   await addedQuantity.press('Tab');
   await expectTotal('¥7,180.00');
+  await sku('812003-02').locator('[data-line-total]').getByText('¥4,360.00', { exact: true }).waitFor();
   await button('核对订单').click();
   await page.getByRole('dialog').getByText('¥7,180.00', { exact: true }).waitFor();
   await button('返回收银台').click();
 
-  await sku('812003-02').locator('.ds-pull').dragTo(page.locator('.ds-receipt-pane'));
+  await sku('812003-02').locator('.ds-pull').dragTo(page.locator('.cashier-order-summary'));
   await expectTotal('¥7,180.00');
   assert.equal(await page.locator('.ds-drop-active').count(), 0);
   await sku('812003-02').locator('.cashier-member-copy').dragTo(dropZone);
@@ -149,11 +154,14 @@ try {
   assert.equal(await specCard('812003-04').getAttribute('draggable'), 'false');
   await selectSpec('1.6 m / 云白');
   await capture('01-card-expand.png');
+  await button('加入已选商品').click();
+  await expectTotal('¥5,000.00');
+  await page.locator('#inline-picker').waitFor({ state: 'hidden' });
   console.log('搜索结果可直接拖入，订单核对、拖回移除和页签补选通过');
 
   await visit(compact, '?capture#01');
   const narrow = await layout();
-  assert.equal(narrow.bodyWidth, compact.width);
+  assert.equal(narrow.viewportScrollWidth, compact.width);
   assert.equal(narrow.searchAboveBrowse, true);
   assert.ok(Math.abs(narrow.split - 0.6) < 0.005);
   assert.equal(narrow.paneTopOffset, 0);
@@ -162,9 +170,9 @@ try {
 
   await visit(cramped, '#01');
   const extreme = await layout();
-  assert.equal(extreme.bodyWidth, cramped.width);
+  assert.equal(extreme.viewportScrollWidth, cramped.width);
   assert.ok(extreme.searchAboveBrowse && extreme.queryOverflowMode === 'auto');
-  assert.ok(extreme.bodyOverflow > 0);
+  assert.ok(extreme.catalogOverflow > 0 && extreme.orderOverflow > 0);
   assert.ok(Math.abs(extreme.split - 0.6) < 0.005);
   assert.equal(extreme.paneTopOffset, 0);
   assert.ok(extreme.footerBottom <= cramped.height);
@@ -298,8 +306,9 @@ try {
       '关闭或补齐搭配后返回原查询，移除补选项后提示恢复',
       '搜索入口优先，名称/ID 与联想查询跨类型，搜索结果按商品分组并显示可售规格、库存和单价',
       '直接拖规格或按 Enter 加入，售罄规格不出现在搜索结果中，同规格累计数量',
+      '订单单行集中展示名称、规格、单价、数量和小计，调整数量后同步更新小计和底部总价',
       '页签和分类切换到卡片补选，保留右侧已选规格、金额、拖回和订单核对',
-      '1225 × 860、820 × 440 保持两栏和局部滚动，空态搜索框可直接输入',
+      '1225 × 860、820 × 440 保持两栏和局部滚动，订单总价及核对可见，空态可直接搜索',
       '退出、浮层关闭顺序及离线无网络请求和页面错误',
     ],
   }, null, 2) + '\n');

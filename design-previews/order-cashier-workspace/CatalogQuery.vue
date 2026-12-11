@@ -20,8 +20,8 @@
         <template #option="{ option }"><span class="query-option-id">{{ option.text }}</span> {{ option.name }}</template>
       </t-auto-complete>
       <div class="ds-query-actions">
-        <t-button type="submit" size="large" :theme="buttonTheme('search')">查询</t-button>
-        <t-button type="button" size="large" :theme="buttonTheme('reset')" @click="reset">重置</t-button>
+        <t-button type="submit" size="large" :theme="buttonTheme('search')" variant="outline">查询</t-button>
+        <t-button type="button" size="large" :theme="buttonTheme('reset')" variant="text" @click="reset">重置</t-button>
       </div>
     </div>
 
@@ -30,7 +30,7 @@
       <t-radio-group
         class="catalog-query__tabs ds-kind-tabs"
         theme="button"
-        variant="outline"
+        variant="default-filled"
         :value="view === 'browse' ? kind : ''"
         :options="kinds.map((value) => ({ value, label: value }))"
         aria-label="浏览补选商品类型"
