@@ -599,15 +599,48 @@ test('permanent deletion proof clears only matching browser orders and blocks st
 
 test('expired login still permits proof-based cleanup and never sends its expired token', async ({ page }) => {
   await setup(page);
+  const contexts = '/api/admin/auth/contexts';
+  const exits = '/api/open/store-cache-exits';
+  await page.addInitScript(({ contexts, exits }) => {
+    const requests = { [contexts]: { pending: 0, settled: 0 }, [exits]: { pending: 0, settled: 0 } };
+    Reflect.set(window, 'storeExitTestRequests', requests);
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input, location.href).pathname;
+      const state = requests[path];
+      if (!state) return originalFetch(input, init);
+      state.pending++;
+      const response = await originalFetch(input, init);
+      const readJson = response.json.bind(response);
+      response.json = async () => {
+        const body = await readJson();
+        // The application releases its pending request after consuming the response body.
+        window.setTimeout(() => {
+          state.pending--;
+          state.settled++;
+        }, 0);
+        return body;
+      };
+      return response;
+    };
+  }, { contexts, exits });
   await page.goto(prototypePage);
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), legacyCacheKey)).not.toBeNull();
   const key = 'zdm-order-prototype-v1:1:2:7:7';
   const fingerprint = createHash('sha256').update('zdm-store-cache-v1:1:2').digest('hex');
-  await page.route('**/api/admin/auth/contexts', (route) => route.fulfill({ status: 401, json: { code: 401 } }));
+  // Both the route guard and the monitor's first check must finish before focus starts a new check.
+  await page.waitForFunction((path) => {
+    const state = Reflect.get(window, 'storeExitTestRequests')[path];
+    return state.settled >= 2 && state.pending === 0;
+  }, contexts);
+  await page.route('**' + contexts, (route) => route.fulfill({ status: 401, json: { code: 401 } }));
+  const expired = page.waitForResponse((response) => new URL(response.url()).pathname === contexts && response.status() === 401);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expired;
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).not.toBeNull();
-  await page.route('**/api/open/store-cache-exits', (route) => {
+  await page.waitForFunction((path) => Reflect.get(window, 'storeExitTestRequests')[path].pending === 0, exits);
+  await page.route('**' + exits, (route) => {
     expect(route.request().headers().authorization).toBeUndefined();
     return route.fulfill({ json: { code: 0, data: [fingerprint] } });
   });
