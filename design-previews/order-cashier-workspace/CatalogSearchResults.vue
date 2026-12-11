@@ -23,9 +23,8 @@
           </span>
         </button>
         <SpecCards
-          compact
           :specs="specs"
-          :remaining="remaining"
+          :can-add-spec="canAddSpec"
           :order-spec-ids="orderSpecIds"
           @drag-start="(event, spec) => $emit('drag-start', event, spec)"
           @drag-end="$emit('drag-end')"
@@ -51,9 +50,8 @@
             </div>
           </div>
           <SpecCards
-            compact
             :specs="inStockSpecs(pairing)"
-            :remaining="remaining"
+            :can-add-spec="canAddSpec"
             :order-spec-ids="orderSpecIds"
             @drag-start="(event, spec) => $emit('drag-start', event, spec)"
             @drag-end="$emit('drag-end')"
@@ -75,7 +73,7 @@ const props = defineProps<{
   products: Product[];
   selectedProductId: string | null;
   pairings: Product[];
-  remaining: (item: Spec) => number;
+  canAddSpec: (item: Spec) => boolean;
   orderSpecIds: ReadonlySet<string>;
 }>();
 defineEmits<{

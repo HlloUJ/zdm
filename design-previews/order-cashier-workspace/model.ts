@@ -2,10 +2,7 @@ import table from '../bundle-home/assets/dining-table.jpg';
 import chair from '../bundle-home/assets/dining-chair.jpg';
 import edge from '../bundle-home/assets/table-edge.jpg';
 
-export const kinds = ['全部', '成品', '配件', '服务'] as const;
-export type CatalogKind = (typeof kinds)[number];
-export type CatalogView = 'search' | 'browse';
-export type ProductKind = Exclude<CatalogKind, '全部'>;
+type ProductKind = '成品' | '配件' | '服务';
 export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' };
 
 export interface Spec {
@@ -17,6 +14,7 @@ export interface Spec {
 
 export interface Product {
   id: string;
+  storeId: string;
   name: string;
   kind: ProductKind;
   state: 'listed' | 'warehouse' | 'enabled' | 'disabled';
@@ -36,10 +34,12 @@ export interface OrderLine extends Selection {
 }
 
 const spec = (id: string, values: string[], cents: number, stock: number | null): Spec => ({ id, values, cents, stock });
+const currentStoreId = 'example-store';
 
-export const products: Product[] = [
+const products: Product[] = [
   {
     id: '812003', name: '云白岩板餐桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: table, previewCrop: '21%' },
+    storeId: currentStoreId,
     specs: [
       spec('812003-01', ['1.4 m', '云白'], 198000, 12),
       spec('812003-02', ['1.6 m', '云白'], 218000, 6),
@@ -49,6 +49,7 @@ export const products: Product[] = [
   },
   {
     id: '812019', name: '米白软包餐椅', kind: '成品', state: 'listed', category: '餐椅', picture: { url: chair, previewCrop: '23%' },
+    storeId: currentStoreId,
     specs: [
       spec('812019-01', ['米白'], 36000, 24),
       spec('812019-02', ['暖灰'], 38000, 18),
@@ -56,6 +57,7 @@ export const products: Product[] = [
   },
   {
     id: '810032', name: '黄铜拉手', kind: '配件', state: 'listed', category: '拉手', picture: { sprite: 1 },
+    storeId: currentStoreId,
     specs: [
       spec('810032-01', ['96 mm'], 3200, 32),
       spec('810032-02', ['128 mm'], 3800, 16),
@@ -63,6 +65,7 @@ export const products: Product[] = [
   },
   {
     id: '812041', name: '云白岩板伸缩桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: edge, previewCrop: '20%' },
+    storeId: currentStoreId,
     specs: [
       spec('812041-01', ['1.6 m'], 238000, 4),
       spec('812041-02', ['1.8 m'], 268000, 3),
@@ -81,6 +84,7 @@ export const products: Product[] = [
   },
   {
     id: '720016', name: '五金桌腿', kind: '配件', state: 'listed', category: '桌腿', picture: { sprite: 0 },
+    storeId: currentStoreId,
     specs: [
       spec('720016-01', ['720 mm'], 9000, 28),
       spec('720016-02', ['750 mm'], 9600, 12),
@@ -88,6 +92,7 @@ export const products: Product[] = [
   },
   {
     id: '720042', name: '亚麻编织隔热餐垫', kind: '配件', state: 'listed', category: '餐垫', picture: { sprite: 3 },
+    storeId: currentStoreId,
     specs: [
       spec('720042-01', ['30 cm'], 2800, 22),
       spec('720042-02', ['38 cm'], 4800, 15),
@@ -95,28 +100,39 @@ export const products: Product[] = [
   },
   {
     id: '630001', name: '上门安装', kind: '服务', state: 'enabled', picture: { icon: 'install' },
+    storeId: currentStoreId,
     specs: [spec('630001-01', ['单次服务'], 12000, null)],
   },
   {
     id: '630012', name: '同城配送', kind: '服务', state: 'enabled', picture: { icon: 'delivery' },
+    storeId: currentStoreId,
     specs: [spec('630012-01', ['单次服务'], 8000, null)],
   },
   {
     id: '720045', name: '透明防撞护角', kind: '配件', state: 'listed', category: '护角', picture: { sprite: 6 },
+    storeId: currentStoreId,
     specs: [spec('720045-01', ['四只装'], 1800, 0)],
   },
   {
     id: '720041', name: '可调节金属桌腿', kind: '配件', state: 'warehouse', category: '桌腿', picture: { sprite: 2 },
+    storeId: currentStoreId,
     specs: [spec('720041-01', ['720 mm'], 9000, 9)],
   },
   {
     id: '630021', name: '家具保养', kind: '服务', state: 'disabled', picture: { icon: 'install' },
+    storeId: currentStoreId,
     specs: [spec('630021-01', ['单次服务'], 10000, null)],
+  },
+  {
+    id: '812099', name: '云白岩板圆桌', kind: '成品', state: 'listed', category: '餐桌', picture: { url: table },
+    storeId: 'another-example-store',
+    specs: [spec('812099-01', ['1.2 m'], 218000, 5)],
   },
 ];
 
-export const productsById = new Map(products.map((product) => [product.id, product]));
-export const specsById = new Map(products.flatMap((product) => product.specs.map((item) => [item.id, { product, spec: item }] as const)));
+const storeProducts = products.filter((product) => product.storeId === currentStoreId);
+export const productsById = new Map(storeProducts.map((product) => [product.id, product]));
+export const specsById = new Map(storeProducts.flatMap((product) => product.specs.map((item) => [item.id, { product, spec: item }] as const)));
 
 export const initialOrder: Selection[] = [
   { specId: '812003-01', quantity: 1 },
@@ -129,7 +145,6 @@ export const demoKeyword = '云白岩板';
 const moneyFormat = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 export const money = (cents: number) => moneyFormat.format(cents / 100);
 export const specName = (item: Spec) => item.values.join(' / ');
-export const stockLabel = (item: Spec) => item.stock === null ? '不限库存' : item.stock === 0 ? '已售完' : String(item.stock);
 export const maxQuantity = (item: Spec) => item.stock ?? 1;
 
 export interface Query {
@@ -139,11 +154,11 @@ export interface Query {
 
 export const defaultQuery = (): Query => ({ keyword: '' });
 
-export function filterCatalog(kind: CatalogKind, query: Query): Product[] {
+export function filterCatalog(query: Query): Product[] {
   const keyword = query.keyword.trim().toLowerCase();
-  return products.filter((product) => {
+  return storeProducts.filter((product) => {
     const eligible = product.kind === '服务' ? product.state === 'enabled' : product.state === 'listed';
-    if (!eligible || (kind !== '全部' && product.kind !== kind)) return false;
+    if (!eligible) return false;
     if (product.specs.every((item) => item.stock === 0)) return false;
     return query.productId ? product.id === query.productId : product.id.includes(keyword) || product.name.toLowerCase().includes(keyword);
   });
@@ -157,5 +172,5 @@ const exampleBundleProducts = [
 export function pairingProductsFor(productId: string): Product[] {
   const related = new Set(exampleBundleProducts.filter((members) => members.includes(productId)).flat());
   related.delete(productId);
-  return related.size ? filterCatalog('全部', defaultQuery()).filter((product) => related.has(product.id)) : [];
+  return related.size ? filterCatalog(defaultQuery()).filter((product) => related.has(product.id)) : [];
 }

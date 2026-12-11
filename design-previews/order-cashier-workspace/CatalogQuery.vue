@@ -1,39 +1,35 @@
 <template>
   <form class="catalog-query" role="search" aria-label="待选商品查询" @submit.prevent="submit">
-    <div class="catalog-search-row">
-      <t-auto-complete
-        :value="draft.keyword"
-        :options="suggestions"
-        :popup-props="suggestionPopup"
-        :filterable="false"
-        :autofocus="autofocus"
-        :placeholder="controlPlaceholder('商品名称/ID')"
-        :input-props="{ autocomplete: 'off', ariaLabel: '商品名称/ID' }"
-        data-query-search-scope="商品名称/ID"
-        size="large"
-        clearable
-        @focus="suggestionsDismissed = false"
-        @change="typeKeyword"
-        @select="selectSuggestion"
-        @clear="clearSearch"
-      >
-        <template #prefix-icon><SearchIcon /></template>
-        <template #option="{ option }"><span class="query-option-id">{{ option.text }}</span> {{ option.name }}</template>
-      </t-auto-complete>
-      <t-button type="submit" size="large" theme="default" variant="base">查询</t-button>
-    </div>
-
-    <div class="catalog-browse-row">
-      <t-radio-group
-        class="catalog-query__tabs ds-kind-tabs"
-        theme="button"
-        variant="default-filled"
-        :value="view === 'browse' ? kind : ''"
-        :options="kinds.map((value) => ({ value, label: value }))"
-        aria-label="浏览补选商品类型"
-        @change="switchKind"
-      />
-    </div>
+    <t-auto-complete
+      :value="draft.keyword"
+      :options="suggestions"
+      :popup-props="suggestionPopup"
+      :filterable="false"
+      :autofocus="autofocus"
+      :placeholder="controlPlaceholder(searchScope)"
+      :input-props="{ autocomplete: 'off', ariaLabel: searchScope }"
+      :data-query-search-scope="searchScope"
+      size="large"
+      clearable
+      @focus="suggestionsDismissed = false"
+      @change="typeKeyword"
+      @select="selectSuggestion"
+      @clear="clearSearch"
+    >
+      <template #prefix-icon><SearchIcon /></template>
+      <template #option="{ option }">
+        <div class="catalog-query-option">
+          <ProductPicture
+            class="bo-thumb catalog-query-option__picture"
+            :class="{ 'bo-thumb--service': option.kind === '服务' }"
+            :picture="option.picture"
+          />
+          <span class="catalog-query-option__name" :title="option.name">{{ option.name }}</span>
+          <span class="bo-meta catalog-query-option__id">{{ option.text }}</span>
+        </div>
+      </template>
+    </t-auto-complete>
+    <t-button type="submit" size="large" theme="default" variant="base">查询</t-button>
   </form>
 </template>
 
@@ -41,26 +37,22 @@
 import { computed, ref } from 'vue';
 import { SearchIcon } from 'tdesign-icons-vue-next';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
-import {
-  defaultQuery, filterCatalog, kinds, productsById,
-  type CatalogKind, type CatalogView, type Query,
-} from './model';
+import ProductPicture from './ProductPicture.vue';
+import { defaultQuery, filterCatalog, productsById, type Query } from './model';
 
+const searchScope = '商品名称/ID/服务';
 const props = defineProps<{
   query: Query;
-  view: CatalogView;
-  kind: CatalogKind;
   autofocus: boolean;
 }>();
 const emit = defineEmits<{
   search: [query: Query];
-  browse: [kind: CatalogKind];
 }>();
 
 const draft = ref({ ...props.query });
 const suggestionsDismissed = ref(true);
 const suggestions = computed(() => draft.value.keyword.trim() && !draft.value.productId
-  ? filterCatalog('全部', draft.value).map((product) => ({ text: product.id, name: product.name }))
+  ? filterCatalog(draft.value).map(({ id, name, picture, kind }) => ({ text: id, name, picture, kind }))
   : []
 );
 const suggestionPopup = computed(() => ({
@@ -89,11 +81,6 @@ function selectSuggestion(id: string) {
   draft.value.keyword = product.name;
   draft.value.productId = product.id;
   submit();
-}
-function switchKind(kind: CatalogKind) {
-  closeSuggestions();
-  draft.value = defaultQuery();
-  emit('browse', kind);
 }
 function submit() {
   closeSuggestions();

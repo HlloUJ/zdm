@@ -14,98 +14,33 @@
             <CatalogQuery
               ref="catalogQuery"
               :query="query"
-              :view="view"
-              :kind="kind"
               :autofocus="!example"
               @search="applySearch"
-              @browse="applyBrowse"
             />
           </div>
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-label="待选商品列表">
               <CatalogSearchResults
-                v-if="view === 'search' && searchProducts.length"
+                v-if="searchProducts.length"
                 :products="searchProducts"
                 :selected-product-id="selectedSearchProductId"
                 :pairings="searchPairings"
-                :remaining="remaining"
+                :can-add-spec="canAddSpec"
                 :order-spec-ids="orderSpecIds"
                 @select="selectSearchProduct"
                 @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
                 @drag-end="clearDrag"
-                @add="(spec) => addSpec(spec, 1)"
+                @add="addSpec"
               />
-              <template v-else-if="view === 'search'">
-                <div v-if="!query.keyword" class="catalog-empty">
-                  <div class="catalog-search-start">
-                    <SearchIcon aria-hidden="true" />
-                    <p>搜索后可直接拖入规格</p>
-                  </div>
-                </div>
-                <div v-else class="catalog-empty">
-                  <t-empty description="未找到可售商品" />
-                </div>
-              </template>
-              <div v-else-if="!visibleProducts.length" class="catalog-empty">
-                <t-empty description="暂无商品" />
+              <div v-else-if="query.keyword" class="catalog-empty">
+                <t-empty description="未找到可售商品" />
               </div>
-              <div v-else ref="grid" class="ds-cards">
-                <template v-for="(product, index) in visibleProducts" :key="product.id">
-                  <button
-                    type="button"
-                    class="ds-card cashier-product-card"
-                    :class="{ 'cashier-product-card--active': activeId === product.id }"
-                    :data-product="product.id"
-                    :aria-label="product.name"
-                    :aria-expanded="activeId === product.id"
-                    :aria-controls="activeId === product.id ? 'inline-picker' : undefined"
-                    draggable="false"
-                    @dragstart.prevent
-                    @click="selectProduct(product)"
-                  >
-                    <ProductPicture
-                      :picture="product.picture"
-                      :class="{ 'cashier-product-card__service': product.kind === '服务' }"
-                    />
-                    <span v-if="chosenProducts.has(product.id)" class="ds-card-tags">
-                      <t-tag theme="primary" variant="light" size="small">已挑选</t-tag>
-                    </span>
-                    <span class="cashier-product-card__body">
-                      <span class="cashier-product-card__name" :title="product.name">{{ product.name }}</span>
-                      <span v-if="product.category" class="bo-meta">{{ product.category }}</span>
-                      <span class="bo-meta cashier-product-card__specs">
-                        {{ product.specs.length === 1 ? specName(product.specs[0]) : product.specs.length + ' 个规格' }}
-                      </span>
-                    </span>
-                  </button>
-
-                  <section
-                    v-if="activeProduct && index === expansionIndex"
-                    id="inline-picker"
-                    class="inline-picker"
-                    aria-labelledby="inline-heading"
-                  >
-                    <header class="picker-heading">
-                      <div class="picker-heading__identity">
-                        <h3 id="inline-heading">选择规格</h3>
-                        <span class="bo-meta">{{ activeProduct.name }}</span>
-                      </div>
-                      <t-button theme="default" variant="text" shape="square" aria-label="收起规格" @click="closePicker">
-                        <template #icon><CloseIcon /></template>
-                      </t-button>
-                    </header>
-                    <SingleSpecPicker
-                      v-model="selected"
-                      :product="activeProduct"
-                      :remaining="remaining"
-                      :order-spec-ids="orderSpecIds"
-                      @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
-                      @drag-end="clearDrag"
-                    />
-                    <SpecActions v-model="quantity" :spec="selectedSpec" :remaining="selectedRemaining" @add="addSelected" />
-                  </section>
-                </template>
+              <div v-else class="catalog-empty">
+                <div class="catalog-search-start">
+                  <SearchIcon aria-hidden="true" />
+                  <p>搜索后可直接拖入规格</p>
+                </div>
               </div>
             </div>
           </div>
@@ -148,19 +83,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { SearchIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
 import PriceTable from './PriceTable.vue';
-import ProductPicture from './ProductPicture.vue';
-import SingleSpecPicker from './SingleSpecPicker.vue';
-import SpecActions from './SpecActions.vue';
 import {
   defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
-  pairingProductsFor, productsById, specName, specsById,
-  type CatalogKind, type CatalogView, type OrderLine, type Product, type Query, type Selection, type Spec,
+  pairingProductsFor, specName, specsById,
+  type OrderLine, type Query, type Selection, type Spec,
 } from './model';
 
 type DropZone = 'catalog' | 'selected';
@@ -168,51 +100,22 @@ type DropZone = 'catalog' | 'selected';
 const props = defineProps<{ example: boolean }>();
 const emit = defineEmits<{ exit: [] }>();
 
-const view = ref<CatalogView>('search');
-const kind = ref<CatalogKind>('全部');
 const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
 const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
-const activeId = ref<string | null>(null);
-const selected = ref<string | null>(null);
-const quantity = ref(1);
 const reviewOpen = ref(false);
 const selectedSearchProductId = ref<string | null>(null);
-const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null);
+const dragging = ref<{ from: DropZone; spec: Spec } | null>(null);
 const overZone = ref<DropZone | null>(null);
-const grid = ref<HTMLElement | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
 const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
-const columns = ref(1);
 
-const visibleProducts = computed(() => filterCatalog(kind.value, defaultQuery()));
-const searchProducts = computed(() => query.value.keyword ? filterCatalog('全部', query.value) : []);
-const activeProduct = computed(() => activeId.value ? productsById.get(activeId.value) : undefined);
-const selectedSpec = computed(() => activeProduct.value?.specs.find((item) => item.id === selected.value));
-const selectedRemaining = computed(() => selectedSpec.value ? remaining(selectedSpec.value) : 0);
+const searchProducts = computed(() => query.value.keyword ? filterCatalog(query.value) : []);
 const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
 const orderSpecIds = computed(() => new Set(order.value.map((line) => line.specId)));
 const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
-const chosenProducts = computed(() => new Set(lines.value.map(({ product }) => product.id)));
 const searchPairings = computed(() => {
   const id = selectedSearchProductId.value;
-  if (!id) return [];
-  return pairingProductsFor(id).filter((product) => !chosenProducts.value.has(product.id));
-});
-const expansionIndex = computed(() => {
-  const index = visibleProducts.value.findIndex((product) => product.id === activeId.value);
-  if (index < 0) return -1;
-  const rowEnd = (Math.floor(index / columns.value) + 1) * columns.value - 1;
-  return Math.min(rowEnd, visibleProducts.value.length - 1);
-});
-
-watch(selected, () => { quantity.value = 1; });
-watch(grid, (element, _, onCleanup) => {
-  if (!element) return;
-  const syncColumns = () => { columns.value = getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length; };
-  const observer = new ResizeObserver(syncColumns);
-  observer.observe(element);
-  syncColumns();
-  onCleanup(() => observer.disconnect());
+  return id ? pairingProductsFor(id) : [];
 });
 
 onMounted(() => window.addEventListener('keydown', exitOnEscape, true));
@@ -225,33 +128,11 @@ function exitOnEscape(event: KeyboardEvent) {
   emit('exit');
 }
 
-function remaining(item: Spec) {
-  return orderSpecIds.value.has(item.id) ? 0 : maxQuantity(item);
+function canAddSpec(spec: Spec) {
+  return maxQuantity(spec) > 0 && !orderSpecIds.value.has(spec.id);
 }
-function closePicker() {
-  activeId.value = null;
-  selected.value = null;
-}
-function selectProduct(product: Product) {
-  if (activeId.value === product.id) {
-    closePicker();
-    return;
-  }
-  activeId.value = product.id;
-  selected.value = product.specs.length === 1 ? product.specs[0].id : null;
-  quantity.value = 1;
-  void nextTick(() => {
-    catalogScroll.value?.querySelector('#inline-picker')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  });
-}
-function addSpec(spec: Spec, amount: number) {
-  const addition = Math.min(remaining(spec), amount);
-  if (addition <= 0) return false;
-  order.value.push({ specId: spec.id, quantity: addition });
-  return true;
-}
-function addSelected() {
-  if (selectedSpec.value && addSpec(selectedSpec.value, quantity.value)) closePicker();
+function addSpec(spec: Spec) {
+  if (canAddSpec(spec)) order.value.push({ specId: spec.id, quantity: 1 });
 }
 function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.specId === id);
@@ -272,30 +153,20 @@ function selectSearchProduct(id: string) {
   });
 }
 function applySearch(value: Query) {
-  view.value = 'search';
   query.value = value;
   const exactId = value.productId ?? value.keyword;
   selectedSearchProductId.value = searchProducts.value.find((product) => product.id === exactId)?.id ?? null;
-  closePicker();
-  scrollCatalogToTop();
-}
-function applyBrowse(type: CatalogKind) {
-  view.value = 'browse';
-  kind.value = type;
-  selectedSearchProductId.value = null;
-  closePicker();
   scrollCatalogToTop();
 }
 function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
   const transfer = event.dataTransfer;
   const product = specsById.get(spec.id)?.product;
-  if (!transfer || !product || (from === 'catalog' && remaining(spec) <= 0)) {
+  if (!transfer || !product || (from === 'catalog' && !canAddSpec(spec))) {
     event.preventDefault();
     return;
   }
 
-  const amount = from === 'catalog' && selected.value === spec.id ? quantity.value : 1;
-  dragging.value = { from, spec, amount };
+  dragging.value = { from, spec };
   transfer.effectAllowed = from === 'catalog' ? 'copy' : 'move';
   transfer.setData('text/plain', spec.id);
   const source = event.currentTarget as HTMLElement;
@@ -336,7 +207,7 @@ function dropSpec(event: DragEvent, target: DropZone) {
   const source = dragging.value;
   if (!source || source.from === target) return;
   event.preventDefault();
-  if (target === 'selected') addSpec(source.spec, source.amount);
+  if (target === 'selected') addSpec(source.spec);
   else remove(source.spec.id);
   clearDrag();
 }
