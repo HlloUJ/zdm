@@ -27,7 +27,7 @@
       <t-input
         v-model="draft.name"
         placeholder="请输入商品名称"
-        v-bind="requiredFieldFeedback(draft.name, '商品名称', submitted)"
+        v-bind="fieldFeedback(nameError, nameError)"
       />
     </t-form-item>
     <t-form-item label="规格" name="specification" required-mark>
@@ -70,8 +70,9 @@ import DecimalInput from '@/components/DecimalInput.vue';
 import { fieldFeedback, requiredFieldFeedback } from '@/utils/formValidation';
 import { normalizeNumeric, numericError } from '@/utils/numericInput';
 import { rejectFormSubmission } from '@/utils/submitValidation';
-import type { ManualEntry } from './model';
+import type { ManualEntry, OrderLine } from './model';
 
+const props = defineProps<{ selectedLines: OrderLine[] }>();
 const visible = defineModel<boolean>('visible', { required: true });
 const emit = defineEmits<{ add: [entry: ManualEntry] }>();
 const editor = ref<InstanceType<typeof AdminFormDialog>>();
@@ -83,6 +84,14 @@ const uploading = ref(false);
 const submitted = ref(false);
 const priceTouched = ref(false);
 
+const nameError = computed(() => {
+  if (!submitted.value) return '';
+  const name = draft.name.trim();
+  if (!name) return '请输入商品名称';
+  return props.selectedLines.some((line) => line.name.trim() === name)
+    ? '已选商品中已存在同名商品'
+    : '';
+});
 const priceCents = computed(() => {
   if (!draft.price || numericError(draft.price)) return null;
   return Number(normalizeNumeric(draft.price).replace('.', ''));
@@ -130,7 +139,7 @@ async function save() {
   const name = draft.name.trim();
   const specification = draft.specification.trim();
   const cents = priceCents.value;
-  if (!name || !specification || cents === null || priceError.value) {
+  if (nameError.value || !specification || cents === null || priceError.value) {
     await rejectFormSubmission(editor.value);
     return;
   }

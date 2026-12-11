@@ -79,7 +79,7 @@
       </div>
     </div>
 
-    <ManualEntryDialog v-model:visible="manualOpen" @add="addManualEntry" />
+    <ManualEntryDialog v-model:visible="manualOpen" :selected-lines="order" @add="addManualEntry" />
 
     <AdminFormDialog
       v-model:visible="noteOpen"

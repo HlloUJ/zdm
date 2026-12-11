@@ -500,13 +500,13 @@ html:has(.cashier-preview) {
 }
 .cashier-order-actions__submit { grid-column: 2; }
 .cashier-footer-note {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--td-comp-margin-xs);
   min-width: 0;
 }
-.cashier-footer-note__content { position: relative; min-width: 0; }
+.cashier-footer-note__content { position: relative; flex: 1; min-width: 0; }
+.cashier-footer-note .t-button { flex: none; }
 .cashier-footer-note__text {
   display: block;
   font: var(--td-font-body-small);
@@ -530,16 +530,27 @@ html:has(.cashier-preview) {
 .t-dialog.cashier-receipt-dialog {
   display: flex;
   flex-direction: column;
+  block-size: auto;
   max-block-size: calc(100dvh - 96px);
 }
 .cashier-receipt-dialog > :is(.t-dialog__header, .t-dialog__footer) { flex: none; }
-.cashier-receipt-dialog > .t-dialog__body {
+.cashier-receipt-dialog > .t-dialog__body,
+.receipt-preview,
+.order-receipt {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.cashier-receipt-dialog > .t-dialog__body { overflow: clip; }
+.order-receipt__list {
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-.cashier-receipt-dialog > .t-dialog__body::-webkit-scrollbar { display: none; }
+.order-receipt__list::-webkit-scrollbar { display: none; }
+.order-receipt__list:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
+.order-receipt > :is(.order-receipt__totals, .order-receipt__note) { flex: none; }
 
 .receipt-preview {
   padding: var(--td-comp-paddingLR-m);
@@ -576,12 +587,12 @@ html:has(.cashier-preview) {
 .order-receipt__items :is(th, td):last-child { padding-inline-start: var(--td-comp-margin-s); text-align: end; }
 .order-receipt__item-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--td-comp-margin-xs); }
 .order-receipt__item-name strong { font: var(--td-font-mark-medium); overflow-wrap: anywhere; }
-.order-receipt__spec, .order-receipt__calculation, .order-receipt__note p {
+.order-receipt__spec, .order-receipt__calculation {
   margin: 0;
   font: var(--td-font-body-small);
   color: var(--td-text-color-secondary);
 }
-.order-receipt__spec, .order-receipt__note p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.order-receipt__spec { white-space: pre-wrap; overflow-wrap: anywhere; }
 .order-receipt__subtotal { font: var(--td-font-mark-medium); }
 .order-receipt__totals {
   display: grid;
@@ -595,8 +606,20 @@ html:has(.cashier-preview) {
 .order-receipt__count { font: var(--td-font-body-small); color: var(--td-text-color-secondary); }
 .order-receipt__total { font: var(--td-font-mark-medium); }
 .order-receipt__total dd { font: var(--td-font-headline-small); }
-.order-receipt__note { margin-block-start: var(--td-comp-margin-m); padding-block-start: var(--td-comp-paddingTB-m); border-top: 1px dashed var(--td-component-border); }
-.order-receipt__note h3 { margin: 0 0 var(--td-comp-margin-xs); font: var(--td-font-mark-medium); }
+.order-receipt__note {
+  margin-block-start: var(--td-comp-margin-m);
+  padding-block-start: var(--td-comp-paddingTB-m);
+  border-top: 1px dashed var(--td-component-border);
+}
+
+@media (max-height: 560px) {
+  .cashier-receipt-dialog > .t-dialog__body { padding-block: var(--td-comp-paddingTB-xs); }
+  .receipt-preview, .order-receipt { padding: var(--td-comp-paddingLR-s); }
+  .order-receipt__totals, .order-receipt__note {
+    margin-block-start: var(--td-comp-margin-xs);
+    padding-block-start: var(--td-comp-paddingTB-xs);
+  }
+}
 
 @container cashier-catalog (max-width: 560px) {
   .catalog-result { gap: var(--td-comp-margin-s); }

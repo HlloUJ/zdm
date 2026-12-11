@@ -11,14 +11,15 @@
         <span
           class="cashier-footer-note__text cashier-footer-note__summary"
           :tabindex="truncated ? 0 : undefined"
-          :aria-label="truncated ? note : undefined"
+          :aria-label="truncated ? prefix + note : undefined"
           @focus="tipVisible = truncated"
           @blur="tipVisible = false"
-        >{{ displayText }}</span>
+        >{{ prefix + displayText }}</span>
       </t-tooltip>
       <span ref="measure" class="cashier-footer-note__text cashier-footer-note__measure" aria-hidden="true" />
     </div>
     <t-button
+      v-if="removable"
       theme="default"
       variant="text"
       size="small"
@@ -36,7 +37,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DeleteIcon } from 'tdesign-icons-vue-next';
 
-const props = defineProps<{ note: string }>();
+const props = withDefaults(defineProps<{
+  note: string;
+  prefix?: string;
+  removable?: boolean;
+}>(), { prefix: '', removable: true });
 defineEmits<{ remove: [] }>();
 
 const textColumn = ref<HTMLElement>();
@@ -52,7 +57,7 @@ function fitNote() {
   if (!probe?.offsetWidth) return;
   const text = props.note.trim();
   const maxHeight = parseFloat(getComputedStyle(probe).lineHeight) * 2;
-  probe.textContent = text;
+  probe.textContent = props.prefix + text;
   truncated.value = probe.offsetHeight > maxHeight;
   if (!truncated.value) {
     displayText.value = text;
@@ -66,7 +71,7 @@ function fitNote() {
   let limit = segments.length - 1;
   while (included < limit) {
     const length = Math.ceil((included + limit) / 2);
-    probe.textContent = segments.slice(0, length).join('').trimEnd() + '...';
+    probe.textContent = props.prefix + segments.slice(0, length).join('').trimEnd() + '...';
     if (probe.offsetHeight <= maxHeight) included = length;
     else limit = length - 1;
   }
@@ -81,5 +86,5 @@ onMounted(() => {
   if (textColumn.value) observer.observe(textColumn.value);
 });
 onBeforeUnmount(() => observer?.disconnect());
-watch(() => props.note, fitNote, { flush: 'post' });
+watch(() => [props.note, props.prefix], fitNote, { flush: 'post' });
 </script>
