@@ -28,7 +28,9 @@ page.on('request', (request) => { if (/^https?:/.test(request.url())) requests.p
 const total = page.locator('.order-panel [data-order-total]');
 const orders = page.locator('[data-order-spec]');
 const groups = page.locator('.catalog-result');
+const pairingResults = page.locator('#catalog-pairing-results');
 const sku = (id) => page.locator('[data-order-spec="' + id + '"]');
+const pairingButton = (id) => sku(id).getByRole('button', { name: '搭配商品', exact: true });
 const card = (id) => page.locator('[data-product="' + id + '"]');
 const specCard = (id) => page.locator('[data-catalog-spec="' + id + '"]');
 const button = (name) => page.getByRole('button', { name, exact: true });
@@ -69,7 +71,7 @@ async function layout() {
     const tracks = getComputedStyle(el('.ds-workspace')).gridTemplateColumns.split(' ').map(parseFloat);
     return {
       searchAboveBrowse: box('.catalog-search-row').bottom <= box('.ds-query-row').top,
-      queryOverflow: query.scrollWidth - query.clientWidth,
+      queryOverflowMode: getComputedStyle(query).overflowX,
       bodyOverflow: body.scrollHeight - body.clientHeight,
       bodyWidth: document.documentElement.scrollWidth,
       split: tracks[0] / el('.ds-workspace').clientWidth,
@@ -93,7 +95,8 @@ try {
   await specCard('812003-02').getByText('6', { exact: true }).waitFor();
   await specCard('812003-02').getByText('¥2,180.00', { exact: true }).waitFor();
   assert.equal(await page.locator('.ds-members th').getByText('操作', { exact: true }).count(), 0);
-  assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 0);
+  assert.equal(await page.locator('.catalog-query__tabs input').count(), 4);
   assert.equal(await page.locator('.ds-receipt tfoot [data-order-total]').count(), 1);
   const sizes = await page.locator('.ds-members tbody tr').evaluateAll((rows) => rows.map((row) => ({
     image: row.querySelector('.bo-thumb').getBoundingClientRect().height,
@@ -101,6 +104,20 @@ try {
   })));
   assert.ok(sizes.every(({ image, nameAndSpec }) => image === 44 && nameAndSpec <= image));
   await capture('01-search-results.png');
+
+  await pairingButton('812003-01').click();
+  await pairingResults.getByRole('heading', { name: '搭配商品', exact: true }).waitFor();
+  await pairingResults.getByText('已选 云白岩板餐桌 · 1.4 m / 云白', { exact: true }).waitFor();
+  assert.equal(await pairingResults.locator('.catalog-result').count(), 2);
+  assert.equal(await specCard('720042-01').getAttribute('draggable'), 'true');
+  await specCard('720042-01').getByText('22', { exact: true }).waitFor();
+  await specCard('720042-01').getByText('¥28.00', { exact: true }).waitFor();
+  await expectTotal('¥2,820.00');
+  await capture('01-pairing.png');
+  await button('关闭搭配商品').click();
+  await pairingResults.waitFor({ state: 'hidden' });
+  assert.equal(await searchInput.inputValue(), '云白岩板');
+  assert.equal(await groups.count(), 2);
 
   await specCard('812003-02').dragTo(selectedZone);
   await expectTotal('¥5,000.00');
@@ -146,7 +163,7 @@ try {
   await visit(cramped, '#01');
   const extreme = await layout();
   assert.equal(extreme.bodyWidth, cramped.width);
-  assert.ok(extreme.searchAboveBrowse && extreme.queryOverflow > 0);
+  assert.ok(extreme.searchAboveBrowse && extreme.queryOverflowMode === 'auto');
   assert.ok(extreme.bodyOverflow > 0);
   assert.ok(Math.abs(extreme.split - 0.6) < 0.005);
   assert.equal(extreme.paneTopOffset, 0);
@@ -160,6 +177,7 @@ try {
   assert.equal(await searchInput.evaluate((element) => document.activeElement === element), true);
   await page.locator('.cashier-query-suggestions').waitFor({ state: 'hidden' });
   assert.equal(await groups.count(), 0);
+  assert.equal(await page.locator('.order-panel').getByRole('button', { name: '搭配商品', exact: true }).count(), 0);
   await page.getByText('搜索后可直接拖入规格', { exact: true }).waitFor();
   await page.locator('.ds-empty-drop').getByText('将规格卡片拖到这里', { exact: true }).waitFor();
   assert.equal(await button('核对订单').isDisabled(), true);
@@ -185,8 +203,26 @@ try {
   await button('查询').click();
   await specCard('812003-03').waitFor();
   assert.equal(await groups.count(), 2);
+  assert.equal(await pairingButton('812003-03').count(), 0);
   await specCard('812003-03').press('Enter');
   await expectTotal('¥2,254.00');
+  await pairingButton('812003-03').click();
+  await pairingResults.getByText('已选 云白岩板餐桌 · 1.6 m / 浅灰', { exact: true }).waitFor();
+  await specCard('720042-01').dragTo(selectedZone);
+  await expectTotal('¥2,282.00');
+  assert.equal(await sku('720042-01').count(), 1);
+  assert.equal(await pairingResults.locator('[data-product="720042"]').count(), 0);
+  await specCard('630012-01').dragTo(selectedZone);
+  await expectTotal('¥2,362.00');
+  await pairingResults.waitFor({ state: 'hidden' });
+  assert.equal(await pairingButton('812003-03').count(), 0);
+  assert.equal(await searchInput.inputValue(), '云白岩板');
+  await sku('630012-01').locator('.ds-pull').dragTo(dropZone);
+  await expectTotal('¥2,282.00');
+  await sku('720042-01').locator('.ds-pull').dragTo(dropZone);
+  await expectTotal('¥2,254.00');
+  await pairingButton('812003-03').waitFor();
+  console.log('订单规格触发搭配入口，直接拖入补选项，补齐后恢复查询');
 
   await searchInput.fill('黄铜');
   await page.getByText('810032', { exact: true }).click();
@@ -204,9 +240,7 @@ try {
   assert.equal(await page.locator('.cashier-product-card').count(), 1);
   await type('成品');
   assert.equal(await page.locator('.cashier-product-card').count(), 3);
-  await type('套装');
-  assert.equal(await page.locator('[data-product]').count(), 0);
-  await page.getByText('套装暂未展示', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 0);
 
   await searchInput.fill('720041');
   await button('查询').click();
@@ -252,12 +286,16 @@ try {
   await writeFile(join(review, 'render.json'), JSON.stringify({
     plan: '01', deviceScaleFactor, chromium: browser.version(), locale: 'zh-CN',
     files: {
+      '01-pairing.png': desktop,
       '01-search-results.png': desktop,
       '01-card-expand.png': desktop,
       '01-compact.png': compact,
       '01-empty.png': wide,
     },
     verified: [
+      '浏览补选去掉套装页签，实际加入的规格有搭配时显示行内入口',
+      '搭配按示例套装成员关系筛出当前订单尚未加入的商品，可查看库存、单价并拖入具体规格',
+      '关闭或补齐搭配后返回原查询，移除补选项后提示恢复',
       '搜索入口优先，名称/ID 与联想查询跨类型，搜索结果按商品分组并显示可售规格、库存和单价',
       '直接拖规格或按 Enter 加入，售罄规格不出现在搜索结果中，同规格累计数量',
       '页签和分类切换到卡片补选，保留右侧已选规格、金额、拖回和订单核对',

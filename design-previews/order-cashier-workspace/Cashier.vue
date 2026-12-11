@@ -24,27 +24,38 @@
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
-              <template v-if="view === 'search'">
+              <CatalogSearchResults
+                v-if="activePairing || (view === 'search' && searchProducts.length)"
+                :id="activePairing ? 'catalog-pairing-results' : undefined"
+                :title="activePairing ? '搭配商品' : undefined"
+                :products="activePairing?.products ?? searchProducts"
+                :remaining="remaining"
+                @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
+                @drag-end="clearDrag"
+                @add="(spec) => addSpec(spec, 1)"
+              >
+                <template v-if="activePairing" #context>
+                  <p class="bo-meta">已选 {{ activePairing.anchor.product.name }} · {{ specName(activePairing.anchor.spec) }}</p>
+                </template>
+                <template v-if="activePairing" #actions>
+                  <t-button theme="default" variant="text" size="small" aria-label="关闭搭配商品" @click="closePairing">
+                    <template #icon><CloseIcon /></template>返回
+                  </t-button>
+                </template>
+              </CatalogSearchResults>
+              <template v-else-if="view === 'search'">
                 <div v-if="!query.keyword" class="catalog-empty">
                   <div class="catalog-search-start">
                     <SearchIcon aria-hidden="true" />
                     <p>搜索后可直接拖入规格</p>
                   </div>
                 </div>
-                <CatalogSearchResults
-                  v-else-if="searchProducts.length"
-                  :products="searchProducts"
-                  :remaining="remaining"
-                  @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
-                  @drag-end="clearDrag"
-                  @add="(spec) => addSpec(spec, 1)"
-                />
                 <div v-else class="catalog-empty">
                   <t-empty description="未找到可售商品" />
                 </div>
               </template>
               <div v-else-if="!visibleProducts.length" class="catalog-empty">
-                <t-empty :description="kind === '套装' ? '套装暂未展示' : '暂无商品'" />
+                <t-empty description="暂无商品" />
               </div>
               <div v-else ref="grid" class="ds-cards">
                 <template v-for="(product, index) in visibleProducts" :key="product.id">
@@ -110,6 +121,9 @@
           :lines="lines"
           :total="total"
           :drop-active="overZone === 'selected'"
+          :pairable-specs="pairableSpecs"
+          :pairing-source="pairingSource"
+          @pairing="togglePairing"
           @quantity="setOrderQuantity"
           @remove="remove"
           @drag-start="(event, spec) => startDrag(event, spec, 'selected')"
@@ -156,7 +170,7 @@ import SingleSpecPicker from './SingleSpecPicker.vue';
 import SpecActions from './SpecActions.vue';
 import {
   defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
-  productsById, specName, specsById,
+  pairingProductsFor, productsById, specName, specsById,
   type CatalogKind, type CatalogView, type OrderLine, type Product, type Query, type Selection, type Spec,
 } from './model';
 
@@ -174,6 +188,7 @@ const activeId = ref<string | null>(null);
 const selected = ref<string | null>(null);
 const quantity = ref(1);
 const reviewOpen = ref(false);
+const pairingSource = ref<string | null>(null);
 const dragging = ref<{ from: DropZone; spec: Spec; amount: number } | null>(null);
 const overZone = ref<DropZone | null>(null);
 const grid = ref<HTMLElement | null>(null);
@@ -189,6 +204,23 @@ const selectedRemaining = computed(() => selectedSpec.value ? remaining(selected
 const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
 const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
 const chosenProducts = computed(() => new Set(lines.value.map(({ product }) => product.id)));
+const pairingsByProduct = computed(() => {
+  const pairings = new Map<string, Product[]>();
+  for (const id of chosenProducts.value) {
+    const products = pairingProductsFor(id).filter((product) => !chosenProducts.value.has(product.id));
+    if (products.length) pairings.set(id, products);
+  }
+  return pairings;
+});
+const pairableSpecs = computed(() => new Set(
+  lines.value.filter((line) => pairingsByProduct.value.has(line.product.id)).map((line) => line.specId),
+));
+const activePairing = computed(() => {
+  const anchor = lines.value.find((line) => line.specId === pairingSource.value);
+  if (!anchor) return null;
+  const products = pairingsByProduct.value.get(anchor.product.id);
+  return products ? { anchor, products } : null;
+});
 const expansionIndex = computed(() => {
   const index = visibleProducts.value.findIndex((product) => product.id === activeId.value);
   if (index < 0) return -1;
@@ -197,6 +229,9 @@ const expansionIndex = computed(() => {
 });
 
 watch(selected, () => { quantity.value = 1; });
+watch(activePairing, (pairing) => {
+  if (!pairing && pairingSource.value) closePairing();
+});
 watch(grid, (element, _, onCleanup) => {
   if (!element) return;
   const syncColumns = () => { columns.value = getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length; };
@@ -255,9 +290,24 @@ function setOrderQuantity(id: string, value: string | number) {
 function remove(id: string) {
   order.value = order.value.filter((item) => item.specId !== id);
 }
+function scrollCatalogToTop() {
+  if (catalogScroll.value) catalogScroll.value.scrollTop = 0;
+}
+function closePairing() {
+  pairingSource.value = null;
+  scrollCatalogToTop();
+}
+function togglePairing(specId: string) {
+  if (pairingSource.value === specId) {
+    closePairing();
+    return;
+  }
+  pairingSource.value = specId;
+  scrollCatalogToTop();
+}
 function resetCatalogPosition() {
   closePicker();
-  if (catalogScroll.value) catalogScroll.value.scrollTop = 0;
+  closePairing();
 }
 function applySearch(value: Query) {
   view.value = 'search';

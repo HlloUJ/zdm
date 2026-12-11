@@ -86,6 +86,13 @@ html:has(.cashier-preview) {
   gap: var(--td-comp-margin-xs) var(--td-comp-margin-s);
 }
 .catalog-results__summary h3 { font: var(--td-font-title-medium); margin: 0; }
+.catalog-results__summary p { margin: var(--td-comp-margin-xxs) 0 0; }
+.catalog-results__summary-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--td-comp-margin-s);
+}
 .catalog-result {
   min-width: 0;
   overflow: auto;
@@ -223,6 +230,9 @@ html:has(.cashier-preview) {
   cursor: grab;
 }
 .order-panel--bundle .ds-members .cashier-member-copy:active { cursor: grabbing; }
+.cashier-order-line--pairable > td:first-child,
+.cashier-order-line--pairable > td:last-child { vertical-align: top; }
+.cashier-pairing-trigger { margin-top: var(--td-comp-margin-xxs); }
 .cashier-member-copy > *,
 .price-table__item > * {
   display: block;

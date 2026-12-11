@@ -1,8 +1,14 @@
 <template>
-  <div class="catalog-results" aria-label="查询结果">
+  <div class="catalog-results" :aria-label="title">
     <header class="catalog-results__summary">
-      <h3>查询结果</h3>
-      <span class="bo-meta">{{ products.length }} 款商品 · {{ count }} 个可售规格</span>
+      <div>
+        <h3>{{ title }}</h3>
+        <slot name="context" />
+      </div>
+      <div class="catalog-results__summary-actions">
+        <span class="bo-meta">{{ products.length }} 款商品 · {{ count }} 个可售规格</span>
+        <slot name="actions" />
+      </div>
     </header>
     <section
       v-for="{ product, specs } in groups"
@@ -47,7 +53,11 @@ import { DragMoveIcon } from 'tdesign-icons-vue-next';
 import ProductPicture from './ProductPicture.vue';
 import { money, specName, stockLabel, type Product, type Spec } from './model';
 
-const props = defineProps<{ products: Product[]; remaining: (item: Spec) => number }>();
+const props = withDefaults(defineProps<{
+  products: Product[];
+  remaining: (item: Spec) => number;
+  title?: string;
+}>(), { title: '查询结果' });
 const emit = defineEmits<{
   'drag-start': [event: DragEvent, spec: Spec];
   'drag-end': [];

@@ -48,6 +48,16 @@
                 <span class="bo-name" :title="row.product.name">{{ row.product.name }}</span>
                 <span class="bo-meta" :title="specName(row.spec)">{{ specName(row.spec) }}</span>
               </div>
+              <t-button
+                v-if="pairableSpecs.has(row.specId)"
+                class="cashier-pairing-trigger"
+                theme="primary"
+                variant="text"
+                size="small"
+                :aria-expanded="pairingSource === row.specId"
+                :aria-controls="pairingSource === row.specId ? 'catalog-pairing-results' : undefined"
+                @click="$emit('pairing', row.specId)"
+              >搭配商品</t-button>
             </template>
             <template #quantity="{ row }">
               <t-input-number
@@ -88,8 +98,15 @@ import PriceTable from './PriceTable.vue';
 import ProductPicture from './ProductPicture.vue';
 import { maxQuantity, specName, type OrderLine, type Spec } from './model';
 
-const props = defineProps<{ lines: OrderLine[]; total: number; dropActive: boolean }>();
+const props = defineProps<{
+  lines: OrderLine[];
+  total: number;
+  dropActive: boolean;
+  pairableSpecs: ReadonlySet<string>;
+  pairingSource: string | null;
+}>();
 defineEmits<{
+  pairing: [id: string];
   remove: [id: string];
   quantity: [id: string, value: string | number];
   'drag-start': [event: DragEvent, spec: Spec];
@@ -104,7 +121,10 @@ const columns = [
   { colKey: 'name', title: '商品' },
   { colKey: 'quantity', title: '数量', width: 128 },
 ];
-const rowAttributes = ({ row }: { row: OrderLine }) => ({ 'data-order-spec': row.specId });
+const rowAttributes = ({ row }: { row: OrderLine }) => ({
+  class: props.pairableSpecs.has(row.specId) ? 'cashier-order-line--pairable' : undefined,
+  'data-order-spec': row.specId,
+});
 const receipt = ref<HTMLElement | null>(null);
 const receiptStyle = useReceiptColumns(receipt, () => [props.lines, props.total]);
 </script>

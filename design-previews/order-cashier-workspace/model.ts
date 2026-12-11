@@ -2,10 +2,10 @@ import table from '../bundle-home/assets/dining-table.jpg';
 import chair from '../bundle-home/assets/dining-chair.jpg';
 import edge from '../bundle-home/assets/table-edge.jpg';
 
-export const kinds = ['全部', '成品', '配件', '套装', '服务'] as const;
+export const kinds = ['全部', '成品', '配件', '服务'] as const;
 export type CatalogKind = (typeof kinds)[number];
 export type CatalogView = 'search' | 'browse';
-export type ProductKind = Exclude<CatalogKind, '全部' | '套装'>;
+export type ProductKind = Exclude<CatalogKind, '全部'>;
 export type Picture = { url: string } | { sprite: number } | { icon: 'install' | 'delivery' };
 
 export interface Spec {
@@ -161,4 +161,15 @@ export function filterCatalog(kind: CatalogKind, query: Query): Product[] {
     if (query.category && query.category !== product.category && query.category !== product.kind) return false;
     return query.productId ? product.id === query.productId : product.id.includes(keyword) || product.name.toLowerCase().includes(keyword);
   });
+}
+
+// 示例套装只记录商品成员，订单仍从这些商品的可售规格中挑选。
+const exampleBundleProducts = [
+  ['812003', '720042', '630012'],
+];
+
+export function pairingProductsFor(productId: string): Product[] {
+  const related = new Set(exampleBundleProducts.filter((members) => members.includes(productId)).flat());
+  related.delete(productId);
+  return related.size ? filterCatalog('全部', defaultQuery()).filter((product) => related.has(product.id)) : [];
 }
