@@ -39,7 +39,6 @@ export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   quantityLimit?: number;
   fixedQuantity?: boolean;
   customized?: boolean;
-  customizationNote?: string;
 }
 
 const spec = (id: string, values: string[], cents: number, stock: number | null): Spec => ({ id, values, cents, stock });

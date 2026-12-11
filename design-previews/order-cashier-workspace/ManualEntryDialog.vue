@@ -2,9 +2,9 @@
   <AdminFormDialog
     ref="editor"
     v-model:visible="visible"
-    header="新增商品"
+    header="添加商品"
     role="dialog"
-    aria-label="新增商品"
+    aria-label="添加商品"
     aria-modal="true"
     :data="draft"
     :confirmation="formConfirmation('create')"

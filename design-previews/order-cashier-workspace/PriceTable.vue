@@ -11,13 +11,10 @@
       <div class="price-table__item">
         <div class="price-table__name">
           <span :title="row.name">{{ row.name }}</span>
-          <t-tag v-if="!row.specId" size="small" variant="light">手动添加</t-tag>
+          <t-tag v-if="!row.specId" class="cashier-manual-tag" size="small" theme="warning" variant="light">手动添加</t-tag>
           <t-tag v-if="row.customized" size="small" variant="light" theme="primary">定制</t-tag>
         </div>
         <small>{{ row.specification }}</small>
-        <small v-if="row.customized && row.customizationNote?.trim()" class="price-table__note">
-          {{ row.customizationNote.trim() }}
-        </small>
       </div>
     </template>
     <template #unit="{ row }"><span class="number">{{ money(row.cents) }}</span></template>

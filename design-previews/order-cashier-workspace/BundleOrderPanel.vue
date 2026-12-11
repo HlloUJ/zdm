@@ -42,26 +42,26 @@
               </div>
               <div class="cashier-order-line__description">
                 <div class="bo-copy cashier-member-copy">
-                  <div class="cashier-order-line__name">
-                    <span class="bo-name" :title="line.name">{{ line.name }}</span>
-                    <t-tag v-if="!line.specId" size="small" variant="light">手动添加</t-tag>
-                  </div>
+                  <span class="bo-name" :title="line.name">{{ line.name }}</span>
                   <span class="bo-meta" :title="line.specification">{{ line.specification }}</span>
                 </div>
                 <div class="cashier-order-line__unit">
                   <span class="bo-meta cashier-order-line__unit-price">
                     单价 <span class="number">{{ money(line.cents) }}</span>
                   </span>
-                  <button
-                    type="button"
-                    class="cashier-custom-toggle"
-                    :aria-pressed="Boolean(line.customized)"
-                    data-order-control
-                    @click="$emit('customize', line.id, { customized: !line.customized })"
-                  >
-                    <CheckIcon v-if="line.customized" aria-hidden="true" />
-                    定制
-                  </button>
+                  <div class="cashier-order-line__tags">
+                    <t-tag v-if="!line.specId" class="cashier-manual-tag" size="small" theme="warning" variant="light">手动添加</t-tag>
+                    <button
+                      type="button"
+                      class="cashier-custom-toggle"
+                      :aria-pressed="Boolean(line.customized)"
+                      data-order-control
+                      @click="$emit('customize', line.id, !line.customized)"
+                    >
+                      <CheckIcon v-if="line.customized" aria-hidden="true" />
+                      定制
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -85,15 +85,6 @@
                 @change="(value: string | number) => $emit('quantity', line.id, value)"
               />
             </div>
-            <label v-if="line.customized" class="cashier-custom-note" data-order-control>
-              <span>定制要求 <small>选填</small></span>
-              <t-textarea
-                :value="line.customizationNote ?? ''"
-                :autosize="{ minRows: 1, maxRows: 3 }"
-                placeholder="请输入客户确认的尺寸、材质或服务要求"
-                @change="(value) => $emit('customize', line.id, { customizationNote: String(value) })"
-              />
-            </label>
           </li>
         </ul>
         <div v-else class="ds-empty-drop">
@@ -116,8 +107,11 @@
         <output class="number" data-order-total aria-label="订单总价">{{ lines.length ? money(total) : '-' }}</output>
       </div>
       <div class="cashier-order-actions">
-        <t-button theme="default" variant="text" size="large" @click="$emit('exit')">退出（或按ESC键）</t-button>
-        <t-button size="large" :disabled="!lines.length" @click="$emit('review')">核对订单 <ChevronRightIcon aria-hidden="true" /></t-button>
+        <OrderNoteSummary v-if="orderNote.trim()" :note="orderNote" @remove="$emit('remove-note')" />
+        <t-button class="cashier-order-actions__submit" size="large" :disabled="!lines.length" @click="$emit('review')">
+          <template #icon><FileAddIcon aria-hidden="true" /></template>
+          下单
+        </t-button>
       </div>
     </footer>
   </aside>
@@ -125,23 +119,25 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { CheckIcon, ChevronRightIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
+import { CheckIcon, DragMoveIcon, FileAddIcon } from 'tdesign-icons-vue-next';
+import OrderNoteSummary from './OrderNoteSummary.vue';
 import ProductPicture from './ProductPicture.vue';
 import { money, type OrderLine } from './model';
 
 const props = defineProps<{
   lines: OrderLine[];
   total: number;
+  orderNote: string;
   dropActive: boolean;
   incoming: boolean;
 }>();
 const emit = defineEmits<{
   remove: [id: string];
   quantity: [id: string, value: string | number];
-  customize: [id: string, change: Pick<OrderLine, 'customized' | 'customizationNote'>];
+  customize: [id: string, customized: boolean];
   'manual-add': [];
   note: [];
-  exit: [];
+  'remove-note': [];
   review: [];
   'drag-start': [event: DragEvent, line: OrderLine];
   'drag-end': [];

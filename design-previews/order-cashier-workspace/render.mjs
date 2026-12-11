@@ -38,7 +38,7 @@ const dropZone = page.locator('.ds-catalog-pane .ds-catalog-scroll');
 const selectedZone = page.locator('.ds-members-pane > .ds-drop-surface');
 const searchInput = page.getByPlaceholder('请输入商品名称/ID/服务', { exact: true });
 const suggestions = page.locator('.cashier-query-suggestions');
-const manualEntry = page.getByRole('dialog', { name: '新增商品', exact: true });
+const manualEntry = page.getByRole('dialog', { name: '添加商品', exact: true });
 const manualLine = (id) => page.locator('[data-order-line="manual-' + id + '"]');
 const noteDialog = page.getByRole('dialog', { name: '订单备注', exact: true });
 
@@ -52,9 +52,9 @@ async function visit(viewport, suffix) {
 async function expectTotal(amount) {
   await total.getByText(amount, { exact: true }).waitFor();
 }
-async function capture(file) {
+async function capture(file, keepPointer = false) {
   if (checkOnly) return;
-  await page.mouse.move(1, 1);
+  if (!keepPointer) await page.mouse.move(1, 1);
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, (image) => image.decode()));
@@ -83,6 +83,11 @@ async function layout() {
 try {
   await visit(desktop, '?capture#01');
   await expectTotal('¥2,820.00');
+  const header = page.locator('.cashier-header');
+  await header.getByRole('heading', { name: '收银台', exact: true }).waitFor();
+  await header.locator('.cashier-header__logo .t-icon-wallet').waitFor();
+  await header.getByRole('button', { name: '退出（或按ESC键）', exact: true }).waitFor();
+  assert.equal(await page.locator('.cashier-order-footer').getByRole('button', { name: '退出（或按ESC键）' }).count(), 0);
   assert.equal(await searchInput.inputValue(), '云白岩板');
   assert.equal(await orders.count(), 3);
   assert.equal(await groups.count(), 2);
@@ -196,7 +201,7 @@ try {
   await addedQuantity.press('Tab');
   await expectTotal('¥7,180.00');
   await sku('812003-02').locator('[data-line-total]').getByText('¥4,360.00', { exact: true }).waitFor();
-  await button('核对订单').click();
+  await button('下单').click();
   await page.getByRole('dialog').getByText('¥7,180.00', { exact: true }).waitFor();
   await button('返回收银台').click();
 
@@ -254,7 +259,7 @@ try {
   assert.equal(await page.locator('.order-panel').getByRole('button', { name: '搭配套装', exact: true }).count(), 0);
   await page.getByText('搜索后可直接将商品规格拖入已选商品', { exact: true }).waitFor();
   await page.locator('.ds-empty-drop').getByText('将规格卡片拖到这里', { exact: true }).waitFor();
-  assert.equal(await button('核对订单').isDisabled(), true);
+  assert.equal(await button('下单').isDisabled(), true);
   await capture('01-empty.png');
   await searchInput.fill('2');
   await suggestions.getByText('云白岩板餐桌', { exact: true }).waitFor();
@@ -294,10 +299,15 @@ try {
   await sku('810032-01').locator('.cashier-order-line__quantity').getByRole('button').last().click();
   await expectTotal('¥64.00');
   assert.equal(await orders.count(), 1);
-  const accessoryCustomization = sku('810032-01').getByRole('button', { name: '定制', exact: true });
+  const accessoryLine = sku('810032-01');
+  const accessoryCustomization = accessoryLine.getByRole('button', { name: '定制', exact: true });
+  const accessoryHeight = (await accessoryLine.boundingBox()).height;
   await accessoryCustomization.click();
   assert.equal(await accessoryCustomization.getAttribute('aria-pressed'), 'true');
+  assert.equal(await accessoryLine.locator('textarea').count(), 0);
+  assert.equal((await accessoryLine.boundingBox()).height, accessoryHeight);
   await accessoryCustomization.click();
+  assert.equal(await accessoryCustomization.getAttribute('aria-pressed'), 'false');
 
   await searchInput.fill('812003');
   await searchInput.press('Enter');
@@ -375,6 +385,7 @@ try {
   await expectTotal('¥2,820.00');
   const openManualEntry = button('手动添加');
   const openNote = button('订单备注');
+  const noteInput = noteDialog.getByPlaceholder('请输入备注', { exact: true });
   const addManualItem = manualEntry.getByRole('button', { name: '确认新增', exact: true });
   assert.ok(await openManualEntry.evaluate((entry) => {
     const pane = entry.closest('.ds-members-pane');
@@ -385,6 +396,32 @@ try {
     return note.right <= action.left && action.top >= resultsBottom - 1 && action.bottom < bounds.bottom
       && action.left > bounds.left + bounds.width / 2;
   }));
+  const placeOrderBounds = await button('下单').boundingBox();
+  assert.ok(placeOrderBounds.width < (await orderFooter.boundingBox()).width / 2);
+  assert.ok(await button('下单').evaluate((element) => {
+    const icon = element.querySelector('.t-icon-file-add');
+    const label = element.querySelector('.t-button__text');
+    return icon && label && (icon.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }));
+  assert.equal(await button('下单').locator('.t-icon-chevron-right').count(), 0);
+
+  await openNote.click();
+  await noteInput.waitFor();
+  assert.equal(await noteDialog.getByText('备注：', { exact: true }).count(), 0);
+  const noteGeometry = await noteInput.evaluate((input) => ({
+    dialogWidth: input.closest('.t-dialog').offsetWidth,
+    bodyWidth: input.closest('.t-dialog__body').offsetWidth,
+    width: input.offsetWidth,
+    height: input.offsetHeight,
+    lineHeight: parseFloat(getComputedStyle(input).lineHeight),
+  }));
+  assert.equal(noteGeometry.dialogWidth, 480);
+  assert.ok(Math.abs(noteGeometry.width - noteGeometry.bodyWidth) < 1, JSON.stringify(noteGeometry));
+  assert.ok(noteGeometry.height >= noteGeometry.lineHeight * 4, JSON.stringify(noteGeometry));
+  await capture('01-order-note.png');
+  await page.keyboard.press('Escape');
+  await noteDialog.waitFor({ state: 'hidden' });
+
   await openManualEntry.click();
   await manualEntry.waitFor();
   assert.equal(await manualEntry.locator('.t-form__item').count(), 4);
@@ -413,7 +450,6 @@ try {
     { name: '加长黄铜拉手', spec: '160 mm / 拉丝黄铜', price: '58.25', total: '¥3,377.25' },
     { name: '夜间上门安装', spec: '工作日 20:00 后', price: '180', total: '¥3,557.25' },
   ];
-  const customNote = '台面四角倒圆，按客户确认的色板制作';
   for (const [index, sample] of sampleItems.entries()) {
     await openManualEntry.click();
     assert.equal(await manualName.inputValue(), '');
@@ -436,7 +472,8 @@ try {
     await expectTotal(sample.total);
     const row = manualLine(index + 1);
     await row.getByText(sample.name, { exact: true }).waitFor();
-    await row.getByText('手动添加', { exact: true }).waitFor();
+    const sourceTag = row.locator('.cashier-order-line__tags .t-tag--warning');
+    await sourceTag.getByText('手动添加', { exact: true }).waitFor();
     await row.getByText(sample.spec, { exact: true }).waitFor();
     assert.equal(await row.getAttribute('data-order-spec'), null);
     assert.equal(await row.locator('.cashier-order-line__quantity input').inputValue(), '1');
@@ -447,8 +484,12 @@ try {
     assert.equal(await customize.getAttribute('aria-pressed'), 'false');
     await customize.click();
     assert.equal(await customize.getAttribute('aria-pressed'), 'true');
+    assert.equal(await row.locator('textarea').count(), 0);
+    const sourceBounds = await sourceTag.boundingBox();
+    const customizeBounds = await customize.boundingBox();
+    assert.ok(sourceBounds.x + sourceBounds.width <= customizeBounds.x);
+    assert.ok(Math.abs(sourceBounds.y + sourceBounds.height / 2 - customizeBounds.y - customizeBounds.height / 2) < 1);
     if (!index) {
-      await row.locator('textarea').fill(customNote);
       await row.locator('.cashier-order-line__quantity').getByRole('button').last().click();
       await expectTotal('¥3,319.00');
     }
@@ -464,32 +505,70 @@ try {
   await manualLine(2).locator('.cashier-order-line__quantity').getByRole('button').last().click();
   await expectTotal('¥3,615.50');
 
+  const footerBeforeNote = await orderFooter.boundingBox();
+  const noteSummary = orderFooter.locator('.cashier-footer-note__summary');
+  const noteTooltip = page.locator('.cashier-footer-note-tooltip__text');
   await openNote.click();
-  const noteInput = noteDialog.getByPlaceholder('请输入备注', { exact: true });
-  const note = ('周六15:30送货，进门前联系；编号 A-7。' + '中7、A+'.repeat(40)).slice(0, 200);
+  const note = '周六 15:30 后送货，出发前请提前半小时联系。送货地址是南区 3 栋 2 单元 1602 室。'
+    + '车辆可从南门进入，停在 A-7 卸货位，进入小区前联系门岗登记。餐桌请先搬进餐厅，桌面靠窗摆放。'
+    + '餐椅和隔热餐垫放在餐边柜旁，同城配送请和安装师傅约同一时段。'
+    + '安装完请检查桌腿与地面是否平稳，保留保修卡和安装说明。纸箱先放玄关，客户检查完再带走。'
+    + '如需改期，请先确认客户新的到家时间，再通知配送和安装。谢谢！';
+  assert.equal(note.length, 200);
   await noteInput.fill(note);
   await page.keyboard.insertText('余');
   assert.equal(await noteInput.inputValue(), note);
   await noteDialog.getByText('200/200', { exact: true }).waitFor();
   await noteDialog.getByRole('button', { name: '确认保存', exact: true }).click();
   await noteDialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('.cashier-footer-note__summary')?.textContent.endsWith('...'));
+  const wideSummary = await noteSummary.textContent();
+  assert.ok(wideSummary.endsWith('...') && note.startsWith(wideSummary.slice(0, -3)));
+  assert.ok(await noteSummary.evaluate((element) => element.offsetHeight === 2 * parseFloat(getComputedStyle(element).lineHeight)));
+  assert.deepEqual(await orderFooter.boundingBox(), footerBeforeNote);
+  await page.setViewportSize(compact);
+  await page.waitForFunction((length) =>
+    document.querySelector('.cashier-footer-note__summary').textContent.length < length, wideSummary.length);
+  await page.setViewportSize(wide);
+  await orderFooter.getByText(wideSummary, { exact: true }).waitFor();
+  await page.locator('.ds-members').evaluate((list) => { list.scrollTop = 0; });
+  await noteSummary.hover();
+  await noteTooltip.waitFor();
+  assert.equal(await noteTooltip.textContent(), note);
+  await page.locator('.zdm-admin-feedback').filter({ hasText: '已保存' }).first().waitFor({ state: 'hidden' });
+  await capture('01-order-note-summary.png', true);
+  await page.mouse.move(1, 1);
+  await noteTooltip.waitFor({ state: 'hidden' });
+
   await openNote.click();
   assert.equal(await noteInput.inputValue(), note);
   await noteInput.fill('取消后不保留的草稿');
   await page.keyboard.press('Escape');
   await noteDialog.waitFor({ state: 'hidden' });
 
-  await button('核对订单').click();
+  await button('下单').click();
   const orderReview = page.getByRole('dialog', { name: '核对订单', exact: true });
   await orderReview.waitFor();
   const reviewedManual = orderReview.getByRole('row').filter({ hasText: '现场样品餐桌' });
-  await reviewedManual.getByText('手动添加', { exact: true }).waitFor();
+  await reviewedManual.locator('.t-tag--warning').getByText('手动添加', { exact: true }).waitFor();
   await reviewedManual.getByText('定制', { exact: true }).waitFor();
-  await reviewedManual.getByText(customNote, { exact: true }).waitFor();
   await reviewedManual.getByText('¥499.00', { exact: true }).waitFor();
   await orderReview.getByText('¥3,615.50', { exact: true }).waitFor();
   assert.equal(await orderReview.locator('.review-note p').textContent(), note);
   await button('返回收银台').click();
+
+  await button('删除订单备注').click();
+  await noteSummary.waitFor({ state: 'hidden' });
+  await openNote.click();
+  assert.equal(await noteInput.inputValue(), '');
+  await noteInput.fill('周六到店自提。');
+  await noteDialog.getByRole('button', { name: '确认保存', exact: true }).click();
+  await noteDialog.waitFor({ state: 'hidden' });
+  assert.equal(await noteSummary.textContent(), '周六到店自提。');
+  assert.equal(await noteSummary.getAttribute('tabindex'), null);
+  await button('删除订单备注').click();
+  await noteSummary.waitFor({ state: 'hidden' });
+  assert.deepEqual(await orderFooter.boundingBox(), footerBeforeNote);
 
   await manualLine(3).locator('[data-line-total]').dragTo(dropZone);
   await expectTotal('¥3,435.50');
@@ -501,11 +580,11 @@ try {
   await searchInput.press('Enter');
   await page.getByText('未找到可售商品', { exact: true }).waitFor();
   await manualLine(1).getByText('现场样品餐桌', { exact: true }).waitFor();
-  console.log('新增商品校验、可选图片、默认图、订单备注上限及拖回删除通过');
+  console.log('添加商品、定制标签、备注布局和上限、下单及拖回删除通过');
 
   await visit(wide, '#01');
   await expectTotal('¥2,820.00');
-  await button('核对订单').click();
+  await button('下单').click();
   await orderReview.waitFor();
   await page.keyboard.press('Escape');
   await orderReview.waitFor({ state: 'hidden' });
@@ -537,6 +616,8 @@ try {
       '01-compact.png': compact,
       '01-empty.png': wide,
       '01-manual-entry.png': wide,
+      '01-order-note.png': wide,
+      '01-order-note-summary.png': wide,
     },
     verified: [
       '搜索框使用请输入商品名称/ID/服务，按回车或从联想项进入规格',
@@ -550,10 +631,13 @@ try {
       '已入单的规格标为浅蓝和勾选图标，同一规格重复拖拽或按 Enter 时数量不变',
       '订单缩略图与名称、规格、单价的三行高度一致，整行可拖回，数量控件可独立操作',
       '已选商品右下角提供订单备注和手动添加，订单备注在左，最多可输入200个字符并随单核对',
+      '订单备注使用480px公共弹窗，输入框占满正文宽度并初始显示四行',
+      '底部备注最多两行，超长显示三个点并悬浮查看全文，删除后备注编辑框为空',
       '空单和有商品时，订单总价区的高度与位置一致',
-      '新增商品可上传图片或使用默认图，商品名称、规格和单价同时校验并按统一文案反馈',
+      '添加商品可上传图片或使用默认图，商品名称、规格和单价同时校验并按统一文案反馈',
       '手动录入成品现货、配件和服务，拖回左侧直接移除且不出现在候选区',
-      '手动添加标签与定制标记可同时显示，定制要求跟随该条订单明细',
+      '定制可独立切换，橙色手动添加标签排在定制前，两者随订单明细核对',
+      '顶部栏左侧为收银台标识和标题，退出在右侧，底部下单使用前置单据图标',
       '1225 × 860、820 × 440 搭配保留在待选区内，订单总价及核对可见，空态可直接搜索',
       '退出、浮层关闭顺序及离线无网络请求和页面错误',
     ],

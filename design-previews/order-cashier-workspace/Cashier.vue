@@ -1,5 +1,16 @@
 <template>
   <main class="cashier" data-plan="01" aria-label="收银台">
+    <header class="cashier-header">
+      <div class="cashier-header__brand">
+        <span class="cashier-header__logo"><WalletIcon aria-hidden="true" /></span>
+        <h1>收银台</h1>
+      </div>
+      <div class="cashier-header__actions">
+        <slot name="preview-tools" />
+        <t-button theme="default" variant="text" size="large" @click="emit('exit')">退出（或按ESC键）</t-button>
+      </div>
+    </header>
+
     <div class="cashier__body">
       <div class="ds-workspace cashier__bundle-workspace">
         <section
@@ -49,15 +60,16 @@
         <BundleOrderPanel
           :lines="order"
           :total="total"
+          :order-note="orderNote"
           :drop-active="overZone === 'selected'"
           :incoming="dragging?.from === 'catalog'"
           @quantity="setOrderQuantity"
           @customize="setCustomization"
           @remove="remove"
-          @exit="emit('exit')"
           @review="reviewOpen = true"
           @manual-add="openManualDialog"
           @note="openOrderNote"
+          @remove-note="orderNote = ''"
           @drag-start="startOrderDrag"
           @drag-end="clearDrag"
           @drag-over="allowDrop($event, 'selected')"
@@ -76,12 +88,13 @@
       aria-label="订单备注"
       aria-modal="true"
       :data="noteDraft"
+      :label-width="0"
       :confirmation="formConfirmation('edit')"
       confirm-function="save"
       @confirm="saveOrderNote"
     >
-      <t-form-item label="备注" name="text">
-        <t-textarea v-model="noteDraft.text" placeholder="请输入备注" :maxlength="200" :autosize="{}" />
+      <t-form-item name="text">
+        <t-textarea v-model="noteDraft.text" placeholder="请输入备注" :maxlength="200" :autosize="{ minRows: 4 }" />
       </t-form-item>
     </AdminFormDialog>
 
@@ -109,7 +122,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { SearchIcon } from 'tdesign-icons-vue-next';
+import { SearchIcon, WalletIcon } from 'tdesign-icons-vue-next';
 import { AdminFormDialog, adminFeedback } from '@/components/foundation';
 import { formConfirmation } from '@/components/foundation/actions/confirmation';
 import defaultProductImage from '@/pages/store-services/default-image.png';
@@ -200,9 +213,9 @@ function setOrderQuantity(id: string, value: string | number) {
     line.quantity = Math.min(amount, line.quantityLimit ?? amount);
   }
 }
-function setCustomization(id: string, change: Pick<OrderLine, 'customized' | 'customizationNote'>) {
+function setCustomization(id: string, customized: boolean) {
   const line = order.value.find((item) => item.id === id);
-  if (line) Object.assign(line, change);
+  if (line) line.customized = customized;
 }
 function remove(id: string) {
   order.value = order.value.filter((item) => item.id !== id);
