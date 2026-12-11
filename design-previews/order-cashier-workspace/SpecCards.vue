@@ -1,5 +1,5 @@
 <template>
-  <ul class="cashier-specs" :aria-label="selectable ? '商品规格' : '可售规格'">
+  <ul class="cashier-specs" :class="{ 'cashier-specs--compact': compact }" :aria-label="selectable ? '商品规格' : '可售规格'">
     <li
       v-for="spec in specs"
       :key="spec.id"
@@ -7,6 +7,7 @@
       :class="{ 'spec-card--selected': selected === spec.id }"
       :data-catalog-spec="spec.id"
       :draggable="remaining(spec) > 0"
+      :aria-disabled="remaining(spec) <= 0 ? true : undefined"
       :tabindex="!selectable && remaining(spec) > 0 ? 0 : undefined"
       :title="dragHint(spec)"
       @dragstart="$emit('drag-start', $event, spec)"
@@ -18,12 +19,12 @@
         <t-radio v-if="selectable" :value="spec.id" :disabled="remaining(spec) <= 0" :aria-label="specName(spec)" />
         <span class="cashier-specs__name">{{ specName(spec) }}</span>
       </span>
-      <span class="bo-meta">
+      <span v-if="!compact" class="bo-meta">
         <template v-if="spec.stock !== null && remaining(spec) > 0">库存 </template><span class="number">{{ availableStock(spec) }}</span>
       </span>
       <span class="cashier-specs__price">
-        <small class="bo-meta">单价</small>
-        <strong class="number">{{ money(spec.cents) }}</strong>
+        <small v-if="!compact" class="bo-meta">单价</small>
+        <span class="number cashier-specs__amount">{{ money(spec.cents) }}</span>
       </span>
     </li>
   </ul>
@@ -36,6 +37,7 @@ import { money, specName, stockLabel, type Spec } from './model';
 const props = defineProps<{
   specs: Spec[];
   remaining: (item: Spec) => number;
+  compact?: boolean;
   selectable?: boolean;
   selected?: string | null;
 }>();
@@ -51,7 +53,7 @@ function availableStock(spec: Spec) {
 }
 
 function dragHint(spec: Spec) {
-  if (props.remaining(spec) <= 0) return undefined;
+  if (props.remaining(spec) <= 0) return props.compact ? availableStock(spec) : undefined;
   return props.selectable ? '拖到已选商品区可加入' : '拖入已选商品区或按 Enter 加入';
 }
 

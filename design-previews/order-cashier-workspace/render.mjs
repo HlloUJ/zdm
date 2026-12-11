@@ -94,14 +94,21 @@ try {
   assert.equal(await page.locator('[data-product][draggable="true"]').count(), 0);
   assert.equal(await specCard('812003-02').getAttribute('draggable'), 'true');
   assert.equal(await specCard('812003-04').count(), 0);
-  await specCard('812003-02').getByText('6', { exact: true }).waitFor();
   await specCard('812003-02').getByText('¥2,180.00', { exact: true }).waitFor();
+  const mainCards = card('812003').locator('.spec-card');
+  const mainCardPositions = await mainCards.evaluateAll((cards) =>
+    cards.map((element) => element.getBoundingClientRect().top));
+  assert.equal(mainCardPositions.length, 3);
+  assert.equal(new Set(mainCardPositions).size, 1);
+  assert.equal(await mainCards.getByText(/库存|单价/).count(), 0);
+  assert.equal(await specCard('812003-02').locator('.cashier-specs__amount').evaluate((element) => getComputedStyle(element).fontWeight), '400');
   assert.equal(await page.locator('.order-panel table').count(), 0);
   assert.equal(await page.locator('.order-panel').getByText('搭配商品', { exact: true }).count(), 0);
   assert.equal(await pairingResults.count(), 0);
   assert.equal(await page.getByRole('radio', { name: '套装', exact: true }).count(), 0);
   assert.equal(await page.locator('.catalog-query__tabs input').count(), 4);
   assert.equal(await page.locator('.cashier-order-footer [data-order-total]').count(), 1);
+  assert.equal(await orders.first().evaluate((row) => getComputedStyle(row).borderBottomStyle), 'dashed');
   await sku('812019-01').locator('.cashier-order-line__unit').getByText('¥360.00', { exact: true }).waitFor();
   await sku('812019-01').locator('[data-line-total]').getByText('¥720.00', { exact: true }).waitFor();
   const sizes = await orders.evaluateAll((rows) => rows.map((row) => ({
@@ -115,11 +122,16 @@ try {
   await pairingResults.getByRole('heading', { name: '搭配商品', exact: true }).waitFor();
   assert.equal(await resultProduct('812003').getAttribute('aria-pressed'), 'true');
   assert.equal(await pairingResults.evaluate((panel) => panel.previousElementSibling.dataset.product), '812003');
-  assert.equal(await pairingResults.locator('.catalog-pairing-product').count(), 2);
+  const pairingItems = pairingResults.locator('.catalog-pairing-product');
+  const pairingPositions = await pairingItems.evaluateAll((items) =>
+    items.map((element) => element.getBoundingClientRect().top));
+  assert.equal(pairingPositions.length, 2);
+  assert.equal(new Set(pairingPositions).size, 1);
   assert.equal(await groups.count(), 2);
   assert.equal(await specCard('720042-01').getAttribute('draggable'), 'true');
-  await specCard('720042-01').getByText('22', { exact: true }).waitFor();
   await specCard('720042-01').getByText('¥28.00', { exact: true }).waitFor();
+  assert.equal(await pairingItems.getByText(/库存|单价/).count(), 0);
+  assert.equal(await specCard('720042-01').locator('.cashier-specs__amount').evaluate((element) => getComputedStyle(element).fontWeight), '400');
   await expectTotal('¥2,820.00');
   await capture('01-pairing.png');
   await resultProduct('812041').click();
@@ -131,6 +143,10 @@ try {
   await expectTotal('¥5,000.00');
   assert.equal(await orders.count(), 4);
   const addedQuantity = sku('812003-02').locator('input');
+  await addedQuantity.fill('6');
+  await addedQuantity.press('Tab');
+  await expectTotal('¥15,900.00');
+  assert.equal(await specCard('812003-02').getAttribute('draggable'), 'false');
   await addedQuantity.fill('2');
   await addedQuantity.press('Tab');
   await expectTotal('¥7,180.00');
@@ -324,7 +340,8 @@ try {
       '精确商品 ID、搜索联想及点击模糊查询中的商品均可确定主商品，搭配紧邻主商品展示',
       '搭配按示例套装成员关系筛出当前订单尚未加入的商品，可在主商品入单前拖入搭配规格',
       '切换商品更新搭配，主商品规格入单时保留搭配，补齐后保留原搜索结果',
-      '搜索入口优先，名称/ID 与联想查询跨类型，搜索结果按商品分组并显示可售规格、库存和单价',
+      '主商品和搭配规格统一显示规格名及常规字重价格，桌面三规格一行、两搭配商品一行',
+      '搜索入口优先，名称/ID 与联想查询跨类型，已选规格行以短虚线分隔',
       '直接拖规格或按 Enter 加入，售罄规格不出现在搜索结果中，同规格累计数量',
       '订单单行集中展示名称、规格、单价、数量和小计，调整数量后同步更新小计和底部总价',
       '页签和分类切换到卡片补选，保留右侧已选规格、金额、拖回和订单核对',

@@ -23,6 +23,7 @@
           </span>
         </button>
         <SpecCards
+          compact
           :specs="specs"
           :remaining="remaining"
           @drag-start="(event, spec) => $emit('drag-start', event, spec)"
@@ -49,6 +50,7 @@
             </div>
           </div>
           <SpecCards
+            compact
             :specs="inStockSpecs(pairing)"
             :remaining="remaining"
             @drag-start="(event, spec) => $emit('drag-start', event, spec)"
