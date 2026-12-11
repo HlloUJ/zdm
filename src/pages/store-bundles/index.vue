@@ -67,7 +67,6 @@
     </Transition>
     <SelectionDetail
       :detail="detail?.record ?? null"
-      :pending-store-spec-ids="detail?.pendingSpecIds"
       preserve-sku-order
       @close="detail = null"
     >
@@ -196,7 +195,7 @@ const editing = shallowRef<{
   products: Product[];
   trees: Record<'finished' | 'accessory', CategoryNode[]>;
 } | null>(null);
-const detail = shallowRef<(ReturnType<typeof bundleProductDetail> & { product: Product; canAdd: boolean }) | null>(null);
+const detail = shallowRef<{ record: ReturnType<typeof bundleProductDetail>; product: Product; canAdd: boolean } | null>(null);
 const pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(
   null,
 );
@@ -428,7 +427,7 @@ async function openDetail(p: Product) {
     if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;
     refreshDisplayedProduct(latest.product, latest.canAdd);
     detail.value = {
-      ...bundleProductDetail(type, latest.product, latest.information),
+      record: bundleProductDetail(type, latest.product, latest.information),
       product: latest.product,
       canAdd: latest.canAdd,
     };

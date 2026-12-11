@@ -1,20 +1,23 @@
 import type { CenterDetail, CenterSku, ProductType } from '@/services/storeSelectionCenter';
-import type { StoreFinishedProduct } from '@/services/storeFinishedStock';
+import type { StoreFinishedProduct, StoreSkuPrice } from '@/services/storeFinishedStock';
+import { orderLayeredRows } from '@/pages/finished-stock/management/layeredSpecs';
 import { dimensionsWithRemovedSpecs, mergeRemovedSpecRows } from '@/pages/finished-stock/shared/inlineRemovedSpecs';
 import type { Product } from './bundleModel';
 
-export function bundleProductDetail(type: ProductType, product: Product, information: StoreFinishedProduct) {
+type DetailSku = CenterSku & Pick<StoreSkuPrice, 'specGroupIds'>;
+
+export function bundleProductDetail(type: ProductType, product: Product, information: StoreFinishedProduct): CenterDetail {
   const ids = new Set(information.skus.map(({ skuId }) => skuId));
   const pending = (information.specChanges ?? []).filter(
     (task) => task.state === 'removed' && !task.handled && task.snapshot?.variant && !ids.has(task.skuId),
   );
   const history = new Map(pending.map((task) => [task.skuId, task.snapshot]));
-  const active: CenterSku[] = information.skus.map((sku) => ({
+  const active: DetailSku[] = information.skus.map((sku) => ({
     ...sku,
     displayMode: sku.displayMode ?? 'single',
     partnerPrice: information.storeCategoryId ? sku.salePrice : null,
   }));
-  const removed: CenterSku[] = pending.map(({ skuId, snapshot }) => {
+  const removed: DetailSku[] = pending.map(({ skuId, snapshot }) => {
     const variant = snapshot!.variant!;
     return {
       ...variant,
@@ -26,7 +29,22 @@ export function bundleProductDetail(type: ProductType, product: Product, informa
     };
   });
 
-  const record: CenterDetail = {
+  const dimensions = dimensionsWithRemovedSpecs(information.specDimensions ?? [], pending, true);
+  const skus = mergeRemovedSpecRows(active, removed, (sku) => sku.skuId, (sku) => history.get(sku.skuId));
+  const mode = active[0]?.displayMode ?? skus[0]?.displayMode;
+  const orderedSkus = mode === 'layered' && dimensions.length
+    ? orderLayeredRows(skus.map((sku) => ({
+        ...sku.salesAttributes,
+        material: sku.material ?? sku.salesAttributes?.material,
+        length: sku.lengthValue ?? sku.salesAttributes?.length,
+        color: sku.color ?? sku.salesAttributes?.color,
+        size: sku.sizeValue ?? sku.salesAttributes?.size,
+        specGroupIds: sku.specGroupIds,
+        sku,
+      })), dimensions).map(({ sku }) => sku)
+    : skus;
+
+  return {
     product: {
       type,
       id: information.productId,
@@ -54,9 +72,8 @@ export function bundleProductDetail(type: ProductType, product: Product, informa
         ...Object.assign({}, ...pending.map((task) => task.snapshot?.attributeNames)),
         ...information.attributeNames,
       },
-      specDimensions: dimensionsWithRemovedSpecs(information.specDimensions ?? [], pending, true),
-      skus: mergeRemovedSpecRows(active, removed, (sku) => sku.skuId, (sku) => history.get(sku.skuId)),
+      specDimensions: dimensions,
+      skus: orderedSkus,
     },
   };
-  return { record, pendingSpecIds: pending.map((task) => task.skuId) };
 }

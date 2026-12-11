@@ -67,9 +67,14 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
           editVersion: 'v1', productId: 19, name: product.name, storeCategoryId: 3, storeCategoryName: '护角',
           totalStock: 2, imageUrls: [productImage], attributes: [], attributeNames: {}, specDimensions: [],
           skus: [
-            { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
             { skuId: 2, label: '零元规格', stock: 1, salePrice: 0 },
+            { skuId: 1, label: '缺价规格', stock: 1, salePrice: null },
           ],
+          specChanges: [{
+            skuId: 3, state: 'removed', handled: false, snapshot: {
+              skuPosition: 1, variant: { variantLabel: '原有规格', displayMode: 'single', stock: 1, salePrice: 10 },
+            },
+          }],
         },
       };
     if (path.endsWith('/store-bundles/save') && route.request().method() === 'POST') data = 42;
@@ -101,7 +106,10 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(page.locator('.bh-full-name-tip:visible')).toHaveText(product.name);
   await listTitle.click();
   const detailDrawer = page.locator('.t-drawer--open');
-  await expect(detailDrawer.locator('.selection-sales-table')).toBeVisible();
+  await expect(detailDrawer.locator('.selection-sales-table tbody td:first-child')).toHaveText([
+    '零元规格', '原有规格', '缺价规格',
+  ]);
+  await expect(detailDrawer.getByRole('columnheader', { name: '状态', exact: true })).toHaveCount(0);
   await expect(detailDrawer.locator('.media-stage')).toHaveCSS('background-color', 'rgb(243, 243, 243)');
   const detailImage = detailDrawer.locator('.media-stage > img');
   await expect(detailImage).toHaveCSS('object-fit', 'contain');
@@ -445,7 +453,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await expect(page.getByRole('button',{name:'批量删除'})).toBeEnabled();
 });
 
-test('套装列表、选品详情和编辑使用本店最新规格及待处理状态', async ({ page }) => {
+test('套装详情按供应链规格顺序显示，编辑读取本店最新数据', async ({ page }) => {
   const user = {
     id: 11, name: '店员', identityId: 8, tenantId: 1, storeId: 2, storeType: 'cityPartner', clientCode: 'admin',
     roles: ['STORE_ADMIN'], dataPermission: 'all', permissions: ['store.bundle-management.manage'],
@@ -479,18 +487,26 @@ test('套装列表、选品详情和编辑使用本店最新规格及待处理�
       information: {
         productId: 53, storeCategoryId: 3, storeCategoryName: '桌腿', totalStock: 1, imageUrls: [productImage],
         attributes: [], attributeNames: {},
-        specDimensions: [{ key: 'attribute_58', name: '销售属性2（共享）', values: ['1'] }],
-        skus: [{
-          skuId: 1, label: '1', stock: 1, salePrice: 120, displayMode: 'layered',
-          salesAttributes: { attribute_58: '1' },
-        }],
+        specDimensions: [
+          { key: 'attribute_57', name: '销售属性1（共享）', values: ['选项2', '选项1'] },
+          { key: 'attribute_58', name: '销售属性2（共享）', values: ['2', '1', '3.00'] },
+        ],
+        skus: [
+          ['选项2', '2'], ['选项2', '1'], ['选项1', '2'], ['选项1', '1'], ['选项1', '3.00'],
+        ].map(([group, value], index) => ({
+          skuId: index + 1, label: group + ' / ' + value, stock: 1, salePrice: 120, displayMode: 'layered',
+          salesAttributes: { attribute_57: group, attribute_58: value },
+        })),
         specChanges: [{
-          skuId: 2, state: 'removed', handled: removedByStore, supplierRemoved: true,
+          skuId: 6, state: 'removed', handled: removedByStore, supplierRemoved: true,
           snapshot: {
-            skuPosition: 1,
-            dimensions: [{ key: 'attribute_58', name: '销售属性2（共享）', values: ['3.00'], valuePosition: 1 }],
-            variant: { variantLabel: '3.00', stock: 1, displayMode: 'layered', salePrice: 180,
-              salesAttributes: { attribute_58: '3.00' } },
+            skuPosition: 5,
+            dimensions: [
+              { key: 'attribute_57', name: '销售属性1（共享）', values: ['选项2'], valuePosition: 0 },
+              { key: 'attribute_58', name: '销售属性2（共享）', values: ['3.00'], valuePosition: 2 },
+            ],
+            variant: { variantLabel: '选项2 / 3.00', stock: 1, displayMode: 'layered', salePrice: 180,
+              salesAttributes: { attribute_57: '选项2', attribute_58: '3.00' } },
           },
         }],
       },
@@ -499,16 +515,28 @@ test('套装列表、选品详情和编辑使用本店最新规格及待处理�
   });
   await page.goto('/store/bundle-management');
   const detail = page.locator('.t-drawer--open .selection-sales-table');
-  const pending = detail.getByRole('row').filter({ hasText: '3.00' });
+  const pending = detail.getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: '选项2', exact: true }) })
+    .filter({ has: page.getByRole('cell', { name: '3.00', exact: true }) });
+  const verifySpecifications = async () => {
+    await expect(detail.getByRole('columnheader')).toHaveText([
+      '销售属性1（共享）', '销售属性2（共享）', '价格', '可供库存',
+    ]);
+    await expect(detail.locator('tbody td:nth-child(-n+2)')).toHaveText([
+      '选项2', '2', '选项2', '1', '选项2', '3.00',
+      '选项1', '2', '选项1', '1', '选项1', '3.00',
+    ]);
+    await expect(pending).toContainText('¥180.00');
+    await expect(detail.getByText('待门店处理', { exact: true })).toHaveCount(0);
+  };
   await page.locator('.bh-members-row').getByRole('button', { name: product.name }).click();
-  await expect(pending).toContainText('¥180.00');
-  await expect(pending).toContainText('待门店处理');
+  await verifySpecifications();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: '新增组合套装' }).click();
   const card = page.locator('.ds-card').filter({ hasText: product.name });
   await card.click();
-  await expect(pending).toContainText('待门店处理');
+  await verifySpecifications();
   await page.keyboard.press('Escape');
   removedByStore = true;
   await card.click();

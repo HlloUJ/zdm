@@ -1778,7 +1778,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "1450132e04dbf48975ec1849eb694bc74efa5fca1edbd214db7c6bb2046611b2",
+      "script": "11dfdba83622e54f8c032da3e4bebd5ae9d751a335a09eaf9e5b73c7f670b42d",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1966,7 +1966,7 @@
     },
     "src/pages/store-bundles/index.vue": {
       "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
-      "patchCount": 16,
+      "patchCount": 19,
       "patches": [
         {
           "before": "    const c = await getCatalog();",
@@ -2049,6 +2049,24 @@
           "reason": "033 进入新的套装编辑会话时重新初始化本店成员",
           "before": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n",
           "after": "    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      session: seq,\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      :pending-store-spec-ids=\"detail?.pendingSpecIds\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n",
+          "after": "    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<(ReturnType<typeof bundleProductDetail> & { product: Product; canAdd: boolean }) | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n",
+          "after": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<{ record: ReturnType<typeof bundleProductDetail>; product: Product; canAdd: boolean } | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 撤回套装详情的状态列并沿用供应链设置的规格顺序",
+          "before": "    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      ...bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n",
+          "after": "    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      record: bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n"
         }
       ]
     },
@@ -9356,7 +9374,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 27,
+      "patchCount": 24,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -9489,24 +9507,6 @@
         {
           "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
           "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n",
-          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{\n  detail: CenterDetail | null;\n  adding?: boolean;\n  addingIndicator?: boolean;\n  preserveSkuOrder?: boolean;\n  pendingStoreSpecIds?: number[];\n}>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
-          "after": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst pendingSpecs = computed(() => new Set(props.pendingStoreSpecIds));\nconst salesColumns = computed(() => {\n  const columns = model.value?.columns ?? [];\n  return pendingSpecs.value.size ? [...columns, { colKey: 'storeSpecStatus', title: '状态' }] : columns;\n});\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n",
-          "after": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"salesColumns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n            <template #storeSpecStatus=\"{ row }\">\n              <t-tag v-if=\"pendingSpecs.has(row.skuId)\" theme=\"warning\" variant=\"light\" size=\"small\">待门店处理</t-tag>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n"
         }
       ]
     },
@@ -10586,27 +10586,6 @@
       "sha256": "7591acf33fbbeed79e9d3d91ac6cc0662e5ea9e57f4139d5432c39c201f757e0",
       "pages": {},
       "beforeChanges": {}
-    },
-    {
-      "source": "src/pages/selection-center/components/SelectionDetail.vue",
-      "sha256": "1e69b8a01cee17dc1ba5d9d4aff89182564ef9720f85c7d4fd7fabab6e97c42c",
-      "pages": {
-        "src/pages/selection-center/components/SelectionDetail.vue": {
-          "script": "34d32d96c90400df1f21b3ed285734cc08b629d91a40559cba2db6471266d236",
-          "actions": {
-            "change → mode = 'gallery'; index = i;": "view",
-            "change → mode = 'video'": "view",
-            "click → emit('add', detail.product)": "single",
-            "close → emit('close')": "view",
-            "close → mediaPreview = null": "view",
-            "preview → mediaPreview = $event": "view",
-            "update:visible → !$event && (mediaPreview = null)": "view"
-          }
-        }
-      },
-      "beforeChanges": {
-        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
-      }
     },
     {
       "source": "src/services/storeSelectionCenter.ts",

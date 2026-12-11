@@ -22520,24 +22520,6 @@
           "reason": "选品详情按运营生效规格和接口返回顺序展示",
           "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
           "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n",
-          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{\n  detail: CenterDetail | null;\n  adding?: boolean;\n  addingIndicator?: boolean;\n  preserveSkuOrder?: boolean;\n  pendingStoreSpecIds?: number[];\n}>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
-          "after": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst pendingSpecs = computed(() => new Set(props.pendingStoreSpecIds));\nconst salesColumns = computed(() => {\n  const columns = model.value?.columns ?? [];\n  return pendingSpecs.value.size ? [...columns, { colKey: 'storeSpecStatus', title: '状态' }] : columns;\n});\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
-        },
-        {
-          "task": "033",
-          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
-          "before": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n",
-          "after": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"salesColumns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n            <template #storeSpecStatus=\"{ row }\">\n              <t-tag v-if=\"pendingSpecs.has(row.skuId)\" theme=\"warning\" variant=\"light\" size=\"small\">待门店处理</t-tag>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n"
         }
       ]
     },
