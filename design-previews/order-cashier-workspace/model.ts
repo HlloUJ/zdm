@@ -2,8 +2,8 @@ import table from '../bundle-home/assets/dining-table.jpg';
 import chair from '../bundle-home/assets/dining-chair.jpg';
 import edge from '../bundle-home/assets/table-edge.jpg';
 
-export type ProductKind = '成品' | '配件' | '服务';
-export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' | 'product' };
+type ProductKind = '成品' | '配件' | '服务';
+export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' };
 
 export interface Spec {
   id: string;
@@ -24,19 +24,18 @@ export interface Product {
 }
 
 export interface ManualEntry {
-  kind: ProductKind;
   name: string;
   specification: string;
-  unit: string;
-  quantity: number;
   cents: number;
+  pictureUrl?: string;
 }
 
-export interface OrderLine extends Omit<ManualEntry, 'unit'> {
+export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   id: string;
   specId?: string;
-  unit?: string;
+  kind?: ProductKind;
   picture: Picture;
+  quantity: number;
   quantityLimit?: number;
   fixedQuantity?: boolean;
   customized?: boolean;
@@ -141,7 +140,6 @@ const products: Product[] = [
 ];
 
 const storeProducts = products.filter((product) => product.storeId === currentStoreId);
-export const productsById = new Map(storeProducts.map((product) => [product.id, product]));
 export const specsById = new Map(storeProducts.flatMap((product) => product.specs.map((item) => [item.id, { product, spec: item }] as const)));
 
 export const demoKeyword = '云白岩板';

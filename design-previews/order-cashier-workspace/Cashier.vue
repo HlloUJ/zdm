@@ -17,23 +17,10 @@
               :autofocus="!example"
               @search="applySearch"
             />
-            <div ref="manualControls" class="catalog-manual-action">
-              <t-button
-                theme="default"
-                variant="text"
-                :aria-expanded="manualOpen"
-                :aria-controls="manualOpen ? 'cashier-manual-entry' : undefined"
-                @click="manualOpen ? closeManualForm() : openManualForm()"
-              >
-                <template #icon><AddIcon aria-hidden="true" /></template>
-                手动添加
-              </t-button>
-            </div>
           </div>
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-label="待选商品列表">
-              <ManualEntryForm v-if="manualOpen" @add="addManualEntry" @cancel="closeManualForm" />
               <CatalogSearchResults
                 v-if="searchProducts.length"
                 :products="searchProducts"
@@ -49,7 +36,7 @@
               <div v-else-if="query.keyword" class="catalog-empty">
                 <t-empty description="未找到可售商品" />
               </div>
-              <div v-else-if="!manualOpen" class="catalog-empty">
+              <div v-else class="catalog-empty">
                 <div class="catalog-search-start">
                   <SearchIcon aria-hidden="true" />
                   <p>搜索后可直接将商品规格拖入已选商品</p>
@@ -69,6 +56,8 @@
           @remove="remove"
           @exit="emit('exit')"
           @review="reviewOpen = true"
+          @manual-add="openManualDialog"
+          @note="openOrderNote"
           @drag-start="startOrderDrag"
           @drag-end="clearDrag"
           @drag-over="allowDrop($event, 'selected')"
@@ -77,6 +66,24 @@
         />
       </div>
     </div>
+
+    <ManualEntryDialog v-model:visible="manualOpen" @add="addManualEntry" />
+
+    <AdminFormDialog
+      v-model:visible="noteOpen"
+      header="订单备注"
+      role="dialog"
+      aria-label="订单备注"
+      aria-modal="true"
+      :data="noteDraft"
+      :confirmation="formConfirmation('edit')"
+      confirm-function="save"
+      @confirm="saveOrderNote"
+    >
+      <t-form-item label="备注" name="text">
+        <t-textarea v-model="noteDraft.text" placeholder="请输入备注" :maxlength="200" :autosize="{}" />
+      </t-form-item>
+    </AdminFormDialog>
 
     <t-dialog
       v-model:visible="reviewOpen"
@@ -92,17 +99,24 @@
     >
       <PriceTable :lines="order" />
       <div class="review-total"><span>订单总价</span><strong class="number">{{ money(total) }}</strong></div>
+      <div v-if="orderNote.trim()" class="review-note">
+        <h4>订单备注</h4>
+        <p>{{ orderNote }}</p>
+      </div>
     </t-dialog>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { AddIcon, SearchIcon } from 'tdesign-icons-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { SearchIcon } from 'tdesign-icons-vue-next';
+import { AdminFormDialog, adminFeedback } from '@/components/foundation';
+import { formConfirmation } from '@/components/foundation/actions/confirmation';
+import defaultProductImage from '@/pages/store-services/default-image.png';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
-import ManualEntryForm from './ManualEntryForm.vue';
+import ManualEntryDialog from './ManualEntryDialog.vue';
 import PriceTable from './PriceTable.vue';
 import {
   catalogOrderLine, defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
@@ -119,13 +133,15 @@ const emit = defineEmits<{ exit: [] }>();
 const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
 const order = ref<OrderLine[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
 const manualOpen = ref(false);
+const noteOpen = ref(false);
+const orderNote = ref('');
+const noteDraft = reactive({ text: '' });
 const reviewOpen = ref(false);
 const selectedSearchProductId = ref<string | null>(null);
 const dragging = ref<DragSource | null>(null);
 const overZone = ref<DropZone | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
 const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
-const manualControls = ref<HTMLElement | null>(null);
 let nextManualId = 1;
 
 const searchProducts = computed(() => query.value.keyword ? filterCatalog(query.value) : []);
@@ -140,13 +156,10 @@ onMounted(() => window.addEventListener('keydown', exitOnEscape, true));
 onBeforeUnmount(() => window.removeEventListener('keydown', exitOnEscape, true));
 
 function exitOnEscape(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.isComposing || event.repeat || reviewOpen.value || dragging.value) return;
+  if (event.key !== 'Escape' || event.isComposing || event.repeat) return;
+  if (manualOpen.value || noteOpen.value || reviewOpen.value || dragging.value) return;
   if (catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
-  if (manualOpen.value) {
-    closeManualForm();
-    return;
-  }
   emit('exit');
 }
 
@@ -158,22 +171,27 @@ function addSpec(spec: Spec) {
   const line = catalogOrderLine(spec.id);
   if (line) order.value.push(line);
 }
-function openManualForm() {
+function openManualDialog() {
   catalogQuery.value?.closeSuggestions();
   manualOpen.value = true;
-  scrollCatalogToTop();
 }
-function closeManualForm() {
-  manualOpen.value = false;
-  void nextTick(() => manualControls.value?.querySelector('button')?.focus({ preventScroll: true }));
+function openOrderNote() {
+  catalogQuery.value?.closeSuggestions();
+  noteDraft.text = orderNote.value;
+  noteOpen.value = true;
 }
-function addManualEntry(entry: ManualEntry) {
+function saveOrderNote() {
+  orderNote.value = noteDraft.text;
+  noteOpen.value = false;
+  adminFeedback.actionSuccess({ action: '保存', target: '订单备注' });
+}
+function addManualEntry({ pictureUrl, ...entry }: ManualEntry) {
   order.value.push({
     ...entry,
     id: 'manual-' + nextManualId++,
-    picture: { icon: entry.kind === '服务' ? 'install' : 'product' },
+    quantity: 1,
+    picture: { url: pictureUrl || defaultProductImage },
   });
-  closeManualForm();
 }
 function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.id === id);
@@ -202,11 +220,7 @@ function applySearch(value: Query) {
   query.value = value;
   const exactId = value.productId ?? value.keyword;
   selectedSearchProductId.value = searchProducts.value.find((product) => product.id === exactId)?.id ?? null;
-  if (manualOpen.value && value.keyword) {
-    void nextTick(() => catalogScroll.value?.querySelector('.catalog-results, .catalog-empty')?.scrollIntoView({ block: 'start' }));
-  } else {
-    scrollCatalogToTop();
-  }
+  scrollCatalogToTop();
 }
 function startCatalogDrag(event: DragEvent, spec: Spec) {
   const product = specsById.get(spec.id)?.product;

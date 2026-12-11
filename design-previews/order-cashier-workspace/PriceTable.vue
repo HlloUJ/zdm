@@ -14,14 +14,14 @@
           <t-tag v-if="!row.specId" size="small" variant="light">手动添加</t-tag>
           <t-tag v-if="row.customized" size="small" variant="light" theme="primary">定制</t-tag>
         </div>
-        <small>{{ row.specification || row.kind }}</small>
+        <small>{{ row.specification }}</small>
         <small v-if="row.customized && row.customizationNote?.trim()" class="price-table__note">
           {{ row.customizationNote.trim() }}
         </small>
       </div>
     </template>
     <template #unit="{ row }"><span class="number">{{ money(row.cents) }}</span></template>
-    <template #quantity="{ row }"><span class="number">{{ row.quantity }}<template v-if="row.unit"> {{ row.unit }}</template></span></template>
+    <template #quantity="{ row }"><span class="number">{{ row.quantity }}</span></template>
     <template #amount="{ row }"><span class="number">{{ money(row.cents * row.quantity) }}</span></template>
   </t-table>
 </template>

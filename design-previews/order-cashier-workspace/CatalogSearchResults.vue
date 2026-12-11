@@ -1,9 +1,5 @@
 <template>
-  <div class="catalog-results" aria-labelledby="catalog-results-heading">
-    <header class="catalog-results__summary">
-      <h3 id="catalog-results-heading">查询结果</h3>
-      <span class="bo-meta">{{ products.length }} 款商品 · {{ count }} 个可售规格</span>
-    </header>
+  <section class="catalog-results" aria-label="查询结果">
     <template v-for="{ product, specs } in groups" :key="product.id">
       <section class="catalog-result" :data-product="product.id" :aria-label="product.name">
         <button
@@ -60,7 +56,7 @@
         </div>
       </section>
     </template>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -84,5 +80,4 @@ defineEmits<{
 }>();
 const inStockSpecs = (product: Product) => product.specs.filter((spec) => spec.stock !== 0);
 const groups = computed(() => props.products.map((product) => ({ product, specs: inStockSpecs(product) })));
-const count = computed(() => groups.value.reduce((sum, { specs }) => sum + specs.length, 0));
 </script>

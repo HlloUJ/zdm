@@ -46,11 +46,11 @@
                     <span class="bo-name" :title="line.name">{{ line.name }}</span>
                     <t-tag v-if="!line.specId" size="small" variant="light">手动添加</t-tag>
                   </div>
-                  <span class="bo-meta" :title="line.specification">{{ line.specification || line.kind }}</span>
+                  <span class="bo-meta" :title="line.specification">{{ line.specification }}</span>
                 </div>
                 <div class="cashier-order-line__unit">
                   <span class="bo-meta cashier-order-line__unit-price">
-                    单价 <span class="number">{{ money(line.cents) }}</span><template v-if="line.unit"> / {{ line.unit }}</template>
+                    单价 <span class="number">{{ money(line.cents) }}</span>
                   </span>
                   <button
                     type="button"
@@ -101,6 +101,10 @@
           <p>将规格卡片拖到这里</p>
         </div>
       </div>
+      <footer class="cashier-members-actions">
+        <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('note')">订单备注</t-button>
+        <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('manual-add')">手动添加</t-button>
+      </footer>
     </section>
 
     <footer class="cashier-order-footer">
@@ -135,6 +139,8 @@ const emit = defineEmits<{
   remove: [id: string];
   quantity: [id: string, value: string | number];
   customize: [id: string, change: Pick<OrderLine, 'customized' | 'customizationNote'>];
+  'manual-add': [];
+  note: [];
   exit: [];
   review: [];
   'drag-start': [event: DragEvent, line: OrderLine];

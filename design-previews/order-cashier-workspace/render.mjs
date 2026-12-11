@@ -38,8 +38,9 @@ const dropZone = page.locator('.ds-catalog-pane .ds-catalog-scroll');
 const selectedZone = page.locator('.ds-members-pane > .ds-drop-surface');
 const searchInput = page.getByPlaceholder('请输入商品名称/ID/服务', { exact: true });
 const suggestions = page.locator('.cashier-query-suggestions');
-const manualEntry = page.getByRole('form', { name: '手动添加商品' });
+const manualEntry = page.getByRole('dialog', { name: '新增商品', exact: true });
 const manualLine = (id) => page.locator('[data-order-line="manual-' + id + '"]');
+const noteDialog = page.getByRole('dialog', { name: '订单备注', exact: true });
 
 async function visit(viewport, suffix) {
   await page.setViewportSize(viewport);
@@ -85,13 +86,13 @@ try {
   assert.equal(await searchInput.inputValue(), '云白岩板');
   assert.equal(await orders.count(), 3);
   assert.equal(await groups.count(), 2);
+  assert.equal(await page.getByRole('heading', { name: '查询结果', exact: true }).count(), 0);
+  assert.equal(await page.getByText(/个可售规格/).count(), 0);
   assert.equal(await page.getByRole('heading', { name: '待选商品', exact: true }).count(), 0);
   assert.equal(await page.getByText('浏览补选', { exact: true }).count(), 0);
   assert.equal(await button('重置').count(), 0);
   assert.equal(await page.getByPlaceholder('请选择门店分类').count(), 0);
-  const queryButtonClasses = await button('查询').getAttribute('class');
-  assert.match(queryButtonClasses, /t-button--theme-default/);
-  assert.match(queryButtonClasses, /t-button--variant-base/);
+  assert.equal(await button('查询').count(), 0);
   await card('812003').getByText('812003 · 餐桌', { exact: true }).waitFor();
   assert.equal(await page.locator('[data-product][draggable="true"]').count(), 0);
   assert.equal(await specCard('812003-02').getAttribute('draggable'), 'true');
@@ -277,12 +278,15 @@ try {
   await visit(wide, '#01');
   await button('从空单体验').click();
   await expectTotal('-');
+  const orderFooter = page.locator('.cashier-order-footer');
+  const emptyFooterBounds = await orderFooter.boundingBox();
   await searchInput.fill('810032');
   await searchInput.press('Enter');
   await specCard('810032-01').waitFor();
   assert.equal(await groups.count(), 1);
   await specCard('810032-01').dragTo(selectedZone);
   await expectTotal('¥32.00');
+  assert.deepEqual(await orderFooter.boundingBox(), emptyFooterBounds);
   await specCard('810032-01').dragTo(selectedZone);
   await specCard('810032-01').dispatchEvent('keydown', { key: 'Enter', bubbles: true });
   await expectTotal('¥32.00');
@@ -350,13 +354,13 @@ try {
   await expectTotal('¥2,254.00');
 
   await searchInput.fill('同城配送');
-  await button('查询').click();
+  await searchInput.press('Enter');
   await specCard('630012-01').waitFor();
   assert.equal(await groups.count(), 1);
 
   for (const unavailableId of ['812099', '720041', '720045', '630021']) {
     await searchInput.fill(unavailableId);
-    await button('查询').click();
+    await searchInput.press('Enter');
     await page.getByText('未找到可售商品', { exact: true }).waitFor();
     assert.equal(await groups.count(), 0);
   }
@@ -370,50 +374,84 @@ try {
   await button('恢复示例订单').click();
   await expectTotal('¥2,820.00');
   const openManualEntry = button('手动添加');
-  const addManualItem = manualEntry.getByRole('button', { name: '加入已选商品', exact: true });
+  const openNote = button('订单备注');
+  const addManualItem = manualEntry.getByRole('button', { name: '确认新增', exact: true });
+  assert.ok(await openManualEntry.evaluate((entry) => {
+    const pane = entry.closest('.ds-members-pane');
+    const bounds = pane.getBoundingClientRect();
+    const action = entry.getBoundingClientRect();
+    const note = entry.previousElementSibling.getBoundingClientRect();
+    const resultsBottom = pane.querySelector('.ds-drop-surface').getBoundingClientRect().bottom;
+    return note.right <= action.left && action.top >= resultsBottom - 1 && action.bottom < bounds.bottom
+      && action.left > bounds.left + bounds.width / 2;
+  }));
   await openManualEntry.click();
   await manualEntry.waitFor();
-  assert.ok(await manualEntry.evaluate((form) => {
-    const search = document.querySelector('.catalog-query').getBoundingClientRect();
-    const action = document.querySelector('.catalog-manual-action').getBoundingClientRect();
-    return search.bottom <= action.top && action.bottom <= form.getBoundingClientRect().top;
-  }));
-  assert.ok(await addManualItem.isDisabled());
+  assert.equal(await manualEntry.locator('.t-form__item').count(), 4);
+  await capture('01-manual-entry.png');
+  await addManualItem.click();
+  const validationToast = page.locator('.zdm-admin-feedback').getByText('表单校验未通过，请检查标红字段', { exact: true });
+  await validationToast.waitFor();
+  assert.equal(await validationToast.count(), 1);
+  for (const message of ['请输入商品名称', '请输入规格', '请输入单价']) {
+    const field = manualEntry.locator('.t-form__item').filter({ hasText: message });
+    await field.getByText(message, { exact: true }).waitFor();
+    await field.locator('.t-input.t-is-error').waitFor();
+  }
+  assert.equal(await manualEntry.locator('.admin-media-upload--invalid').count(), 0);
+  const manualName = manualEntry.getByPlaceholder('请输入商品名称', { exact: true });
+  await manualName.fill('编辑中的商品');
+  await manualName.press('Tab');
+  await manualEntry.getByText('请输入商品名称', { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(await validationToast.count(), 1);
   await page.keyboard.press('Escape');
   await manualEntry.waitFor({ state: 'hidden' });
   await expectTotal('¥2,820.00');
 
   const sampleItems = [
-    { kind: '成品现货', name: '胡桃木边几', spec: '45 cm / 胡桃木', count: '2', unit: '件', price: '249.50', total: '¥3,319.00' },
-    { kind: '配件', name: '加长黄铜拉手', spec: '160 mm / 拉丝黄铜', count: '1', unit: '副', price: '58.25', total: '¥3,377.25' },
-    { kind: '服务', name: '夜间上门安装', spec: '工作日 20:00 后', count: '1', unit: '次', price: '180', total: '¥3,557.25' },
+    { name: '现场样品餐桌', spec: '1.4 m / 云白', price: '249.50', total: '¥3,069.50' },
+    { name: '加长黄铜拉手', spec: '160 mm / 拉丝黄铜', price: '58.25', total: '¥3,377.25' },
+    { name: '夜间上门安装', spec: '工作日 20:00 后', price: '180', total: '¥3,557.25' },
   ];
   const customNote = '台面四角倒圆，按客户确认的色板制作';
   for (const [index, sample] of sampleItems.entries()) {
     await openManualEntry.click();
-    await manualEntry.getByText(sample.kind, { exact: true }).click();
-    const isService = sample.kind === '服务';
-    await manualEntry.getByPlaceholder(isService ? '请输入服务名称' : '请输入商品名称', { exact: true }).fill(sample.name);
-    await manualEntry.getByPlaceholder(isService ? '请输入服务内容' : '请输入规格', { exact: true }).fill(sample.spec);
-    const quantityInput = manualEntry.getByLabel('数量', { exact: true });
-    await quantityInput.fill(sample.count);
-    await quantityInput.press('Tab');
-    if (isService) assert.equal(await manualEntry.getByPlaceholder('请输入计价单位').inputValue(), '次');
-    await manualEntry.getByPlaceholder('请输入计价单位').fill(sample.unit);
+    assert.equal(await manualName.inputValue(), '');
+    await manualName.fill(sample.name);
+    await manualEntry.getByPlaceholder('请输入规格', { exact: true }).fill(sample.spec);
     await manualEntry.getByPlaceholder('请输入单价', { exact: true }).fill(sample.price);
-    if (isService) await capture('01-manual-entry.png');
+    if (!index) {
+      await manualEntry.locator('input[type="file"]').setInputFiles(join(review, '../../bundle-home/assets/dining-table.jpg'));
+      const uploadThumbnail = manualEntry.locator('.admin-media-upload img');
+      await uploadThumbnail.waitFor();
+      await uploadThumbnail.click();
+      const picturePreview = page.locator('.zdm-media-preview');
+      await picturePreview.locator('img').waitFor();
+      await page.keyboard.press('Escape');
+      await picturePreview.waitFor({ state: 'hidden' });
+      assert.equal(await manualEntry.isVisible(), true);
+    }
     await addManualItem.click();
+    await manualEntry.waitFor({ state: 'hidden' });
     await expectTotal(sample.total);
     const row = manualLine(index + 1);
     await row.getByText(sample.name, { exact: true }).waitFor();
     await row.getByText('手动添加', { exact: true }).waitFor();
     await row.getByText(sample.spec, { exact: true }).waitFor();
     assert.equal(await row.getAttribute('data-order-spec'), null);
+    assert.equal(await row.locator('.cashier-order-line__quantity input').inputValue(), '1');
+    const picture = row.locator('.bo-thumb img');
+    const imageMime = await picture.evaluate((element) => element.src.match(/^data:image\/([^;,]+)/)?.[1]);
+    assert.equal(imageMime, index ? 'png' : 'jpeg');
     const customize = row.getByRole('button', { name: '定制', exact: true });
     assert.equal(await customize.getAttribute('aria-pressed'), 'false');
     await customize.click();
     assert.equal(await customize.getAttribute('aria-pressed'), 'true');
-    if (!index) await row.locator('textarea').fill(customNote);
+    if (!index) {
+      await row.locator('textarea').fill(customNote);
+      await row.locator('.cashier-order-line__quantity').getByRole('button').last().click();
+      await expectTotal('¥3,319.00');
+    }
   }
 
   for (const id of ['812003-01', '630001-01']) {
@@ -425,26 +463,45 @@ try {
   await expectTotal('¥3,557.25');
   await manualLine(2).locator('.cashier-order-line__quantity').getByRole('button').last().click();
   await expectTotal('¥3,615.50');
+
+  await openNote.click();
+  const noteInput = noteDialog.getByPlaceholder('请输入备注', { exact: true });
+  const note = ('周六15:30送货，进门前联系；编号 A-7。' + '中7、A+'.repeat(40)).slice(0, 200);
+  await noteInput.fill(note);
+  await page.keyboard.insertText('余');
+  assert.equal(await noteInput.inputValue(), note);
+  await noteDialog.getByText('200/200', { exact: true }).waitFor();
+  await noteDialog.getByRole('button', { name: '确认保存', exact: true }).click();
+  await noteDialog.waitFor({ state: 'hidden' });
+  await openNote.click();
+  assert.equal(await noteInput.inputValue(), note);
+  await noteInput.fill('取消后不保留的草稿');
+  await page.keyboard.press('Escape');
+  await noteDialog.waitFor({ state: 'hidden' });
+
   await button('核对订单').click();
   const orderReview = page.getByRole('dialog', { name: '核对订单', exact: true });
   await orderReview.waitFor();
-  const reviewedManual = orderReview.getByRole('row').filter({ hasText: '胡桃木边几' });
+  const reviewedManual = orderReview.getByRole('row').filter({ hasText: '现场样品餐桌' });
   await reviewedManual.getByText('手动添加', { exact: true }).waitFor();
   await reviewedManual.getByText('定制', { exact: true }).waitFor();
   await reviewedManual.getByText(customNote, { exact: true }).waitFor();
   await reviewedManual.getByText('¥499.00', { exact: true }).waitFor();
   await orderReview.getByText('¥3,615.50', { exact: true }).waitFor();
+  assert.equal(await orderReview.locator('.review-note p').textContent(), note);
   await button('返回收银台').click();
 
   await manualLine(3).locator('[data-line-total]').dragTo(dropZone);
   await expectTotal('¥3,435.50');
+  assert.equal(await manualLine(3).count(), 0);
+  assert.equal(await dropZone.getByText('夜间上门安装', { exact: true }).count(), 0);
   await manualLine(2).press('Delete');
   await expectTotal('¥3,319.00');
-  await searchInput.fill('胡桃木边几');
-  await button('查询').click();
+  await searchInput.fill('现场样品餐桌');
+  await searchInput.press('Enter');
   await page.getByText('未找到可售商品', { exact: true }).waitFor();
-  await manualLine(1).getByText('胡桃木边几', { exact: true }).waitFor();
-  console.log('成品现货、配件、服务手动录入，来源标签、逐行定制、单价合计、核对与移除通过');
+  await manualLine(1).getByText('现场样品餐桌', { exact: true }).waitFor();
+  console.log('新增商品校验、可选图片、默认图、订单备注上限及拖回删除通过');
 
   await visit(wide, '#01');
   await expectTotal('¥2,820.00');
@@ -482,7 +539,8 @@ try {
       '01-manual-entry.png': wide,
     },
     verified: [
-      '搜索框使用请输入商品名称/ID/服务，手动添加入口位于搜索框下方',
+      '搜索框使用请输入商品名称/ID/服务，按回车或从联想项进入规格',
+      '查询后直接显示商品和可售规格，省略结果标题及数量栏',
       '精确商品 ID、搜索联想及点击模糊查询中的商品均可确定主商品，搭配紧邻主商品展示',
       '搭配区标题为搭配套装，同一搭配商品的两个不同规格可分别拖入，主商品入单前也可添加',
       '切换商品更新搭配，移除其中一个规格时只恢复该规格可选',
@@ -491,7 +549,10 @@ try {
       '查询和联想仅显示本店已上架成品现货、配件和启用服务，联想使用方形缩略图',
       '已入单的规格标为浅蓝和勾选图标，同一规格重复拖拽或按 Enter 时数量不变',
       '订单缩略图与名称、规格、单价的三行高度一致，整行可拖回，数量控件可独立操作',
-      '手动录入成品现货、配件和服务，可按各自的数量及计价单位核对单价和合计',
+      '已选商品右下角提供订单备注和手动添加，订单备注在左，最多可输入200个字符并随单核对',
+      '空单和有商品时，订单总价区的高度与位置一致',
+      '新增商品可上传图片或使用默认图，商品名称、规格和单价同时校验并按统一文案反馈',
+      '手动录入成品现货、配件和服务，拖回左侧直接移除且不出现在候选区',
       '手动添加标签与定制标记可同时显示，定制要求跟随该条订单明细',
       '1225 × 860、820 × 440 搭配保留在待选区内，订单总价及核对可见，空态可直接搜索',
       '退出、浮层关闭顺序及离线无网络请求和页面错误',

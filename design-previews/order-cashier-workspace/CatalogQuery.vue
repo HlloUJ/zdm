@@ -29,7 +29,6 @@
         </div>
       </template>
     </t-auto-complete>
-    <t-button type="submit" size="large" theme="default" variant="base">查询</t-button>
   </form>
 </template>
 
@@ -38,7 +37,7 @@ import { computed, ref } from 'vue';
 import { SearchIcon } from 'tdesign-icons-vue-next';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import ProductPicture from './ProductPicture.vue';
-import { defaultQuery, filterCatalog, productsById, type Query } from './model';
+import { defaultQuery, filterCatalog, type Query } from './model';
 
 const searchScope = '商品名称/ID/服务';
 const props = defineProps<{
@@ -69,17 +68,18 @@ function closeSuggestions() {
 defineExpose({ closeSuggestions });
 
 function typeKeyword(value: string, context?: { e?: Event }) {
-  if (value && suggestions.value.some((suggestion) => suggestion.text === value)
-    && (context?.e instanceof MouseEvent || context?.e instanceof KeyboardEvent && context.e.key === 'Enter')) return;
+  const event = context?.e;
+  if (event instanceof MouseEvent || event instanceof KeyboardEvent && event.key === 'Enter') return;
   draft.value.keyword = value;
   draft.value.productId = undefined;
   suggestionsDismissed.value = false;
 }
 function selectSuggestion(id: string) {
-  const product = productsById.get(id);
-  if (!product || suggestionsDismissed.value) return;
+  if (suggestionsDismissed.value) return;
+  const product = suggestions.value.find((suggestion) => suggestion.text === id);
+  if (!product) return;
   draft.value.keyword = product.name;
-  draft.value.productId = product.id;
+  draft.value.productId = product.text;
   submit();
 }
 function submit() {

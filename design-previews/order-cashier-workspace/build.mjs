@@ -12,7 +12,10 @@ const results = await build({
   configFile: false,
   logLevel: 'warn',
   plugins: [vue()],
-  resolve: { alias: { '@': join(sourceRoot, 'src') } },
+  resolve: {
+    alias: { '@': join(sourceRoot, 'src') },
+    dedupe: ['vue', 'tdesign-vue-next', 'tdesign-icons-vue-next'],
+  },
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     write: false,
