@@ -15,18 +15,15 @@
         @focus="suggestionsDismissed = false"
         @change="typeKeyword"
         @select="selectSuggestion"
+        @clear="clearSearch"
       >
         <template #prefix-icon><SearchIcon /></template>
         <template #option="{ option }"><span class="query-option-id">{{ option.text }}</span> {{ option.name }}</template>
       </t-auto-complete>
-      <div class="ds-query-actions">
-        <t-button type="submit" size="large" :theme="buttonTheme('search')" variant="outline">查询</t-button>
-        <t-button type="button" size="large" :theme="buttonTheme('reset')" variant="text" @click="reset">重置</t-button>
-      </div>
+      <t-button type="submit" size="large" theme="default" variant="base">查询</t-button>
     </div>
 
-    <div class="ds-query-row catalog-browse-row">
-      <span class="catalog-browse-label">浏览补选</span>
+    <div class="catalog-browse-row">
       <t-radio-group
         class="catalog-query__tabs ds-kind-tabs"
         theme="button"
@@ -36,17 +33,6 @@
         aria-label="浏览补选商品类型"
         @change="switchKind"
       />
-      <t-tree-select
-        :value="view === 'browse' ? category : ''"
-        v-model:popup-visible="categoryOpen"
-        :data="categoryChoices(categoryKind)"
-        :disabled="categoryChoices(categoryKind).length === 0"
-        :placeholder="controlPlaceholder('门店分类', 'select')"
-        :tree-props="{ expandAll: true }"
-        aria-label="门店分类"
-        clearable
-        @change="changeCategory"
-      />
     </div>
   </form>
 </template>
@@ -54,10 +40,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { SearchIcon } from 'tdesign-icons-vue-next';
-import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import {
-  categoryChoices, categoryExists, defaultQuery, filterCatalog, kinds, productsById,
+  defaultQuery, filterCatalog, kinds, productsById,
   type CatalogKind, type CatalogView, type Query,
 } from './model';
 
@@ -65,20 +50,17 @@ const props = defineProps<{
   query: Query;
   view: CatalogView;
   kind: CatalogKind;
-  category: string;
   autofocus: boolean;
 }>();
 const emit = defineEmits<{
   search: [query: Query];
-  browse: [kind: CatalogKind, category: string];
+  browse: [kind: CatalogKind];
 }>();
 
 const draft = ref({ ...props.query });
 const suggestionsDismissed = ref(true);
-const categoryOpen = ref(false);
-const categoryKind = computed(() => props.view === 'browse' ? props.kind : '全部');
 const suggestions = computed(() => draft.value.keyword.trim() && !draft.value.productId
-  ? filterCatalog('全部', { ...draft.value, category: '' }).map((product) => ({ text: product.id, name: product.name }))
+  ? filterCatalog('全部', draft.value).map((product) => ({ text: product.id, name: product.name }))
   : []
 );
 const suggestionPopup = computed(() => ({
@@ -86,15 +68,13 @@ const suggestionPopup = computed(() => ({
   ...(suggestionsDismissed.value || !suggestions.value.length ? { visible: false } : {}),
 }));
 
-function closePopups() {
+function closeSuggestions() {
   const openSuggestions = !suggestionsDismissed.value && suggestions.value.length > 0
     && Boolean(document.querySelector('.cashier-query-suggestions')?.getClientRects().length);
-  const wasOpen = categoryOpen.value || openSuggestions;
-  categoryOpen.value = false;
   suggestionsDismissed.value = true;
-  return wasOpen;
+  return openSuggestions;
 }
-defineExpose({ closePopups });
+defineExpose({ closeSuggestions });
 
 function typeKeyword(value: string, context?: { e?: Event }) {
   if (value && suggestions.value.some((suggestion) => suggestion.text === value)
@@ -110,22 +90,16 @@ function selectSuggestion(id: string) {
   draft.value.productId = product.id;
   submit();
 }
-function browse(kind: CatalogKind, category: string) {
-  closePopups();
-  draft.value = defaultQuery();
-  emit('browse', kind, category);
-}
 function switchKind(kind: CatalogKind) {
-  browse(kind, categoryExists(kind, props.category) ? props.category : '');
-}
-function changeCategory(category: string | undefined) {
-  browse(categoryKind.value, category ?? '');
+  closeSuggestions();
+  draft.value = defaultQuery();
+  emit('browse', kind);
 }
 function submit() {
-  closePopups();
+  closeSuggestions();
   emit('search', { ...draft.value, keyword: draft.value.keyword.trim() });
 }
-function reset() {
+function clearSearch() {
   draft.value = defaultQuery();
   submit();
 }

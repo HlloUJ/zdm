@@ -3,6 +3,7 @@
     <SpecCards
       :specs="product.specs"
       :remaining="remaining"
+      :order-spec-ids="orderSpecIds"
       :selected="selected"
       selectable
       @drag-start="(event, spec) => $emit('drag-start', event, spec)"
@@ -15,7 +16,7 @@
 import SpecCards from './SpecCards.vue';
 import type { Product, Spec } from './model';
 
-defineProps<{ product: Product; remaining: (item: Spec) => number }>();
+defineProps<{ product: Product; remaining: (item: Spec) => number; orderSpecIds: ReadonlySet<string> }>();
 const selected = defineModel<string | null>({ required: true });
 defineEmits<{ 'drag-start': [event: DragEvent, spec: Spec]; 'drag-end': [] }>();
 </script>

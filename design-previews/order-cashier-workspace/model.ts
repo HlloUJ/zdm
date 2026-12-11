@@ -132,36 +132,12 @@ export const specName = (item: Spec) => item.values.join(' / ');
 export const stockLabel = (item: Spec) => item.stock === null ? '不限库存' : item.stock === 0 ? '已售完' : String(item.stock);
 export const maxQuantity = (item: Spec) => item.stock ?? 1;
 
-type StockKind = '成品' | '配件';
-export interface CategoryChoice {
-  label: string;
-  value: string;
-  kind: StockKind;
-  children?: CategoryChoice[];
-}
-export const categories: CategoryChoice[] = [
-  { label: '成品', value: '成品', kind: '成品', children: [
-    { label: '餐桌', value: '餐桌', kind: '成品' },
-    { label: '餐椅', value: '餐椅', kind: '成品' },
-  ] },
-  { label: '配件', value: '配件', kind: '配件', children: [
-    { label: '桌腿', value: '桌腿', kind: '配件' },
-    { label: '拉手', value: '拉手', kind: '配件' },
-    { label: '餐垫', value: '餐垫', kind: '配件' },
-    { label: '护角', value: '护角', kind: '配件' },
-  ] },
-];
-export const categoryChoices = (kind: CatalogKind) => categories.filter((category) => kind === '全部' || category.kind === kind);
-export const categoryExists = (kind: CatalogKind, value: string) =>
-  categoryChoices(kind).some((category) => category.value === value || category.children?.some((child) => child.value === value));
-
 export interface Query {
   keyword: string;
   productId?: string;
-  category: string;
 }
 
-export const defaultQuery = (): Query => ({ keyword: '', category: '' });
+export const defaultQuery = (): Query => ({ keyword: '' });
 
 export function filterCatalog(kind: CatalogKind, query: Query): Product[] {
   const keyword = query.keyword.trim().toLowerCase();
@@ -169,7 +145,6 @@ export function filterCatalog(kind: CatalogKind, query: Query): Product[] {
     const eligible = product.kind === '服务' ? product.state === 'enabled' : product.state === 'listed';
     if (!eligible || (kind !== '全部' && product.kind !== kind)) return false;
     if (product.specs.every((item) => item.stock === 0)) return false;
-    if (query.category && query.category !== product.category && query.category !== product.kind) return false;
     return query.productId ? product.id === query.productId : product.id.includes(keyword) || product.name.toLowerCase().includes(keyword);
   });
 }

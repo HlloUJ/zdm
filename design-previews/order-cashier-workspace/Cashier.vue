@@ -5,19 +5,17 @@
         <section
           class="ds-pane ds-catalog-pane"
           :class="{ 'ds-drop-active': overZone === 'catalog' }"
-          aria-labelledby="catalog-heading"
+          aria-label="待选商品"
           @dragover="allowDrop($event, 'catalog')"
           @dragleave="leaveDropZone($event, 'catalog')"
           @drop="dropSpec($event, 'catalog')"
         >
           <div class="catalog-controls">
-            <header class="ds-pane-head"><h3 id="catalog-heading">待选商品</h3></header>
             <CatalogQuery
               ref="catalogQuery"
               :query="query"
               :view="view"
               :kind="kind"
-              :category="category"
               :autofocus="!example"
               @search="applySearch"
               @browse="applyBrowse"
@@ -25,13 +23,14 @@
           </div>
 
           <div class="ds-drop-surface">
-            <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-labelledby="catalog-heading">
+            <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-label="待选商品列表">
               <CatalogSearchResults
                 v-if="view === 'search' && searchProducts.length"
                 :products="searchProducts"
                 :selected-product-id="selectedSearchProductId"
                 :pairings="searchPairings"
                 :remaining="remaining"
+                :order-spec-ids="orderSpecIds"
                 @select="selectSearchProduct"
                 @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
                 @drag-end="clearDrag"
@@ -100,6 +99,7 @@
                       v-model="selected"
                       :product="activeProduct"
                       :remaining="remaining"
+                      :order-spec-ids="orderSpecIds"
                       @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
                       @drag-end="clearDrag"
                     />
@@ -170,7 +170,6 @@ const emit = defineEmits<{ exit: [] }>();
 
 const view = ref<CatalogView>('search');
 const kind = ref<CatalogKind>('全部');
-const category = ref('');
 const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
 const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
 const activeId = ref<string | null>(null);
@@ -185,12 +184,13 @@ const catalogScroll = ref<HTMLElement | null>(null);
 const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
 const columns = ref(1);
 
-const visibleProducts = computed(() => filterCatalog(kind.value, { keyword: '', category: category.value }));
+const visibleProducts = computed(() => filterCatalog(kind.value, defaultQuery()));
 const searchProducts = computed(() => query.value.keyword ? filterCatalog('全部', query.value) : []);
 const activeProduct = computed(() => activeId.value ? productsById.get(activeId.value) : undefined);
 const selectedSpec = computed(() => activeProduct.value?.specs.find((item) => item.id === selected.value));
 const selectedRemaining = computed(() => selectedSpec.value ? remaining(selectedSpec.value) : 0);
 const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
+const orderSpecIds = computed(() => new Set(order.value.map((line) => line.specId)));
 const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
 const chosenProducts = computed(() => new Set(lines.value.map(({ product }) => product.id)));
 const searchPairings = computed(() => {
@@ -220,13 +220,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', exitOnEscape, true))
 
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat || reviewOpen.value || dragging.value) return;
-  if (catalogQuery.value?.closePopups()) return;
+  if (catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
   emit('exit');
 }
 
 function remaining(item: Spec) {
-  return maxQuantity(item) - (order.value.find((line) => line.specId === item.id)?.quantity ?? 0);
+  return orderSpecIds.value.has(item.id) ? 0 : maxQuantity(item);
 }
 function closePicker() {
   activeId.value = null;
@@ -247,9 +247,7 @@ function selectProduct(product: Product) {
 function addSpec(spec: Spec, amount: number) {
   const addition = Math.min(remaining(spec), amount);
   if (addition <= 0) return false;
-  const line = order.value.find((item) => item.specId === spec.id);
-  if (line) line.quantity += addition;
-  else order.value.push({ specId: spec.id, quantity: addition });
+  order.value.push({ specId: spec.id, quantity: addition });
   return true;
 }
 function addSelected() {
@@ -281,10 +279,9 @@ function applySearch(value: Query) {
   closePicker();
   scrollCatalogToTop();
 }
-function applyBrowse(type: CatalogKind, selectedCategory: string) {
+function applyBrowse(type: CatalogKind) {
   view.value = 'browse';
   kind.value = type;
-  category.value = selectedCategory;
   selectedSearchProductId.value = null;
   closePicker();
   scrollCatalogToTop();

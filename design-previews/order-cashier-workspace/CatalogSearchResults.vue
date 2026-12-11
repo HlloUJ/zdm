@@ -19,13 +19,14 @@
           <ProductPicture class="catalog-result__picture" :picture="product.picture" :class="{ 'catalog-result__picture--service': product.kind === '服务' }" />
           <span class="catalog-result__copy">
             <span class="catalog-result__name">{{ product.name }}</span>
-            <span class="bo-meta">ID {{ product.id }} · {{ product.category ?? product.kind }}</span>
+            <span class="bo-meta">{{ product.id }} · {{ product.category ?? product.kind }}</span>
           </span>
         </button>
         <SpecCards
           compact
           :specs="specs"
           :remaining="remaining"
+          :order-spec-ids="orderSpecIds"
           @drag-start="(event, spec) => $emit('drag-start', event, spec)"
           @drag-end="$emit('drag-end')"
           @add="$emit('add', $event)"
@@ -46,13 +47,14 @@
             <ProductPicture class="bo-thumb" :picture="pairing.picture" :class="{ 'bo-thumb--service': pairing.kind === '服务' }" />
             <div class="catalog-result__copy">
               <strong>{{ pairing.name }}</strong>
-              <span class="bo-meta">ID {{ pairing.id }} · {{ pairing.category ?? pairing.kind }}</span>
+              <span class="bo-meta">{{ pairing.id }} · {{ pairing.category ?? pairing.kind }}</span>
             </div>
           </div>
           <SpecCards
             compact
             :specs="inStockSpecs(pairing)"
             :remaining="remaining"
+            :order-spec-ids="orderSpecIds"
             @drag-start="(event, spec) => $emit('drag-start', event, spec)"
             @drag-end="$emit('drag-end')"
             @add="$emit('add', $event)"
@@ -74,6 +76,7 @@ const props = defineProps<{
   selectedProductId: string | null;
   pairings: Product[];
   remaining: (item: Spec) => number;
+  orderSpecIds: ReadonlySet<string>;
 }>();
 defineEmits<{
   select: [id: string];
