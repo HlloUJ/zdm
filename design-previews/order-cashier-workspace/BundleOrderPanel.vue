@@ -16,52 +16,84 @@
         <ul v-if="lines.length" class="ds-members ds-scroll" tabindex="0" aria-labelledby="bundle-order-members">
           <li
             v-for="line in lines"
-            :key="line.specId"
+            :key="line.id"
+            :data-order-line="line.id"
             :data-order-spec="line.specId"
             class="cashier-order-line"
-            :draggable="quantityPointerSpec !== line.specId"
+            :draggable="controlPointerLine !== line.id"
             tabindex="0"
-            :aria-label="'移除 ' + line.product.name + ' ' + specName(line.spec) + '，按 Delete 键'"
+            :aria-label="'移除 ' + line.name + ' ' + line.specification + '，按 Delete 键'"
             title="拖回待选商品区可移除"
-            @pointerdown="startRowPointer($event, line.specId)"
-            @pointerup="quantityPointerSpec = null"
-            @pointercancel="quantityPointerSpec = null"
-            @dragstart="$emit('drag-start', $event, line.spec)"
+            @pointerdown="startRowPointer($event, line.id)"
+            @pointerup="controlPointerLine = null"
+            @pointercancel="controlPointerLine = null"
+            @dragstart="startRowDrag($event, line)"
             @dragend="$emit('drag-end')"
-            @keydown.delete.self.prevent="$emit('remove', line.specId)"
+            @keydown.delete.self.prevent="$emit('remove', line.id)"
           >
             <div class="cashier-order-line__product">
               <div class="ds-pull">
                 <DragMoveIcon class="ds-grip" aria-hidden="true" />
-                <ProductPicture class="bo-thumb" :class="{ 'bo-thumb--service': line.product.kind === '服务' }" :picture="line.product.picture" />
+                <ProductPicture
+                  class="bo-thumb"
+                  :class="{ 'bo-thumb--service': line.kind === '服务', 'bo-thumb--manual': !line.specId }"
+                  :picture="line.picture"
+                />
               </div>
               <div class="cashier-order-line__description">
                 <div class="bo-copy cashier-member-copy">
-                  <span class="bo-name" :title="line.product.name">{{ line.product.name }}</span>
-                  <span class="bo-meta" :title="specName(line.spec)">{{ specName(line.spec) }}</span>
+                  <div class="cashier-order-line__name">
+                    <span class="bo-name" :title="line.name">{{ line.name }}</span>
+                    <t-tag v-if="!line.specId" size="small" variant="light">手动添加</t-tag>
+                  </div>
+                  <span class="bo-meta" :title="line.specification">{{ line.specification || line.kind }}</span>
                 </div>
-                <span class="cashier-order-line__unit bo-meta" title="单价">单价 <span class="number">{{ money(line.spec.cents) }}</span></span>
+                <div class="cashier-order-line__unit">
+                  <span class="bo-meta cashier-order-line__unit-price">
+                    单价 <span class="number">{{ money(line.cents) }}</span><template v-if="line.unit"> / {{ line.unit }}</template>
+                  </span>
+                  <button
+                    type="button"
+                    class="cashier-custom-toggle"
+                    :aria-pressed="Boolean(line.customized)"
+                    data-order-control
+                    @click="$emit('customize', line.id, { customized: !line.customized })"
+                  >
+                    <CheckIcon v-if="line.customized" aria-hidden="true" />
+                    定制
+                  </button>
+                </div>
               </div>
             </div>
             <div class="cashier-order-line__pricing">
               <div class="cashier-order-line__subtotal">
                 <small class="bo-meta">小计</small>
-                <strong class="number" data-line-total>{{ money(line.spec.cents * line.quantity) }}</strong>
+                <strong class="number" data-line-total>{{ money(line.cents * line.quantity) }}</strong>
               </div>
               <t-input-number
                 class="cashier-order-line__quantity"
+                data-order-control
                 :value="line.quantity"
                 :min="1"
-                :max="maxQuantity(line.spec)"
+                :max="line.quantityLimit"
                 :step="1"
                 :decimal-places="0"
-                :disabled="line.spec.stock === null"
+                :disabled="line.fixedQuantity"
                 size="small"
                 align="center"
-                :aria-label="line.product.name + ' ' + specName(line.spec) + ' 数量'"
-                @change="(value: string | number) => $emit('quantity', line.specId, value)"
+                :aria-label="line.name + ' ' + line.specification + ' 数量'"
+                @change="(value: string | number) => $emit('quantity', line.id, value)"
               />
             </div>
+            <label v-if="line.customized" class="cashier-custom-note" data-order-control>
+              <span>定制要求 <small>选填</small></span>
+              <t-textarea
+                :value="line.customizationNote ?? ''"
+                :autosize="{ minRows: 1, maxRows: 3 }"
+                placeholder="请输入客户确认的尺寸、材质或服务要求"
+                @change="(value) => $emit('customize', line.id, { customizationNote: String(value) })"
+              />
+            </label>
           </li>
         </ul>
         <div v-else class="ds-empty-drop">
@@ -89,9 +121,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ChevronRightIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
+import { CheckIcon, ChevronRightIcon, DragMoveIcon } from 'tdesign-icons-vue-next';
 import ProductPicture from './ProductPicture.vue';
-import { maxQuantity, money, specName, type OrderLine, type Spec } from './model';
+import { money, type OrderLine } from './model';
 
 const props = defineProps<{
   lines: OrderLine[];
@@ -99,12 +131,13 @@ const props = defineProps<{
   dropActive: boolean;
   incoming: boolean;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   remove: [id: string];
   quantity: [id: string, value: string | number];
+  customize: [id: string, change: Pick<OrderLine, 'customized' | 'customizationNote'>];
   exit: [];
   review: [];
-  'drag-start': [event: DragEvent, spec: Spec];
+  'drag-start': [event: DragEvent, line: OrderLine];
   'drag-end': [];
   'drag-over': [event: DragEvent];
   'drag-leave': [event: DragEvent];
@@ -112,11 +145,18 @@ defineEmits<{
 }>();
 
 const quantity = computed(() => props.lines.reduce((count, line) => count + line.quantity, 0));
-const quantityPointerSpec = ref<string | null>(null);
+const controlPointerLine = ref<string | null>(null);
 
-function startRowPointer(event: PointerEvent, specId: string) {
+function startRowPointer(event: PointerEvent, id: string) {
   const target = event.target;
-  const inQuantityControl = target instanceof Element && target.closest('.cashier-order-line__quantity');
-  quantityPointerSpec.value = inQuantityControl ? specId : null;
+  const inControl = target instanceof Element && target.closest('[data-order-control]');
+  controlPointerLine.value = inControl ? id : null;
+}
+function startRowDrag(event: DragEvent, line: OrderLine) {
+  if (controlPointerLine.value === line.id || event.target !== event.currentTarget) {
+    event.preventDefault();
+    return;
+  }
+  emit('drag-start', event, line);
 }
 </script>

@@ -2,8 +2,8 @@ import table from '../bundle-home/assets/dining-table.jpg';
 import chair from '../bundle-home/assets/dining-chair.jpg';
 import edge from '../bundle-home/assets/table-edge.jpg';
 
-type ProductKind = '成品' | '配件' | '服务';
-export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' };
+export type ProductKind = '成品' | '配件' | '服务';
+export type Picture = { url: string; previewCrop?: string } | { sprite: number } | { icon: 'install' | 'delivery' | 'product' };
 
 export interface Spec {
   id: string;
@@ -23,14 +23,24 @@ export interface Product {
   specs: Spec[];
 }
 
-export interface Selection {
-  specId: string;
+export interface ManualEntry {
+  kind: ProductKind;
+  name: string;
+  specification: string;
+  unit: string;
   quantity: number;
+  cents: number;
 }
 
-export interface OrderLine extends Selection {
-  product: Product;
-  spec: Spec;
+export interface OrderLine extends Omit<ManualEntry, 'unit'> {
+  id: string;
+  specId?: string;
+  unit?: string;
+  picture: Picture;
+  quantityLimit?: number;
+  fixedQuantity?: boolean;
+  customized?: boolean;
+  customizationNote?: string;
 }
 
 const spec = (id: string, values: string[], cents: number, stock: number | null): Spec => ({ id, values, cents, stock });
@@ -134,18 +144,36 @@ const storeProducts = products.filter((product) => product.storeId === currentSt
 export const productsById = new Map(storeProducts.map((product) => [product.id, product]));
 export const specsById = new Map(storeProducts.flatMap((product) => product.specs.map((item) => [item.id, { product, spec: item }] as const)));
 
-export const initialOrder: Selection[] = [
-  { specId: '812003-01', quantity: 1 },
-  { specId: '812019-01', quantity: 2 },
-  { specId: '630001-01', quantity: 1 },
-];
-
 export const demoKeyword = '云白岩板';
 
 const moneyFormat = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 export const money = (cents: number) => moneyFormat.format(cents / 100);
 export const specName = (item: Spec) => item.values.join(' / ');
 export const maxQuantity = (item: Spec) => item.stock ?? 1;
+
+export function catalogOrderLine(specId: string, quantity = 1): OrderLine | undefined {
+  const item = specsById.get(specId);
+  if (!item) return;
+  const { product, spec } = item;
+  return {
+    id: spec.id,
+    specId: spec.id,
+    kind: product.kind,
+    name: product.name,
+    specification: specName(spec),
+    picture: product.picture,
+    cents: spec.cents,
+    quantity,
+    quantityLimit: maxQuantity(spec),
+    fixedQuantity: spec.stock === null,
+  };
+}
+
+export const initialOrder = [
+  catalogOrderLine('812003-01'),
+  catalogOrderLine('812019-01', 2),
+  catalogOrderLine('630001-01'),
+].filter((line): line is OrderLine => line !== undefined);
 
 export interface Query {
   keyword: string;

@@ -17,10 +17,23 @@
               :autofocus="!example"
               @search="applySearch"
             />
+            <div ref="manualControls" class="catalog-manual-action">
+              <t-button
+                theme="default"
+                variant="text"
+                :aria-expanded="manualOpen"
+                :aria-controls="manualOpen ? 'cashier-manual-entry' : undefined"
+                @click="manualOpen ? closeManualForm() : openManualForm()"
+              >
+                <template #icon><AddIcon aria-hidden="true" /></template>
+                手动添加
+              </t-button>
+            </div>
           </div>
 
           <div class="ds-drop-surface">
             <div ref="catalogScroll" class="ds-scroll ds-catalog-scroll" tabindex="0" aria-label="待选商品列表">
+              <ManualEntryForm v-if="manualOpen" @add="addManualEntry" @cancel="closeManualForm" />
               <CatalogSearchResults
                 v-if="searchProducts.length"
                 :products="searchProducts"
@@ -29,14 +42,14 @@
                 :can-add-spec="canAddSpec"
                 :order-spec-ids="orderSpecIds"
                 @select="selectSearchProduct"
-                @drag-start="(event, spec) => startDrag(event, spec, 'catalog')"
+                @drag-start="startCatalogDrag"
                 @drag-end="clearDrag"
                 @add="addSpec"
               />
               <div v-else-if="query.keyword" class="catalog-empty">
                 <t-empty description="未找到可售商品" />
               </div>
-              <div v-else class="catalog-empty">
+              <div v-else-if="!manualOpen" class="catalog-empty">
                 <div class="catalog-search-start">
                   <SearchIcon aria-hidden="true" />
                   <p>搜索后可直接将商品规格拖入已选商品</p>
@@ -47,15 +60,16 @@
         </section>
 
         <BundleOrderPanel
-          :lines="lines"
+          :lines="order"
           :total="total"
           :drop-active="overZone === 'selected'"
           :incoming="dragging?.from === 'catalog'"
           @quantity="setOrderQuantity"
+          @customize="setCustomization"
           @remove="remove"
           @exit="emit('exit')"
           @review="reviewOpen = true"
-          @drag-start="(event, spec) => startDrag(event, spec, 'selected')"
+          @drag-start="startOrderDrag"
           @drag-end="clearDrag"
           @drag-over="allowDrop($event, 'selected')"
           @drag-leave="leaveDropZone($event, 'selected')"
@@ -76,7 +90,7 @@
       :confirm-btn="{ content: '返回收银台' }"
       @confirm="reviewOpen = false"
     >
-      <PriceTable :lines="lines" />
+      <PriceTable :lines="order" />
       <div class="review-total"><span>订单总价</span><strong class="number">{{ money(total) }}</strong></div>
     </t-dialog>
   </main>
@@ -84,35 +98,39 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { SearchIcon } from 'tdesign-icons-vue-next';
+import { AddIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
+import ManualEntryForm from './ManualEntryForm.vue';
 import PriceTable from './PriceTable.vue';
 import {
-  defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
+  catalogOrderLine, defaultQuery, demoKeyword, filterCatalog, initialOrder, maxQuantity, money,
   pairingProductsFor, specName, specsById,
-  type OrderLine, type Query, type Selection, type Spec,
+  type ManualEntry, type OrderLine, type Query, type Spec,
 } from './model';
 
 type DropZone = 'catalog' | 'selected';
+type DragSource = { from: 'catalog'; spec: Spec } | { from: 'selected'; lineId: string };
 
 const props = defineProps<{ example: boolean }>();
 const emit = defineEmits<{ exit: [] }>();
 
 const query = ref({ ...defaultQuery(), keyword: props.example ? demoKeyword : '' });
-const order = ref<Selection[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
+const order = ref<OrderLine[]>(props.example ? initialOrder.map((item) => ({ ...item })) : []);
+const manualOpen = ref(false);
 const reviewOpen = ref(false);
 const selectedSearchProductId = ref<string | null>(null);
-const dragging = ref<{ from: DropZone; spec: Spec } | null>(null);
+const dragging = ref<DragSource | null>(null);
 const overZone = ref<DropZone | null>(null);
 const catalogScroll = ref<HTMLElement | null>(null);
 const catalogQuery = ref<InstanceType<typeof CatalogQuery> | null>(null);
+const manualControls = ref<HTMLElement | null>(null);
+let nextManualId = 1;
 
 const searchProducts = computed(() => query.value.keyword ? filterCatalog(query.value) : []);
-const lines = computed<OrderLine[]>(() => order.value.map((line) => ({ ...line, ...specsById.get(line.specId)! })));
-const orderSpecIds = computed(() => new Set(order.value.map((line) => line.specId)));
-const total = computed(() => lines.value.reduce((sum, line) => sum + line.spec.cents * line.quantity, 0));
+const orderSpecIds = computed(() => new Set(order.value.flatMap(({ specId }) => specId ? [specId] : [])));
+const total = computed(() => order.value.reduce((sum, line) => sum + line.cents * line.quantity, 0));
 const searchPairings = computed(() => {
   const id = selectedSearchProductId.value;
   return id ? pairingProductsFor(id) : [];
@@ -125,6 +143,10 @@ function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat || reviewOpen.value || dragging.value) return;
   if (catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
+  if (manualOpen.value) {
+    closeManualForm();
+    return;
+  }
   emit('exit');
 }
 
@@ -132,16 +154,40 @@ function canAddSpec(spec: Spec) {
   return maxQuantity(spec) > 0 && !orderSpecIds.value.has(spec.id);
 }
 function addSpec(spec: Spec) {
-  if (canAddSpec(spec)) order.value.push({ specId: spec.id, quantity: 1 });
+  if (!canAddSpec(spec)) return;
+  const line = catalogOrderLine(spec.id);
+  if (line) order.value.push(line);
+}
+function openManualForm() {
+  catalogQuery.value?.closeSuggestions();
+  manualOpen.value = true;
+  scrollCatalogToTop();
+}
+function closeManualForm() {
+  manualOpen.value = false;
+  void nextTick(() => manualControls.value?.querySelector('button')?.focus({ preventScroll: true }));
+}
+function addManualEntry(entry: ManualEntry) {
+  order.value.push({
+    ...entry,
+    id: 'manual-' + nextManualId++,
+    picture: { icon: entry.kind === '服务' ? 'install' : 'product' },
+  });
+  closeManualForm();
 }
 function setOrderQuantity(id: string, value: string | number) {
-  const line = order.value.find((item) => item.specId === id);
-  const item = specsById.get(id)?.spec;
+  const line = order.value.find((item) => item.id === id);
   const amount = Number(value);
-  if (line && item && Number.isInteger(amount) && amount > 0) line.quantity = Math.min(amount, maxQuantity(item));
+  if (line && !line.fixedQuantity && Number.isSafeInteger(amount) && amount > 0) {
+    line.quantity = Math.min(amount, line.quantityLimit ?? amount);
+  }
+}
+function setCustomization(id: string, change: Pick<OrderLine, 'customized' | 'customizationNote'>) {
+  const line = order.value.find((item) => item.id === id);
+  if (line) Object.assign(line, change);
 }
 function remove(id: string) {
-  order.value = order.value.filter((item) => item.specId !== id);
+  order.value = order.value.filter((item) => item.id !== id);
 }
 function scrollCatalogToTop() {
   if (catalogScroll.value) catalogScroll.value.scrollTop = 0;
@@ -156,22 +202,37 @@ function applySearch(value: Query) {
   query.value = value;
   const exactId = value.productId ?? value.keyword;
   selectedSearchProductId.value = searchProducts.value.find((product) => product.id === exactId)?.id ?? null;
-  scrollCatalogToTop();
+  if (manualOpen.value && value.keyword) {
+    void nextTick(() => catalogScroll.value?.querySelector('.catalog-results, .catalog-empty')?.scrollIntoView({ block: 'start' }));
+  } else {
+    scrollCatalogToTop();
+  }
 }
-function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
-  const transfer = event.dataTransfer;
+function startCatalogDrag(event: DragEvent, spec: Spec) {
   const product = specsById.get(spec.id)?.product;
-  if (!transfer || !product || (from === 'catalog' && !canAddSpec(spec))) {
+  if (!product || !canAddSpec(spec)) {
+    event.preventDefault();
+    return;
+  }
+  const element = event.currentTarget as HTMLElement;
+  const thumbnail = element.closest('[data-product]')?.querySelector('.product-picture');
+  startDrag(event, { from: 'catalog', spec }, product.name + ' · ' + specName(spec), thumbnail);
+}
+function startOrderDrag(event: DragEvent, line: OrderLine) {
+  const element = event.currentTarget as HTMLElement;
+  const name = line.specification ? line.name + ' · ' + line.specification : line.name;
+  startDrag(event, { from: 'selected', lineId: line.id }, name, element.querySelector('.bo-thumb'));
+}
+function startDrag(event: DragEvent, source: DragSource, name: string, thumbnail?: Element | null) {
+  const transfer = event.dataTransfer;
+  if (!transfer) {
     event.preventDefault();
     return;
   }
 
-  dragging.value = { from, spec };
-  transfer.effectAllowed = from === 'catalog' ? 'copy' : 'move';
-  transfer.setData('text/plain', spec.id);
-  const source = event.currentTarget as HTMLElement;
-  const thumbnail = source.closest('[data-order-spec]')?.querySelector('.bo-thumb')
-    ?? catalogScroll.value?.querySelector('[data-product="' + product.id + '"] .product-picture');
+  dragging.value = source;
+  transfer.effectAllowed = source.from === 'catalog' ? 'copy' : 'move';
+  transfer.setData('text/plain', source.from === 'catalog' ? source.spec.id : source.lineId);
   const preview = document.createElement('div');
   preview.className = 'ds-drag-preview';
   preview.setAttribute('aria-hidden', 'true');
@@ -182,7 +243,7 @@ function startDrag(event: DragEvent, spec: Spec, from: DropZone) {
   }
   const label = document.createElement('span');
   label.className = 'ds-drag-name';
-  label.textContent = product.name + ' · ' + specName(spec);
+  label.textContent = name;
   preview.append(label);
   document.body.append(preview);
   transfer.setDragImage(preview, 10, 14);
@@ -207,8 +268,8 @@ function dropSpec(event: DragEvent, target: DropZone) {
   const source = dragging.value;
   if (!source || source.from === target) return;
   event.preventDefault();
-  if (target === 'selected') addSpec(source.spec);
-  else remove(source.spec.id);
+  if (source.from === 'catalog') addSpec(source.spec);
+  else remove(source.lineId);
   clearDrag();
 }
 </script>

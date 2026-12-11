@@ -38,7 +38,7 @@
         aria-labelledby="catalog-pairing-heading"
       >
         <header class="catalog-pairings__head">
-          <h4 id="catalog-pairing-heading">搭配商品</h4>
+          <h4 id="catalog-pairing-heading">搭配套装</h4>
           <span class="bo-meta">{{ pairings.length }} 款商品</span>
         </header>
         <div v-for="pairing in pairings" :key="pairing.id" class="catalog-pairing-product" :data-product="pairing.id">
