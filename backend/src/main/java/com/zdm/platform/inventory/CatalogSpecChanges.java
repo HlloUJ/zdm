@@ -172,6 +172,16 @@ public class CatalogSpecChanges {
     }).filter(d -> !d.values().isEmpty()).toList();
   }
 
+  static <V extends CatalogSpecVariant> List<V> confirmedStoreVariants(List<V> variants, List<Task> tasks) {
+    var pending = pricing(tasks.stream().filter(task -> !task.handled()).toList());
+    return pending.isEmpty() ? variants : variants.stream().filter(variant -> !pending.contains(variant.getId())).toList();
+  }
+
+  static int stockOf(List<? extends CatalogSpecVariant> variants) {
+    return variants.stream().map(CatalogSpecVariant::getStock).filter(Objects::nonNull)
+        .mapToInt(Integer::intValue).sum();
+  }
+
   Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds) {
     return tasks(kind, products, storeIds, false);
   }

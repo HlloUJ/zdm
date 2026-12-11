@@ -335,10 +335,14 @@ public class StoreAccessoryProductService {
   }
 
   public List<ProductView> list() {
-    return bundleListings(null);
+    return readListings(null, false);
   }
 
   public List<ProductView> bundleListings(java.util.Set<Long> productIds) {
+    return readListings(productIds, true);
+  }
+
+  private List<ProductView> readListings(java.util.Set<Long> productIds, boolean forBundle) {
     var store = scopes.require();
     if (productIds != null && productIds.isEmpty()) return List.of();
     var args = new java.util.ArrayList<Object>(List.of(store.tenantId(), store.storeId()));
@@ -357,7 +361,7 @@ public class StoreAccessoryProductService {
         WHERE listing.tenant_id = ? AND listing.store_id = ?
         """ + idFilter + " ORDER BY listing.created_at DESC, listing.accessory_product_id DESC", args.toArray());
     if (listings.isEmpty()) { return List.of(); }
-    return listViews(store, listings);
+    return listViews(store, listings, forBundle);
   }
 
   public ProductView detail(Long id) {
@@ -819,7 +823,7 @@ public class StoreAccessoryProductService {
   }
 
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,
-      List<Map<String, Object>> listings) {
+      List<Map<String, Object>> listings, boolean forBundle) {
     List<Long> productIds = listings.stream()
         .map(listing -> number(listing.get("accessory_product_id"))).distinct().toList();
     Map<Long, AccessoryProduct> productById = new LinkedHashMap<>();
@@ -847,7 +851,7 @@ public class StoreAccessoryProductService {
           product.getCategoryId() == null ? null : categoryNames.get(product.getCategoryId()),
           attributeNames, storeLevelName, pricing,
           listingTasks.getOrDefault(new CatalogSpecChanges.Owner(product.getId(),store.storeId()),List.of()),
-          variant -> skuPrice(store, listing, product, variant, pricing), false);
+          variant -> skuPrice(store, listing, product, variant, pricing), forBundle);
     }).toList();
   }
 
@@ -865,7 +869,7 @@ public class StoreAccessoryProductService {
   }
 
   private ProductView view(CityPartnerStoreScope.Store store, Map<String, Object> listing,
-      boolean includePendingRemovals) {
+      boolean forBundle) {
 
     Long productId = number(listing.get("accessory_product_id"));
     AccessoryProduct product = publicProduct(productId);
@@ -879,28 +883,36 @@ public class StoreAccessoryProductService {
     var pricing = salePrices.context(store.storeId(), List.of(productId));
     return renderView(listing, product, source, categoryName, attributeNames, storeLevelName, pricing,
         specChanges.editorTasks(SPEC_KIND,productId,store.storeId()),
-        variant -> skuPrice(store, listing, product, variant, pricing), includePendingRemovals);
+        variant -> skuPrice(store, listing, product, variant, pricing), forBundle);
   }
 
   private ProductView renderView(Map<String, Object> listing, AccessoryProduct product,
       Map<String, Object> source, String categoryName, Map<String, String> attributeNames,
       String storeLevelName, StoreAccessorySalePriceService.Context pricing, List<CatalogSpecChanges.Task> tasks,
-      Function<AccessoryProductVariant, SkuPrice> priceForVariant, boolean includePendingRemovals) {
+      Function<AccessoryProductVariant, SkuPrice> priceForVariant, boolean forBundle) {
     Long productId = number(listing.get("accessory_product_id"));
     String status = (String) listing.get("status");
     String effective = stock(source) == 0 ? "soldOut" : status;
-    List<SkuPrice> prices = product.getVariants() == null ? List.of()
-        : product.getVariants().stream().map(priceForVariant).toList();
+    var variants = Objects.requireNonNullElse(product.getVariants(), List.<AccessoryProductVariant>of());
+    var dimensions = product.getSpecDimensions();
+    Integer totalStock = product.getTotalStock();
+    if (forBundle) {
+      variants = CatalogSpecChanges.confirmedStoreVariants(variants, tasks);
+      dimensions = CatalogSpecChanges.visibleDimensions(dimensions, variants,
+          (dim, values) -> new AccessorySpecDimension(dim.key(), dim.name(), values));
+      totalStock = Math.min(stock(source), CatalogSpecChanges.stockOf(variants));
+    }
+    List<SkuPrice> prices = variants.stream().map(priceForVariant).toList();
     Map<String, String> versionNames = product.getAttributeTemplateSnapshot() == null ? attributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot());
     if (!List.of("warehouse", "selling").contains(effective)) {
-      tasks = includePendingRemovals ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
+      tasks = forBundle ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
     }
     Long storeCategory = number(listing.get("store_category_id"));
     return new ProductView(productId, (String) listing.get("edit_version"), product.getName(), product.getSku(),
-        status, effective, false, null, product.getTotalStock(), product.getMainImageUrl(),
+        status, effective, false, null, totalStock, product.getMainImageUrl(),
         product.getMainImageUrls() == null ? List.of() : product.getMainImageUrls(), product.getVideoUrl(),
         product.getDetail(), product.getCategoryId(), categoryName, product.getAttributeDisplayOrder(),
-        product.getAttributes() == null ? List.of() : product.getAttributes(), product.getSpecDimensions(),
+        product.getAttributes() == null ? List.of() : product.getAttributes(), dimensions,
         prices, (String) listing.get("created_by_name"), timestamp(listing.get("created_at")),
         versionNames.entrySet().stream().filter(entry -> prices.stream()
             .anyMatch(sku -> sku.salesAttributes() != null && sku.salesAttributes().containsKey(entry.getKey())))

@@ -2,11 +2,13 @@ package com.zdm.platform.bundle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.zdm.platform.inventory.StoreAccessoryProductService;
 import com.zdm.platform.inventory.StoreFinishedProductService;
+import com.zdm.platform.inventory.StoreProductDetailAccess;
 import com.zdm.platform.inventory.StoreSelectionCatalog;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.support.SpringContainerTestSupport;
@@ -14,6 +16,8 @@ import java.math.BigDecimal;
 import java.util.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -311,6 +315,89 @@ class BundleApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.canAdd").value(false))
         .andExpect(jsonPath("$.data.information.totalStock").value(0))
         .andExpect(jsonPath("$.data.information.specChanges[0].snapshot.variant.variantLabel").value("旧规格"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  void bundleSpecsBecomeVisibleOnlyAfterThisStoreConfirmsThem(String type) throws Exception {
+    long store = type.equals("finished") ? 68720 : 68730;
+    long other = store + 1;
+    long product = store + 2;
+    long firstSku = store + 3;
+    long addedSku = store + 4;
+    long lastSku = store + 5;
+    db.update("""
+        INSERT INTO %s_products(id,name,total_stock,source_status,status)
+        VALUES(?,'规格确认测试商品',6,'selling','selling')
+        """.formatted(type), product);
+    db.update("""
+        INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,sku_order)
+        VALUES(?,?,'原规格一',1,10,10),(?,?,'原规格二',2,10,30),(?,?,'新增规格',3,10,20)
+        """.formatted(type, type), firstSku, product, lastSku, product, addedSku, product);
+    for (long id : List.of(store, other)) {
+      db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')", id, "规格确认门店" + id);
+      db.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(?,?,?,'门店分类')", id, id, type);
+      db.update("""
+          INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id,store_category_id)
+          VALUES(UUID(),1,?,?,'selling',1,?)
+          """.formatted(type, type), id, product, id);
+      db.update("""
+          INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+          VALUES(?,?,?,100,'manual',1),(?,?,?,150,'manual',1)
+          """.formatted(type), id, product, firstSku, id, product, lastSku);
+      db.update("""
+          INSERT INTO catalog_spec_tasks(product_kind,product_id,tenant_id,store_id,sku_id,task_state,handled)
+          VALUES(?,?,1,?,?,'pricing',FALSE)
+          """, type, product, id, addedSku);
+    }
+    db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,'组合测试服务',0,1,'测试')", store, store);
+    String grant = ("finished".equals(type) ? StoreProductDetailAccess.FINISHED : StoreProductDetailAccess.ACCESSORY) + ".selling.";
+    login(store, BundleOperations.MANAGE, grant + "view", grant + "edit");
+    var context = StoreSelectionCatalog.key(operations.store());
+    long bundle = operations.save(context, null, List.of(new BundleOperations.Input(type + ":" + product, BigDecimal.ONE), member(store)));
+    var oldPrices = List.of("100.00", "150.00");
+    var oldLabels = List.of("原规格一", "原规格二");
+    assertBundleSpecs(type, product, oldPrices, oldLabels, 3);
+    assertThat(reader.search(operations.store(), "all", "", "", 1, 10).bundles())
+        .filteredOn(row -> row.id() == bundle).singleElement()
+        .satisfies(row -> assertThat(row.members()).extracting(m -> m.product().price()).contains(oldPrices));
+
+    if ("finished".equals(type)) {
+      var detail = finishedProducts.detail(product);
+      assertThat(detail.skus()).extracting(StoreFinishedProductService.SkuPrice::skuId).contains(addedSku);
+      finishedProducts.saveEdit(product, store,
+          List.of(new StoreFinishedProductService.SalePriceInput(addedSku, new BigDecimal("250"), "manual", BigDecimal.ONE)),
+          detail.specRevision(), List.of(), detail.editVersion());
+    } else {
+      var detail = accessoryProducts.detail(product);
+      assertThat(detail.skus()).extracting(StoreAccessoryProductService.SkuPrice::skuId).contains(addedSku);
+      accessoryProducts.saveEdit(product, store,
+          List.of(new StoreAccessoryProductService.SalePriceInput(addedSku, new BigDecimal("250"), "manual", BigDecimal.ONE)),
+          detail.specRevision(), List.of(), detail.editVersion());
+    }
+    var confirmedPrices = List.of("100.00", "250.00");
+    assertBundleSpecs(type, product, confirmedPrices, List.of("原规格一", "新增规格", "原规格二"), 6);
+    assertThat(reader.search(operations.store(), "all", "", "", 1, 10).bundles())
+        .filteredOn(row -> row.id() == bundle).singleElement()
+        .satisfies(row -> assertThat(row.members()).extracting(m -> m.product().price()).contains(confirmedPrices));
+
+    login(other, BundleOperations.MANAGE, grant + "view", grant + "edit");
+    assertBundleSpecs(type, product, oldPrices, oldLabels, 3);
+  }
+
+  private void assertBundleSpecs(String type, long product, List<String> prices, List<String> labels, int stock)
+      throws Exception {
+    assertThat(controller.catalog(true, null).data().products())
+        .filteredOn(row -> row.id().equals(type + ":" + product)).singleElement()
+        .satisfies(row -> assertThat(row.price()).isEqualTo(prices));
+    for (boolean creating : List.of(true, false)) {
+      mvc.perform(get("/api/admin/store-bundles/products/" + type + "/" + product)
+          .param("creating", Boolean.toString(creating)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.product.price").value(contains(prices.toArray(String[]::new))))
+          .andExpect(jsonPath("$.data.information.skus[*].label").value(contains(labels.toArray(String[]::new))))
+          .andExpect(jsonPath("$.data.information.totalStock").value(stock));
+    }
   }
 
   @Test void concurrentSavesKeepOneActiveCombination() throws Exception {
