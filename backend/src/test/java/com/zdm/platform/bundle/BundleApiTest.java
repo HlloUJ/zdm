@@ -66,7 +66,7 @@ class BundleApiTest extends SpringContainerTestSupport {
     for(long id:List.of(store,other))db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')",id,"测试门店"+id);
     for(int i=1;i<=3;i++)db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,?,?,1,'测试')",68940+i,store,"测试服务"+i,i-1);
     login(store);
-    assertThatThrownBy(()->controller.catalog(false)).isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(()->controller.catalog(false,null)).isInstanceOf(AccessDeniedException.class);
     login(store,BundleOperations.MANAGE);
     var scope=operations.store();
     String context=StoreSelectionCatalog.key(scope);
@@ -158,11 +158,23 @@ class BundleApiTest extends SpringContainerTestSupport {
     var product=old.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow();
     assertThat(product.product().sourceStatus()).isEqualTo("回收站");
     assertThat(product.quantity()).isEqualTo(2);
+    db.update("UPDATE finished_products SET name='门店当前商品' WHERE id=?",source);
+    assertThat(reader.suggest(scope,"selling","两店商品")).isEmpty();
+    assertThat(reader.suggest(scope,"selling","门店当前")).extracting(BundleCatalog.Product::name)
+        .containsExactly("门店当前商品");
+    assertThat(reader.search(scope,"selling","门店当前","",1,10).hits().getFirst().product().name())
+        .isEqualTo("门店当前商品");
+    var editor = controller.catalog(false,old.id()).data().bundle();
+    assertThat(editor.members().getFirst().product().sourceStatus()).isEqualTo("回收站");
+    assertThat(editor.members().getFirst().product().name()).isEqualTo("门店当前商品");
     assertThatThrownBy(()->operations.save(StoreSelectionCatalog.key(scope),null,List.of(new BundleOperations.Input("finished:"+source,BigDecimal.ONE),member(b)))).hasMessage("商品当前不可挑选");
     db.update("DELETE FROM store_finished_products WHERE store_id=? AND finished_product_id=?",b,source);
     var deleted=reader.search(scope,"selling","","",1,10).bundles().getFirst().members().getFirst();
     assertThat(deleted.product().sourceStatus()).isEqualTo("彻底删除");
     assertThat(deleted.quantity()).isEqualTo(2);
+    assertThat(reader.suggest(scope,"selling","两店商品")).containsExactly(deleted.product());
+    assertThat(reader.suggest(scope,"selling","门店当前")).isEmpty();
+    assertThat(controller.catalog(false,old.id()).data().bundle().members().getFirst()).isEqualTo(deleted);
     db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",b,source);
     var after=reader.search(scope,"selling","","",1,10).bundles().getFirst();
     assertThat(after.id()).isEqualTo(old.id());
@@ -236,9 +248,69 @@ class BundleApiTest extends SpringContainerTestSupport {
   }
 
   private List<String> catalogIds(boolean creating) {
-    var data = (Map<?, ?>) controller.catalog(creating).data();
-    return ((List<?>) data.get("products")).stream()
-        .map(BundleCatalog.Product.class::cast).map(BundleCatalog.Product::id).toList();
+    return controller.catalog(creating,null).data().products().stream().map(BundleCatalog.Product::id).toList();
+  }
+
+  @Test void detailUsesCurrentStorePricesAndPendingSpecsWithTheSameProductViewGrant() throws Exception {
+    long store = 68700;
+    long other = 68701;
+    long accessory = 68710;
+    for (long id : List.of(store, other)) {
+      db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')", id, "详情门店" + id);
+      db.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(?,?,'accessory','配件分类')", id, id);
+    }
+    db.update("""
+        INSERT INTO accessory_products(id,name,total_stock,source_status,status)
+        VALUES (?,'本店配件',2,'selling','selling')
+        """, accessory);
+    db.update("""
+        INSERT INTO accessory_product_variants(id,accessory_product_id,variant_label,stock,cost_price,spec_deleted)
+        VALUES (68711,?,'当前规格',2,10,FALSE),(68712,?,'旧规格',1,10,TRUE)
+        """, accessory, accessory);
+    for (long id : List.of(store, other)) {
+      db.update("""
+          INSERT INTO store_accessory_products(edit_version,tenant_id,store_id,accessory_product_id,status,
+            selected_by_account_id,store_category_id)
+          VALUES(UUID(),1,?,?,'selling',1,?)
+          """, id, accessory, id);
+      db.update("""
+          INSERT INTO store_accessory_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+          VALUES(?,?,68711,?,'manual',1)
+          """, id, accessory, id == store ? 110 : 220);
+    }
+    db.update("""
+        INSERT INTO catalog_spec_tasks(product_kind,product_id,tenant_id,store_id,sku_id,task_state,snapshot,handled)
+        VALUES('accessory',?,1,?,68712,'removed',
+          JSON_OBJECT('variant',JSON_OBJECT('skuId',68712,'variantLabel','旧规格','salePrice',130,'stock',1)),FALSE),
+          ('accessory',?,1,?,68712,'removed',
+          JSON_OBJECT('variant',JSON_OBJECT('skuId',68712,'variantLabel','旧规格','salePrice',230,'stock',1)),TRUE)
+        """, accessory, store, accessory, other);
+    String path = "/api/admin/store-bundles/products/accessory/" + accessory;
+
+    login(store, BundleOperations.MANAGE, "store.accessory-management.selling.view");
+    assertThatThrownBy(() -> controller.detail("accessory", accessory, true)).isInstanceOf(AccessDeniedException.class);
+    for (long id : List.of(store, other)) {
+      login(id, BundleOperations.MANAGE, "store.accessory-management.selling.view", "store.accessory-management.selling.edit");
+      var detail = controller.detail("accessory", accessory, true).data();
+      var list = controller.catalog(true, null).data();
+      assertThat(detail.context()).isEqualTo(list.context());
+      assertThat(detail.product()).isEqualTo(list.products().getFirst());
+      assertThat(detail.canAdd()).isTrue();
+      mvc.perform(get(path).param("creating", "true"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.product.price[0]").value(id == store ? "110.00" : "220.00"))
+          .andExpect(jsonPath("$.data.information.skus.length()").value(1))
+          .andExpect(jsonPath("$.data.information.specChanges[0].handled").value(id == other))
+          .andExpect(jsonPath("$.data.information.specChanges[0].snapshot.variant.salePrice").value(id == store ? 130 : 230));
+    }
+    db.update("UPDATE accessory_products SET total_stock=0 WHERE id=?", accessory);
+    login(store, BundleOperations.MANAGE, "store.accessory-management.sold-out.view", "store.accessory-management.sold-out.detail");
+    assertThat(accessoryProducts.detail(accessory).specChanges()).isEmpty();
+    mvc.perform(get(path).param("creating", "true")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.sourceStatus").value("已售完"))
+        .andExpect(jsonPath("$.data.canAdd").value(false))
+        .andExpect(jsonPath("$.data.information.totalStock").value(0))
+        .andExpect(jsonPath("$.data.information.specChanges[0].snapshot.variant.variantLabel").value("旧规格"));
   }
 
   @Test void concurrentSavesKeepOneActiveCombination() throws Exception {

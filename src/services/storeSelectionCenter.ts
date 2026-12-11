@@ -47,7 +47,7 @@ export interface CenterPage {
 export interface CenterSku {
   skuId: number;
   label: string;
-  stock: number;
+  stock: number | null;
   partnerPrice: number | null;
   displayMode: 'single' | 'layered';
   salesAttributes?: Record<string, string>;

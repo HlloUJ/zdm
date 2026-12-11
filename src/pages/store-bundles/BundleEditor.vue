@@ -66,6 +66,10 @@ function add(p: Product) {
   members.value.push({ product: p, quantity: 1 });
   error.value = '';
 }
+function refreshProduct(product: Product) {
+  const member = members.value.find((item) => item.product.id === product.id);
+  if (member) member.product = product;
+}
 function remove(p: Product) {
   if (saving.value) return;
   members.value = members.value.filter((m) => m.product.id !== p.id);
@@ -100,5 +104,5 @@ async function save() {
     saving.value = false;
   }
 }
-defineExpose({ add, selected });
+defineExpose({ add, refreshProduct, selected });
 </script>

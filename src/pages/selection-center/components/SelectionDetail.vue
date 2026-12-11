@@ -7,7 +7,13 @@ import type { CenterDetail, CenterProduct } from '@/services/storeSelectionCente
 import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';
 import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';
 import HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';
-const props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();
+const props = defineProps<{
+  detail: CenterDetail | null;
+  adding?: boolean;
+  addingIndicator?: boolean;
+  preserveSkuOrder?: boolean;
+  pendingStoreSpecIds?: number[];
+}>();
 const emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();
 const mode = ref<'video' | 'gallery'>('gallery');
 const index = ref(0);
@@ -17,6 +23,11 @@ const video = computed(() => props.detail?.information.videoUrl);
 const model = computed(() =>
   props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,
 );
+const pendingSpecs = computed(() => new Set(props.pendingStoreSpecIds));
+const salesColumns = computed(() => {
+  const columns = model.value?.columns ?? [];
+  return pendingSpecs.value.size ? [...columns, { colKey: 'storeSpecStatus', title: '状态' }] : columns;
+});
 const descriptionMedia = computed(() => {
   const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');
   return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {
@@ -163,11 +174,14 @@ onBeforeUnmount(unlock);
             class="selection-sales-table"
             row-key="skuId"
             :data="model.rows"
-            :columns="model.columns"
+            :columns="salesColumns"
             table-layout="auto"
           >
             <template #price="{ row }">
               <slot name="sku-price" :value="row.partnerPrice">{{ row.price }}</slot>
+            </template>
+            <template #storeSpecStatus="{ row }">
+              <t-tag v-if="pendingSpecs.has(row.skuId)" theme="warning" variant="light" size="small">待门店处理</t-tag>
             </template>
           </t-table>
         </t-card>

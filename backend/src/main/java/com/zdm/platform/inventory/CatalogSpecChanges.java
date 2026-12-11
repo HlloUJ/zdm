@@ -237,6 +237,10 @@ public class CatalogSpecChanges {
     return price;
   }
 
+  static List<Task> pendingRemovals(List<Task> tasks) {
+    return tasks.stream().filter(task -> "removed".equals(task.state()) && !task.handled()).toList();
+  }
+
   static List<Task> followPendingStoreRemovalPrices(List<Task> tasks, BigDecimal coefficient) {
     if (coefficient == null) return tasks;
     return tasks.stream().map(task -> {

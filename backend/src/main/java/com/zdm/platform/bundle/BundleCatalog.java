@@ -2,6 +2,8 @@ package com.zdm.platform.bundle;
 
 import com.zdm.platform.inventory.CityPartnerStoreScope.Store;
 import com.zdm.platform.inventory.StoreAccessoryProductService;
+import com.zdm.platform.inventory.StoreProductDetailAccess;
+import com.zdm.platform.security.PermissionGuard;
 import com.zdm.platform.inventory.StoreFinishedProductService;
 import java.math.BigDecimal;
 import java.util.*;
@@ -22,11 +24,14 @@ public class BundleCatalog {
   }
   public record Category(String type, long id, Long parentId, String name) {}
   private final JdbcTemplate jdbc;
+  record StockDetail(Product product, Object information) {}
   private final StoreFinishedProductService finished;
   private final StoreAccessoryProductService accessories;
+  private final PermissionGuard permissions;
 
-  BundleCatalog(JdbcTemplate jdbc, StoreFinishedProductService finished, StoreAccessoryProductService accessories) {
-    this.jdbc=jdbc; this.finished=finished; this.accessories=accessories;
+  BundleCatalog(JdbcTemplate jdbc, StoreFinishedProductService finished, StoreAccessoryProductService accessories,
+      PermissionGuard permissions) {
+    this.jdbc=jdbc; this.finished=finished; this.accessories=accessories; this.permissions=permissions;
   }
   static String kind(String type) {
     return switch (type) {
@@ -54,25 +59,13 @@ public class BundleCatalog {
     Map<String,Product> result=new LinkedHashMap<>();
     Set<Long> finishedIds=ids(requested,"finished");
     Set<Long> accessoryIds=ids(requested,"accessory");
-    var finishedListings = finished.bundleListings(finishedIds);
-    var returnedFinished = returnedToWarehouse(store.storeId(), "store-finished", finishedListings.stream()
-        .filter(p -> "warehouse".equals(p.status())).map(StoreFinishedProductService.ProductView::productId).toList());
-    for (var p : finishedListings) {
-      var product=new Product(key("finished",p.productId()),p.productId().toString(),kind("finished"),p.name(),
-          returnedFinished.contains(p.productId()) ? "已放入仓库" : status(p.effectiveStatus()),
-          p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
-          prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
-      result.put(product.id(),product);
+    for (var view : readListings(finishedIds, finished::bundleListings)) {
+      var product = finishedProduct(view);
+      result.put(product.id(), product);
     }
-    var accessoryListings = accessories.bundleListings(accessoryIds);
-    var returnedAccessories = returnedToWarehouse(store.storeId(), "store-accessory", accessoryListings.stream()
-        .filter(p -> "warehouse".equals(p.status())).map(StoreAccessoryProductService.ProductView::productId).toList());
-    for (var p : accessoryListings) {
-      var product=new Product(key("accessory",p.productId()),p.productId().toString(),kind("accessory"),p.name(),
-          returnedAccessories.contains(p.productId()) ? "已放入仓库" : status(p.effectiveStatus()),
-          p.storeCategoryId(),p.storeCategoryName(),p.imageUrl(),
-          prices(p.storeCategoryId(),p.skus().stream().map(s->s.salePrice()).toList()));
-      result.put(product.id(),product);
+    for (var view : readListings(accessoryIds, accessories::bundleListings)) {
+      var product = accessoryProduct(view);
+      result.put(product.id(), product);
     }
     var serviceIds=ids(requested,"service");
     if (serviceIds==null || !serviceIds.isEmpty()) {
@@ -94,19 +87,49 @@ public class BundleCatalog {
     }
     return result;
   }
-  private Set<Long> returnedToWarehouse(long storeId, String kind, List<Long> productIds) {
-    if (productIds.isEmpty()) return Set.of();
+  StockDetail detail(String type, long id) {
+    return switch (type) {
+      case "finished" -> {
+        var view = StoreProductDetailAccess.read(permissions, StoreProductDetailAccess.FINISHED,
+            () -> finished.bundleDetail(id), StoreFinishedProductService.ProductView::effectiveStatus);
+        yield new StockDetail(finishedProduct(view), view);
+      }
+      case "accessory" -> {
+        var view = StoreProductDetailAccess.read(permissions, StoreProductDetailAccess.ACCESSORY,
+            () -> accessories.bundleDetail(id), StoreAccessoryProductService.ProductView::effectiveStatus);
+        yield new StockDetail(accessoryProduct(view), view);
+      }
+      default -> throw new IllegalArgumentException("商品类型无效");
+    };
+  }
 
-    List<Object> args = new ArrayList<>(List.of(storeId, kind));
-    args.addAll(productIds);
-    String placeholders = String.join(",", Collections.nCopies(productIds.size(), "?"));
-    return new HashSet<>(jdbc.queryForList("""
-        SELECT record_id
-        FROM product_state_activity
-        WHERE store_id = ? AND kind = ? AND business_client_code = 'store' AND state = 'warehouse'
-          AND operator_client_code = 'store' AND warehouse_entry_type IN ('offShelf', 'recycleRestore')
-          AND record_id IN (%s)
-        """.formatted(placeholders), Long.class, args.toArray()));
+  private static Product finishedProduct(StoreFinishedProductService.ProductView view) {
+    return stockProduct("finished", view.productId(), view.name(), view.status(), view.effectiveStatus(), view.returnedToWarehouse(),
+        view.storeCategoryId(), view.storeCategoryName(), view.imageUrl(),
+        view.skus().stream().map(StoreFinishedProductService.SkuPrice::salePrice).toList());
+  }
+
+  private static Product accessoryProduct(StoreAccessoryProductService.ProductView view) {
+    return stockProduct("accessory", view.productId(), view.name(), view.status(), view.effectiveStatus(), view.returnedToWarehouse(),
+        view.storeCategoryId(), view.storeCategoryName(), view.imageUrl(),
+        view.skus().stream().map(StoreAccessoryProductService.SkuPrice::salePrice).toList());
+  }
+
+  private static Product stockProduct(String type, long id, String name, String localStatus, String effectiveStatus,
+      boolean returned, Long category, String categoryName, String image, List<BigDecimal> sales) {
+    String availability = returned ? "已放入仓库" : status("recycle".equals(localStatus) ? localStatus : effectiveStatus);
+    return new Product(key(type, id), Long.toString(id), kind(type), name, availability, category, categoryName,
+        image, prices(category, sales));
+  }
+
+  private static <T> List<T> readListings(Set<Long> ids, java.util.function.Function<Set<Long>, List<T>> read) {
+    if (ids == null || ids.size() <= 500) return read.apply(ids);
+    List<Long> ordered = new ArrayList<>(ids);
+    List<T> result = new ArrayList<>();
+    for (int start = 0; start < ordered.size(); start += 500) {
+      result.addAll(read.apply(new LinkedHashSet<>(ordered.subList(start, Math.min(start + 500, ordered.size())))));
+    }
+    return result;
   }
 
   private static Set<Long> ids(Set<String> keys,String type) {

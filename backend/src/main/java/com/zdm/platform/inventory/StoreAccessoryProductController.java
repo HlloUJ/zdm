@@ -46,7 +46,7 @@ public class StoreAccessoryProductController {
     public EditRequest { removedSkuIds = removedSkuIds == null ? List.of() : List.copyOf(removedSkuIds); skus = skus == null ? null : Collections.unmodifiableList(new ArrayList<>(skus)); }
   }
 
-  private static final String PREFIX = "store.accessory-management";
+  private static final String PREFIX = StoreProductDetailAccess.ACCESSORY;
   private final StoreAccessoryProductService service;
   private final PermissionGuard guard;
 
@@ -113,14 +113,8 @@ public class StoreAccessoryProductController {
 
   @GetMapping("/{id}")
   public ApiResponse<StoreAccessoryProductService.ProductView> detail(@PathVariable Long id) {
-    guard.requireView(PREFIX);
-    guard.requireDataPermission();
-    var product = service.detail(id);
-    String scope = scope(product.effectiveStatus());
-    guard.requirePermission(PREFIX + "." + scope + ".view");
-    guard.requirePermission(PREFIX + "." + scope + "."
-        + (List.of("warehouse", "selling").contains(scope) ? "edit" : "detail"));
-    return ApiResponse.ok(product);
+    return ApiResponse.ok(StoreProductDetailAccess.read(guard, PREFIX, () -> service.detail(id),
+        StoreAccessoryProductService.ProductView::effectiveStatus));
   }
 
   @GetMapping("/{id}/shelf-check")
@@ -251,9 +245,6 @@ public class StoreAccessoryProductController {
   }
 
   private static String scope(String status) {
-    return switch (status) {
-      case "soldOut" -> "sold-out";
-      default -> status;
-    };
+    return StoreProductDetailAccess.scope(status);
   }
 }

@@ -1,5 +1,6 @@
 import { request } from '@/services/http';
-import type { CenterCategory } from '@/services/storeSelectionCenter';
+import type { CenterCategory, ProductType } from '@/services/storeSelectionCenter';
+import type { StoreFinishedProduct } from '@/services/storeFinishedStock';
 import { isStockProduct, type Bundle, type BundleBatchAction, type Member, type Product, type Shelf } from './bundleModel';
 
 const base = '/admin/store-bundles';
@@ -27,12 +28,20 @@ export function withMountedCategoryNames(products: Product[], categories: Center
   });
 }
 
-export async function getCatalog(creating: boolean) {
-  const catalog = await request<{ context: string; categories: CenterCategory[]; products: Product[] }>(
-    base + (creating ? '/catalog?creating=true' : '/catalog'),
+export async function getCatalog(creating: boolean, bundleId?: number) {
+  const params = new URLSearchParams();
+  if (creating) params.set('creating', 'true');
+  if (bundleId != null) params.set('bundleId', String(bundleId));
+  const catalog = await request<{ context: string; categories: CenterCategory[]; products: Product[]; bundle: Bundle | null }>(
+    base + '/catalog?' + params,
   );
   return { ...catalog, products: withMountedCategoryNames(catalog.products, catalog.categories) };
 }
+
+export const getProductDetail = (type: ProductType, productId: string, creating: boolean) =>
+  request<{ context: string; product: Product; information: StoreFinishedProduct; canAdd: boolean }>(
+    base + '/products/' + type + '/' + encodeURIComponent(productId) + '?creating=' + creating,
+  );
 export const saveBundle = (context: string, id: number | undefined, members: Member[]) =>
   request<number>(base + '/save', {
     method: 'POST',

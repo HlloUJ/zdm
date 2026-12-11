@@ -43,7 +43,7 @@ public class StoreFinishedProductService {
       List<FinishedProductAttributeEntry> attributes, List<FinishedSpecDimension> specDimensions,
       List<SkuPrice> skus, String createdByName, LocalDateTime createdAt, Map<String, String> attributeNames,
       String storeLevelName, Long storeCategoryId, String storeCategoryName, BigDecimal categoryCoefficient, String stateOperatorName, @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'") LocalDateTime stateOperatedAt, String warehouseEntryType, String warehouseEntryReason, String warehouseEntryDetail, List<ProductUpstreamState> upstreamStates,
-      long specRevision, List<CatalogSpecChanges.Task> specChanges) {
+      long specRevision, List<CatalogSpecChanges.Task> specChanges, boolean returnedToWarehouse) {
     public ProductView {
       specChanges = List.copyOf(specChanges);
       upstreamStates = upstreamStates == null ? List.of() : List.copyOf(upstreamStates);
@@ -348,7 +348,7 @@ public class StoreFinishedProductService {
       args.addAll(productIds);
     }
     List<Map<String, Object>> listings = jdbc.queryForList("""
-        SELECT listing.*, creator.display_name AS created_by_name, activity.occurred_at AS state_operated_at, CASE WHEN activity.operator_account_id IS NOT NULL THEN COALESCE(state_actor.display_name,'账号已不可用') WHEN activity.operator_client_code='system' THEN '系统' ELSE NULL END AS state_operator_name, activity.state AS activity_state, activity.warehouse_entry_type, activity.warehouse_entry_reason, activity.warehouse_entry_detail
+        SELECT listing.*, creator.display_name AS created_by_name, activity.occurred_at AS state_operated_at, CASE WHEN activity.operator_account_id IS NOT NULL THEN COALESCE(state_actor.display_name,'账号已不可用') WHEN activity.operator_client_code='system' THEN '系统' ELSE NULL END AS state_operator_name, activity.state AS activity_state, activity.operator_client_code AS state_operator_client_code, activity.warehouse_entry_type, activity.warehouse_entry_reason, activity.warehouse_entry_detail
         FROM store_finished_products listing
         LEFT JOIN accounts creator ON creator.id=listing.selected_by_account_id
         LEFT JOIN product_state_activity activity ON activity.kind='store-finished' AND activity.business_client_code='store' AND activity.store_id=listing.store_id AND activity.record_id=listing.finished_product_id
@@ -362,7 +362,12 @@ public class StoreFinishedProductService {
 
   public ProductView detail(Long id) {
     var store = scopes.require();
-    return view(store, listing(store, id, false));
+    return view(store, listing(store, id, false), false);
+  }
+
+  public ProductView bundleDetail(Long id) {
+    var store = scopes.require();
+    return view(store, listing(store, id, false), true);
   }
 
   @Transactional
@@ -841,7 +846,8 @@ public class StoreFinishedProductService {
       return renderView(listing, product, source,
           product.getCategoryId() == null ? null : categoryNames.get(product.getCategoryId()),
           attributeNames, storeLevelName, pricing,
-          listingTasks.getOrDefault(new CatalogSpecChanges.Owner(product.getId(),store.storeId()),List.of()), variant -> skuPrice(store, listing, product, variant, pricing));
+          listingTasks.getOrDefault(new CatalogSpecChanges.Owner(product.getId(),store.storeId()),List.of()),
+          variant -> skuPrice(store, listing, product, variant, pricing), false);
     }).toList();
   }
 
@@ -858,7 +864,8 @@ public class StoreFinishedProductService {
     return names;
   }
 
-  private ProductView view(CityPartnerStoreScope.Store store, Map<String, Object> listing) {
+  private ProductView view(CityPartnerStoreScope.Store store, Map<String, Object> listing,
+      boolean includePendingRemovals) {
 
     Long productId = number(listing.get("finished_product_id"));
     FinishedProduct product = publicProduct(productId);
@@ -872,18 +879,23 @@ public class StoreFinishedProductService {
     var pricing = salePrices.context(store.storeId(), List.of(productId));
     return renderView(listing, product, source, categoryName, attributeNames, storeLevelName, pricing,
         specChanges.editorTasks(SPEC_KIND,productId,store.storeId()),
-        variant -> skuPrice(store, listing, product, variant, pricing));
+        variant -> skuPrice(store, listing, product, variant, pricing), includePendingRemovals);
   }
 
   private ProductView renderView(Map<String, Object> listing, FinishedProduct product,
       Map<String, Object> source, String categoryName, Map<String, String> attributeNames,
-      String storeLevelName, StoreFinishedSalePriceService.Context pricing, List<CatalogSpecChanges.Task> tasks, Function<FinishedProductVariant, SkuPrice> priceForVariant) {
+      String storeLevelName, StoreFinishedSalePriceService.Context pricing, List<CatalogSpecChanges.Task> tasks,
+      Function<FinishedProductVariant, SkuPrice> priceForVariant, boolean includePendingRemovals) {
     Long productId = number(listing.get("finished_product_id"));
     String status = (String) listing.get("status");
     String effective = stock(source) == 0 ? "soldOut" : status;
     List<SkuPrice> prices = product.getVariants() == null ? List.of()
         : product.getVariants().stream().map(priceForVariant).toList();
     Map<String, String> versionNames = product.getAttributeTemplateSnapshot() == null ? attributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot());
+    if (!List.of("warehouse", "selling").contains(effective)) {
+      tasks = includePendingRemovals ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
+    }
+    Long storeCategory = number(listing.get("store_category_id"));
     return new ProductView(productId, (String) listing.get("edit_version"), product.getName(), product.getSku(),
         status, effective, false, null, product.getTotalStock(), product.getMainImageUrl(),
         product.getMainImageUrls() == null ? List.of() : product.getMainImageUrls(), product.getVideoUrl(),
@@ -901,9 +913,8 @@ public class StoreFinishedProductService {
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_reason") : null,
         "warehouse".equals(effective) ? (String)listing.get("warehouse_entry_detail") : null,
         ProductUpstreamState.forStore(source), number(listing.get("spec_revision")),
-        List.of("warehouse","selling").contains(effective)
-            ? CatalogSpecChanges.followPendingStoreRemovalPrices(tasks, pricing.coefficient(number(listing.get("store_category_id"))))
-            : List.of());
+        CatalogSpecChanges.followPendingStoreRemovalPrices(tasks, pricing.coefficient(storeCategory)),
+        WarehouseEntryInformation.returnedToStoreWarehouse(status, listing));
   }
 
   private SkuPrice skuPrice(CityPartnerStoreScope.Store store, Map<String, Object> listing,
@@ -945,7 +956,7 @@ public class StoreFinishedProductService {
   private void requireReadyToSell(CityPartnerStoreScope.Store store, Long productId,
       Map<String, Object> source) {
     if (stock(source) <= 0) { throw new OperationBlockedException("统一库存已售完，不能上架"); }
-    ProductView view = view(store, listing(store, productId, false));
+    ProductView view = view(store, listing(store, productId, false), false);
     boolean missingPrices = !CatalogSpecChanges.pricing(view.specChanges()).isEmpty() || view.skus().stream().anyMatch(sku -> sku.salePrice() == null || sku.saleCoefficient() == null);
     var categoryContext = salePrices.context(store.storeId(), List.of(productId));
     try {
@@ -973,7 +984,7 @@ public class StoreFinishedProductService {
 
   private Map<String, Object> listing(CityPartnerStoreScope.Store store, Long id, boolean lock) {
     List<Map<String, Object>> rows = jdbc.queryForList("""
-        SELECT listing.*, creator.display_name AS created_by_name, activity.occurred_at AS state_operated_at, CASE WHEN activity.operator_account_id IS NOT NULL THEN COALESCE(state_actor.display_name,'账号已不可用') WHEN activity.operator_client_code='system' THEN '系统' ELSE NULL END AS state_operator_name, activity.state AS activity_state, activity.warehouse_entry_type, activity.warehouse_entry_reason, activity.warehouse_entry_detail
+        SELECT listing.*, creator.display_name AS created_by_name, activity.occurred_at AS state_operated_at, CASE WHEN activity.operator_account_id IS NOT NULL THEN COALESCE(state_actor.display_name,'账号已不可用') WHEN activity.operator_client_code='system' THEN '系统' ELSE NULL END AS state_operator_name, activity.state AS activity_state, activity.operator_client_code AS state_operator_client_code, activity.warehouse_entry_type, activity.warehouse_entry_reason, activity.warehouse_entry_detail
         FROM store_finished_products listing
         LEFT JOIN accounts creator ON creator.id=listing.selected_by_account_id
         LEFT JOIN product_state_activity activity ON activity.kind='store-finished' AND activity.business_client_code='store' AND activity.store_id=listing.store_id AND activity.record_id=listing.finished_product_id

@@ -1649,7 +1649,7 @@
       }
     },
     "src/pages/store-bundles/BundleEditor.vue": {
-      "script": "e3c05da75aab7d98d214b8eba000fbc8880b73fbbbe66cfb97ebf8123162d9cf",
+      "script": "657983fdda612201ac813f8dd3d7ffb7a24494a88f431f9282a04f1ddc17c63c",
       "actions": {
         "add → add": "form",
         "confirm → save": "form",
@@ -1778,7 +1778,7 @@
       }
     },
     "src/pages/store-bundles/index.vue": {
-      "script": "a5681d290a8b15705865d14ff7c2446ce026aaa9090f5b34589a7a65e768ebe3",
+      "script": "c7e42e8e0874d4631cd979c5d016a3e548e1db8fa4278cb8c06fba6be8fcbcc3",
       "actions": {
         "after-leave → finishEditorClose": "view",
         "action → action": "@bundleRow",
@@ -1891,12 +1891,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureService.java": "36e34933b0a05355b2640d27c8db614f1890b70d221b1720cf641bba490d5890",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "b21b1d7e8e2e0cb0469d7eacfb14417d22881b41d7f137de96c99f91d5cc4f5d",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "1cad63889132a21b00af4210a8c4ea9939c6fbf2ca2d77286ceb0098bb5126b4",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "a7d88f945e35b3f4a8167e11076af8b2e51609967a5fd6be42b2ffc3995123a8",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "e780dd56ee69abe72bfb5ff8395870b189fb6b526d23083da20972cf816fa4c7",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "dfbc043575f8a18d4e4fe626487950e95a9e6f91bc9c3107b2eaa4e838243d9d",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "fe9d95c1daaf5fb90517652debb36d7aa1495736e5133599e2ac0f3450bdf89a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "1b9a6b9c8816c09d49b82eb8662e864963e56e223c2648412e31b6e07c1203c8",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "8e3514eb9618f9aff62363fd53af7fa30e3887bbc130119a1d9d8befd74f84ee",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "94133019cde775e42ae59a65b5125fbd85e57f87b581091e8067dc838719b96b",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -1945,7 +1945,7 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "9a2cb80ce378c1ed005b012cda0f19a4b079f2ca400db125a1873d6b17fa1da2",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "892851fa12e21f7809cb62ee9fe5e7ace4f25529fb38eded5fef0b88146d6d17",
     "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
     "src/services/catalogSpecChanges.ts": "f38a532568fde7b6e22b2fd508a8428c22d499e4807974826a50202d14d8a741"
   },
@@ -1966,7 +1966,7 @@
     },
     "src/pages/store-bundles/index.vue": {
       "baseSha256": "6d18b9bfa0033ccc3e5fad42fd65b5e994fb37c6e6ecb1f1eef6f85f1bc27d40",
-      "patchCount": 7,
+      "patchCount": 13,
       "patches": [
         {
           "before": "    const c = await getCatalog();",
@@ -1995,6 +1995,42 @@
         {
           "before": "watch(\n  [page, tab, applied, exact],\n  () => {\n",
           "after": "watch(\n  [page, pageSize, tab, applied, exact],\n  () => {\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "        />\n      </div>\n    </Transition>\n    <SelectionDetail :detail=\"detail?.record ?? null\" @close=\"detail = null\">\n      <template #sku-price=\"{ value }\">\n        <span :class=\"{ 'bh-warning-text': value == null }\">{{ detailSkuPrice(value) }}</span>\n      </template>\n",
+          "after": "        />\n      </div>\n    </Transition>\n    <SelectionDetail\n      :detail=\"detail?.record ?? null\"\n      :pending-store-spec-ids=\"detail?.pendingSpecIds\"\n      preserve-sku-order\n      @close=\"detail = null\"\n    >\n      <template #sku-price=\"{ value }\">\n        <span :class=\"{ 'bh-warning-text': value == null }\">{{ detailSkuPrice(value) }}</span>\n      </template>\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "          <t-button\n            v-if=\"editing && editor\"\n            theme=\"primary\"\n            :disabled=\"editor.selected.has(detail.product.id) || !!unavailableState(detail.product)\"\n            @click=\"editor.add(detail.product)\"\n            >{{ editor.selected.has(detail.product.id) ? '已添加到组合' : '添加到组合' }}</t-button\n          >\n",
+          "after": "          <t-button\n            v-if=\"editing && editor\"\n            theme=\"primary\"\n            :disabled=\"editor.selected.has(detail.product.id) || !detail.canAdd\"\n            @click=\"editor.add(detail.product)\"\n            >{{ editor.selected.has(detail.product.id) ? '已添加到组合' : '添加到组合' }}</t-button\n          >\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport registry from '@/components/foundation/actions/button-functions.json';\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { categoryTree, type CategoryNode, type CenterDetail } from '@/services/storeSelectionCenter';\nimport SelectionDetail from '@/pages/selection-center/components/SelectionDetail.vue';\nimport { getStoreFinishedProduct } from '@/services/storeFinishedStock';\nimport { getStoreFinishedProduct as getAccessory } from '@/services/storeAccessoryStock';\nimport BrowseLayouts from './BrowseLayouts.vue';\nimport ProductAutocomplete from './ProductAutocomplete.vue';\nimport BundleEditor from './BundleEditor.vue';\nimport {\n  money,\n  unavailableState,\n  type Product,\n  type Bundle,\n  type BundleAction,\n  type BundleBatchAction,\n} from './bundleModel';\nimport { getPage, suggest, getCatalog, actOnBundles, type Results, type Tab } from './api';\nimport './layout.css';\n\nconst names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };\n",
+          "after": "import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport registry from '@/components/foundation/actions/button-functions.json';\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { categoryTree, type CategoryNode } from '@/services/storeSelectionCenter';\nimport SelectionDetail from '@/pages/selection-center/components/SelectionDetail.vue';\nimport { bundleProductDetail } from './productDetailModel';\nimport BrowseLayouts from './BrowseLayouts.vue';\nimport ProductAutocomplete from './ProductAutocomplete.vue';\nimport BundleEditor from './BundleEditor.vue';\nimport {\n  money,\n  type Product,\n  type Bundle,\n  type BundleAction,\n  type BundleBatchAction,\n} from './bundleModel';\nimport { getPage, suggest, getCatalog, getProductDetail, actOnBundles, type Results, type Tab } from './api';\nimport './layout.css';\n\nconst names: Record<Tab, string> = { all: '全部', warehouse: '仓库中', selling: '已上架', recycle: '回收站' };\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<{ product: Product; record: CenterDetail } | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n",
+          "after": "  products: Product[];\n  trees: Record<'finished' | 'accessory', CategoryNode[]>;\n} | null>(null);\nconst detail = shallowRef<(ReturnType<typeof bundleProductDetail> & { product: Product; canAdd: boolean }) | null>(null);\nconst pending = shallowRef<{ kind: BundleBatchAction; batch: boolean; bundles: Bundle[]; context: string } | null>(\n  null,\n);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "async function edit(original?: Bundle) {\n  const seq = ++editorSeq;\n  try {\n    const c = await getCatalog(!original);\n    if (seq !== editorSeq) return;\n    if (context.value && c.context !== context.value) {\n      await refresh();\n      return;\n    }\n    editorClosing.value = false;\n    editing.value = {\n      original,\n      products: c.products,\n      context: c.context,\n      trees: { finished: categoryTree(c.categories, 'finished'), accessory: categoryTree(c.categories, 'accessory') },\n",
+          "after": "async function edit(original?: Bundle) {\n  const seq = ++editorSeq;\n  try {\n    const c = await getCatalog(!original, original?.id);\n    if (seq !== editorSeq) return;\n    if (context.value && c.context !== context.value) {\n      await refresh();\n      return;\n    }\n    if (original && !c.bundle) throw new Error('组合套装不存在');\n    editorClosing.value = false;\n    editing.value = {\n      original: c.bundle ?? undefined,\n      products: c.products,\n      context: c.context,\n      trees: { finished: categoryTree(c.categories, 'finished'), accessory: categoryTree(c.categories, 'accessory') },\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  if (p.sourceStatus === '彻底删除') {\n    adminFeedback.warning('该商品已删除，无法查看详情');\n    return;\n  }\n  const seq = ++detailSeq;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const r = await (type === 'accessory' ? getAccessory : getStoreFinishedProduct)(Number(p.displayId));\n    if (seq !== detailSeq) return;\n    detail.value = {\n      product: p,\n      record: {\n        product: {\n          type,\n          id: r.productId,\n          name: r.name,\n          categoryId: r.categoryId ?? null,\n          sourceCreatedAt: r.createdAt ?? '',\n          imageUrl: r.imageUrl ?? null,\n          priceMin: p.price ? Number(p.price[0]) : null,\n          priceMax: p.price ? Number(p.price[1]) : null,\n          soldOut: p.sourceStatus === '已售完',\n          addedToStore: true,\n          inSelection: false,\n          selectedByName: null,\n          canAdd: false,\n          reasons: [],\n          selectionId: null,\n          addedAt: null,\n        },\n        information: {\n          ...r,\n          categoryName: r.storeCategoryName || '未设置门店分类',\n          videoUrl: r.videoUrl ?? null,\n          detail: r.detail ?? '',\n          attributeNames: r.attributeNames ?? {},\n          skus: r.skus.map((s) => ({\n            ...s,\n            displayMode: s.displayMode ?? 'single',\n            partnerPrice: r.storeCategoryId ? s.salePrice : null,\n          })),\n        },\n      },\n    };\n  } catch (e) {\n    if (seq === detailSeq) fail(e);\n  }\n}\nwatch(\n",
+          "after": "  }\n}\nconst detailSkuPrice = (v: number | null) => money(v == null ? null : [v.toFixed(2), v.toFixed(2)]);\nfunction refreshDisplayedProduct(product: Product, canAdd: boolean) {\n  const current = result.value;\n  const replace = (previous: Product) => previous.id === product.id ? product : previous;\n  const updateBundle = (bundle: Bundle) => ({\n    ...bundle,\n    members: bundle.members.map((member) => ({ ...member, product: replace(member.product) })),\n  });\n  if (current) {\n    result.value = {\n      ...current,\n      bundles: current.bundles.map(updateBundle),\n      hits: current.hits.map((hit) => ({ product: replace(hit.product), matches: hit.matches.map(updateBundle) })),\n    };\n  }\n  if (editing.value) {\n    const products = canAdd\n      ? editing.value.products.map(replace)\n      : editing.value.products.filter((candidate) => candidate.id !== product.id);\n    editing.value = { ...editing.value, products };\n    editor.value?.refreshProduct(product);\n  }\n}\n\nasync function openDetail(p: Product) {\n  if (p.kind === '服务') return;\n  const seq = ++detailSeq;\n  const openedEditor = editor.value;\n  try {\n    const type = p.kind === '配件' ? 'accessory' : 'finished';\n    const creating = !!editing.value && !editing.value.original;\n    const latest = await getProductDetail(type, p.displayId, creating);\n    if (seq !== detailSeq || openedEditor !== editor.value || latest.context !== (editing.value?.context ?? context.value)) return;\n    refreshDisplayedProduct(latest.product, latest.canAdd);\n    detail.value = {\n      ...bundleProductDetail(type, latest.product, latest.information),\n      product: latest.product,\n      canAdd: latest.canAdd,\n    };\n  } catch (e) {\n    if (seq !== detailSeq || openedEditor !== editor.value) return;\n    const reason = getSafeErrorMessage(e);\n    if (reason === '本门店商品不存在或不可访问' || reason === '来源商品不存在') {\n      adminFeedback.warning('该商品已删除，无法查看详情');\n      return;\n    }\n    fail(e);\n  }\n}\nwatch(\n"
         }
       ]
     },
@@ -9302,7 +9338,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 24,
+      "patchCount": 27,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -9435,6 +9471,24 @@
         {
           "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
           "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null; adding?: boolean; addingIndicator?: boolean; preserveSkuOrder?: boolean }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n",
+          "after": "import { centerPrice, selectionLabel } from '@/services/storeSelectionCenter';\nimport { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{\n  detail: CenterDetail | null;\n  adding?: boolean;\n  addingIndicator?: boolean;\n  preserveSkuOrder?: boolean;\n  pendingStoreSpecIds?: number[];\n}>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\nconst index = ref(0);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n",
+          "after": "const model = computed(() =>\n  props.detail ? selectionSalesModel(props.detail.information, props.preserveSkuOrder) : null,\n);\nconst pendingSpecs = computed(() => new Set(props.pendingStoreSpecIds));\nconst salesColumns = computed(() => {\n  const columns = model.value?.columns ?? [];\n  return pendingSpecs.value.size ? [...columns, { colKey: 'storeSpecStatus', title: '状态' }] : columns;\n});\nconst descriptionMedia = computed(() => {\n  const doc = new DOMParser().parseFromString(props.detail?.information.detail || '', 'text/html');\n  return Array.from(doc.querySelectorAll('img[src],video[src]')).flatMap((el) => {\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"model.columns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n",
+          "after": "            class=\"selection-sales-table\"\n            row-key=\"skuId\"\n            :data=\"model.rows\"\n            :columns=\"salesColumns\"\n            table-layout=\"auto\"\n          >\n            <template #price=\"{ row }\">\n              <slot name=\"sku-price\" :value=\"row.partnerPrice\">{{ row.price }}</slot>\n            </template>\n            <template #storeSpecStatus=\"{ row }\">\n              <t-tag v-if=\"pendingSpecs.has(row.skuId)\" theme=\"warning\" variant=\"light\" size=\"small\">待门店处理</t-tag>\n            </template>\n          </t-table>\n        </t-card>\n        <t-card v-if=\"detail.information.detail\" title=\"图文描述\" size=\"small\" class=\"center-detail-section\"\n"
         }
       ]
     },
@@ -9704,6 +9758,24 @@
         {
           "before": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n",
           "after": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip),\n:global(.product-name-tooltip .t-popup__content) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active),\n:global(.product-name-tooltip[data-popper-reference-hidden]) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n"
+        }
+      ]
+    },
+    "src/pages/store-bundles/BundleEditor.vue": {
+      "baseSha256": "bd4391a590214bf68b64700dc74524aa073561e1c10d1619e91e7b3823433a77",
+      "patchCount": 2,
+      "patches": [
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "  members.value.push({ product: p, quantity: 1 });\n  error.value = '';\n}\nfunction remove(p: Product) {\n  if (saving.value) return;\n  members.value = members.value.filter((m) => m.product.id !== p.id);\n",
+          "after": "  members.value.push({ product: p, quantity: 1 });\n  error.value = '';\n}\nfunction refreshProduct(product: Product) {\n  const member = members.value.find((item) => item.product.id === product.id);\n  if (member) member.product = product;\n}\nfunction remove(p: Product) {\n  if (saving.value) return;\n  members.value = members.value.filter((m) => m.product.id !== p.id);\n"
+        },
+        {
+          "task": "033",
+          "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
+          "before": "    saving.value = false;\n  }\n}\ndefineExpose({ add, selected });\n</script>\n",
+          "after": "    saving.value = false;\n  }\n}\ndefineExpose({ add, refreshProduct, selected });\n</script>\n"
         }
       ]
     }
@@ -10494,6 +10566,33 @@
     {
       "source": "src/services/storeSelectionCenter.ts",
       "sha256": "7591acf33fbbeed79e9d3d91ac6cc0662e5ea9e57f4139d5432c39c201f757e0",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "1e69b8a01cee17dc1ba5d9d4aff89182564ef9720f85c7d4fd7fabab6e97c42c",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "34d32d96c90400df1f21b3ed285734cc08b629d91a40559cba2db6471266d236",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "335e09487172da6df12ef1c5af56663f2cb25b7b5ecee685fb8ce20de71a0333",
       "pages": {},
       "beforeChanges": {}
     }

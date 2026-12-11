@@ -1,6 +1,8 @@
 package com.zdm.platform.bundle;
 
 import com.zdm.platform.bundle.BundleCatalog.Product;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zdm.platform.inventory.CityPartnerStoreScope.Store;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -23,21 +25,23 @@ public class BundleReader {
   }
   private final NamedParameterJdbcTemplate db;
   private final BundleCatalog catalog;
-  BundleReader(JdbcTemplate jdbc,BundleCatalog catalog) { this.db=new NamedParameterJdbcTemplate(jdbc); this.catalog=catalog; }
+  private final ObjectMapper json;
+
+  BundleReader(JdbcTemplate jdbc, BundleCatalog catalog, ObjectMapper json) {
+    this.db = new NamedParameterJdbcTemplate(jdbc);
+    this.catalog = catalog;
+    this.json = json;
+  }
 
   private static final String MATCH = """
       FROM store_bundles b JOIN store_bundle_members m ON m.bundle_id=b.id
-      LEFT JOIN store_finished_products fl ON m.member_type='finished' AND fl.finished_product_id=m.product_id AND fl.store_id=b.store_id
-      LEFT JOIN finished_products fp ON fp.id=fl.finished_product_id
-      LEFT JOIN store_accessory_products al ON m.member_type='accessory' AND al.accessory_product_id=m.product_id AND al.store_id=b.store_id
-      LEFT JOIN accessory_products ap ON ap.id=al.accessory_product_id
-      LEFT JOIN store_services s ON m.member_type='service' AND s.id=m.product_id AND s.store_id=b.store_id
       WHERE b.store_id=:store AND b.tenant_id=:tenant
       """;
   private static Map<String,Object> scope(Store s) {
     return new HashMap<>(Map.of("store",s.storeId(),"tenant",s.tenantId()));
   }
-  private String match(Store store,String tab,String keyword,String selected,Map<String,Object> args) {
+  private String match(Store store,String tab,String keyword,String selected,Map<String,Object> args,
+      Map<String, Product> resolved) {
     if (!Set.of("all","warehouse","selling","recycle").contains(tab)) throw new IllegalArgumentException("套装页签无效");
     args.put("tab",tab);
     String sql=MATCH+("all".equals(tab)?" AND b.shelf<>'recycle'":" AND b.shelf=:tab");
@@ -46,8 +50,22 @@ public class BundleReader {
       return sql+" AND CONCAT(m.member_type,':',m.product_id)=:key";
     }
     if (!keyword.isBlank()) {
-      args.put("term",keyword.strip());
-      sql+=" AND (LOCATE(:term,COALESCE(fp.name,ap.name,s.name,m.product_name))>0 OR LOCATE(:term,CAST(m.product_id AS CHAR))>0)";
+      args.put("term", keyword.strip());
+      loadProducts(store, keys(sql, args, ""), resolved);
+      Map<String, String> names = new HashMap<>();
+      resolved.forEach((key, product) -> {
+        if (product != null) names.put(key, product.name());
+      });
+      try {
+        args.put("memberNames", json.writeValueAsString(names));
+      } catch (JsonProcessingException error) {
+        throw new IllegalStateException("组合套装商品名称无法读取", error);
+      }
+      sql += """
+           AND (LOCATE(:term, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(:memberNames,
+             CONCAT('$."',m.member_type,':',m.product_id,'"'))), m.product_name)
+             COLLATE utf8mb4_0900_ai_ci)>0 OR LOCATE(:term, CAST(m.product_id AS CHAR))>0)
+          """;
     }
     return sql;
   }
@@ -55,7 +73,20 @@ public class BundleReader {
     return db.queryForList("SELECT CONCAT(m.member_type,':',m.product_id) "+source+
         " GROUP BY m.member_type,m.product_id ORDER BY MAX(b.created_at) DESC,m.member_type,m.product_id "+limit,args,String.class);
   }
-  private List<Bundle> hydrate(Store store,List<Long> ids) {
+  private void loadProducts(Store store, Collection<String> keys, Map<String, Product> resolved) {
+    var missing = new LinkedHashSet<>(keys);
+    missing.removeAll(resolved.keySet());
+    if (missing.isEmpty()) return;
+    var current = catalog.products(store, missing);
+    for (String key : missing) resolved.put(key, current.get(key));
+  }
+
+  Bundle find(Store store, long id, Map<String, Product> products) {
+    return hydrate(store, List.of(id), products).stream().findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("组合套装不存在"));
+  }
+
+  private List<Bundle> hydrate(Store store,List<Long> ids,Map<String, Product> products) {
     if (ids.isEmpty()) return List.of();
     var args=scope(store); args.put("ids",ids);
     var rows=db.query("""
@@ -65,21 +96,22 @@ public class BundleReader {
         ORDER BY b.created_at DESC,b.id DESC,m.position_index
         """,args,(r,i)->new Saved(r.getLong(1),r.getTimestamp(2).toLocalDateTime(),r.getString(3),r.getString(4),
             r.getLong(5),r.getString(6),r.getInt(7)));
-    var products=catalog.products(store,rows.stream().map(Saved::key).collect(java.util.stream.Collectors.toSet()));
+    loadProducts(store, rows.stream().map(Saved::key).toList(), products);
     Map<Long,Bundle> bundles=new LinkedHashMap<>();
     for (var row:rows) {
       var bundle=bundles.computeIfAbsent(row.bundleId(),k->new Bundle(k,row.created(),row.shelf(),new ArrayList<>()));
-      bundle.members().add(new Member(products.getOrDefault(row.key(),row.deleted()),row.quantity()));
+      var product = products.get(row.key());
+      bundle.members().add(new Member(product == null ? row.deleted() : product, row.quantity()));
     }
     return List.copyOf(bundles.values());
   }
   List<Product> suggest(Store s,String tab,String term) {
     if(term.isBlank()) return List.of();
     var args=scope(s);
-    String source=match(s,tab,term,null,args);
+    Map<String, Product> current = new HashMap<>();
+    String source=match(s,tab,term,null,args,current);
     var ids=keys(source,args,"LIMIT 30");
     if(ids.isEmpty()) return List.of();
-    var current=catalog.products(s,new LinkedHashSet<>(ids));
     args.put("keys",ids);
     db.query("SELECT m.member_type,m.product_id,m.product_name "+source+
         " AND CONCAT(m.member_type,':',m.product_id) IN (:keys) ORDER BY b.created_at DESC",args,
@@ -97,7 +129,8 @@ public class BundleReader {
     db.query("SELECT shelf,COUNT(*) FROM store_bundles WHERE tenant_id=:tenant AND store_id=:store GROUP BY shelf",args,
         (org.springframework.jdbc.core.RowCallbackHandler)r->counts.put(r.getString(1),r.getLong(2)));
     counts.put("all",counts.get("warehouse")+counts.get("selling"));
-    String source=match(s,tab,term,selected,args);
+    Map<String, Product> products = new HashMap<>();
+    String source=match(s,tab,term,selected,args,products);
     args.put("offset",((long)page-1)*pageSize);
     args.put("limit",pageSize);
     boolean grouped=!tab.equals("recycle") && (!term.isBlank()||selected!=null&&!selected.isBlank());
@@ -107,13 +140,13 @@ public class BundleReader {
     String limit="LIMIT :limit OFFSET :offset";
     if(!grouped) {
       var ids=db.queryForList("SELECT b.id "+source+" GROUP BY b.id,b.created_at ORDER BY b.created_at DESC,b.id DESC "+limit,args,Long.class);
-      return new Page(hydrate(s,ids),List.of(),total,counts);
+      return new Page(hydrate(s,ids,products),List.of(),total,counts);
     }
     var keys=keys(source,args,limit);
     if(keys.isEmpty()) return new Page(List.of(),List.of(),total,counts);
     args.put("keys",keys);
     var ids=db.queryForList("SELECT DISTINCT b.id "+source+" AND CONCAT(m.member_type,':',m.product_id) IN (:keys)",args,Long.class);
-    var bundles=hydrate(s,ids);
+    var bundles=hydrate(s,ids,products);
     Map<String,Hit> hits=new HashMap<>();
     Set<String> keySet=new HashSet<>(keys);
     for(var b:bundles) for(var m:b.members()) if(keySet.contains(m.product().id())) {
