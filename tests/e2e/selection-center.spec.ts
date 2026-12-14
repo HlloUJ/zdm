@@ -52,7 +52,6 @@ async function fixture(
         : i % 2
           ? '金属桌脚'
           : '岩板餐桌',
-    categoryId: i % 2 ? 5 : 4,
     sourceCreatedAt: '2026-01-01T00:00:00',
     imageUrl: options.media === 'both' ? productImage : null,
     priceMin: 10,
@@ -152,7 +151,7 @@ async function fixture(
       await options.beforeDetailResponse?.();
       return route.fulfill({
         json: ok({
-          product,
+          product: { ...product, categoryId: product.type === 'accessory' ? 5 : 4 },
           information: {
             name: product.name,
             categoryName: options.categoryName ?? '桌类 / 餐桌 / 岩板 / 白色',
@@ -566,6 +565,12 @@ for (const width of [1440, 1024, 640]) {
           buttonRight: button.right,
           buttonTop: button.top,
           priceBottom: price.bottom,
+          priceRight: price.right,
+          priceCenter: (price.top + price.bottom) / 2,
+          buttonLeft: button.left,
+          buttonCenter: (button.top + button.bottom) / 2,
+          nameBottom: card.querySelector('.product-name')!.getBoundingClientRect().bottom,
+          priceTop: price.top,
           paddingRight: parseFloat(getComputedStyle(info).paddingRight),
           paddingBottom: parseFloat(getComputedStyle(info).paddingBottom),
         };
@@ -574,9 +579,16 @@ for (const width of [1440, 1024, 640]) {
     for (const row of geometry) {
       expect(row.bottom - row.buttonBottom).toBeCloseTo(row.paddingBottom, 0);
       expect(row.right - row.buttonRight).toBeCloseTo(row.paddingRight, 0);
-      expect(row.buttonTop).toBeGreaterThanOrEqual(row.priceBottom);
+      expect(row.priceTop).toBeGreaterThanOrEqual(row.nameBottom);
+      if (width === 1440) {
+        expect(row.buttonLeft).toBeGreaterThan(row.priceRight);
+        expect(row.buttonCenter).toBeCloseTo(row.priceCenter, 0);
+      } else {
+        expect(row.buttonTop).toBeGreaterThanOrEqual(row.priceBottom);
+      }
     }
     const firstRow = geometry.filter((row) => Math.abs(row.top - geometry[0].top) < 1);
+    expect(firstRow).toHaveLength(width === 1440 ? 6 : 3);
     for (const row of firstRow) expect(row.buttonBottom).toBeCloseTo(firstRow[0].buttonBottom, 0);
     await cards.first().getByRole('button', { name: '加入清单', exact: true }).click();
     await expect.poll(() => requests.length).toBeGreaterThan(0);
@@ -784,7 +796,8 @@ for (const fails of [false, true]) {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('.product-card')).toHaveCount(30);
     expect(productReads).toEqual([1, 2]);
-    const card = page.locator('.product-card').nth(10);
+    // Exercise the first card of the third row in the six-column desktop grid.
+    const card = page.locator('.product-card').nth(2 * 6);
     const button = card.getByRole('button', { name: '加入清单', exact: true });
     await button.scrollIntoViewIfNeeded();
     await expect(page.locator('.sticky-chrome')).toHaveClass(/is-compact/);

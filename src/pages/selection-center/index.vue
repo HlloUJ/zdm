@@ -772,6 +772,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
               <div class="card-actions">
                 <t-button
                   variant="base"
+                  size="small"
                   data-loading-button
                   :loading="addingIndicator(keyOf(p))"
                   :disabled="!p.canAdd || p.inSelection || adding.includes(keyOf(p))"

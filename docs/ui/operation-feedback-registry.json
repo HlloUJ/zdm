@@ -6971,7 +6971,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 42,
+      "patchCount": 43,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7158,6 +7158,13 @@
         {
           "before": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      ><t-alert theme=\"warning\"",
           "after": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      @confirm=\"resultVisible = false\"\n      ><t-alert theme=\"warning\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "036",
+          "reason": "036 选品中心方案 01 仅将商品卡的加入清单按钮设为 TDesign 小尺寸。",
+          "before": "                <t-button\n                  variant=\"base\"\n                  data-loading-button\n",
+          "after": "                <t-button\n                  variant=\"base\"\n                  size=\"small\"\n                  data-loading-button\n"
         }
       ]
     },
@@ -10590,6 +10597,12 @@
     {
       "source": "src/services/storeSelectionCenter.ts",
       "sha256": "335e09487172da6df12ef1c5af56663f2cb25b7b5ecee685fb8ce20de71a0333",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/services/storeSelectionCenter.ts",
+      "sha256": "124b72fdf556e68ffbc7a056fa43a0cfd7cdda9f94f1429bcc5b9c1b04c16d13",
       "pages": {},
       "beforeChanges": {}
     }

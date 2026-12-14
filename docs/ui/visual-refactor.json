@@ -22537,6 +22537,11 @@
           "reason": "003 验收反馈：选品清单视图的白色背景铺满窗口，覆盖少量商品、空清单以及当前类型为空的状态。",
           "before": "  <div id=\"selection-center-app\" class=\"selection-center-shell selection-center\">\n",
           "after": "  <div id=\"selection-center-app\" class=\"selection-center-shell selection-center\" :data-view=\"view\">\n"
+        },
+        {
+          "reason": "036 选品中心方案 01 仅将商品卡的加入清单按钮设为 TDesign 小尺寸。",
+          "before": "                <t-button\n                  variant=\"base\"\n                  data-loading-button\n",
+          "after": "                <t-button\n                  variant=\"base\"\n                  size=\"small\"\n                  data-loading-button\n"
         }
       ],
       "approvedBusinessPatches": [
@@ -22797,6 +22802,11 @@
           "reason": "033 验收反馈将选品清单名称下方的标签间距对齐 TDesign 紧凑间距。",
           "before": ".basket-product-info {\n  display: grid;\n  gap: 12px;\n}\n",
           "after": ".basket-product-info {\n  display: grid;\n  gap: var(--td-comp-margin-xs);\n}\n"
+        },
+        {
+          "reason": "036 选品中心商品浏览采用方案 01 六列图文卡片，名称下不展示分类。b3959b4 design-previews/selection-grid/review/01.png",
+          "before": ".selection-center .product-card .card-actions {\n  margin-top: auto;\n  padding-top: 20px;\n}\n",
+          "after": ".selection-center .product-card .card-actions {\n  margin-top: auto;\n  padding-top: 20px;\n}\n\n/* 036 选品中心方案 01，限定商品浏览网格。 */\n.selection-center[data-view='browse'] .product-grid {\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 20px 16px;\n}\n.selection-center .product-grid .product-card {\n  border-radius: var(--td-radius-extraLarge);\n}\n.selection-center .product-grid .product-card:not(:hover, :focus-visible) {\n  box-shadow: 0 3px 14px var(--td-gray-color-2);\n}\n.selection-center .product-grid .product-image {\n  aspect-ratio: 1;\n  width: 100%;\n}\n.selection-center .product-grid .product-image > img {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}\n.selection-center .product-grid .image-tags {\n  inset: 10px auto auto 10px;\n  max-width: calc(100% - 20px);\n}\n.selection-center .product-grid .product-info {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: 1fr auto;\n  grid-template-areas: 'name name' 'price action';\n  align-items: center;\n  gap: 8px 4px;\n  padding: 12px 9px;\n}\n.selection-center .product-grid .product-name {\n  grid-area: name;\n  margin-inline: 1px;\n  font: var(--td-font-mark-medium);\n  color: var(--td-text-color-primary);\n}\n.selection-center .product-grid .price {\n  grid-area: price;\n  margin: 0;\n  color: var(--td-error-color-7);\n  font: var(--td-font-mark-medium);\n  font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;\n}\n.selection-center .product-grid .price > span {\n  font: var(--td-font-mark-small);\n}\n.selection-center .product-grid .card-actions {\n  grid-area: action;\n  padding: 0;\n  margin: 0;\n}\n@media (max-width: 1416px) {\n  .selection-center[data-view='browse'] .product-grid {\n    gap: 16px 10px;\n  }\n  .selection-center .product-grid .product-info {\n    padding-inline: 7px;\n  }\n}\n@media (max-width: 1365px) {\n  .selection-center .product-grid .product-info {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-rows: 1fr auto auto;\n    grid-template-areas: 'name' 'price' 'action';\n    row-gap: 4px;\n  }\n}\n@media (max-width: 1100px) {\n  .selection-center[data-view='browse'] .product-grid {\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n}\n"
         }
       ],
       "approvedBusinessPatches": [
