@@ -5,6 +5,7 @@ import '@/styles/index.css';
 import Preview from './Preview.vue';
 import './login.css';
 import './collection.css';
+import './minimal.css';
 
 const app = createApp(Preview);
 for (const component of [Form, FormItem, Input, Button, Checkbox, Message]) app.use(component);

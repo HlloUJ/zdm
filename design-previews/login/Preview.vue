@@ -50,11 +50,15 @@
         </g>
       </svg>
     </div>
-    <div v-else-if="['loft', 'pixel', 'ink', 'plan'].includes(theme)" class="artwork" aria-hidden="true"></div>
+    <div v-else-if="['loft', 'pixel', 'ink', 'plan', 'paper', 'porcelain'].includes(theme)" class="artwork" aria-hidden="true"></div>
     <section class="entry" aria-label="登录">
-      <img v-if="theme === 'night'" class="full-logo" :src="logo" alt="装点猫" />
+      <img v-if="theme === 'night' || theme === 'pure'" class="full-logo" :src="logo" alt="装点猫" />
       <div class="greeting">
-        <span v-if="theme === 'pixel' || theme === 'plan'" class="wordmark" role="img" aria-label="装点猫"></span>
+        <span v-if="['pixel', 'plan', 'paper', 'porcelain'].includes(theme)" class="wordmark" role="img" aria-label="装点猫"></span>
+        <img v-if="theme === 'folio'" class="hello-cat" src="./art/peek.png" alt="" />
+        <svg v-if="theme === 'tide'" class="edge-cat" viewBox="192 0 1218 1524" aria-hidden="true">
+          <image :href="logo" width="3483" height="1524" />
+        </svg>
         <h1>欢迎登录<Paw v-if="theme === 'day' || theme === 'print'" class="accent" /></h1>
         <h2>装点猫管理后台</h2>
         <span v-if="theme === 'ink'" class="seal" aria-hidden="true"><Paw /></span>
@@ -74,8 +78,9 @@ import { onBeforeUnmount, ref } from 'vue';
 import LoginForm from './LoginForm.vue';
 import Paw from './Paw.vue';
 import logo from './art/logo.png';
+import { versions } from './versions.mjs';
 
-const themes = ['day', 'toy', 'night', 'print', 'peek', 'loft', 'pixel', 'ink', 'press', 'plan'];
+const themes = versions.map(({ id }) => id);
 const read = () => themes[Number(location.hash.slice(1)) - 1] ?? themes[0];
 const theme = ref(read());
 function change() { theme.value = read(); window.scrollTo(0, 0); }
