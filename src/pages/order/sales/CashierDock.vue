@@ -2,6 +2,7 @@
   <div ref="viewport" class="cashier-dock-viewport">
     <div ref="dock" class="cashier-dock" :data-state="state" :style="dockStyle">
       <t-button
+        ref="trigger"
         class="cashier-dock__button"
         aria-label="收银台"
         size="large"
@@ -18,10 +19,7 @@
         @blur="keyboardFocus = false"
         @click="activate"
       >
-        <span class="mascot-lockup" :class="{ 'mascot-lockup--compact': state === 'collapsed' }">
-          <img class="mascot-lockup__icon" :src="mascot" alt="" width="40" height="40" draggable="false" />
-          <span class="mascot-lockup__label">收银台</span>
-        </span>
+        <CashierBrand :compact="state === 'collapsed'" />
       </t-button>
     </div>
   </div>
@@ -29,10 +27,12 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { adminFeedback } from '@/components/foundation';
-import mascot from './assets/cashier-mascot.png';
+import CashierBrand from './CashierBrand.vue';
 
 const props = defineProps<{ getTopBoundary: () => number }>();
+const emit = defineEmits<{ open: [] }>();
+const trigger = ref<{ $el: HTMLElement }>();
+defineExpose({ focus: () => trigger.value?.$el.focus() });
 
 const viewport = ref<HTMLElement>();
 const dock = ref<HTMLElement>();
@@ -135,7 +135,7 @@ function focusFromKeyboard(event: FocusEvent) {
 
 function activate(event: MouseEvent) {
   if (dropClick && event.detail !== 0) return;
-  void adminFeedback.info('收银台暂未开放');
+  emit('open');
 }
 
 function syncPosition() {
@@ -187,8 +187,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncPosition));
   border-color: transparent;
 }
 .cashier-dock__button:focus-visible {
-  outline: 1px solid #7589a0;
-  outline-offset: -3px;
+  outline: none;
+}
+.cashier-dock__button:focus-visible .mascot-lockup {
+  color: var(--td-brand-color);
 }
 .cashier-dock :deep(.t-button__text) {
   display: grid;
@@ -196,31 +198,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncPosition));
   inline-size: 100%;
   block-size: 100%;
 }
-.mascot-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: #203852;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", var(--td-font-family);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  transition: transform 240ms cubic-bezier(0.22, 0.8, 0.3, 1);
-}
-.mascot-lockup__icon { display: block; flex: none; width: 40px; height: 40px; }
-.mascot-lockup__label {
-  inline-size: 3em;
-  text-align: center;
-  white-space: nowrap;
-  transform: translateY(1px);
-  transition: opacity 160ms ease-out;
-}
-.mascot-lockup--compact { transform: translateX(-10px); }
-.mascot-lockup--compact .mascot-lockup__label { opacity: 0; }
-
 @media (prefers-reduced-motion: reduce) {
-  .cashier-dock,
-  .mascot-lockup,
-  .mascot-lockup__label { transition: none; }
+  .cashier-dock { transition: none; }
 }
 </style>

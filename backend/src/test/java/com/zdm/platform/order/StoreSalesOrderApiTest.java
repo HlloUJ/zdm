@@ -1,9 +1,10 @@
 package com.zdm.platform.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,21 +15,25 @@ import com.zdm.platform.storeexit.StoreExitRegistry;
 import com.zdm.platform.storeexit.StoreExitScope;
 import com.zdm.platform.support.MySqlTestDatabase;
 import com.zdm.platform.support.SpringContainerTestSupport;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -43,6 +48,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
   private static final long ACTOR = 96001L;
   private static final long COWORKER = 96002L;
   private static final String PENDING = "store.order-management.sales.pending.view";
+  private static final String CREATE = "store.order-management.sales.pending.create";
   private static final String SHIPPED = "store.order-management.sales.shipped.view";
   @Container private static final MySQLContainer<?> MYSQL = MySqlTestDatabase.create()
       .withDatabaseName("sales_order_test").withUsername("test").withPassword("test");
@@ -70,6 +76,12 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
 
   @AfterEach void clearFixtures() {
     SecurityContextHolder.clearContext();
+    jdbc.update("""
+        DELETE r FROM media_references r JOIN store_sales_orders o ON o.id=r.business_id
+        WHERE r.business_domain='STORE_SALES_ORDER_IMAGE' AND o.cashier_request_id IS NOT NULL
+        """);
+    jdbc.update("DELETE l FROM store_sales_order_lines l JOIN store_sales_orders o ON o.id=l.order_id WHERE o.cashier_request_id IS NOT NULL");
+    jdbc.update("DELETE FROM store_sales_orders WHERE cashier_request_id IS NOT NULL");
     jdbc.update("DELETE FROM store_sales_order_lines WHERE order_id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_sales_orders WHERE id BETWEEN 960001 AND 960005");
   }
@@ -97,7 +109,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """, orderId + 960000L, shipped, reserved);
   }
 
-  @Test void emptyDatabaseHasFiveZeroCountsAndReadOnlyRoute() throws Exception {
+  @Test void emptyDatabaseHasFiveZeroCountsAndRejectsOrdersWithoutProducts() throws Exception {
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_lines", Long.class));
     mvc.perform(get(BASE)).andExpect(status().isOk())
@@ -107,10 +119,173 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.items").isEmpty())
         .andExpect(jsonPath("$.data.total").value(0))
         .andExpect(jsonPath("$.data.owners").isEmpty());
-    var rejected = assertInstanceOf(HttpRequestMethodNotSupportedException.class,
-        mvc.perform(post(BASE)).andReturn().getResolvedException());
-    assertTrue(rejected.getSupportedHttpMethods().contains(HttpMethod.GET));
+    mvc.perform(post(BASE).contentType("application/json")
+        .content(cashierOrder("1:96001:96001", ""))).andExpect(status().isBadRequest());
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
+  }
+
+  @Test void cashierCreatesOnePendingOrderWithSnapshotsAuditFieldsAndDefaultOwner() throws Exception {
+    identity(STORE, "admin", "self", CREATE, PENDING);
+    String input = cashierOrder("1:96001:96001", """
+        {"name":"现场样品","specification":"白色","cents":1234,"quantity":2,"customized":true}
+        """);
+    String created = mvc.perform(post(BASE).contentType("application/json").content(input))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String repeated = mvc.perform(post(BASE).contentType("application/json").content(input))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertEquals(created, repeated);
+    assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
+    var order = jdbc.queryForMap("""
+        SELECT store_id,tenant_id,customer_name,status,created_by_account_id,creator_name,owner_account_id,owner_name,
+          created_at,updated_at,order_note,order_no,total_amount FROM store_sales_orders
+        """);
+    assertEquals(STORE, order.get("store_id"));
+    assertEquals(1L, order.get("tenant_id"));
+    assertEquals(ACTOR, order.get("created_by_account_id"));
+    assertEquals(ACTOR, order.get("owner_account_id"));
+    assertEquals("导购", order.get("creator_name"));
+    assertEquals("导购", order.get("owner_name"));
+    assertEquals(order.get("created_at"), order.get("updated_at"));
+    assertNull(order.get("customer_name"));
+    assertEquals("待电话确认送货", order.get("order_note"));
+    assertEquals("pending", order.get("status"));
+    assertEquals("24.68", order.get("total_amount").toString());
+    assertTrue(order.get("order_no").toString().matches("XS[0-9]{13}"));
+    var line = jdbc.queryForMap("SELECT manual_entry,customized,quantity,reserved_quantity FROM store_sales_order_lines");
+    assertEquals(true, line.get("manual_entry"));
+    assertEquals(true, line.get("customized"));
+    assertEquals(2, line.get("quantity"));
+    assertEquals(0, line.get("reserved_quantity"));
+    mvc.perform(get(BASE)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].creator").value("导购"))
+        .andExpect(jsonPath("$.data.items[0].number").value(order.get("order_no")))
+        .andExpect(jsonPath("$.data.items[0].lines[0].name").value("现场样品"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  void cashierUsesTheActiveStoreSkuPriceAndStockWithoutReservingStock(String type) throws Exception {
+    long product = 960021, sku = 960022, category = 960023;
+    jdbc.update("""
+        INSERT INTO %s_products(id,name,total_stock,source_status,status)
+        VALUES(?,'收银测试现货',3,'selling','selling')
+        """.formatted(type), product);
+    try {
+      jdbc.update("""
+          INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,sku_order)
+          VALUES(?,?,'现货规格',3,10,10)
+          """.formatted(type, type), sku, product);
+      jdbc.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(?,?,?,'收银测试分类')",
+          category, STORE, type);
+      jdbc.update("""
+          INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id,store_category_id)
+          VALUES(UUID(),1,?,?,'selling',1,?)
+          """.formatted(type, type), STORE, product, category);
+      jdbc.update("""
+          INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+          VALUES(?,?,?,100,'manual',1)
+          """.formatted(type), STORE, product, sku);
+      String context = "1:96001:96001";
+      String key = type + ":" + product;
+      mvc.perform(get(BASE + "/cashier/catalog").param("context", context).param("keyword", "收银测试现货"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.products[0].id").value(key))
+          .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(3))
+          .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(10000));
+      String line = """
+          {"product":"%s","spec":"%s:%d","cents":10000,"quantity":2}
+          """.formatted(key, key, sku);
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+          .andExpect(status().isOk());
+      assertEquals(3, jdbc.queryForObject("SELECT stock FROM " + type + "_product_variants WHERE id=?", Integer.class, sku));
+      assertEquals(0, jdbc.queryForObject("SELECT reserved_quantity FROM store_sales_order_lines", Integer.class));
+      assertEquals(sku, jdbc.queryForObject("SELECT source_sku_id FROM store_sales_order_lines", Long.class));
+    } finally {
+      jdbc.update("DELETE FROM store_" + type + "_sale_prices WHERE sku_id=?", sku);
+      jdbc.update("DELETE FROM store_" + type + "_products WHERE " + type + "_product_id=?", product);
+      jdbc.update("DELETE FROM " + type + "_product_variants WHERE id=?", sku);
+      jdbc.update("DELETE FROM " + type + "_products WHERE id=?", product);
+      jdbc.update("DELETE FROM store_categories WHERE id=?", category);
+    }
+  }
+
+  @Test void cashierDraftImageBecomesAnOrderReferenceAndRequiresOrderReadPermissions() throws Exception {
+    var bytes = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);
+    var photo = new MockMultipartFile("file", "sales-cashier.png", "image/png", bytes.toByteArray());
+    String context = "1:96001:96001";
+    mvc.perform(multipart(BASE + "/cashier/images").file(photo).param("context", context))
+        .andExpect(status().isOk());
+    long image = jdbc.queryForObject("""
+        SELECT id FROM media_assets WHERE original_name='sales-cashier.png' AND store_id=96001
+        """, Long.class);
+    try {
+      String line = """
+          {"name":"收银测试图片","specification":"样品","cents":100,"quantity":1,"imageId":%d}
+          """.formatted(image);
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+          .andExpect(status().isOk());
+      long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+      assertEquals(image, jdbc.queryForObject("""
+          SELECT media_id FROM media_references WHERE business_domain='STORE_SALES_ORDER_IMAGE' AND business_id=?
+          """, Long.class, order));
+      String imagePath = BASE + "/" + order + "/images/" + image;
+      identity(STORE, "admin", "self", PENDING);
+      mvc.perform(get(imagePath)).andExpect(status().isOk());
+      identity(STORE, "admin", "self", CREATE);
+      mvc.perform(get(imagePath)).andExpect(status().isForbidden());
+    } finally {
+      jdbc.update("DELETE FROM media_references WHERE media_id=?", image);
+      jdbc.update("DELETE FROM media_assets WHERE id=?", image);
+    }
+  }
+
+  @Test void cashierFiltersStoreServicesAndRevalidatesQuantityPriceAndNamesAtSave() throws Exception {
+    jdbc.update("""
+        INSERT INTO store_services (id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name)
+        VALUES (960011,1,96001,'收银测试配送',80,TRUE,1,'导购'),
+               (960012,1,96001,'收银测试停用',80,FALSE,1,'导购'),
+               (960013,1,96002,'收银测试跨店',80,TRUE,1,'导购')
+        """);
+    String context = "1:96001:96001";
+    String path = BASE + "/cashier/catalog";
+    try {
+      String delivery = """
+          {"product":"service:960011","spec":"service:960011","cents":8000,"quantity":1}
+          """;
+      identity(STORE, "admin", "self", PENDING);
+      mvc.perform(get(path).param("context", context).param("keyword", "收银测试")).andExpect(status().isForbidden());
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, delivery)))
+          .andExpect(status().isForbidden());
+      identity(STORE, "admin", "self", CREATE);
+      mvc.perform(get(path).param("context", context).param("keyword", "收银测试"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.products.length()").value(1))
+          .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(8000));
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder("1:96002:96001", delivery)))
+          .andExpect(status().isForbidden());
+      for (String invalid : List.of(delivery.replace("960011", "960012"), delivery.replace("960011", "960013"),
+          delivery.replace("8000", "8100"), delivery.replace("\"quantity\":1", "\"quantity\":2"),
+          delivery + "," + delivery, delivery + """
+          ,{"name":" 收银测试配送 ","specification":"现场补录","cents":8000,"quantity":1}
+          """)) {
+        mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, invalid)))
+            .andExpect(status().isBadRequest());
+      }
+      assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, delivery)))
+          .andExpect(status().isOk());
+      assertEquals("service", jdbc.queryForObject("SELECT source_type FROM store_sales_order_lines", String.class));
+      assertEquals(960011L, jdbc.queryForObject("SELECT source_product_id FROM store_sales_order_lines", Long.class));
+    } finally {
+      jdbc.update("DELETE FROM store_services WHERE id BETWEEN 960011 AND 960013");
+    }
+  }
+
+  private static String cashierOrder(String context, String lines) {
+    return """
+        {"context":"%s","requestId":"0bea3683-a7e2-45c8-ba3c-934fe9526348","note":"待电话确认送货","lines":[%s]}
+        """.formatted(context, lines);
   }
 
   @Test void statusCountsOwnersAndLinesRespectStoreAndOwnerPermissions() throws Exception {

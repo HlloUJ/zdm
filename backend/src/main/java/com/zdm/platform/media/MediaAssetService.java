@@ -33,11 +33,20 @@ public class MediaAssetService extends ServiceImpl<MediaAssetMapper, MediaAsset>
 
   @Transactional
   public MediaUploadResponse uploadStoreServiceImage(MultipartFile file) {
+    return uploadScopedImage(file, "store-service");
+  }
+
+  @Transactional
+  public MediaUploadResponse uploadStoreOrderImage(MultipartFile file) {
+    return uploadScopedImage(file, "store-order");
+  }
+
+  private MediaUploadResponse uploadScopedImage(MultipartFile file, String access) {
     identityProvider.require();
     if (file.getContentType() == null || !java.util.Set.of("image/jpeg", "image/png", "image/gif", "image/webp").contains(file.getContentType())) {
       throw new IllegalArgumentException("请选择 JPG、PNG、GIF 或 WEBP 图片");
     }
-    return saveUpload(file, storageService.store(file, MediaStorageService.defaultImageSizeLimit()), "store-service");
+    return saveUpload(file, storageService.store(file, MediaStorageService.defaultImageSizeLimit()), access);
   }
 
   @Transactional
