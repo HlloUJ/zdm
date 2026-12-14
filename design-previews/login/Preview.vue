@@ -1,7 +1,7 @@
 <template>
-  <main :class="['scene', theme]" :key="theme">
+  <main :class="['scene', theme, { lounge: scenePhoto }]" :key="theme">
     <div v-if="theme === 'day'" class="room" aria-hidden="true"></div>
-    <header v-if="['day','toy','print','peek','loft'].includes(theme)" class="signature">
+    <header v-if="['day','toy','print','peek','loft'].includes(theme) || scenePhoto" class="signature">
       <span class="wordmark" role="img" aria-label="装点猫"></span>
       <span>管理后台</span>
     </header>
@@ -51,6 +51,10 @@
       </svg>
     </div>
     <div v-else-if="['loft', 'pixel', 'ink', 'plan', 'paper', 'porcelain'].includes(theme)" class="artwork" aria-hidden="true"></div>
+    <div v-else-if="scenePhoto" class="lounge-photo" aria-hidden="true">
+      <img class="wall" :src="scenePhoto" alt="" />
+      <img class="room-photo" :src="scenePhoto" alt="" />
+    </div>
     <section class="entry" aria-label="登录">
       <img v-if="theme === 'night' || theme === 'pure'" class="full-logo" :src="logo" alt="装点猫" />
       <div class="greeting">
@@ -74,15 +78,19 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import LoginForm from './LoginForm.vue';
 import Paw from './Paw.vue';
 import logo from './art/logo.png';
+import sunroom from './art/sunroom.png';
+import stone from './art/stone.png';
 import { versions } from './versions.mjs';
 
 const themes = versions.map(({ id }) => id);
 const read = () => themes[Number(location.hash.slice(1)) - 1] ?? themes[0];
 const theme = ref(read());
+const rooms: Record<string, string> = { sunroom, stone };
+const scenePhoto = computed(() => rooms[theme.value]);
 function change() { theme.value = read(); window.scrollTo(0, 0); }
 function select(e: KeyboardEvent) {
   if (e.target instanceof HTMLInputElement || e.altKey || e.metaKey || e.ctrlKey) return;

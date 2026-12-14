@@ -15,4 +15,6 @@ export const versions = [
   { id: 'porcelain', name: '原木窗光', remark: '自然光与木凳烘托陶瓷小猫，右侧留白。' },
   { id: 'folio', name: '左右对开', remark: '用细线分开品牌问候和输入区，缩短纵向视线移动。' },
   { id: 'tide', name: '深蓝分界', remark: '猫咪站在深蓝与纯白的交界，输入区保持干净。' },
+  { id: 'sunroom', name: '暖阳毛绒', remark: '02 的毛绒小猫和锤子走进 06 的暖色客厅，整幅光影延伸到登录区。' },
+  { id: 'stone', name: '暖石毛绒', remark: '保留大幅毛绒猫和锤子，搭配暖色石墙、圆边洞石茶几与三块石材小样。' },
 ];
