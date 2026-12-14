@@ -4,13 +4,15 @@ import vue from '@vitejs/plugin-vue';
 import { build } from 'vite';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+const sky = process.argv.includes('--sky');
+const output = sky ? 'review/18.html' : 'review/preview.html';
 const result = await build({
   root: here, plugins: [vue()], configFile: false, logLevel: 'warn',
   resolve: { alias: { '@': fileURLToPath(new URL('../../src', import.meta.url)) } },
   define: { 'process.env.NODE_ENV': '"production"' },
   build: {
     write: false, cssCodeSplit: false, reportCompressedSize: false,
-    lib: { entry: here + 'main.ts', name: 'LoginPreview', formats: ['iife'] },
+    lib: { entry: here + (sky ? 'sky/main.ts' : 'main.ts'), name: 'LoginPreview', formats: ['iife'] },
   },
 });
 const files = (Array.isArray(result) ? result[0] : result).output;
@@ -24,5 +26,5 @@ const doc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
   + '</style></head><body><div id="app"></div><script>' + js.replace(/<\/script/gi, '<\\/script')
   + '</script></body></html>';
 await mkdir(here + 'review', { recursive: true });
-await writeFile(here + 'review/preview.html', doc);
-console.log('review/preview.html', Math.round(doc.length / 1024), 'KB');
+await writeFile(here + output, doc);
+console.log(output, Math.round(doc.length / 1024), 'KB');

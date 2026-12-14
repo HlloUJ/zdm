@@ -1,0 +1,56 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+const review = name => fileURLToPath(new URL('../review/' + name, import.meta.url));
+const browser = await chromium.launch({headless:true});
+try {
+  const page = await browser.newPage({locale:'zh-CN',deviceScaleFactor:1,reducedMotion:'reduce'});
+  await page.context().setOffline(true);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()); });
+  page.setDefaultTimeout(5000);
+  await page.goto(new URL('../review/18.html', import.meta.url).href);
+  await page.locator('.sky .login-form').waitFor();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await document.querySelector('.sky-art img').decode();
+  });
+  const captures = [[1184,860,'18'],[1745,860,'wide-18'],[390,844,'mobile-18'],[1366,768],[1440,900],[2560,1080],[1024,768],[768,1024],[320,640]];
+  let initial;
+  for (const [width,height,name] of captures) {
+    await page.setViewportSize({width,height});
+    const m = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const r = box('.sky-art img'), f = box('.login-form'), a = box('.sky-art');
+      return [document.documentElement.scrollWidth, r.width/r.height, r.top, r.bottom-a.bottom, f.left, f.right, box('button[type=submit]').bottom, r.left+r.width*.47, f.top];
+    });
+    assert(m[0]<=width && Math.abs(m[1]-1.5)<.001 && m[2]>=-1 && m[3]<=1 && m[4]>=0 && m[5]<=width, JSON.stringify([width,m]));
+    if (width>=390) assert(m[6]<=height, JSON.stringify([width,m]));
+    if(width/height>1.1 && width>800) assert(m[5]<m[7], '表单遮挡主角');
+    if(name) {
+      const bytes=await page.screenshot({path:review(name+'.png'),fullPage:true});
+      if(name==='18') initial=bytes;
+    }
+    console.log(width,height,'通过');
+  }
+  await page.setViewportSize({width:1184,height:860});
+  assert((await page.screenshot()).equals(initial));
+  const login = page.getByRole('button',{name:'登录',exact:true});
+  await login.click();
+  await page.getByText('请输入手机号',{exact:true}).first().waitFor();
+  await page.locator('input').first().fill('13800000000');
+  await page.getByText('获取验证码',{exact:true}).click();
+  await page.getByText(/^(59|60)s$/).waitFor();
+  const code = page.locator('input').nth(1);
+  await code.fill('123');
+  await login.click();
+  await page.getByText('请输入6位数字验证码').waitFor();
+  await code.fill('123456');
+  await page.getByText('记住账号').click();
+  assert(await page.locator('input[type=checkbox]').isChecked());
+  await login.click();
+  await page.getByText(/模拟登录成功/).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('18 离线模拟交互通过',browser.version());
+} finally {await browser.close();}
