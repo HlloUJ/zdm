@@ -27,6 +27,15 @@ describe('套装价格与选品', () => {
     expect(filterStoreProducts([returned, warehouse], defaultCatalogFilters())).toEqual([warehouse]);
   });
 
+  it.each(['成品现货', '配件'] as const)('%s 重新选入仓库时仅成员显示失效，重新上架后恢复', (kind) => {
+    const product = make(kind === '成品现货' ? 'finished:1' : 'accessory:1', '仓库中', kind);
+    expect(unavailableState(product, 'member')).toBe('已放入仓库');
+    expect(unavailableHint(product, 'member')).toBe('该商品已放入仓库');
+    expect(unavailableHint(product, 'catalog')).toBeUndefined();
+    expect(unavailableHint({ ...product, sourceStatus: '已上架' }, 'member')).toBeUndefined();
+    expect(unavailableHint({ ...product, sourceStatus: '已售完' }, 'member')).toBeUndefined();
+  });
+
   it('编辑时保留匹配的已选售完卡片，联想仍按草稿库存过滤', () => {
     const p = make('accessory:45', '已售完'),
       s = make('service:1', '启用', '服务');

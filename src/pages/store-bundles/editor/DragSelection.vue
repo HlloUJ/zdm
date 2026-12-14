@@ -91,6 +91,7 @@
                 <DragMoveIcon class="ds-grip" aria-hidden="true" />
                 <OrderProduct
                   :product="row.product"
+                  member
                   part="thumbnail"
                   :class="{ 'ds-viewable': isStockProduct(row.product) }"
                   @click="viewProduct(row.product)"
@@ -100,6 +101,7 @@
             <template #name="{ row }">
               <OrderProduct
                 :product="row.product"
+                member
                 part="name"
                 secondary="none"
                 show-status-tags

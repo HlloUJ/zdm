@@ -60,6 +60,7 @@ import { isStockProduct, missingPriceText, unavailableHint, type Product } from 
 const props = withDefaults(
   defineProps<{
     product: Product;
+    member?: boolean;
     large?: boolean;
     accessoryPhotos?: boolean;
     twoLineTitle?: boolean;
@@ -70,5 +71,5 @@ const props = withDefaults(
   { secondary: 'spec' },
 );
 defineEmits<{ detail: [product: Product] }>();
-const hint = computed(() => unavailableHint(props.product));
+const hint = computed(() => unavailableHint(props.product, props.member ? 'member' : 'catalog'));
 </script>

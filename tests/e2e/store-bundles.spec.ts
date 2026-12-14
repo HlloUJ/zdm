@@ -56,7 +56,7 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
       data = {
         context: 'store-2',
         page: { bundles: searchParams.get('keyword') ? [] : [bundle], hits: searchParams.get('keyword') ? [{product,matches:[bundle]}] : [],
-          total: 1, counts: { all: 1, warehouse: 1, selling: 0, recycle: 0 } },
+          total: 1, counts: { all: 1, warehouse: Number(bundle.shelf === 'warehouse'), selling: Number(bundle.shelf === 'selling'), recycle: 0 } },
       };
     if (path.endsWith('/store-bundles/products/accessory/19'))
       data = {
@@ -451,6 +451,30 @@ test('套装编辑回显已选售完商品，查询后才筛选，取消保留�
   await page.locator('thead .t-checkbox__input').click();
   await expect(page.getByRole('checkbox',{name:'全选本页套装'})).toBeChecked();
   await expect(page.getByRole('button',{name:'批量删除'})).toBeEnabled();
+
+  product.sourceStatus = '仓库中';
+  bundle.shelf = 'selling';
+  await page.getByRole('button', { name: '重置', exact: true }).click();
+  const unavailable = page.locator('.bh-members-row .bh-member--unavailable');
+  await expect(unavailable).toHaveCount(1);
+  await expect(page.getByText('已上架', { exact: true })).toBeVisible();
+  await page.getByPlaceholder('请输入商品名称/ID').fill('护角');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(page.locator('.bh-hit-summary .bh-member--unavailable')).toHaveCount(1);
+  await expect(unavailable).toHaveCount(1);
+  await expect(unavailable).toContainText('×2');
+  await unavailable.hover();
+  await expect(page.locator('.bh-unavailable-tip:visible')).toContainText('该商品已放入仓库');
+  await page.getByText('编辑', { exact: true }).click();
+  await expect(selectedProduct.locator('.bo-product--inactive').first()).toHaveAttribute('title', '该商品已放入仓库');
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+
+  product.sourceStatus = '已上架';
+  await page.getByRole('button', { name: '重置', exact: true }).click();
+  await expect(page.locator('.bh-hit-summary')).toHaveCount(0);
+  await expect(listTitle).toHaveAttribute('aria-description', '查看商品详情');
+  await expect(unavailable).toHaveCount(0);
 });
 
 test('套装详情按供应链规格顺序显示，编辑读取本店最新数据', async ({ page }) => {
