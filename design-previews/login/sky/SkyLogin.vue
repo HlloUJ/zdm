@@ -1,11 +1,11 @@
 <template>
-  <main class="sky">
+  <main class="sky" :class="{ airy }">
     <header class="signature">
       <span class="wordmark" role="img" aria-label="装点猫"></span>
       <span>管理后台</span>
     </header>
     <div class="sky-art" aria-hidden="true">
-      <img src="./sky.png" alt="" />
+      <img :src="scene" alt="" />
     </div>
     <section class="entry" aria-label="登录">
       <div class="greeting">
@@ -19,4 +19,9 @@
 
 <script setup lang="ts">
 import LoginForm from '../LoginForm.vue';
+import original from './sky.png';
+import light from './airy.png';
+
+const airy = import.meta.env.MODE === 'airy';
+const scene = airy ? light : original;
 </script>

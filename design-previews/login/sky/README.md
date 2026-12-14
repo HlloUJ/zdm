@@ -5,3 +5,9 @@
 在 design-previews/login 目录运行 `node build.mjs --sky`，打开 `review/18.html`。此独立预览只使用 LoginForm.vue 的本地模拟行为，使用虚构手机号与六位数字，不调用认证或短信接口。
 
 运行 `node sky/render.mjs` 检查布局和模拟操作。使用项目锁定的 Vue 3、TDesign、Playwright Chromium，简体中文，DPR 1，100% 缩放。空表单初始态的 1184 × 860、1745 × 860、390 × 844 三张图分别是 review/18.png、review/wide-18.png、review/mobile-18.png。
+
+## 19 浅蓝橱窗
+
+在 design-previews/login 目录运行 `node build.mjs --airy` 和 `node sky/render.mjs --airy`，打开 `review/19.html`。此稿沿用独立模拟表单，参考 02 与 18 生成单独的 airy.png。小台灯移到猫左侧，右边降低家具高度，保留黄色单人椅、石材茶几、小桌、摆件和三块石材样品。原 18 的图稿与入口仍可用。
+
+1184 × 860 下，标题和表单的位置与 02 一致。两行深蓝标题均用 TDesign 的 headline-large，36px、字重 600、行高 44px，标题间距 8px。字标沿用 18 的 83 × 30。窄屏两行标题均用 headline-medium。主图为 review/19.png，1745 × 860 与 390 × 844 对照图为 review/wide-19.png 和 review/mobile-19.png。

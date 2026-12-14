@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+const id = process.argv.includes('--airy') ? '19' : '18';
 const review = name => fileURLToPath(new URL('../review/' + name, import.meta.url));
 const browser = await chromium.launch({headless:true});
 try {
@@ -10,13 +11,14 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()); });
   page.setDefaultTimeout(5000);
-  await page.goto(new URL('../review/18.html', import.meta.url).href);
+  await page.goto(new URL('../review/' + id + '.html', import.meta.url).href);
   await page.locator('.sky .login-form').waitFor();
   await page.evaluate(async () => {
     await document.fonts.ready;
     await document.querySelector('.sky-art img').decode();
   });
-  const captures = [[1184,860,'18'],[1745,860,'wide-18'],[390,844,'mobile-18'],[1366,768],[1440,900],[2560,1080],[1024,768],[768,1024],[320,640]];
+  const captures = [[1184,860,id],[1745,860,'wide-'+id],[390,844,'mobile-'+id],[1366,768],[1440,900],[2560,1080],[1024,768],[768,1024],[320,640]];
+  assert.equal(await page.locator('.sky.airy').count(), id === '19' ? 1 : 0);
   let initial;
   for (const [width,height,name] of captures) {
     await page.setViewportSize({width,height});
@@ -28,9 +30,25 @@ try {
     assert(m[0]<=width && Math.abs(m[1]-1.5)<.001 && m[2]>=-1 && m[3]<=1 && m[4]>=0 && m[5]<=width, JSON.stringify([width,m]));
     if (width>=390) assert(m[6]<=height, JSON.stringify([width,m]));
     if(width/height>1.1 && width>800) assert(m[5]<m[7], '表单遮挡主角');
+    if (id === '19') {
+      const headings = await page.locator('.greeting > *').evaluateAll(els => els.map(el => {
+        const s = getComputedStyle(el);
+        return [s.font, s.letterSpacing, s.color, s.fontSize];
+      }));
+      assert.equal(headings.length, 2);
+      assert.deepEqual(headings[0], headings[1]);
+      if (width > 800 && width/height > 1.1) {
+        assert.equal(headings[0][3], '36px');
+        const lampLeft = await page.locator('.sky-art img').evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.left + r.width * .43;
+        });
+        assert(lampLeft > m[5], '台灯遮挡表单');
+      }
+    }
     if(name) {
       const bytes=await page.screenshot({path:review(name+'.png'),fullPage:true});
-      if(name==='18') initial=bytes;
+      if(name===id) initial=bytes;
     }
     console.log(width,height,'通过');
   }
@@ -52,5 +70,5 @@ try {
   await login.click();
   await page.getByText(/模拟登录成功/).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('18 离线模拟交互通过',browser.version());
+  console.log(id, '离线模拟交互通过',browser.version());
 } finally {await browser.close();}

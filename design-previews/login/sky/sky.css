@@ -64,3 +64,30 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
 @media (max-width: 440px) {
   .sky .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
 }
+
+/* 19 沿用 02 的标题、表单位置和色调，家具周围保留空白。 */
+.sky.airy {
+  --form-width: min(368px, 36vw);
+  --form-start: calc(23vw - var(--form-width) / 2);
+  background: linear-gradient(to right, #c0defb 65%, #b6d7f7 94%);
+}
+.airy .entry { margin-bottom: 0; }
+.airy .greeting { margin-bottom: 36px; }
+.airy h1, .airy h2 {
+  font: var(--td-font-headline-large);
+  color: #143e69;
+  letter-spacing: normal;
+}
+@media (width > 800px) and (aspect-ratio > 11/10) {
+  .airy .sky-art img {
+    /* 小桌面要在台灯与验证码按钮之间留出空白。 */
+    width: min(150cqh, clamp(100cqw, 120cqw - 196px, 103cqw));
+    right: clamp(0px, (100cqw - 150cqh) * .2, 7cqw);
+    mask-image: linear-gradient(to right, transparent, black 30%, black 99%, transparent),
+                linear-gradient(transparent, black 4%, black 97%, transparent);
+  }
+}
+@media (max-width: 800px), (max-aspect-ratio: 11/10) {
+  .airy .greeting { margin-bottom: 26px; }
+  .airy h1, .airy h2 { font: var(--td-font-headline-medium); }
+}
