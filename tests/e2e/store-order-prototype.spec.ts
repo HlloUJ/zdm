@@ -147,6 +147,43 @@ test('sales cashier stays below the top navigation and docks at the right edge',
   expect(writes).toEqual(writesBeforeClick);
 });
 
+test('cashier fills the viewport, aligns its header and restores a borderless dock', async ({ page }) => {
+  await setup(page);
+  await installSalesOrdersMock(page, []);
+  await page.goto(salesPage);
+  const dock = page.locator('.cashier-dock__button');
+  const icon = dock.locator('.mascot-lockup__icon');
+  await icon.click();
+  const workspace = page.locator('.cashier');
+  const header = workspace.locator('.cashier-header');
+  const exit = header.getByRole('button', { name: '退出（或按ESC键）' });
+  await expect(exit).toBeVisible();
+  for (const [width, height] of [[1505, 860], [1184, 860], [1024, 560]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await workspace.boundingBox())!.height).toBeGreaterThanOrEqual(height - 2);
+    const bar = (await header.boundingBox())!;
+    expect(bar.y).toBeLessThanOrEqual(1);
+    for (const item of [header.getByRole('heading', { name: '收银台' }), exit]) {
+      const box = (await item.boundingBox())!;
+      expect(Math.abs(box.y + box.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(1);
+    }
+    await expect(workspace.getByPlaceholder('请输入商品名称/ID/服务')).toBeInViewport({ ratio: 1 });
+    await expect(workspace.getByText('已选商品', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(workspace.locator('[data-order-total]')).toBeInViewport({ ratio: 1 });
+    await expect(workspace.getByRole('button', { name: '下单', exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(header.locator('img')).toHaveAttribute('src', (await icon.getAttribute('src'))!);
+  await page.keyboard.press('Escape');
+  await expect(dock).toBeFocused();
+  await expect(dock).toHaveCSS('outline-style', 'none');
+  await expect(dock).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+  await expect(dock).toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Enter');
+  await exit.click();
+  await expect(dock).toBeFocused();
+  await expect(dock).toHaveCSS('outline-style', 'none');
+});
+
 test('cashier exits to the existing list, starts empty and clears the workspace only after a successful order', async ({ page }) => {
   await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
   const catalogItem = {

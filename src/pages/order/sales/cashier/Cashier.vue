@@ -13,10 +13,7 @@
   >
     <main class="cashier" data-plan="01" aria-label="收银台">
       <header class="cashier-header">
-        <div class="cashier-header__brand">
-          <span class="cashier-header__logo"><WalletIcon aria-hidden="true" /></span>
-          <h1>收银台</h1>
-        </div>
+        <h1 class="cashier-header__brand"><CashierBrand /></h1>
         <div class="cashier-header__actions">
           <t-button theme="default" variant="text" size="large" :disabled="saving" @click="emit('exit')">退出（或按ESC键）</t-button>
         </div>
@@ -146,10 +143,11 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { SearchIcon, WalletIcon } from 'tdesign-icons-vue-next';
+import { SearchIcon } from 'tdesign-icons-vue-next';
 import { AdminFormDialog, adminFeedback } from '@/components/foundation';
 import { formConfirmation } from '@/components/foundation/actions/confirmation';
 import defaultProductImage from '@/pages/store-services/default-image.png';
+import CashierBrand from '../CashierBrand.vue';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';

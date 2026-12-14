@@ -1827,8 +1827,12 @@
         "keydown → dismiss": "view"
       }
     },
+    "src/pages/order/sales/CashierBrand.vue": {
+      "script": "6bee500035402c2daae7ca07e28d5ae2f30e83966cbdf19d5a21b9aaf0efbb97",
+      "actions": {}
+    },
     "src/pages/order/sales/CashierDock.vue": {
-      "script": "a6338791b5a49838b1161a70cf6e6ff8d86f2c4b05024affabc010d3b5372dce",
+      "script": "9e6609ea423e39f077c647e04315348475b1b080bb9a73abb857a359411083a8",
       "actions": {
         "blur → keyboardFocus = false": "view",
         "click → activate": "view",
@@ -1883,7 +1887,7 @@
       }
     },
     "src/pages/order/sales/cashier/Cashier.vue": {
-      "script": "9f476ab6618a467b4a0ca61a9d9a1cabd111c4026a6bc1d8e508539c21afe18d",
+      "script": "a0840ea2355c43b8cbc14a48a96e36c26b3e5d4e4da83d24d47083f27fc35659",
       "actions": {
         "add → addManualEntry": "form",
         "add → addSpec": "view",
