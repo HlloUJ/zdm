@@ -1980,6 +1980,78 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void categoryPricingLogsOneEditWithBothFirstPricesAndSkipsRepeatSaveAndClear() throws Exception {
+    Long id = salePriceFixture();
+    products.setBatchCategory(id, 99602L, state -> assertThat(state).isEqualTo("warehouse"));
+    int count = products.logs().size();
+    priceRules.savePrices("accessory", List.of(
+        new StorePriceRuleService.PriceChange(99601L, null),
+        new StorePriceRuleService.PriceChange(99602L, new BigDecimal("2.00"))));
+    var logs = products.logs();
+    assertThat(logs).hasSize(count + 1);
+    var log = logs.getFirst();
+    assertThat(log.productId()).isEqualTo(id);
+    assertThat(log.operationType()).isEqualTo("UPDATE");
+    assertThat(log.operationSummary()).isEqualTo("从价格配置模块修改分类价格系数");
+    assertThat(log.operatorName()).isEqualTo("门店测试员工");
+    assertThat(log.afterStatus()).isEqualTo(log.beforeStatus()).isEqualTo("warehouse");
+    var details = new com.fasterxml.jackson.databind.ObjectMapper().readTree(log.changeDetails());
+    var sales = details.path("销售规格");
+    assertThat(sales.path("before").size()).isEqualTo(2);
+    assertThat(sales.path("after").size()).isEqualTo(2);
+    for (int n = 0; n < 2; n++) {
+      assertThat(sales.path("before").get(n).path("salePrice").isNull()).isTrue();
+      assertThat(sales.path("before").get(n).path("saleCoefficient").isNull()).isTrue();
+      assertThat(sales.path("after").get(n).path("salePrice").asInt()).isEqualTo(200 * (n + 1));
+      assertThat(sales.path("after").get(n).path("saleCoefficient").asInt()).isEqualTo(2);
+      assertThat(sales.path("after").get(n).path("priceMode").asText()).isEqualTo("auto");
+    }
+    priceRules.savePriceBatch("accessory", List.of(99602L), new BigDecimal("2"));
+    products.saveEdit(id, 99602L, saleInputs("auto"));
+    priceRules.clearPriceBatch("accessory", List.of(99602L));
+    assertThat(products.logs()).hasSize(count + 1);
+    assertThat(products.detail(id).skus().getFirst().salePrice()).isEqualByComparingTo("200");
+  }
+
+  @Test
+  @Transactional
+  void batchCoefficientLogsOnlyFollowingSkuWithEditColumnsInCurrentStore() throws Exception {
+    Long id = salePriceFixture();
+    jdbc.update("UPDATE accessory_products SET attribute_display_order=? WHERE id=99601", "{\"sales\":[\"attribute_2\",\"attribute_1\"]}");
+    products.saveEdit(id, 99601L, List.of(saleInputs("manual").getFirst(), saleInputs("auto").getLast()));
+    identity(99602L);
+    products.select(List.of(id));
+    products.setBatchCategory(id, 99603L, state -> {});
+    var otherLogs = products.logs();
+    identity(99601L);
+    int count = products.logs().size();
+    priceRules.savePriceBatch("accessory", List.of(99601L), new BigDecimal("3.00"));
+    assertThat(products.logs()).hasSize(count + 1);
+    var log = products.logs().getFirst();
+    assertThat(log.operationSummary()).isEqualTo("从价格配置模块修改分类价格系数");
+    var details = new com.fasterxml.jackson.databind.ObjectMapper().readTree(log.changeDetails());
+    for (String field : List.of("销售规格", "指导价", "层级价格")) {
+      for (String side : List.of("before", "after")) {
+        assertThat(details.path(field).path(side).size()).isOne();
+        assertThat(details.path(field).path(side).get(0).path("skuId").asLong()).isEqualTo(99602L);
+      }
+    }
+    assertThat(details.path("字段顺序").path("after").path("sales").get(0).asText()).isEqualTo("attribute_2");
+    var sales = details.path("销售规格");
+    assertThat(sales.path("before").get(0).path("salePrice").asInt()).isEqualTo(300);
+    assertThat(sales.path("after").get(0).path("salePrice").asInt()).isEqualTo(600);
+    assertThat(products.detail(id).skus().getFirst().salePrice()).isEqualByComparingTo("125");
+    products.saveEdit(id, 99601L, saleInputs("manual"));
+    count = products.logs().size();
+    priceRules.savePriceBatch("accessory", List.of(99601L), BigDecimal.ONE);
+    assertThat(products.logs()).hasSize(count);
+    identity(99602L);
+    assertThat(products.logs()).isEqualTo(otherLogs);
+    assertThat(products.detail(id).skus().getFirst().salePrice()).isNull();
+  }
+
+  @Test
+  @Transactional
   void saleModesFollowCurrentPricesAndFreezeBeforeRulesOrCategoriesDisappear() {
     Long id = salePriceFixture();
     products.saveEdit(id, 99601L, saleInputs("auto"));
