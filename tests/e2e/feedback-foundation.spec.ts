@@ -1,3 +1,4 @@
+import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -1144,10 +1145,10 @@ test('shows the same object-specific success copy for category, store category, 
   await page.goto(productWarehouseUrl('/supplier-management'));
   const supplierRow = page.getByRole('row', { name: /装点猫大板供应商/ });
   await supplierRow.getByText('停用', { exact: true }).click();
-  await page.getByRole('button', { name: '确认停用', exact: true }).click();
+  await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认停用');
   await expect(page.getByText('已停用“装点猫大板供应商”', { exact: true })).toBeVisible();
   await supplierRow.getByText('启用', { exact: true }).click();
-  await page.getByRole('button', { name: '确认启用', exact: true }).click();
+  await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认启用');
   await expect(page.getByText('已启用“装点猫大板供应商”', { exact: true })).toBeVisible();
 
   await setMockBusinessClient(page, 'admin');

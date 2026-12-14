@@ -10823,6 +10823,24 @@
       "beforeChanges": {}
     },
     {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java",
+      "sha256": "8918b4ce5923ed06f120128356307ff683beba49d360b07f57b0680d2eb5d8b8",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java",
+      "sha256": "f9ac86d0bc10ad9469b1abb995f0adc0da0a467f5d1afcd2f07cdc579aa921a8",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java",
+      "sha256": "5e5c9f0fea554f9f2b0a63306c4410ad43fe2705dfe2fe57ff122330a158a20e",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
       "source": "src/services/storeSelectionCenter.ts",
       "sha256": "124b72fdf556e68ffbc7a056fa43a0cfd7cdda9f94f1429bcc5b9c1b04c16d13",
       "pages": {},
