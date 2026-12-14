@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>选品中心 · 选品清单对比</title>
+  <style>
+    body { margin:0; background:#eef1f5; color:#232934; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif }
+    header, nav, footer { display:flex; justify-content:center; align-items:center; gap:1em; flex-wrap:wrap }
+    header { background:white; padding:0 1em; border-bottom:1px solid #ddd; justify-content:space-between }
+    a { color:#0052d9; text-decoration:none }
+    nav a { padding:1em .25em; border-bottom:3px solid transparent; color:#444 }
+    nav [aria-current] { color:#0052d9; border-color:currentColor }
+    main { max-width:min(1745px, 98vw, calc((100vh - 116px)*2.029)); margin:1em auto 0 }
+    img { display:block; width:100%; height:auto; background:white }
+    footer { margin:.7em 0; color:#4b5161 }
+    @media (max-width:1100px) { header { justify-content:center; padding-top:.75em } main { max-width:100% } }
+  </style>
+</head>
+<body>
+<header>
+  <strong>选品中心 · 选品清单</strong>
+  <nav aria-label="方案">
+    <a href="#01">01 明快清单</a><a href="#02">02 横向画册</a><a href="#03">03 紧凑工作台</a>
+    <a href="#04">04 深色展厅</a><a href="#05">05 家居手册</a>
+  </nav>
+  <a id="live" href="preview.html#01" target="_blank" rel="noopener">查看独立预览 ↗</a>
+</header>
+<main>
+  <a id="full" href="01.png" target="_blank" rel="noopener"><img alt="选品清单" width="1745" height="860"></a>
+</main>
+<footer><span id="note" aria-live="polite"></span><small>← → 切换 · 点击看原图 · 独立预览仅模拟切换和移除，刷新复原</small></footer>
+<script>
+  const links = [...document.querySelectorAll('nav a')]
+  const notes = [
+    '商品图为 64 × 64 像素，价格单独对齐，方便逐件核对。',
+    '三张大图并排，方便比较材质。商品多时需要向下滚动。',
+    '上方汇总，给多行比价留出空间。',
+    '深色衬托家具照片，右侧圆环显示数量占比。视觉分量较重。',
+    '品名与价格靠近，方便读单件信息。价格没有独立列。'
+  ]
+  function show(){
+    const i = Math.max(0,links.findIndex(a => a.hash === location.hash))
+    links.forEach((a,j)=>j===i ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'))
+    const hash = links[i].hash
+    const image = document.querySelector('img')
+    image.src = document.querySelector('#full').href = hash.slice(1)+'.png'
+    image.alt = links[i].textContent
+    document.querySelector('#live').href = 'preview.html'+hash
+    document.querySelector('#note').textContent = notes[i]
+  }
+  window.addEventListener('hashchange',show)
+  window.addEventListener('keydown',e=>{
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const i=links.findIndex(a=>a.hasAttribute('aria-current'))
+    if (e.key==='ArrowRight') location.hash=links[(i+1)%5].hash
+    if (e.key==='ArrowLeft') location.hash=links[(i+4)%5].hash
+  })
+  show()
+</script>
+</body>
+</html>
