@@ -65,7 +65,7 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import { adminFeedback } from '@/components/foundation';
 import type { FormInstanceFunctions, FormRule, SubmitContext } from 'tdesign-vue-next';
-import { onBeforeUnmount, reactive, ref } from 'vue';
+import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { login } from '@/services/auth';
@@ -81,12 +81,12 @@ const PHONE_PATTERN = /^1[3-9]\d{9}$/;
 const VERIFY_CODE_PATTERN = /^\d{6}$/;
 const FORM_RULES: Record<string, FormRule[]> = {
   phone: [
-    { required: true, message: '请输入手机号', type: 'error' },
-    { pattern: PHONE_PATTERN, message: '请输入正确的手机号', type: 'error' },
+    { required: true, message: '请输入手机号', type: 'error', trigger: 'blur' },
+    { pattern: PHONE_PATTERN, message: '请输入正确的11位手机号', type: 'error', trigger: 'blur' },
   ],
   verifyCode: [
-    { required: true, message: '请输入验证码', type: 'error' },
-    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位验证码', type: 'error' },
+    { required: true, message: '请输入验证码', type: 'error', trigger: 'blur' },
+    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位数字验证码', type: 'error', trigger: 'blur' },
   ],
 };
 
@@ -95,6 +95,10 @@ const formData = reactive({
   verifyCode: '',
   rememberAccount: false,
 });
+
+for (const field of ['phone', 'verifyCode'] as const) {
+  watch(() => formData[field], () => formRef.value?.clearValidate([field]));
+}
 
 const stopCounter = () => {
   if (timer) {

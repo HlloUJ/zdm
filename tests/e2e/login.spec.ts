@@ -413,6 +413,76 @@ for (const platformIdentityType of ['platform_admin', 'employee']) {
   });
 }
 
+test('login validates each field on blur and clears only the edited error', async ({ page }) => {
+  await page.goto(productWarehouseUrl('/login'));
+  const phone = page.getByPlaceholder('请输入手机号');
+  const code = page.getByPlaceholder('请输入验证码');
+  const phoneError = page.locator('.t-form-item__phone .t-input__extra');
+  const codeError = page.locator('.t-form-item__verifyCode .t-input__extra');
+
+  await phone.fill('159');
+  await expect(phoneError).not.toBeVisible();
+  await code.fill('12');
+  await expect(phoneError).toHaveText('请输入正确的11位手机号');
+  await expect(codeError).not.toBeVisible();
+  await phone.focus();
+  await expect(codeError).toHaveText('请输入6位数字验证码');
+  await phone.fill('1590');
+  await expect(phoneError).not.toBeVisible();
+  await expect(codeError).toHaveText('请输入6位数字验证码');
+  await code.fill('123');
+  await expect(codeError).not.toBeVisible();
+  await expect(page.locator('.zdm-admin-feedback')).toHaveCount(0);
+});
+
+test('requesting a code validates only the phone and starts the countdown only for a valid number', async ({ page }) => {
+  await page.goto(productWarehouseUrl('/login'));
+  const phone = page.getByPlaceholder('请输入手机号');
+  const send = page.getByRole('button', { name: '获取验证码' });
+  await phone.fill('12345678901');
+  await send.click();
+  await expect(send).toBeEnabled();
+  await expect(page.locator('.t-form-item__phone')).toContainText('请输入正确的11位手机号');
+  await expect(page.locator('.t-form-item__verifyCode')).not.toHaveClass(/t-is-error/);
+  await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
+  await phone.fill('15900000001');
+  await send.click();
+  await expect(page.getByRole('button', { name: /^\d+s$/ })).toBeDisabled();
+  await expect(page.locator('.t-form-item__verifyCode .t-input__extra')).not.toBeVisible();
+});
+
+test('login blocks either invalid field and places a rejected code under its input', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/admin/auth/login', async (route) => {
+    requests++;
+    await route.fulfill({
+      status: 400,
+      json: { code: 400, message: '验证码错误', fieldErrors: [{ field: 'verifyCode', message: '验证码错误' }] },
+    });
+  });
+  await page.goto(productWarehouseUrl('/login'));
+  const phone = page.getByPlaceholder('请输入手机号');
+  const code = page.getByPlaceholder('请输入验证码');
+  const submit = page.getByRole('button', { name: '登录', exact: true });
+  await phone.fill('159');
+  await code.fill('123456');
+  await submit.click();
+  await expect(page.locator('.t-form-item__phone')).toContainText('请输入正确的11位手机号');
+  await phone.fill('15900000001');
+  await code.fill('123');
+  await code.press('Enter');
+  await expect(page.locator('.t-form-item__verifyCode')).toContainText('请输入6位数字验证码');
+  expect(requests).toBe(0);
+
+  await code.fill('123456');
+  await submit.click();
+  await expect(page.locator('.t-form-item__verifyCode')).toContainText('验证码错误');
+  expect(requests).toBe(1);
+  await expect(page).toHaveURL(/\/login$/);
+  await code.fill('12345');
+  await expect(page.locator('.t-form-item__verifyCode .t-input__extra')).not.toBeVisible();
+});
+
 test('submit validation uses one summary and both inline errors without sending a login request', async ({ page }) => {
   let requests = 0;
   await page.route('**/api/admin/auth/login', async (route) => {

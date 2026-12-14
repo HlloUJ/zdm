@@ -876,7 +876,7 @@
       }
     },
     "src/pages/login/index.vue": {
-      "script": "234bed8937b62c8b9d637a6e398fb1d8072da8b99d9e59a98902008772a89fdd",
+      "script": "36c80ea3332f7726076efd9a7dcdb281d622ef540631bd6d30f2d72e13408dd2",
       "actions": {
         "click → sendCode": "single",
         "submit → onSubmit": "form",
@@ -9421,7 +9421,7 @@
     },
     "src/pages/login/index.vue": {
       "baseSha256": "cbb0906fa885fadfd32546823cb5ef2ca19e52d12be1e4a3e0bcc33712c6416c",
-      "patchCount": 7,
+      "patchCount": 10,
       "patches": [
         {
           "before": "\n        <t-form-item class=\"btn-container\">\n          <t-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :loading=\"submitting\">登录</t-button>\n        </t-form-item>\n      </t-form>\n",
@@ -9450,6 +9450,18 @@
         {
           "before": "    await router.push(getFirstAccessiblePath(result.user) || '/dashboard');\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '登录失败，请稍后重试');\n  } finally {\n",
           "after": "    await router.push(getFirstAccessiblePath(result.user) || '/dashboard');\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.error(error instanceof Error ? error.message : '登录失败，请稍后重试');\n  } finally {\n"
+        },
+        {
+          "before": "import { onBeforeUnmount, reactive, ref } from 'vue';",
+          "after": "import { onBeforeUnmount, reactive, ref, watch } from 'vue';"
+        },
+        {
+          "before": "const FORM_RULES: Record<string, FormRule[]> = {\n  phone: [\n    { required: true, message: '请输入手机号', type: 'error' },\n    { pattern: PHONE_PATTERN, message: '请输入正确的手机号', type: 'error' },\n  ],\n  verifyCode: [\n    { required: true, message: '请输入验证码', type: 'error' },\n    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位验证码', type: 'error' },\n  ],\n};\n\n",
+          "after": "const FORM_RULES: Record<string, FormRule[]> = {\n  phone: [\n    { required: true, message: '请输入手机号', type: 'error', trigger: 'blur' },\n    { pattern: PHONE_PATTERN, message: '请输入正确的11位手机号', type: 'error', trigger: 'blur' },\n  ],\n  verifyCode: [\n    { required: true, message: '请输入验证码', type: 'error', trigger: 'blur' },\n    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位数字验证码', type: 'error', trigger: 'blur' },\n  ],\n};\n\n"
+        },
+        {
+          "before": "const stopCounter = () => {",
+          "after": "for (const field of ['phone', 'verifyCode'] as const) {\n  watch(() => formData[field], () => formRef.value?.clearValidate([field]));\n}\n\nconst stopCounter = () => {"
         }
       ]
     },

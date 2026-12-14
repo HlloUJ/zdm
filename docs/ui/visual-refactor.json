@@ -12744,6 +12744,24 @@
           "stage": "before-migrations",
           "before": "<script setup lang=\"ts\">\nimport { rejectFormSubmission } from '@/utils/submitValidation';\n",
           "after": "<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { rejectFormSubmission } from '@/utils/submitValidation';\n"
+        },
+        {
+          "task": "035",
+          "reason": "登录页仅失焦或主动操作校验，修改时清除本字段错误并明确格式提示",
+          "before": "import { onBeforeUnmount, reactive, ref } from 'vue';",
+          "after": "import { onBeforeUnmount, reactive, ref, watch } from 'vue';"
+        },
+        {
+          "task": "035",
+          "reason": "登录页仅失焦或主动操作校验，修改时清除本字段错误并明确格式提示",
+          "before": "const FORM_RULES: Record<string, FormRule[]> = {\n  phone: [\n    { required: true, message: '请输入手机号', type: 'error' },\n    { pattern: PHONE_PATTERN, message: '请输入正确的手机号', type: 'error' },\n  ],\n  verifyCode: [\n    { required: true, message: '请输入验证码', type: 'error' },\n    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位验证码', type: 'error' },\n  ],\n};\n\n",
+          "after": "const FORM_RULES: Record<string, FormRule[]> = {\n  phone: [\n    { required: true, message: '请输入手机号', type: 'error', trigger: 'blur' },\n    { pattern: PHONE_PATTERN, message: '请输入正确的11位手机号', type: 'error', trigger: 'blur' },\n  ],\n  verifyCode: [\n    { required: true, message: '请输入验证码', type: 'error', trigger: 'blur' },\n    { pattern: VERIFY_CODE_PATTERN, message: '请输入6位数字验证码', type: 'error', trigger: 'blur' },\n  ],\n};\n\n"
+        },
+        {
+          "task": "035",
+          "reason": "登录页仅失焦或主动操作校验，修改时清除本字段错误并明确格式提示",
+          "before": "const stopCounter = () => {",
+          "after": "for (const field of ['phone', 'verifyCode'] as const) {\n  watch(() => formData[field], () => formRef.value?.clearValidate([field]));\n}\n\nconst stopCounter = () => {"
         }
       ]
     },
