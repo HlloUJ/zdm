@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreStockSaleDirectory;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -36,19 +37,37 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
   }
 
   @Override
-  public List<Product> availableProducts(Kind kind, Set<Long> productIds) {
+  public List<Product> listedProducts(Kind kind, Set<Long> productIds) {
     if (productIds.isEmpty()) return List.of();
     return switch (kind) {
       case FINISHED -> finished.bundleListings(productIds).stream()
-          .filter(p -> "selling".equals(p.effectiveStatus()) && !p.returnedToWarehouse())
-          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(), p.skus().stream()
-              .map(sku -> new Sku(sku.skuId(), sku.label(), sku.stock(), sku.salePrice())).toList()))
+          .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
+          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
+              listedSkus(p.effectiveStatus(), p.skus().stream()
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
           .toList();
       case ACCESSORY -> accessories.bundleListings(productIds).stream()
-          .filter(p -> "selling".equals(p.effectiveStatus()) && !p.returnedToWarehouse())
-          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(), p.skus().stream()
-              .map(sku -> new Sku(sku.skuId(), sku.label(), sku.stock(), sku.salePrice())).toList()))
+          .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
+          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
+              listedSkus(p.effectiveStatus(), p.skus().stream()
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
           .toList();
     };
+  }
+
+  private static List<Sku> listedSkus(String effectiveStatus, List<Sku> live, List<CatalogSpecChanges.Task> changes) {
+    var byId = new LinkedHashMap<Long, Sku>();
+    for (Sku sku : live) {
+      byId.put(sku.id(), "selling".equals(effectiveStatus) ? sku : new Sku(sku.id(), sku.label(), 0, sku.unitPrice()));
+    }
+    // The store still maintains these rows. Archived quantities must never authorize a sale.
+    for (var task : CatalogSpecChanges.pendingRemovals(changes)) {
+      if (task.snapshot() == null) continue;
+      var variant = task.snapshot().path("variant");
+      if (!variant.isObject()) continue;
+      byId.putIfAbsent(task.skuId(), new Sku(task.skuId(), variant.path("variantLabel").asText(null),
+          0, CatalogSpecChanges.decimal(variant.path("salePrice"))));
+    }
+    return List.copyOf(byId.values());
   }
 }

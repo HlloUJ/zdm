@@ -152,7 +152,7 @@ public class SalesCashierService {
       if (input == null) throw new IllegalArgumentException("订单商品无效");
       if (input.product() != null) keys.add(ProductKey.parse(input.product()));
     }
-    var available = catalog.products(store, keys);
+    var available = catalog.orderableProducts(store, keys);
     List<Line> resolved = new ArrayList<>();
     Set<String> specs = new LinkedHashSet<>();
     Set<String> names = new LinkedHashSet<>();
@@ -180,7 +180,7 @@ public class SalesCashierService {
         var spec = product.specs().stream().filter(item -> item.id().equals(input.spec())).findFirst()
             .orElseThrow(() -> new IllegalArgumentException(product.name() + " 的规格已不可售，请重新选择"));
         if (!specs.add(spec.id())) throw new IllegalArgumentException("同一规格只能加入一次");
-        if (spec.cents() != cents) throw new IllegalArgumentException(product.name() + " 的单价已变化，请重新选择该规格");
+        if (!cents.equals(spec.cents())) throw new IllegalArgumentException(product.name() + " 的单价已变化，请重新选择该规格");
         int allowed = spec.stock() == null ? 1 : spec.stock();
         if (quantity > allowed) throw new IllegalArgumentException(product.name() + " 的数量超过当前可售数量");
         var key = ProductKey.parse(product.id());

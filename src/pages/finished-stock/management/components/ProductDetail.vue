@@ -56,7 +56,9 @@
         <template v-if="operations">
           <t-descriptions bordered :column="3" class="product-detail__basic-table">
             <t-descriptions-item label="商品名称" :span="3">{{ product.name }}</t-descriptions-item>
-            <t-descriptions-item label="ID" :span="3">{{ product.id }}</t-descriptions-item>
+            <t-descriptions-item label="ID" :span="3">
+              {{ product.id }}<ProductIdCopy v-if="!poolMode" kind="商品" :value="product.id" />
+            </t-descriptions-item>
             <t-descriptions-item label="商品分类" :span="3">{{ product.category || '未填写' }}</t-descriptions-item>
           </t-descriptions>
           <component
@@ -80,7 +82,9 @@
         </template>
         <t-descriptions v-else bordered :column="2">
           <t-descriptions-item label="商品名称" :span="2">{{ product.name }}</t-descriptions-item>
-          <t-descriptions-item label="ID">{{ product.id }}</t-descriptions-item>
+          <t-descriptions-item label="ID">
+            {{ product.id }}<ProductIdCopy v-if="!poolMode" kind="商品" :value="product.id" />
+          </t-descriptions-item>
           <t-descriptions-item label="商品分类" :span="2">{{ product.category || '未填写' }}</t-descriptions-item>
           <t-descriptions-item
             v-for="attribute in product.attributes"
@@ -127,8 +131,13 @@
               <template v-if="operations" #label="{ row }">
                 <div class="product-meta">
                   <div>{{ row.label }}</div>
-                  <div class="product-code">SKU ID：{{ row.skuId }}</div>
+                  <div class="product-code">
+                    SKU ID：{{ row.skuId }}<ProductIdCopy v-if="!poolMode" kind="规格" :value="row.skuId" />
+                  </div>
                 </div>
+              </template>
+              <template v-if="!operations && !poolMode" #skuId="{ row }">
+                {{ row.skuId }}<ProductIdCopy kind="规格" :value="row.skuId" />
               </template>
               <template v-for="key in operations ? ['cost', 'guide', 'partner'] : []" :key="key" #[key]="{ row }">
                 <span class="product-detail__price">{{ row[key] }}</span>
@@ -169,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { computed, type VNode } from 'vue';
 import { AdminSectionCard } from '@/components/foundation';
 import PriceSourceToggle from './PriceSourceToggle.vue';

@@ -12,5 +12,6 @@ public interface StoreStockSaleDirectory {
 
   List<Long> matchingIds(Kind kind, String keyword);
 
-  List<Product> availableProducts(Kind kind, Set<Long> productIds);
+  /** Store listings, including retained specifications with no sellable stock. */
+  List<Product> listedProducts(Kind kind, Set<Long> productIds);
 }

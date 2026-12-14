@@ -92,6 +92,18 @@ for (const surface of surfaces) {
     const productName = cell.locator('.product-name');
     const localTag = cell.locator('.product-code .t-tag');
     const upstream = cell.locator('.t-space .t-tag');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text: string) => { document.body.dataset.copiedId = text; } },
+      });
+    });
+    const copy = cell.getByRole('button', { name: /^复制商品 ID \d+$/ });
+    await copy.click();
+    const id = (await cell.locator('.product-code').innerText()).match(/ID：\s*(\d+)/)![1];
+    await expect(page.locator('body')).toHaveAttribute('data-copied-id', id);
+    await expect(page.getByText('复制成功', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(surface.path + '$'));
     for (const [index, tab] of ['全部', '仓库中', '已上架', '已售完', '回收站'].entries()) {
       await page.setViewportSize({ width: index % 2 ? 1024 : 1440, height: 900 });
       await main.locator('.t-tabs__nav-item').filter({ hasText: tab }).click();

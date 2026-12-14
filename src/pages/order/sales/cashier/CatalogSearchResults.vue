@@ -1,6 +1,6 @@
 <template>
   <section class="catalog-results" aria-label="查询结果">
-    <template v-for="{ product, specs } in groups" :key="product.id">
+    <template v-for="product in products" :key="product.id">
       <section class="catalog-result" :data-product="product.id" :aria-label="product.name">
         <button
           type="button"
@@ -19,7 +19,7 @@
           </span>
         </button>
         <SpecCards
-          :specs="specs"
+          :specs="product.specs"
           :can-add-spec="canAddSpec"
           :order-spec-ids="orderSpecIds"
           @drag-start="(event, spec) => $emit('drag-start', event, spec)"
@@ -46,7 +46,7 @@
             </div>
           </div>
           <SpecCards
-            :specs="inStockSpecs(pairing)"
+            :specs="pairing.specs"
             :can-add-spec="canAddSpec"
             :order-spec-ids="orderSpecIds"
             @drag-start="(event, spec) => $emit('drag-start', event, spec)"
@@ -60,12 +60,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import ProductPicture from './ProductPicture.vue';
 import SpecCards from './SpecCards.vue';
 import type { Product, Spec } from './model';
 
-const props = defineProps<{
+defineProps<{
   products: Product[];
   selectedProductId: string | null;
   pairings: Product[];
@@ -78,6 +77,4 @@ defineEmits<{
   'drag-end': [];
   add: [spec: Spec];
 }>();
-const inStockSpecs = (product: Product) => product.specs.filter((spec) => spec.stock !== 0);
-const groups = computed(() => props.products.map((product) => ({ product, specs: inStockSpecs(product) })));
 </script>
