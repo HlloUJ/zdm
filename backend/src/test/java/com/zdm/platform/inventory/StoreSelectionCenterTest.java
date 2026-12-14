@@ -308,6 +308,18 @@ class StoreSelectionCenterTest {
         ? skus.size() : -1).isEqualTo(1);
   }
 
+  @Test void listsReadOnlyTheCardFieldsWithoutCategoryOrDetailLookups() {
+    assertThat(service.add(context(), "finished", 1L)).isTrue();
+    assertThat(service.add(context(), "accessory", 1L)).isTrue();
+    // This test owns fresh fixture tables. Any category projection in either list now fails in SQL.
+    for (String type : List.of("finished", "accessory")) {
+      jdbc.execute("ALTER TABLE " + type + "_products DROP COLUMN category_id");
+      assertThat(catalog.selection(context(), type, 1, 10).records()).hasSize(1);
+    }
+    assertThat(catalog.products(context(), "", List.of(), List.of(), null, null, 1, 20).records()).hasSize(2);
+    org.mockito.Mockito.verify(finished, org.mockito.Mockito.never()).selectionCenterMetadata(anyLong(), any(), anyBoolean());
+  }
+
   @Test void mixedCatalogSortLiteralSearchCategoriesAndScope() {
     var all = catalog.products(context(),"",List.of(),List.of(),null,null,1,20);
     assertThat(all.total()).isEqualTo(2); assertThat(all.records().getFirst().type()).isEqualTo("accessory");
@@ -411,7 +423,10 @@ class StoreSelectionCenterTest {
         assertThat(card.canAdd()).isFalse();
         assertThat(card.selectionId()).isNull();
         assertThat(card.addedAt()).isNull();
-        assertThat(catalog.detail(context(),type,1L).product()).isEqualTo(card);
+        var detail = catalog.detail(context(), type, 1L).product();
+        assertThat(detail.categoryId()).isEqualTo("finished".equals(type) ? 4L : 5L);
+        assertThat(card.categoryId()).isNull();
+        assertThat(detail).usingRecursiveComparison().ignoringFields("categoryId").isEqualTo(card);
         assertThat(catalog.counts(context()).get(type)).isZero();
         employee(winner,10);
         var mine = catalog.selection(context(),type,1,10).records().getFirst();
