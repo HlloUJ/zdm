@@ -22542,6 +22542,21 @@
           "reason": "036 选品中心方案 01 仅将商品卡的加入清单按钮设为 TDesign 小尺寸。",
           "before": "                <t-button\n                  variant=\"base\"\n                  data-loading-button\n",
           "after": "                <t-button\n                  variant=\"base\"\n                  size=\"small\"\n                  data-loading-button\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "<template #prefix-icon><span class=\"row-loading-slot\"><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /></span></template>",
+          "after": "<template #prefix-icon><t-loading v-if=\"operations.indicator(`remove:${context?.key}:${p.selectionId}`)\" size=\"small\" /><t-icon v-else name=\"delete\" aria-hidden=\"true\" /></template>"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "            <t-card title=\"本次选品\" :bordered=\"false\">\n              <div v-for=\"g in groups\" :key=\"g.type\" class=\"summary-line\">\n                <span>{{ g.label }}</span\n                ><span>{{ g.count }} 件</span>\n              </div>\n              <t-divider />\n              <div class=\"summary-total\">\n                <span>待加入商品</span><strong>{{ count }} <small>件</small></strong>\n              </div>\n              <p class=\"secondary summary-description\">加入门店后，商品将分别进入成品现货管理、配件管理的仓库。</p>\n              <t-button data-loading-button\n                block\n",
+          "after": "            <h2 class=\"summary-heading\"><t-icon name=\"cart\" aria-hidden=\"true\" />本次选品</h2>\n            <div class=\"summary-total\">\n              <span>待加入商品</span><strong>{{ count }} <small>件</small></strong>\n            </div>\n            <div class=\"summary-meter\" aria-hidden=\"true\">\n              <i v-for=\"g in groups\" :key=\"g.type\" :style=\"{ flex: g.count }\" />\n            </div>\n            <div class=\"summary-counts\">\n              <div v-for=\"g in groups\" :key=\"g.type\" class=\"summary-line\">\n                <span>{{ g.label }}</span><b>{{ g.count }} <small>件</small></b>\n              </div>\n            </div>\n            <div class=\"summary-submit\">\n              <p class=\"secondary summary-description\">加入门店后，商品将分别进入成品现货管理、配件管理的仓库。</p>\n              <t-button data-loading-button\n                block\n                size=\"large\"\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "</p></t-card\n            >\n          </aside>",
+          "after": "</p>\n            </div>\n          </aside>"
         }
       ],
       "approvedBusinessPatches": [
@@ -22807,6 +22822,66 @@
           "reason": "036 选品中心商品浏览采用方案 01 六列图文卡片，名称下不展示分类。b3959b4 design-previews/selection-grid/review/01.png",
           "before": ".selection-center .product-card .card-actions {\n  margin-top: auto;\n  padding-top: 20px;\n}\n",
           "after": ".selection-center .product-card .card-actions {\n  margin-top: auto;\n  padding-top: 20px;\n}\n\n/* 036 选品中心方案 01，限定商品浏览网格。 */\n.selection-center[data-view='browse'] .product-grid {\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 20px 16px;\n}\n.selection-center .product-grid .product-card {\n  border-radius: var(--td-radius-extraLarge);\n}\n.selection-center .product-grid .product-card:not(:hover, :focus-visible) {\n  box-shadow: 0 3px 14px var(--td-gray-color-2);\n}\n.selection-center .product-grid .product-image {\n  aspect-ratio: 1;\n  width: 100%;\n}\n.selection-center .product-grid .product-image > img {\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}\n.selection-center .product-grid .image-tags {\n  inset: 10px auto auto 10px;\n  max-width: calc(100% - 20px);\n}\n.selection-center .product-grid .product-info {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  grid-template-rows: 1fr auto;\n  grid-template-areas: 'name name' 'price action';\n  align-items: center;\n  gap: 8px 4px;\n  padding: 12px 9px;\n}\n.selection-center .product-grid .product-name {\n  grid-area: name;\n  margin-inline: 1px;\n  font: var(--td-font-mark-medium);\n  color: var(--td-text-color-primary);\n}\n.selection-center .product-grid .price {\n  grid-area: price;\n  margin: 0;\n  color: var(--td-error-color-7);\n  font: var(--td-font-mark-medium);\n  font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;\n}\n.selection-center .product-grid .price > span {\n  font: var(--td-font-mark-small);\n}\n.selection-center .product-grid .card-actions {\n  grid-area: action;\n  padding: 0;\n  margin: 0;\n}\n@media (max-width: 1416px) {\n  .selection-center[data-view='browse'] .product-grid {\n    gap: 16px 10px;\n  }\n  .selection-center .product-grid .product-info {\n    padding-inline: 7px;\n  }\n}\n@media (max-width: 1365px) {\n  .selection-center .product-grid .product-info {\n    grid-template-columns: minmax(0, 1fr);\n    grid-template-rows: 1fr auto auto;\n    grid-template-areas: 'name' 'price' 'action';\n    row-gap: 4px;\n  }\n}\n@media (max-width: 1100px) {\n  .selection-center[data-view='browse'] .product-grid {\n    grid-template-columns: repeat(3, minmax(0, 1fr));\n  }\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".basket-summary {\n  align-self: start;\n  position: sticky;\n  top: 24px;\n}\n.basket-columns,\n.basket-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  gap: 24px;\n  align-items: center;\n}\n.basket-columns {\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-small);\n  padding-bottom: 16px;\n}\n.basket-row {\n  padding: 20px 0;\n  border-top: 1px solid var(--td-component-stroke);\n}\n",
+          "after": "/* 036 选品清单方案 01，仅在清单有商品时显示卡片底色。 */\n.selection-center[data-view='basket']:has(.selection-layout) {\n  background: color-mix(in srgb, var(--td-brand-color-1) 34%, var(--td-gray-color-1));\n}\n.selection-center[data-view='basket'] .platform-body:has(.selection-layout) {\n  padding-block: 32px;\n}\n.selection-panel,\n.basket-summary {\n  background: var(--td-bg-color-container);\n  border-radius: var(--td-radius-extraLarge);\n  box-shadow: 0 3px 14px var(--td-gray-color-2);\n}\n.basket-summary {\n  align-self: start;\n  position: sticky;\n  top: 24px;\n  padding: 28px;\n  background: linear-gradient(var(--td-brand-color-1), var(--td-bg-color-container) 46%);\n}\n.basket-columns,\n.basket-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 25% 80px;\n  gap: 24px;\n  align-items: center;\n  padding-inline: 12px 24px;\n}\n.basket-columns {\n  padding-block: 12px;\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-medium);\n  background: var(--td-bg-color-secondarycontainer);\n  border-radius: var(--td-radius-medium);\n}\n.basket-row {\n  padding-block: 18px;\n  border-bottom: 1px solid var(--td-component-stroke);\n}\n.basket-columns > :last-child,\n.basket-row > .t-link {\n  justify-self: end;\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "  height: 64px;\n  border-radius: var(--td-radius-medium);",
+          "after": "  height: 64px;\n  border-radius: var(--td-radius-large);"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".basket-price {\n  font: var(--td-font-body-medium);\n}\n.summary-line {\n  display: flex;\n  justify-content: space-between;\n  margin-bottom: 24px;\n  color: var(--td-text-color-secondary);\n}\n.summary-line strong {\n  font: var(--td-font-mark-medium);\n  color: var(--td-text-color-primary);\n}\n.summary-total {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n}\n.summary-total strong {\n  font: var(--td-font-headline-small);\n  color: var(--td-brand-color);\n}\n.summary-total small {\n  font: var(--td-font-body-medium);\n}\n.basket-summary p {\n  margin: 24px 0;\n}\n",
+          "after": ".basket-price {\n  font: var(--td-font-title-large);\n  font-variant-numeric: tabular-nums;\n  color: var(--td-error-color-7);\n  overflow-wrap: anywhere;\n}\n.summary-heading,\n.summary-line,\n.summary-total {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  font: var(--td-font-body-large);\n}\n.summary-heading {\n  margin: 0;\n  font: var(--td-font-title-extraLarge);\n}\n.summary-heading .t-icon {\n  font-size: 24px;\n  color: var(--td-brand-color);\n}\n.summary-total {\n  justify-content: space-between;\n  margin: 32px 0 16px;\n}\n.summary-total strong {\n  display: flex;\n  align-items: baseline;\n  gap: 8px;\n  font: var(--td-font-display-medium);\n  color: var(--td-brand-color);\n}\n.basket-summary small {\n  font: var(--td-font-body-medium);\n}\n.summary-meter {\n  display: flex;\n  overflow: hidden;\n  gap: 3px;\n  height: 8px;\n  border-radius: var(--td-radius-medium);\n}\n.summary-counts {\n  display: grid;\n  gap: 20px;\n  margin: 28px 0;\n}\n.summary-line::before {\n  content: '';\n  width: 10px;\n  height: 10px;\n  border-radius: 50%;\n}\n.summary-line:first-child::before,\n.summary-meter i:first-child {\n  background: var(--td-brand-color);\n}\n.summary-line:last-child::before,\n.summary-meter i:last-child {\n  background: var(--td-brand-color-4);\n}\n.summary-line b {\n  margin-left: auto;\n  font: var(--td-font-title-large);\n  white-space: nowrap;\n}\n.summary-submit {\n  border-top: 1px solid var(--td-component-stroke);\n  padding-top: 24px;\n}\n.summary-submit .summary-description {\n  margin: 0 0 20px;\n  font: var(--td-font-body-medium);\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .basket-product .product-name {\n  font: var(--td-font-body-medium);",
+          "after": ".selection-center .basket-product .product-name {\n  font: var(--td-font-title-medium);"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 320px;\n  gap: 48px;\n  align-items: start;\n}\n.selection-panel {\n  min-width: 0;\n}\n.selection-tabs {\n  display: flex;\n  align-items: center;\n  gap: 24px;\n  margin-bottom: 24px;\n}\n.selection-tabs > .t-tabs {\n  flex: 1;\n  min-width: 0;\n}\n.selection-scroll {\n  max-height: 820px;\n  overflow-y: auto;\n  scrollbar-gutter: stable;\n",
+          "after": ".selection-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) clamp(324px, 23vw, 392px);\n  gap: 28px;\n  align-items: start;\n}\n.selection-panel {\n  min-width: 0;\n  padding: 24px;\n}\n.selection-tabs {\n  display: flex;\n  align-items: center;\n  margin-bottom: 20px;\n}\n.selection-pagination {\n  margin-top: 20px;\n}\n.selection-scroll {\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .basket-columns {\n  top: 0;\n  background: var(--td-bg-color-container);\n}\n.selection-center .basket-row {\n  grid-template-columns: minmax(0, 1fr) 200px 64px;\n  min-height: 144px;\n}\n.selection-center .basket-summary {\n  position: sticky;\n  top: 32px;\n}\n.selection-center .summary-note {\n  display: none;\n}\n.selection-center .basket-summary .summary-total {\n  margin-bottom: 32px;\n}\n",
+          "after": ".selection-center .summary-note {\n  display: none;\n}\n@media (max-width: 1200px) {\n  .selection-layout {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .basket-summary {\n    position: static;\n  }\n}\n@media (max-width: 840px) {\n  .basket-columns,\n  .basket-row {\n    grid-template-columns: minmax(0, 1fr) 150px 52px;\n    column-gap: 12px;\n  }\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "  .basket-summary {\n    position: static;\n    width: auto !important;\n  }\n}\n.selection-center {\n  background: var(--td-bg-color-container);",
+          "after": "}\n.selection-center {\n  background: var(--td-bg-color-container);"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": "  .selection-layout {\n    grid-template-columns: 1fr;\n  }\n  .selection-scroll {\n    max-height: 640px;\n  }\n}\n.market-discovery {",
+          "after": "}\n.market-discovery {"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .basket-row {\n  border-top: 0;\n}\n.selection-center {\n  min-height: calc(100dvh - 56px);",
+          "after": ".selection-center {\n  min-height: calc(100dvh - 56px);"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .selection-tabs {\n  margin-bottom: 16px;\n}\n.selection-center .basket-columns {\n  position: static;\n  z-index: auto;\n  padding: 12px 16px;\n}\n.selection-center .selection-scroll {\n  max-height: max(240px, calc(100dvh - 280px));\n  scrollbar-width: none;\n  scrollbar-gutter: auto;\n  overflow: hidden auto;\n}\n",
+          "after": ".selection-center .selection-scroll {\n  max-height: max(240px, calc(100dvh - 347px));\n  scrollbar-width: none;\n  overflow: hidden auto;\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .basket-row {\n  border: 0;\n  border-radius: 0;\n  border-bottom: 1px dashed var(--td-component-stroke);\n  padding: 20px 16px;\n  margin-bottom: 0;\n}\n.selection-center .basket-row:last-of-type {\n  border-bottom: 0;\n}\n.selection-center .basket-row:hover,\n.selection-center .basket-row:focus-within {\n  background: transparent;\n}\n.selection-center .basket-row > .t-link {\n  justify-self: start;\n}\n.selection-center .summary-description {\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-secondary);\n}\n",
+          "after": ".selection-center .basket-row:hover,\n.selection-center .basket-row:focus-within {\n  background: transparent;\n}\n"
+        },
+        {
+          "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
+          "before": ".selection-center .basket-summary .summary-description {\n  margin-top: var(--td-comp-margin-l);\n  margin-bottom: var(--td-comp-margin-m);\n}\n.selection-center .market-search,\n.selection-center .market-search:hover,",
+          "after": ".selection-center .market-search,\n.selection-center .market-search:hover,"
         }
       ],
       "approvedBusinessPatches": [

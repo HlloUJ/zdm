@@ -396,9 +396,9 @@ test('identity storage change clears old scope without submitting it to the new 
 });
 const basketViewports = [{ width: 1440, height: 900 }, { width: 640, height: 800 }];
 
-async function expectWhiteBasketBottom(page: Page, height: number) {
+async function expectBasketBottom(page: Page, height: number, background: string) {
   const shell = page.locator('#selection-center-app');
-  await expect(shell).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(shell).toHaveCSS('background-color', background);
   await expect.poll(() => shell.evaluate((element) => {
     const { clientWidth, clientHeight } = document.documentElement;
     const edge = document.elementFromPoint(2, clientHeight - 1);
@@ -407,7 +407,7 @@ async function expectWhiteBasketBottom(page: Page, height: number) {
       coversLastPixel: element.contains(document.elementFromPoint(clientWidth / 2, clientHeight - 1)),
       edgeColor: edge && getComputedStyle(edge).backgroundColor,
     };
-  })).toEqual({ bottom: height, coversLastPixel: true, edgeColor: 'rgb(255, 255, 255)' });
+  })).toEqual({ bottom: height, coversLastPixel: true, edgeColor: background });
 }
 
 test('an entirely empty basket fills the viewport with its white background', async ({ page }) => {
@@ -416,7 +416,7 @@ test('an entirely empty basket fills the viewport with its white background', as
   await expect(page.getByText('选品清单还是空的', { exact: true })).toBeVisible();
   for (const viewport of basketViewports) {
     await page.setViewportSize(viewport);
-    await expectWhiteBasketBottom(page, viewport.height);
+    await expectBasketBottom(page, viewport.height, 'rgb(255, 255, 255)');
   }
 });
 
@@ -431,7 +431,9 @@ test('a one-item basket fills the viewport in both the populated and empty produ
     for (const viewport of basketViewports) {
       await page.setViewportSize(viewport);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expectWhiteBasketBottom(page, viewport.height);
+      // 方案 01 的清单底色为 34% 品牌浅蓝与 66% 浅灰。
+      await expectBasketBottom(page, viewport.height, 'color(srgb 0.951608 0.952941 0.968941)');
+      await expect(page.locator('.selection-panel')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     }
   }
   expect(writes).toHaveLength(0);
@@ -1405,10 +1407,14 @@ test('personal pagination uses 51 finished items while the badge and summary inc
   await expect(thumbnail).toHaveCSS('width', '64px');
   await expect(thumbnail).toHaveCSS('height', '64px');
   await expect(thumbnail).toHaveCSS('object-fit', 'cover');
-  for (const selector of ['.product-name', '.basket-price']) {
-    await expect(rows.first().locator(selector)).toHaveCSS('font-weight', '400');
-    await expect(rows.first().locator(selector)).toHaveCSS('font-size', '14px');
+  for (const [selector, size] of [['.product-name', '16px'], ['.basket-price', '18px']] as const) {
+    await expect(rows.first().locator(selector)).toHaveCSS('font-weight', '600');
+    await expect(rows.first().locator(selector)).toHaveCSS('font-size', size);
   }
+  const meter = page.locator('.summary-meter > i');
+  await expect(meter).toHaveCount(2);
+  await expect(meter.first()).toHaveCSS('flex-grow', '51');
+  await expect(meter.last()).toHaveCSS('flex-grow', '2');
   await expect(pager.locator('.t-pagination__select input')).toHaveValue('10 条/页');
   await expect(pager.locator('.t-pagination__total')).toContainText('51');
   await expect(page.locator('.summary-total')).toContainText('53');
@@ -1437,11 +1443,15 @@ test('personal pagination uses 51 finished items while the badge and summary inc
   await expect(rows).toHaveCount(20);
   await setSize(50);
   await expect(rows).toHaveCount(50);
+  const list = page.locator('.selection-panel');
+  const side = page.locator('.basket-summary');
+  const desktop = (await list.boundingBox())!;
+  expect(desktop.x + desktop.width).toBeLessThanOrEqual((await side.boundingBox())!.x);
   await page.setViewportSize({ width: 1120, height: 850 });
+  const stacked = (await list.boundingBox())!;
+  expect(stacked.y + stacked.height).toBeLessThanOrEqual((await side.boundingBox())!.y);
+  await page.setViewportSize({ width: 740, height: 850 });
   await expect(pager.locator('.t-pagination')).toHaveCSS('display', 'grid');
-  const list = await page.locator('.selection-panel').boundingBox();
-  const side = await page.locator('.basket-summary').boundingBox();
-  expect(list!.x + list!.width).toBeLessThanOrEqual(side!.x);
   const inside = await pager.evaluate((el) => {
     const bounds = el.getBoundingClientRect();
     return [...el.querySelectorAll('.t-pagination__btn, .t-pagination__select')].every((child) => {
@@ -1456,6 +1466,8 @@ test('personal pagination uses 51 finished items while the badge and summary inc
   await expect(rows).toHaveCount(50);
   await expect(pager.locator('.t-pagination__total')).toContainText('50');
   await expect(page.locator('.summary-total')).toContainText('52');
+  await expect(meter.first()).toHaveCSS('flex-grow', '50');
+  await expect(meter.last()).toHaveCSS('flex-grow', '2');
 });
 
 test('catalog appends 20, 40 and 41 items, coalesces bottom events and retries the failed batch', async ({ page }) => {
