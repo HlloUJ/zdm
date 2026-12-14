@@ -876,7 +876,7 @@
       }
     },
     "src/pages/login/index.vue": {
-      "script": "36c80ea3332f7726076efd9a7dcdb281d622ef540631bd6d30f2d72e13408dd2",
+      "script": "55b28c82b9d817306c423ad8217105ce1bcb48c8384c304ac221cb24d7254eea",
       "actions": {
         "click → sendCode": "single",
         "submit → onSubmit": "form",
@@ -1968,6 +1968,10 @@
         "dragstart → $emit('drag-start', $event, spec)": "view",
         "keydown → addOnEnter($event, spec)": "view"
       }
+    },
+    "src/pages/login/StoneLoginScene.vue": {
+      "script": "c40747641bfd48a6e7e765307e73462cb766b46af9e1e25e0092cd7e435e8414",
+      "actions": {}
     }
   },
   "dependencies": {
@@ -9425,7 +9429,7 @@
     },
     "src/pages/login/index.vue": {
       "baseSha256": "cbb0906fa885fadfd32546823cb5ef2ca19e52d12be1e4a3e0bcc33712c6416c",
-      "patchCount": 10,
+      "patchCount": 12,
       "patches": [
         {
           "before": "\n        <t-form-item class=\"btn-container\">\n          <t-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :loading=\"submitting\">登录</t-button>\n        </t-form-item>\n      </t-form>\n",
@@ -9466,6 +9470,14 @@
         {
           "before": "const stopCounter = () => {",
           "after": "for (const field of ['phone', 'verifyCode'] as const) {\n  watch(() => formData[field], () => formRef.value?.clearValidate([field]));\n}\n\nconst stopCounter = () => {"
+        },
+        {
+          "before": "<template>\n  <main class=\"login-wrapper light\">\n    <header class=\"login-header\">\n      <div class=\"brand-mark\">装点猫</div>\n      <span>管理后台</span>\n    </header>\n\n    <section class=\"login-container\" aria-label=\"登录\">\n      <div class=\"title-container\">\n        <h1 class=\"title margin-no\">欢迎登录</h1>\n        <h2 class=\"title\">装点猫管理后台</h2>\n      </div>\n\n      <t-form\n        ref=\"formRef\"\n        class=\"item-container login-phone\"\n        :data=\"formData\"\n        :rules=\"FORM_RULES\"\n        label-width=\"0\"\n        @submit=\"onSubmit\"\n      >\n        <t-form-item name=\"phone\">\n          <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n            <template #prefix-icon>\n              <t-icon name=\"mobile\" />\n            </template>\n          </t-input>\n        </t-form-item>\n\n        <t-form-item class=\"verification-code\" name=\"verifyCode\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </t-form-item>\n\n        <div class=\"check-container remember-account\">\n          <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n        </div>\n\n        <t-form-item class=\"btn-container\">\n          <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n        </t-form-item>\n      </t-form>\n    </section>\n  </main>\n</template>\n\n<script setup lang=\"ts\">\n",
+          "after": "<template>\n  <StoneLoginScene>\n    <t-form\n      ref=\"formRef\"\n      class=\"login-form\"\n      :data=\"formData\"\n      :rules=\"FORM_RULES\"\n      label-width=\"0\"\n      @submit=\"onSubmit\"\n    >\n      <t-form-item name=\"phone\">\n        <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n          <template #prefix-icon>\n            <MobileIcon />\n          </template>\n        </t-input>\n      </t-form-item>\n\n      <t-form-item name=\"verifyCode\">\n        <div class=\"code-row\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </div>\n      </t-form-item>\n\n      <div class=\"remember\">\n        <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n      </div>\n\n      <t-form-item>\n        <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n      </t-form-item>\n    </t-form>\n  </StoneLoginScene>\n</template>\n\n<script setup lang=\"ts\">\nimport { MobileIcon } from 'tdesign-icons-vue-next';\nimport StoneLoginScene from './StoneLoginScene.vue';\n"
+        },
+        {
+          "before": "<style scoped>\n.login-wrapper {\n  position: relative;\n  min-height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  background-color: var(--td-bg-color-container);\n  background-image: url('@/assets/assets-login-bg-white.png');\n  background-position: 100% center;\n  background-size: cover;\n}\n\n.login-header {\n  height: 64px;\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  padding: 0 5%;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-title-medium);\n}\n\n.brand-mark {\n  height: 32px;\n  min-width: 82px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border-radius: var(--td-radius-medium);\n  color: var(--td-text-color-anti);\n  background: var(--td-brand-color);\n  font: var(--td-font-title-small);\n}\n\n.login-container {\n  position: absolute;\n  top: 22%;\n  left: 5%;\n  width: min(400px, calc(100vw - 48px));\n}\n\n.title-container .title {\n  margin: var(--td-comp-margin-xs) 0 0;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-headline-large);\n  letter-spacing: 0;\n}\n\n.title-container .title.margin-no {\n  margin-top: 0;\n}\n\n.item-container {\n  width: 100%;\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n.verification-code {\n  display: flex;\n  align-items: center;\n}\n\n.verification-code :deep(.t-form__controls) {\n  width: 100%;\n}\n\n.verification-code :deep(.t-form__controls-content) {\n  display: flex;\n  gap: var(--td-comp-margin-l);\n}\n\n.verification-code :deep(.t-button) {\n  width: 128px;\n  flex-shrink: 0;\n}\n\n.check-container {\n  margin-top: var(--td-comp-margin-xs);\n  font: var(--td-font-body-medium);\n  color: var(--td-text-color-secondary);\n}\n\n.btn-container {\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n@media (max-width: 720px) {\n  .login-wrapper {\n    background-position: 58% center;\n  }\n\n  .login-container {\n    top: 18%;\n  }\n\n  .title-container .title {\n    font: var(--td-font-headline-medium);\n  }\n}\n</style>\n",
+          "after": "<style scoped>\n.login-form { position: relative; }\n.code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }\n.remember { display: flex; margin-bottom: 24px; }\n@media (max-width: 440px) {\n  .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }\n}\n</style>\n"
         }
       ]
     },

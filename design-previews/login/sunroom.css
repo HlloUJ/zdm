@@ -1,4 +1,4 @@
-/* 16、17 共用同一个完整客厅，表单直接落在有自然光的墙面上。 */
+/* 16 暖色客厅，表单直接落在有自然光的墙面上。 */
 .lounge {
   --form-width: min(368px, 37vw);
   --form-start: calc(23.5vw - var(--form-width) / 2);
@@ -71,8 +71,8 @@
     grid-area: 1 / 1;
     width: 100%;
     height: 100%;
-    mask-image: linear-gradient(black 84%, transparent);
   }
+  .sunroom .lounge-photo { mask-image: linear-gradient(black 84%, transparent); }
   .lounge-photo img { object-position: 84% 18%; }
   .lounge .signature { display: none; }
   .lounge .entry {
@@ -84,80 +84,4 @@
   .lounge .greeting { margin-bottom: 24px; }
   .lounge h1 { font: var(--td-font-headline-medium); }
   .lounge h2 { margin-top: 6px; }
-}
-
-/* 17 的构图基准是 1184 × 860。保持原稿的裁边上限和表单布局。 */
-.stone .lounge-photo {
-  container-type: size;
-  --frame-height: min(100cqh, 100cqw * 860 / 1184);
-}
-.stone .lounge-photo img {
-  position: absolute;
-  inset: auto 0 0 auto;
-  width: 100%;
-  height: var(--frame-height);
-  object-position: 46% 18%;
-  mask-image: none;
-}
-
-/* 原片是 3:2。宽屏只延展小样左边的空墙和地面，完整显示原图高度。 */
-@container (aspect-ratio > 3/2) {
-  .stone .lounge-photo .room-photo { width: 150cqh; }
-  .stone .lounge-photo .wall {
-    display: block;
-    z-index: 1;
-    left: 0;
-    width: calc((100cqw - 102cqh) / .32);
-    object-fit: fill;
-    mask-image: linear-gradient(to right, black 27%, transparent 33%),
-      linear-gradient(black 75%, transparent 81%);
-    mask-composite: intersect;
-  }
-  /* 围巾单独按原比例定位。两侧之间用原图的空地面柔和衔接。 */
-  .stone .lounge-photo::before,
-  .stone .lounge-photo::after {
-    content: '';
-    position: absolute;
-    z-index: 2;
-    background-image: url('./art/stone.png');
-    background-repeat: no-repeat;
-    mask-composite: intersect;
-  }
-  .stone .lounge-photo::before {
-    inset: 73% 110cqh 0 0;
-    background-size: 990% 1067%;
-    background-position: 16% 88%;
-    mask-image: linear-gradient(transparent, black 25%),
-      linear-gradient(to left, transparent, black 2cqh);
-  }
-  .stone .lounge-photo::after {
-    inset: 0 auto 0 0;
-    width: 40cqh;
-    background-size: 150cqh 100%;
-    mask-image: linear-gradient(transparent 74%, black 79%),
-      linear-gradient(to right, black 94%, transparent);
-  }
-}
-
-/* 接近方形的窗口只在顶部补墙面，保持锤头和底部的取景。 */
-@container (aspect-ratio < 1184/860) {
-  .stone .lounge-photo .wall {
-    display: block;
-    top: 0;
-    bottom: auto;
-    /* 只延展锤头上方的 4%，避免补出的墙面再次出现锤头。 */
-    height: calc(var(--frame-height) + (100cqh - var(--frame-height)) / .04);
-    object-fit: fill;
-  }
-  .stone .lounge-photo .room-photo {
-    mask-image: linear-gradient(transparent, black 4%);
-  }
-}
-@media (max-width: 800px), (max-aspect-ratio: 11/10) {
-  .stone.lounge { grid-template-rows: auto auto; gap: 24px; }
-  .stone .lounge-photo {
-    aspect-ratio: 1184 / 860;
-    height: auto;
-    mask-image: none;
-  }
 }

@@ -1,5 +1,8 @@
 <template>
-  <main :class="['scene', theme, { lounge: scenePhoto }]" :key="theme">
+  <StoneLoginScene v-if="theme === 'stone'">
+    <LoginForm />
+  </StoneLoginScene>
+  <main v-else :class="['scene', theme, { lounge: scenePhoto }]" :key="theme">
     <div v-if="theme === 'day'" class="room" aria-hidden="true"></div>
     <header v-if="['day','toy','print','peek','loft'].includes(theme) || scenePhoto" class="signature">
       <span class="wordmark" role="img" aria-label="装点猫"></span>
@@ -81,16 +84,15 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import LoginForm from './LoginForm.vue';
 import Paw from './Paw.vue';
-import logo from './art/logo.png';
+import logo from '@/pages/login/logo.png';
 import sunroom from './art/sunroom.png';
-import stone from './art/stone.png';
+import StoneLoginScene from '@/pages/login/StoneLoginScene.vue';
 import { versions } from './versions.mjs';
 
 const themes = versions.map(({ id }) => id);
 const read = () => themes[Number(location.hash.slice(1)) - 1] ?? themes[0];
 const theme = ref(read());
-const rooms: Record<string, string> = { sunroom, stone };
-const scenePhoto = computed(() => rooms[theme.value]);
+const scenePhoto = computed(() => theme.value === 'sunroom' ? sunroom : undefined);
 function change() { theme.value = read(); window.scrollTo(0, 0); }
 function select(e: KeyboardEvent) {
   if (e.target instanceof HTMLInputElement || e.altKey || e.metaKey || e.ctrlKey) return;
