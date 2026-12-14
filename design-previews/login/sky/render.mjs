@@ -39,6 +39,11 @@ try {
       assert.deepEqual(headings[0], headings[1]);
       if (width > 800 && width/height > 1.1) {
         assert.equal(headings[0][3], '36px');
+        const brand = await page.locator('.wordmark').evaluate(el => {
+          const style = getComputedStyle(el);
+          return [el.innerText, el.offsetWidth, el.offsetHeight, style.backgroundImage, style.transform, el.scrollWidth];
+        });
+        assert.deepEqual(brand, ['装点猫', 83, 30, 'none', 'none', 83]);
         const lampLeft = await page.locator('.sky-art img').evaluate(el => {
           const r = el.getBoundingClientRect();
           return r.left + r.width * .43;

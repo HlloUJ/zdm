@@ -1,7 +1,8 @@
 <template>
   <main class="sky" :class="{ airy }">
     <header class="signature">
-      <span class="wordmark" role="img" aria-label="装点猫"></span>
+      <span v-if="airy" class="wordmark">装点猫</span>
+      <span v-else class="wordmark" role="img" aria-label="装点猫"></span>
       <span>管理后台</span>
     </header>
     <div class="sky-art" aria-hidden="true">

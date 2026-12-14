@@ -26,6 +26,8 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   width: 83px;
   height: 30px;
   margin-block: 3px;
+}
+.sky:not(.airy) .wordmark {
   background: url('../../../src/pages/login/logo.png') right 64.26% / 188.48% 190.02% no-repeat;
 }
 .sky .entry { width: var(--form-width); margin: 0 0 32px var(--form-start); }
@@ -70,6 +72,16 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   --form-width: min(368px, 36vw);
   --form-start: calc(23vw - var(--form-width) / 2);
   background: linear-gradient(to right, #c0defb 65%, #b6d7f7 94%);
+}
+.airy .wordmark {
+  background: #275584;
+  border-radius: 9px;
+  color: #fff;
+  font: 600 18px/30px "PingFang SC", "Microsoft YaHei", var(--td-font-family);
+  letter-spacing: 5px;
+  text-indent: 5px;
+  text-align: center;
+  white-space: nowrap;
 }
 .airy .entry { margin-bottom: 0; }
 .airy .greeting { margin-bottom: 36px; }
