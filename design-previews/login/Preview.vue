@@ -1,7 +1,7 @@
 <template>
   <main :class="['scene', theme]" :key="theme">
     <div v-if="theme === 'day'" class="room" aria-hidden="true"></div>
-    <header v-if="theme !== 'night'" class="signature">
+    <header v-if="['day','toy','print','peek','loft'].includes(theme)" class="signature">
       <span class="wordmark" role="img" aria-label="装点猫"></span>
       <span>管理后台</span>
     </header>
@@ -25,11 +25,40 @@
         <path v-for="n in 10" :key="n" fill="#fff5de" :d="'M'+(n*60-60)+' 683h30v30h-30zm30 30h30v30h-30z'"/>
       </svg>
     </aside>
+    <div v-if="theme === 'press'" class="artwork" aria-hidden="true">
+      <svg viewBox="0 0 640 820" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+            <circle cx="6" cy="6" r="4.5" fill="#241912"/>
+          </pattern>
+          <filter id="die-cut" x="-20%" y="-20%" width="140%" height="140%">
+            <feMorphology operator="dilate" radius="11" in="SourceAlpha" result="outline"/>
+            <feFlood flood-color="#fffae9"/>
+            <feComposite in2="outline" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="245" cy="480" r="357" fill="url(#dots)"/>
+        <g fill="#faff55">
+          <path d="M-20 30L154 172 90 173 194 309 -12 149 64 153Z"/>
+          <path d="M498 266L543 101 595 129ZM542 299L650 224V269Z"/>
+        </g>
+        <g transform="rotate(-12 290 540)" filter="url(#die-cut)">
+          <svg x="-65" y="76" width="673" height="842" viewBox="192 0 1218 1524">
+            <image :href="logo" width="3483" height="1524"/>
+          </svg>
+        </g>
+      </svg>
+    </div>
+    <div v-else-if="['loft', 'pixel', 'ink', 'plan'].includes(theme)" class="artwork" aria-hidden="true"></div>
     <section class="entry" aria-label="登录">
       <img v-if="theme === 'night'" class="full-logo" :src="logo" alt="装点猫" />
       <div class="greeting">
+        <span v-if="theme === 'pixel' || theme === 'plan'" class="wordmark" role="img" aria-label="装点猫"></span>
         <h1>欢迎登录<Paw v-if="theme === 'day' || theme === 'print'" class="accent" /></h1>
         <h2>装点猫管理后台</h2>
+        <span v-if="theme === 'ink'" class="seal" aria-hidden="true"><Paw /></span>
+        <span v-if="theme === 'press'" class="print-mark" aria-hidden="true"><Paw /></span>
       </div>
       <div v-if="theme === 'peek'" class="kitten"><img src="./art/peek.png" alt="" /></div>
       <LoginForm />
@@ -46,7 +75,7 @@ import LoginForm from './LoginForm.vue';
 import Paw from './Paw.vue';
 import logo from './art/logo.png';
 
-const themes = ['day', 'toy', 'night', 'print', 'peek'];
+const themes = ['day', 'toy', 'night', 'print', 'peek', 'loft', 'pixel', 'ink', 'press', 'plan'];
 const read = () => themes[Number(location.hash.slice(1)) - 1] ?? themes[0];
 const theme = ref(read());
 function change() { theme.value = read(); window.scrollTo(0, 0); }
@@ -54,7 +83,8 @@ function select(e: KeyboardEvent) {
   if (e.target instanceof HTMLInputElement || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.key === 'Escape') { location.href = './index.html'; return; }
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-  if (step) location.hash = String((themes.indexOf(theme.value) + step + 5) % 5 + 1);
+  // 连续按键时，地址栏可能先于 hashchange 和视图更新。
+  if (step) location.hash = String((themes.indexOf(read()) + step + themes.length) % themes.length + 1);
 }
 window.addEventListener('hashchange', change);
 window.addEventListener('keydown', select);
