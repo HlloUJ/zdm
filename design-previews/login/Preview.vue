@@ -84,9 +84,9 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import LoginForm from './LoginForm.vue';
 import Paw from './Paw.vue';
-import logo from '@/pages/login/logo.png';
+import logo from './art/logo.png';
 import sunroom from './art/sunroom.png';
-import StoneLoginScene from '@/pages/login/StoneLoginScene.vue';
+import StoneLoginScene from './StoneLoginScene.vue';
 import { versions } from './versions.mjs';
 
 const themes = versions.map(({ id }) => id);

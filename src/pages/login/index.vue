@@ -1,5 +1,5 @@
 <template>
-  <StoneLoginScene>
+  <SkyLoginScene>
     <t-form
       ref="formRef"
       class="login-form"
@@ -45,12 +45,12 @@
         <t-button data-loading-button :theme="buttonTheme('login')" block size="large" type="submit" :disabled="submitting" :loading="submitIndicator">登录</t-button>
       </t-form-item>
     </t-form>
-  </StoneLoginScene>
+  </SkyLoginScene>
 </template>
 
 <script setup lang="ts">
 import { MobileIcon } from 'tdesign-icons-vue-next';
-import StoneLoginScene from './StoneLoginScene.vue';
+import SkyLoginScene from './SkyLoginScene.vue';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';

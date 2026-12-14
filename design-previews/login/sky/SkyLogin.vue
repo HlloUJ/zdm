@@ -1,8 +1,10 @@
 <template>
-  <main class="sky" :class="{ airy }">
+  <SkyLoginScene v-if="airy">
+    <LoginForm />
+  </SkyLoginScene>
+  <main v-else class="sky original">
     <header class="signature">
-      <span v-if="airy" class="wordmark">装点猫</span>
-      <span v-else class="wordmark" role="img" aria-label="装点猫"></span>
+      <span class="wordmark" role="img" aria-label="装点猫"></span>
       <span>管理后台</span>
     </header>
     <div class="sky-art" aria-hidden="true">
@@ -20,9 +22,8 @@
 
 <script setup lang="ts">
 import LoginForm from '../LoginForm.vue';
-import original from './sky.png';
-import light from './airy.png';
+import SkyLoginScene from '@/pages/login/SkyLoginScene.vue';
+import scene from './sky.png';
 
 const airy = import.meta.env.MODE === 'airy';
-const scene = airy ? light : original;
 </script>

@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 const id = process.argv.includes('--airy') ? '19' : '18';
 const review = name => fileURLToPath(new URL('../review/' + name, import.meta.url));
 const browser = await chromium.launch({headless:true});
@@ -52,7 +53,9 @@ try {
       }
     }
     if(name) {
-      const bytes=await page.screenshot({path:review(name+'.png'),fullPage:true});
+      const path = review(name+'.png');
+      const bytes = await page.screenshot({fullPage:true});
+      assert(bytes.equals(await readFile(path)), name + ' 与已保存的设计稿不一致');
       if(name===id) initial=bytes;
     }
     console.log(width,height,'通过');

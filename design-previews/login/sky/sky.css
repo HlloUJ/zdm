@@ -1,5 +1,5 @@
 html { overflow-y: auto; scrollbar-gutter: auto; }
-.sky {
+.sky.original {
   --form-width: min(368px, 37vw);
   --form-start: calc(23.5vw - var(--form-width) / 2);
   background: #b9dbf8;
@@ -13,7 +13,7 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   padding-block: 92px;
   overflow: clip;
 }
-.sky .signature {
+.sky.original .signature {
   position: absolute;
   left: var(--form-start);
   top: clamp(30px, 5vh, 60px);
@@ -22,26 +22,26 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   gap: var(--td-comp-margin-m);
   font: var(--td-font-title-medium);
 }
-.sky .wordmark {
+.sky.original .wordmark {
   width: 83px;
   height: 30px;
   margin-block: 3px;
 }
-.sky:not(.airy) .wordmark {
-  background: url('../../../src/pages/login/logo.png') right 64.26% / 188.48% 190.02% no-repeat;
+.sky.original .wordmark {
+  background: url('../art/logo.png') right 64.26% / 188.48% 190.02% no-repeat;
 }
-.sky .entry { width: var(--form-width); margin: 0 0 32px var(--form-start); }
-.sky h1 { font: var(--td-font-display-medium); }
-.sky h2 { font: var(--td-font-body-medium); letter-spacing: .04em; margin-top: 8px; }
-.sky .greeting { margin-bottom: 38px; }
+.sky.original .entry { width: var(--form-width); margin: 0 0 32px var(--form-start); }
+.sky.original h1 { font: var(--td-font-display-medium); }
+.sky.original h2 { font: var(--td-font-body-medium); letter-spacing: .04em; margin-top: 8px; }
+.sky.original .greeting { margin-bottom: 38px; }
 .sky .login-form { position: relative; }
 .sky .code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }
 .sky .remember { display: flex; margin-bottom: 24px; }
 .sky .demo-result { position: absolute; inset: calc(100% + 12px) 0 auto; display: flex; justify-content: center; }
 
 /* 整张照片等比缩放，留白延续到表单背后。只在照片外沿过渡。 */
-.sky-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; container-type: size; }
-.sky-art img {
+.original .sky-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; container-type: size; }
+.original .sky-art img {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -54,52 +54,15 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   mask-composite: intersect;
 }
 @media (max-width: 800px), (max-aspect-ratio: 11/10) {
-  .sky { padding: 0 0 68px; align-content: start; justify-items: center; gap: 20px; }
-  .sky .signature { display: none; }
-  .sky .entry { width: min(368px, 100% - 48px); margin: 0; }
-  .sky .greeting { margin-bottom: 24px; }
-  .sky h1 { font: var(--td-font-headline-medium); }
-  .sky h2 { margin-top: 6px; }
-  .sky-art { position: relative; width: min(100%, 544px); aspect-ratio: 1.1; overflow: clip; }
-  .sky-art img { width: 150cqh; }
+  .sky.original { padding: 0 0 68px; align-content: start; justify-items: center; gap: 20px; }
+  .sky.original .signature { display: none; }
+  .sky.original .entry { width: min(368px, 100% - 48px); margin: 0; }
+  .sky.original .greeting { margin-bottom: 24px; }
+  .sky.original h1 { font: var(--td-font-headline-medium); }
+  .sky.original h2 { margin-top: 6px; }
+  .original .sky-art { position: relative; width: min(100%, 544px); aspect-ratio: 1.1; overflow: clip; }
+  .original .sky-art img { width: 150cqh; }
 }
 @media (max-width: 440px) {
   .sky .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
-}
-
-/* 19 沿用 02 的标题、表单位置和色调，家具周围保留空白。 */
-.sky.airy {
-  --form-width: min(368px, 36vw);
-  --form-start: calc(23vw - var(--form-width) / 2);
-  background: linear-gradient(to right, #c0defb 65%, #b6d7f7 94%);
-}
-.airy .wordmark {
-  background: #275584;
-  border-radius: 9px;
-  color: #fff;
-  font: 600 18px/30px "PingFang SC", "Microsoft YaHei", var(--td-font-family);
-  letter-spacing: 5px;
-  text-indent: 5px;
-  text-align: center;
-  white-space: nowrap;
-}
-.airy .entry { margin-bottom: 0; }
-.airy .greeting { margin-bottom: 36px; }
-.airy h1, .airy h2 {
-  font: var(--td-font-headline-large);
-  color: #143e69;
-  letter-spacing: normal;
-}
-@media (width > 800px) and (aspect-ratio > 11/10) {
-  .airy .sky-art img {
-    /* 小桌面要在台灯与验证码按钮之间留出空白。 */
-    width: min(150cqh, clamp(100cqw, 120cqw - 196px, 103cqw));
-    right: clamp(0px, (100cqw - 150cqh) * .2, 7cqw);
-    mask-image: linear-gradient(to right, transparent, black 30%, black 99%, transparent),
-                linear-gradient(transparent, black 4%, black 97%, transparent);
-  }
-}
-@media (max-width: 800px), (max-aspect-ratio: 11/10) {
-  .airy .greeting { margin-bottom: 26px; }
-  .airy h1, .airy h2 { font: var(--td-font-headline-medium); }
 }

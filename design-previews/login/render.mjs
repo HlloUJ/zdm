@@ -17,9 +17,15 @@ try {
     await Promise.all([...document.images].map(i=>i.decode()));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
-  // 17 的试用页必须与已选原稿一致，不能用本轮截图更新自己的基准。
-  const reference = await readFile(new URL('./review/17.png', import.meta.url));
+  // 17 的批注版以修改正式组件前单独保存的设计稿为准，渲染脚本只读。
+  const reference = await readFile(new URL('./review/17-revised.png', import.meta.url));
   const checkStone = async () => {
+    const subtitle = page.locator('.stone .greeting h2');
+    assert.equal(await subtitle.innerText(), '装点猫管理后台');
+    assert.equal(await subtitle.evaluate(el => getComputedStyle(el).fontSize), '14px');
+    const logo = await page.locator('.stone .wordmark').boundingBox();
+    const {width, height} = page.viewportSize();
+    if (width > 800 && width / height > 1.1) assert.deepEqual([logo.width, logo.height], [83, 30]);
     const frame = await page.locator('.stone .room-photo').evaluate(img => {
       const r = img.getBoundingClientRect();
       const box = img.parentElement.getBoundingClientRect();
@@ -63,7 +69,7 @@ try {
       if(width === 1184 || width === 390) await page.screenshot({ path: 'review/'+(width===390?'mobile-':'')+number(i)+'.png',fullPage:true });
     }
   }
-  const cards=versions.map(({name,remark},i)=>'<a href="preview.html#'+(i+1)+'"><img src="'+number(i+1)+'.png" alt="方案 '+(i+1)+'"><h2>'+number(i+1)+'　'+name+'</h2><p>'+remark+'</p></a>');
+  const cards=versions.map(({name,remark},i)=>'<a href="preview.html#'+(i+1)+'"><img src="'+number(i+1)+(i===16?'-revised':'')+'.png" alt="方案 '+(i+1)+'"><h2>'+number(i+1)+'　'+name+'</h2><p>'+remark+'</p></a>');
   const index='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>装点猫 · 登录页十七版对比</title><style>body{background:#f6f7fa;color:#183451;font:15px/1.65 -apple-system,BlinkMacSystemFont,sans-serif;margin:30px auto;width:94%;max-width:1580px}section{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;margin:24px auto}a{width:calc((100% - 48px)/3);color:inherit;text-decoration:none}@media(max-width:1200px){a{width:calc(50% - 12px)}}@media(max-width:780px){a{width:100%}}@media(min-width:781px){#focus a{width:calc(50% - 12px)}}a:hover{color:#0052d9}img{width:100%;border-radius:9px;display:block;box-shadow:0 6px 20px #143c6410}h1,h2,p{margin:0}h1{font-size:26px}body>p,h1{text-align:center}h2{font-size:18px;margin-top:8px}p{color:#53667b;font-size:14px}</style><h1>装点猫管理后台 · 登录页</h1><p>点击画面试用，左右方向键切换，Esc 返回。仅模拟登录，不发送短信，请使用虚构号码。</p><main><section id="focus">'+cards[16]+cards[15]+'</section><section id="new">'+cards.slice(10,15).join('')+'</section><section>'+cards.slice(5,10).join('')+'</section><section>'+cards.slice(0,5).join('')+'</section></main></html>';
   await writeFile('review/index.html',index);
   await page.setViewportSize({ width:1184, height:860 });
@@ -112,8 +118,8 @@ try {
   await page.locator('main a').first().click();
   await page.waitForSelector('main.stone');
   await settle();
-  assert((await page.screenshot()).equals(reference), '从对比页点击试用后，17 与原稿不一致');
-  for (const [width, height] of [[1024,768],[1366,768],[1440,800],[1920,1080],[2560,1080],[390,844]]) {
+  assert((await page.screenshot()).equals(reference), '从对比页点击试用后，17 与批注版定稿不一致');
+  for (const [width, height] of [[1024,768],[1366,768],[1440,800],[1745,860],[1920,1080],[2560,1080],[390,844]]) {
     await page.setViewportSize({width,height});
     await settle();
     await checkStone();

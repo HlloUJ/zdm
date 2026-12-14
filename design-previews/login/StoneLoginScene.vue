@@ -19,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-import stone from './stone.png';
+import stone from './art/stone.png';
 </script>
 
 <style scoped>
@@ -44,11 +44,12 @@ import stone from './stone.png';
 .wordmark {
   display: block;
   width: 83px;
-  aspect-ratio: 1848 / 802;
-  background: url('./logo.png') right 64.26% / 188.48% auto no-repeat;
+  height: 30px;
+  margin-block: 3px;
+  /* 仍取原图右侧的 1848 × 802 字标，收低字形并保持与右侧文字居中。 */
+  background: url('./art/logo.png') right 64.26% / 188.48% 190.02% no-repeat;
 }
 .entry { min-width: 0; }
-h2 { font: var(--td-font-body-large); }
 .lounge {
   --form-width: min(368px, 37vw);
   --form-start: calc(23.5vw - var(--form-width) / 2);
@@ -79,7 +80,12 @@ h2 { font: var(--td-font-body-large); }
   margin-bottom: 32px;
 }
 .lounge h1 { font: var(--td-font-display-medium); }
-.lounge h2 { color: #49321f; letter-spacing: .1em; margin-top: 12px; }
+.lounge h2 {
+  font: var(--td-font-body-medium);
+  color: #49321f;
+  letter-spacing: .04em;
+  margin-top: 8px;
+}
 .lounge .greeting { margin-bottom: 38px; }
 
 @media (max-width: 800px), (max-aspect-ratio: 11/10) {
@@ -143,7 +149,7 @@ h2 { font: var(--td-font-body-large); }
     content: '';
     position: absolute;
     z-index: 2;
-    background-image: url('./stone.png');
+    background-image: url('./art/stone.png');
     background-repeat: no-repeat;
     mask-composite: intersect;
   }

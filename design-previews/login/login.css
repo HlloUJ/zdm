@@ -24,7 +24,7 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
   display: block;
   width: 83px;
   aspect-ratio: 1848 / 802;
-  background: url('../../src/pages/login/logo.png') right 64.26% / 188.48% auto no-repeat;
+  background: url('./art/logo.png') right 64.26% / 188.48% auto no-repeat;
 }
 .entry { width: min(368px, calc(100% - 64px)); min-width: 0; }
 .greeting { margin-bottom: 36px; }
