@@ -99,6 +99,13 @@ for (const surface of surfaces) {
       });
     });
     const copy = cell.getByRole('button', { name: /^复制商品 ID \d+$/ });
+    const textStyle = await cell.locator('.product-code').evaluate(el => {
+      const style = getComputedStyle(el);
+      return { color: style.color, height: style.fontSize };
+    });
+    await expect(copy.locator('svg')).toHaveCSS('color', textStyle.color);
+    await expect(copy.locator('svg')).toHaveCSS('height', textStyle.height);
+    await expect(copy).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await copy.click();
     const id = (await cell.locator('.product-code').innerText()).match(/ID：\s*(\d+)/)![1];
     await expect(page.locator('body')).toHaveAttribute('data-copied-id', id);

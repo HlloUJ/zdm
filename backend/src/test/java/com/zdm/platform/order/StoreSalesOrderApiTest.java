@@ -212,7 +212,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory"})
   @org.springframework.transaction.annotation.Transactional
-  void cashierDisplaysRetainedStoreSpecsInSearchAndPairingsButRejectsTheirArchivedStock(String type) throws Exception {
+  void cashierSellsRetainedSpecsUsingOnlyTheCurrentStoresStockAndPrice(String type) throws Exception {
     String context = "1:96001:96001";
     String key = type + ":960031";
     String path = BASE + "/cashier/catalog";
@@ -222,7 +222,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """.formatted(type));
     jdbc.update("""
         INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,spec_deleted)
-        VALUES(960032,960031,'上游已删',4,10,TRUE)
+        VALUES(960032,960031,'上游已删',0,10,TRUE)
         """.formatted(type, type));
     jdbc.update("""
         INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id)
@@ -249,23 +249,48 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].id").value(key))
         .andExpect(jsonPath("$.data.products[0].specs.length()").value(1))
         .andExpect(jsonPath("$.data.products[0].specs[0].values[0]").value("本店双盆"))
-        .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(0))
+        .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(4))
         .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(13000));
     mvc.perform(get(path).param("context", context).param("product", "service:960033"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings[0].specs[0].id").value(key + ":960032"))
-        .andExpect(jsonPath("$.data.pairings[0].specs[0].stock").value(0));
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].stock").value(4))
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].cents").value(13000));
     String line = """
-        {"product":"%s","spec":"%s:960032","cents":13000,"quantity":1}
+        {"product":"%s","spec":"%s:960032","cents":13000,"quantity":4}
         """.formatted(key, key);
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line.replace("13000", "12999"))))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line.replace("quantity\":4", "quantity\":5"))))
+        .andExpect(status().isBadRequest());
+    String setStock = """
+        UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.variant.stock',?)
+        WHERE product_kind=? AND product_id=960031 AND store_id=96001 AND sku_id=960032
+        """;
+    jdbc.update(setStock, 0, type);
+    mvc.perform(get(path).param("context", context).param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].specs[0].stock").value(0));
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
         .andExpect(status().isBadRequest());
+    jdbc.update(setStock, 4, type);
     identity(OTHER_STORE, "admin", "all", "all");
     mvc.perform(get(path).param("context", "1:96002:96001").param("product", key))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder("1:96002:96001", line)))
+        .andExpect(status().isBadRequest());
     identity(STORE, "admin", "all", "all");
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+        .andExpect(status().isOk());
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_order_lines
+        WHERE source_type=? AND source_product_id=960031 AND source_sku_id=960032
+          AND specification='本店双盆' AND unit_price=130 AND quantity=4 AND line_amount=520
+        """, Integer.class, type));
     jdbc.update("UPDATE catalog_spec_tasks SET handled=TRUE WHERE product_kind=? AND product_id=960031 AND store_id=96001", type);
     mvc.perform(get(path).param("context", context).param("product", "service:960033"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings").isEmpty());
+    String nextRequest = cashierOrder(context, line).replace("0bea3683", "0bea3684");
+    mvc.perform(post(BASE).contentType("application/json").content(nextRequest))
+        .andExpect(status().isBadRequest());
   }
 
   @Test void cashierDraftImageBecomesAnOrderReferenceAndRequiresOrderReadPermissions() throws Exception {

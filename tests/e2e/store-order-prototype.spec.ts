@@ -273,6 +273,37 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(page.getByText(created.number, { exact: true })).toBeVisible();
 });
 
+test('cashier accepts in-stock store-retained specifications from search and pairings', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  await installSalesOrdersMock(page, []);
+  const product = {
+    id: 'finished:812003', displayId: '812003', kind: '成品现货', name: '双盆浴室柜', imageUrl: null,
+    specs: [{ id: 'finished:812003:912', values: ['本店保留双盆'], cents: 1960000, stock: 4 }],
+  };
+  const pairing = {
+    id: 'accessory:812004', displayId: '812004', kind: '配件', name: '浴室柜配件', imageUrl: null,
+    specs: [{ id: 'accessory:812004:913', values: ['本店保留配件'], cents: 12000, stock: 1 }],
+  };
+  await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
+    route.fulfill({ json: { code: 0, data: { products: [product], pairings: [pairing] } } }));
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '收银台', exact: true }).click();
+  const cashier = page.locator('.cashier');
+  const query = cashier.getByPlaceholder('请输入商品名称/ID/服务');
+  await query.fill('双盆浴室柜');
+  await query.press('Enter');
+  await cashier.locator('.catalog-result__product').click();
+  for (const spec of [...product.specs, ...pairing.specs]) {
+    const card = cashier.locator(`[data-catalog-spec="${spec.id}"]`);
+    await expect(card).toHaveAttribute('draggable', 'true');
+    await expect(card).not.toContainText('不可售');
+    await card.press('Enter');
+    await expect(cashier.locator(`[data-order-spec="${spec.id}"]`)).toContainText(spec.values[0]);
+  }
+  await expect(cashier.locator('[data-order-count]')).toContainText('2 项');
+  await expect(cashier.locator('[data-order-total]')).toContainText('19,720.00');
+});
+
 test('sales order viewers without the create permission have no cashier entry', async ({ page }) => {
   await setup(page, 'store', ['store.order-management.sales.pending.view']);
   await installSalesOrdersMock(page, []);

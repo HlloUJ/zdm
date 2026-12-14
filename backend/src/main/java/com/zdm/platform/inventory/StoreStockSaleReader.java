@@ -43,30 +43,30 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
       case FINISHED -> finished.bundleListings(productIds).stream()
           .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
           .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
-              listedSkus(p.effectiveStatus(), p.skus().stream()
+              listedSkus(p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
           .toList();
       case ACCESSORY -> accessories.bundleListings(productIds).stream()
           .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
           .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
-              listedSkus(p.effectiveStatus(), p.skus().stream()
+              listedSkus(p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
           .toList();
     };
   }
 
-  private static List<Sku> listedSkus(String effectiveStatus, List<Sku> live, List<CatalogSpecChanges.Task> changes) {
+  private static List<Sku> listedSkus(List<Sku> live, List<CatalogSpecChanges.Task> changes) {
     var byId = new LinkedHashMap<Long, Sku>();
-    for (Sku sku : live) {
-      byId.put(sku.id(), "selling".equals(effectiveStatus) ? sku : new Sku(sku.id(), sku.label(), 0, sku.unitPrice()));
-    }
-    // The store still maintains these rows. Archived quantities must never authorize a sale.
+    for (Sku sku : live) byId.put(sku.id(), sku);
+    // Until this store removes the SKU, use the same saved quantity and price as its editor.
     for (var task : CatalogSpecChanges.pendingRemovals(changes)) {
       if (task.snapshot() == null) continue;
       var variant = task.snapshot().path("variant");
       if (!variant.isObject()) continue;
+      var stock = variant.path("stock");
+      int quantity = stock.canConvertToExactIntegral() && stock.canConvertToInt() ? stock.intValue() : 0;
       byId.putIfAbsent(task.skuId(), new Sku(task.skuId(), variant.path("variantLabel").asText(null),
-          0, CatalogSpecChanges.decimal(variant.path("salePrice"))));
+          quantity, CatalogSpecChanges.decimal(variant.path("salePrice"))));
     }
     return List.copyOf(byId.values());
   }

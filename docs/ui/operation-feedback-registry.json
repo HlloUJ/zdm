@@ -1810,7 +1810,7 @@
       "actions": {}
     },
     "src/components/ProductIdCopy.vue": {
-      "script": "f12a04ed5676214c876747260e4cb7faf1d6be47f4ad16df2c3b2bb5be6813fd",
+      "script": "0a6c6b74c745a643f03f2b4a7042451dff27fb6e32895e64c775af767976bbf0",
       "actions": {
         "click → copyId": "view",
         "keydown → ": "view"
