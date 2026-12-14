@@ -1980,6 +1980,64 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
 
   @Test
   @Transactional
+  void categoryPricingLogsOneEditWithBothFirstPricesAndSkipsRepeatSaveAndClear() throws Exception {
+    Long id = salePriceFixture();
+    products.setBatchCategory(id, 99602L, state -> assertThat(state).isEqualTo("warehouse"));
+    int count = products.logs().size();
+    priceRules.savePrices("finished", List.of(
+        new StorePriceRuleService.PriceChange(99601L, null),
+        new StorePriceRuleService.PriceChange(99602L, new BigDecimal("2.00"))));
+    var logs = products.logs();
+    assertThat(logs).hasSize(count + 1);
+    var log = logs.getFirst();
+    assertThat(log.productId()).isEqualTo(id);
+    assertThat(log.operationType()).isEqualTo("UPDATE");
+    assertThat(log.operationSummary()).isEqualTo("从价格配置模块修改分类价格系数");
+    assertThat(log.operatorName()).isEqualTo("门店测试员工");
+    assertThat(log.afterStatus()).isEqualTo(log.beforeStatus()).isEqualTo("warehouse");
+    var details = new com.fasterxml.jackson.databind.ObjectMapper().readTree(log.changeDetails());
+    var sales = details.path("销售规格");
+    assertThat(sales.path("before").size()).isEqualTo(2);
+    assertThat(sales.path("after").size()).isEqualTo(2);
+    for (int n = 0; n < 2; n++) {
+      assertThat(sales.path("before").get(n).path("salePrice").isNull()).isTrue();
+      assertThat(sales.path("before").get(n).path("saleCoefficient").isNull()).isTrue();
+      assertThat(sales.path("after").get(n).path("salePrice").asInt()).isEqualTo(200 * (n + 1));
+      assertThat(sales.path("after").get(n).path("saleCoefficient").asInt()).isEqualTo(2);
+      assertThat(sales.path("after").get(n).path("priceMode").asText()).isEqualTo("auto");
+    }
+    priceRules.savePriceBatch("finished", List.of(99602L), new BigDecimal("2"));
+    products.saveEdit(id, 99602L, saleInputs("auto"));
+    priceRules.clearPriceBatch("finished", List.of(99602L));
+    assertThat(products.logs()).hasSize(count + 1);
+    assertThat(products.detail(id).skus().getFirst().salePrice()).isEqualByComparingTo("200");
+  }
+
+  @Test
+  void failedCategoryLogMarksPriceTransactionForRollback(
+      @Autowired org.springframework.transaction.PlatformTransactionManager transactions) {
+    var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+    assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+      Long id = salePriceFixture();
+      products.saveEdit(id, 99601L, saleInputs("auto"));
+      // Force the log INSERT to fail on its NOT NULL operator_name after the rule and SKU writes.
+      var actor = new CurrentIdentity(1L, 1L, 1L, null, "admin", 1L, 99601L,
+          null, "self", List.of("STORE_ADMIN"), List.of("self"));
+      SecurityContextHolder.getContext().setAuthentication(
+          new UsernamePasswordAuthenticationToken(actor, null, List.of()));
+      assertThatThrownBy(() -> priceRules.savePriceBatch("finished", List.of(99601L), new BigDecimal("3")))
+          .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+          .hasMessageContaining("operator_name");
+      assertThat(jdbc.queryForObject("SELECT sale_price FROM store_finished_sale_prices WHERE store_id=99601 AND sku_id=99601",
+          BigDecimal.class)).isEqualByComparingTo("300");
+      assertThat(status.isRollbackOnly()).isTrue();
+    })).isInstanceOf(org.springframework.transaction.UnexpectedRollbackException.class);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_price_rules WHERE store_id=99601", Integer.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_sale_prices WHERE store_id=99601", Integer.class)).isZero();
+  }
+
+  @Test
+  @Transactional
   void saleModesFollowCurrentPricesAndFreezeBeforeRulesOrCategoriesDisappear() {
     Long id = salePriceFixture();
     products.saveEdit(id, 99601L, saleInputs("auto"));

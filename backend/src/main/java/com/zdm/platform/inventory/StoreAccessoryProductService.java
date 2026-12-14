@@ -361,7 +361,7 @@ public class StoreAccessoryProductService {
         WHERE listing.tenant_id = ? AND listing.store_id = ?
         """ + idFilter + " ORDER BY listing.created_at DESC, listing.accessory_product_id DESC", args.toArray());
     if (listings.isEmpty()) { return List.of(); }
-    return listViews(store, listings, forBundle);
+    return listViews(store, listings, forBundle, false);
   }
 
   public ProductView detail(Long id) {
@@ -759,17 +759,41 @@ public class StoreAccessoryProductService {
       Map<String, Object> afterSales = salesEditSnapshot(updated, store.storeLevelId());
       specChanges.projectEditLog(SPEC_KIND, product.getId(), store.storeId(), afterSales, updated.specChanges(), specActivatedOrRemoved);
       if (product.getAttributeDisplayOrder() != null) { afterSales.put("字段顺序", product.getAttributeDisplayOrder()); }
-      beforeSales.forEach((field, beforeValue) -> {
-        if ((specActivatedOrRemoved && "总库存".equals(field))
-            || !Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
-          changes.put(field, change(beforeValue, afterSales.get(field)));
-        }
-      });
-      operationLogs.retainChangedVariants(beforeSales, afterSales, changes, specActivatedOrRemoved);
-      if (product.getAttributeDisplayOrder() != null) { changes.put("字段顺序", change(beforeSales.get("字段顺序"), afterSales.get("字段顺序"))); }
+      addSalesChanges(beforeSales, afterSales, changes, specActivatedOrRemoved);
     }
     if (!changes.isEmpty()) { log(store, id, product.getName(), "UPDATE", "编辑商品", (String) listing.get("status"), (String) listing.get("status"), changes); }
     return updated;
+  }
+
+  private void addSalesChanges(Map<String, Object> beforeSales, Map<String, Object> afterSales,
+      Map<String, Object> changes, boolean specActivatedOrRemoved) {
+    beforeSales.forEach((field, beforeValue) -> {
+      if ((specActivatedOrRemoved && "总库存".equals(field))
+          || !Objects.equals(json.valueToTree(beforeValue), json.valueToTree(afterSales.get(field)))) {
+        changes.put(field, change(beforeValue, afterSales.get(field)));
+      }
+    });
+    operationLogs.retainChangedVariants(beforeSales, afterSales, changes, specActivatedOrRemoved);
+    if (afterSales.containsKey("字段顺序")) { changes.put("字段顺序", change(beforeSales.get("字段顺序"), afterSales.get("字段顺序"))); }
+  }
+
+  Map<Long, Map<String, Object>> categoryPriceSnapshots(CityPartnerStoreScope.Store store,
+      List<Map<String, Object>> listings) {
+    Map<Long, Map<String, Object>> snapshots = new LinkedHashMap<>();
+    for (var view : listViews(store, listings, false, true)) {
+      var snapshot = salesEditSnapshot(view, store.storeLevelId());
+      if (view.attributeDisplayOrder() != null) snapshot.put("字段顺序", view.attributeDisplayOrder());
+      specChanges.projectEditLog(SPEC_KIND, view.productId(), store.storeId(), snapshot, view.specChanges(), false);
+      snapshots.put(view.productId(), snapshot);
+    }
+    return snapshots;
+  }
+
+  void logCategoryPrice(CityPartnerStoreScope.Store store, Long id, String name, String status,
+      Map<String, Object> before, Map<String, Object> after) {
+    Map<String, Object> changes = new LinkedHashMap<>();
+    addSalesChanges(before, after, changes, false);
+    log(store, id, name, "UPDATE", StoreCategoryPriceLog.SUMMARY, status, status, changes);
   }
 
   private static Map<String, Object> salesEditSnapshot(ProductView product, Long levelId) {
@@ -823,7 +847,7 @@ public class StoreAccessoryProductService {
   }
 
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,
-      List<Map<String, Object>> listings, boolean forBundle) {
+      List<Map<String, Object>> listings, boolean forBundle, boolean includeHistory) {
     List<Long> productIds = listings.stream()
         .map(listing -> number(listing.get("accessory_product_id"))).distinct().toList();
     Map<Long, AccessoryProduct> productById = new LinkedHashMap<>();
@@ -840,7 +864,7 @@ public class StoreAccessoryProductService {
     String storeLevelName = store.storeLevelId() == null ? null
         : namesById("store_levels", List.of(store.storeLevelId())).get(store.storeLevelId());
     var pricing = salePrices.context(store.storeId(), productIds);
-    var listingTasks = specChanges.tasks(SPEC_KIND,productIds,List.of(store.storeId()));
+    var listingTasks = specChanges.tasks(SPEC_KIND, productIds, List.of(store.storeId()), includeHistory);
     return listings.stream().map(listing -> {
       Long productId = number(listing.get("accessory_product_id"));
       AccessoryProduct product = productById.get(productId);
