@@ -91,9 +91,9 @@ const props = withDefaults(
 );
 const product = computed(() => props.member.product);
 const clickable = computed(() => props.priced && isStockProduct(product.value));
-const productState = computed(() => unavailableState(product.value));
+const productState = computed(() => unavailableState(product.value, 'member'));
 const archivedTag = computed(() => productState.value);
-const reason = computed(() => (props.priced ? unavailableHint(product.value) : undefined));
+const reason = computed(() => (props.priced ? unavailableHint(product.value, 'member') : undefined));
 const open = ref(false);
 const truncated = ref(false);
 const below = { modifiers: [{ name: 'flip', enabled: false }] };
