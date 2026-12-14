@@ -1,7 +1,7 @@
 import { versions } from './versions.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 const url = new URL('./review/preview.html', import.meta.url).href;
 const browser = await chromium.launch({headless:true});
 const failures = [];
@@ -17,6 +17,28 @@ try {
     await Promise.all([...document.images].map(i=>i.decode()));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
+  // 17 的试用页必须与已选原稿一致，不能用本轮截图更新自己的基准。
+  const reference = await readFile(new URL('./review/17.png', import.meta.url));
+  const checkStone = async () => {
+    const frame = await page.locator('.stone .room-photo').evaluate(img => {
+      const r = img.getBoundingClientRect();
+      const box = img.parentElement.getBoundingClientRect();
+      const ratio = img.naturalWidth / img.naturalHeight;
+      const coveredHeight = Math.max(r.width / ratio, r.height);
+      const coveredWidth = Math.max(r.height * ratio, r.width);
+      const wall = img.previousElementSibling.getBoundingClientRect();
+      return {
+        heightLost: coveredHeight - r.height,
+        widthLost: (coveredWidth-r.width) / coveredWidth,
+        bottomGap: box.bottom - r.bottom,
+        rightGap: box.right - r.right,
+        scarfLeft: r.left > 1 ? wall.left : r.left,
+      };
+    });
+    assert(frame.heightLost < 1 && frame.widthLost <= 1 - 1184 / 1290 + .001 &&
+      Math.abs(frame.bottomGap) < 1 && Math.abs(frame.rightGap) < 1 && Math.abs(frame.scarfLeft) < 1,
+      JSON.stringify([page.viewportSize(),frame]));
+  };
   const number = i => String(i).padStart(2, '0');
   for(const [width,height] of [[1184,860],[1440,900],[390,844],[320,640],[768,1024],[1920,1080],[2560,1080]]) {
     await page.setViewportSize({ width, height });
@@ -34,8 +56,10 @@ try {
       if (i >= 16) {
         const photo = page.locator('.room-photo');
         assert(await photo.evaluate(img => img.naturalWidth > 0 && img.getBoundingClientRect().height > 0));
+        if (i===17) await checkStone();
         if (width===1920) await page.screenshot({ path: 'review/wide-'+i+'.png',fullPage:true });
       }
+      if (i===17 && width===1184) continue;
       if(width === 1184 || width === 390) await page.screenshot({ path: 'review/'+(width===390?'mobile-':'')+number(i)+'.png',fullPage:true });
     }
   }
@@ -87,6 +111,13 @@ try {
   assert.equal(await page.locator('main a').count(),versions.length);
   await page.locator('main a').first().click();
   await page.waitForSelector('main.stone');
+  await settle();
+  assert((await page.screenshot()).equals(reference), '从对比页点击试用后，17 与原稿不一致');
+  for (const [width, height] of [[1024,768],[1366,768],[1440,800],[1920,1080],[2560,1080],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await settle();
+    await checkStone();
+  }
   assert.deepEqual(failures,[]);
   console.log('浏览器',browser.version());
 } finally {await browser.close();}
