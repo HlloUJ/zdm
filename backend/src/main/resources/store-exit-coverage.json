@@ -1215,15 +1215,16 @@
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"
     },
     "store_sales_order_lines": {
-      "columns": ["cancelled_quantity", "id", "image_url", "line_amount", "order_id", "product_name", "quantity",
-        "reserved_quantity", "shipped_quantity", "sku", "specification", "unit", "unit_price"],
+      "columns": ["cancelled_quantity", "customized", "id", "image_id", "image_url", "line_amount", "manual_entry",
+        "order_id", "product_name", "quantity", "reserved_quantity", "shipped_quantity", "sku", "source_product_id",
+        "source_sku_id", "source_type", "specification", "unit", "unit_price"],
       "disposition": "module",
       "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"
     },
     "store_sales_orders": {
-      "columns": ["created_at", "creator_name", "customer_name", "customer_phone", "due_date", "id",
-        "net_received_amount", "order_no", "owner_account_id", "owner_name", "status", "status_at",
-        "store_id", "tenant_id", "total_amount"],
+      "columns": ["cashier_request_id", "created_at", "created_by_account_id", "creator_name", "customer_name",
+        "customer_phone", "due_date", "id", "net_received_amount", "order_no", "order_note", "owner_account_id",
+        "owner_name", "status", "status_at", "store_id", "tenant_id", "total_amount", "updated_at"],
       "disposition": "module",
       "basis": "V1.3第三章；门店销售订单属于对应门店私有业务数据"
     },
@@ -1536,6 +1537,11 @@
       "parent": "store_services",
       "basis": "V1.3第六章：随明确业务域和父对象释放对应引用"
     },
+    "STORE_SALES_ORDER_IMAGE": {
+      "disposition": "module",
+      "parent": "store_sales_orders",
+      "basis": "V1.3第六章：以订单为商品图片的业务引用主体；未明确订单删留规则前禁止彻底删除"
+    },
     "STORE_CUSTOMER_FOLLOWUP": {
       "disposition": "module",
       "parent": "store_customer_followups",
@@ -1764,6 +1770,10 @@
     "store_sales_orders.owner_account_id": {
       "kind": "live",
       "basis": "V1.3：销售订单当前负责人账号决定本人数据范围，退出范围外的引用保留主体"
+    },
+    "store_sales_orders.created_by_account_id": {
+      "kind": "history",
+      "basis": "V1.3：订单创建人的历史身份及名称快照不要求保留登录主体"
     },
     "store_customers.owner_account_id": {
       "kind": "live",

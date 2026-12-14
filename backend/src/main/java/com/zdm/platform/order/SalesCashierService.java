@@ -1,0 +1,289 @@
+package com.zdm.platform.order;
+
+import com.zdm.platform.media.MediaAsset;
+import com.zdm.platform.media.MediaAssetService;
+import com.zdm.platform.media.MediaCleanupService;
+import com.zdm.platform.media.MediaReferenceService;
+import com.zdm.platform.order.SalesCashierCatalog.ProductKey;
+import com.zdm.platform.security.CurrentIdentity;
+import com.zdm.platform.security.DataScope;
+import com.zdm.platform.security.PermissionGuard;
+import com.zdm.platform.storeexit.StoreExitTargetService;
+import java.math.BigDecimal;
+import java.sql.Statement;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class SalesCashierService {
+  private static final String PERMISSION = "store.order-management.sales.";
+  private static final String IMAGE_DOMAIN = "STORE_SALES_ORDER_IMAGE";
+  private static final String IMAGE_ACCESS = "store-order";
+  private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Shanghai");
+
+  record Input(String context, String requestId, String note, List<LineInput> lines) {}
+  record LineInput(String product, String spec, Long cents, Integer quantity, boolean customized,
+                   String name, String specification, Long imageId) {}
+  record Created(String id, String number) {}
+  private record Line(ProductKey product, Long sku, String code, String name, String specification,
+                      String imageUrl, Long imageId, long cents, int quantity, boolean customized) {
+    long amount() {
+      if (cents > SalesCashierCatalog.MAX_CENTS / quantity) throw new IllegalArgumentException("商品金额超出可保存范围");
+      return cents * quantity;
+    }
+  }
+  private record ImageOrder(String status, long owner) {}
+
+  private final JdbcTemplate jdbc;
+  private final StoreSalesOrderService orders;
+  private final PermissionGuard permissions;
+  private final StoreExitTargetService fence;
+  private final SalesCashierCatalog catalog;
+  private final MediaAssetService media;
+  private final MediaReferenceService references;
+  private final MediaCleanupService cleanup;
+
+  SalesCashierService(JdbcTemplate jdbc, StoreSalesOrderService orders, PermissionGuard permissions,
+      StoreExitTargetService fence, SalesCashierCatalog catalog, MediaAssetService media,
+      MediaReferenceService references, MediaCleanupService cleanup) {
+    this.jdbc = jdbc;
+    this.orders = orders;
+    this.permissions = permissions;
+    this.fence = fence;
+    this.catalog = catalog;
+    this.media = media;
+    this.references = references;
+    this.cleanup = cleanup;
+  }
+
+  private CurrentIdentity storeIdentity() {
+    CurrentIdentity identity = orders.requireStoreIdentity();
+    DataScope.requireConfigured(identity);
+    return identity;
+  }
+
+  private CurrentIdentity cashierStore(String context) {
+    CurrentIdentity store = storeIdentity();
+    permissions.requirePermission(PERMISSION + "pending.create");
+    String expected = store.tenantId() + ":" + store.storeId() + ":" + store.accountId();
+    if (!expected.equals(context)) throw new AccessDeniedException("门店身份已变化，请重新打开收银台");
+    return store;
+  }
+
+  private CurrentIdentity lockCashierStore(String context) {
+    CurrentIdentity store = cashierStore(context);
+    if (!fence.lockStore(store.storeId()) || jdbc.queryForList("""
+        SELECT id FROM stores WHERE id=? AND tenant_id=? AND status='enabled' FOR UPDATE
+        """, Long.class, store.storeId(), store.tenantId()).isEmpty()) {
+      throw new AccessDeniedException("门店不可用");
+    }
+    return store;
+  }
+
+  @Transactional(readOnly = true)
+  public SalesCashierCatalog.Result search(String context, String keyword, String product) {
+    return catalog.search(cashierStore(context), keyword, product);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Created create(Input input) {
+    if (input == null) throw new IllegalArgumentException("请输入订单信息");
+    CurrentIdentity store = lockCashierStore(input.context());
+    String request = input.requestId();
+    if (request == null || !request.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+      throw new IllegalArgumentException("下单请求标识无效");
+    }
+    var existing = jdbc.query("""
+        SELECT id,order_no FROM store_sales_orders
+        WHERE tenant_id=? AND store_id=? AND created_by_account_id=? AND cashier_request_id=? FOR UPDATE
+        """, (row, index) -> new Created(row.getString(1), row.getString(2)),
+        store.tenantId(), store.storeId(), store.accountId(), request);
+    if (!existing.isEmpty()) return existing.getFirst();
+    String note = Objects.toString(input.note(), "");
+    if (note.codePointCount(0, note.length()) > 200) throw new IllegalArgumentException("订单备注最多可输入200个字符");
+    List<Line> lines = resolveLines(store, input.lines());
+    BigDecimal total = total(lines);
+    Created created = insertOrder(store, request, note, total);
+    long orderId = Long.parseLong(created.id());
+    Map<String, Long> images = new LinkedHashMap<>();
+    for (int position = 0; position < lines.size(); position++) {
+      Line line = lines.get(position);
+      ProductKey product = line.product();
+      String image = line.imageUrl();
+      if (line.imageId() != null) {
+        images.put("line-" + position, line.imageId());
+        image = "/api/store/sales-orders/" + orderId + "/images/" + line.imageId();
+      }
+      jdbc.update("""
+          INSERT INTO store_sales_order_lines
+            (order_id,sku,product_name,specification,image_url,unit_price,line_amount,quantity,
+             source_type,source_product_id,source_sku_id,image_id,manual_entry,customized)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          """, orderId, line.code(), line.name(), line.specification(), image, BigDecimal.valueOf(line.cents(), 2),
+          BigDecimal.valueOf(line.amount(), 2), line.quantity(), product == null ? null : product.type(),
+          product == null ? null : product.id(), line.sku(), line.imageId(), product == null, line.customized());
+    }
+    if (!images.isEmpty()) references.replace(IMAGE_DOMAIN, orderId, images);
+    return created;
+  }
+
+  private List<Line> resolveLines(CurrentIdentity store, List<LineInput> inputs) {
+    if (inputs == null || inputs.isEmpty()) throw new IllegalArgumentException("请选择商品后再下单");
+    var keys = new LinkedHashSet<ProductKey>();
+    for (LineInput input : inputs) {
+      if (input == null) throw new IllegalArgumentException("订单商品无效");
+      if (input.product() != null) keys.add(ProductKey.parse(input.product()));
+    }
+    var available = catalog.products(store, keys);
+    List<Line> resolved = new ArrayList<>();
+    Set<String> specs = new LinkedHashSet<>();
+    Set<String> names = new LinkedHashSet<>();
+    Set<Long> manualImages = new LinkedHashSet<>();
+    for (LineInput input : inputs) {
+      Integer quantity = input.quantity();
+      Long cents = input.cents();
+      if (quantity == null || quantity < 1) throw new IllegalArgumentException("请选择正确的商品数量");
+      if (cents == null || cents < 0 || cents > SalesCashierCatalog.MAX_CENTS) {
+        throw new IllegalArgumentException("请输入有效的商品单价");
+      }
+      Line line;
+      if (input.product() == null) {
+        String name = requiredText(input.name(), 200, "商品名称");
+        String specification = requiredText(input.specification(), 500, "规格");
+        if (names.contains(name)) throw new IllegalArgumentException("已选商品中已存在同名商品");
+        if (input.imageId() != null) {
+          if (!manualImages.add(input.imageId())) throw new IllegalArgumentException("商品图片已被使用");
+          requireTemporaryImage(store, input.imageId());
+        }
+        line = new Line(null, null, "", name, specification, null, input.imageId(), cents, quantity, input.customized());
+      } else {
+        var product = available.get(input.product());
+        if (product == null) throw new IllegalArgumentException("商品已不可售，请重新选择");
+        var spec = product.specs().stream().filter(item -> item.id().equals(input.spec())).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException(product.name() + " 的规格已不可售，请重新选择"));
+        if (!specs.add(spec.id())) throw new IllegalArgumentException("同一规格只能加入一次");
+        if (spec.cents() != cents) throw new IllegalArgumentException(product.name() + " 的单价已变化，请重新选择该规格");
+        int allowed = spec.stock() == null ? 1 : spec.stock();
+        if (quantity > allowed) throw new IllegalArgumentException(product.name() + " 的数量超过当前可售数量");
+        var key = ProductKey.parse(product.id());
+        Long sku = spec.stock() == null ? null : Long.valueOf(spec.id().substring(spec.id().lastIndexOf(':') + 1));
+        line = new Line(key, sku, sku == null ? product.displayId() : sku.toString(), product.name(),
+            spec.description(), product.imageUrl(), product.imageId(), cents, quantity, input.customized());
+      }
+      names.add(line.name().strip());
+      resolved.add(line);
+    }
+    return resolved;
+  }
+
+  private static String requiredText(String value, int max, String field) {
+    String text = Objects.toString(value, "").strip();
+    if (text.isEmpty()) throw new IllegalArgumentException("请输入" + field);
+    if (text.codePointCount(0, text.length()) > max) throw new IllegalArgumentException(field + "最多可输入" + max + "个字符");
+    return text;
+  }
+
+  private static BigDecimal total(List<Line> lines) {
+    long cents = 0;
+    for (Line line : lines) {
+      cents += line.amount();
+      if (cents > SalesCashierCatalog.MAX_CENTS) throw new IllegalArgumentException("订单总价超出可保存范围");
+    }
+    return BigDecimal.valueOf(cents, 2);
+  }
+
+  private Created insertOrder(CurrentIdentity store, String request, String note, BigDecimal total) {
+    Instant time = Instant.now();
+    LocalDateTime at = LocalDateTime.ofInstant(time, STORE_ZONE);
+    for (int attempt = 0; attempt < 32; attempt++) {
+      String number = "XS" + Instant.now().getEpochSecond()
+          + String.format(Locale.ROOT, "%03d", ThreadLocalRandom.current().nextInt(1000));
+      GeneratedKeyHolder key = new GeneratedKeyHolder();
+      try {
+        jdbc.update(connection -> {
+          var statement = connection.prepareStatement("""
+              INSERT INTO store_sales_orders
+                (tenant_id,store_id,order_no,status,owner_account_id,owner_name,created_by_account_id,creator_name,
+                 total_amount,created_at,updated_at,status_at,order_note,cashier_request_id)
+              VALUES (?,?,?,'pending',?,?,?,?,?,?,?,?,?,?)
+              """, Statement.RETURN_GENERATED_KEYS);
+          int parameter = 0;
+          for (Object value : List.of(store.tenantId(), store.storeId(), number, store.accountId(),
+              store.displayName(), store.accountId(), store.displayName(), total, at, at, at, note, request)) {
+            statement.setObject(++parameter, value);
+          }
+          return statement;
+        }, key);
+        return new Created(Objects.requireNonNull(key.getKey()).toString(), number);
+      } catch (DuplicateKeyException collision) {
+        // The store is locked and this request ID has already been checked. Only the global order number can collide.
+      }
+    }
+    throw new IllegalArgumentException("暂时无法生成订单编号，请稍后重试");
+  }
+
+  @Transactional
+  public long uploadImage(String context, MultipartFile file) {
+    lockCashierStore(context);
+    return media.uploadStoreOrderImage(file).id();
+  }
+
+  @Transactional
+  public void releaseImage(String context, long id) {
+    requireTemporaryImage(lockCashierStore(context), id);
+    cleanup.enqueueAfterCommit(List.of(id), "取消订单商品图片上传");
+  }
+
+  private void requireTemporaryImage(CurrentIdentity store, long id) {
+    MediaAsset image = media.requireAvailableForUpdate(id);
+    if (!IMAGE_ACCESS.equals(image.getAccessLevel()) || !"image".equals(image.getMediaType())
+        || !"temporary".equals(image.getStatus()) || !Objects.equals(image.getStoreId(), store.storeId())
+        || !Objects.equals(image.getTenantId(), store.tenantId())
+        || !Objects.equals(image.getCreatedByAccountId(), store.accountId())) {
+      throw new IllegalArgumentException("商品图片不可用，请重新选择");
+    }
+  }
+
+  public MediaAsset orderImage(long orderId, long imageId) {
+    CurrentIdentity identity = storeIdentity();
+    var order = jdbc.query("""
+        SELECT o.status,o.owner_account_id FROM store_sales_orders o WHERE o.id=? AND o.tenant_id=? AND o.store_id=?
+        AND EXISTS (SELECT 1 FROM store_sales_order_lines l WHERE l.order_id=o.id AND l.image_id=?)
+        """, (row, index) -> new ImageOrder(row.getString(1), row.getLong(2)),
+        orderId, identity.tenantId(), identity.storeId(), imageId).stream().findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("订单图片不存在"));
+    permissions.requirePermission(PERMISSION + order.status() + ".view");
+    DataScope.requireAccess(identity, order.owner());
+    return media.requireAvailable(imageId);
+  }
+
+  public MediaAsset catalogImage(long serviceId, long imageId) {
+    CurrentIdentity store = storeIdentity();
+    permissions.requirePermission(PERMISSION + "pending.create");
+    if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM store_services WHERE id=? AND tenant_id=? AND store_id=?
+          AND enabled AND deleted_at IS NULL AND image_id=?)
+        """, Boolean.class, serviceId, store.tenantId(), store.storeId(), imageId))) {
+      throw new IllegalArgumentException("服务主图不存在");
+    }
+    return media.requireAvailable(imageId);
+  }
+}

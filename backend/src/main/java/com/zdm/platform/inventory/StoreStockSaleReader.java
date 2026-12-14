@@ -1,0 +1,54 @@
+package com.zdm.platform.inventory;
+
+import com.zdm.platform.common.StoreStockSaleDirectory;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+public class StoreStockSaleReader implements StoreStockSaleDirectory {
+  private final JdbcTemplate jdbc;
+  private final CityPartnerStoreScope scopes;
+  private final StoreFinishedProductService finished;
+  private final StoreAccessoryProductService accessories;
+
+  StoreStockSaleReader(JdbcTemplate jdbc, CityPartnerStoreScope scopes,
+      StoreFinishedProductService finished, StoreAccessoryProductService accessories) {
+    this.jdbc = jdbc;
+    this.scopes = scopes;
+    this.finished = finished;
+    this.accessories = accessories;
+  }
+
+  @Override
+  public List<Long> matchingIds(Kind kind, String keyword) {
+    var store = scopes.require();
+    String type = kind.name().toLowerCase(Locale.ROOT);
+    String query = """
+        SELECT p.id FROM store_%1$s_products l JOIN %1$s_products p ON p.id=l.%1$s_product_id
+        WHERE l.tenant_id=? AND l.store_id=? AND l.status='selling'
+          AND (LOCATE(?, p.name)>0 OR LOCATE(?, CAST(p.id AS CHAR))>0)
+        ORDER BY l.created_at DESC, p.id DESC
+        """.formatted(type);
+    return jdbc.queryForList(query, Long.class, store.tenantId(), store.storeId(), keyword, keyword);
+  }
+
+  @Override
+  public List<Product> availableProducts(Kind kind, Set<Long> productIds) {
+    if (productIds.isEmpty()) return List.of();
+    return switch (kind) {
+      case FINISHED -> finished.bundleListings(productIds).stream()
+          .filter(p -> "selling".equals(p.effectiveStatus()) && !p.returnedToWarehouse())
+          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(), p.skus().stream()
+              .map(sku -> new Sku(sku.skuId(), sku.label(), sku.stock(), sku.salePrice())).toList()))
+          .toList();
+      case ACCESSORY -> accessories.bundleListings(productIds).stream()
+          .filter(p -> "selling".equals(p.effectiveStatus()) && !p.returnedToWarehouse())
+          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(), p.skus().stream()
+              .map(sku -> new Sku(sku.skuId(), sku.label(), sku.stock(), sku.salePrice())).toList()))
+          .toList();
+    };
+  }
+}

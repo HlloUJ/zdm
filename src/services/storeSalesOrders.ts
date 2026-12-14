@@ -22,7 +22,7 @@ export interface SalesOrder {
   id: string;
   number: string;
   status: Status;
-  customerName: string;
+  customerName: string | null;
   phone: string;
   ownerName: string;
   creator: string;
