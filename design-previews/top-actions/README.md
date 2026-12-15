@@ -1,6 +1,12 @@
 # 037 · 右上角账号区
 
-在本目录运行 `node build.mjs`，打开生成的 `review/index.html`。点选任一版本看完整顶栏，键盘 1–5 切换，0 返回[五版总览](review/compare.png)。该稿与身份弹层使用相同模拟用户和场景。推荐 05，橙色爪印呼应左侧毛绒猫，姓名只出现一次。
+在本目录运行 `node build.mjs`，打开生成的 `review/index.html`。点选任一版本看完整顶栏，键盘 1–5 切换，0 返回[五版总览](review/compare.png)。该稿与身份弹层使用相同模拟用户和场景。已选定 05，橙色爪印呼应左侧毛绒猫，姓名只出现一次。
+
+## 定稿 · 05 猫爪姓名牌
+
+2026-12-15 选定[完整顶栏](review/05.png)，打开 `review/index.html#5` 查看。[展开切换身份](review/05-open.png)时搭配左侧 02 毛绒头像和 04 图标侧栏修订稿。去掉姓氏头像，保留姓名、角色、消息通知和退出登录。橙色爪印是装饰，不添加入口。
+
+基准提交 `a2c981566f3d284b129e991b194acd85b9db610d` 固定 [Actions.vue](Actions.vue) 的第 5 版、[展示页](Preview.vue)、[图标入口](main.ts)、[身份模拟数据](../identity-popup/mock.ts)、[浮层样式](../identity-popup/popup.css)、AdminTopNav 与 AdminBrand、登录插画、全局样式及 package-lock.json。补充展开图沿用同一基准和下述渲染条件，取顶部 344px。此处仅保存设计版本。
 
 | 版本 | 设计与取舍 |
 | --- | --- |

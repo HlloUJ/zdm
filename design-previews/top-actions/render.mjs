@@ -35,6 +35,17 @@ try{
       console.log(i,width,Math.round(b.x),b.width,b.height);
       assert(b.x>=id.x+id.width && b.y>=0 && b.y+b.height<=64 && b.x+b.width<=width);
       if(width===1424) await page.screenshot({path:output('0'+i+'.png'),clip:{x:0,y:0,width,height:94},animations:'disabled'});
+      if (width===1424 && i===5) {
+        await page.locator('.brand-context-select').click();
+        const popup = page.locator('.switch-4');
+        await popup.locator('.t-select-option').first().waitFor();
+        await popup.evaluate(el=>Promise.all(el.parentElement.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
+        assert.deepEqual(await popup.locator('.identity-glyph').evaluateAll(els=>els.map(el=>el.dataset.kind)),['chart-line-board','undertake-delivery','storefront']);
+        await page.mouse.move(0,0);
+        await page.screenshot({path:output('05-open.png'),clip:{x:0,y:0,width,height:344},animations:'disabled'});
+        await page.keyboard.press('Escape');
+        await popup.waitFor({state:'hidden'});
+      }
     }
     await page.locator('.brand-context-select').click();
     await page.locator('.switch-4').waitFor();
