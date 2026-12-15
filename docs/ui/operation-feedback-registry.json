@@ -905,16 +905,15 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "fede105b7978c197f921470d48bf047230d2e95078a23a326bfc090c11b33b06",
+      "script": "b865b69aa83de2f0b3c10e955e98c6317ce228a21161b6e24d525a76aa2d848f",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
         "click → copyNumber(order.number)": "view",
+        "click → emit('back')": "view",
+        "click → emit('detail', order.id)": "view",
         "click → emit('retry')": "query",
-        "click → previewProduct(row)": "view",
         "click → toggleExpansion(order.id)": "view",
-        "close → previewVisible = false": "view",
-        "keydown → previewProduct(row)": "view",
         "keydown → toggleExpansion(order.id)": "view",
         "page-change → emit('pageChange', $event)": "query",
         "reset → emit('reset')": "query",
@@ -1857,11 +1856,21 @@
         "pointerup → endPress": "view"
       }
     },
+    "src/pages/order/sales/SalesOrderGoods.vue": {
+      "script": "846ae079cb261adc175cad01ddc546e926c902ac14b13230528b1677e12d36a5",
+      "actions": {
+        "click → previewProduct(row)": "view",
+        "close → previewVisible = false": "view",
+        "keydown → previewProduct(row)": "view"
+      }
+    },
     "src/pages/order/sales/index.vue": {
-      "script": "31f1a7e52bdd70d50c0b91f72fceb07c9ddf3d67e52015fe6615d3f798d5b79d",
+      "script": "2e5608924764c4f6a6e28b1c5dea74dcf01ecbf11c70019b4b883e2f7cf3dc58",
       "actions": {
         "after-leave → finishCashierClose": "view",
+        "back → detailId = undefined": "view",
         "click → retryScope": "query",
+        "detail → openDetail": "query",
         "exit → cashierClosing = true": "view",
         "expand-change → updateExpansion": "view",
         "open → openCashier": "view",

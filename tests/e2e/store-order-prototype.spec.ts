@@ -335,7 +335,7 @@ test('sales order viewers without the create permission have no cashier entry', 
   await expect(page.getByRole('button', { name: '收银台', exact: true })).toHaveCount(0);
 });
 
-test('sales list shows server rows, order identifiers and summaries without action workflows', async ({ page }) => {
+test('sales list opens server order details, keeps expansion and disables unavailable transactions', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);
   await installSalesOrdersMock(page, [first, salesOrderFixture(2, { status: 'shipped' })]);
@@ -350,8 +350,33 @@ test('sales list shows server rows, order identifiers and summaries without acti
   await expect(id.locator('..')).toHaveCSS('font-weight', '600');
   await id.click();
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
-  for (const label of ['新增订单', '详情', '操作', '安排发货', '登记收款', '登记退款'])
+  for (const label of ['新增订单', '安排发货', '登记收款', '登记退款'])
     await expect(page.getByRole('main').getByRole('button', { name: label, exact: true })).toHaveCount(0);
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/store/sales-orders') && request.method() !== 'GET') writes.push(request.url());
+  });
+  const card = page.locator('.order-card');
+  await card.getByRole('button', { name: '操作', exact: true }).click();
+  await expect(page.getByText('以下操作尚未接入，暂不可用', { exact: true })).toBeVisible();
+  const actions = page.locator('.t-dropdown__item:visible');
+  await expect(actions).toHaveText([
+    '编辑订单', '确认订单', '复制开单', '登记收款', '登记退款', '取消商品并结算', '调整运费、交期或负责人',
+  ]);
+  await expect(page.locator('.t-dropdown__item--disabled:visible')).toHaveCount(7);
+  await actions.nth(1).dispatchEvent('click');
+  await id.click();
+  await card.locator('.order-toggle').click();
+  await expect(card.locator('.order-goods')).toBeVisible();
+  await card.getByRole('button', { name: '详情', exact: true }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: '返回列表' })).toBeVisible();
+  for (const value of [first.number, first.ownerName, first.phone, first.lines[0]!.name, first.lines[0]!.sku])
+    await expect(main).toContainText(value);
+  await expect(main.getByText('XS0000000000002')).toHaveCount(0);
+  await main.getByRole('button', { name: '返回列表' }).click();
+  await expect(card.locator('.order-goods')).toBeVisible();
+  expect(writes).toEqual([]);
   await page.reload();
   await expect(id).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), legacyCacheKey)).toBeNull();
@@ -366,6 +391,41 @@ test('single granted status hides tabs and shows only its real rows', async ({ p
   await expect(page.getByText('XS0000000000001', { exact: true })).toHaveCount(0);
   await expect(page.locator('.t-tabs__nav-item')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '新增订单', exact: true })).toHaveCount(0);
+  await expect(page.locator('.order-card__actions')).toHaveCount(0);
+});
+
+test('sales order permissions and remaining quantities restrict dispatch and menu options', async ({ page }) => {
+  await setup(page, 'store', ['view', 'plan', 'supply', 'receipt'].map((action) =>
+    'store.order-management.sales.confirmed.' + action));
+  await installSalesOrdersMock(page, [
+    salesOrderFixture(1, { status: 'confirmed' }),
+    salesOrderFixture(2, { status: 'confirmed', pending: 0, shipped: 1 }),
+  ], ['confirmed']);
+  await page.goto(salesPage);
+  const first = page.locator('[data-order-id="1"]');
+  const second = page.locator('[data-order-id="2"]');
+  await expect(first.getByRole('button', { name: '安排发货' })).toBeDisabled();
+  await first.getByLabel('发货功能尚未接入，暂不能安排发货').hover();
+  await expect(page.getByText('发货功能尚未接入，暂不能安排发货', { exact: true })).toBeVisible();
+  await expect(second.getByRole('button', { name: '安排发货' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
+  await first.getByRole('button', { name: '操作', exact: true }).click();
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款', '向供应链下单']);
+  await first.locator('.order-card__identity').click();
+  await second.getByRole('button', { name: '操作', exact: true }).click();
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款']);
+});
+
+test('sales detail rechecks the active store before opening', async ({ page }) => {
+  await setup(page);
+  await installSalesOrdersMock(page, [salesOrderFixture(1)]);
+  await page.goto(salesPage);
+  const detail = page.getByRole('button', { name: '详情', exact: true });
+  await expect(detail).toBeVisible();
+  await page.route('**/api/admin/auth/contexts', (route) => route.fulfill({ json: { code: 0, data: [] } }));
+  await detail.click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText('订单商品快照', { exact: true })).toHaveCount(0);
 });
 
 test('a superseded sales query cannot replace the current tab data', async ({ page }) => {
@@ -613,7 +673,7 @@ test('status totals remain scoped and the creation date filters matching active 
   await expect(page.locator('.order-card')).toHaveCount(2);
 });
 
-test('status tabs keep native scale and alignment while order amounts follow collapsed and expanded typography', async ({
+test('status tabs stay aligned and order summaries keep their height and content positions when toggled', async ({
   page,
 }) => {
   await setup(page);
@@ -625,16 +685,27 @@ test('status tabs keep native scale and alignment while order amounts follow col
     await expect(page.locator(selector).first()).toHaveCSS('font-size', '12px');
     await expect(page.locator(selector).first()).toHaveCSS('line-height', '20px');
   }
-  const amount = page.locator('.order-metric__amount').first();
-  // The accepted compact card uses mark-medium; expanding restores title-large.
-  await expect(amount).toHaveCSS('font-size', '14px');
-  await expect(amount).toHaveCSS('font-weight', '600');
-  await expect(amount).toHaveCSS('line-height', '22px');
-  await page.locator('.order-toggle').first().click();
+  const card = page.locator('.order-card').first();
+  const amount = card.locator('.order-metric__amount');
+  const summaryLayout = () => card.locator('.metric-band').evaluate((band) => {
+    const { top, height } = band.getBoundingClientRect();
+    const positions = Array.from(band.querySelectorAll('.order-metric > *'), (item) => {
+      const rect = item.getBoundingClientRect();
+      return [rect.top - top, rect.height];
+    });
+    return { height, positions };
+  });
   await expect(amount).toHaveCSS('font-size', '18px');
+  await expect(amount).toHaveCSS('font-weight', '600');
   await expect(amount).toHaveCSS('line-height', '26px');
-  await page.locator('.order-toggle').first().click();
-  await expect(amount).toHaveCSS('font-size', '14px');
+  const collapsed = await summaryLayout();
+  for (const expanded of [true, false]) {
+    await card.locator('.order-toggle').click();
+    await expect(card.locator('.order-goods')).toHaveCount(expanded ? 1 : 0);
+    await expect(amount).toHaveCSS('font-size', '18px');
+    await expect(amount).toHaveCSS('line-height', '26px');
+    expect(await summaryLayout()).toEqual(collapsed);
+  }
   for (let index = 0; index < 5; index++) {
     const tab = tabs.nth(index);
     await tab.click();
