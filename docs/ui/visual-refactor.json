@@ -15276,6 +15276,20 @@
           "stage": "before-migrations",
           "before": "<script setup lang=\"ts\">\nimport { nextTick, ref, watch } from 'vue';\n",
           "after": "<script setup lang=\"ts\">\nimport { buttonTheme, actionButtonProps, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\nimport { nextTick, ref, watch } from 'vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除面包屑，保留发布页原有显示条件",
+          "before": "v-if=\"!hideBreadcrumb\"",
+          "after": "v-if=\"mode === 'create' && !hideBreadcrumb\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除标题及返回列表操作行，保留发布页原有显示条件",
+          "before": "v-if=\"!hideHeading\"",
+          "after": "v-if=\"mode === 'create' && !hideHeading\""
         }
       ]
     },

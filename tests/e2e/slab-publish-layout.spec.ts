@@ -125,6 +125,8 @@ test('供应链编辑复用发布页三段表单并回填数据', async ({ page 
     .click();
   const dialog = page.locator('.slab-publish-page');
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.page-header, .t-breadcrumb')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '确认保存', exact: true })).toBeVisible();
   await expect(dialog.getByRole('region', { name: '发布商品信息', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: '返回列表', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeVisible();

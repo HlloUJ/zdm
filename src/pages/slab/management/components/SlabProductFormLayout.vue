@@ -19,7 +19,7 @@
         </nav>
       </AdminSectionCard>
     </div>
-    <header v-if="!hideBreadcrumb" class="page-header">
+    <header v-if="mode === 'create' && !hideBreadcrumb" class="page-header">
       <t-breadcrumb aria-label="页面导航">
         <t-breadcrumb-item
           ><t-link hover="color" :theme="buttonTheme('back')" :disabled="loading" @click="emit('close')"
@@ -30,7 +30,7 @@
       </t-breadcrumb>
     </header>
     <section class="form-shell">
-      <AdminSectionCard v-if="!hideHeading" class="form-heading-card" aria-label="发布商品信息">
+      <AdminSectionCard v-if="mode === 'create' && !hideHeading" class="form-heading-card" aria-label="发布商品信息">
         <div class="form-title-row">
           <h1>{{ title }}</h1>
           <t-button :theme="buttonTheme('back')" variant="base" :disabled="loading" @click="emit('close')">

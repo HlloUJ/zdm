@@ -9699,7 +9699,7 @@
     },
     "src/pages/slab/management/components/SlabProductFormLayout.vue": {
       "baseSha256": "f62a97c41e0b6a2ae54a40705e080da4385ede42f945e5b445e44c3a21b96911",
-      "patchCount": 3,
+      "patchCount": 5,
       "patches": [
         {
           "before": "      </AdminSectionCard>\n      <AdminSectionCard class=\"form-submit-bar\">\n        <t-button :theme=\"buttonTheme('submit')\" :loading=\"loading\" @click=\"emit('confirm')\">\n          <template #icon><t-icon name=\"check\" /></template>\n          {{ formConfirmationText(mode === 'edit' ? 'edit' : 'create') }}\n",
@@ -9712,6 +9712,20 @@
         {
           "before": "const formRoot = ref<HTMLElement>();\ndefineExpose({ scrollToSection, getFormElement: () => formRoot.value });\n</script>\n\n",
           "after": "const formRoot = ref<HTMLElement>();\ndefineExpose({ scrollToSection, getFormElement: () => formRoot.value });\n\nconst submitIndicator = useDelayedLoading(() => Boolean(props.loading));\n</script>\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除面包屑，保留发布页原有显示条件",
+          "before": "v-if=\"!hideBreadcrumb\"",
+          "after": "v-if=\"mode === 'create' && !hideBreadcrumb\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除标题及返回列表操作行，保留发布页原有显示条件",
+          "before": "v-if=\"!hideHeading\"",
+          "after": "v-if=\"mode === 'create' && !hideHeading\""
         }
       ]
     },
