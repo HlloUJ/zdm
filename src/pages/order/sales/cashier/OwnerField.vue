@@ -8,7 +8,7 @@
     <template v-else>
       <span class="owner-label">订单负责人：</span>
       <t-select class="owner-picker" size="small" aria-label="订单负责人"
-        :value="modelValue.id" :options="options" :loading="loading" :popup-visible="visible"
+        :value="selectedId" :options="options" :loading="loading" :popup-visible="visible"
         :placeholder="controlPlaceholder('订单负责人', 'select')" :popup-props="{ placement: 'top-left' }"
         @change="select" @popup-visible-change="onVisible" />
     </template>
@@ -26,6 +26,7 @@ const props = defineProps<{ modelValue: CashierOwner; context: string }>();
 const emit = defineEmits<{ 'update:modelValue': [owner: CashierOwner] }>();
 const staff = ref<CashierOwner[]>([]);
 const options = computed(() => staff.value.map(({ id, name }) => ({ value: id, label: name })));
+const selectedId = computed(() => staff.value.find(item => item.id === props.modelValue.id)?.id ?? '');
 const editing = ref(false);
 const visible = ref(false);
 const loading = ref(false);

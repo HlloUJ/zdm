@@ -1965,7 +1965,7 @@
       "actions": {}
     },
     "src/pages/order/sales/cashier/OwnerField.vue": {
-      "script": "2c543529812eadda7abbbce94d1ae22c09bf4082da4093832c3ea36c76754387",
+      "script": "be03eb0d66c2a4210d16781c10d49e1c9f6af4f3afa3f15efcac870852fbd430",
       "actions": {
         "change → select": "form",
         "click → open": "query",

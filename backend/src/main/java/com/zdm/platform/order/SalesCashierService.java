@@ -99,33 +99,31 @@ public class SalesCashierService {
     return store;
   }
 
-  // Match the store employee roster, independent of previous sales or cashier privileges.
+  // Use the same live roster for the picker and the locked check when submitting.
   private static final String OWNER_QUERY = """
       SELECT a.id, a.display_name FROM employees e JOIN accounts a ON a.id=e.account_id
       WHERE e.client_code=? AND e.tenant_id=? AND e.store_id=?
+        AND e.status='enabled' AND a.status='enabled'
       """;
 
   @Transactional(readOnly = true)
   public List<Owner> owners(String context) {
     CurrentIdentity store = cashierStore(context);
-    var candidates = new LinkedHashMap<String, Owner>();
-    // Store administrators may not have a separate employee record.
-    candidates.put(store.accountId().toString(), new Owner(store.accountId().toString(), store.displayName()));
-    jdbc.query(OWNER_QUERY + " ORDER BY a.display_name, a.id", row -> {
-      String id = row.getString("id");
-      candidates.putIfAbsent(id, new Owner(id, row.getString("display_name")));
-    }, store.clientCode(), store.tenantId(), store.storeId());
-    return List.copyOf(candidates.values());
+    return jdbc.query(OWNER_QUERY + " ORDER BY a.display_name, a.id",
+        (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
+        store.clientCode(), store.tenantId(), store.storeId());
   }
 
   private Owner resolveOwner(CurrentIdentity store, Long accountId) {
-    if (accountId == null || accountId.equals(store.accountId())) {
+    if (accountId == null) accountId = store.accountId();
+    // A store administrator can retain the default without being listed as an employee.
+    if (accountId.equals(store.accountId()) && store.employeeId() == null) {
       return new Owner(store.accountId().toString(), store.displayName());
     }
     return jdbc.query(OWNER_QUERY + " AND e.account_id=? FOR UPDATE",
         (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
         store.clientCode(), store.tenantId(), store.storeId(), accountId).stream().findFirst()
-        .orElseThrow(() -> new IllegalArgumentException("订单负责人不在当前门店，请重新选择"));
+        .orElseThrow(() -> new IllegalArgumentException("订单负责人已不可用，请重新选择本店在职员工"));
   }
 
   @Transactional(readOnly = true)

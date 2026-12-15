@@ -154,18 +154,31 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
                  (96005,96005,1,96001,'admin','disabled','self',1)
           """);
       mvc.perform(get(BASE + "/cashier/owners").param("context", context))
-          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(3))
-          .andExpect(jsonPath("$.data[0].id").value("96001"))
-          .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.containsInAnyOrder("96001", "96002", "96005")))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+          .andExpect(jsonPath("$.data[0].id").value("96002"))
+          .andExpect(jsonPath("$.data[0].name").value("同店导购"))
           .andExpect(jsonPath("$.data[*].phone").isEmpty());
-      for (String invalid : List.of("96003", "96004", "99999")) {
+      for (String invalid : List.of("96003", "96004", "96005", "99999")) {
         mvc.perform(post(BASE).contentType("application/json").content(input.replace("96002", invalid)))
             .andExpect(status().isBadRequest());
       }
-      jdbc.update("UPDATE employees SET store_id=96002 WHERE id=96002");
+      jdbc.update("UPDATE employees SET status='disabled' WHERE id=96002");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+      mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isBadRequest());
+      jdbc.update("UPDATE employees SET status='enabled', store_id=96002 WHERE id=96002");
       mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isBadRequest());
       assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
       jdbc.update("UPDATE employees SET store_id=96001 WHERE id=96002");
+      jdbc.update("UPDATE employees SET status='enabled' WHERE id=96005");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2));
+      jdbc.update("DELETE FROM employees WHERE id=96005");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+          .andExpect(jsonPath("$.data[0].id").value("96002"));
+      mvc.perform(post(BASE).contentType("application/json").content(input.replace("96002", "96005")))
+          .andExpect(status().isBadRequest());
       mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
       jdbc.update("UPDATE accounts SET display_name='变更后' WHERE id=96002");
       mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
