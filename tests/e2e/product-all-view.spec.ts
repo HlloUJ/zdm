@@ -99,11 +99,10 @@ for (const surface of surfaces) {
       });
     });
     const copy = cell.getByRole('button', { name: /^复制商品 ID \d+$/ });
-    const idFontSize = await cell.locator('.product-code').evaluate(el => getComputedStyle(el).fontSize);
     const icon = copy.locator('svg');
     await expect(icon).toHaveCSS('color', 'rgba(0, 0, 0, 0.4)');
-    await expect(icon).toHaveCSS('width', idFontSize);
-    await expect(icon).toHaveCSS('height', idFontSize);
+    await expect(icon).toHaveCSS('width', '10px');
+    await expect(icon).toHaveCSS('height', '10px');
     await expect(copy).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await copy.click();
     const id = (await cell.locator('.product-code').innerText()).match(/ID：\s*(\d+)/)![1];
@@ -119,8 +118,12 @@ for (const surface of surfaces) {
       await expect(productName).toHaveCSS('font-size', '12px');
       await expect(productName).toHaveCSS('white-space', 'nowrap');
       expect(await header.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(344);
-      if (index === 0) await expect(localTag).toHaveCSS('font-size', '11px');
-      else await expect(localTag).toHaveCount(0);
+      if (index === 0) {
+        await expect(localTag).toHaveCSS('font-size', '11px');
+        const iconRight = await icon.evaluate(el => el.getBoundingClientRect().right);
+        const tagLeft = await localTag.evaluate(el => el.getBoundingClientRect().left);
+        expect(tagLeft - iconRight).toBeCloseTo(8, 1);
+      } else await expect(localTag).toHaveCount(0);
       await expect(upstream).toHaveText(['该商品已被供应链放入回收站', '该商品已被运营放入回收站'].slice(0, sources.length));
       for (const tag of await upstream.all()) await expect(tag).toHaveCSS('font-size', '11px');
       if (sources.length === 2) {

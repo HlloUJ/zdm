@@ -9949,7 +9949,7 @@
     },
     "src/components/ProductListIdentity.vue": {
       "baseSha256": "cd8230ebcd2aa784fb6f0650ed90cb92c905f8c942681e5bd2b86416ff885f4a",
-      "patchCount": 10,
+      "patchCount": 12,
       "patches": [
         {
           "stage": "before-migrations",
@@ -10005,6 +10005,20 @@
           "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
           "before": "import { onBeforeUnmount, onMounted, ref, watch } from 'vue';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';",
           "after": "import { onBeforeUnmount, onMounted, ref, watch } from 'vue';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "商品 ID 复制图标与状态标签居中对齐并保持 8px 间距",
+          "before": "      <ProductListStatusTag v-if=\"status\" :status=\"status\" />",
+          "after": "      <ProductListStatusTag v-if=\"status\" class=\"product-status\" :status=\"status\" />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "商品 ID 复制图标与状态标签居中对齐并保持 8px 间距",
+          "before": ".product-code,\n.slab-code {",
+          "after": ".product-code {\n  display: flex;\n  align-items: center;\n}\n.product-status {\n  margin-inline-start: var(--td-comp-margin-s);\n}\n.product-code,\n.slab-code {"
         }
       ]
     },

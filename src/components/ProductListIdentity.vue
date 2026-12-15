@@ -24,7 +24,7 @@
     </div>
     <div class="product-code" :class="{ 'slab-code': slabCode !== undefined }">
       ID：{{ productId }}<ProductIdCopy kind="商品" :value="productId" />
-      <ProductListStatusTag v-if="status" :status="status" />
+      <ProductListStatusTag v-if="status" class="product-status" :status="status" />
     </div>
     <ProductUpstreamTags v-if="upstreamStates?.length" :states="upstreamStates" />
     <div v-if="slabCode !== undefined" class="slab-code">大板编号：{{ slabCode }}</div>
@@ -140,6 +140,13 @@ watch(() => [props.name, props.productId], () => {
 :global(.product-name-tooltip.t-popup--animation-leave-active),
 :global(.product-name-tooltip[data-popper-reference-hidden]) {
   display: none;
+}
+.product-code {
+  display: flex;
+  align-items: center;
+}
+.product-status {
+  margin-inline-start: var(--td-comp-margin-s);
 }
 .product-code,
 .slab-code {

@@ -10,8 +10,8 @@
     @keydown.space.stop
   >
     <svg
-      width="1em"
-      height="1em"
+      width="10"
+      height="10"
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
