@@ -1,33 +1,23 @@
 <template>
-  <main class="login-wrapper light">
-    <header class="login-header">
-      <div class="brand-mark">装点猫</div>
-      <span>管理后台</span>
-    </header>
+  <SkyLoginScene>
+    <t-form
+      ref="formRef"
+      class="login-form"
+      :data="formData"
+      :rules="FORM_RULES"
+      label-width="0"
+      @submit="onSubmit"
+    >
+      <t-form-item name="phone">
+        <t-input v-model="formData.phone" size="large" clearable :maxlength="11" placeholder="请输入手机号">
+          <template #prefix-icon>
+            <MobileIcon />
+          </template>
+        </t-input>
+      </t-form-item>
 
-    <section class="login-container" aria-label="登录">
-      <div class="title-container">
-        <h1 class="title margin-no">欢迎登录</h1>
-        <h2 class="title">装点猫管理后台</h2>
-      </div>
-
-      <t-form
-        ref="formRef"
-        class="item-container login-phone"
-        :data="formData"
-        :rules="FORM_RULES"
-        label-width="0"
-        @submit="onSubmit"
-      >
-        <t-form-item name="phone">
-          <t-input v-model="formData.phone" size="large" clearable :maxlength="11" placeholder="请输入手机号">
-            <template #prefix-icon>
-              <t-icon name="mobile" />
-            </template>
-          </t-input>
-        </t-form-item>
-
-        <t-form-item class="verification-code" name="verifyCode">
+      <t-form-item name="verifyCode">
+        <div class="code-row">
           <t-input
             :model-value="formData.verifyCode"
             size="large"
@@ -44,21 +34,23 @@
           >
             {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}
           </t-button>
-        </t-form-item>
-
-        <div class="check-container remember-account">
-          <t-checkbox v-model="formData.rememberAccount">记住账号</t-checkbox>
         </div>
+      </t-form-item>
 
-        <t-form-item class="btn-container">
-          <t-button data-loading-button :theme="buttonTheme('login')" block size="large" type="submit" :disabled="submitting" :loading="submitIndicator">登录</t-button>
-        </t-form-item>
-      </t-form>
-    </section>
-  </main>
+      <div class="remember">
+        <t-checkbox v-model="formData.rememberAccount">记住账号</t-checkbox>
+      </div>
+
+      <t-form-item>
+        <t-button data-loading-button :theme="buttonTheme('login')" block size="large" type="submit" :disabled="submitting" :loading="submitIndicator">登录</t-button>
+      </t-form-item>
+    </t-form>
+  </SkyLoginScene>
 </template>
 
 <script setup lang="ts">
+import { MobileIcon } from 'tdesign-icons-vue-next';
+import SkyLoginScene from './SkyLoginScene.vue';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
@@ -166,103 +158,10 @@ const submitIndicator = useDelayedLoading(() => Boolean(submitting.value));
 </script>
 
 <style scoped>
-.login-wrapper {
-  position: relative;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background-color: var(--td-bg-color-container);
-  background-image: url('@/assets/assets-login-bg-white.png');
-  background-position: 100% center;
-  background-size: cover;
-}
-
-.login-header {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  gap: var(--td-comp-margin-s);
-  padding: 0 5%;
-  color: var(--td-text-color-primary);
-  font: var(--td-font-title-medium);
-}
-
-.brand-mark {
-  height: 32px;
-  min-width: 82px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--td-radius-medium);
-  color: var(--td-text-color-anti);
-  background: var(--td-brand-color);
-  font: var(--td-font-title-small);
-}
-
-.login-container {
-  position: absolute;
-  top: 22%;
-  left: 5%;
-  width: min(400px, calc(100vw - 48px));
-}
-
-.title-container .title {
-  margin: var(--td-comp-margin-xs) 0 0;
-  color: var(--td-text-color-primary);
-  font: var(--td-font-headline-large);
-  letter-spacing: 0;
-}
-
-.title-container .title.margin-no {
-  margin-top: 0;
-}
-
-.item-container {
-  width: 100%;
-  margin-top: var(--td-comp-margin-xxxxl);
-}
-
-.verification-code {
-  display: flex;
-  align-items: center;
-}
-
-.verification-code :deep(.t-form__controls) {
-  width: 100%;
-}
-
-.verification-code :deep(.t-form__controls-content) {
-  display: flex;
-  gap: var(--td-comp-margin-l);
-}
-
-.verification-code :deep(.t-button) {
-  width: 128px;
-  flex-shrink: 0;
-}
-
-.check-container {
-  margin-top: var(--td-comp-margin-xs);
-  font: var(--td-font-body-medium);
-  color: var(--td-text-color-secondary);
-}
-
-.btn-container {
-  margin-top: var(--td-comp-margin-xxxxl);
-}
-
-@media (max-width: 720px) {
-  .login-wrapper {
-    background-position: 58% center;
-  }
-
-  .login-container {
-    top: 18%;
-  }
-
-  .title-container .title {
-    font: var(--td-font-headline-medium);
-  }
+.login-form { position: relative; }
+.code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }
+.remember { display: flex; margin-bottom: 24px; }
+@media (max-width: 440px) {
+  .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
 }
 </style>

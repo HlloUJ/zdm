@@ -236,6 +236,10 @@
       "script": "6c9b55ae88f5a4b0563c8727739a4f2ce2f38d2375471982531fa890024fef40",
       "actions": {}
     },
+    "src/components/AdminBrand.vue": {
+      "script": "9114e80048531b585b4cdeed6a81a9894010632a5a383a2839dd4f51c75fcde9",
+      "actions": {}
+    },
     "src/components/AdminSideMenu.vue": {
       "script": "1f2cb6be8611263c9beefd844d83533e7031bea7179dd9c71d0b887c80e4fc36",
       "actions": {
@@ -246,7 +250,7 @@
       }
     },
     "src/components/AdminTopNav.vue": {
-      "script": "534c0cf4b4626d431d1d1e9d7f1485cd4d09de824c9cfb1fe12bf1dd70f3e2a2",
+      "script": "04184427b2c2ff87b2d86be07759d6fcf7f8a4351f3c03dbc47360de71b14dd7",
       "actions": {
         "change → handleIdentityChange": "single",
         "click → handleLogout": "single",
@@ -273,7 +277,7 @@
       }
     },
     "src/components/IdentityContextIcon.vue": {
-      "script": "40a63666e808bbe4f721c954f91b86db7a087b316daf52c52f03317ecc1b265e",
+      "script": "482ffb39b4db36d8685dc5c4f9b387128fc2da6ba234e005d89b2a4a87d9747a",
       "actions": {}
     },
     "src/components/OperationsBatchShelfResult.vue": {
@@ -876,7 +880,7 @@
       }
     },
     "src/pages/login/index.vue": {
-      "script": "36c80ea3332f7726076efd9a7dcdb281d622ef540631bd6d30f2d72e13408dd2",
+      "script": "d4d146ca3f3d21c875904827f18d7633c5796658c7bb2ff88b76080d9e4cfbbe",
       "actions": {
         "click → sendCode": "single",
         "submit → onSubmit": "form",
@@ -1975,6 +1979,10 @@
         "dragstart → $emit('drag-start', $event, spec)": "view",
         "keydown → addOnEnter($event, spec)": "view"
       }
+    },
+    "src/pages/login/SkyLoginScene.vue": {
+      "script": "322d8d4a64ea2f728dc2090dcf36490e2b1604614a7033245d59ff8ce5b15e1a",
+      "actions": {}
     }
   },
   "dependencies": {
@@ -2041,7 +2049,7 @@
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
     "src/services/finishedProducts.ts": "be074eca2a2bd8b3c6a7bd7c3c66dfb6ba52d49ac16873b9667669018e2cee80",
-    "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
+    "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
     "src/services/productBatchDelete.ts": "bfb5b32d7e8d4194366a3fa2089c13deb4867ba659cf63170b42ff31ddcdac01",
@@ -2194,7 +2202,7 @@
     },
     "src/components/AdminTopNav.vue": {
       "baseSha256": "9677f792262aaf73a7701fa412194f10bc5621bf49976bedb26ae57b6a17f70f",
-      "patchCount": 6,
+      "patchCount": 17,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2225,6 +2233,50 @@
         {
           "before": "  }\n});\n</script>\n\n",
           "after": "  }\n});\n\nconst logoutIndicator = useDelayedLoading(() => Boolean(loggingOut.value));\nconst identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.value));\n</script>\n\n"
+        },
+        {
+          "before": "      <div class=\"brand-logo\">装</div>\n      <div class=\"brand-title\">装点猫</div>",
+          "after": "      <AdminBrand />"
+        },
+        {
+          "before": "import IdentityContextIcon from '@/components/IdentityContextIcon.vue';",
+          "after": "import AdminBrand from '@/components/AdminBrand.vue';\nimport IdentityContextIcon from '@/components/IdentityContextIcon.vue';"
+        },
+        {
+          "before": "minWidth: '340px'",
+          "after": "minWidth: '316px'"
+        },
+        {
+          "before": "        <template #panelTopContent><div class=\"identity-panel-heading\">切换身份</div></template>",
+          "after": "        <template #panelTopContent>\n          <div class=\"identity-panel-heading\"><SwapIcon aria-hidden=\"true\" />切换身份</div>\n        </template>"
+        },
+        {
+          "before": "      <div class=\"user-entry\">\n        <t-avatar size=\"small\">{{ avatarText }}</t-avatar>\n        <div class=\"user-meta\">\n          <span class=\"user-name\">{{ loginUser.name }}</span>\n          <span class=\"user-role\">{{ roleText }}</span>\n        </div>\n      </div>",
+          "after": "      <div class=\"user-meta\">\n        <span class=\"user-name\" :title=\"loginUser.name\">{{ loginUser.name }}</span>\n        <span class=\"user-role\" :title=\"roleText\">{{ roleText }}</span>\n        <svg class=\"account-paw\" viewBox=\"0 0 46 42\" fill=\"currentColor\" aria-hidden=\"true\">\n          <ellipse cx=\"7\" cy=\"18\" rx=\"4\" ry=\"6\" transform=\"rotate(-28 7 18)\"/>\n          <ellipse cx=\"16\" cy=\"9\" rx=\"4.5\" ry=\"6.5\" transform=\"rotate(-14 16 9)\"/>\n          <ellipse cx=\"29\" cy=\"9\" rx=\"4.5\" ry=\"6.5\" transform=\"rotate(14 29 9)\"/>\n          <ellipse cx=\"39\" cy=\"18\" rx=\"4\" ry=\"6\" transform=\"rotate(28 39 18)\"/>\n          <path d=\"M9 33Q9 28 16 22C20 17 26 17 30 22Q37 28 37 33Q36 40 29 38Q23 36 17 38Q10 40 9 33\"/>\n        </svg>\n      </div>"
+        },
+        {
+          "before": "import { computed, onMounted, ref } from 'vue';",
+          "after": "import { SwapIcon } from 'tdesign-icons-vue-next';\nimport { computed, onMounted, ref } from 'vue';"
+        },
+        {
+          "before": "const avatarText = computed(() => loginUser.value.name.trim().slice(0, 1) || '管');\nconst storeTypeLabels:",
+          "after": "const storeTypeLabels:"
+        },
+        {
+          "before": "const identityIcon = (\n  context: Pick<IdentityContext, 'storeId' | 'storeName' | 'storeType'>,\n): 'city' | 'storefront' | 'city-8' =>\n  context.storeId || context.storeName ? (context.storeType === 'factory' ? 'city' : 'storefront') : 'city-8';\n",
+          "after": "const identityIcon = (\n  context: Pick<IdentityContext, 'clientCode' | 'tenantId' | 'storeId' | 'storeName' | 'storeType'>,\n): 'undertake-delivery' | 'chart-line-board' | 'city' | 'storefront' | 'city-8' => {\n  if (context.clientCode === 'supply-chain') return 'undertake-delivery';\n  if (context.storeId || context.storeName) return context.storeType === 'factory' ? 'city' : 'storefront';\n  return context.tenantId ? 'city-8' : 'chart-line-board';\n};\n"
+        },
+        {
+          "before": ".identity-option-icon {\n  color: var(--td-text-color-secondary);\n  background: #f0f2f5;\n}\n\n.identity-panel-heading {\n  margin: 0 var(--td-comp-margin-s);\n  padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-s);\n  border-bottom: 1px solid var(--td-component-stroke);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n\n.identity-static {\n  display: flex;\n  align-items: center;\n}\n\n.identity-lines {\n  display: flex;",
+          "after": ".identity-lines {\n  display: flex;"
+        },
+        {
+          "before": ":global(.zdm-identity-popup .t-select-option) {\n  height: auto;\n  position: relative;\n  min-height: var(--td-comp-size-xxxxl);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);\n}\n\n:global(.zdm-identity-popup .t-select-option > span) {\n  width: 100%;\n}\n\n.identity-option-layout {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: var(--td-comp-margin-m);\n}\n\n.identity-option-layout > .identity-lines {\n  flex: 1;\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)) {\n  margin-top: calc(var(--td-comp-margin-s) * 2 + 1px);\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)::before) {\n  position: absolute;\n  top: calc(-1 * var(--td-comp-margin-s) - 1px);\n  right: 0;\n  left: 0;\n  height: 1px;\n  background: var(--td-component-stroke);\n  content: '';\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)),\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled):hover) {\n  background-color: #ebf3fe;\n  color: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-name),\n:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {\n  color: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {\n  background: #e2edfe;\n}\n\n/* Approved C uses a blue tint locally; the project theme remains unchanged. */\n:global(.t-popup[data-popper-placement] .zdm-identity-popup.t-popup__content) {\n  margin: 0;\n  max-height: min(600px, calc(100vh - 88px));\n  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);\n  border: 1px solid var(--td-component-stroke);\n  border-radius: var(--td-radius-default);\n  background: var(--td-bg-color-container);\n}\n\n:global(.zdm-identity-popup .t-select__list) {\n  padding: var(--td-comp-paddingTB-s);\n}\n\n:global(.zdm-identity-popup .t-select-option + .t-select-option:not(:has(.identity-section-start))) {\n  margin-top: var(--td-comp-margin-xxs);\n}\n\n",
+          "after": "/* The Select popup is teleported outside the header. Keep its rules local to the identity popup. */\n:global(.t-popup .zdm-identity-popup.t-popup__content) {\n  padding: 0;\n  margin: 0;\n  max-height: min(600px, calc(100vh - 88px));\n  overflow: hidden;\n  border: 1px solid var(--td-component-border);\n  border-radius: var(--td-radius-large);\n  background: var(--td-bg-color-container);\n  box-shadow: var(--td-shadow-2);\n}\n\n:global(.zdm-identity-popup .t-select__dropdown-inner) {\n  /* Leave the 44px heading visible while scrolling long lists. */\n  max-height: min(554px, calc(100vh - 134px));\n  overflow-y: auto;\n}\n\n:global(.zdm-identity-popup .t-select__list) {\n  padding: 0;\n  background: linear-gradient(90deg, #eef3fc 58px, white 58px);\n}\n\n.identity-panel-heading {\n  position: relative;\n  display: flex;\n  height: 44px;\n  padding-left: 72px;\n  background: linear-gradient(90deg, #eef3fc 58px, white 58px);\n  align-items: center;\n  border-bottom: 1px solid var(--td-component-border);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n\n.identity-panel-heading .t-icon {\n  position: absolute;\n  left: 20px;\n  color: var(--td-brand-color);\n  font-size: 22px;\n}\n\n:global(.zdm-identity-popup .t-select-option) {\n  position: relative;\n  height: auto;\n  min-height: 60px;\n  padding: 12px 16px 12px 12px;\n  border-radius: 0;\n}\n\n:global(.zdm-identity-popup .t-select-option + .t-select-option) {\n  margin-top: 0;\n}\n\n:global(.zdm-identity-popup .t-select-option > span) {\n  display: block;\n  width: 100%;\n  min-width: 0;\n}\n\n.identity-option-layout {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: 26px;\n}\n\n.identity-option-layout > .identity-lines {\n  flex: 1;\n}\n\n.identity-option-icon {\n  width: 34px;\n  height: 34px;\n  color: var(--td-text-color-secondary);\n  background: transparent;\n}\n\n:global(.zdm-identity-popup .identity-option-icon .identity-glyph) {\n  width: 20px;\n  height: 20px;\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)) {\n  border-top: 1px solid var(--td-component-border);\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)) {\n  background: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected :is(.identity-name, .identity-current-check, .identity-option-icon)) {\n  color: white;\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-type) {\n  color: #e4f1ff;\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected.t-is-hover) {\n  outline: 1px solid var(--td-brand-color-focus);\n  outline-offset: -1px;\n}\n\n"
+        },
+        {
+          "before": ".user-entry {\n  width: max-content;\n  flex: 0 0 auto;\n}\n\n.user-meta {\n  display: flex;\n  flex: 0 0 auto;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  line-height: var(--td-line-height-body-medium);\n  white-space: nowrap;\n}\n\n.user-name {\n  color: var(--td-text-color-primary);\n  font: var(--td-font-body-medium);\n}\n\n.user-role {\n  color: var(--td-text-color-placeholder);\n  font: var(--td-font-body-small);\n  white-space: nowrap;\n}\n",
+          "after": ".admin-layout > .top-nav .top-actions {\n  gap: 12px;\n  max-width: 53vw;\n}\n\n.user-meta {\n  display: flex;\n  position: relative;\n  flex: 0 1 auto;\n  min-width: 0;\n  height: 38px;\n  align-items: center;\n  gap: 10px;\n  padding: 0 16px 0 42px;\n  border-radius: 24px;\n  color: #163861;\n  background: #eef5ff;\n}\n\n.account-paw {\n  position: absolute;\n  left: 11px;\n  width: 22px;\n  color: #f09339;\n  transform: rotate(-16deg);\n}\n\n.user-name,\n.user-role {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.user-name {\n  max-width: 132px;\n  font: var(--td-font-mark-medium);\n}\n\n.user-role {\n  max-width: min(200px, 18vw);\n  padding-left: 10px;\n  border-left: 1px solid #bbcde4;\n  color: #395a83;\n  font: var(--td-font-body-small);\n}\n"
         }
       ]
     },
@@ -9485,7 +9537,7 @@
     },
     "src/pages/login/index.vue": {
       "baseSha256": "cbb0906fa885fadfd32546823cb5ef2ca19e52d12be1e4a3e0bcc33712c6416c",
-      "patchCount": 10,
+      "patchCount": 12,
       "patches": [
         {
           "before": "\n        <t-form-item class=\"btn-container\">\n          <t-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :loading=\"submitting\">登录</t-button>\n        </t-form-item>\n      </t-form>\n",
@@ -9526,6 +9578,14 @@
         {
           "before": "const stopCounter = () => {",
           "after": "for (const field of ['phone', 'verifyCode'] as const) {\n  watch(() => formData[field], () => formRef.value?.clearValidate([field]));\n}\n\nconst stopCounter = () => {"
+        },
+        {
+          "before": "<template>\n  <main class=\"login-wrapper light\">\n    <header class=\"login-header\">\n      <div class=\"brand-mark\">装点猫</div>\n      <span>管理后台</span>\n    </header>\n\n    <section class=\"login-container\" aria-label=\"登录\">\n      <div class=\"title-container\">\n        <h1 class=\"title margin-no\">欢迎登录</h1>\n        <h2 class=\"title\">装点猫管理后台</h2>\n      </div>\n\n      <t-form\n        ref=\"formRef\"\n        class=\"item-container login-phone\"\n        :data=\"formData\"\n        :rules=\"FORM_RULES\"\n        label-width=\"0\"\n        @submit=\"onSubmit\"\n      >\n        <t-form-item name=\"phone\">\n          <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n            <template #prefix-icon>\n              <t-icon name=\"mobile\" />\n            </template>\n          </t-input>\n        </t-form-item>\n\n        <t-form-item class=\"verification-code\" name=\"verifyCode\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </t-form-item>\n\n        <div class=\"check-container remember-account\">\n          <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n        </div>\n\n        <t-form-item class=\"btn-container\">\n          <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n        </t-form-item>\n      </t-form>\n    </section>\n  </main>\n</template>\n\n<script setup lang=\"ts\">\n",
+          "after": "<template>\n  <SkyLoginScene>\n    <t-form\n      ref=\"formRef\"\n      class=\"login-form\"\n      :data=\"formData\"\n      :rules=\"FORM_RULES\"\n      label-width=\"0\"\n      @submit=\"onSubmit\"\n    >\n      <t-form-item name=\"phone\">\n        <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n          <template #prefix-icon>\n            <MobileIcon />\n          </template>\n        </t-input>\n      </t-form-item>\n\n      <t-form-item name=\"verifyCode\">\n        <div class=\"code-row\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </div>\n      </t-form-item>\n\n      <div class=\"remember\">\n        <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n      </div>\n\n      <t-form-item>\n        <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n      </t-form-item>\n    </t-form>\n  </SkyLoginScene>\n</template>\n\n<script setup lang=\"ts\">\nimport { MobileIcon } from 'tdesign-icons-vue-next';\nimport SkyLoginScene from './SkyLoginScene.vue';\n"
+        },
+        {
+          "before": "<style scoped>\n.login-wrapper {\n  position: relative;\n  min-height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  background-color: var(--td-bg-color-container);\n  background-image: url('@/assets/assets-login-bg-white.png');\n  background-position: 100% center;\n  background-size: cover;\n}\n\n.login-header {\n  height: 64px;\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  padding: 0 5%;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-title-medium);\n}\n\n.brand-mark {\n  height: 32px;\n  min-width: 82px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border-radius: var(--td-radius-medium);\n  color: var(--td-text-color-anti);\n  background: var(--td-brand-color);\n  font: var(--td-font-title-small);\n}\n\n.login-container {\n  position: absolute;\n  top: 22%;\n  left: 5%;\n  width: min(400px, calc(100vw - 48px));\n}\n\n.title-container .title {\n  margin: var(--td-comp-margin-xs) 0 0;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-headline-large);\n  letter-spacing: 0;\n}\n\n.title-container .title.margin-no {\n  margin-top: 0;\n}\n\n.item-container {\n  width: 100%;\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n.verification-code {\n  display: flex;\n  align-items: center;\n}\n\n.verification-code :deep(.t-form__controls) {\n  width: 100%;\n}\n\n.verification-code :deep(.t-form__controls-content) {\n  display: flex;\n  gap: var(--td-comp-margin-l);\n}\n\n.verification-code :deep(.t-button) {\n  width: 128px;\n  flex-shrink: 0;\n}\n\n.check-container {\n  margin-top: var(--td-comp-margin-xs);\n  font: var(--td-font-body-medium);\n  color: var(--td-text-color-secondary);\n}\n\n.btn-container {\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n@media (max-width: 720px) {\n  .login-wrapper {\n    background-position: 58% center;\n  }\n\n  .login-container {\n    top: 18%;\n  }\n\n  .title-container .title {\n    font: var(--td-font-headline-medium);\n  }\n}\n</style>\n",
+          "after": "<style scoped>\n.login-form { position: relative; }\n.code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }\n.remember { display: flex; margin-bottom: 24px; }\n@media (max-width: 440px) {\n  .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }\n}\n</style>\n"
         }
       ]
     },
@@ -10822,7 +10882,7 @@
     },
     {
       "source": "src/router/index.ts",
-      "sha256": "90a12135522f37b701fc3266966706bd0a027eadc6f6d67aa77f72f986373a5a",
+      "sha256": "535061ca3905e0f11faa71f9b127ad66ac25cda18bb5e4288d5799f523d350f1",
       "pages": {},
       "beforeChanges": {}
     },

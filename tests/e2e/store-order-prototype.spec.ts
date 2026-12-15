@@ -350,6 +350,8 @@ test('a superseded sales query cannot replace the current tab data', async ({ pa
   const orders = [salesOrderFixture(1), salesOrderFixture(2, { status: 'shipped' })];
   let release: () => void = () => {};
   let begin: () => void = () => {};
+  let settle: () => void = () => {};
+  const settled = new Promise<void>((resolve) => { settle = resolve; });
   const waiting = new Promise<void>((resolve) => { begin = resolve; });
   const hold = new Promise<void>((resolve) => { release = resolve; });
   await page.route(salesOrdersApi, async (route) => {
@@ -359,15 +361,23 @@ test('a superseded sales query cannot replace the current tab data', async ({ pa
       await hold;
     }
     await route.fulfill({ json: { code: 0, data: salesOrdersPage(orders, query) } }).catch(() => {});
+    if (query.get('keyword')) settle();
   });
   await page.goto(salesPage);
   await expect(page.getByText(orders[0]!.number, { exact: true })).toBeVisible();
   await page.getByPlaceholder(/订单号.*客户姓名.*联系电话/).fill('接口客户');
+  // Switch tabs within the 200 ms before the loading overlay intercepts clicks.
+  // Keep browser time still while Playwright and the network process the two actions.
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
   await page.getByRole('button', { name: '查询', exact: true }).click();
   await waiting;
   await page.locator('.t-tabs__nav-item').filter({ hasText: '已发货（1）' }).click();
+  await page.clock.resume();
   await expect(page.getByText(orders[1]!.number, { exact: true })).toBeVisible();
   release();
+  await settled;
   await expect(page.getByText(orders[1]!.number, { exact: true })).toBeVisible();
   await expect(page.getByText(orders[0]!.number, { exact: true })).toHaveCount(0);
 });
