@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收银台 · 订单负责人方案对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f3f5;color:#1d2129;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:1224px;margin:auto;padding:28px 24px}
+header,nav,.links{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header{justify-content:space-between}
+h1{font-size:23px;margin:0;font-weight:600}
+a{color:#0052d9;text-decoration:none}
+a:hover{text-decoration:underline}
+#try{padding:7px 17px;background:#0052d9;color:white;border-radius:4px}
+nav{margin-top:16px;gap:0 28px;border-bottom:1px solid #dcdfe5}
+nav a{padding:10px 0;border-bottom:2px solid transparent;color:#505764}
+nav [aria-current]{color:#0052d9;border-color:currentColor;font-weight:600}
+p{color:#555d69;margin:14px 0 0}
+section{display:grid;grid-template-columns:5fr 4fr;gap:24px}
+article{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+figure{margin:0}
+figcaption{padding:14px 0 7px;font-weight:600}
+img{width:100%;display:block}
+figure a{display:block;overflow:hidden}
+.default img{margin:-4% 0 -23%}
+.open img{margin:-5% 0 -23%}
+.changed img{margin:-4% 0 0}
+footer{margin-top:18px;color:#555d69}
+@media(max-width:850px){section{display:block}main{padding:16px}aside{max-width:512px}}
+</style>
+<main>
+<header><h1>收银台 · 订单负责人</h1><div class="links"><a id="full">查看收银台全图</a><a id="try">试选负责人</a></div></header>
+<nav aria-label="布局方案"></nav>
+<p></p>
+<section>
+<article>
+<figure class="default"><figcaption>默认显示登录员工</figcaption><a><img src="01-default.png" alt="登录员工林晓雨"></a></figure>
+<figure class="open"><figcaption>点击后展开本店员工列表</figcaption><a><img src="01-open.png" alt="员工列表"></a></figure>
+<figure class="changed"><figcaption>选中陈佳宁后自动收起</figcaption><a><img src="01-changed.png" alt="负责人已切换为陈佳宁"></a></figure>
+</article>
+<aside><figure><figcaption>核对订单</figcaption><a><img src="01-review.png" alt="核对订单弹框"></a></figure></aside>
+</section>
+<footer>本地模拟预览 · 6 名员工。点击「试选负责人」，更换姓名后点「下单」查看弹框。「确认」只关闭弹框。</footer>
+</main>
+<script>
+const plans=[
+  ['左右分列','推荐。负责人靠左，原有操作靠右。核对时姓名与数量、总价一起显示，滚动商品明细时依然可见。'],
+  ['操作靠右','适合习惯在右侧操作的收银员。姓名紧邻备注，弹框标题旁可直接核对，长姓名会占用标题空间。'],
+  ['负责人单列','适合经常交接的门店。负责人独占一行，弹框中放在明细之前，商品列表会少一行空间。'],
+  ['负责人和备注相邻','适合需要同步交代订单细节的场景。手动添加留在右侧，弹框里姓名靠近备注，位置较低。'],
+  ['姓名靠右','适合按字段逐项核对。标签和姓名分列，弹框内姓名与确认按钮同排，收银台多用一行。']
+];
+const nav=document.querySelector('nav');
+plans.forEach(([name],i)=>{
+  const a=document.createElement('a');
+  a.href='#0'+(i+1);
+  a.textContent='0'+(i+1)+' '+name;
+  nav.append(a);
+});
+function update(){
+  const index=Math.max(0,plans.findIndex((_,i)=>location.hash==='#0'+(i+1)));
+  const id='0'+(index+1);
+  Array.from(nav.children).forEach((a,i)=>i===index?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  document.querySelector('p').textContent=plans[index][1];
+  document.querySelector('#try').href='preview.html?plan='+(index+1);
+  document.querySelector('#full').href=id+'.png';
+  document.querySelectorAll('figure a').forEach((a,i)=>{
+    a.href=id+'-'+['default','open','changed','review'][i]+'.png';
+    a.firstChild.src=a.href;
+  });
+}
+window.addEventListener('hashchange',update);
+update();
+</script>
+</html>
