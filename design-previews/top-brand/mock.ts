@@ -1,0 +1,15 @@
+import { ref } from 'vue';
+import IdentityContextIcon from '@/components/IdentityContextIcon.vue';
+import Brand from './Brand.vue';
+defineProps<{ version: number }>();
+const loginUser = { name: '赵云', identityId: 1 };
+const avatarText = '赵', roleText = '管理员';
+const currentIdentityLabel = '赵云的01号门店', currentIdentityType = '门店端 · 合伙人门店';
+const identityOptions = [{ value: 1, label: currentIdentityLabel, name: currentIdentityLabel, type: currentIdentityType, icon: 'storefront' }];
+const switchableIdentityContexts = [{ identityId: 1 }, { identityId: 2 }];
+const selectedIdentityId = ref(1), identitySelectorOpen = ref(false), identityPointerFocus = ref(false);
+const switchingIdentity = false, identityIndicator = false, logoutIndicator = false, loggingOut = false;
+const identityIcon = () => 'storefront';
+const buttonTheme = () => 'default';
+const handleIdentityChange = () => {};
+const handleLogout = () => {};
