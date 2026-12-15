@@ -467,13 +467,17 @@ test('payment configuration starts empty and supports CRUD without rewriting his
 test('order number copies in full and manual items use the cashier default image', async ({ page }) => {
   await setup(page);
   const order = salesOrderFixture(1);
-  order.lines[0] = { ...order.lines[0]!, name: '榻榻米', sku: '', imageUrl: null };
+  order.lines[0] = { ...order.lines[0]!, name: '榻榻米', manualEntry: true, sku: '', imageUrl: null };
   await installSalesOrdersMock(page, [order]);
   await page.goto(salesPage);
   const card = page.locator('.order-card');
   const copy = card.getByRole('button', { name: `复制订单号 ${order.number}`, exact: true });
   await expect(copy.locator('svg')).toHaveCSS('width', '10px');
   await expect(copy.locator('svg')).toHaveCSS('height', '10px');
+  const number = await card.getByText(order.number, { exact: true }).boundingBox();
+  const icon = await copy.locator('svg').boundingBox();
+  expect(Math.abs(number!.y + number!.height / 2 - icon!.y - icon!.height / 2)).toBeLessThan(1);
+  await expect(card.getByText('定制商品')).toHaveCount(0);
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -484,10 +488,40 @@ test('order number copies in full and manual items use the cashier default image
   await expect(page.locator('body')).toHaveAttribute('data-copied-number', order.number);
   await expect(page.getByText('订单号已复制', { exact: true })).toBeVisible();
   await card.locator('.order-toggle').click();
+  await expect(card.locator('.order-product__details')).toHaveText('手动添加');
+  await expect(card.locator('.order-product__sku')).toHaveCount(0);
   const image = card.getByRole('img', { name: '榻榻米', exact: true });
   await expect(image).toBeVisible();
   await expect(image).toHaveAttribute('src', /store-services\/default-image\.png/);
   await expect(card.getByRole('button', { name: '查看榻榻米大图' })).toHaveCount(0);
+});
+
+test('customized lines keep their source tags and summarize only active quantities per order', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1, { quantity: 6, pending: 6 });
+  const item = order.lines[0]!;
+  order.lines = [
+    { ...item, customized: true, quantity: 4, cancelled: 1, pending: 3 },
+    { ...item, id: '1-2', manualEntry: true, customized: true, sku: '', quantity: 2, pending: 2 },
+    { ...item, id: '1-3', customized: true, cancelled: 1, pending: 0 },
+    { ...item, id: '1-4' },
+  ];
+  await installSalesOrdersMock(page, [order, salesOrderFixture(2)]);
+  await page.goto(salesPage);
+  const card = page.locator('[data-order-id="1"]');
+  const summary = card.locator('.order-metric').filter({ hasText: '定制商品' });
+  const reminder = card.locator('.order-card__identity').getByText('含定制商品', { exact: true });
+  await expect(reminder).toBeVisible();
+  await expect(summary).toContainText('2 项（共 5 件）');
+  await expect(page.locator('[data-order-id="2"]').getByText('定制商品')).toHaveCount(0);
+  await card.locator('.order-toggle').click();
+  await expect(summary).toBeVisible();
+  await expect(reminder).toBeVisible();
+  const details = card.locator('.order-product__details');
+  await expect(details.nth(0).locator('.order-product__sku + .t-tag')).toHaveText('定制');
+  await expect(details.nth(1).locator('.t-tag')).toHaveText(['手动添加', '定制']);
+  await expect(details.nth(1).locator('.order-product__sku')).toHaveCount(0);
+  await expect(details.nth(3)).toHaveText('SKU-ORDER');
 });
 
 test('partitioned order cards retain summaries and independently toggle product details', async ({ page }) => {

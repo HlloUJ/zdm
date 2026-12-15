@@ -233,6 +233,8 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     mvc.perform(get(BASE)).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.items[0].creator").value("导购"))
         .andExpect(jsonPath("$.data.items[0].number").value(order.get("order_no")))
+        .andExpect(jsonPath("$.data.items[0].lines[0].manualEntry").value(true))
+        .andExpect(jsonPath("$.data.items[0].lines[0].customized").value(true))
         .andExpect(jsonPath("$.data.items[0].lines[0].name").value("现场样品"));
   }
 
@@ -464,6 +466,8 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.owners.length()").value(1))
         .andExpect(jsonPath("$.data.items[0].number").value("XS-OWN"))
         .andExpect(jsonPath("$.data.items[0].phone").value("138****2222"))
+        .andExpect(jsonPath("$.data.items[0].lines[0].manualEntry").value(false))
+        .andExpect(jsonPath("$.data.items[0].lines[0].customized").value(false))
         .andExpect(jsonPath("$.data.items[0].lines[0].name").value("商品快照"));
     mvc.perform(get(BASE).param("status", "shipped")).andExpect(status().isForbidden());
     mvc.perform(get(BASE).param("owner", Long.toString(COWORKER)))

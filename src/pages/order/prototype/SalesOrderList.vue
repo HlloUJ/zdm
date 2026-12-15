@@ -25,7 +25,7 @@
     <AdminListPage
       :table-props="{
         rowKey: 'id',
-        data: rows,
+        data: orderRows,
         columns: [{ colKey: 'order', title: '' }],
         showHeader: false,
         tableLayout: 'fixed',
@@ -56,6 +56,7 @@
               <t-tag theme="primary" variant="light">{{
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
+              <t-tag v-if="order.customItems" theme="primary" variant="dark">含定制商品</t-tag>
             </div>
             <t-button
               :theme="buttonTheme('view')"
@@ -86,7 +87,7 @@
             </div>
           </div>
           <div class="metric-band" :class="{ lean: !isExpanded(order.id) }">
-            <div class="order-summary__business">
+            <div class="order-summary__business" :class="{ 'has-custom-items': order.customItems }">
               <div class="order-metric">
                 <div class="order-metric__label">成交金额</div>
                 <div class="money">
@@ -111,6 +112,10 @@
                   ><span class="order-metric__progress-label">{{ shipmentLabel(order) }}</span>
                 </div>
                 <t-progress :percentage="orderProgress(order)" :label="false" size="small" />
+              </div>
+              <div v-if="order.customItems" class="order-metric order-metric--custom">
+                <div class="order-metric__label">定制商品</div>
+                <div>{{ order.customItems }} 项（共 {{ order.customQuantity }} 件）</div>
               </div>
               <div class="order-metric">
                 <div class="order-metric__label">异常</div>
@@ -156,8 +161,12 @@
                     </span>
                     <img v-else class="order-product__image" :src="defaultProductImage" :alt="row.name" />
                     <div class="order-product__text">
-                      <span class="order-product__name">{{ row.name }}</span
-                      ><span class="order-product__sku">{{ row.sku || '—' }}</span>
+                      <span class="order-product__name">{{ row.name }}</span>
+                      <div class="order-product__details">
+                        <t-tag v-if="row.manualEntry" class="order-product__manual" size="small" theme="warning" variant="light">手动添加</t-tag>
+                        <span v-else class="order-product__sku">{{ row.sku || '—' }}</span>
+                        <t-tag v-if="row.customized" size="small" theme="primary" variant="light">定制</t-tag>
+                      </div>
                     </div>
                   </div></template
                 >
@@ -226,6 +235,11 @@ const emit = defineEmits<{
   pageChange: [info: PageInfo];
   expandChange: [id: string];
 }>();
+const orderRows = computed(() => props.rows.map((order) => {
+  const customized = order.lines.filter((line) => line.customized && line.quantity > line.cancelled);
+  const quantity = customized.reduce((sum, line) => sum + line.quantity - line.cancelled, 0);
+  return { ...order, customItems: customized.length, customQuantity: quantity };
+}));
 const visiblePagination = computed(() => ({
   ...props.pagination,
   showJumper: false,
@@ -338,6 +352,8 @@ const goodsColumns = [
   margin-bottom: 0;
 }
 .order-card__identity strong {
+  display: inline-flex;
+  align-items: center;
   font: var(--td-font-mark-medium);
   color: var(--order-identity-color);
 }
@@ -362,6 +378,15 @@ const goodsColumns = [
   flex-direction: column;
   gap: var(--td-comp-margin-xs);
   min-width: 0;
+}
+.order-product__details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--td-comp-margin-s);
+}
+.order-product__manual.t-tag {
+  color: var(--td-warning-color-7);
 }
 .order-product__sku {
   font: var(--td-font-body-small);
@@ -498,6 +523,13 @@ const goodsColumns = [
   font: var(--td-font-body-small);
   margin-bottom: var(--td-comp-margin-xs);
 }
+.order-metric--custom,
+.order-metric--custom .order-metric__label {
+  color: var(--td-brand-color);
+}
+.order-metric--custom {
+  font: var(--td-font-mark-medium);
+}
 .money {
   display: flex;
   gap: var(--td-comp-margin-xs);
@@ -542,6 +574,11 @@ const goodsColumns = [
 }
 .lean .order-metric__label {
   margin-bottom: 0;
+}
+@container orders (width > 1040px) {
+  .order-summary__business.has-custom-items {
+    grid-template-columns: 1fr 1.12fr 1.3fr 0.9fr 0.65fr;
+  }
 }
 @container orders (max-width:1040px) {
   .order-summary__business {
