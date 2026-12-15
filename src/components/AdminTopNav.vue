@@ -1,8 +1,7 @@
 <template>
   <header class="top-nav">
     <div class="brand identity-brand">
-      <div class="brand-logo">装</div>
-      <div class="brand-title">装点猫</div>
+      <AdminBrand />
     </div>
     <div class="identity-context">
       <t-select
@@ -101,6 +100,7 @@
 
 <script setup lang="ts">
 import { useDelayedLoading } from '@/composables/useDelayedLoading';
+import AdminBrand from '@/components/AdminBrand.vue';
 import IdentityContextIcon from '@/components/IdentityContextIcon.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { adminFeedback } from '@/components/foundation';

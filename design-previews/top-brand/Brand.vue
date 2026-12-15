@@ -1,5 +1,6 @@
 <template>
-  <div class="lockup" :class="'mark-' + version" role="img" aria-label="装点猫">
+  <AdminBrand v-if="version === 2" class="mark-2" />
+  <div v-else class="lockup" :class="'mark-' + version" role="img" aria-label="装点猫">
     <svg v-if="version === 1" class="face" viewBox="385 322 788 746" aria-hidden="true">
       <defs>
         <clipPath :id="clip">
@@ -8,17 +9,6 @@
       </defs>
       <image :href="original" width="3483" height="1524" :clip-path="'url(#' + clip + ')'" />
       <path :d="face" fill="none" stroke="#342931" stroke-width="17" stroke-linejoin="round"/>
-    </svg>
-
-    <svg v-if="version === 2" class="face plush" viewBox="834 198 378 360" aria-hidden="true">
-      <defs>
-        <clipPath :id="clip">
-          <path d="M919 282Q936 229 979 219Q984 204 1003 208L1007 213Q1074 212 1089 270Q1109 274 1125 284
-          Q1179 274 1190 297Q1202 334 1170 387Q1177 419 1169 445L1202 455Q1196 462 1175 476L1197 489
-          Q1130 544 1029 547Q928 548 852 489L875 475L844 455L879 444Q873 416 880 390Q837 320 852 294Q871 276 919 282Z" />
-        </clipPath>
-      </defs>
-      <image :href="plush" width="1536" height="1024" :clip-path="'url(#' + clip + ')'" />
     </svg>
 
     <template v-if="version === 3">
@@ -66,7 +56,7 @@
 import { useId } from 'vue';
 import original from '../login/art/logo.png';
 import peek from '../login/art/peek.png';
-import plush from '@/pages/login/airy.png';
+import AdminBrand from '@/components/AdminBrand.vue';
 defineProps<{ version: number }>();
 const clip = 'mask-' + useId();
 const face = 'M562 499Q575 475 646 395Q665 362 804 371Q858 373 870 470Q922 470 970 494Q1040 475 1117 512Q1118 620 1062 701L1055 696Q1065 746 1058 823L1140 846Q1092 854 1076 879Q1080 896 1116 906Q986 1024 779 1026Q562 1026 440 904Q475 898 480 877Q472 854 411 845L497 822Q493 769 498 707L489 714Q440 648 429 526Q490 493 562 499Z';
@@ -85,8 +75,6 @@ const face = 'M562 499Q575 475 646 395Q665 362 804 371Q858 373 870 470Q922 470 9
   color: #16395d;
 }
 .face { width: 36px; flex: none; }
-.plush { width: 37px; }
-.mark-2 { color: #17263c; }
 .mark-3 { justify-content: center; align-items: flex-end; padding-bottom: 1px; }
 .peek { position: absolute; width: 35px; top: -1px; }
 .paws { position: absolute; z-index: 2; width: 48px; top: 20px; }

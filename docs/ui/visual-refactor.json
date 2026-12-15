@@ -495,6 +495,20 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  }\n};\n\nconst handleLogout = async () => {\n  await logout();\n  adminFeedback.success('已退出登录');\n  await router.replace('/login');\n};\n\nonMounted(async () => {\n",
           "after": "  }\n};\n\nconst loggingOut = ref(false);\nconst handleLogout = async () => {\n  if (loggingOut.value) return;\n  loggingOut.value = true;\n  try {\n    await logout();\n    adminFeedback.success('已退出登录');\n    await router.replace('/login');\n  } finally {\n    loggingOut.value = false;\n  }\n};\n\nonMounted(async () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏品牌区采用 02 毛绒头像与原生字标，保留身份和账号操作。",
+          "before": "      <div class=\"brand-logo\">装</div>\n      <div class=\"brand-title\">装点猫</div>",
+          "after": "      <AdminBrand />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏品牌区采用 02 毛绒头像与原生字标，保留身份和账号操作。",
+          "before": "import IdentityContextIcon from '@/components/IdentityContextIcon.vue';",
+          "after": "import AdminBrand from '@/components/AdminBrand.vue';\nimport IdentityContextIcon from '@/components/IdentityContextIcon.vue';"
         }
       ]
     },

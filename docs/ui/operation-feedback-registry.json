@@ -236,6 +236,10 @@
       "script": "6c9b55ae88f5a4b0563c8727739a4f2ce2f38d2375471982531fa890024fef40",
       "actions": {}
     },
+    "src/components/AdminBrand.vue": {
+      "script": "9114e80048531b585b4cdeed6a81a9894010632a5a383a2839dd4f51c75fcde9",
+      "actions": {}
+    },
     "src/components/AdminSideMenu.vue": {
       "script": "1f2cb6be8611263c9beefd844d83533e7031bea7179dd9c71d0b887c80e4fc36",
       "actions": {
@@ -246,7 +250,7 @@
       }
     },
     "src/components/AdminTopNav.vue": {
-      "script": "534c0cf4b4626d431d1d1e9d7f1485cd4d09de824c9cfb1fe12bf1dd70f3e2a2",
+      "script": "bfaa9ce45c54b463d54b5ba9c05c67be104d60184bf16e79b45b4777e0dcc2fc",
       "actions": {
         "change → handleIdentityChange": "single",
         "click → handleLogout": "single",
@@ -2191,7 +2195,7 @@
     },
     "src/components/AdminTopNav.vue": {
       "baseSha256": "9677f792262aaf73a7701fa412194f10bc5621bf49976bedb26ae57b6a17f70f",
-      "patchCount": 6,
+      "patchCount": 8,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2222,6 +2226,14 @@
         {
           "before": "  }\n});\n</script>\n\n",
           "after": "  }\n});\n\nconst logoutIndicator = useDelayedLoading(() => Boolean(loggingOut.value));\nconst identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.value));\n</script>\n\n"
+        },
+        {
+          "before": "      <div class=\"brand-logo\">装</div>\n      <div class=\"brand-title\">装点猫</div>",
+          "after": "      <AdminBrand />"
+        },
+        {
+          "before": "import IdentityContextIcon from '@/components/IdentityContextIcon.vue';",
+          "after": "import AdminBrand from '@/components/AdminBrand.vue';\nimport IdentityContextIcon from '@/components/IdentityContextIcon.vue';"
         }
       ]
     },

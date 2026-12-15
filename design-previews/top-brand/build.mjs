@@ -9,9 +9,9 @@ const root = resolve(here, '../..');
 const read = file => readFile(resolve(here, file), 'utf8');
 // Reuse the current top bar template and scoped styles, without bundling authentication or routing.
 const source = await read('../../src/components/AdminTopNav.vue');
-const original = source.match(/<div class="brand-logo">装<\/div>\s*<div class="brand-title">装点猫<\/div>/)?.[0];
-if (!original) throw Error('请核对顶栏的品牌结构');
-const nav = source.replace(original,
+const original = '<div class="brand-logo">装</div><div class="brand-title">装点猫</div>';
+if (!source.includes('<AdminBrand />')) throw Error('请核对顶栏的品牌结构');
+const nav = source.replace('<AdminBrand />',
   '<Brand v-if="version" :version="version" /><template v-else>' + original + '</template>')
   .replace(/<script setup lang="ts">[\s\S]*?<\/script>/, '<script setup lang="ts">\n' + await read('mock.ts') + '</script>');
 if (/services\/auth|useRouter/.test(nav)) throw Error('预览不应包含业务脚本');

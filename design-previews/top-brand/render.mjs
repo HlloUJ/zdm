@@ -1,7 +1,11 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 const out = name => fileURLToPath(new URL('review/'+name+'.png', import.meta.url));
+async function compare(name, image) {
+  assert(image.equals(await readFile(out(name))), name + ' 与定稿原图不一致');
+}
 const browser=await chromium.launch({headless:true});
 try {
   for(const dpr of [2,1]){
@@ -23,7 +27,7 @@ try {
     await page.locator('.sheet').waitFor();
     await ready();
     await page.mouse.move(0,0);
-    if(dpr===2) await page.locator('.sheet').screenshot({path:out('compare')});
+    if(dpr===2) await compare('compare', await page.locator('.sheet').screenshot());
     for(const width of [1280,1024,1745]){
       await page.setViewportSize({width,height:860});
       await page.locator('.pick').first().click();
@@ -53,8 +57,8 @@ try {
         assert.deepEqual(metrics,reference);
         assert.equal((await bar.locator('.identity-name').first().innerText()).trim(),'赵云的01号门店');
         if (width===1280 && dpr===2 && i) {
-          await page.screenshot({path:out('0'+i),clip:{x:0,y:0,width,height:224}});
-          await page.screenshot({path:out('brand-0'+i),clip:{x:0,y:0,width:350,height:64}});
+          await compare('0'+i, await page.screenshot({clip:{x:0,y:0,width,height:224}}));
+          await compare('brand-0'+i, await page.screenshot({clip:{x:0,y:0,width:350,height:64}}));
         }
       }
       await page.keyboard.press('ArrowLeft');
