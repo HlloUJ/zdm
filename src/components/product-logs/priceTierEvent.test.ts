@@ -27,6 +27,14 @@ describe('operations tier log snapshots', () => {
     expect(entry.changeDetails).toBe(original);
   });
 
+  it('accepts a stored sales field order as context but not a mixed reorder', () => {
+    const before = { sales: ['attribute_2', 'attribute_1'] };
+    const details = { 销售规格: specs, 层级价格: { before: tiers, after: [] } };
+    expect(priceTierEvent(log({ ...details, 字段顺序: { before, after: before } }))?.id).toBe(4);
+    expect(priceTierEvent(log({ ...details, 字段顺序: { before, after: { sales: [...before.sales].reverse() } } })))
+      .toBeUndefined();
+  });
+
   it('leaves coefficient changes, mixed edits, SKU deletions and incomplete history alone', () => {
     const changes = { 销售规格: specs, 层级价格: { before: [], after: tiers } };
     for (const entry of [

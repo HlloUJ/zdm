@@ -27,6 +27,29 @@ export async function checkPriceTierLogs(page: Page, api: string) {
     };
   }
   const records = [record(1, true, false), record(2, false, false), record(3, false, true)];
+  if (!slab) {
+    const both = (value: unknown) => ({ before: value, after: value });
+    const names = ['共享一', '共享二', '共享三', '专属一', '专属二', '专属三'];
+    const keys = names.map((_, i) => 'attribute_' + (i + 1));
+    const details = {
+      销售规格: both(variants.map((row, i) => ({
+        ...row, displayMode: 'layered', costPrice: 20000, stock: 5,
+        salesAttributes: Object.fromEntries(keys.map((key, j) => [key, names[j] + (i + 1)])),
+      }))),
+      规格维度: both(keys.slice(0, 2).map((key, i) => ({ key, name: names[i], values: [names[i] + 1, names[i] + 2] }))),
+      销售属性名称: both(Object.fromEntries(keys.map((key, i) => [key, names[i]]))),
+      字段顺序: both({ sales: [...keys.slice(0, 2), ...keys.slice(2).reverse()] }),
+      指导价: both(variants.map(({ skuId }) => ({ skuId, priceCoefficient: 5, price: 100000, priceSource: 'auto' }))),
+    };
+    const removal = JSON.parse(records[2].changeDetails);
+    const before = removal.层级价格.before;
+    const after = before.map((row: typeof empty & { skuId: number }) =>
+      row.storeLevelId === 5 && row.skuId === 12 ? { ...row, priceCoefficient: 2.2, price: 44000 } : row);
+    records.push(
+      { ...records[2], id: 4, operationSummary: '修改价格', changeDetails: JSON.stringify({ ...details, 层级价格: { before, after } }) },
+      { ...records[2], id: 5, changeDetails: JSON.stringify({ ...details, 层级价格: removal.层级价格 }) },
+    );
+  }
   await page.route('**/api/admin/' + api + '/operation-logs**', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
     const data = id ? records[id - 1] : { records, total: records.length };
@@ -64,6 +87,26 @@ export async function checkPriceTierLogs(page: Page, api: string) {
       await expect(dialog.locator('.change-side--before .sales-tier-deleted')).toHaveCount(0);
       await expect(after).toContainText('价格：150.00');
       await expect(after).toContainText('价格：200.00');
+    }
+    await dialog.getByRole('button', { name: '关闭', exact: true }).last().click();
+    await expect(dialog).not.toBeVisible();
+  }
+  if (slab) return;
+  for (const index of [3, 4]) {
+    await drawer.locator('tbody tr').nth(index).getByText('详情', { exact: true }).click();
+    for (const side of ['before', 'after']) {
+      const table = dialog.locator('.change-side--' + side);
+      await expect(table.getByRole('columnheader')).toHaveText([
+        '共享一', '共享二', '成本价', '指导价', '华东中心店', '华南中心店', '华中中心店', '数量', '专属三', '专属二', '专属一', '共享三',
+      ]);
+      await expect(table.getByText('价格：100000.00', { exact: true })).toHaveCount(2);
+      await expect(table.getByText('系数：5.00', { exact: true })).toHaveCount(2);
+      await expect(table).toContainText('专属三1');
+      await expect(table).toContainText('共享三2');
+      const changed = table.locator('.sales-value-changed');
+      await expect(changed).toHaveCount(index === 3 ? 1 : 0);
+      if (index === 3) await expect(changed).toContainText(side === 'before' ? '价格：-' : '价格：44000.00');
+      await expect(table.locator('.sales-tier-deleted')).toHaveCount(index === 4 && side === 'after' ? 2 : 0);
     }
     await dialog.getByRole('button', { name: '关闭', exact: true }).last().click();
     await expect(dialog).not.toBeVisible();

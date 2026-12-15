@@ -38,7 +38,9 @@ export function priceTierEvent(log: Operation) {
     if (slab) {
       if (Object.keys(changes).length !== 1 || affected.length !== 1) return;
     } else {
-      const fields = ['销售规格', '层级价格', '指导价', '规格维度', '销售属性名称'];
+      const fields = ['销售规格', '层级价格', '指导价', '规格维度', '销售属性名称', '字段顺序'];
+      const order = changes['字段顺序'];
+      if (order && JSON.stringify(order.before) !== JSON.stringify(order.after)) return;
       if (Object.keys(changes).some((key) => !fields.includes(key))) return;
       const variants = changes['销售规格'];
       if (!Array.isArray(variants?.before) || !Array.isArray(variants?.after) ||

@@ -85,7 +85,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     return values;
   }
 
-  private Map<String, String> salesAttributeNames(JsonNode variants) {
+  Map<String, String> salesAttributeNames(JsonNode variants) {
     Map<String, String> result = new LinkedHashMap<>();
     variants.forEach(variant -> variant.path("salesAttributes").fieldNames().forEachRemaining(key -> {
       if (result.containsKey(key) || !key.matches("attribute_[0-9]+")) { return; }
@@ -181,7 +181,8 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
   }
 
   void recordPriceOperation(FinishedProduct product, Map<String, Object> before, Map<String, Object> after, String summary) {
-    record(product, before, after, "PRICE_UPDATE", false, summary);
+    // Keep unchanged SKUs as context. Only the changed prices are highlighted.
+    record(product, before, after, "PRICE_UPDATE", true, summary);
   }
 
   private void record(FinishedProduct product, Map<String, Object> before, Map<String, Object> after,

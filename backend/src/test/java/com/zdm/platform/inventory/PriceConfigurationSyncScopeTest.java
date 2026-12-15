@@ -137,7 +137,7 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
 
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory"})
-  void variantTiersLogOncePerProductAndOnlyIncludeAffectedSkus(String kind) throws Exception {
+  void variantTiersLogOncePerProductAndOnlyChangeAffectedSkus(String kind) throws Exception {
     admin();
     product(kind, 99781, "warehouse", false);
     product(kind, 99782, "selling", false);
@@ -159,8 +159,9 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
 
     long configuration = create(kind, id).getId();
     var first = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
-    assertThat(first.path("after").size()).isEqualTo(2);
-    assertThat(first.at("/before/0/priceCoefficient").isNull()).isTrue();
+    assertThat(first.path("after")).filteredOn(row -> row.path("storeLevelId").asLong() == id).hasSize(2);
+    assertThat(first.path("before")).filteredOn(row -> row.path("storeLevelId").asLong() == id)
+        .hasSize(2).allMatch(row -> row.path("priceCoefficient").isNull());
     jdbc.update("UPDATE " + prices(kind) + " SET price_source='manual',source_configuration_id=NULL"
         + " WHERE sku_id=99781 AND store_level_id=?", id);
     update(kind, configuration, "1.8");
@@ -169,10 +170,19 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     assertThat(variantLogs(kind, 99782)).hasSize(3);
     assertThat(variantLogs(kind, 99783)).isEmpty();
     var changed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
-    assertThat(changed.path("after").size()).isEqualTo(1);
-    assertThat(changed.at("/after/0/skuId").asLong()).isEqualTo(99791L);
-    assertThat(changed.at("/before/0/price").decimalValue()).isEqualByComparingTo("24.68");
-    assertThat(changed.at("/after/0/price").decimalValue()).isEqualByComparingTo("22.21");
+    var oldPrices = changed.path("before");
+    var newPrices = changed.path("after");
+    assertThat(newPrices.size()).isEqualTo(oldPrices.size());
+    assertThat(newPrices).filteredOn(row -> row.path("storeLevelId").asLong() == id)
+        .extracting(row -> row.path("skuId").asLong()).containsExactly(99781L, 99791L);
+    var deltas = java.util.stream.IntStream.range(0, oldPrices.size())
+        .filter(i -> !oldPrices.get(i).equals(newPrices.get(i))).boxed().toList();
+    assertThat(deltas).hasSize(1);
+    int changedRow = deltas.getFirst();
+    assertThat(newPrices.get(changedRow).path("skuId").asLong()).isEqualTo(99791L);
+    assertThat(newPrices.get(changedRow).path("storeLevelId").asLong()).isEqualTo(id);
+    assertThat(oldPrices.get(changedRow).path("price").decimalValue()).isEqualByComparingTo("24.68");
+    assertThat(newPrices.get(changedRow).path("price").decimalValue()).isEqualByComparingTo("22.21");
     assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
         + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
         .containsExactly(new BigDecimal("20.00"), new BigDecimal("22.21"));
@@ -227,6 +237,78 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
       assertThat(before.get(index + 1).path("storeLevelName").asText()).isEqualTo("后一列");
       assertThat(change.path("after").get(index)).isEqualTo(before.get(index + 1));
       assertThat(log.at("/指导价/before/0/price").decimalValue()).isEqualByComparingTo("30");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  void priceChangesAndRemovalPreserveTheOrderedSalesSnapshot(String kind) throws Exception {
+    admin();
+    product(kind, 99781, "warehouse", false);
+    jdbc.update("""
+        INSERT INTO store_levels (id,name,sort_order,status) VALUES
+        (99770,'华东中心店',500,'enabled'),(99771,'华南中心店',501,'enabled'),
+        (99772,'华中中心店',502,'enabled'),(99773,'不可见级别',503,'disabled')
+        """);
+    jdbc.update("""
+        UPDATE %s SET spec_dimensions='[{"key":"attribute_1","name":"共享一"},{"key":"attribute_2","name":"共享二"}]',
+          attribute_display_order='{"sales":["attribute_1","attribute_2","attribute_6","attribute_4","attribute_5","attribute_3"]}',
+          attribute_template_snapshot='[{"attributeId":1,"name":"共享一"},{"attributeId":2,"name":"共享二"},
+            {"attributeId":3,"name":"共享三"},{"attributeId":4,"name":"专属一"},
+            {"attributeId":5,"name":"专属二"},{"attributeId":6,"name":"专属三"}]'
+        WHERE id=99781
+        """.formatted(products(kind)));
+    jdbc.update("""
+        UPDATE %s_product_variants SET display_mode='layered',variant_label='选项1 / 10001.00',cost_price=20000,stock=5,
+          sales_attributes='{"attribute_1":"选项1","attribute_2":"10001.00","attribute_3":"共享值",
+            "attribute_4":"选项2","attribute_5":"1.00","attribute_6":"专属值"}',
+          spec_group_ids='{"attribute_1":"g1","attribute_2":"g2"}' WHERE id=99781
+        """.formatted(kind));
+    jdbc.update("UPDATE " + kind + "_product_guide_prices SET cost_price=20000,price_coefficient=5,price=100000,"
+        + "price_source='auto' WHERE sku_id=99781");
+    price(kind, 99781, "manual");
+    long configId = create(kind, 99771L).getId();
+    update(kind, configId, "2.2");
+    levels.updateStatus(99771L, "disabled");
+    var logs = variantLogs(kind, 99781);
+    assertThat(logs).hasSize(3);
+    for (int i = 0; i < logs.size(); i++) {
+      var log = json.readTree(logs.get(i));
+      for (var field : List.of("销售规格", "销售属性名称", "字段顺序", "规格维度", "指导价")) {
+        assertThat(log.path(field).path("after")).isEqualTo(log.path(field).path("before"));
+      }
+      var variant = log.at("/销售规格/before/0");
+      assertThat(variant.path("displayMode").asText()).isEqualTo("layered");
+      assertThat(variant.path("salesAttributes").size()).isEqualTo(6);
+      assertThat(variant.at("/salesAttributes/attribute_6").asText()).isEqualTo("专属值");
+      assertThat(variant.at("/specGroupIds/attribute_1").asText()).isEqualTo("g1");
+      assertThat(variant.path("stock").asInt()).isEqualTo(5);
+      assertThat(variant.path("costPrice").decimalValue()).isEqualByComparingTo("20000");
+      assertThat(log.at("/销售属性名称/before").size()).isEqualTo(6);
+      assertThat(log.at("/销售属性名称/before/attribute_3").asText()).isEqualTo("共享三");
+      assertThat(log.at("/规格维度/before/1/name").asText()).isEqualTo("共享二");
+      assertThat(log.at("/字段顺序/before/sales/2").asText()).isEqualTo("attribute_6");
+      var guide = log.at("/指导价/before/0");
+      assertThat(guide.path("skuId").asLong()).isEqualTo(99781L);
+      assertThat(guide.path("priceCoefficient").decimalValue()).isEqualByComparingTo("5");
+      assertThat(guide.path("price").decimalValue()).isEqualByComparingTo("100000");
+      assertThat(guide.path("priceSource").asText()).isEqualTo("auto");
+      var before = log.at("/层级价格/before");
+      var after = log.at("/层级价格/after");
+      int target = before.findValuesAsText("storeLevelName").indexOf("华南中心店");
+      assertThat(target).isPositive();
+      assertThat(before.findValuesAsText("storeLevelName")).doesNotContain("不可见级别");
+      assertThat(before.get(target - 1).path("storeLevelName").asText()).isEqualTo("华东中心店");
+      assertThat(before.get(target - 1).path("priceSource").asText()).isEqualTo("manual");
+      assertThat(before.get(target - 1).path("price").decimalValue()).isEqualByComparingTo("20");
+      assertThat(before.get(target + 1).path("storeLevelName").asText()).isEqualTo("华中中心店");
+      assertThat(before.get(target + 1).path("price").isNull()).isTrue();
+      assertThat(after.get(target - 1)).isEqualTo(before.get(target - 1));
+      assertThat(after.get(i == 2 ? target : target + 1)).isEqualTo(before.get(target + 1));
+      if (i == 0) assertThat(before.get(target).path("price").isNull()).isTrue();
+      else assertThat(before.get(target).path("price").decimalValue()).isEqualByComparingTo(i == 1 ? "40000" : "44000");
+      if (i == 2) assertThat(after.findValuesAsText("storeLevelName")).doesNotContain("华南中心店");
+      else assertThat(after.get(target).path("price").decimalValue()).isEqualByComparingTo(i == 0 ? "40000" : "44000");
     }
   }
 
