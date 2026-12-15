@@ -1,0 +1,74 @@
+html { overflow-y: auto; scrollbar-gutter: auto; }
+.sky.original {
+  --form-width: min(368px, 37vw);
+  --form-start: calc(23.5vw - var(--form-width) / 2);
+  background: #b9dbf8;
+  color: #143e69;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-items: center;
+  padding-block: 92px;
+  overflow: clip;
+}
+.sky.original .signature {
+  position: absolute;
+  left: var(--form-start);
+  top: clamp(30px, 5vh, 60px);
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-m);
+  font: var(--td-font-title-medium);
+}
+.sky.original .wordmark {
+  width: 83px;
+  height: 30px;
+  margin-block: 3px;
+}
+.sky.original .wordmark {
+  background: url('../art/logo.png') right 64.26% / 188.48% 190.02% no-repeat;
+}
+.sky.original .entry { width: var(--form-width); margin: 0 0 32px var(--form-start); }
+.sky.original h1 { font: var(--td-font-display-medium); }
+.sky.original h2 { font: var(--td-font-body-medium); letter-spacing: .04em; margin-top: 8px; }
+.sky.original .greeting { margin-bottom: 38px; }
+.sky .login-form { position: relative; }
+.sky .code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }
+.sky .remember { display: flex; margin-bottom: 24px; }
+.sky .demo-result { position: absolute; inset: calc(100% + 12px) 0 auto; display: flex; justify-content: center; }
+
+/* 整张照片等比缩放，留白延续到表单背后。只在照片外沿过渡。 */
+.original .sky-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; container-type: size; }
+.original .sky-art img {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(103cqw, 150cqh);
+  max-width: none;
+  height: auto;
+  right: 0;
+  mask-image: linear-gradient(to right, transparent, black 30%),
+              linear-gradient(transparent, black 4%, black 97%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 800px), (max-aspect-ratio: 11/10) {
+  .sky.original { padding: 0 0 68px; align-content: start; justify-items: center; gap: 20px; }
+  .sky.original .signature { display: none; }
+  .sky.original .entry { width: min(368px, 100% - 48px); margin: 0; }
+  .sky.original .greeting { margin-bottom: 24px; }
+  .sky.original h1 { font: var(--td-font-headline-medium); }
+  .sky.original h2 { margin-top: 6px; }
+  .original .sky-art { position: relative; width: min(100%, 544px); aspect-ratio: 1.1; overflow: clip; }
+  .original .sky-art img { width: 150cqh; }
+}
+@media (max-width: 440px) {
+  .sky .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
+}
+
+/* 只在设计预览还原 19 号间距，20 号直接使用正式场景。 */
+.sky.airy:not(.compact) {
+  --form-start: calc(23vw - var(--form-width) / 2);
+  --extra-space: 0px;
+}

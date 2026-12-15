@@ -1,0 +1,225 @@
+/* 06  家居摄影，左侧在墙面留白区内排版 */
+.artwork {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.loft {
+  grid-template-columns: 44% 56%;
+  background: #eed6bc;
+  color: #39291d;
+}
+.loft .artwork { background: url('./art/loft.png') center / cover no-repeat; }
+.loft .signature {
+  left: max(4vw, 22% - 180px);
+  width: min(360px, 36vw);
+  padding-block: 6px 18px;
+  border-bottom: 1px solid #745a405c;
+  justify-content: space-between;
+}
+.loft .entry { width: min(360px, 36vw); }
+.loft .greeting { margin-bottom: 42px; }
+.loft h1 { font: var(--td-font-display-medium); }
+.loft h2 { color: #614832; letter-spacing: .16em; margin-top: 14px; }
+
+/* 07  海滨商店横幅与并列登录区 */
+.pixel {
+  padding: 0;
+  align-content: start;
+  grid-template-rows: min(51svh, 36vw) minmax(342px, 1fr);
+  background: #fffdf4;
+}
+.pixel .artwork {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  background: url('./art/pixel.png') center 84% / cover no-repeat;
+  image-rendering: pixelated;
+  border-bottom: 4px solid #172e50;
+}
+.pixel .entry {
+  grid-area: 2 / 1;
+  width: min(790px, 84vw);
+  display: grid;
+  grid-template-columns: 1fr 49%;
+  align-items: center;
+  padding-block: 52px 68px;
+}
+.pixel .greeting {
+  margin: 0;
+  color: #132f53;
+}
+.pixel .wordmark { margin-bottom: 22px; }
+.pixel h1 { font: var(--td-font-display-medium); }
+.pixel h2 { font: var(--td-font-title-large); color: #2e5a7a; }
+
+/* 08  竖题与朱印 */
+.ink {
+  grid-template-columns: 48% 52%;
+  background: #fce8cb;
+}
+.ink .artwork { background: url('./art/ink.png') 35% center / cover no-repeat; }
+.ink .entry {
+  grid-column: 2;
+  width: min(514px, 46vw);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: clamp(24px, 3.6vw, 64px);
+}
+.ink .greeting {
+  writing-mode: vertical-rl;
+  flex: none;
+  margin: 0;
+  color: #392f27;
+  display: grid;
+  grid-template-columns: max-content auto;
+  grid-template-rows: auto auto;
+  gap: 10px 14px;
+  letter-spacing: .15em;
+}
+.ink h1 { font: var(--td-font-headline-large); grid-area: 1 / 1; }
+.ink h2 { font: var(--td-font-body-large); color: #614531; margin: 2px 0 0; grid-area: 2 / 1; }
+.seal {
+  grid-area: 1 / 2;
+  justify-self: start;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #ac381c;
+  background: #ac381c;
+  box-shadow: inset 0 0 0 1px #ffe5bf;
+  color: #ffe5bf;
+  transform: rotate(-5deg);
+}
+.seal .paw { width: 20px; }
+.ink .login-form { flex: 1; min-width: 0; }
+
+/* 10  轴测图与制图标题栏 */
+.plan {
+  background: #05329b;
+  grid-template-columns: 56% 44%;
+  padding: max(19svh, 120px) 0 64px;
+}
+/* 图纸保持原比例，空白处延用同张图的蓝底。 */
+.plan .artwork {
+  background: url('./art/plan.png') left center / contain no-repeat,
+    url('./art/plan.png') right bottom / 310% auto;
+}
+.plan .entry {
+  grid-column: 2;
+  width: min(430px, calc(100% - 64px));
+  background: #fff;
+  outline: 1px solid #f5fbff;
+  outline-offset: 8px;
+}
+.plan .greeting {
+  color: #05329b;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 116px;
+  margin: 0;
+  border-bottom: 1px solid;
+}
+.plan h1 { font: var(--td-font-headline-medium); margin: 20px 0 0 32px; }
+.plan h2 { margin: 4px 0 20px 32px; color: #1c4b86; }
+.plan .wordmark {
+  grid-area: 1 / 2 / 3 / 3;
+  place-self: center;
+}
+.plan .greeting::before {
+  content: '';
+  grid-area: 1 / 2 / 3 / 3;
+  border-left: 1px solid;
+  align-self: stretch;
+}
+.plan .login-form { margin: 32px 32px 42px; }
+
+/* 09  原图贴纸、网点和撕纸边 */
+.press {
+  grid-template-columns: 53% 47%;
+  background: #fffae9;
+  color: #23180f;
+}
+.press .artwork {
+  right: 47%;
+  background: #fb4925;
+  clip-path: polygon(0 0,99% 0,98% 6%,99% 7%,97% 15%,99% 19%,98% 21%,100% 28%,98% 34%,99% 38%,97% 40%,99% 47%,98% 49%,100% 55%,97% 66%,99% 67%,98% 70%,99% 73%,97% 84%,99% 89%,98% 95%,99% 100%,0 100%);
+}
+.press .artwork svg { width: 100%; height: 100%; }
+.press .entry { grid-column: 2; width: min(368px, 37vw); }
+.press .greeting { position: relative; margin-bottom: 44px; }
+.press h1 { font: var(--td-font-display-large); }
+.press h2 { color: #392916; font: var(--td-font-title-large); }
+.print-mark {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  aspect-ratio: 1;
+  border: 2px solid;
+  border-radius: 50%;
+  background: #faff55;
+  transform: rotate(17deg);
+}
+.print-mark .paw { width: 63%; }
+
+@media (max-width: 1000px) {
+  .ink .entry { gap: 18px; width: 49vw; }
+  .press h1 { font: var(--td-font-display-medium); }
+  .plan .login-form { margin-inline: 20px; }
+  .plan h1, .plan h2 { margin-left: 20px; }
+}
+@media (max-width: 800px), (max-aspect-ratio: 1/1) {
+  .loft, .pixel, .press, .plan, .ink {
+    grid-template-columns: 100%;
+    grid-template-rows: clamp(190px, 38svh, 380px) auto;
+    gap: 32px;
+    padding: 0 0 74px;
+    align-content: start;
+  }
+  .artwork {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+  }
+  .artwork + .entry { grid-area: 2 / 1; width: min(368px, 100% - 48px); }
+  .loft { background: #fff9ef; }
+  .loft .signature { display: none; }
+  .loft .artwork { background-position: 90% 77%; }
+  .loft .greeting, .press .greeting { margin-bottom: 26px; }
+  .loft h1, .press h1, .pixel h1 { font: var(--td-font-headline-medium); }
+  .pixel .entry { display: block; padding: 0; }
+  .pixel .wordmark { float: right; }
+  .pixel .greeting { margin-bottom: 28px; }
+  .pixel h2, .press h2 { font: var(--td-font-body-large); }
+  .pixel .artwork { background-position: 50% bottom; }
+  .ink { background: #fff4dd; }
+  .ink .artwork { background-position: 12% 65%; }
+  .ink .entry { display: block; }
+  .ink .greeting { writing-mode: horizontal-tb; margin-bottom: 28px; grid-template-columns: max-content auto; gap: 4px 14px; }
+  .ink h1 { font: var(--td-font-headline-medium); }
+  .ink h2 { grid-area: 2 / 1 / 3 / 3; }
+  .press .artwork { right: auto; clip-path: polygon(0 0,100% 0,100% 98%,91% 96%,84% 99%,78% 98%,72% 100%,47% 97%,42% 99%,21% 97%,9% 100%,0 98%); }
+  .press .artwork svg { display: block; width: min(100%, 43svh, 440px); margin: auto; }
+  .print-mark { width: 54px; }
+  .plan .artwork {
+    background-size: auto 100%, 310% auto;
+    background-position: left center, right bottom;
+    width: min(100%, clamp(213px, 42.56svh, 426px));
+    justify-self: start;
+  }
+  .plan .entry { width: min(430px, 100% - 48px); }
+  .plan .greeting { grid-template-columns: 1fr 88px; }
+  .plan .wordmark { width: 66px; }
+  .plan h1 { font: var(--td-font-title-large); }
+  .plan .login-form { margin: 24px 16px 36px; }
+}

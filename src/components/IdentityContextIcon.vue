@@ -15,6 +15,13 @@
     <path d="M4 10v11h16V10M3 8l2-5h14l2 5v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V8Z" />
     <path d="M9 21v-7h6v7" />
   </svg>
+  <component
+    :is="platformIcons[name]"
+    v-else-if="name === 'chart-line-board' || name === 'undertake-delivery'"
+    class="identity-glyph"
+    :data-kind="name"
+    aria-hidden="true"
+  />
   <t-icon
     v-else
     :name="name"
@@ -26,7 +33,10 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ name: 'storefront' | 'city-8' | 'city' }>();
+import { ChartLineBoardIcon, UndertakeDeliveryIcon } from 'tdesign-icons-vue-next';
+
+const platformIcons = { 'chart-line-board': ChartLineBoardIcon, 'undertake-delivery': UndertakeDeliveryIcon };
+defineProps<{ name: 'storefront' | 'city-8' | 'city' | keyof typeof platformIcons }>();
 </script>
 
 <style scoped>

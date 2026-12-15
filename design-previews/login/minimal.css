@@ -1,0 +1,121 @@
+/* 11  原标与单列输入区共用中轴 */
+.pure .entry { width: min(352px, 100% - 48px); }
+.pure .full-logo { width: 146px; margin-bottom: 32px; }
+.pure .greeting { text-align: center; margin-bottom: 38px; }
+.pure h1 { font: var(--td-font-headline-medium); color: #17263c; }
+
+/* 12  纸屋和表单放在同一片浅蓝背景上 */
+.paper {
+  grid-template-columns: 50% 50%;
+  background: #d7eaf8;
+  color: #163a5c;
+}
+.paper .artwork { background: url('./art/paper.png') 60% center / cover no-repeat; }
+.paper .entry { width: min(368px, 39vw); }
+.paper .wordmark { margin-bottom: 28px; }
+.paper h2 { color: #365670; }
+.paper .greeting { margin-bottom: 40px; }
+
+/* 13  内收的竖幅照片，操作区与照片共用上下留白 */
+.porcelain {
+  grid-template-columns: 46% 54%;
+  padding: clamp(24px, 5vw, 80px);
+  background: #fffefa;
+  color: #322e28;
+}
+.porcelain .artwork {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 450px;
+  background: url('./art/porcelain.png') 58% 60% / cover no-repeat;
+}
+.porcelain .entry { grid-column: 2; margin-left: 4vw; width: min(360px, 40vw); }
+.porcelain .wordmark { float: right; }
+.porcelain h1 { font: var(--td-font-headline-medium); }
+.porcelain h2 { color: #706960; }
+.porcelain .greeting { margin-bottom: 44px; }
+
+/* 14  横向排版，桌面问候区与操作区并列 */
+.folio { background: #f5f7fa; color: #142e46; }
+.folio .entry {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  width: min(870px, 90%);
+  padding: clamp(54px, 7vw, 92px) 0;
+  background: white;
+  border-radius: var(--td-radius-extraLarge);
+}
+.folio .greeting { text-align: center; margin: 0; }
+.folio h1 { font: var(--td-font-headline-medium); }
+.folio h2 { color: #566879; }
+.hello-cat { display: block; width: 106px; margin: 0 auto 18px; filter: contrast(1.04); }
+.folio .login-form {
+  border-left: 1px solid var(--td-component-stroke);
+  padding-inline: 14%;
+}
+
+/* 15  让原版角色站在双色交界处 */
+.tide { padding: 0; }
+.tide .entry { width: min(380px, 100% - 48px); }
+.tide .greeting {
+  position: relative;
+  padding: 0 0 34px;
+  margin-bottom: 46px;
+  color: white;
+}
+.tide .greeting::before {
+  content: '';
+  position: absolute;
+  inset: -100vh -100vw 0;
+  background: #183b61;
+  z-index: -1;
+}
+.tide h2 { color: #d2e1ef; }
+.edge-cat { position: absolute; right: 0; bottom: 0; width: 111px; }
+.tide .login-form { margin-bottom: 32px; }
+
+/* 纸屋中心在素材宽度的 72.4%，用它对齐视口，边缘融入同色背景。 */
+@media (min-aspect-ratio: 19/10), (max-width: 800px), (max-aspect-ratio: 1/1) {
+  .paper .artwork { background: #d7eaf8; overflow: hidden; }
+  .paper .artwork::after {
+    content: '';
+    position: absolute;
+    height: 116%;
+    aspect-ratio: 3 / 2;
+    left: 73%;
+    top: 50%;
+    transform: translate(-72.4%, -50%);
+    background: url('./art/paper.png') center / contain no-repeat;
+    mask-image: linear-gradient(to right, transparent 38%, black 49% 94%, transparent);
+  }
+}
+@media (min-aspect-ratio: 19/10) {
+  .porcelain .artwork { background-position-y: 56%; }
+}
+@media (max-width: 800px), (max-aspect-ratio: 1/1) {
+  .paper, .porcelain {
+    grid-template-columns: 100%;
+    grid-template-rows: clamp(190px, 36svh, 370px) auto;
+    gap: 34px;
+    align-content: start;
+    padding: 0 0 76px;
+  }
+  .paper { background: #f6fbff; }
+  .paper .artwork::after { height: 124%; left: 50%; }
+  .porcelain .artwork { min-height: 0; background-position: 60% 56%; }
+  .paper .entry, .porcelain .entry { grid-area: 2 / 1; margin: 0; width: min(368px, 100% - 48px); }
+  .paper .wordmark, .porcelain .wordmark { float: right; margin: 0; width: 72px; }
+  .paper .greeting, .porcelain .greeting { margin-bottom: 28px; }
+  .folio .entry { display: block; width: min(440px, 100% - 28px); padding: 42px 24px 54px; }
+  .folio .greeting { margin-bottom: 28px; }
+  .folio .login-form { padding: 0; border: none; }
+  .hello-cat { width: 84px; margin-bottom: 14px; }
+  .edge-cat { width: 86px; }
+  .tide .greeting { padding-bottom: 26px; margin-bottom: 36px; }
+}
+@media (max-height: 640px) {
+  .pure, .folio { padding-block: 38px 72px; }
+  .tide { padding-block: 72px; }
+}
