@@ -106,7 +106,23 @@
     },
     "src/__tests__/sessionExpiry.test.ts": {
       "content": "04179e021f4142722ebe39a18bb3fd0cd5b3fa40cb979bdb5e5dc73d8423b795",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "import { expect, it, vi } from 'vitest';\nimport router from '@/router';\nimport { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport { SESSION_EXPIRED_MESSAGE } from '@/services/http';\n\nvi.mock('@/components/foundation/feedback/adminFeedback', () => ({\n  adminFeedback: { warning: vi.fn() },\n}));\n\nit('shows the session expiry toast and replaces the current route with login', () => {\n",
+          "after": "import { afterEach, expect, it, vi } from 'vitest';\nimport router from '@/router';\nimport { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport { logout } from '@/services/auth';\nimport { request, SESSION_EXPIRED_MESSAGE, SessionExpiredError, setAuthToken } from '@/services/http';\n\nvi.mock('@/components/foundation/feedback/adminFeedback', () => ({\n  adminFeedback: { warning: vi.fn() },\n}));\n\nafterEach(() => {\n  vi.unstubAllGlobals();\n  vi.restoreAllMocks();\n  vi.clearAllMocks();\n  window.localStorage.clear();\n});\n\nit('shows the session expiry toast and replaces the current route with login', () => {\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "  expect(replace).toHaveBeenCalledWith('/login');\n});\n",
+          "after": "  expect(replace).toHaveBeenCalledWith('/login');\n});\n\nconst unauthorized = { ok: false, status: 401, json: async () => ({ code: 401 }) };\n\nit('leaves feedback and navigation to the logout button even if logout returns 401', async () => {\n  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined);\n  setAuthToken('active');\n  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(unauthorized));\n\n  await logout();\n\n  expect(adminFeedback.warning).not.toHaveBeenCalled();\n  expect(replace).not.toHaveBeenCalled();\n  expect(window.localStorage.getItem('zdm-admin-token')).toBeNull();\n});\n\nit.each(['during', 'after'])('ignores a late 401 %s logout but warns on the next session expiry', async (when) => {\n  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined);\n  setAuthToken('old');\n  let finishLogout!: () => void;\n  const pending = new Promise<void>((resolve) => { finishLogout = resolve; });\n  let failOldRequest!: () => void;\n  const delayed = new Promise<void>((resolve) => { failOldRequest = resolve; });\n  vi.stubGlobal('fetch', vi.fn()\n    .mockImplementationOnce(async () => {\n      await delayed;\n      return unauthorized;\n    })\n    .mockImplementationOnce(async () => {\n      await pending;\n      return { ok: true, json: async () => ({ code: 0, data: true }) };\n    })\n    .mockResolvedValue(unauthorized));\n  const old = request('/admin/auth/contexts');\n  const exiting = logout();\n  if (when === 'after') {\n    finishLogout();\n    await exiting;\n  }\n  failOldRequest();\n  await expect(old).rejects.toBeInstanceOf(SessionExpiredError);\n  finishLogout();\n  await exiting;\n  expect(adminFeedback.warning).not.toHaveBeenCalled();\n  expect(replace).not.toHaveBeenCalled();\n\n  setAuthToken('new');\n  await expect(request('/admin/auth/contexts')).rejects.toBeInstanceOf(SessionExpiredError);\n  expect(adminFeedback.warning).toHaveBeenCalledExactlyOnceWith(SESSION_EXPIRED_MESSAGE);\n  expect(replace).toHaveBeenCalledExactlyOnceWith('/login');\n});\n"
+        }
+      ]
     },
     "src/components/AdminSideMenu.vue": {
       "script": "f52b00a25f57aa54dec8335839182309ed10324623fc0918cd00cdc5fc9e71be",
@@ -20428,6 +20444,20 @@
           "before": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    ...(['sales', 'fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
           "after": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    {\n      path: '/store/order-management/sales',\n      name: 'storeOrder-sales',\n      component: () => import('@/pages/order/sales/index.vue'),\n      meta: { permissionPrefix: 'store.order-management.sales' },\n    },\n    ...(['fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
           "stage": "before-migrations"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "import { createRouter, createWebHistory } from 'vue-router';\n\nimport { getLoginUser } from '@/services/auth';\nimport { requireCurrentStoreScope } from '@/services/storeScopeValidity';\nimport { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';\n",
+          "after": "import { createRouter, createWebHistory } from 'vue-router';\n\nimport { getLoginUser, isLoggingOut } from '@/services/auth';\nimport { requireCurrentStoreScope } from '@/services/storeScopeValidity';\nimport { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n",
+          "after": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  // The logout button owns the success message and login redirect.\n  if (isLoggingOut()) return;\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n"
         }
       ]
     },
@@ -20572,6 +20602,20 @@
           "after": "    if (suffix === 'query' || suffix === '查询') {\n      normalized.add(viewPermission);\n      return;\n    }\n    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission)) normalized.add(viewPermission);\n    normalized.add(permission);\n  });\n  return Array.from(normalized);\n};\n",
           "stage": "before-migrations",
           "reason": "用户授权V1.4：发布/商品中心提升页面全局，全部仅查看，保留状态权限；无上架权限隐藏字段且新增入库/编辑保留状态。"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "}\n\nexport async function logout() {\n  try {\n    await request<boolean>('/admin/auth/logout', { method: 'POST' });\n",
+          "after": "}\n\nlet loggingOut = false;\n\nexport function isLoggingOut() {\n  return loggingOut;\n}\n\nexport async function logout() {\n  loggingOut = true;\n  try {\n    await request<boolean>('/admin/auth/logout', { method: 'POST' });\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    clearLocalLoginSession();\n  }\n",
+          "after": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    loggingOut = false;\n    clearLocalLoginSession();\n  }\n"
         }
       ]
     },
@@ -21564,7 +21608,23 @@
     },
     "src/services/http.ts": {
       "content": "22725a6e76f7579d796f8d4cfbd4d72ec0c71c0c4b8916d47c1e1a436262794a",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "\nexport function clearAuthToken() {\n  window.localStorage.removeItem('zdm-admin-token');\n}\n",
+          "after": "\nexport function clearAuthToken() {\n  // Late 401s after explicit logout belong to an already cleared session.\n  sessionExpirationHandled = true;\n  window.localStorage.removeItem('zdm-admin-token');\n}\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "function clearExpiredLoginSession() {\n  if (sessionExpirationHandled) return;\n  sessionExpirationHandled = true;\n  clearAuthToken();\n  window.localStorage.removeItem('zdm-admin-user');\n",
+          "after": "function clearExpiredLoginSession() {\n  if (sessionExpirationHandled) return;\n  clearAuthToken();\n  window.localStorage.removeItem('zdm-admin-user');\n"
+        }
+      ]
     },
     "src/services/media.ts": {
       "content": "c15e9a1ec40e6a970c7108c3fd040763ffe055100f65e4e205d9e51337ed3ac5",

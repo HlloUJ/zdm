@@ -2042,7 +2042,7 @@
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
     "src/services/finishedProducts.ts": "be074eca2a2bd8b3c6a7bd7c3c66dfb6ba52d49ac16873b9667669018e2cee80",
-    "src/services/http.ts": "788c2c7d3ab09273e6a23d561bf3167c95947e78ea92a365cd08cd64b856f9a6",
+    "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
     "src/services/productBatchDelete.ts": "bfb5b32d7e8d4194366a3fa2089c13deb4867ba659cf63170b42ff31ddcdac01",
@@ -10752,7 +10752,7 @@
     },
     {
       "source": "src/router/index.ts",
-      "sha256": "90a12135522f37b701fc3266966706bd0a027eadc6f6d67aa77f72f986373a5a",
+      "sha256": "535061ca3905e0f11faa71f9b127ad66ac25cda18bb5e4288d5799f523d350f1",
       "pages": {},
       "beforeChanges": {}
     },

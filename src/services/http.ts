@@ -50,12 +50,13 @@ export function setAuthToken(token: string) {
 }
 
 export function clearAuthToken() {
+  // Late 401s after explicit logout belong to an already cleared session.
+  sessionExpirationHandled = true;
   window.localStorage.removeItem('zdm-admin-token');
 }
 
 function clearExpiredLoginSession() {
   if (sessionExpirationHandled) return;
-  sessionExpirationHandled = true;
   clearAuthToken();
   window.localStorage.removeItem('zdm-admin-user');
   window.dispatchEvent(new Event('zdm-auth-session-cleared'));
