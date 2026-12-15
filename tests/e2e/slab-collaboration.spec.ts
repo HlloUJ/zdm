@@ -2,6 +2,17 @@ import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
 
+async function expectSlabEditor(page: Page) {
+  const editor = page.getByRole('region', { name: '编辑商品', exact: true });
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('.page-header, .t-breadcrumb, .form-heading-card')).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: '返回列表', exact: true })).toHaveCount(0);
+  await expect(editor.getByRole('navigation', { name: '商品信息分区导航' }).getByRole('link')).toHaveText(['图文描述', '基础信息', '销售信息']);
+  await expect(editor.getByRole('heading', { level: 2 })).toHaveText(['图文描述', '基础信息', '销售信息']);
+  await expect(editor.getByRole('button', { name: '确认保存', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: '取消', exact: true })).toBeVisible();
+}
+
 const scope = (state: string) => ({ offShelf: 'off-shelf', soldOut: 'sold-out' })[state] || state;
 const prefix = 'admin.slab-management.';
 const sourceLabel = (source: string) =>
@@ -94,7 +105,7 @@ for (const source of ['selling', 'recycle', 'purged', 'warehouse']) {
     await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
     await expect(main.locator('.table-actions').getByText('彻底删除',{exact:true})).toHaveCount(0);
     await main.locator('.table-actions').getByText('编辑',{exact:true}).click();
-    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
+    await expectSlabEditor(page);
   });
 }
 test('上游下架时运营有本端批量权限仍可勾选', async ({ page }) => {
@@ -321,7 +332,7 @@ for (const [status, actions] of Object.entries({
       );
       await page.getByRole('main').locator('.table-actions').getByText(label, { exact: true }).click();
       await expect(page.locator('.source-unavailable-overlay')).toHaveCount(0);
-      if (label === '编辑') await expect(page.getByRole('main').getByText('编辑商品',{exact:true}).first()).toBeVisible();
+      if (label === '编辑') await expectSlabEditor(page);
       else if (label === '详情') await expect(page.locator('.t-drawer--open')).toBeVisible();
       else if (label === '上架') await expect(page.locator('.t-message.t-is-warning')).toContainText('请完善大板图片后再上架');
       else await expect(page.locator('.t-dialog:visible')).toBeVisible();
@@ -461,7 +472,7 @@ for (const reason of ['该商品已被供应链下架', '该商品已被供应�
     await expect(main.getByText(sourceLabel('selling'),{exact:true})).toBeVisible();
     await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
     await main.locator('.table-actions').getByText('编辑',{exact:true}).click();
-    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
+    await expectSlabEditor(page);
   });
 }
 

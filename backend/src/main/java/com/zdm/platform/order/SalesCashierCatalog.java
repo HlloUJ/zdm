@@ -43,7 +43,7 @@ public class SalesCashierCatalog {
     }
   }
 
-  record Spec(String id, List<String> values, long cents, Integer stock) {
+  record Spec(String id, List<String> values, Long cents, Integer stock) {
     String description() {
       return String.join(" / ", values);
     }
@@ -101,10 +101,18 @@ public class SalesCashierCatalog {
     return keys.stream().map(key -> available.get(key.value())).filter(java.util.Objects::nonNull).toList();
   }
 
-  Map<String, Product> products(CurrentIdentity store, Set<ProductKey> keys) {
+  Map<String, Product> orderableProducts(CurrentIdentity store, Set<ProductKey> keys) {
+    return products(store, keys, true);
+  }
+
+  private Map<String, Product> products(CurrentIdentity store, Set<ProductKey> keys) {
+    return products(store, keys, false);
+  }
+
+  private Map<String, Product> products(CurrentIdentity store, Set<ProductKey> keys, boolean orderOnly) {
     Map<String, Product> result = new LinkedHashMap<>();
-    addStockProducts(result, keys, Kind.FINISHED, "finished", "成品现货");
-    addStockProducts(result, keys, Kind.ACCESSORY, "accessory", "配件");
+    addStockProducts(result, keys, Kind.FINISHED, "finished", "成品现货", orderOnly);
+    addStockProducts(result, keys, Kind.ACCESSORY, "accessory", "配件", orderOnly);
     for (Set<Long> ids : batches(keys, "service")) {
       List<Object> parameters = new ArrayList<>(List.of(store.tenantId(), store.storeId()));
       parameters.addAll(ids);
@@ -125,13 +133,14 @@ public class SalesCashierCatalog {
     return result;
   }
 
-  private void addStockProducts(Map<String, Product> result, Set<ProductKey> keys, Kind kind, String type, String label) {
+  private void addStockProducts(Map<String, Product> result, Set<ProductKey> keys, Kind kind, String type,
+                                String label, boolean orderOnly) {
     for (Set<Long> ids : batches(keys, type)) {
-      for (var product : stock.availableProducts(kind, ids)) {
+      for (var product : stock.listedProducts(kind, ids)) {
         String id = new ProductKey(type, product.id()).value();
         put(result, new Product(id, Long.toString(product.id()), label, product.name(),
             product.category(), product.imageUrl(), null, product.skus().stream()
-                .filter(spec -> spec.id() != null && stockSpecAvailable(spec.stock(), spec.unitPrice()))
+                .filter(spec -> spec.id() != null && (!orderOnly || stockSpecAvailable(spec.stock(), spec.unitPrice())))
                 .map(spec -> sku(id, spec.id(), spec.label(), spec.unitPrice(), spec.stock())).toList()));
       }
     }
@@ -148,7 +157,8 @@ public class SalesCashierCatalog {
 
   private static Spec sku(String product, Long sku, String label, BigDecimal price, Integer stock) {
     String name = label == null || label.isBlank() ? "默认规格" : label;
-    return new Spec(product + ":" + sku, List.of(name), price.movePointRight(2).longValueExact(), stock);
+    Long cents = priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
+    return new Spec(product + ":" + sku, List.of(name), cents, stockSpecAvailable(stock, price) ? stock : 0);
   }
 
   private static boolean stockSpecAvailable(Integer stock, BigDecimal price) {

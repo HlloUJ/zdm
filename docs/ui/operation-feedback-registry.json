@@ -582,7 +582,7 @@
       }
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
-      "script": "c6b1e54aa45ee798fcc852d952497ca82829b7e900251ebb2622bb20a7f0db64",
+      "script": "c77cfc468ae96d9e3a2280bfcba2057bb20a4bf6fd33989e1d96340ac12438f7",
       "actions": {
         "click → emit('preview', { url }, 'image')": "view",
         "click → emit('preview', { url: product.videoUrl }, 'video')": "view",
@@ -1262,7 +1262,7 @@
       }
     },
     "src/pages/slab/management/index.vue": {
-      "script": "6edab68e5f27936713bea00de50cdb294e9d3cb921cdb87430197d2d073a7ed0",
+      "script": "dd77a5d3793cd5742f32b676fb6c81d594027f9f311eac67e870062d6ea5e386",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1354,7 +1354,7 @@
       }
     },
     "src/pages/slab/supply-chain/index.vue": {
-      "script": "785429756fa8b54a91f283df5ee4947aeef57b0c39e7f93396474da9b3d0a2f1",
+      "script": "5ea546df8c0bc978350dd1ca1eb58227845ee64dc6524aa6d7d81aae5720afa5",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1809,8 +1809,15 @@
       "script": "a6f17b398fa797b1c2786ff20c51dbbbd0b60e01aa527a45e46a819794f3d3f2",
       "actions": {}
     },
+    "src/components/ProductIdCopy.vue": {
+      "script": "0a6c6b74c745a643f03f2b4a7042451dff27fb6e32895e64c775af767976bbf0",
+      "actions": {
+        "click → copyId": "view",
+        "keydown → ": "view"
+      }
+    },
     "src/components/ProductListIdentity.vue": {
-      "script": "f83b57ae3b40b4871ef19199389ef63a302f0ca5186e3c39e7b4b57cd5cac7d9",
+      "script": "cfdc3000d8083691d58aa46e5df8f19fb9a1e3aef292131b9b8403e2de32b56f",
       "actions": {
         "blur → nameTipVisible = false": "view",
         "focus → nameTipVisible = true": "view",
@@ -1926,7 +1933,7 @@
       }
     },
     "src/pages/order/sales/cashier/CatalogSearchResults.vue": {
-      "script": "cf8eb175c601304c97d03844fe38ff841ea9b6ae3be11855dfae8d87f95368ef",
+      "script": "17b9515f9a54f839ef0e0c76cf8e0a624acbfe2a6a2039894c7a750ef6b29764",
       "actions": {
         "add → $emit('add', $event)": "view",
         "click → $emit('select', product.id)": "view",
@@ -1962,7 +1969,7 @@
       "actions": {}
     },
     "src/pages/order/sales/cashier/SpecCards.vue": {
-      "script": "900ef64896b6949b84b0a1e29d02a1e4574f9a928257cc1be8c8706e9be58538",
+      "script": "ca4d84a050c2b243ed0c80b4bb0fbe10a3e7e111ce49eec2e97eac54ca348269",
       "actions": {
         "dragend → $emit('drag-end')": "view",
         "dragstart → $emit('drag-start', $event, spec)": "view",
@@ -7546,7 +7553,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 88,
+      "patchCount": 90,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7935,6 +7942,20 @@
         {
           "before": ");\nconst legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n",
           "after": ");\nconst legacyArrivalPrices = computed(() => {\n  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "          <t-descriptions bordered :column=\"3\">\n            <t-descriptions-item label=\"大板名称\" :span=\"2\">{{ detailDrawerRow.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\">{{ detailDrawerRow.id }}</t-descriptions-item>\n            <t-descriptions-item label=\"品种\">{{ detailDrawerRow.variety }}</t-descriptions-item>\n            <t-descriptions-item label=\"产地\">{{ detailDrawerRow.origin }}</t-descriptions-item>",
+          "after": "          <t-descriptions bordered :column=\"3\">\n            <t-descriptions-item label=\"大板名称\" :span=\"2\">{{ detailDrawerRow.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\">\n              {{ detailDrawerRow.id }}<ProductIdCopy kind=\"商品\" :value=\"detailDrawerRow.id\" />\n            </t-descriptions-item>\n            <t-descriptions-item label=\"品种\">{{ detailDrawerRow.variety }}</t-descriptions-item>\n            <t-descriptions-item label=\"产地\">{{ detailDrawerRow.origin }}</t-descriptions-item>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';"
         }
       ]
     },
@@ -8039,7 +8060,7 @@
     },
     "src/pages/slab/supply-chain/index.vue": {
       "baseSha256": "0181b2543f11c694d882f3f565779c2f0b3c3a3332a24d2277acbf6009ce93d6",
-      "patchCount": 70,
+      "patchCount": 72,
       "patches": [
         {
           "stage": "before-migrations",
@@ -8377,6 +8398,20 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab(payload));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n",
           "after": "    if (productMode.value === 'edit' && editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "          <t-descriptions bordered :column=\"3\">\n            <t-descriptions-item label=\"大板名称\" :span=\"2\">{{ detailDrawerRow.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\">{{ detailDrawerRow.id }}</t-descriptions-item>\n            <t-descriptions-item label=\"品种\">{{ detailDrawerRow.variety }}</t-descriptions-item>\n            <t-descriptions-item label=\"产地\">{{ detailDrawerRow.origin }}</t-descriptions-item>",
+          "after": "          <t-descriptions bordered :column=\"3\">\n            <t-descriptions-item label=\"大板名称\" :span=\"2\">{{ detailDrawerRow.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\">\n              {{ detailDrawerRow.id }}<ProductIdCopy kind=\"商品\" :value=\"detailDrawerRow.id\" />\n            </t-descriptions-item>\n            <t-descriptions-item label=\"品种\">{{ detailDrawerRow.variety }}</t-descriptions-item>\n            <t-descriptions-item label=\"产地\">{{ detailDrawerRow.origin }}</t-descriptions-item>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';",
+          "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';"
         }
       ]
     },
@@ -9664,7 +9699,7 @@
     },
     "src/pages/slab/management/components/SlabProductFormLayout.vue": {
       "baseSha256": "f62a97c41e0b6a2ae54a40705e080da4385ede42f945e5b445e44c3a21b96911",
-      "patchCount": 3,
+      "patchCount": 5,
       "patches": [
         {
           "before": "      </AdminSectionCard>\n      <AdminSectionCard class=\"form-submit-bar\">\n        <t-button :theme=\"buttonTheme('submit')\" :loading=\"loading\" @click=\"emit('confirm')\">\n          <template #icon><t-icon name=\"check\" /></template>\n          {{ formConfirmationText(mode === 'edit' ? 'edit' : 'create') }}\n",
@@ -9677,6 +9712,20 @@
         {
           "before": "const formRoot = ref<HTMLElement>();\ndefineExpose({ scrollToSection, getFormElement: () => formRoot.value });\n</script>\n\n",
           "after": "const formRoot = ref<HTMLElement>();\ndefineExpose({ scrollToSection, getFormElement: () => formRoot.value });\n\nconst submitIndicator = useDelayedLoading(() => Boolean(props.loading));\n</script>\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除面包屑，保留发布页原有显示条件",
+          "before": "v-if=\"!hideBreadcrumb\"",
+          "after": "v-if=\"mode === 'create' && !hideBreadcrumb\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "大板编辑页移除标题及返回列表操作行，保留发布页原有显示条件",
+          "before": "v-if=\"!hideHeading\"",
+          "after": "v-if=\"mode === 'create' && !hideHeading\""
         }
       ]
     },
@@ -9844,7 +9893,7 @@
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
       "baseSha256": "8817da7b58934fa9cad73e59dd0f583b34c8c9fd84aad2dab6c27d614b4869b0",
-      "patchCount": 9,
+      "patchCount": 13,
       "patches": [
         {
           "before": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-alert v-if=\"operations && product.sourceUnavailable\" theme=\"warning\" :message=\"sourceMessage\" />\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n",
@@ -9881,12 +9930,40 @@
         {
           "before": "    ),\n  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => String((row as TableRowData)[dimension.key] ?? '')),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n",
           "after": "    ),\n  }));\n  return orderLayeredRows(displayRows, layeredDimensions.value);\n});\nconst layeredValues = computed(() => rows.value.map((row) =>\n  layeredDimensions.value.map((dimension) => layeredCellKey(row, dimension.key)),\n));\nconst span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>\n  layeredCellSpan(\n    layeredValues.value,\n    rowIndex,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "          <t-descriptions bordered :column=\"3\" class=\"product-detail__basic-table\">\n            <t-descriptions-item label=\"商品名称\" :span=\"3\">{{ product.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\" :span=\"3\">{{ product.id }}</t-descriptions-item>\n            <t-descriptions-item label=\"商品分类\" :span=\"3\">{{ product.category || '未填写' }}</t-descriptions-item>\n          </t-descriptions>",
+          "after": "          <t-descriptions bordered :column=\"3\" class=\"product-detail__basic-table\">\n            <t-descriptions-item label=\"商品名称\" :span=\"3\">{{ product.name }}</t-descriptions-item>\n            <t-descriptions-item label=\"ID\" :span=\"3\">\n              {{ product.id }}<ProductIdCopy v-if=\"!poolMode\" kind=\"商品\" :value=\"product.id\" />\n            </t-descriptions-item>\n            <t-descriptions-item label=\"商品分类\" :span=\"3\">{{ product.category || '未填写' }}</t-descriptions-item>\n          </t-descriptions>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "        <t-descriptions v-else bordered :column=\"2\">\n          <t-descriptions-item label=\"商品名称\" :span=\"2\">{{ product.name }}</t-descriptions-item>\n          <t-descriptions-item label=\"ID\">{{ product.id }}</t-descriptions-item>\n          <t-descriptions-item label=\"商品分类\" :span=\"2\">{{ product.category || '未填写' }}</t-descriptions-item>\n          <t-descriptions-item",
+          "after": "        <t-descriptions v-else bordered :column=\"2\">\n          <t-descriptions-item label=\"商品名称\" :span=\"2\">{{ product.name }}</t-descriptions-item>\n          <t-descriptions-item label=\"ID\">\n            {{ product.id }}<ProductIdCopy v-if=\"!poolMode\" kind=\"商品\" :value=\"product.id\" />\n          </t-descriptions-item>\n          <t-descriptions-item label=\"商品分类\" :span=\"2\">{{ product.category || '未填写' }}</t-descriptions-item>\n          <t-descriptions-item"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">SKU ID：{{ row.skuId }}</div>\n                </div>\n              </template>\n              <template v-for=\"key in operations ? ['cost', 'guide', 'partner'] : []\" :key=\"key\" #[key]=\"{ row }\">\n                <span class=\"product-detail__price\">{{ row[key] }}</span>",
+          "after": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">\n                    SKU ID：{{ row.skuId }}<ProductIdCopy v-if=\"!poolMode\" kind=\"规格\" :value=\"row.skuId\" />\n                  </div>\n                </div>\n              </template>\n              <template v-if=\"!operations && !poolMode\" #skuId=\"{ row }\">\n                {{ row.skuId }}<ProductIdCopy kind=\"规格\" :value=\"row.skuId\" />\n              </template>\n              <template v-for=\"key in operations ? ['cost', 'guide', 'partner'] : []\" :key=\"key\" #[key]=\"{ row }\">\n                <span class=\"product-detail__price\">{{ row[key] }}</span>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "\n<script setup lang=\"ts\">\nimport { computed, type VNode } from 'vue';\nimport { AdminSectionCard } from '@/components/foundation';",
+          "after": "\n<script setup lang=\"ts\">\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { computed, type VNode } from 'vue';\nimport { AdminSectionCard } from '@/components/foundation';"
         }
       ]
     },
     "src/components/ProductListIdentity.vue": {
       "baseSha256": "cd8230ebcd2aa784fb6f0650ed90cb92c905f8c942681e5bd2b86416ff885f4a",
-      "patchCount": 8,
+      "patchCount": 12,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9928,6 +10005,34 @@
         {
           "before": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n",
           "after": "  overflow: hidden;\n  white-space: nowrap;\n  font: var(--td-font-body-small);\n  color: var(--td-text-color-primary);\n}\n:global(.product-name-tooltip),\n:global(.product-name-tooltip .t-popup__content) {\n  pointer-events: none;\n}\n:global(.product-name-tooltip.t-popup--animation-leave-active),\n:global(.product-name-tooltip[data-popper-reference-hidden]) {\n  display: none;\n}\n.product-code,\n.slab-code {\n  font: var(--td-font-body-small);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "    </div>\n    <div class=\"product-code\" :class=\"{ 'slab-code': slabCode !== undefined }\">\n      ID：{{ productId }} <ProductListStatusTag v-if=\"status\" :status=\"status\" />\n    </div>\n    <ProductUpstreamTags v-if=\"upstreamStates?.length\" :states=\"upstreamStates\" />",
+          "after": "    </div>\n    <div class=\"product-code\" :class=\"{ 'slab-code': slabCode !== undefined }\">\n      ID：{{ productId }}<ProductIdCopy kind=\"商品\" :value=\"productId\" />\n      <ProductListStatusTag v-if=\"status\" :status=\"status\" />\n    </div>\n    <ProductUpstreamTags v-if=\"upstreamStates?.length\" :states=\"upstreamStates\" />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
+          "before": "import { onBeforeUnmount, onMounted, ref, watch } from 'vue';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';",
+          "after": "import { onBeforeUnmount, onMounted, ref, watch } from 'vue';\nimport ProductListStatusTag from '@/components/ProductListStatusTag.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport ProductUpstreamTags from '@/pages/finished-stock/shared/ProductUpstreamTags.vue';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "商品 ID 复制图标与状态标签居中对齐并保持 8px 间距",
+          "before": "      <ProductListStatusTag v-if=\"status\" :status=\"status\" />",
+          "after": "      <ProductListStatusTag v-if=\"status\" class=\"product-status\" :status=\"status\" />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "040",
+          "reason": "商品 ID 复制图标与状态标签居中对齐并保持 8px 间距",
+          "before": ".product-code,\n.slab-code {",
+          "after": ".product-code {\n  display: flex;\n  align-items: center;\n}\n.product-status {\n  margin-inline-start: var(--td-comp-margin-s);\n}\n.product-code,\n.slab-code {"
         }
       ]
     },
