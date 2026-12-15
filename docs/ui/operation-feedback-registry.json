@@ -905,7 +905,7 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "b865b69aa83de2f0b3c10e955e98c6317ce228a21161b6e24d525a76aa2d848f",
+      "script": "bcce6990a38b05802fbbe1bfbec6848bc582cbbb9f8ce3a09b3cf284f26f597d",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",

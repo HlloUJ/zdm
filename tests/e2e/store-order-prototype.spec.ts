@@ -335,7 +335,15 @@ test('sales order viewers without the create permission have no cashier entry', 
   await expect(page.getByRole('button', { name: '收银台', exact: true })).toHaveCount(0);
 });
 
-test('sales list opens server order details, keeps expansion and disables unavailable transactions', async ({ page }) => {
+function trackSalesOrderWrites(page: Page) {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/store/sales-orders') && request.method() !== 'GET') writes.push(request.url());
+  });
+  return writes;
+}
+
+test('sales list opens details, keeps expansion and closes static actions without writing orders', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);
   await installSalesOrdersMock(page, [first, salesOrderFixture(2, { status: 'shipped' })]);
@@ -352,20 +360,19 @@ test('sales list opens server order details, keeps expansion and disables unavai
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   for (const label of ['新增订单', '安排发货', '登记收款', '登记退款'])
     await expect(page.getByRole('main').getByRole('button', { name: label, exact: true })).toHaveCount(0);
-  const writes: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/store/sales-orders') && request.method() !== 'GET') writes.push(request.url());
-  });
+  const writes = trackSalesOrderWrites(page);
   const card = page.locator('.order-card');
   await card.getByRole('button', { name: '操作', exact: true }).click();
-  await expect(page.getByText('以下操作尚未接入，暂不可用', { exact: true })).toBeVisible();
   const actions = page.locator('.t-dropdown__item:visible');
   await expect(actions).toHaveText([
     '编辑订单', '确认订单', '复制开单', '登记收款', '登记退款', '取消商品并结算', '调整运费、交期或负责人',
   ]);
-  await expect(page.locator('.t-dropdown__item--disabled:visible')).toHaveCount(7);
-  await actions.nth(1).dispatchEvent('click');
-  await id.click();
+  await expect(page.getByText('以下操作尚未接入，暂不可用', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.t-dropdown__item--disabled:visible')).toHaveCount(0);
+  await actions.filter({ hasText: '确认订单' }).click();
+  await expect(actions).toHaveCount(0);
+  await expect(card.getByText('待确认', { exact: true })).toBeVisible();
+  await expect(page.locator('.t-dialog:visible, .t-message:visible')).toHaveCount(0);
   await card.locator('.order-toggle').click();
   await expect(card.locator('.order-goods')).toBeVisible();
   await card.getByRole('button', { name: '详情', exact: true }).click();
@@ -404,14 +411,20 @@ test('sales order permissions and remaining quantities restrict dispatch and men
   await page.goto(salesPage);
   const first = page.locator('[data-order-id="1"]');
   const second = page.locator('[data-order-id="2"]');
-  await expect(first.getByRole('button', { name: '安排发货' })).toBeDisabled();
-  await first.getByLabel('发货功能尚未接入，暂不能安排发货').hover();
-  await expect(page.getByText('发货功能尚未接入，暂不能安排发货', { exact: true })).toBeVisible();
+  const writes = trackSalesOrderWrites(page);
+  const dispatch = first.getByRole('button', { name: '安排发货' });
+  await expect(dispatch).toBeEnabled();
+  await dispatch.hover();
+  await expect(page.getByText('发货功能尚未接入，暂不能安排发货', { exact: true })).toHaveCount(0);
+  await dispatch.click();
+  await expect(page.locator('.t-dialog:visible, .t-message:visible')).toHaveCount(0);
   await expect(second.getByRole('button', { name: '安排发货' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
   await first.getByRole('button', { name: '操作', exact: true }).click();
   await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款', '向供应链下单']);
-  await first.locator('.order-card__identity').click();
+  await page.getByText('向供应链下单', { exact: true }).click();
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveCount(0);
+  expect(writes).toEqual([]);
   await second.getByRole('button', { name: '操作', exact: true }).click();
   await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款']);
 });

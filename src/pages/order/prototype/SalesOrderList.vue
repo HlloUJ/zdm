@@ -97,11 +97,7 @@
                 variant="outline"
                 @click="emit('detail', order.id)"
               >详情</t-button>
-              <t-tooltip v-if="order.showPlan" content="发货功能尚未接入，暂不能安排发货">
-                <span tabindex="0" aria-label="发货功能尚未接入，暂不能安排发货">
-                  <t-button :theme="buttonTheme('view')" disabled>安排发货</t-button>
-                </span>
-              </t-tooltip>
+              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
               <t-dropdown
                 v-if="order.actions.length"
                 :options="order.actions"
@@ -109,7 +105,6 @@
                 :max-column-width="360"
                 placement="bottom-right"
                 trigger="click"
-                panel-top-content="以下操作尚未接入，暂不可用"
               >
                 <t-button :theme="buttonTheme('reset')" variant="outline">
                   操作<template #suffix><t-icon name="chevron-down" /></template>
@@ -229,7 +224,7 @@ function menuActions(order: SalesOrder, canDispatch: boolean) {
   if (canDispatch) ids.push('supply');
   if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');
   return ids.filter((id) => props.can(order.status, id))
-    .map((value) => ({ value, content: actionLabels.get(value), disabled: true }));
+    .map((value) => ({ value, content: actionLabels.get(value) }));
 }
 const orderRows = computed(() => props.rows.map((order) => {
   const customized = order.lines.filter((line) => line.customized && line.quantity > line.cancelled);
