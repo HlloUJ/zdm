@@ -1,5 +1,5 @@
 <template>
-  <div ref="field" class="owner-field" :class="{ 'owner-field--split': plan === 5 }" @keydown.esc.capture.stop.prevent="close()">
+  <div ref="field" class="owner-field" :class="{ 'owner-field--secondary': plan === 1, 'owner-field--split': plan === 5 }" @keydown.esc.capture.stop.prevent="close()">
     <button v-if="!editing" ref="trigger" class="owner-trigger" type="button"
       aria-haspopup="listbox" :title="'订单负责人：' + selected" @click="open">
       <span class="owner-label"><UserIcon v-if="plan === 3 || plan === 4" />订单负责人：</span>
@@ -74,6 +74,12 @@ function onVisible(show: boolean, context: { trigger?: string }) {
   font: var(--td-font-body-medium);
   gap: var(--td-comp-margin-xs);
 }
+.owner-field--secondary :is(.owner-trigger, .owner-label) {
+  color: var(--td-text-color-secondary);
+  font: var(--td-font-body-small);
+}
+.owner-field--secondary .owner-trigger:hover,
+.owner-field--secondary .owner-trigger:hover .owner-label { color: var(--td-text-color-primary); }
 .owner-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .owner-trigger > svg { flex: none; margin-inline-start: var(--td-comp-margin-xxs); }
 .owner-picker { inline-size: 10em; min-inline-size: 0; }

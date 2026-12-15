@@ -17,14 +17,26 @@ const settle = async () => { await page.mouse.move(5, 5); await page.waitForTime
 async function shot(name, clip) {
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',review)), clip, animations:'disabled'});
 }
+async function checkOwnerTypography() {
+  const styles = await page.locator('.owner-label, .owner-value, .owner-tools .t-button').evaluateAll(nodes =>
+    nodes.map(node => {
+      const { color, fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(node);
+      return { color, fontFamily, fontSize, fontWeight, lineHeight };
+    }));
+  assert.equal(styles.length, 4);
+  for (const style of styles) assert.deepEqual(style, styles[3]);
+  console.log('01', styles[0]);
+}
 try {
-  for (let i=1;i<=5;i++) {
+  const plans = process.argv.includes('--01') ? [1] : [1, 2, 3, 4, 5];
+  for (const i of plans) {
     const id = '0'+i;
     await page.goto(new URL('preview.html?plan='+i, review).href);
     await trigger.waitFor();
     await page.evaluate(() => document.fonts.ready);
     await settle();
     assert.match(await trigger.innerText(),/林晓雨/);
+    if (i === 1) await checkOwnerTypography();
     const panel = await page.locator('.order-panel').boundingBox();
     const row = await page.locator('.cashier-members-actions').boundingBox();
     const crop = {x:Math.floor(panel.x)-4, y:Math.floor(row.y+row.height)-322,width:Math.ceil(panel.width)+8,height:504};
@@ -40,6 +52,7 @@ try {
     await settle();
     assert.equal(await popup.count(),0);
     assert.match(await trigger.innerText(),/陈佳宁/);
+    if (i === 1) await checkOwnerTypography();
     await shot(id+'-changed',{...crop,y:crop.y+224,height:280});
     await page.locator('.cashier-order-actions__submit').click();
     await dialog.waitFor();
