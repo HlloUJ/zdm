@@ -1894,7 +1894,7 @@
       }
     },
     "src/pages/order/sales/cashier/Cashier.vue": {
-      "script": "a0840ea2355c43b8cbc14a48a96e36c26b3e5d4e4da83d24d47083f27fc35659",
+      "script": "9104e6c8c12b438bdaebf488703931b7e8310bcebce32da4f2c266e2efa08ea1",
       "actions": {
         "add → addManualEntry": "form",
         "add → addSpec": "view",
@@ -1963,6 +1963,14 @@
     "src/pages/order/sales/cashier/OrderReceipt.vue": {
       "script": "c9b4a338555d1e42f8b16ffbfc749578ef6a941cea8a70869bfa368420b38cf0",
       "actions": {}
+    },
+    "src/pages/order/sales/cashier/OwnerField.vue": {
+      "script": "2c543529812eadda7abbbce94d1ae22c09bf4082da4093832c3ea36c76754387",
+      "actions": {
+        "change → select": "form",
+        "click → open": "query",
+        "popup-visible-change → onVisible": "view"
+      }
     },
     "src/pages/order/sales/cashier/ProductPicture.vue": {
       "script": "b5f2744818781d519955d517489477add2e45dcbcb4a81d67f16cb9b6500e8e4",

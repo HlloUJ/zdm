@@ -199,6 +199,10 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   };
   await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
     route.fulfill({ json: { code: 0, data: { products: [catalogItem], pairings: [pairing] } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route => {
+    expect(new URL(route.request().url()).searchParams.get('context')).toBe('1:2:7');
+    return route.fulfill({ json: { code: 0, data: [{ id: '7', name: '原型导购' }, { id: '13', name: '同店员工' }] } });
+  });
   const submitted: Array<{ requestId: string }> = [];
   const created = salesOrderFixture(99, { customerName: null, total: 1980 });
   await page.route(salesOrdersApi, route => {
@@ -245,12 +249,30 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
   await addTable();
+  const owner = cashier.locator('.owner-trigger');
+  await expect(owner).toHaveText('订单负责人：原型导购');
+  await cashier.getByRole('button', { name: '下单', exact: true }).click();
+  const review = page.getByRole('dialog', { name: '核对订单' });
+  await expect(review.getByText('订单负责人：原型导购', { exact: true })).toBeVisible();
+  await expect(review.locator('.cashier-footer-note')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  await owner.click();
+  const options = page.locator('.t-select-option:visible');
+  await expect(options).toHaveText(['原型导购', '同店员工']);
+  await page.keyboard.press('Escape');
+  await expect(owner).toHaveText('订单负责人：原型导购');
+  await owner.click();
+  await options.filter({ hasText: '同店员工' }).click();
+  await expect(options).toHaveCount(0);
+  await expect(owner).toHaveText('订单负责人：同店员工');
   await cashier.getByRole('button', { name: '定制', exact: true }).click();
   await cashier.getByRole('button', { name: '订单备注', exact: true }).click();
   await page.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
   await page.getByRole('button', { name: '确认保存', exact: true }).click();
   await cashier.getByRole('button', { name: '下单', exact: true }).click();
   const receipt = page.getByRole('dialog', { name: '核对订单' });
+  await expect(receipt.locator('.owner-readout')).toHaveText('订单负责人：同店员工');
   await expect(receipt.getByText('备注：请提前联系', { exact: true })).toBeVisible();
   const confirm = receipt.getByRole('button', { name: '确认', exact: true });
   await confirm.click();
@@ -261,8 +283,9 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(page.getByText('订单创建成功', { exact: true })).toBeVisible();
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
+  await expect(owner).toHaveText('订单负责人：原型导购');
   expect(submitted[0]).toMatchObject({
-    context: '1:2:7', note: '请提前联系',
+    context: '1:2:7', ownerAccountId: '13', note: '请提前联系',
     lines: [{ product: 'finished:812003', spec: 'finished:812003:911', cents: 198000, quantity: 1, customized: true }],
   });
   expect(submitted).toHaveLength(2);

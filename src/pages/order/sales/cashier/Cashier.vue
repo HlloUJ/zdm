@@ -91,7 +91,11 @@
             @drag-over="allowDrop($event, 'selected')"
             @drag-leave="leaveDropZone($event, 'selected')"
             @drop-spec="dropSpec($event, 'selected')"
-          />
+          >
+            <template #owner>
+              <OwnerField ref="ownerField" v-model="owner" :context="context" />
+            </template>
+          </BundleOrderPanel>
         </div>
       </div>
 
@@ -135,7 +139,11 @@
         :confirm-btn="{ content: '确认', loading: saving }"
         @confirm="confirmOrder"
       >
-        <OrderReceipt :lines="order" :total="total" :note="orderNote" />
+        <OrderReceipt :lines="order" :total="total" :note="orderNote">
+          <template #beforeNote>
+            <div class="owner-readout cashier-footer-note__text">订单负责人：{{ owner.name }}</div>
+          </template>
+        </OrderReceipt>
       </t-dialog>
     </main>
   </t-dialog>
@@ -153,6 +161,8 @@ import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
 import ManualEntryDialog from './ManualEntryDialog.vue';
 import OrderReceipt from './OrderReceipt.vue';
+import OwnerField from './OwnerField.vue';
+import { getLoginUser } from '@/services/auth';
 import { createSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
   catalogOrderLine, defaultQuery, maxQuantity, specName,
@@ -173,6 +183,12 @@ const order = ref<OrderLine[]>([]);
 const manualOpen = ref(false);
 const noteOpen = ref(false);
 const orderNote = ref('');
+const ownerField = ref<InstanceType<typeof OwnerField>>();
+function loginOwner() {
+  const { id, name } = getLoginUser();
+  return { id: String(id), name };
+}
+const owner = ref(loginOwner());
 const noteDraft = reactive({ text: '' });
 const reviewOpen = ref(false);
 const saving = ref(false);
@@ -211,7 +227,7 @@ onBeforeUnmount(() => {
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat) return;
   if (props.closing || manualOpen.value || noteOpen.value || reviewOpen.value || dragging.value || saving.value) return;
-  if (catalogQuery.value?.closeSuggestions()) return;
+  if (ownerField.value?.closePicker() || catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
   emit('exit');
 }
@@ -244,16 +260,17 @@ async function confirmOrder() {
     adminFeedback.error('订单总价超出可保存范围');
     return;
   }
-  const draft = JSON.stringify([orderNote.value, order.value]);
+  const draft = JSON.stringify([owner.value.id, orderNote.value, order.value]);
   if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
   saving.value = true;
   try {
-    await createSalesOrder(props.context, submission.id, orderNote.value, order.value);
+    await createSalesOrder(props.context, submission.id, orderNote.value, order.value, owner.value.id);
     if (!active) return;
     reviewOpen.value = false;
     order.value.forEach(revokeImage);
     order.value = [];
     orderNote.value = '';
+    owner.value = loginOwner();
     noteDraft.text = '';
     submission = undefined;
     clearDrag();

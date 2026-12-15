@@ -27,6 +27,11 @@ public class SalesCashierController {
     this.storage = storage;
   }
 
+  @GetMapping("/cashier/owners")
+  public ApiResponse<java.util.List<StoreSalesOrderService.Owner>> owners(@RequestParam String context) {
+    return ApiResponse.ok(cashier.owners(context));
+  }
+
   @GetMapping("/cashier/catalog")
   public ApiResponse<SalesCashierCatalog.Result> catalog(@RequestParam String context,
       @RequestParam(required = false) String keyword, @RequestParam(required = false) String product) {
