@@ -95,4 +95,14 @@ import scene from './airy.png';
                 linear-gradient(transparent, black 4%, black 97%, transparent);
   }
 }
+/* 20 号只收拢宽屏多出的空白。1745 × 860 时左右分别移动 40 和 100px。 */
+@media (min-width: 1280px) and (aspect-ratio > 3/2) {
+  .sky {
+    --extra-space: max(0px, 100vw - max(900px, 150svh) - 105px);
+    --form-start: calc(23vw - var(--form-width) / 2 + var(--extra-space) * 4 / 35);
+  }
+  .sky .sky-art img {
+    right: calc(clamp(0px, (100cqw - 150cqh) * .2, 7cqw) + var(--extra-space) * 2 / 7);
+  }
+}
 </style>
