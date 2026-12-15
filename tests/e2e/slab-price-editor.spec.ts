@@ -155,14 +155,14 @@ for (const canViewPrice of [true, false]) {
 }
 
 for (const status of ['enabled', 'disabled', undefined] as const) {
-  test(`缺失四级价格与成品现货一致：${status ?? 'unconfigured'} 不在编辑器中预计算`, async ({ page }) => {
+  test(`缺失四级价格默认跟随：${status ?? 'unconfigured'} 不在编辑器中预计算`, async ({ page }) => {
     const state = await setup(page, status);
     const { editor, level } = await openEditor(page);
     await expect(level.getByPlaceholder('请输入系数', { exact: true })).toHaveValue(status === 'enabled' ? '1.40' : '');
     await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('');
     await expect(
       level.getByRole('button', {
-        name: status === 'enabled' ? '跟随配置，点击切换手工价格' : '手工价格，点击切换跟随配置',
+        name: '跟随配置，点击切换手工价格',
         exact: true,
       }),
     ).toBeVisible();
@@ -189,6 +189,10 @@ for (const status of ['enabled', 'disabled', undefined] as const) {
     expect(state.saves).toHaveLength(0);
     if (status !== 'enabled') {
       await level.getByRole('button').click();
+      const confirm = page.locator('.t-dialog:visible');
+      await expect(confirm).toContainText('是否切换为手工价格？');
+      await confirm.getByRole('button', { name: /确认/ }).click();
+      await level.getByRole('button', { name: '手工价格，点击切换跟随配置' }).click();
       await expect(page.getByText('暂无有效价格配置，无法切换为跟随配置', { exact: true })).toBeVisible();
       await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
     }

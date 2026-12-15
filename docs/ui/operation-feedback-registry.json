@@ -10768,6 +10768,18 @@
       "sha256": "124b72fdf556e68ffbc7a056fa43a0cfd7cdda9f94f1429bcc5b9c1b04c16d13",
       "pages": {},
       "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java",
+      "sha256": "0e2f30a07bc6e36d878ad69bfd214303fd5665ebf56a50981cde1c1ef6ec7917",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/store/StoreService.java",
+      "sha256": "df3a19a28c488d6937d2fbd0ee395fee5cfc1a1e35747d1bcfabb73e31cfd37e",
+      "pages": {},
+      "beforeChanges": {}
     }
   ]
 }

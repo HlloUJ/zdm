@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import com.zdm.platform.inventory.CatalogSpecChanges.Kind;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,13 +9,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSynchronizer {
   private final JdbcTemplate jdbc;
-  public FinishedPriceConfigurationSyncService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+  private final VariantPriceTierLogs logs;
+  private static final Kind KIND = Kind.FINISHED;
+
+  public FinishedPriceConfigurationSyncService(JdbcTemplate jdbc, VariantPriceTierLogs logs) {
+    this.jdbc = jdbc;
+    this.logs = logs;
+  }
+
+  @Override
+  public void pricingLevelAdded(Long levelId, String name, boolean restored) {
+    if (restored) syncLevel(levelId, true);
+    logs.visibilityChanged(KIND, levelId, name, true);
+  }
+
+  @Override
+  public void pricingLevelRemoved(Long levelId, String name) {
+    logs.visibilityChanged(KIND, levelId, name, false);
+  }
 
   @Override
   @Transactional
   public void syncEnabledStoreLevel(Long levelId) {
+    syncLevel(levelId, false);
+  }
+
+  private void syncLevel(Long levelId, boolean restored) {
     var configurations = jdbc.query("""
-        SELECT configuration.id, configuration.price_coefficient
+        SELECT configuration.id, configuration.price_coefficient, level.name
         FROM finished_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         WHERE level.id = ? AND (level.status = 'enabled'
@@ -26,12 +48,14 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
           var configuration = new FinishedMarkupConfiguration();
           configuration.setId(result.getLong("id"));
           configuration.setPriceCoefficient(result.getBigDecimal("price_coefficient"));
+          configuration.setStoreLevelId(levelId);
+          configuration.setName(result.getString("name"));
           configuration.setStatus("enabled");
           return configuration;
         }, levelId);
     for (var configuration : configurations) {
-      refreshAutoPrices(configuration);
-      backfillMissingPrices(configuration);
+      if (restored) writePrices(configuration);
+      else refreshAutoPrices(configuration);
     }
   }
 
@@ -41,10 +65,13 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
     return count == null ? 0 : count;
   }
 
+  @Transactional
   public void refreshAutoPrices(FinishedMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
-    }
+    if (!"enabled".equals(configuration.getStatus())) return;
+    logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> writePrices(configuration));
+  }
+
+  private void writePrices(FinishedMarkupConfiguration configuration) {
     jdbc.update("""
         UPDATE finished_product_prices price
         INNER JOIN finished_products inventory ON inventory.id = price.finished_product_id
@@ -56,12 +83,16 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
             OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND price.cost_price >= 0
         """, configuration.getPriceCoefficient(), configuration.getPriceCoefficient(), configuration.getId());
+    insertMissing(configuration);
   }
 
+  @Transactional
   public void backfillMissingPrices(FinishedMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
-    }
+    if (!"enabled".equals(configuration.getStatus())) return;
+    logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> insertMissing(configuration));
+  }
+
+  private void insertMissing(FinishedMarkupConfiguration configuration) {
     jdbc.update("""
         INSERT INTO finished_product_prices
           (finished_product_id, sku_id, variant_label, store_level_id, store_level_name,

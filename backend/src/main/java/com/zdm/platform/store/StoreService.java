@@ -100,8 +100,10 @@ public class StoreService extends ServiceImpl<StoreMapper, Store> {
     }
     requireOperating(existing);
     storeLevelService.requireEnabled(storeLevelId);
+    Long previous = jdbcTemplate.queryForObject("SELECT store_level_id FROM stores WHERE id=? FOR UPDATE", Long.class, id);
     existing.setStoreLevelId(storeLevelId);
     updateById(existing);
+    if (!Objects.equals(previous, storeLevelId)) storeLevelService.storeDetached(previous);
     return getById(id);
   }
 

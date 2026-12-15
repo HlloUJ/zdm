@@ -6,10 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zdm.platform.common.BaseEntity;
 import com.zdm.platform.security.CurrentIdentity;
+import com.zdm.platform.store.StoreLevel;
+import com.zdm.platform.store.StoreLevelService;
+import com.zdm.platform.store.StoreService;
 import com.zdm.platform.support.SpringContainerTestSupport;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +39,8 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     registry.add("spring.datasource.username", MYSQL::getUsername);
     registry.add("spring.datasource.password", MYSQL::getPassword);
   }
+  @Autowired private StoreLevelService levels;
+  @Autowired private StoreService stores;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper json;
   @Autowired private FinishedMarkupConfigurationService finished;
@@ -45,12 +51,154 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
   @Autowired private SlabPriceConfigurationSyncService slabSync;
   @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"finished", "accessory", "slab"})
-  void allConfigurationPathsSkipDeletedProductsAndKeepReferenceProtection(String kind) {
+  private void admin() {
     var identity = new CurrentIdentity(1L, 1L, 1L, 1L, "admin", null, null, "同步范围测试", "all",
         List.of("OPERATOR"), List.of("all"));
     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(identity, null, List.of()));
+  }
+
+  private List<String> logs(long slabId) {
+    return jdbc.queryForList("""
+        SELECT change_details FROM slab_operation_logs
+        WHERE slab_id=? AND operation_type='PRICE_UPDATE' AND operator_name='同步范围测试'
+          AND business_client_code='admin' AND operated_at IS NOT NULL ORDER BY id
+        """, String.class, slabId);
+  }
+
+  @Test
+  void newTierFollowsThenLogsOnlyActualPricesAndVisibilityChanges() throws Exception {
+    admin();
+    product("slab", 99781, "warehouse", false);
+    product("slab", 99782, "selling", false);
+    product("slab", 99783, "recycle", true);
+    jdbc.update("UPDATE slab_inventory SET cost_price=450 WHERE id=99781");
+    var level = new StoreLevel();
+    level.setName("华中联动测试");
+    Long id = levels.createLevel(level).getId();
+    assertThat(logs(99781)).hasSize(1);
+    var addition = json.readTree(logs(99781).getFirst()).path("价格层级");
+    assertThat(addition.path("before").size()).isZero();
+    assertThat(addition.at("/after/0/priceSource").asText()).isEqualTo("auto");
+    assertThat(addition.at("/after/0/price").isNull()).isTrue();
+    assertThat(jdbc.queryForList("SELECT id FROM slab_prices WHERE store_level_id=?", id)).isEmpty();
+
+    var configuration = new SlabMarkupConfiguration();
+    configuration.setStoreLevelId(id);
+    configuration.setPriceCoefficient(new BigDecimal("1.80"));
+    Long configId = slab.createConfiguration(configuration).getId();
+    assertThat(jdbc.queryForObject("""
+        SELECT price FROM slab_prices WHERE slab_id=99781 AND store_level_id=?
+          AND price_source='auto' AND source_configuration_id=?
+        """, BigDecimal.class, id, configId)).isEqualByComparingTo("810.00");
+    update("slab", configId, "2.0001");
+    update("slab", configId, "2.0001");
+    assertThat(logs(99781)).hasSize(3);
+    assertThat(logs(99782)).hasSize(3);
+    assertThat(logs(99783)).isEmpty();
+    var first = json.readTree(logs(99781).get(1)).path("价格层级");
+    assertThat(first.at("/before/0/priceCoefficient").isNull()).isTrue();
+    assertThat(first.at("/after/0/price").decimalValue()).isEqualByComparingTo("810");
+    var change = json.readTree(logs(99781).get(2)).path("价格层级");
+    assertThat(change.at("/before/0/priceCoefficient").decimalValue()).isEqualByComparingTo("1.8");
+    assertThat(change.at("/after/0/priceCoefficient").decimalValue()).isEqualByComparingTo("2.0001");
+    assertThat(change.at("/after/0/price").decimalValue()).isEqualByComparingTo("900.05");
+
+    levels.updateStatus(id, "disabled");
+    levels.updateStatus(id, "disabled");
+    update("slab", configId, "3");
+    assertThat(logs(99781)).hasSize(4);
+    var removal = json.readTree(logs(99781).getLast()).path("价格层级");
+    assertThat(removal.at("/before/0/storeLevelName").asText()).isEqualTo("华中联动测试");
+    assertThat(removal.at("/before/0/price").decimalValue()).isEqualByComparingTo("900.05");
+    assertThat(removal.path("after").size()).isZero();
+    levels.updateStatus(id, "enabled");
+    assertThat(logs(99781)).hasSize(5);
+    assertThat(json.readTree(logs(99781).getLast()).at("/价格层级/after/0/price").decimalValue())
+        .isEqualByComparingTo("1350");
+  }
+
+  @Test
+  void disabledTierLeavesOnlyWhenTheLastStoreMovesAndDeletionDoesNotLogTwice() {
+    admin();
+    product("slab", 99781, "warehouse", false);
+    jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99770,'旧级别',1,'enabled'),(99771,'新级别',2,'enabled')");
+    jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99790,1,'联动门店','cityPartner',99770,'enabled')");
+    levels.updateStatus(99770L, "disabled");
+    assertThat(logs(99781)).isEmpty();
+    stores.updateLevel(99790L, 99771L);
+    assertThat(logs(99781)).hasSize(1);
+    assertThat(levels.deleteLevel(99770L)).isTrue();
+    assertThat(logs(99781)).hasSize(1);
+    var level = new StoreLevel();
+    level.setName("临时级别");
+    assertThat(levels.deleteLevel(levels.createLevel(level).getId())).isTrue();
+    assertThat(logs(99781)).hasSize(3);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  void variantTiersLogOncePerProductAndOnlyIncludeAffectedSkus(String kind) throws Exception {
+    admin();
+    product(kind, 99781, "warehouse", false);
+    product(kind, 99782, "selling", false);
+    product(kind, 99783, "recycle", true);
+    jdbc.update("INSERT INTO " + kind + "_product_variants (id," + key(kind)
+        + ",variant_label,stock,cost_price) VALUES (99791,99781,'规格二',2,12.34)");
+    jdbc.update("INSERT INTO " + kind + "_product_guide_prices (" + key(kind)
+        + ",sku_id,variant_label,price_coefficient,cost_price,price) VALUES (99781,99791,'规格二',3,12.34,37.02)");
+    var level = new StoreLevel();
+    level.setName("分规格联动测试");
+    long id = levels.createLevel(level).getId();
+    assertThat(variantLogs(kind, 99781)).hasSize(1);
+    var added = json.readTree(variantLogs(kind, 99781).getFirst()).path("层级价格");
+    assertThat(added.path("before").size()).isZero();
+    assertThat(added.path("after").size()).isEqualTo(2);
+    assertThat(added.at("/after/0/priceSource").asText()).isEqualTo("auto");
+    assertThat(added.at("/after/0/price").isNull()).isTrue();
+    assertThat(jdbc.queryForList("SELECT id FROM " + prices(kind) + " WHERE store_level_id=?", id)).isEmpty();
+
+    long configuration = create(kind, id).getId();
+    var first = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
+    assertThat(first.path("after").size()).isEqualTo(2);
+    assertThat(first.at("/before/0/priceCoefficient").isNull()).isTrue();
+    jdbc.update("UPDATE " + prices(kind) + " SET price_source='manual',source_configuration_id=NULL"
+        + " WHERE sku_id=99781 AND store_level_id=?", id);
+    update(kind, configuration, "1.8");
+    update(kind, configuration, "1.8");
+    assertThat(variantLogs(kind, 99781)).hasSize(3);
+    assertThat(variantLogs(kind, 99782)).hasSize(3);
+    assertThat(variantLogs(kind, 99783)).isEmpty();
+    var changed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
+    assertThat(changed.path("after").size()).isEqualTo(1);
+    assertThat(changed.at("/after/0/skuId").asLong()).isEqualTo(99791L);
+    assertThat(changed.at("/before/0/price").decimalValue()).isEqualByComparingTo("24.68");
+    assertThat(changed.at("/after/0/price").decimalValue()).isEqualByComparingTo("22.21");
+    assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
+        + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
+        .containsExactly(new BigDecimal("20.00"), new BigDecimal("22.21"));
+
+    levels.updateStatus(id, "disabled");
+    var removed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
+    assertThat(removed.path("before").size()).isEqualTo(2);
+    assertThat(removed.path("after").size()).isZero();
+    update(kind, configuration, "2.5");
+    levels.updateStatus(id, "enabled");
+    assertThat(variantLogs(kind, 99781)).hasSize(5);
+    assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
+        + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
+        .containsExactly(new BigDecimal("20.00"), new BigDecimal("30.85"));
+  }
+
+  private List<String> variantLogs(String kind, long product) {
+    return jdbc.queryForList("SELECT change_details FROM " + kind + "_operation_logs"
+        + " WHERE product_id=? AND operation_type='PRICE_UPDATE' AND operator_name='同步范围测试'"
+        + " AND business_client_code='admin' AND operated_at IS NOT NULL ORDER BY id", String.class, product);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory", "slab"})
+  void allConfigurationPathsSkipDeletedProductsAndKeepReferenceProtection(String kind) {
+    admin();
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99770,'同步范围级别',1,'enabled')");
     product(kind, 99781, "warehouse", false);
     product(kind, 99782, "selling", false);
@@ -58,7 +206,7 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     product(kind, 99784, "warehouse", false);
     product(kind, 99785, "warehouse", false);
     price(kind, 99785, "manual");
-    BaseEntity created = create(kind);
+    BaseEntity created = create(kind, 99770L);
     assertThat(json.valueToTree(created).has("synchronizedPriceCount")).isFalse();
     long configurationId = created.getId();
     amount(kind, 99781, "20");
@@ -91,6 +239,15 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     amount(kind, 99781, "50");
     amount(kind, 99782, "50");
     amount(kind, 99786, "50");
+    if ("slab".equals(kind)) {
+      assertThat(logs(99785)).isEmpty();
+      assertThat(logs(99784)).hasSize(1);
+      assertThat(logs(99786)).hasSize(1);
+    } else {
+      assertThat(variantLogs(kind, 99785)).isEmpty();
+      assertThat(variantLogs(kind, 99784)).hasSize(1);
+      assertThat(variantLogs(kind, 99786)).hasSize(1);
+    }
     amount(kind, 99784, "20");
     amount(kind, 99785, "20");
     missing(kind, 99783);
@@ -105,16 +262,16 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     }).isInstanceOf(IllegalArgumentException.class);
   }
 
-  private BaseEntity create(String kind) {
+  private BaseEntity create(String kind, long levelId) {
     if ("finished".equals(kind)) {
-      var value = new FinishedMarkupConfiguration(); value.setStoreLevelId(99770L); value.setPriceCoefficient(new BigDecimal("2"));
+      var value = new FinishedMarkupConfiguration(); value.setStoreLevelId(levelId); value.setPriceCoefficient(new BigDecimal("2"));
       return finished.createConfiguration(value);
     }
     if ("accessory".equals(kind)) {
-      var value = new AccessoryMarkupConfiguration(); value.setStoreLevelId(99770L); value.setPriceCoefficient(new BigDecimal("2"));
+      var value = new AccessoryMarkupConfiguration(); value.setStoreLevelId(levelId); value.setPriceCoefficient(new BigDecimal("2"));
       return accessory.createConfiguration(value);
     }
-    var value = new SlabMarkupConfiguration(); value.setStoreLevelId(99770L); value.setPriceCoefficient(new BigDecimal("2"));
+    var value = new SlabMarkupConfiguration(); value.setStoreLevelId(levelId); value.setPriceCoefficient(new BigDecimal("2"));
     return slab.createConfiguration(value);
   }
   private void update(String kind, long id, String coefficient) {

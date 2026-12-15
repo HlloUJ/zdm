@@ -1,7 +1,9 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,15 +12,38 @@ import org.springframework.transaction.annotation.Transactional;
 public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchronizer {
   private final JdbcTemplate jdbcTemplate;
 
-  public SlabPriceConfigurationSyncService(JdbcTemplate jdbcTemplate) {
+  private final SlabOperationLogService logs;
+
+  public SlabPriceConfigurationSyncService(JdbcTemplate jdbcTemplate, SlabOperationLogService logs) {
     this.jdbcTemplate = jdbcTemplate;
+    this.logs = logs;
   }
 
   @Override
   @Transactional
   public void syncEnabledStoreLevel(Long levelId) {
+    syncLevel(levelId, false);
+  }
+
+  @Override
+  public void pricingLevelAdded(Long levelId, String name, boolean restored) {
+    // A restored tier has a single addition event with the recalculated final price.
+    if (restored) syncLevel(levelId, true);
+    for (var row : snapshots(levelId, name)) {
+      record(row.slab(), List.of(), List.of(row.tier()));
+    }
+  }
+
+  @Override
+  public void pricingLevelRemoved(Long levelId, String name) {
+    for (var row : snapshots(levelId, name)) {
+      record(row.slab(), List.of(row.tier()), List.of());
+    }
+  }
+
+  private void syncLevel(Long levelId, boolean restored) {
     var configurations = jdbcTemplate.query("""
-        SELECT configuration.id, configuration.price_coefficient
+        SELECT configuration.id, configuration.price_coefficient, level.name
         FROM slab_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         WHERE level.id = ? AND (level.status = 'enabled'
@@ -30,12 +55,14 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
           var configuration = new SlabMarkupConfiguration();
           configuration.setId(result.getLong("id"));
           configuration.setPriceCoefficient(result.getBigDecimal("price_coefficient"));
+          configuration.setStoreLevelId(levelId);
+          configuration.setName(result.getString("name"));
           configuration.setStatus("enabled");
           return configuration;
         }, levelId);
     for (var configuration : configurations) {
-      refreshAutoPrices(configuration);
-      backfillMissingPrices(configuration);
+      if (restored) writePrices(configuration);
+      else syncPrices(configuration);
     }
   }
 
@@ -55,10 +82,59 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
     return count == null ? 0L : count;
   }
 
-  public void backfillMissingPrices(SlabMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
+  private record Snapshot(SlabInventory slab, Map<String, Object> tier) {}
+
+  // Missing prices are visible as empty auto tiers. They must not become database
+  // references until a coefficient and cost actually exist.
+  private List<Snapshot> snapshots(Long levelId, String name) {
+    return jdbcTemplate.query("""
+        SELECT s.id, s.name, s.serial_no, s.status, s.publisher_type, s.created_by_account_id,
+               p.price_coefficient, p.price, COALESCE(p.price_source, 'auto') AS price_source
+        FROM slab_inventory s
+        LEFT JOIN slab_prices p ON p.slab_id = s.id AND p.store_level_id = ?
+        WHERE s.operations_deleted = FALSE
+        ORDER BY s.id FOR UPDATE
+        """, (rs, index) -> {
+          var slab = new SlabInventory();
+          slab.setId(rs.getLong("id"));
+          slab.setName(rs.getString("name"));
+          slab.setSerialNo(rs.getString("serial_no"));
+          slab.setStatus(rs.getString("status"));
+          slab.setPublisherType(rs.getString("publisher_type"));
+          slab.setCreatedByAccountId(rs.getObject("created_by_account_id", Long.class));
+          Map<String, Object> tier = new LinkedHashMap<>();
+          tier.put("storeLevelId", levelId);
+          tier.put("storeLevelName", name);
+          tier.put("priceCoefficient", rs.getBigDecimal("price_coefficient"));
+          tier.put("price", rs.getBigDecimal("price"));
+          tier.put("priceSource", rs.getString("price_source"));
+          return new Snapshot(slab, tier);
+        }, levelId);
+  }
+
+  private void record(SlabInventory slab, List<?> before, List<?> after) {
+    logs.record(slab, "PRICE_UPDATE", slab.getStatus(), slab.getStatus(), null, null, "MANUAL",
+        Map.of("价格层级", Map.of("before", before, "after", after)));
+  }
+
+  @Transactional
+  public void syncPrices(SlabMarkupConfiguration configuration) {
+    if (!"enabled".equals(configuration.getStatus())) return;
+    Long id = configuration.getStoreLevelId();
+    String name = configuration.getName();
+    Map<Long, Map<String, Object>> before = new LinkedHashMap<>();
+    for (var row : snapshots(id, name)) before.put(row.slab().getId(), row.tier());
+    writePrices(configuration);
+    for (var row : snapshots(id, name)) {
+      var previous = before.get(row.slab().getId());
+      if (previous != null && !SlabLogChanges.same(previous, row.tier())) {
+        record(row.slab(), List.of(previous), List.of(row.tier()));
+      }
     }
+  }
+
+  private void writePrices(SlabMarkupConfiguration configuration) {
+    refreshAutoPrices(configuration);
     jdbcTemplate.update(
         """
         INSERT INTO slab_prices
@@ -82,10 +158,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
         configuration.getId());
   }
 
-  public void refreshAutoPrices(SlabMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
-    }
+  private void refreshAutoPrices(SlabMarkupConfiguration configuration) {
     jdbcTemplate.update(
         """
         UPDATE slab_prices price

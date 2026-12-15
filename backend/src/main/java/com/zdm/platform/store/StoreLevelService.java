@@ -6,7 +6,7 @@ import com.zdm.platform.common.OperationBlockedException;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.zdm.platform.account.CreatorAwareService;
 import com.zdm.platform.common.StoreLevelPricingDirectory;
-import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import com.zdm.platform.common.StoreLevelPricingVisibility;
 import com.zdm.platform.security.CurrentIdentityProvider;
 import java.util.HashSet;
 import java.util.List;
@@ -28,17 +28,17 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
   private final StoreMapper storeMapper;
   private final CurrentIdentityProvider identityProvider;
   private final JdbcTemplate jdbcTemplate;
-  private final List<StoreLevelPriceSynchronizer> priceSynchronizers;
+  private final StoreLevelPricingVisibility pricingVisibility;
 
   public StoreLevelService(
       StoreMapper storeMapper,
       CurrentIdentityProvider identityProvider,
       JdbcTemplate jdbcTemplate,
-      List<StoreLevelPriceSynchronizer> priceSynchronizers) {
+      StoreLevelPricingVisibility pricingVisibility) {
     this.storeMapper = storeMapper;
     this.identityProvider = identityProvider;
     this.jdbcTemplate = jdbcTemplate;
-    this.priceSynchronizers = priceSynchronizers;
+    this.pricingVisibility = pricingVisibility;
   }
 
   public List<StoreLevel> listEnabled() {
@@ -59,6 +59,7 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     level.setSortOrder(nextSortOrder());
     level.setCreatedByAccountId(identityProvider.require().accountId());
     save(level);
+    pricingVisibility.created(level.getId(), level.getName());
     return level;
   }
 
@@ -95,11 +96,10 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     if (existing == null) {
       return null;
     }
+    String before = jdbcTemplate.queryForObject("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id);
     existing.setStatus(status);
     updateById(existing);
-    if ("enabled".equals(status)) {
-      priceSynchronizers.forEach(synchronizer -> synchronizer.syncEnabledStoreLevel(id));
-    }
+    pricingVisibility.statusChanged(id, existing.getName(), before, status);
     return getById(id);
   }
 
@@ -141,12 +141,15 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     if (existing == null) {
       return false;
     }
+    String status = jdbcTemplate.queryForObject("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id);
     requireUnreferenced(id);
     try {
-      return removeById(id);
+      if (!removeById(id)) return false;
     } catch (DataIntegrityViolationException exception) {
       throw new IllegalArgumentException("该门店级别仍被业务数据引用，不能删除", exception);
     }
+    if ("enabled".equals(status)) pricingVisibility.removed(id, existing.getName());
+    return true;
   }
 
   public boolean previewDelete(Long id) {
@@ -164,6 +167,10 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
       throw new IllegalArgumentException("门店级别不存在");
     }
     return true;
+  }
+
+  void storeDetached(Long id) {
+    pricingVisibility.storeDetached(id);
   }
 
   public StoreLevel requireEnabled(Long id) {

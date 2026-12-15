@@ -1806,6 +1806,7 @@ for (const coefficient of [1.8, 0, undefined]) {
     const zeroCostLevel = editor.locator('.spec-table-block tbody tr').nth(2).locator('td').nth(3);
     await expect(editor.locator('.spec-table-block thead')).toContainText('4级合伙人');
     await expect(firstLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
+    await expect(missingLevel.getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true })).toBeVisible();
     // Configuration alone must not invent a price absent from the server response.
     await expect(missingLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('');
     await editor.getByRole('button', { name: '取消', exact: true }).click();
