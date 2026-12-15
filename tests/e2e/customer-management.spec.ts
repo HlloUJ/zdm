@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
+import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { expectOfficialLayout } from './filter-layout-assertions';
 const prefix = 'store.customer-management';
 const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
@@ -898,12 +899,7 @@ test('assignment missing-owner feedback stays at the field and clears after sele
   await page.locator('tr').filter({ hasText: '王先生3' }).locator('.t-checkbox').click();
   await page.getByRole('button', { name: '批量调整归属', exact: true }).click();
   const dialog = page.locator('.t-dialog:visible').filter({ hasText: '批量调整客户归属' });
-  await dialog
-    .getByRole('button', {
-      name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/,
-      exact: true,
-    })
-    .click();
+  await clickOpenedDialogConfirmation(dialog, '确认批量调整归属');
   await expect(dialog.getByText('请选择新归属人', { exact: true })).toBeVisible();
   await expect(page.locator('.zdm-admin-feedback').filter({ hasText: '请选择新归属人' })).toHaveCount(0);
   const errorColor = await dialog

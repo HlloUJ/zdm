@@ -217,8 +217,11 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(?,?,1)", id, name);
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,store_level_id,status) VALUES(?,1,?,'cityPartner',?,'enabled')",
         id, name, id);
-    jdbc.update("INSERT INTO " + kind.products() + "(id,name,sku,total_stock,status,source_status,operations_deleted)"
-        + " VALUES(?,?,?,5,'selling','selling',FALSE)", id, name, name);
+    long parentId = id + 100000;
+    jdbc.update("INSERT INTO product_categories(id,name,scope,created_by_account_id) VALUES(?, ?, ?, 1)", parentId, name, type);
+    jdbc.update("INSERT INTO product_categories(id,parent_id,name,scope,created_by_account_id) VALUES(?, ?, '末级', ?, 1)", id, parentId, type);
+    jdbc.update("INSERT INTO " + kind.products() + "(id,name,sku,category_id,total_stock,status,source_status,operations_deleted)"
+        + " VALUES(?,?,?,?,5,'selling','selling',FALSE)", id, name, name, id);
     jdbc.update("INSERT INTO " + kind.variants() + "(id," + kind.productKey() + ",variant_label,stock,cost_price)"
         + " VALUES(?,?,'已生效规格',5,17),(?,?,'供应链新增规格',0,17)", id, id, pendingSku, id);
     jdbc.update("INSERT INTO " + type + "_product_prices(" + kind.productKey()
@@ -231,11 +234,20 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
 
     var list = get(base + "/products").param("context", context).param("keyword", name);
     var detail = get(base + "/products/{type}/{id}", type, id).param("context", context);
+    mvc.perform(get(base + "/products").param("context", context)
+        .param("categoryType", type).param("categoryId", Long.toString(parentId)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.records[0].id").value(id))
+        .andExpect(jsonPath("$.data.records[0].categoryId").doesNotHaveJsonPath());
     mvc.perform(list).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.records[0].categoryId").doesNotHaveJsonPath())
         .andExpect(jsonPath("$.data.records[0].priceMax").value(100))
         .andExpect(jsonPath("$.data.records[0].canAdd").value(true));
     mvc.perform(detail).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.categoryId").value(id))
+        .andExpect(jsonPath("$.data.information.categoryName").value(name + " / 末级"))
         .andExpect(jsonPath("$.data.information.skus.length()").value(1))
         .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id));
 
@@ -257,6 +269,13 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         .content("""
             {"context":"%s","type":"%s","productId":%d}
             """.formatted(context, type, id))).andExpect(status().isOk());
+
+    var basket = scopedBasketRow(base, context, type, id);
+    assertThat(basket.has("categoryId")).isFalse();
+    mvc.perform(get(base + "/selection/{id}/detail", basket.path("selectionId").asLong()).param("context", context))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.categoryId").value(id))
+        .andExpect(jsonPath("$.data.information.categoryName").value(name + " / 末级"));
 
     jdbc.update("UPDATE " + kind.products() + " SET source_status='selling',total_stock=0 WHERE id=?", id);
     mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));

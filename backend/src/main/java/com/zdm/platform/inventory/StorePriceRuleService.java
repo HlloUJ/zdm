@@ -23,7 +23,11 @@ public class StorePriceRuleService {
   private final CityPartnerStoreScope scopes;
   private final StoreFinishedSalePriceService salePrices;
 
-  public StorePriceRuleService(JdbcTemplate jdbc, CityPartnerStoreScope scopes, StoreFinishedSalePriceService salePrices) {
+  private final StoreCategoryPriceLog categoryPriceLog;
+
+  public StorePriceRuleService(JdbcTemplate jdbc, CityPartnerStoreScope scopes, StoreFinishedSalePriceService salePrices,
+      StoreCategoryPriceLog categoryPriceLog) {
+    this.categoryPriceLog = categoryPriceLog;
     this.jdbc = jdbc;
     this.scopes = scopes;
     this.salePrices = salePrices;
@@ -163,14 +167,7 @@ public class StorePriceRuleService {
     if ("accessory".equals(scope)) { accessorySalePrices.lockCategories(store.storeId()); }
     validateCoefficient("price", coefficient);
     validateTargets("price", scope, targetIds);
-    var arguments = targetIds.stream().map(id -> new Object[] {store.tenantId(), store.storeId(), "price",
-        id, null, coefficient, store.accountId(), id, scope, coefficient}).toList();
-    jdbc.batchUpdate("""
-        INSERT INTO store_price_rules (tenant_id,store_id,kind,category_id,role_id,
-          coefficient,created_by_account_id,target_key,scope) VALUES (?,?,?,?,?,?,?,?,?)
-        ON DUPLICATE KEY UPDATE coefficient = ?
-        """, arguments);
-    snapshotPrices(scope, store.storeId(), targetIds);
+    applyPrices(scope, store, targetIds.stream().map(id -> new PriceChange(id, coefficient)).toList());
     return list("price", scope);
   }
 
@@ -210,15 +207,21 @@ public class StorePriceRuleService {
         throw new FieldValidationException("coefficient", "请输入大于0且不超过999的系数，最多两位小数");
       }
     }
-    var writes = changes.stream().filter(change -> change.coefficient() != null)
-        .map(change -> new Object[] {store.tenantId(), store.storeId(), "price", change.categoryId(), null,
-            change.coefficient(), store.accountId(), change.categoryId(), scope, change.coefficient()}).toList();
+    applyPrices(scope, store, changes);
+    return list("price", scope);
+  }
+
+  private void applyPrices(String scope, CityPartnerStoreScope.Store store, List<PriceChange> changes) {
+    var writes = changes.stream().filter(change -> change.coefficient() != null).toList();
+    var before = categoryPriceLog.capture(store, scope, writes);
     if (!writes.isEmpty()) {
       jdbc.batchUpdate("""
           INSERT INTO store_price_rules (tenant_id,store_id,kind,category_id,role_id,
             coefficient,created_by_account_id,target_key,scope) VALUES (?,?,?,?,?,?,?,?,?)
           ON DUPLICATE KEY UPDATE coefficient = ?
-          """, writes);
+          """, writes.stream().map(change -> new Object[] {store.tenantId(), store.storeId(), "price",
+              change.categoryId(), null, change.coefficient(), store.accountId(), change.categoryId(),
+              scope, change.coefficient()}).toList());
     }
     snapshotPrices(scope, store.storeId(), changes.stream().map(PriceChange::categoryId).toList());
     var clears = changes.stream().filter(change -> change.coefficient() == null)
@@ -229,7 +232,7 @@ public class StorePriceRuleService {
           WHERE tenant_id = ? AND store_id = ? AND kind = 'price' AND scope = ? AND category_id = ?
           """, clears);
     }
-    return list("price", scope);
+    categoryPriceLog.record(store, before);
   }
 
   private void snapshotPrices(String scope, Long storeId, List<Long> categoryIds) {

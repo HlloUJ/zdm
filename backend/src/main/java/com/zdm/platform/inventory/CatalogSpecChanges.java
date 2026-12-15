@@ -186,7 +186,7 @@ public class CatalogSpecChanges {
     return tasks(kind, products, storeIds, false);
   }
 
-  private Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds, boolean includeHandled) {
+  Map<Owner,List<Task>> tasks(Kind kind, Collection<Long> products, Collection<Long> storeIds, boolean includeHandled) {
     Map<Owner,List<Task>> result = new HashMap<>();
     if (products.isEmpty() || storeIds.isEmpty()) return result;
     named.query("""

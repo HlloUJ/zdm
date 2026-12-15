@@ -1,5 +1,6 @@
 package com.zdm.platform.inventory;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,7 +32,7 @@ public class StoreSelectionCatalog {
       boolean inSelection, String selectedByName, boolean canAdd, String operationsUnavailableState, List<String> reasons, Long selectionId, LocalDateTime addedAt) {
     public Product { reasons = List.copyOf(reasons); }
   }
-  public record Page(List<Product> records, long total, int page, int pageSize) {
+  public record Page(@JsonIgnoreProperties("categoryId") List<Product> records, long total, int page, int pageSize) {
     public Page { records = List.copyOf(records); }
   }
   public record Context(String key, String storeName, Map<String, Boolean> maintain) {
@@ -104,9 +105,10 @@ public class StoreSelectionCatalog {
   }
 
   // SQL identifiers are selected exclusively from the validated enum, never request text.
-  private String sourceSelect(String type) {
+  private String sourceSelect(String type, boolean includeCategory) {
     validType(type);
-    return "SELECT '" + type + "' AS product_type,p.id,p.name,p.category_id,p.created_at,p.total_stock,p.main_image_media_id,"
+    return "SELECT '" + type + "' AS product_type,p.id,p.name,"
+        + (includeCategory ? "p.category_id," : "") + "p.created_at,p.total_stock,p.main_image_media_id,"
         + "p.status,p.operations_deleted,"
         + "EXISTS(SELECT 1 FROM store_" + type + "_products l WHERE l.store_id=:store AND l."
         + type + "_product_id=p.id) AS added_to_store, s.id AS selection_id,s.added_at FROM " + type + "_products p"
@@ -126,8 +128,22 @@ public class StoreSelectionCatalog {
     var store = require(context);
     validatePage(page, pageSize, List.of(5, 10, 20, 40));
     var args = parameters(store);
+    String source;
+    if (categoryId != null) {
+      validType(categoryType);
+      List<Category> tree = categories(context).stream().filter(c -> c.type().equals(categoryType)).toList();
+      if (tree.stream().noneMatch(c -> c.id().equals(categoryId))) { throw new IllegalArgumentException("商品分类无效"); }
+      Set<Long> ids = new HashSet<>(Set.of(categoryId));
+      boolean changed;
+      do { changed = false; for (var c : tree) { if (ids.contains(c.parentId())) { changed |= ids.add(c.id()); } } } while (changed);
+      // Filter the matching product table without selecting a category column into either list.
+      source = sourceSelect(categoryType, false) + " WHERE p.category_id IN (:categoryIds)";
+      args.put("categoryIds", ids);
+    } else {
+      source = sourceSelect("finished", false) + " UNION ALL " + sourceSelect("accessory", false);
+    }
     // Match the operations tab's effective state, which treats zero stock as sold out.
-    String sql = "SELECT * FROM (" + sourceSelect("finished") + " UNION ALL " + sourceSelect("accessory")
+    String sql = "SELECT * FROM (" + source
         + ") catalog WHERE status='selling' AND operations_deleted=FALSE AND total_stock<>0";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
@@ -144,16 +160,6 @@ public class StoreSelectionCatalog {
       if (states.stream().distinct().count() == 1) {
         sql += " AND added_to_store=" + (states.contains("added") ? "TRUE" : "FALSE");
       }
-    }
-    if (categoryId != null) {
-      validType(categoryType);
-      List<Category> tree = categories(context).stream().filter(c -> c.type().equals(categoryType)).toList();
-      if (tree.stream().noneMatch(c -> c.id().equals(categoryId))) { throw new IllegalArgumentException("商品分类无效"); }
-      Set<Long> ids = new HashSet<>(Set.of(categoryId));
-      boolean changed;
-      do { changed = false; for (var c : tree) { if (ids.contains(c.parentId())) { changed |= ids.add(c.id()); } } } while (changed);
-      sql += " AND product_type=:categoryType AND category_id IN (:categoryIds)";
-      args.put("categoryType", categoryType); args.put("categoryIds", ids);
     }
     Long total = named.queryForObject("SELECT COUNT(*) FROM (" + sql + ") counted", args, Long.class);
     args.put("limit", pageSize); args.put("offset", ((long) page - 1) * pageSize);
@@ -186,7 +192,7 @@ public class StoreSelectionCatalog {
     List<Product> rows = new ArrayList<>();
     for (var entry : selected) {
       Long id = number(entry.get("product_id"));
-      var row = sourceRow(store, type, id);
+      var row = sourceRow(store, type, id, false);
       if (row == null) {
         rows.add(new Product(type, number(entry.get("product_id")), "商品当前不可用", null, null, null, null, null,
             false, false, true, null, false, null, List.of("商品当前不可用，无法加入门店。"), number(entry.get("id")), time(entry.get("added_at"))));
@@ -208,8 +214,12 @@ public class StoreSelectionCatalog {
   }
 
   Map<String, Object> sourceRow(CityPartnerStoreScope.Store store, String type, Long id) {
+    return sourceRow(store, type, id, true);
+  }
+
+  private Map<String, Object> sourceRow(CityPartnerStoreScope.Store store, String type, Long id, boolean includeCategory) {
     var args = parameters(store); args.put("id", id);
-    var rows = named.queryForList(sourceSelect(type) + " WHERE p.id=:id", args);
+    var rows = named.queryForList(sourceSelect(type, includeCategory) + " WHERE p.id=:id", args);
     return rows.isEmpty() ? null : rows.getFirst();
   }
 
@@ -435,7 +445,7 @@ public class StoreSelectionCatalog {
   }
 
   private Product displayProduct(Map<String, Object> row, List<CatalogSpecChanges.SelectionSpec> specs) {
-    return displayProduct(row, catalogInformation(row, specs, false), specs);
+    return displayProduct(row, media.publicUrl(number(row.get("main_image_media_id"))), specs);
   }
 
   private Product displayProduct(Map<String, Object> row, Map<String, Object> info,

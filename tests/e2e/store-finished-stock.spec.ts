@@ -108,7 +108,6 @@ async function selectionCenterFixture(
     type: 'finished',
     id: 91 + index,
     name: options.count ? `分页商品${index + 1}` : '门店测试商品',
-    categoryId: 3,
     sourceCreatedAt: '2026-10-08T12:34:56',
     imageUrl,
     priceMin: 100,
@@ -171,7 +170,7 @@ async function selectionCenterFixture(
       const value = current().find((value) => value.id === Number(path.split('/').at(-1)))!;
       return route.fulfill({
         json: ok({
-          product: value,
+          product: { ...value, categoryId: 3 },
           information: {
             name: value.name,
             categoryName: '家具 / 桌椅 / 餐桌',

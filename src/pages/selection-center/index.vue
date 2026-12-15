@@ -772,6 +772,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
               <div class="card-actions">
                 <t-button
                   variant="base"
+                  size="small"
                   data-loading-button
                   :loading="addingIndicator(keyOf(p))"
                   :disabled="!p.canAdd || p.inSelection || adding.includes(keyOf(p))"
@@ -833,7 +834,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
                   </div>
                 </div>
                 <div class="basket-price">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>
-                <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><span class="row-loading-slot"><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /></span></template>移除</t-link>
+                <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /><t-icon v-else name="delete" aria-hidden="true" /></template>移除</t-link>
               </div>
 
               <t-empty v-if="!activeBasketItems.length" description="尚未选择该类型商品" />
@@ -848,26 +849,31 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
             </div>
           </section>
           <aside class="basket-summary">
-            <t-card title="本次选品" :bordered="false">
+            <h2 class="summary-heading"><t-icon name="cart" aria-hidden="true" />本次选品</h2>
+            <div class="summary-total">
+              <span>待加入商品</span><strong>{{ count }} <small>件</small></strong>
+            </div>
+            <div class="summary-meter" aria-hidden="true">
+              <i v-for="g in groups" :key="g.type" :style="{ flex: g.count }" />
+            </div>
+            <div class="summary-counts">
               <div v-for="g in groups" :key="g.type" class="summary-line">
-                <span>{{ g.label }}</span
-                ><span>{{ g.count }} 件</span>
+                <span>{{ g.label }}</span><b>{{ g.count }} <small>件</small></b>
               </div>
-              <t-divider />
-              <div class="summary-total">
-                <span>待加入商品</span><strong>{{ count }} <small>件</small></strong>
-              </div>
+            </div>
+            <div class="summary-submit">
               <p class="secondary summary-description">加入门店后，商品将分别进入成品现货管理、配件管理的仓库。</p>
               <t-button data-loading-button
                 block
+                size="large"
                 :loading="submitIndicator"
                 :disabled="(!count && !pendingRequest) || submitting"
                 :theme="buttonTheme('select-product')"
                 @click="submit"
                 >{{ pendingRequest ? '重试本次加入' : '加入门店' }}</t-button
               >
-              <p class="summary-note">仅添加商品信息，不产生采购订单</p></t-card
-            >
+              <p class="summary-note">仅添加商品信息，不产生采购订单</p>
+            </div>
           </aside>
         </div>
         <section v-else class="basket-empty">

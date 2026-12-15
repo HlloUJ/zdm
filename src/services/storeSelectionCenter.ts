@@ -23,7 +23,6 @@ export interface CenterProduct {
   type: ProductType;
   id: number;
   name: string;
-  categoryId: number | null;
   sourceCreatedAt: string;
   imageUrl: string | null;
   priceMin: number | null;
@@ -57,7 +56,7 @@ export interface CenterSku {
   sizeValue?: string;
 }
 export interface CenterDetail {
-  product: CenterProduct;
+  product: CenterProduct & { categoryId: number | null };
   information: {
     name: string;
     categoryName: string;
