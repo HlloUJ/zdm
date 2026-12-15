@@ -9,9 +9,19 @@
     @keydown.enter.stop
     @keydown.space.stop
   >
-    <svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
-      <path d="M4 11H2V2h9v2" stroke-linejoin="round" />
-      <rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1" />
+    <svg
+      width="1em"
+      height="1em"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <path d="M4 16a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3" />
+      <rect x="4" y="4" width="15" height="15" rx="3" />
+      <path d="M8 9h7m-7 4h5" />
     </svg>
   </button>
 </template>
@@ -39,7 +49,7 @@ async function copyId() {
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--td-text-color-placeholder);
   font: inherit;
   cursor: pointer;
 }

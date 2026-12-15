@@ -99,12 +99,11 @@ for (const surface of surfaces) {
       });
     });
     const copy = cell.getByRole('button', { name: /^复制商品 ID \d+$/ });
-    const textStyle = await cell.locator('.product-code').evaluate(el => {
-      const style = getComputedStyle(el);
-      return { color: style.color, height: style.fontSize };
-    });
-    await expect(copy.locator('svg')).toHaveCSS('color', textStyle.color);
-    await expect(copy.locator('svg')).toHaveCSS('height', textStyle.height);
+    const idFontSize = await cell.locator('.product-code').evaluate(el => getComputedStyle(el).fontSize);
+    const icon = copy.locator('svg');
+    await expect(icon).toHaveCSS('color', 'rgba(0, 0, 0, 0.4)');
+    await expect(icon).toHaveCSS('width', idFontSize);
+    await expect(icon).toHaveCSS('height', idFontSize);
     await expect(copy).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await copy.click();
     const id = (await cell.locator('.product-code').innerText()).match(/ID：\s*(\d+)/)![1];
