@@ -1,6 +1,7 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import com.zdm.platform.common.StoreLevelPricingDirectory.Level;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
   }
 
   @Override
-  public void pricingLevelRemoved(Long levelId, String name) {
+  public void pricingLevelRemoved(Long levelId, String name, List<Level> columns) {
     for (var row : snapshots(levelId, name)) {
       record(row.slab(), List.of(row.tier()), List.of());
     }

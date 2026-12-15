@@ -3,6 +3,7 @@ import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
+import { checkPriceTierLogs } from './price-tier-logs';
 import {
   expectEditableDrawer,
   expectDrawerWithinViewport,
@@ -3232,3 +3233,10 @@ for (const mode of ['single', 'layered'] as const) {
 registerAttributeFeedbackTests('accessory-products', installFinishedMocks);
 
 registerOperationsSpecChangeCase('/accessory-management', 'accessory-products', installFinishedMocks);
+
+test('operations records a new tier by name and strikes only the removed price tier', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
+  await installFinishedMocks(page, 'admin');
+  await page.goto(productWarehouseUrl('/accessory-management'));
+  await checkPriceTierLogs(page, 'accessory-products');
+});

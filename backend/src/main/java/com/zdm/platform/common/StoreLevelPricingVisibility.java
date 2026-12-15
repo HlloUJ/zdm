@@ -36,8 +36,18 @@ public class StoreLevelPricingVisibility {
     if (!names.isEmpty() && !referenced(id)) removed(id, names.getFirst());
   }
 
-  public void removed(Long id, String name) {
-    synchronizers.forEach(sync -> sync.pricingLevelRemoved(id, name));
+  // Capture the original order before physical deletion. A disabled level can already be invisible.
+  public Runnable prepareRemoval(Long id, String name) {
+    var columns = jdbc.query("""
+        SELECT id, name, sort_order FROM store_levels l
+        WHERE id=? OR status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id)
+        ORDER BY sort_order, id
+        """, (rs, i) -> new StoreLevelPricingDirectory.Level(rs.getLong(1), rs.getString(2), rs.getInt(3)), id);
+    return () -> synchronizers.forEach(sync -> sync.pricingLevelRemoved(id, name, columns));
+  }
+
+  private void removed(Long id, String name) {
+    prepareRemoval(id, name).run();
   }
 
   private boolean referenced(Long id) {

@@ -1,4 +1,5 @@
 import { productWarehouseUrl } from './product-test-navigation';
+import { checkPriceTierLogs } from './price-tier-logs';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 import type { SlabPayload, SlabPrice, SlabRecord } from '../../src/services/slabs';
@@ -418,4 +419,9 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
     costPrice: 1000,
     markupPrices: [{ storeLevelId: 4, priceCoefficient: 1.6, costPrice: 1000, price: 1600 }],
   });
+});
+
+test('operations records a new tier by name and strikes only the removed price tier', async ({ page }) => {
+  await setup(page);
+  await checkPriceTierLogs(page, 'slabs');
 });

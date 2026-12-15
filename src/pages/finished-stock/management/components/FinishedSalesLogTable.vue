@@ -205,7 +205,12 @@ function variantState(variant: LoggedVariant) {
 }
 const rowState = (row: TableRowData) => row.specLogState as string;
 const guidePrices = computed(() => list<FinishedProductGuidePrice>('指导价'));
-const prices = computed(() => list<FinishedProductPrice>('层级价格'));
+const prices = computed(() => list<FinishedProductPrice & { tierRemoved?: boolean }>('层级价格'));
+const deletedTier = computed(() =>
+  props.side === 'after' && !props.storeMode && !isSupplyChain.value
+    ? prices.value.find((price) => price.tierRemoved)?.storeLevelId
+    : undefined,
+);
 const levels = computed(() => [
   ...new Map(
     [...prices.value, ...(props.supplyEdit ? [] : otherList<FinishedProductPrice>('层级价格'))].map((price) => [
@@ -322,7 +327,9 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   },
   ...levels.value.map(([id, name]) => ({
     colKey: `level_${id}`,
-    title: props.storeMode ? `${name}价` : name,
+    title: deletedTier.value != null && id === deletedTier.value
+      ? () => h('span', { class: 'sales-value-deleted' }, name)
+      : props.storeMode ? `${name}价` : name,
     cell: (_h: unknown, { row }: { row: TableRowData }) =>
       row[`level_${id}`]?.missingReason
         ? h(TypographyText, { theme: 'error' }, () => row[`level_${id}`].missingReason)
@@ -434,6 +441,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
               'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),
               'sales-value-added': !shared && state === 'added',
               'sales-value-deleted': !shared && state === 'deleted',
+              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,
             },
           },
           [
@@ -492,7 +500,9 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableR
 .sales-log-table :deep(.sales-value-added) {
   color: var(--td-brand-color-active);
 }
-.sales-log-table :deep(.sales-value-deleted) {
+.sales-log-table :deep(.sales-value-deleted),
+.sales-log-table :deep(.sales-tier-deleted),
+.sales-log-table :deep(.sales-tier-deleted .price-source-badge) {
   color: var(--td-text-color-disabled);
   text-decoration: line-through;
 }

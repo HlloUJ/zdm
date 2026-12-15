@@ -179,14 +179,55 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
 
     levels.updateStatus(id, "disabled");
     var removed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
-    assertThat(removed.path("before").size()).isEqualTo(2);
-    assertThat(removed.path("after").size()).isZero();
+    var previous = java.util.stream.StreamSupport.stream(removed.path("before").spliterator(), false).toList();
+    var remaining = java.util.stream.StreamSupport.stream(removed.path("after").spliterator(), false).toList();
+    var removedPrices = previous.stream().filter(row -> row.path("storeLevelId").asLong() == id).toList();
+    assertThat(removedPrices).hasSize(2);
+    assertThat(removedPrices).extracting(row -> row.path("priceSource").asText()).containsExactly("manual", "auto");
+    assertThat(remaining).containsExactlyElementsOf(previous.stream().filter(row -> !removedPrices.contains(row)).toList());
+    assertThat(remaining).noneMatch(row -> row.path("storeLevelId").asLong() == id);
     update(kind, configuration, "2.5");
     levels.updateStatus(id, "enabled");
     assertThat(variantLogs(kind, 99781)).hasSize(5);
     assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
         + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
         .containsExactly(new BigDecimal("20.00"), new BigDecimal("30.85"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory", "slab"})
+  void deletingAnEmptyTierRecordsItsOriginalPositionAndName(String kind) throws Exception {
+    admin();
+    product(kind, 99781, "warehouse", false);
+    jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99770,'原有级别',500,'enabled')");
+    price(kind, 99781, "manual");
+    var level = new StoreLevel();
+    level.setName("待移除级别");
+    long id = levels.createLevel(level).getId();
+    jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99772,'后一列',600,'enabled')");
+    jdbc.update("UPDATE store_levels SET sort_order=550 WHERE id=?", id);
+    assertThat(levels.deleteLevel(id)).isTrue();
+    assertThat(jdbc.queryForList("SELECT operation_summary FROM " + kind + "_operation_logs WHERE "
+        + ("slab".equals(kind) ? "slab_id" : "product_id")
+        + "=? AND operator_name='同步范围测试' ORDER BY id", String.class, 99781))
+        .containsExactly("新增价格层级「待移除级别」", "移除价格层级「待移除级别」");
+    var log = json.readTree(("slab".equals(kind) ? logs(99781) : variantLogs(kind, 99781)).getLast());
+    var change = log.path("slab".equals(kind) ? "价格层级" : "层级价格");
+    var before = change.path("before");
+    int index = 0;
+    while (index < before.size() && before.get(index).path("storeLevelId").asLong() != id) index++;
+    assertThat(index).isLessThan(before.size());
+    assertThat(before.get(index).path("storeLevelName").asText()).isEqualTo("待移除级别");
+    assertThat(before.get(index).path("price").isNull()).isTrue();
+    assertThat(before.get(index).path("priceCoefficient").isNull()).isTrue();
+    assertThat(before.get(index).path("priceSource").asText()).isEqualTo("auto");
+    if (!"slab".equals(kind)) {
+      assertThat(before.get(index - 1).path("storeLevelName").asText()).isEqualTo("原有级别");
+      assertThat(before.get(index - 1).path("price").decimalValue()).isEqualByComparingTo("20");
+      assertThat(before.get(index + 1).path("storeLevelName").asText()).isEqualTo("后一列");
+      assertThat(change.path("after").get(index)).isEqualTo(before.get(index + 1));
+      assertThat(log.at("/指导价/before/0/price").decimalValue()).isEqualByComparingTo("30");
+    }
   }
 
   private List<String> variantLogs(String kind, long product) {

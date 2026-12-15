@@ -7546,7 +7546,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 88,
+      "patchCount": 93,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7935,6 +7935,26 @@
         {
           "before": ");\nconst legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n",
           "after": ");\nconst legacyArrivalPrices = computed(() => {\n  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n"
+        },
+        {
+          "before": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n",
+          "after": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n"
+        },
+        {
+          "before": "                      </t-space>\n                    </div>\n                    <t-icon name=\"arrow-right\" class=\"operation-log-diff-arrow\" />\n                    <div class=\"operation-log-diff-value operation-log-diff-value--after\">\n                      <span>价格系数：{{ tier.afterCoefficient }}</span>\n                      <t-space align=\"center\" size=\"small\">\n                        <span>价格：{{ tier.afterPrice }}</span>\n                        <PriceSourceToggle\n                          v-if=\"tier.afterSource\"\n                          :source=\"tier.afterSource\"\n                          :available=\"false\"\n                          readonly\n                        />\n",
+          "after": "                      </t-space>\n                    </div>\n                    <t-icon name=\"arrow-right\" class=\"operation-log-diff-arrow\" />\n                    <div\n                      class=\"operation-log-diff-value operation-log-diff-value--after\"\n                      :class=\"{ 'operation-log-diff-value--removed': operationLogTierEvent }\"\n                    >\n                      <span>价格系数：{{ operationLogTierEvent ? tier.beforeCoefficient : tier.afterCoefficient }}</span>\n                      <t-space align=\"center\" size=\"small\">\n                        <span>价格：{{ operationLogTierEvent ? tier.beforePrice : tier.afterPrice }}</span>\n                        <PriceSourceToggle\n                          v-if=\"operationLogTierEvent ? tier.beforeSource : tier.afterSource\"\n                          :source=\"operationLogTierEvent ? tier.beforeSource : tier.afterSource\"\n                          :available=\"false\"\n                          readonly\n                        />\n"
+        },
+        {
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\nimport { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\nimport { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';\n"
+        },
+        {
+          "before": "  subjectId: row.slabId,\n  subjectCode: row.slabSerialNo,\n  operationType: row.operationType,\n  operationSummary: row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n",
+          "after": "  subjectId: row.slabId,\n  subjectCode: row.slabSerialNo,\n  operationType: row.operationType,\n  operationSummary: priceTierEvent(row)?.summary ?? row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n"
+        },
+        {
+          "before": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n",
+          "after": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogTierEvent = computed(() => operationLogDetail.value && priceTierEvent(operationLogDetail.value));\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n"
         }
       ]
     },
@@ -9810,7 +9830,7 @@
     },
     "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
       "baseSha256": "32cbda39d5d7b3d27bac990da54428218be354d430baace6e555f6a5444f5f97",
-      "patchCount": 7,
+      "patchCount": 10,
       "patches": [
         {
           "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !detail.value.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
@@ -9839,6 +9859,18 @@
         {
           "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n);\n",
           "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\n"
+        },
+        {
+          "before": "import { getLoginUser } from '@/services/auth';\nimport { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n",
+          "after": "import { getLoginUser } from '@/services/auth';\nimport { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n"
+        },
+        {
+          "before": "const typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n  id: row.id,\n  subjectName: row.productName,\n  subjectId: row.productId,\n  subjectCode: row.merchantCode,\n  operationType: row.operationType,\n  operationSummary: row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n",
+          "after": "const typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst tierEvent = (row: FinishedOperationLog) => getLoginUser().clientCode === 'admin' ? priceTierEvent(row) : undefined;\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n  id: row.id,\n  subjectName: row.productName,\n  subjectId: row.productId,\n  subjectCode: row.merchantCode,\n  operationType: row.operationType,\n  operationSummary: tierEvent(row)?.summary ?? row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n"
+        },
+        {
+          "before": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n",
+          "after": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n    const prices = changes.value['层级价格'];\n    const before = prices.before as { storeLevelId: number }[];\n    const after = before.map((row) => row.storeLevelId === event.id ? { ...row, tierRemoved: true } : row);\n    return { ...changes.value, 层级价格: { ...prices, after } };\n  }\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n"
         }
       ]
     },
@@ -10778,6 +10810,126 @@
     {
       "source": "backend/src/main/java/com/zdm/platform/store/StoreService.java",
       "sha256": "df3a19a28c488d6937d2fbd0ee395fee5cfc1a1e35747d1bcfabb73e31cfd37e",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "300e41c449c64057eccd6e7b2166b6167bc5cd0b93da8ff170198008477af6ce",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "affde51b9648a54be2070ba97a059e14d503c7e4b49960632dcedb6d9f6a74b0",
+          "actions": {
+            "blur → handleMeasurementBlur('height')": "form",
+            "blur → handleMeasurementBlur('length')": "form",
+            "blur → handleMeasurementBlur('tolerance')": "form",
+            "blur → handleMeasurementBlur('width')": "form",
+            "blur → handleMeasurementBlur(item.key)": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearProductFieldError('colorId')": "view",
+            "change → clearProductFieldError('gradeId')": "view",
+            "change → clearProductFieldError('origin')": "view",
+            "change → clearProductFieldError('textureId')": "view",
+            "change → clearProductFieldError('variety')": "view",
+            "change → clearSalesFieldError('sku')": "view",
+            "change → clearSalesFieldError('supplier')": "view",
+            "change → handleBatchPriceChange(index)": "view",
+            "change → handleBatchRatioChange(index)": "view",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handleMeasurementChange('height')": "view",
+            "change → handleMeasurementChange('length')": "view",
+            "change → handleMeasurementChange('tolerance')": "view",
+            "change → handleMeasurementChange('width')": "view",
+            "change → handleMeasurementChange(item.key)": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleStockChange": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "click → saveBatchPrice": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markDrawerPriceManual(row)": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → handleStockKeydown": "view",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "removed → releasePendingUpload": "form",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleDrawerPriceSource(row)": "view",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "update:model-value → row.ratio = $event": "view",
+            "uploaded → uploadErrors[item.key] = false": "form"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/FinishedOperationLogs.vue",
+      "sha256": "9b4339214d0bdb9998c0412cdeb93a9361c6257a7da7bd803f1f56787b5b37fa",
+      "pages": {
+        "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
+          "script": "75e68ce5114d17a667e9c4915d7e54146ac6a8ae99cbacc91145c1d11b207225",
+          "actions": {
+            "cancel → preview = null": "view",
+            "close → preview = null": "view",
+            "filter-change → updateFilter": "query",
+            "open-detail → showDetail": "view",
+            "page-change → changePage": "query",
+            "preview → preview = $event": "view",
+            "reset → reset": "query",
+            "search → search": "query",
+            "update:visible → !$event && (preview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue",
+      "sha256": "145076c3eb7b4e7cfcdb4e8d3ea3a3613887cdb9277a5ebb8e406740983a0b57",
+      "pages": {
+        "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
+          "script": "8d1cd052e5315b64fb96fc6aace96417b841a24260441da293aee0be516a0c25",
+          "actions": {}
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java",
+      "sha256": "8af21c2700ce6d86a768a633e677b7952c437cccae6284829c919813e9b79fa2",
       "pages": {},
       "beforeChanges": {}
     }

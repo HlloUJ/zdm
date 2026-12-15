@@ -108,6 +108,12 @@
   background: var(--td-brand-color-light);
 }
 
+.operation-log-diff-value--removed span,
+.operation-log-diff-value--removed :deep(.price-source-badge) {
+  color: var(--td-text-color-disabled);
+  text-decoration: line-through;
+}
+
 .operation-log-diff-value__label,
 .operation-log-price-diff__header {
   color: var(--td-text-color-secondary);

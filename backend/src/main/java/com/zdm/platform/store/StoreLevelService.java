@@ -143,12 +143,13 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     }
     String status = jdbcTemplate.queryForObject("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id);
     requireUnreferenced(id);
+    var removalLog = "enabled".equals(status) ? pricingVisibility.prepareRemoval(id, existing.getName()) : null;
     try {
       if (!removeById(id)) return false;
     } catch (DataIntegrityViolationException exception) {
       throw new IllegalArgumentException("该门店级别仍被业务数据引用，不能删除", exception);
     }
-    if ("enabled".equals(status)) pricingVisibility.removed(id, existing.getName());
+    if (removalLog != null) removalLog.run();
     return true;
   }
 

@@ -3228,6 +3228,27 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    ['SOURCE_SHELF', 'REENTRY'].includes(detail.value?.operationType || '') &&\n    !!changes.value['入仓价格'],\n);\n",
           "after": "  () =>\n    getLoginUser().clientCode === 'admin' &&\n    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "import { getLoginUser } from '@/services/auth';\nimport { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n",
+          "after": "import { getLoginUser } from '@/services/auth';\nimport { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport {\n  finishedProductOperationSummary,\n  canonicalProductOperationType,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "const typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n  id: row.id,\n  subjectName: row.productName,\n  subjectId: row.productId,\n  subjectCode: row.merchantCode,\n  operationType: row.operationType,\n  operationSummary: row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n",
+          "after": "const typeOptions = computed(() =>\n  productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),\n);\nconst tierEvent = (row: FinishedOperationLog) => getLoginUser().clientCode === 'admin' ? priceTierEvent(row) : undefined;\nconst toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({\n  id: row.id,\n  subjectName: row.productName,\n  subjectId: row.productId,\n  subjectCode: row.merchantCode,\n  operationType: row.operationType,\n  operationSummary: tierEvent(row)?.summary ?? row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n",
+          "after": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n    const prices = changes.value['层级价格'];\n    const before = prices.before as { storeLevelId: number }[];\n    const after = before.map((row) => row.storeLevelId === event.id ? { ...row, tierRemoved: true } : row);\n    return { ...changes.value, 层级价格: { ...prices, after } };\n  }\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n"
         }
       ]
     },
@@ -3580,6 +3601,30 @@
           "reason": "031 验收反馈：对比表提供自然列宽并使用对应列的共同宽度",
           "before": "      },\n    })),\n);\nconst layoutColumns = computed(() =>\n  filledWidths.value.length === columns.value.length\n    ? columns.value.map((column, index) => ({ ...column, width: filledWidths.value[index] }))\n    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\n",
           "after": "      },\n    })),\n);\nconst layoutWidths = computed(() => {\n  const shared = props.sharedColumnWidths;\n  if (!shared) return filledWidths.value;\n  const widths = columns.value.map((column) => shared.get(String(column.colKey)) ?? 0);\n  return widths.every((width) => width > 0) ? widths : [];\n});\nconst tableContentWidth = computed(() => {\n  if (props.sharedColumnWidths && layoutWidths.value.length) {\n    return `${layoutWidths.value.reduce((sum, width) => sum + width, 0)}px`;\n  }\n  return props.priceOnly || layoutWidths.value.length ? '100%' : 'max-content';\n});\nconst layoutColumns = computed(() =>\n  layoutWidths.value.length === columns.value.length\n    ? columns.value.map((column, index) => ({ ...column, width: layoutWidths.value[index] }))\n    : columns.value,\n);\nwatch([rows, columns], fitLogColumns, { flush: 'post' });\n"
+        },
+        {
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "}\nconst rowState = (row: TableRowData) => row.specLogState as string;\nconst guidePrices = computed(() => list<FinishedProductGuidePrice>('指导价'));\nconst prices = computed(() => list<FinishedProductPrice>('层级价格'));\nconst levels = computed(() => [\n  ...new Map(\n    [...prices.value, ...(props.supplyEdit ? [] : otherList<FinishedProductPrice>('层级价格'))].map((price) => [\n",
+          "after": "}\nconst rowState = (row: TableRowData) => row.specLogState as string;\nconst guidePrices = computed(() => list<FinishedProductGuidePrice>('指导价'));\nconst prices = computed(() => list<FinishedProductPrice & { tierRemoved?: boolean }>('层级价格'));\nconst deletedTier = computed(() =>\n  props.side === 'after' && !props.storeMode && !isSupplyChain.value\n    ? prices.value.find((price) => price.tierRemoved)?.storeLevelId\n    : undefined,\n);\nconst levels = computed(() => [\n  ...new Map(\n    [...prices.value, ...(props.supplyEdit ? [] : otherList<FinishedProductPrice>('层级价格'))].map((price) => [\n"
+        },
+        {
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n      row[`level_${id}`]?.missingReason\n        ? h(TypographyText, { theme: 'error' }, () => row[`level_${id}`].missingReason)\n",
+          "after": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: deletedTier.value != null && id === deletedTier.value\n      ? () => h('span', { class: 'sales-value-deleted' }, name)\n      : props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n      row[`level_${id}`]?.missingReason\n        ? h(TypographyText, { theme: 'error' }, () => row[`level_${id}`].missingReason)\n"
+        },
+        {
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n            },\n          },\n          [\n",
+          "after": "              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n          },\n          [\n"
+        },
+        {
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": ".sales-log-table :deep(.sales-value-added) {\n  color: var(--td-brand-color-active);\n}\n.sales-log-table :deep(.sales-value-deleted) {\n  color: var(--td-text-color-disabled);\n  text-decoration: line-through;\n}\n",
+          "after": ".sales-log-table :deep(.sales-value-added) {\n  color: var(--td-brand-color-active);\n}\n.sales-log-table :deep(.sales-value-deleted),\n.sales-log-table :deep(.sales-tier-deleted),\n.sales-log-table :deep(.sales-tier-deleted .price-source-badge) {\n  color: var(--td-text-color-disabled);\n  text-decoration: line-through;\n}\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -16396,6 +16441,41 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": ");\nconst legacyArrivalPrices = computed(() => {\n  if (!['SOURCE_SHELF', 'REENTRY'].includes(operationLogDetail.value?.operationType || '')) return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n",
           "after": ");\nconst legacyArrivalPrices = computed(() => {\n  if (canonicalProductOperationType(operationLogDetail.value?.operationType || '') !== 'SOURCE_SHELF') return false;\n  try {\n    return JSON.parse(operationLogDetail.value?.changeDetails || '{}')['价格层级']?.complete !== true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n",
+          "after": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "                      </t-space>\n                    </div>\n                    <t-icon name=\"arrow-right\" class=\"operation-log-diff-arrow\" />\n                    <div class=\"operation-log-diff-value operation-log-diff-value--after\">\n                      <span>价格系数：{{ tier.afterCoefficient }}</span>\n                      <t-space align=\"center\" size=\"small\">\n                        <span>价格：{{ tier.afterPrice }}</span>\n                        <PriceSourceToggle\n                          v-if=\"tier.afterSource\"\n                          :source=\"tier.afterSource\"\n                          :available=\"false\"\n                          readonly\n                        />\n",
+          "after": "                      </t-space>\n                    </div>\n                    <t-icon name=\"arrow-right\" class=\"operation-log-diff-arrow\" />\n                    <div\n                      class=\"operation-log-diff-value operation-log-diff-value--after\"\n                      :class=\"{ 'operation-log-diff-value--removed': operationLogTierEvent }\"\n                    >\n                      <span>价格系数：{{ operationLogTierEvent ? tier.beforeCoefficient : tier.afterCoefficient }}</span>\n                      <t-space align=\"center\" size=\"small\">\n                        <span>价格：{{ operationLogTierEvent ? tier.beforePrice : tier.afterPrice }}</span>\n                        <PriceSourceToggle\n                          v-if=\"operationLogTierEvent ? tier.beforeSource : tier.afterSource\"\n                          :source=\"operationLogTierEvent ? tier.beforeSource : tier.afterSource\"\n                          :available=\"false\"\n                          readonly\n                        />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\nimport { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\nimport { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "  subjectId: row.slabId,\n  subjectCode: row.slabSerialNo,\n  operationType: row.operationType,\n  operationSummary: row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n",
+          "after": "  subjectId: row.slabId,\n  subjectCode: row.slabSerialNo,\n  operationType: row.operationType,\n  operationSummary: priceTierEvent(row)?.summary ?? row.operationSummary,\n  operatorName: row.operatorName,\n  operatedAt: row.operatedAt,\n  operationSource: row.operationSource,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "041",
+          "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
+          "before": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n",
+          "after": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogTierEvent = computed(() => operationLogDetail.value && priceTierEvent(operationLogDetail.value));\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n"
         }
       ],
       "approvedPlaceholderPatches": [

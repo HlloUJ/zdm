@@ -1,7 +1,9 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import com.zdm.platform.common.StoreLevelPricingDirectory.Level;
 import com.zdm.platform.inventory.CatalogSpecChanges.Kind;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +22,12 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
   @Override
   public void pricingLevelAdded(Long levelId, String name, boolean restored) {
     if (restored) syncLevel(levelId, true);
-    logs.visibilityChanged(KIND, levelId, name, true);
+    logs.added(KIND, levelId, name);
   }
 
   @Override
-  public void pricingLevelRemoved(Long levelId, String name) {
-    logs.visibilityChanged(KIND, levelId, name, false);
+  public void pricingLevelRemoved(Long levelId, String name, List<Level> columns) {
+    logs.removed(KIND, levelId, name, columns);
   }
 
   @Override

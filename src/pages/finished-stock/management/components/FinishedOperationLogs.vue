@@ -71,6 +71,7 @@ import { formatProductDateTime } from '@/utils/formatProductDateTime';
 import { getLoginUser } from '@/services/auth';
 import { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
+import { priceTierEvent } from '@/components/product-logs/priceTierEvent';
 import {
   finishedProductOperationSummary,
   canonicalProductOperationType,
@@ -113,13 +114,14 @@ const preview = ref<Resource | null>(null);
 const typeOptions = computed(() =>
   productLogFilterOptions(getLoginUser().clientCode === 'supply-chain' ? 'supply-chain' : 'admin'),
 );
+const tierEvent = (row: FinishedOperationLog) => getLoginUser().clientCode === 'admin' ? priceTierEvent(row) : undefined;
 const toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({
   id: row.id,
   subjectName: row.productName,
   subjectId: row.productId,
   subjectCode: row.merchantCode,
   operationType: row.operationType,
-  operationSummary: row.operationSummary,
+  operationSummary: tierEvent(row)?.summary ?? row.operationSummary,
   operatorName: row.operatorName,
   operatedAt: row.operatedAt,
   operationSource: row.operationSource,
@@ -216,6 +218,15 @@ const initialWarehousePrice = computed(
     !!changes.value['入仓价格'],
 );
 const displayChanges = computed(() => {
+  const event = detail.value && tierEvent(detail.value);
+  if (event?.added) return {};
+  if (event) {
+    // Only the comparison view reuses the original column and its position.
+    const prices = changes.value['层级价格'];
+    const before = prices.before as { storeLevelId: number }[];
+    const after = before.map((row) => row.storeLevelId === event.id ? { ...row, tierRemoved: true } : row);
+    return { ...changes.value, 层级价格: { ...prices, after } };
+  }
   if (initialWarehousePrice.value)
     return Object.fromEntries(
       Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),

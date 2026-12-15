@@ -762,7 +762,7 @@
       @open-detail="openOperationLogDetailById"
     >
       <template #detail>
-        <div v-if="operationLogDetail" class="operation-log-detail">
+        <div v-if="operationLogDetail && !operationLogTierEvent?.added" class="operation-log-detail">
           <template v-if="operationLogIsCreate && operationLogChangeRows.length">
             <t-space direction="vertical" size="large" class="slab-creation-sections">
               <AdminSectionCard>
@@ -910,13 +910,16 @@
                       </t-space>
                     </div>
                     <t-icon name="arrow-right" class="operation-log-diff-arrow" />
-                    <div class="operation-log-diff-value operation-log-diff-value--after">
-                      <span>价格系数：{{ tier.afterCoefficient }}</span>
+                    <div
+                      class="operation-log-diff-value operation-log-diff-value--after"
+                      :class="{ 'operation-log-diff-value--removed': operationLogTierEvent }"
+                    >
+                      <span>价格系数：{{ operationLogTierEvent ? tier.beforeCoefficient : tier.afterCoefficient }}</span>
                       <t-space align="center" size="small">
-                        <span>价格：{{ tier.afterPrice }}</span>
+                        <span>价格：{{ operationLogTierEvent ? tier.beforePrice : tier.afterPrice }}</span>
                         <PriceSourceToggle
-                          v-if="tier.afterSource"
-                          :source="tier.afterSource"
+                          v-if="operationLogTierEvent ? tier.beforeSource : tier.afterSource"
+                          :source="operationLogTierEvent ? tier.beforeSource : tier.afterSource"
                           :available="false"
                           readonly
                         />
@@ -1160,6 +1163,7 @@ import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';
+import { priceTierEvent } from '@/components/product-logs/priceTierEvent';
 import { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';
 import { useSlabOperationLogs } from '../shared/useSlabOperationLogs';
 import { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';
@@ -1373,7 +1377,7 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
   subjectId: row.slabId,
   subjectCode: row.slabSerialNo,
   operationType: row.operationType,
-  operationSummary: row.operationSummary,
+  operationSummary: priceTierEvent(row)?.summary ?? row.operationSummary,
   operatorName: row.operatorName,
   operatedAt: row.operatedAt,
   operationSource: row.operationSource,
@@ -1382,6 +1386,7 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
   standardReason: row.standardReason,
   detailReason: row.detailReason,
 });
+const operationLogTierEvent = computed(() => operationLogDetail.value && priceTierEvent(operationLogDetail.value));
 const operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));
 const operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));
 const operationLogSourceLabel = (row: ProductOperationLogRow) =>

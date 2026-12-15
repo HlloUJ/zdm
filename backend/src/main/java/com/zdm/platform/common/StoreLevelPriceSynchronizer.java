@@ -1,5 +1,7 @@
 package com.zdm.platform.common;
 
+import java.util.List;
+
 public interface StoreLevelPriceSynchronizer {
   void syncEnabledStoreLevel(Long levelId);
 
@@ -7,5 +9,5 @@ public interface StoreLevelPriceSynchronizer {
     if (restored) syncEnabledStoreLevel(levelId);
   }
 
-  default void pricingLevelRemoved(Long levelId, String name) {}
+  default void pricingLevelRemoved(Long levelId, String name, List<StoreLevelPricingDirectory.Level> columns) {}
 }
