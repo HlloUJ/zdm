@@ -9,14 +9,10 @@ const root = resolve(here, '../..');
 const read = file => readFile(resolve(here, file), 'utf8');
 // Reuse the current top bar template and scoped styles, without bundling authentication or routing.
 const source = await read('../../src/components/AdminTopNav.vue');
-const heading = '<div class="identity-panel-heading">切换身份</div>';
-if (!source.includes(heading) || !source.includes("overlayInnerClassName: 'zdm-identity-popup'")) {
-  throw Error('请核对顶栏身份选择器结构');
-}
-const nav = source.replace(heading, '<PopupHeading :version="version" />')
-  .replace("overlayInnerClassName: 'zdm-identity-popup'", "overlayInnerClassName: 'switch-demo switch-' + version")
-  .replace("minWidth: '340px'", "minWidth: widths[version - 1] + 'px'")
-  .replace(/<div class="top-actions">[\s\S]*?<\/header>/, '<div class="top-actions"><Actions :version="variant" :name="loginUser.name" :role="roleText" :loading="logoutIndicator" :disabled="loggingOut" @logout="handleLogout" /></div></header>')
+// The chosen 05 uses the real account template. Only non-selected variants need the gallery component.
+const nav = source
+  .replace('<div class="top-actions">', '<div v-if="variant === 5" class="top-actions">')
+  .replace('</header>', '<div v-else class="top-actions"><Actions :version="variant" :name="loginUser.name" :role="roleText" :loading="logoutIndicator" :disabled="loggingOut" @logout="handleLogout" /></div></header>')
   .replace(/<script setup lang="ts">[\s\S]*?<\/script>/, '<script setup lang="ts">\n' + "import Actions from './Actions.vue';\n" + (await read('../identity-popup/mock.ts'))
     .replace("from './PopupHeading.vue'", "from '../identity-popup/PopupHeading.vue'")
     .replace('version: number','version: number; variant: number')

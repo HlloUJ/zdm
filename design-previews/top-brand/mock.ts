@@ -1,3 +1,4 @@
+import { SwapIcon } from 'tdesign-icons-vue-next';
 import { ref } from 'vue';
 import IdentityContextIcon from '@/components/IdentityContextIcon.vue';
 import Brand from './Brand.vue';

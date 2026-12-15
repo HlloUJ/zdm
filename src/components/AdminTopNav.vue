@@ -17,7 +17,7 @@
           overlayInnerClassName: 'zdm-identity-popup',
           placement: 'bottom-left',
           popperOptions: { modifiers: [{ name: 'offset', options: { offset: [48, 4] } }] },
-          overlayInnerStyle: { minWidth: '340px', maxWidth: 'calc(100vw - 32px)' },
+          overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },
         }"
         aria-label="切换业务身份"
         @pointerdown.capture="identityPointerFocus = true"
@@ -30,7 +30,9 @@
             ><IdentityContextIcon :name="identityIcon(loginUser)"
           /></span>
         </template>
-        <template #panelTopContent><div class="identity-panel-heading">切换身份</div></template>
+        <template #panelTopContent>
+          <div class="identity-panel-heading"><SwapIcon aria-hidden="true" />切换身份</div>
+        </template>
         <template #suffixIcon><span /></template>
         <template #valueDisplay>
           <span class="brand-context-label identity-lines">
@@ -83,12 +85,16 @@
       <t-button data-button-control="notification-indicator" shape="square" variant="text" aria-label="消息通知">
         <t-icon name="notification" />
       </t-button>
-      <div class="user-entry">
-        <t-avatar size="small">{{ avatarText }}</t-avatar>
-        <div class="user-meta">
-          <span class="user-name">{{ loginUser.name }}</span>
-          <span class="user-role">{{ roleText }}</span>
-        </div>
+      <div class="user-meta">
+        <span class="user-name" :title="loginUser.name">{{ loginUser.name }}</span>
+        <span class="user-role" :title="roleText">{{ roleText }}</span>
+        <svg class="account-paw" viewBox="0 0 46 42" fill="currentColor" aria-hidden="true">
+          <ellipse cx="7" cy="18" rx="4" ry="6" transform="rotate(-28 7 18)"/>
+          <ellipse cx="16" cy="9" rx="4.5" ry="6.5" transform="rotate(-14 16 9)"/>
+          <ellipse cx="29" cy="9" rx="4.5" ry="6.5" transform="rotate(14 29 9)"/>
+          <ellipse cx="39" cy="18" rx="4" ry="6" transform="rotate(28 39 18)"/>
+          <path d="M9 33Q9 28 16 22C20 17 26 17 30 22Q37 28 37 33Q36 40 29 38Q23 36 17 38Q10 40 9 33"/>
+        </svg>
       </div>
       <t-button data-loading-button variant="text" :theme="buttonTheme('logout')" :disabled="loggingOut" :loading="logoutIndicator" @click="handleLogout">
         <template #icon><t-icon name="logout" /></template>
@@ -104,6 +110,7 @@ import AdminBrand from '@/components/AdminBrand.vue';
 import IdentityContextIcon from '@/components/IdentityContextIcon.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { adminFeedback } from '@/components/foundation';
+import { SwapIcon } from 'tdesign-icons-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -116,7 +123,6 @@ const selectedIdentityId = ref<number>();
 const switchingIdentity = ref(false);
 const identityPointerFocus = ref(false);
 const identitySelectorOpen = ref(false);
-const avatarText = computed(() => loginUser.value.name.trim().slice(0, 1) || '管');
 const storeTypeLabels: Record<NonNullable<IdentityContext['storeType']>, string> = {
   cityPartner: '合伙人门店',
   slabSupplier: '大板供应商',
@@ -160,9 +166,12 @@ const switchableIdentityContexts = computed(() =>
 );
 // Icons describe the existing context; they never decide access or switching scope.
 const identityIcon = (
-  context: Pick<IdentityContext, 'storeId' | 'storeName' | 'storeType'>,
-): 'city' | 'storefront' | 'city-8' =>
-  context.storeId || context.storeName ? (context.storeType === 'factory' ? 'city' : 'storefront') : 'city-8';
+  context: Pick<IdentityContext, 'clientCode' | 'tenantId' | 'storeId' | 'storeName' | 'storeType'>,
+): 'undertake-delivery' | 'chart-line-board' | 'city' | 'storefront' | 'city-8' => {
+  if (context.clientCode === 'supply-chain') return 'undertake-delivery';
+  if (context.storeId || context.storeName) return context.storeType === 'factory' ? 'city' : 'storefront';
+  return context.tenantId ? 'city-8' : 'chart-line-board';
+};
 const identityOptions = computed(() =>
   switchableIdentityContexts.value.map((context, index, contexts) => ({
     name: identityLabel(context),
@@ -272,24 +281,6 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   background: #e2edfe;
 }
 
-.identity-option-icon {
-  color: var(--td-text-color-secondary);
-  background: #f0f2f5;
-}
-
-.identity-panel-heading {
-  margin: 0 var(--td-comp-margin-s);
-  padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-s);
-  border-bottom: 1px solid var(--td-component-stroke);
-  color: var(--td-text-color-primary);
-  font: var(--td-font-mark-medium);
-}
-
-.identity-static {
-  display: flex;
-  align-items: center;
-}
-
 .identity-lines {
   display: flex;
   min-width: 0;
@@ -347,73 +338,108 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   white-space: nowrap;
 }
 
-:global(.zdm-identity-popup .t-select-option) {
-  height: auto;
+/* The Select popup is teleported outside the header. Keep its rules local to the identity popup. */
+:global(.t-popup .zdm-identity-popup.t-popup__content) {
+  padding: 0;
+  margin: 0;
+  max-height: min(600px, calc(100vh - 88px));
+  overflow: hidden;
+  border: 1px solid var(--td-component-border);
+  border-radius: var(--td-radius-large);
+  background: var(--td-bg-color-container);
+  box-shadow: var(--td-shadow-2);
+}
+
+:global(.zdm-identity-popup .t-select__dropdown-inner) {
+  /* Leave the 44px heading visible while scrolling long lists. */
+  max-height: min(554px, calc(100vh - 134px));
+  overflow-y: auto;
+}
+
+:global(.zdm-identity-popup .t-select__list) {
+  padding: 0;
+  background: linear-gradient(90deg, #eef3fc 58px, white 58px);
+}
+
+.identity-panel-heading {
   position: relative;
-  min-height: var(--td-comp-size-xxxxl);
-  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);
+  display: flex;
+  height: 44px;
+  padding-left: 72px;
+  background: linear-gradient(90deg, #eef3fc 58px, white 58px);
+  align-items: center;
+  border-bottom: 1px solid var(--td-component-border);
+  color: var(--td-text-color-primary);
+  font: var(--td-font-mark-medium);
+}
+
+.identity-panel-heading .t-icon {
+  position: absolute;
+  left: 20px;
+  color: var(--td-brand-color);
+  font-size: 22px;
+}
+
+:global(.zdm-identity-popup .t-select-option) {
+  position: relative;
+  height: auto;
+  min-height: 60px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 0;
+}
+
+:global(.zdm-identity-popup .t-select-option + .t-select-option) {
+  margin-top: 0;
 }
 
 :global(.zdm-identity-popup .t-select-option > span) {
+  display: block;
   width: 100%;
+  min-width: 0;
 }
 
 .identity-option-layout {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: var(--td-comp-margin-m);
+  gap: 26px;
 }
 
 .identity-option-layout > .identity-lines {
   flex: 1;
 }
 
+.identity-option-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--td-text-color-secondary);
+  background: transparent;
+}
+
+:global(.zdm-identity-popup .identity-option-icon .identity-glyph) {
+  width: 20px;
+  height: 20px;
+}
+
 :global(.zdm-identity-popup .t-select-option:has(.identity-section-start)) {
-  margin-top: calc(var(--td-comp-margin-s) * 2 + 1px);
+  border-top: 1px solid var(--td-component-border);
 }
 
-:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)::before) {
-  position: absolute;
-  top: calc(-1 * var(--td-comp-margin-s) - 1px);
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--td-component-stroke);
-  content: '';
+:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)) {
+  background: var(--td-brand-color);
 }
 
-:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)),
-:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled):hover) {
-  background-color: #ebf3fe;
-  color: var(--td-brand-color);
+:global(.zdm-identity-popup .t-is-selected :is(.identity-name, .identity-current-check, .identity-option-icon)) {
+  color: white;
 }
 
-:global(.zdm-identity-popup .t-is-selected .identity-name),
-:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {
-  color: var(--td-brand-color);
+:global(.zdm-identity-popup .t-is-selected .identity-type) {
+  color: #e4f1ff;
 }
 
-:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {
-  background: #e2edfe;
-}
-
-/* Approved C uses a blue tint locally; the project theme remains unchanged. */
-:global(.t-popup[data-popper-placement] .zdm-identity-popup.t-popup__content) {
-  margin: 0;
-  max-height: min(600px, calc(100vh - 88px));
-  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
-  border: 1px solid var(--td-component-stroke);
-  border-radius: var(--td-radius-default);
-  background: var(--td-bg-color-container);
-}
-
-:global(.zdm-identity-popup .t-select__list) {
-  padding: var(--td-comp-paddingTB-s);
-}
-
-:global(.zdm-identity-popup .t-select-option + .t-select-option:not(:has(.identity-section-start))) {
-  margin-top: var(--td-comp-margin-xxs);
+:global(.zdm-identity-popup .t-select-option.t-is-selected.t-is-hover) {
+  outline: 1px solid var(--td-brand-color-focus);
+  outline-offset: -1px;
 }
 
 .brand-context-select :deep(.identity-context-input.t-input--borderless) {
@@ -434,28 +460,50 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   color: var(--td-brand-color);
 }
 
-.user-entry {
-  width: max-content;
-  flex: 0 0 auto;
+.admin-layout > .top-nav .top-actions {
+  gap: 12px;
+  max-width: 53vw;
 }
 
 .user-meta {
   display: flex;
-  flex: 0 0 auto;
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 38px;
   align-items: center;
-  gap: var(--td-comp-margin-s);
-  line-height: var(--td-line-height-body-medium);
+  gap: 10px;
+  padding: 0 16px 0 42px;
+  border-radius: 24px;
+  color: #163861;
+  background: #eef5ff;
+}
+
+.account-paw {
+  position: absolute;
+  left: 11px;
+  width: 22px;
+  color: #f09339;
+  transform: rotate(-16deg);
+}
+
+.user-name,
+.user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .user-name {
-  color: var(--td-text-color-primary);
-  font: var(--td-font-body-medium);
+  max-width: 132px;
+  font: var(--td-font-mark-medium);
 }
 
 .user-role {
-  color: var(--td-text-color-placeholder);
+  max-width: min(200px, 18vw);
+  padding-left: 10px;
+  border-left: 1px solid #bbcde4;
+  color: #395a83;
   font: var(--td-font-body-small);
-  white-space: nowrap;
 }
 </style>

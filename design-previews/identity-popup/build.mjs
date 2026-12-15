@@ -1,3 +1,4 @@
+import { legacyAccount } from '../top-brand/legacy-account.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -8,14 +9,14 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
 const read = file => readFile(resolve(here, file), 'utf8');
 // Reuse the current top bar template and scoped styles, without bundling authentication or routing.
-const source = await read('../../src/components/AdminTopNav.vue');
-const heading = '<div class="identity-panel-heading">切换身份</div>';
+const source = legacyAccount(await read('../../src/components/AdminTopNav.vue'));
+const heading = '<div class="identity-panel-heading"><SwapIcon aria-hidden="true" />切换身份</div>';
 if (!source.includes(heading) || !source.includes("overlayInnerClassName: 'zdm-identity-popup'")) {
   throw Error('请核对顶栏身份选择器结构');
 }
-const nav = source.replace(heading, '<PopupHeading :version="version" />')
-  .replace("overlayInnerClassName: 'zdm-identity-popup'", "overlayInnerClassName: 'switch-demo switch-' + version")
-  .replace("minWidth: '340px'", "minWidth: widths[version - 1] + 'px'")
+const nav = source.replace(heading, '<PopupHeading v-if="version !== 4" :version="version" /><template v-else>' + heading + '</template>')
+  .replace("overlayInnerClassName: 'zdm-identity-popup'", "overlayInnerClassName: version === 4 ? 'zdm-identity-popup' : 'switch-demo switch-' + version")
+  .replace("minWidth: '316px'", "minWidth: widths[version - 1] + 'px'")
   .replace(/<script setup lang="ts">[\s\S]*?<\/script>/, '<script setup lang="ts">\n' + await read('mock.ts') + '</script>');
 if (/services\/auth|useRouter/.test(nav)) throw Error('预览不应包含业务脚本');
 const mockFile = resolve(here, 'MockTopNav.vue');

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -5,6 +6,9 @@ import { resolve } from 'node:path';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = name => resolve(here,'review',name);
+async function compare(file, bytes) {
+  assert(bytes.equals(await readFile(file)), file + ' 与定稿不一致');
+}
 const browser = await chromium.launch({headless:true});
 try {
   const page = await browser.newPage({viewport:{width:1184,height:860},deviceScaleFactor:2,locale:'zh-CN',reducedMotion:'reduce'});
@@ -27,7 +31,7 @@ try {
   const trigger = page.locator('.brand-context-select');
   for (let i=1;i<=5;i++) {
     if (i!==1) await page.keyboard.press(String(i));
-    const popup = page.locator('.switch-'+i+':visible');
+    const popup = page.locator(i===4 ? '.zdm-identity-popup:visible' : '.switch-'+i+':visible');
     const options = popup.locator('.t-select-option');
     await popup.waitFor();
     await page.mouse.move(0,0);
@@ -59,12 +63,12 @@ try {
         const s=getComputedStyle(el); return s.color!==s.backgroundColor;
       }));
       assert(await popup.evaluate(el=>[...el.querySelectorAll('.identity-name,.identity-type,.t-select__list')].every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)));
-      if(n===0) await page.screenshot({path:output([2,4].includes(i) ? '0'+i+'-v2.png' : '0'+i+'.png'),clip:{x:0,y:0,width:600,height:388},animations:'disabled'});
+      if(n===0) await compare(output([2,4].includes(i) ? '0'+i+'-v2.png' : '0'+i+'.png'), await page.screenshot({clip:{x:0,y:0,width:600,height:388},animations:'disabled'}));
       if(i===4 && n>0) {
         await page.mouse.move(0,0);
         await ready();
         await popup.evaluate(el=>Promise.all(el.parentElement.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
-        await page.screenshot({path:output(n===1 ? '04-supply.png':'04-store.png'),clip:{x:0,y:0,width:600,height:388},animations:'disabled'});
+        await compare(output(n===1 ? '04-supply.png':'04-store.png'), await page.screenshot({clip:{x:0,y:0,width:600,height:388},animations:'disabled'}));
       }
       await options.nth((n+1)%3).click();
       await popup.waitFor({state:'hidden'});
@@ -77,18 +81,18 @@ try {
   await page.goto(pathToFileURL(output('index.html')).href+'?panel#1');
   for (let i=1;i<=5;i++) {
     if (i!==1) await page.keyboard.press(String(i));
-    const popup = page.locator('.switch-'+i+':visible');
+    const popup = page.locator(i===4 ? '.zdm-identity-popup:visible' : '.switch-'+i+':visible');
     await popup.locator('.t-select-option').first().waitFor();
     await ready();
     await popup.evaluate(el=>Promise.all(el.parentElement.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
     const {x,y,width,height} = await popup.boundingBox();
     const clip = { x:Math.round(x + width/2 - 204), y:Math.round(y + height/2 - 164), width:408, height:328 };
-    await page.screenshot({path:output([2,4].includes(i) ? 'panel-0'+i+'-v2.png' : 'panel-0'+i+'.png'),clip,animations:'disabled'});
+    await compare(output([2,4].includes(i) ? 'panel-0'+i+'-v2.png' : 'panel-0'+i+'.png'), await page.screenshot({clip,animations:'disabled'}));
   }
   await page.setViewportSize({width:1304,height:824});
   await page.goto(pathToFileURL(output('compare.html')).href);
   await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
-  await page.screenshot({path:output('compare-04.png'),fullPage:true});
+  await compare(output('compare-04.png'), await page.screenshot({fullPage:true}));
   await page.locator('main a').nth(4).click();
   await page.locator('.switch-5').waitFor();
   await page.locator('nav button').nth(1).click();

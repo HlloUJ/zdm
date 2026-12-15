@@ -22,6 +22,6 @@
 
 ## 复现
 
-使用仓库锁定的 Vue 3、TDesign、Vite、Playwright。构建在内存里复用当前 AdminTopNav.vue 模板和样式，用 mock.ts 替换业务脚本，图标用本地 TDesign SVG。正式组件和认证模块不写入。完整顶栏下的列表片段仅作比例参照。
+使用仓库锁定的 Vue 3、TDesign、Vite、Playwright。构建在内存里复用当前 AdminTopNav.vue 模板和样式，用 mock.ts 替换业务脚本，图标用本地 TDesign SVG。账号区保留选版时的姓氏头像以便核对原图。正式组件和认证模块不写入。完整顶栏下的列表片段仅作比例参照。
 
 运行 `node render.mjs` 在离线 Chromium 151.0.7922.34、zh-CN、100% 缩放下复现。对 1024、1280、1745 × 860 三种窗口在 DPR 1 和 2 校验 64px 顶栏、88px 品牌区、身份区、箭头、右侧操作位置及方案切换。按 DPR 2 与以下原图逐张比对，不覆盖原图，`compare.png` 是六行总览，`01.png` 至 `05.png` 为 1280 × 224 顶栏上下文，`brand-01.png` 至 `brand-05.png` 为左侧 350 × 64 局部。

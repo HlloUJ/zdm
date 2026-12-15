@@ -3,7 +3,6 @@ import { Tag, Button, Loading, Option, Select } from 'tdesign-vue-next';
 import 'tdesign-vue-next/es/style/index.css';
 import '@/styles/index.css';
 import { ChartLineBoardIcon, UndertakeDeliveryIcon, UserSafetyIcon, City8Icon, SwapIcon, UsergroupIcon, RefreshIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, LayersIcon, LogoutIcon, NotificationIcon, SearchIcon } from 'tdesign-icons-vue-next';
-import '../identity-popup/popup.css';
 import Preview from './Preview.vue';
 
 const app = createApp(Preview);

@@ -1,3 +1,4 @@
+import { legacyAccount } from './legacy-account.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -8,7 +9,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
 const read = file => readFile(resolve(here, file), 'utf8');
 // Reuse the current top bar template and scoped styles, without bundling authentication or routing.
-const source = await read('../../src/components/AdminTopNav.vue');
+const source = legacyAccount(await read('../../src/components/AdminTopNav.vue'));
 const original = '<div class="brand-logo">装</div><div class="brand-title">装点猫</div>';
 if (!source.includes('<AdminBrand />')) throw Error('请核对顶栏的品牌结构');
 const nav = source.replace('<AdminBrand />',

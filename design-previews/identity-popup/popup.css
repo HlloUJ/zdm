@@ -28,7 +28,7 @@
 }
 .switch-demo .t-select-option > span { display: block; width: 100%; min-width: 0; }
 .switch-demo .t-select-option .identity-option-layout { gap: 12px; }
-.switch-demo .t-select-option .identity-option-icon { width: 34px; height: 34px; border-radius: var(--td-radius-medium); }
+.switch-demo .t-select-option .identity-option-icon { background: #f0f2f5; width: 34px; height: 34px; border-radius: var(--td-radius-medium); }
 .switch-demo .identity-option-icon .identity-glyph { width: 20px; height: 20px; }
 .switch-demo .identity-name { font: var(--td-font-mark-medium); }
 .switch-demo .identity-type { font: var(--td-font-body-small); }
