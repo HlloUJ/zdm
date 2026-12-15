@@ -905,7 +905,7 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "2188a0b5071c476985bd591e6edb03c379be3c37a33f3884d9cb982895c5b634",
+      "script": "c0f65a83cc133794be3bade5ba4ce7dc0f7c52bd102cda1e33e365f117fac43b",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
@@ -1809,8 +1809,12 @@
       "script": "a6f17b398fa797b1c2786ff20c51dbbbd0b60e01aa527a45e46a819794f3d3f2",
       "actions": {}
     },
+    "src/components/CopyIconButton.vue": {
+      "script": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "actions": {}
+    },
     "src/components/ProductIdCopy.vue": {
-      "script": "0a6c6b74c745a643f03f2b4a7042451dff27fb6e32895e64c775af767976bbf0",
+      "script": "f97bd1ef298021cf3182012e1e0c788dff0c258351cab37146fc84262f82dc1a",
       "actions": {
         "click → copyId": "view",
         "keydown → ": "view"

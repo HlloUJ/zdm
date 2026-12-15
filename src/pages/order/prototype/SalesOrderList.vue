@@ -46,17 +46,14 @@
         <article class="order-card" :data-order-id="order.id">
           <header class="order-card__header">
             <div class="order-card__identity">
-              <strong
-                ><span>{{ order.number }}</span></strong
-              ><t-button
-                :theme="buttonTheme('reset')"
-                variant="text"
-                shape="square"
-                :aria-label="`复制订单号 ${order.number}`"
-                @click="copyNumber(order.number)"
-              >
-                <template #icon><t-icon name="copy" /></template> </t-button
-              ><t-tag theme="primary" variant="light">{{
+              <strong>
+                <span>{{ order.number }}</span><CopyIconButton
+                  :aria-label="`复制订单号 ${order.number}`"
+                  title="复制订单号"
+                  @click="copyNumber(order.number)"
+                />
+              </strong>
+              <t-tag theme="primary" variant="light">{{
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
             </div>
@@ -155,8 +152,9 @@
                       @keydown.enter="previewProduct(row)"
                       @keydown.space.prevent="previewProduct(row)"
                     >
-                      <OrderLinePhoto class="order-product__image" :src="row.imageUrl" :alt="row.name" /> </span
-                    ><span v-else class="order-product__empty">暂无图片</span>
+                      <OrderLinePhoto class="order-product__image" :src="row.imageUrl" :alt="row.name" />
+                    </span>
+                    <img v-else class="order-product__image" :src="defaultProductImage" :alt="row.name" />
                     <div class="order-product__text">
                       <span class="order-product__name">{{ row.name }}</span
                       ><span class="order-product__sku">{{ row.sku || '—' }}</span>
@@ -202,6 +200,8 @@ import {
   type FilterValues,
 } from '@/components/foundation';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
+import CopyIconButton from '@/components/CopyIconButton.vue';
+import defaultProductImage from '@/pages/store-services/default-image.png';
 import { useSalesOrderImage } from '@/composables/useSalesOrderImage';
 import type { SalesOrder, SalesOrderLine, SalesOrderWarning } from '@/services/storeSalesOrders';
 import { statuses } from '../status';
@@ -381,7 +381,6 @@ const goodsColumns = [
   flex: none;
   cursor: pointer;
 }
-.order-product__empty,
 .order-product__cancelled {
   font: var(--td-font-body-small);
   color: var(--td-text-color-secondary);

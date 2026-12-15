@@ -464,6 +464,32 @@ test('payment configuration starts empty and supports CRUD without rewriting his
 
 });
 
+test('order number copies in full and manual items use the cashier default image', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1);
+  order.lines[0] = { ...order.lines[0]!, name: '榻榻米', sku: '', imageUrl: null };
+  await installSalesOrdersMock(page, [order]);
+  await page.goto(salesPage);
+  const card = page.locator('.order-card');
+  const copy = card.getByRole('button', { name: `复制订单号 ${order.number}`, exact: true });
+  await expect(copy.locator('svg')).toHaveCSS('width', '10px');
+  await expect(copy.locator('svg')).toHaveCSS('height', '10px');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => { document.body.dataset.copiedNumber = text; } },
+    });
+  });
+  await copy.click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied-number', order.number);
+  await expect(page.getByText('订单号已复制', { exact: true })).toBeVisible();
+  await card.locator('.order-toggle').click();
+  const image = card.getByRole('img', { name: '榻榻米', exact: true });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute('src', /store-services\/default-image\.png/);
+  await expect(card.getByRole('button', { name: '查看榻榻米大图' })).toHaveCount(0);
+});
+
 test('partitioned order cards retain summaries and independently toggle product details', async ({ page }) => {
   await setup(page);
   const firstId = '1', secondId = '2';
