@@ -232,8 +232,8 @@ for (const storeCount of [1, 2]) {
 
     await expect(page.locator('.top-actions .t-select')).toHaveCount(0);
     if (storeCount === 1) {
-      await expect(page.locator('.brand-subtitle')).toContainText('杭州体验门店');
-      await expect(page.locator('.brand-subtitle .identity-type')).toHaveText('门店端 · 合伙人门店');
+      await expect(page.locator('.identity-static')).toContainText('杭州体验门店');
+      await expect(page.locator('.identity-static .identity-type')).toHaveText('门店端 · 合伙人门店');
       await expect(page.locator('.top-nav .t-tag')).toHaveCount(0);
       await expect(page.locator('.brand-context-select')).toHaveCount(0);
     } else {
@@ -594,8 +594,8 @@ test('two-line identity selection retains the current identity and permissions a
   await expect(page.locator('.t-select-option .identity-current-check')).toHaveCount(1);
 });
 
-for (const storeCount of [1, 2]) {
-  test(`identity layout contains long names with ${storeCount} contexts`, async ({ page }) => {
+for (const storeCount of [1, 2, 0]) {
+  test(`identity layout stays stable for long names with ${storeCount || 'failed'} contexts`, async ({ page }) => {
     await installAdminApiMocks(page);
     const longName = '杭州旗舰石材家居体验门店超长名称用于验证完整身份信息展示';
     const user = {
@@ -617,7 +617,13 @@ for (const storeCount of [1, 2]) {
       identityId: 11 + index,
       storeId: 1 + index,
     }));
-    await page.route('**/api/admin/auth/contexts', (route) => route.fulfill({ json: { code: 0, data: contexts } }));
+    let releaseContexts!: () => void;
+    const pending = new Promise<void>((resolve) => { releaseContexts = resolve; });
+    await page.route('**/api/admin/auth/contexts', async (route) => {
+      await pending;
+      if (!storeCount) return route.fulfill({ status: 500, json: { code: 500, message: '加载失败' } });
+      await route.fulfill({ json: { code: 0, data: contexts } });
+    });
     await page.addInitScript((initial) => {
       localStorage.setItem('zdm-admin-token', 'long-name-token');
       localStorage.setItem('zdm-admin-user', JSON.stringify(initial));
@@ -627,7 +633,22 @@ for (const storeCount of [1, 2]) {
     const title = page.locator('.identity-context .identity-name');
     await expect(title).toHaveAttribute('title', longName);
     await expect(title).toHaveCSS('text-overflow', 'ellipsis');
-    const contextBox = await page.locator('.identity-context').boundingBox();
+    const context = page.locator('.identity-context');
+    const layout = () => context.locator('.identity-trigger-icon, .identity-name, .identity-type').evaluateAll(
+      (elements) => elements.map((element) => element.getBoundingClientRect().toJSON()),
+    );
+    await expect(context).toHaveAttribute('aria-busy', 'true');
+    await expect(context.locator('.identity-control')).toHaveJSProperty('inert', true);
+    await expect(context.locator('.identity-toggle')).toBeHidden();
+    await expect(context.locator('.identity-type')).toHaveText('门店端 · 合伙人门店');
+    const before = await layout();
+    expect(before).toHaveLength(3);
+    releaseContexts();
+    await expect(context).toHaveAttribute('aria-busy', 'false');
+    await expect(context.locator('.identity-control')).toHaveJSProperty('inert', storeCount !== 2);
+    await expect(title).toHaveText(longName);
+    expect(await layout()).toEqual(before);
+    const contextBox = await context.boundingBox();
     const textBox = await title.boundingBox();
     expect(textBox!.x + textBox!.width).toBeLessThanOrEqual(contextBox!.x + contextBox!.width);
     if (storeCount === 2) {
