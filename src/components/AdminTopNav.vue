@@ -3,23 +3,32 @@
     <div class="brand identity-brand">
       <AdminBrand />
     </div>
-    <div class="identity-context">
+    <div
+      class="identity-context"
+      :aria-busy="!identityContexts"
+      :role="canSwitchIdentity ? undefined : 'group'"
+      :aria-label="canSwitchIdentity ? undefined : `${currentIdentityLabel} · ${currentIdentityType}`"
+    >
       <t-select
-        v-if="switchableIdentityContexts.some((context) => context.identityId !== loginUser.identityId)"
         v-model="selectedIdentityId"
         v-model:popup-visible="identitySelectorOpen"
-        class="brand-context-select"
-        :readonly="switchingIdentity"
+        class="identity-control"
+        :inert="!canSwitchIdentity"
+        :readonly="!canSwitchIdentity || switchingIdentity"
         :aria-busy="switchingIdentity"
-        :class="{ 'identity-pointer-focus': identityPointerFocus }"
-        :input-props="{ inputClass: 'identity-context-input', borderless: true }"
+        :class="{
+          'brand-context-select': canSwitchIdentity,
+          'identity-static': !canSwitchIdentity,
+          'identity-pointer-focus': identityPointerFocus,
+        }"
+        :input-props="{ inputClass: 'identity-context-input', borderless: true, value: '', placeholder: '' }"
         :popup-props="{
           overlayInnerClassName: 'zdm-identity-popup',
           placement: 'bottom-left',
           popperOptions: { modifiers: [{ name: 'offset', options: { offset: [48, 4] } }] },
           overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },
         }"
-        aria-label="切换业务身份"
+        :aria-label="canSwitchIdentity ? '切换业务身份' : undefined"
         @pointerdown.capture="identityPointerFocus = true"
         @keydown.capture="identityPointerFocus = false"
         @keyup.capture="identityPointerFocus = false"
@@ -34,7 +43,8 @@
           <div class="identity-panel-heading"><SwapIcon aria-hidden="true" />切换身份</div>
         </template>
         <template #suffixIcon><span /></template>
-        <template #valueDisplay>
+        <!-- The current identity is available before Select has any matching options. -->
+        <template #label>
           <span class="brand-context-label identity-lines">
             <span class="identity-title-row">
               <span class="identity-name" :title="currentIdentityLabel">{{ currentIdentityLabel }}</span>
@@ -72,13 +82,6 @@
           </span>
         </t-option>
       </t-select>
-      <div v-else class="identity-static">
-        <span class="identity-icon identity-trigger-icon"><IdentityContextIcon :name="identityIcon(loginUser)" /></span>
-        <span class="brand-subtitle identity-lines">
-          <span class="identity-name" :title="currentIdentityLabel">{{ currentIdentityLabel }}</span>
-          <span class="identity-type">{{ currentIdentityType }}</span>
-        </span>
-      </div>
     </div>
 
     <div class="top-actions">
@@ -118,8 +121,8 @@ import { getLoginUser, listIdentityContexts, logout, switchIdentity, type Identi
 
 const router = useRouter();
 const loginUser = computed(() => getLoginUser());
-const identityContexts = ref<IdentityContext[]>([]);
-const selectedIdentityId = ref<number>();
+const identityContexts = ref<IdentityContext[]>();
+const selectedIdentityId = ref(loginUser.value.identityId);
 const switchingIdentity = ref(false);
 const identityPointerFocus = ref(false);
 const identitySelectorOpen = ref(false);
@@ -160,9 +163,12 @@ const identityLabel = (context: IdentityContext) => {
   return context.tenantName ?? '租户管理身份';
 };
 const switchableIdentityContexts = computed(() =>
-  identityContexts.value.filter(
+  (identityContexts.value ?? []).filter(
     (context) => !context.tenantId || context.identityType === 'platform_admin' || Boolean(context.storeId),
   ),
+);
+const canSwitchIdentity = computed(() =>
+  switchableIdentityContexts.value.some((context) => context.identityId !== loginUser.value.identityId),
 );
 // Icons describe the existing context; they never decide access or switching scope.
 const identityIcon = (
@@ -185,7 +191,8 @@ const identityOptions = computed(() =>
 
 const handleIdentityChange = async (value: string | number) => {
   const identityId = Number(value);
-  if (switchingIdentity.value || !Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;
+  if (!canSwitchIdentity.value || switchingIdentity.value) return;
+  if (!Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;
   switchingIdentity.value = true;
   try {
     await switchIdentity(identityId);
@@ -212,7 +219,6 @@ const handleLogout = async () => {
 };
 
 onMounted(async () => {
-  selectedIdentityId.value = loginUser.value.identityId;
   try {
     identityContexts.value = await listIdentityContexts();
   } catch {
@@ -239,25 +245,25 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   border-left: 1px solid var(--td-component-stroke);
 }
 
-.brand-context-select {
+.identity-control {
   width: 240px;
   max-width: 100%;
 }
 
 /* The native input and option only need content height for the two-line layout. */
-.brand-context-select :deep(.identity-context-input) {
+.identity-control :deep(.identity-context-input) {
   height: auto;
   min-height: var(--td-comp-size-xxl);
   padding-top: var(--td-comp-paddingTB-xxs);
   padding-bottom: var(--td-comp-paddingTB-xxs);
 }
 
-.brand-context-select :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {
+.identity-control :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {
   min-width: 0;
   flex: 1;
 }
 
-.brand-context-select :deep(.identity-context-input > .t-input__inner) {
+.identity-control :deep(.identity-context-input > .t-input__inner) {
   width: 0;
   flex: none;
 }
@@ -298,9 +304,8 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   white-space: nowrap;
 }
 
-.brand-context-label .identity-name,
-.identity-static .identity-name {
-  font: var(--td-font-mark-medium);
+.identity-static .identity-toggle {
+  visibility: hidden;
 }
 
 .brand-context-label {
@@ -442,7 +447,7 @@ const identityIndicator = useDelayedLoading(() => Boolean(switchingIdentity.valu
   outline-offset: -1px;
 }
 
-.brand-context-select :deep(.identity-context-input.t-input--borderless) {
+.identity-control :deep(.identity-context-input.t-input--borderless) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;

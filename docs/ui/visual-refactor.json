@@ -588,6 +588,97 @@
           "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
           "before": ".user-entry {\n  width: max-content;\n  flex: 0 0 auto;\n}\n\n.user-meta {\n  display: flex;\n  flex: 0 0 auto;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  line-height: var(--td-line-height-body-medium);\n  white-space: nowrap;\n}\n\n.user-name {\n  color: var(--td-text-color-primary);\n  font: var(--td-font-body-medium);\n}\n\n.user-role {\n  color: var(--td-text-color-placeholder);\n  font: var(--td-font-body-small);\n  white-space: nowrap;\n}\n",
           "after": ".admin-layout > .top-nav .top-actions {\n  gap: 12px;\n  max-width: 53vw;\n}\n\n.user-meta {\n  display: flex;\n  position: relative;\n  flex: 0 1 auto;\n  min-width: 0;\n  height: 38px;\n  align-items: center;\n  gap: 10px;\n  padding: 0 16px 0 42px;\n  border-radius: 24px;\n  color: #163861;\n  background: #eef5ff;\n}\n\n.account-paw {\n  position: absolute;\n  left: 11px;\n  width: 22px;\n  color: #f09339;\n  transform: rotate(-16deg);\n}\n\n.user-name,\n.user-role {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.user-name {\n  max-width: 132px;\n  font: var(--td-font-mark-medium);\n}\n\n.user-role {\n  max-width: min(200px, 18vw);\n  padding-left: 10px;\n  border-left: 1px solid #bbcde4;\n  color: #395a83;\n  font: var(--td-font-body-small);\n}\n"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "      <AdminBrand />\n    </div>\n    <div class=\"identity-context\">\n      <t-select\n        v-if=\"switchableIdentityContexts.some((context) => context.identityId !== loginUser.identityId)\"\n        v-model=\"selectedIdentityId\"\n        v-model:popup-visible=\"identitySelectorOpen\"\n        class=\"brand-context-select\"\n        :readonly=\"switchingIdentity\"\n        :aria-busy=\"switchingIdentity\"\n        :class=\"{ 'identity-pointer-focus': identityPointerFocus }\"\n        :input-props=\"{ inputClass: 'identity-context-input', borderless: true }\"\n        :popup-props=\"{\n          overlayInnerClassName: 'zdm-identity-popup',\n",
+          "after": "      <AdminBrand />\n    </div>\n    <div\n      class=\"identity-context\"\n      :aria-busy=\"!identityContexts\"\n      :role=\"canSwitchIdentity ? undefined : 'group'\"\n      :aria-label=\"canSwitchIdentity ? undefined : `${currentIdentityLabel} · ${currentIdentityType}`\"\n    >\n      <t-select\n        v-model=\"selectedIdentityId\"\n        v-model:popup-visible=\"identitySelectorOpen\"\n        class=\"identity-control\"\n        :inert=\"!canSwitchIdentity\"\n        :readonly=\"!canSwitchIdentity || switchingIdentity\"\n        :aria-busy=\"switchingIdentity\"\n        :class=\"{\n          'brand-context-select': canSwitchIdentity,\n          'identity-static': !canSwitchIdentity,\n          'identity-pointer-focus': identityPointerFocus,\n        }\"\n        :input-props=\"{ inputClass: 'identity-context-input', borderless: true, value: '', placeholder: '' }\"\n        :popup-props=\"{\n          overlayInnerClassName: 'zdm-identity-popup',\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "          overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },\n        }\"\n        aria-label=\"切换业务身份\"\n        @pointerdown.capture=\"identityPointerFocus = true\"\n        @keydown.capture=\"identityPointerFocus = false\"\n",
+          "after": "          overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },\n        }\"\n        :aria-label=\"canSwitchIdentity ? '切换业务身份' : undefined\"\n        @pointerdown.capture=\"identityPointerFocus = true\"\n        @keydown.capture=\"identityPointerFocus = false\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "        </template>\n        <template #suffixIcon><span /></template>\n        <template #valueDisplay>\n          <span class=\"brand-context-label identity-lines\">\n            <span class=\"identity-title-row\">\n",
+          "after": "        </template>\n        <template #suffixIcon><span /></template>\n        <!-- The current identity is available before Select has any matching options. -->\n        <template #label>\n          <span class=\"brand-context-label identity-lines\">\n            <span class=\"identity-title-row\">\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "        </t-option>\n      </t-select>\n      <div v-else class=\"identity-static\">\n        <span class=\"identity-icon identity-trigger-icon\"><IdentityContextIcon :name=\"identityIcon(loginUser)\" /></span>\n        <span class=\"brand-subtitle identity-lines\">\n          <span class=\"identity-name\" :title=\"currentIdentityLabel\">{{ currentIdentityLabel }}</span>\n          <span class=\"identity-type\">{{ currentIdentityType }}</span>\n        </span>\n      </div>\n    </div>\n\n",
+          "after": "        </t-option>\n      </t-select>\n    </div>\n\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "const router = useRouter();\nconst loginUser = computed(() => getLoginUser());\nconst identityContexts = ref<IdentityContext[]>([]);\nconst selectedIdentityId = ref<number>();\nconst switchingIdentity = ref(false);\nconst identityPointerFocus = ref(false);\n",
+          "after": "const router = useRouter();\nconst loginUser = computed(() => getLoginUser());\nconst identityContexts = ref<IdentityContext[]>();\nconst selectedIdentityId = ref(loginUser.value.identityId);\nconst switchingIdentity = ref(false);\nconst identityPointerFocus = ref(false);\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "};\nconst switchableIdentityContexts = computed(() =>\n  identityContexts.value.filter(\n    (context) => !context.tenantId || context.identityType === 'platform_admin' || Boolean(context.storeId),\n  ),\n);\n// Icons describe the existing context; they never decide access or switching scope.\n",
+          "after": "};\nconst switchableIdentityContexts = computed(() =>\n  (identityContexts.value ?? []).filter(\n    (context) => !context.tenantId || context.identityType === 'platform_admin' || Boolean(context.storeId),\n  ),\n);\nconst canSwitchIdentity = computed(() =>\n  switchableIdentityContexts.value.some((context) => context.identityId !== loginUser.value.identityId),\n);\n// Icons describe the existing context; they never decide access or switching scope.\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "const handleIdentityChange = async (value: string | number) => {\n  const identityId = Number(value);\n  if (switchingIdentity.value || !Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;\n  switchingIdentity.value = true;\n  try {\n",
+          "after": "const handleIdentityChange = async (value: string | number) => {\n  const identityId = Number(value);\n  if (!canSwitchIdentity.value || switchingIdentity.value) return;\n  if (!Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;\n  switchingIdentity.value = true;\n  try {\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "\nonMounted(async () => {\n  selectedIdentityId.value = loginUser.value.identityId;\n  try {\n    identityContexts.value = await listIdentityContexts();\n",
+          "after": "\nonMounted(async () => {\n  try {\n    identityContexts.value = await listIdentityContexts();\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select {\n  width: 240px;\n  max-width: 100%;\n",
+          "after": "}\n\n.identity-control {\n  width: 240px;\n  max-width: 100%;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "\n/* The native input and option only need content height for the two-line layout. */\n.brand-context-select :deep(.identity-context-input) {\n  height: auto;\n  min-height: var(--td-comp-size-xxl);\n",
+          "after": "\n/* The native input and option only need content height for the two-line layout. */\n.identity-control :deep(.identity-context-input) {\n  height: auto;\n  min-height: var(--td-comp-size-xxl);\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {\n  min-width: 0;\n  flex: 1;\n}\n\n.brand-context-select :deep(.identity-context-input > .t-input__inner) {\n  width: 0;\n  flex: none;\n",
+          "after": "}\n\n.identity-control :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {\n  min-width: 0;\n  flex: 1;\n}\n\n.identity-control :deep(.identity-context-input > .t-input__inner) {\n  width: 0;\n  flex: none;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-label .identity-name,\n.identity-static .identity-name {\n  font: var(--td-font-mark-medium);\n}\n\n",
+          "after": "}\n\n.identity-static .identity-toggle {\n  visibility: hidden;\n}\n\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
+          "after": "}\n\n.identity-control :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
+          "stage": "before-migrations"
         }
       ]
     },
