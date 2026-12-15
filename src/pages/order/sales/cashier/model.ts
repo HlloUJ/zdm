@@ -4,7 +4,7 @@ export type ProductKind = '成品现货' | '配件' | '服务';
 export interface Spec {
   id: string;
   values: string[];
-  cents: number;
+  cents: number | null;
   stock: number | null;
 }
 
@@ -46,10 +46,11 @@ export interface Query {
 const moneyFormat = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 export const money = (cents: number) => moneyFormat.format(cents / 100);
 export const specName = (spec: Spec) => spec.values.join(' / ');
-export const maxQuantity = (spec: Spec) => spec.stock ?? 1;
+export const maxQuantity = (spec: Spec) => spec.cents == null ? 0 : spec.stock ?? 1;
 export const defaultQuery = (): Query => ({ keyword: '' });
 
 export function catalogOrderLine(product: Product, spec: Spec): OrderLine {
+  if (spec.cents == null || maxQuantity(spec) <= 0) throw new Error('该规格已不可售');
   return {
     id: spec.id,
     productId: product.id,

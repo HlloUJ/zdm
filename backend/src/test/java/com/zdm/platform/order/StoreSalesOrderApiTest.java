@@ -209,6 +209,90 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  @org.springframework.transaction.annotation.Transactional
+  void cashierSellsRetainedSpecsUsingOnlyTheCurrentStoresStockAndPrice(String type) throws Exception {
+    String context = "1:96001:96001";
+    String key = type + ":960031";
+    String path = BASE + "/cashier/catalog";
+    jdbc.update("""
+        INSERT INTO %s_products(id,name,total_stock,source_status,status)
+        VALUES(960031,'门店保留商品',0,'recycle','recycle')
+        """.formatted(type));
+    jdbc.update("""
+        INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,spec_deleted)
+        VALUES(960032,960031,'上游已删',0,10,TRUE)
+        """.formatted(type, type));
+    jdbc.update("""
+        INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id)
+        VALUES(UUID(),1,96001,960031,'selling',1),(UUID(),1,96002,960031,'selling',1)
+        """.formatted(type, type));
+    jdbc.update("""
+        INSERT INTO catalog_spec_tasks(product_kind,product_id,tenant_id,store_id,sku_id,task_state,snapshot,handled)
+        VALUES(?,960031,1,96001,960032,'removed',
+          JSON_OBJECT('variant',JSON_OBJECT('skuId',960032,'variantLabel','本店双盆','salePrice',130,'stock',4)),FALSE),
+          (?,960031,1,96002,960032,'removed',
+          JSON_OBJECT('variant',JSON_OBJECT('skuId',960032,'variantLabel','另一门店','salePrice',230)),TRUE),
+          (?,960031,NULL,0,960032,'removed',JSON_OBJECT('variant',JSON_OBJECT('skuId',960032)),TRUE)
+        """, type, type, type);
+    jdbc.update("""
+        INSERT INTO store_services(id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name)
+        VALUES(960033,1,96001,'安装',80,TRUE,1,'导购')
+        """);
+    jdbc.update("INSERT INTO store_bundles(id,tenant_id,store_id,shelf,member_signature) VALUES(960034,1,96001,'selling',SHA2('040',256))");
+    jdbc.update("""
+        INSERT INTO store_bundle_members(bundle_id,member_type,product_id,product_name,quantity,position_index)
+        VALUES(960034,'service',960033,'安装',1,0),(960034,?,960031,'门店保留商品',1,1)
+        """, type);
+    mvc.perform(get(path).param("context", context).param("keyword", "门店保留商品"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].id").value(key))
+        .andExpect(jsonPath("$.data.products[0].specs.length()").value(1))
+        .andExpect(jsonPath("$.data.products[0].specs[0].values[0]").value("本店双盆"))
+        .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(4))
+        .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(13000));
+    mvc.perform(get(path).param("context", context).param("product", "service:960033"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings[0].specs[0].id").value(key + ":960032"))
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].stock").value(4))
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].cents").value(13000));
+    String line = """
+        {"product":"%s","spec":"%s:960032","cents":13000,"quantity":4}
+        """.formatted(key, key);
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line.replace("13000", "12999"))))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line.replace("quantity\":4", "quantity\":5"))))
+        .andExpect(status().isBadRequest());
+    String setStock = """
+        UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.variant.stock',?)
+        WHERE product_kind=? AND product_id=960031 AND store_id=96001 AND sku_id=960032
+        """;
+    jdbc.update(setStock, 0, type);
+    mvc.perform(get(path).param("context", context).param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].specs[0].stock").value(0));
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+        .andExpect(status().isBadRequest());
+    jdbc.update(setStock, 4, type);
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("context", "1:96002:96001").param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder("1:96002:96001", line)))
+        .andExpect(status().isBadRequest());
+    identity(STORE, "admin", "all", "all");
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+        .andExpect(status().isOk());
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_order_lines
+        WHERE source_type=? AND source_product_id=960031 AND source_sku_id=960032
+          AND specification='本店双盆' AND unit_price=130 AND quantity=4 AND line_amount=520
+        """, Integer.class, type));
+    jdbc.update("UPDATE catalog_spec_tasks SET handled=TRUE WHERE product_kind=? AND product_id=960031 AND store_id=96001", type);
+    mvc.perform(get(path).param("context", context).param("product", "service:960033"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings").isEmpty());
+    String nextRequest = cashierOrder(context, line).replace("0bea3683", "0bea3684");
+    mvc.perform(post(BASE).contentType("application/json").content(nextRequest))
+        .andExpect(status().isBadRequest());
+  }
+
   @Test void cashierDraftImageBecomesAnOrderReferenceAndRequiresOrderReadPermissions() throws Exception {
     var bytes = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", bytes);

@@ -677,7 +677,9 @@
         <t-card class="slab-detail-section" title="基础信息">
           <t-descriptions bordered :column="3">
             <t-descriptions-item label="大板名称" :span="2">{{ detailDrawerRow.name }}</t-descriptions-item>
-            <t-descriptions-item label="ID">{{ detailDrawerRow.id }}</t-descriptions-item>
+            <t-descriptions-item label="ID">
+              {{ detailDrawerRow.id }}<ProductIdCopy kind="商品" :value="detailDrawerRow.id" />
+            </t-descriptions-item>
             <t-descriptions-item label="品种">{{ detailDrawerRow.variety }}</t-descriptions-item>
             <t-descriptions-item label="产地">{{ detailDrawerRow.origin }}</t-descriptions-item>
             <t-descriptions-item label="纹理">{{ detailDrawerRow.texture }}</t-descriptions-item>
@@ -1151,6 +1153,7 @@ const batchShelfResultVisible = ref(false);
 const batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import { useRoute } from 'vue-router';
 import ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';
+import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
