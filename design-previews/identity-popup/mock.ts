@@ -3,11 +3,12 @@ import IdentityContextIcon from '@/components/IdentityContextIcon.vue';
 import AdminBrand from '@/components/AdminBrand.vue';
 import PopupHeading from './PopupHeading.vue';
 
-defineProps<{ version: number }>();
+const props = defineProps<{ version: number }>();
 const widths = [292, 364, 328, 316, 340];
+const useSemanticIcons = [2, 4].includes(props.version);
 const identityOptions = [
-  { value: 1, name: '运营管理平台', type: '运营端', icon: 'city-8' },
-  { value: 2, name: '供应链协同系统', type: '供应链端', icon: 'city-8' },
+  { value: 1, name: '运营管理平台', type: '运营端', icon: useSemanticIcons ? 'chart-line-board' : 'city-8' },
+  { value: 2, name: '供应链协同系统', type: '供应链端', icon: useSemanticIcons ? 'undertake-delivery' : 'city-8' },
   { value: 3, name: '赵云的01号门店', type: '门店端 · 合伙人门店', icon: 'storefront', sectionStart: true },
 ].map(item => ({ ...item, label: item.name + ' · ' + item.type }));
 const switchableIdentityContexts = identityOptions.map(item => ({ identityId: item.value }));

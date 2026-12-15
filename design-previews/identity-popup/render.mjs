@@ -47,12 +47,25 @@ try {
       assert.equal(await current.locator('.identity-name').innerText(),names[n]);
       assert.equal(await trigger.locator('.identity-name').innerText(),names[n]);
       assert.equal(await trigger.locator('.identity-type').innerText(),types[n]);
+      if (i===2 || i===4) {
+        const kinds = ['chart-line-board','undertake-delivery','storefront'];
+        assert.deepEqual(await options.locator('.identity-glyph').evaluateAll(els=>els.map(el=>el.dataset.kind)),kinds);
+        assert.equal(await trigger.locator('.identity-glyph').getAttribute('data-kind'),kinds[n]);
+        assert.equal(await current.locator('.identity-glyph').getAttribute('data-kind'),kinds[n]);
+        assert.equal(await options.locator('.identity-glyph path').count() >= 3,true);
+      }
       assert.equal(await current.locator('.identity-current-check').count(),1);
       assert(await current.locator('.identity-current-check').evaluate(el=>{
         const s=getComputedStyle(el); return s.color!==s.backgroundColor;
       }));
       assert(await popup.evaluate(el=>[...el.querySelectorAll('.identity-name,.identity-type,.t-select__list')].every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1)));
-      if(n===0) await page.screenshot({path:output('0'+i+'.png'),clip:{x:0,y:0,width:600,height:388},animations:'disabled'});
+      if(n===0) await page.screenshot({path:output([2,4].includes(i) ? '0'+i+'-v2.png' : '0'+i+'.png'),clip:{x:0,y:0,width:600,height:388},animations:'disabled'});
+      if(i===4 && n>0) {
+        await page.mouse.move(0,0);
+        await ready();
+        await popup.evaluate(el=>Promise.all(el.parentElement.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
+        await page.screenshot({path:output(n===1 ? '04-supply.png':'04-store.png'),clip:{x:0,y:0,width:600,height:388},animations:'disabled'});
+      }
       await options.nth((n+1)%3).click();
       await popup.waitFor({state:'hidden'});
       await trigger.click();
@@ -70,12 +83,12 @@ try {
     await popup.evaluate(el=>Promise.all(el.parentElement.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
     const {x,y,width,height} = await popup.boundingBox();
     const clip = { x:Math.round(x + width/2 - 204), y:Math.round(y + height/2 - 164), width:408, height:328 };
-    await page.screenshot({path:output('panel-0'+i+'.png'),clip,animations:'disabled'});
+    await page.screenshot({path:output([2,4].includes(i) ? 'panel-0'+i+'-v2.png' : 'panel-0'+i+'.png'),clip,animations:'disabled'});
   }
   await page.setViewportSize({width:1304,height:824});
   await page.goto(pathToFileURL(output('compare.html')).href);
   await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
-  await page.screenshot({path:output('compare.png'),fullPage:true});
+  await page.screenshot({path:output('compare-04.png'),fullPage:true});
   await page.locator('main a').nth(4).click();
   await page.locator('.switch-5').waitFor();
   await page.locator('nav button').nth(1).click();
