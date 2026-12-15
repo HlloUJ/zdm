@@ -64,7 +64,8 @@ public class StoreSalesOrderService {
   public record StatusCount(String status, long count) {}
   public record Owner(String id, String name) {}
   public record Line(String id, String sku, String name, String specification, String unit, String imageUrl,
-      BigDecimal price, BigDecimal amount, int quantity, int cancelled, int shipped, int pending) {}
+      boolean manualEntry, boolean customized, BigDecimal price, BigDecimal amount, int quantity, int cancelled,
+      int shipped, int pending) {}
   public record Order(String id, String number, String status, String customerName, String phone, String ownerName,
       String creator, LocalDateTime createdAt, BigDecimal total, BigDecimal received, BigDecimal outstanding,
       BigDecimal refund, long quantity, long shipped, long pending, List<String> warnings, List<Line> lines) {}
@@ -212,13 +213,14 @@ public class StoreSalesOrderService {
     if (ids.isEmpty()) return Map.of();
     var result = new LinkedHashMap<String, List<Line>>();
     jdbc.query("""
-        SELECT id,order_id,sku,product_name,specification,unit,image_url,unit_price,line_amount,
+        SELECT id,order_id,sku,product_name,specification,unit,image_url,manual_entry,customized,unit_price,line_amount,
           quantity,cancelled_quantity,shipped_quantity,
           GREATEST(quantity-cancelled_quantity-shipped_quantity,0) AS pending
         FROM store_sales_order_lines WHERE order_id IN (:ids) ORDER BY order_id,id
         """, new MapSqlParameterSource("ids", ids), (row) -> {
       var line = new Line(row.getString("id"), row.getString("sku"), row.getString("product_name"),
           row.getString("specification"), row.getString("unit"), row.getString("image_url"),
+          row.getBoolean("manual_entry"), row.getBoolean("customized"),
           row.getBigDecimal("unit_price"), row.getBigDecimal("line_amount"), row.getInt("quantity"),
           row.getInt("cancelled_quantity"), row.getInt("shipped_quantity"), row.getInt("pending"));
       result.computeIfAbsent(row.getString("order_id"), key -> new ArrayList<>()).add(line);

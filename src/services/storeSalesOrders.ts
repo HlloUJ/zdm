@@ -10,6 +10,8 @@ export interface SalesOrderLine {
   specification: string;
   unit: string;
   imageUrl: string | null;
+  manualEntry: boolean;
+  customized: boolean;
   price: number;
   amount: number;
   quantity: number;

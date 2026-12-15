@@ -26,6 +26,8 @@ export function salesOrderFixture(index: number, values: Partial<SalesOrder> = {
     lines: [{
       id: `${index}-1`,
       sku: 'SKU-ORDER',
+      manualEntry: false,
+      customized: false,
       name: '订单商品快照',
       specification: '1200 × 800 mm',
       unit: '件',

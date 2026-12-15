@@ -92,6 +92,12 @@
   gap: var(--td-comp-margin-xs);
   margin-block-start: var(--td-comp-margin-s);
 }
+.cashier-members-actions .owner-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--td-comp-margin-xs);
+}
 .cashier-members-actions .t-button {
   color: var(--td-text-color-secondary);
   font: var(--td-font-body-small);
@@ -582,6 +588,7 @@
 .order-receipt__count { font: var(--td-font-body-small); color: var(--td-text-color-secondary); }
 .order-receipt__total { font: var(--td-font-mark-medium); }
 .order-receipt__total dd { font: var(--td-font-headline-small); }
+.order-receipt__note .owner-readout + .cashier-footer-note { margin-block-start: var(--td-comp-margin-xs); }
 .order-receipt__note {
   margin-block-start: var(--td-comp-margin-m);
   padding-block-start: var(--td-comp-paddingTB-m);

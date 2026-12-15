@@ -93,8 +93,11 @@
         </div>
       </div>
       <footer class="cashier-members-actions">
-        <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('note')">订单备注</t-button>
-        <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('manual-add')">手动添加</t-button>
+        <slot name="owner" />
+        <div class="owner-tools">
+          <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('note')">订单备注</t-button>
+          <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('manual-add')">手动添加</t-button>
+        </div>
       </footer>
     </section>
 
