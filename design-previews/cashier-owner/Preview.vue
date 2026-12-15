@@ -34,8 +34,8 @@
         <div class="review-title">核对订单<span v-if="plan === 2" class="owner-readout">{{ readout }}</span></div>
       </template>
       <OrderReceipt :lines="lines" :total="total" :note="note">
-        <template v-if="plan === 1" #summary>
-          <div class="owner-readout"><dt>订单负责人</dt><dd>{{ name }}</dd></div>
+        <template v-if="plan === 1" #beforeNote>
+          <div class="owner-readout cashier-footer-note__text">{{ readout }}</div>
         </template>
         <template v-if="plan === 3" #top>
           <div class="owner-readout receipt-top"><UserIcon />{{ readout }}</div>
@@ -101,9 +101,8 @@ window.addEventListener('keydown', e => {
   padding-block-start: var(--td-comp-paddingTB-s);
   margin-inline-end: var(--td-comp-margin-xs);
 }
-.owner-readout { font: var(--td-font-body-medium); color: var(--td-text-color-primary); overflow-wrap: anywhere; }
-.owner-readout dt { color: var(--td-text-color-secondary); }
-.owner-readout dd { font: var(--td-font-mark-medium); }
+.owner-readout:not(.cashier-footer-note__text) { font: var(--td-font-body-medium); color: var(--td-text-color-primary); overflow-wrap: anywhere; }
+.owner-readout + .cashier-footer-note { margin-block-start: var(--td-comp-margin-xs); }
 .review-title { gap: var(--td-comp-margin-xl); flex-wrap: wrap; }
 .review-footer { justify-content: space-between; width: 100%; }
 .receipt-top {

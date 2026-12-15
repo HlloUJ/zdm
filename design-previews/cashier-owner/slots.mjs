@@ -15,11 +15,10 @@ export function previewSlots() {
         insert('手动添加</t-button>', '手动添加</t-button></div>');
       } else if (id.endsWith('/OrderReceipt.vue')) {
         const list = '<div class="order-receipt__list"';
-        const totals = '<dl class="order-receipt__totals">';
         const note = '<div v-if="note.trim()"';
         insert(list, '<slot name="top" />' + list);
-        insert(totals, totals + '<slot name="summary" />');
-        insert(note, '<slot name="meta" />' + note);
+        insert(note, '<slot name="meta" /><div v-if="note.trim() || $slots.beforeNote"');
+        insert('<OrderNoteSummary ', '<slot name="beforeNote" /><OrderNoteSummary v-if="note.trim()" ');
       } else return;
       return code;
     },

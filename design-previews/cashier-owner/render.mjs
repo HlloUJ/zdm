@@ -59,6 +59,21 @@ try {
     await settle();
     assert.match((await dialog.locator('.owner-readout').innerText()).replace(/\s/g,''),/订单负责人：?陈佳宁/);
     assert.match(await dialog.innerText(),/20,400.00/);
+    if (i === 1) {
+      const owner = dialog.locator('.order-receipt__note > .owner-readout');
+      const note = dialog.locator('.cashier-footer-note__summary');
+      assert.equal(await owner.innerText(), '订单负责人：陈佳宁');
+      const readStyle = el => {
+        const {fontSize, fontWeight, lineHeight, color, fontFamily} = getComputedStyle(el);
+        return {fontSize, fontWeight, lineHeight, color, fontFamily};
+      };
+      assert.deepEqual(await owner.evaluate(readStyle), await note.evaluate(readStyle));
+      const [amount, person, remark] = await Promise.all(
+        [dialog.locator('.order-receipt__total'), owner, note].map(el => el.boundingBox()));
+      assert.equal(person.x, remark.x);
+      assert.ok(amount.y + amount.height <= person.y && person.y + person.height <= remark.y);
+      console.log('负责人和备注', await owner.evaluate(readStyle), person.y, remark.y);
+    }
     const box=await dialog.boundingBox();
     await shot(id+'-review',{x:Math.floor(box.x)-16,y:Math.floor(box.y)-16,width:Math.ceil(box.width)+32,height:Math.ceil(box.height)+32});
     await dialog.getByText('确认',{exact:true}).click();
