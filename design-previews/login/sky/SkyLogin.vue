@@ -1,5 +1,5 @@
 <template>
-  <SkyLoginScene v-if="airy">
+  <SkyLoginScene v-if="airy" :class="{ compact }">
     <LoginForm />
   </SkyLoginScene>
   <main v-else class="sky original">
@@ -21,9 +21,22 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onUnmounted } from 'vue';
 import LoginForm from '../LoginForm.vue';
 import SkyLoginScene from '@/pages/login/SkyLoginScene.vue';
 import scene from './sky.png';
 
-const airy = import.meta.env.MODE === 'airy';
+const compare = import.meta.env.MODE === 'compact';
+const airy = compare || import.meta.env.MODE === 'airy';
+const compact = ref(compare);
+
+if (compare) {
+  const switchLayout = (event: KeyboardEvent) => {
+    if (event.target instanceof HTMLInputElement || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'ArrowLeft') compact.value = false;
+    if (event.key === 'ArrowRight') compact.value = true;
+  };
+  window.addEventListener('keydown', switchLayout);
+  onUnmounted(() => window.removeEventListener('keydown', switchLayout));
+}
 </script>

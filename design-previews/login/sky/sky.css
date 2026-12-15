@@ -66,3 +66,14 @@ html { overflow-y: auto; scrollbar-gutter: auto; }
 @media (max-width: 440px) {
   .sky .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
 }
+
+/* 20 号只收拢宽屏多出的空白。1745 × 860 时左右分别移动 40 和 100px。 */
+@media (min-width: 1280px) and (aspect-ratio > 3/2) {
+  .sky.airy.compact {
+    --extra-space: max(0px, 100vw - max(900px, 150svh) - 105px);
+    --form-start: calc(23vw - var(--form-width) / 2 + var(--extra-space) * 4 / 35);
+  }
+  .sky.airy.compact .sky-art img {
+    right: calc(clamp(0px, (100cqw - 150cqh) * .2, 7cqw) + var(--extra-space) * 2 / 7);
+  }
+}

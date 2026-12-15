@@ -1,8 +1,9 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { readFile } from 'node:fs/promises';
-const id = process.argv.includes('--airy') ? '19' : '18';
+import { readFile, writeFile } from 'node:fs/promises';
+const compact = process.argv.includes('--compact');
+const id = compact ? '20' : process.argv.includes('--airy') ? '19' : '18';
 const review = name => fileURLToPath(new URL('../review/' + name, import.meta.url));
 const browser = await chromium.launch({headless:true});
 try {
@@ -19,7 +20,7 @@ try {
     await document.querySelector('.sky-art img').decode();
   });
   const captures = [[1184,860,id],[1745,860,'wide-'+id],[390,844,'mobile-'+id],[1366,768],[1440,900],[2560,1080],[1024,768],[768,1024],[320,640]];
-  assert.equal(await page.locator('.sky.airy').count(), id === '19' ? 1 : 0);
+  assert.equal(await page.locator('.sky.airy').count(), id !== '18' ? 1 : 0);
   let initial;
   for (const [width,height,name] of captures) {
     await page.setViewportSize({width,height});
@@ -31,7 +32,7 @@ try {
     assert(m[0]<=width && Math.abs(m[1]-1.5)<.001 && m[2]>=-1 && m[3]<=1 && m[4]>=0 && m[5]<=width, JSON.stringify([width,m]));
     if (width>=390) assert(m[6]<=height, JSON.stringify([width,m]));
     if(width/height>1.1 && width>800) assert(m[5]<m[7], '表单遮挡主角');
-    if (id === '19') {
+    if (id !== '18') {
       const headings = await page.locator('.greeting > *').evaluateAll(els => els.map(el => {
         const s = getComputedStyle(el);
         return [s.font, s.letterSpacing, s.color, s.fontSize];
@@ -52,9 +53,36 @@ try {
         assert(lampLeft > m[5], '台灯遮挡表单');
       }
     }
+    if (compact) {
+      const geometry = () => page.evaluate(() =>
+        ['.signature', '.entry', '.sky-art img'].map(selector => {
+          const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+          return { x, y, width, height };
+        }));
+      const revised = await geometry();
+      await page.keyboard.press('ArrowLeft');
+      await page.locator('.airy:not(.compact)').waitFor();
+      const original = await geometry();
+      if (name) {
+        const baseline = review(name.replace('20', '19') + '.png');
+        assert((await page.screenshot({fullPage:true})).equals(await readFile(baseline)), '19 号原稿变化');
+      }
+      for (let i=0; i<3; i++) {
+        const a=original[i], b=revised[i];
+        assert.deepEqual([a.y,a.width,a.height], [b.y,b.width,b.height]);
+        if (width === 1745) assert(Math.abs(b.x-a.x-[40,40,-100][i]) < .1);
+        if (width <= 1184) assert.equal(b.x,a.x);
+      }
+      await page.keyboard.press('ArrowRight');
+      await page.locator('.airy.compact').waitFor();
+      assert.deepEqual(await geometry(),revised);
+    }
     if(name) {
-      const path = review(name+'.png');
+      const path = review((compact && width !== 1745 ? name.replace('20','19') : name)+'.png');
       const bytes = await page.screenshot({fullPage:true});
+      if (compact && width === 1745 && process.argv.includes('--capture')) {
+        await writeFile(path, bytes, {flag:'wx'});
+      }
       assert(bytes.equals(await readFile(path)), name + ' 与已保存的设计稿不一致');
       if(name===id) initial=bytes;
     }

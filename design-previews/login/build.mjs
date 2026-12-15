@@ -4,11 +4,12 @@ import vue from '@vitejs/plugin-vue';
 import { build } from 'vite';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const airy = process.argv.includes('--airy');
+const compact = process.argv.includes('--compact');
+const airy = compact || process.argv.includes('--airy');
 const sky = airy || process.argv.includes('--sky');
-const output = airy ? 'review/19.html' : sky ? 'review/18.html' : 'review/preview.html';
+const output = compact ? 'review/20.html' : airy ? 'review/19.html' : sky ? 'review/18.html' : 'review/preview.html';
 const result = await build({
-  mode: airy ? 'airy' : 'production',
+  mode: compact ? 'compact' : airy ? 'airy' : 'production',
   root: here, plugins: [vue()], configFile: false, logLevel: 'warn',
   resolve: { alias: { '@': fileURLToPath(new URL('../../src', import.meta.url)) } },
   define: { 'process.env.NODE_ENV': '"production"' },
