@@ -20699,6 +20699,20 @@
           "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
           "before": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n",
           "after": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  // The logout button owns the success message and login redirect.\n  if (isLoggingOut()) return;\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n"
+        },
+        {
+          "task": "047",
+          "reason": "指导价设置方案03。按既有门店级别管理功能目录选择迁移后表单，原路径、权限和迁移前入口保持不变。",
+          "stage": "before-migrations",
+          "before": "import { getLoginUser, isLoggingOut } from '@/services/auth';",
+          "after": "import { getLoginUser, isLoggingOut } from '@/services/auth';\nimport { storeLevelModule } from '@/services/functionCatalogStoreData';"
+        },
+        {
+          "task": "047",
+          "reason": "指导价设置方案03。按既有门店级别管理功能目录选择迁移后表单，原路径、权限和迁移前入口保持不变。",
+          "stage": "before-migrations",
+          "before": "      component: () => import('@/pages/product/markup-configuration/index.vue'),",
+          "after": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),"
         }
       ]
     },

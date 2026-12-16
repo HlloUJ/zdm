@@ -2004,6 +2004,16 @@
     "src/pages/login/SkyLoginScene.vue": {
       "script": "322d8d4a64ea2f728dc2090dcf36490e2b1604614a7033245d59ff8ce5b15e1a",
       "actions": {}
+    },
+    "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
+      "script": "ca40c39410078e6f64c3f05da2ce2d1afb6af1f305e7675a26804378dccf2325",
+      "actions": {
+        "change → handleGuideCoefficientChange": "view",
+        "click → activeType = tab.value": "view",
+        "click → load(activeType)": "query",
+        "click → saveGuidePriceSetting": "form",
+        "keydown → handlePriceCoefficientKeydown": "view"
+      }
     }
   },
   "dependencies": {
@@ -2065,7 +2075,7 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
-    "src/router/index.ts": "23efd2081dfe9d6c043f7c9f807159d5fcdafa2a0e5fdab5f81641df550b5186",
+    "src/router/index.ts": "4d14351792155a22133d1cde377f357038ca4a91c31fa61c27213e3cf647b19a",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
