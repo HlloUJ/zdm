@@ -148,7 +148,6 @@ class VariantPriceTierLogs {
     if (changed.isEmpty()) return;
     var columns = jdbc.query("""
         SELECT id, name, sort_order FROM store_levels l
-        WHERE status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id)
         ORDER BY sort_order, id
         """, (rs, i) -> new Level(rs.getLong(1), rs.getString(2), rs.getInt(3)));
     recordChanges(kind, level, columns, changed, updated, null);

@@ -51,6 +51,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   @Autowired private SlabPriceService prices;
   @Autowired private SlabMarkupConfigurationService priceConfigurations;
   @Autowired private com.zdm.platform.store.StoreLevelService storeLevels;
+  @Autowired private SlabPriceConfigurationSyncService slabSync;
   @Autowired private org.mybatis.spring.SqlSessionTemplate sqlSession;
 
   private void identity(String client, String scope, String... permissions) {
@@ -165,7 +166,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   @ValueSource(booleans = {false, true})
   void missingOrDisabledPartnerConfigurationAllowsInitialPricingAndManualCompletion(boolean disabledConfiguration) {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99609,'未配置合伙人',1)");
     if (disabledConfiguration) {
       jdbc.update("INSERT INTO slab_markup_configurations (id,store_level_id,name,price_coefficient,sort_order,status,legacy_seeded) VALUES (99609,99609,'未配置合伙人',1.4,1,'disabled',false)");
@@ -218,8 +219,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   }
 
   @ParameterizedTest
-  @CsvSource({"enabled,enabled,true", "disabled,enabled,false", "enabled,disabled,false", "disabled,disabled,false"})
-  void enablingConfigurationBackfillsOnlyEnabledStoreLevels(String levelStatus, String configurationStatus, boolean shouldBackfill) {
+  @CsvSource({"enabled,enabled,true", "disabled,enabled,true", "enabled,disabled,false", "disabled,disabled,false"})
+  void validatedConfigurationBackfillsBothEnabledAndDisabledStoreLevels(String levelStatus, String configurationStatus, boolean shouldBackfill) {
     fixture("warehouse", "selling", false, 1L);
     identity("admin", "all", "all");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99609,'四级合伙人回归',1,?)", levelStatus);
@@ -243,7 +244,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
 
   @ParameterizedTest
   @CsvSource({"enabled,false,10,true", "enabled,false,0,true", "disabled,false,10,false", "enabled,true,10,false", "missing,false,10,false"})
-  void enablingStoreLevelPersistsSlabPricesOnlyForActiveConfiguration(
+  void levelStatusAloneDoesNotRepriceButExplicitSyncUsesOnlyVerifiedConfiguration(
       String configurationStatus, boolean legacySeeded, int cost, boolean shouldBackfill) {
     fixture("warehouse", "selling", false, 1L);
     identity("admin", "all", "all");
@@ -254,6 +255,9 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     }
     storeLevels.updateStatus(99609L, "enabled");
     storeLevels.updateStatus(99609L, "enabled");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_prices WHERE slab_id=99601 AND store_level_id=99609", Integer.class)).isZero();
+    slabSync.syncEnabledStoreLevel(99609L);
+    slabSync.syncEnabledStoreLevel(99609L);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_prices WHERE slab_id=99601 AND store_level_id=99609", Integer.class))
         .isEqualTo(shouldBackfill ? 1 : 0);
     if (shouldBackfill) {
@@ -272,9 +276,9 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void sourcePublishDoesNotCalculateDisabledLevelEvenWithEnabledConfiguration(boolean historicalPrice) {
+  void sourcePublishUpdatesDisabledLevelWithEnabledConfiguration(boolean historicalPrice) {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99609,'停用四级',1,'disabled')");
     jdbc.update("INSERT INTO slab_markup_configurations (id,store_level_id,name,price_coefficient,sort_order,status,legacy_seeded) VALUES (99609,99609,'停用四级',1.4,1,'enabled',false)");
     fixture("warehouse", "warehouse", true, 1L);
@@ -292,13 +296,21 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     }
     identity("supply-chain", "all", "all");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "selling");
-    assertThat(prices.listPrices(99601L)).hasSize(historicalPrice ? 1 : 0);
-    if (historicalPrice) {
-      assertThat(prices.listPrices(99601L).getFirst().getPrice()).isEqualByComparingTo("12");
-    }
+    assertThat(prices.listPrices(99601L)).hasSize(1);
+    var saved = prices.listPrices(99601L).getFirst();
+    assertThat(saved.getPrice()).isEqualByComparingTo("14");
+    assertThat(saved.getPriceSource()).isEqualTo("auto");
+    assertThat(saved.getSourceConfigurationId()).isEqualTo(99609L);
     identity("admin", "all", "all");
-    prices.replacePrices(99601L, List.of());
-    assertThat(prices.listPrices(99601L)).hasSize(historicalPrice ? 1 : 0);
+    assertThatThrownBy(() -> prices.replacePrices(99601L, List.of())).hasMessageContaining("请完善全部大板价格");
+    saved.setPriceSource("manual");
+    saved.setPriceCoefficient(new BigDecimal("1.6"));
+    saved.setPrice(new BigDecimal("16"));
+    prices.replacePrices(99601L, List.of(saved));
+    sqlSession.clearCache();
+    assertThat(prices.listPrices(99601L)).hasSize(1);
+    assertThat(prices.listPrices(99601L).getFirst().getPrice()).isEqualByComparingTo("16");
+    assertThat(prices.listPrices(99601L).getFirst().getPriceSource()).isEqualTo("manual");
   }
 
   @Test
@@ -332,7 +344,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   @Test
   void disabledLevelAssignedToStoreStillPricesNewSlabs() {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,status,sort_order) VALUES (99619,'已有大板门店级别','enabled',1)");
     jdbc.update("UPDATE stores SET store_level_id=99619 WHERE id=1");
     jdbc.update("INSERT INTO slab_markup_configurations (id,store_level_id,name,price_coefficient,sort_order,status,legacy_seeded) VALUES (99619,99619,'已有大板门店级别',1.4,1,'enabled',false)");

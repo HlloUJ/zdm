@@ -2095,7 +2095,12 @@ const openDetailDrawer = async (row: SlabItem) => {
     const latest = toSlabItem(await getSlabDetail(row.id));
     if (!request.current()) return;
     detailDrawerRow.value = latest;
-    detailPriceRows.value = buildPriceRows(latest);
+    const savedLevels = new Set(latest.markupPrices?.map((price) => price.storeLevelId));
+    detailPriceRows.value = buildPriceRows(latest).map((row) =>
+      row.configurationId != null && !savedLevels.has(row.configurationId)
+        ? { ...row, price: '待补价', priceSource: undefined }
+        : row,
+    );
     detailDrawerVisible.value = true;
   } catch (error) {
     if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');

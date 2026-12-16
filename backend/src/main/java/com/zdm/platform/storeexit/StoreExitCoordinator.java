@@ -28,7 +28,6 @@ public class StoreExitCoordinator {
   public static final String RULE_VERSION = "V1.3";
   private static final Logger LOG = LoggerFactory.getLogger(StoreExitCoordinator.class);
   private final JdbcTemplate jdbc;
-  private final com.zdm.platform.common.StoreLevelPricingVisibility pricingVisibility;
   private final StoreExitRegistry registry;
   private final StoreExitCoverage coverage;
   private final StoreExitJournal journal;
@@ -45,9 +44,7 @@ public class StoreExitCoordinator {
       StoreExitJournal journal, StoreExitMedia media, AccountLifecycleService accounts,
       CurrentIdentityProvider identities, ObjectMapper json, PlatformTransactionManager transactions,
       StoreExitRecoveryState recovery, StoreExitMediaFollowup mediaFollowup,
-      com.zdm.platform.security.SecurityAuditService securityAudit,
-      com.zdm.platform.common.StoreLevelPricingVisibility pricingVisibility) {
-    this.pricingVisibility = pricingVisibility;
+      com.zdm.platform.security.SecurityAuditService securityAudit) {
     this.jdbc = jdbc; this.registry = registry; this.coverage = coverage; this.journal = journal;
     this.media = media; this.accounts = accounts; this.identities = identities; this.json = json;
     this.recovery = recovery;
@@ -176,9 +173,6 @@ public class StoreExitCoordinator {
     securityAudit.preserveStoreHistory(scope.storeId(), scope.tenantId(), scope.ids("account_identities"), preview.storeName(), tenantName, null);
     for (StoreExitModule module : registry.modules()) { module.execute(jdbc, scope); }
     int removed = jdbc.update("DELETE FROM stores WHERE id=? AND tenant_id=? AND status='disabled'", storeId, scope.tenantId());
-    if (removed == 1 && store.get("store_level_id") instanceof Number level) {
-      pricingVisibility.storeDetached(level.longValue());
-    }
     for (StoreExitModule module : registry.modules()) {
       module.verify(jdbc, scope);
       if (inspectModule(module, scope).values().stream().anyMatch(count -> count > 0)) {

@@ -21,6 +21,9 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
   }
 
   @Override
+  public String commodity() { return "slab"; }
+
+  @Override
   @Transactional
   public void syncEnabledStoreLevel(Long levelId) {
     syncLevel(levelId, false);
@@ -28,8 +31,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
 
   @Override
   public void pricingLevelAdded(Long levelId, String name, boolean restored) {
-    // A restored tier has a single addition event with the recalculated final price.
-    if (restored) syncLevel(levelId, true);
+    syncLevel(levelId, true);
     for (var row : snapshots(levelId, name)) {
       record(row.slab(), List.of(), List.of(row.tier()));
     }
@@ -47,8 +49,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
         SELECT configuration.id, configuration.price_coefficient, level.name
         FROM slab_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
-        WHERE level.id = ? AND (level.status = 'enabled'
-          OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
+        WHERE level.id = ?
           AND configuration.status = 'enabled' AND configuration.legacy_seeded = FALSE
           AND configuration.price_coefficient >= 0
         FOR UPDATE
@@ -152,8 +153,6 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
           ON price.slab_id = inventory.id AND price.store_level_id = configuration.store_level_id
         WHERE inventory.cost_price IS NOT NULL AND price.id IS NULL
           AND inventory.operations_deleted = FALSE
-          AND (level.status = 'enabled'
-            OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND configuration.status = 'enabled'
         """,
         configuration.getId());
@@ -171,8 +170,6 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
             price.price = ROUND(inventory.cost_price * ?, 2)
         WHERE price.source_configuration_id = ?
           AND price.price_source = 'auto'
-          AND (level.status = 'enabled'
-            OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND inventory.cost_price IS NOT NULL
           AND inventory.operations_deleted = FALSE
         """,

@@ -3,10 +3,9 @@ package com.zdm.platform.store;
 import com.zdm.platform.common.FieldValidationException;
 import com.zdm.platform.common.OperationBlockedException;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.zdm.platform.security.PermissionGuard;
 import com.zdm.platform.account.CreatorAwareService;
 import com.zdm.platform.common.StoreLevelPricingDirectory;
-import com.zdm.platform.common.StoreLevelPricingVisibility;
 import com.zdm.platform.security.CurrentIdentityProvider;
 import java.util.HashSet;
 import java.util.List;
@@ -21,24 +20,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, StoreLevel>
     implements StoreLevelPricingDirectory {
-  private static final String STORE_REFERENCED_MESSAGE = "该门店级别已被门店引用，不能删除";
-  private static final String PRICE_REFERENCED_MESSAGE = "该门店级别已被价格配置引用，不能删除";
-  private static final String PRODUCT_PRICE_REFERENCED_MESSAGE = "该门店级别已被商品价格引用，不能删除";
-
-  private final StoreMapper storeMapper;
+  private final PermissionGuard guard;
   private final CurrentIdentityProvider identityProvider;
   private final JdbcTemplate jdbcTemplate;
-  private final StoreLevelPricingVisibility pricingVisibility;
+  private final StoreLevelPricing pricing;
 
   public StoreLevelService(
-      StoreMapper storeMapper,
+      PermissionGuard guard,
       CurrentIdentityProvider identityProvider,
       JdbcTemplate jdbcTemplate,
-      StoreLevelPricingVisibility pricingVisibility) {
-    this.storeMapper = storeMapper;
+      StoreLevelPricing pricing) {
+    this.guard = guard;
     this.identityProvider = identityProvider;
     this.jdbcTemplate = jdbcTemplate;
-    this.pricingVisibility = pricingVisibility;
+    this.pricing = pricing;
   }
 
   public List<StoreLevel> listEnabled() {
@@ -59,12 +54,13 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     level.setSortOrder(nextSortOrder());
     level.setCreatedByAccountId(identityProvider.require().accountId());
     save(level);
-    pricingVisibility.created(level.getId(), level.getName());
+    pricing.save(level, true);
     return level;
   }
 
   @Transactional
   public StoreLevel updateLevel(Long id, StoreLevel payload) {
+    lockLevel(id);
     StoreLevel existing = getById(id);
     if (existing == null) {
       return null;
@@ -74,32 +70,31 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     payload.setSortOrder(existing.getSortOrder());
     payload.setCreatedByAccountId(existing.getCreatedByAccountId());
     normalizeAndValidate(payload, id);
+    if (payload.coefficients == null || payload.coefficients.isEmpty()
+        || !existing.getName().equals(payload.getName())
+        || !java.util.Objects.equals(java.util.Objects.toString(existing.getRemark(), ""), java.util.Objects.toString(payload.getRemark(), ""))) {
+      guard.requirePermission("admin.tenant.store-level-management.edit");
+    }
     updateById(payload);
-    jdbcTemplate.update(
-        "UPDATE finished_markup_configurations SET name = ? WHERE store_level_id = ?",
-        payload.getName(),
-        id);
-      jdbcTemplate.update(
-        "UPDATE accessory_markup_configurations SET name = ? WHERE store_level_id = ?",
-        payload.getName(),
-        id);
-    jdbcTemplate.update(
-        "UPDATE slab_markup_configurations SET name = ? WHERE store_level_id = ?",
-        payload.getName(),
-        id);
+    pricing.save(payload, false);
+    if (!existing.getName().equals(payload.getName())) {
+      for (String type : List.of("finished", "accessory", "slab")) {
+        jdbcTemplate.update("UPDATE " + type + "_markup_configurations SET name=? WHERE store_level_id=?",
+            payload.getName(), id);
+      }
+    }
     return getById(id);
   }
 
   @Transactional
   public StoreLevel updateStatus(Long id, String status) {
+    lockLevel(id);
     StoreLevel existing = getById(id);
     if (existing == null) {
       return null;
     }
-    String before = jdbcTemplate.queryForObject("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id);
     existing.setStatus(status);
     updateById(existing);
-    pricingVisibility.statusChanged(id, existing.getName(), before, status);
     return getById(id);
   }
 
@@ -135,31 +130,37 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     return listLevels();
   }
 
+  private String lockLevel(Long id) {
+    return jdbcTemplate.queryForList("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id)
+        .stream().findFirst().orElse(null);
+  }
+
   @Transactional
   public boolean deleteLevel(Long id) {
+    lockLevel(id);
     StoreLevel existing = getById(id);
-    if (existing == null) {
-      return false;
-    }
-    String status = jdbcTemplate.queryForObject("SELECT status FROM store_levels WHERE id=? FOR UPDATE", String.class, id);
+    if (existing == null) return false;
+    guard.requirePermission("admin.tenant.store-level-management.delete");
     requireUnreferenced(id);
-    var removalLog = "enabled".equals(status) ? pricingVisibility.prepareRemoval(id, existing.getName()) : null;
     try {
-      if (!removeById(id)) return false;
+      pricing.remove(existing);
+      if (!removeById(id)) throw new OperationBlockedException("门店级别未删除，请刷新后重试");
     } catch (DataIntegrityViolationException exception) {
       throw new IllegalArgumentException("该门店级别仍被业务数据引用，不能删除", exception);
     }
-    if (removalLog != null) removalLog.run();
     return true;
   }
 
-  public boolean previewDelete(Long id) {
-    StoreLevel existing = getById(id);
-    if (existing == null) {
-      throw new IllegalArgumentException("门店级别不存在");
-    }
-    requireUnreferenced(id);
-    return true;
+  public Map<String, StoreLevelPricing.Impact> preview(Long id, boolean deleting) {
+    if (getById(id) == null) throw new IllegalArgumentException("门店级别不存在");
+    if (deleting) requireUnreferenced(id);
+    return pricing.impact(id, deleting);
+  }
+
+  public List<StoreLevel> managementLevels() {
+    var levels = listLevels();
+    levels.forEach(pricing::describe);
+    return levels;
   }
 
   public boolean previewDisable(Long id) {
@@ -170,16 +171,13 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     return true;
   }
 
-  void storeDetached(Long id) {
-    pricingVisibility.storeDetached(id);
-  }
-
   public StoreLevel requireEnabled(Long id) {
+    String status = id == null ? null : lockLevel(id);
     StoreLevel level = id == null ? null : getById(id);
-    if (level == null) {
+    if (level == null || status == null) {
       throw new IllegalArgumentException("门店级别不存在");
     }
-    if (!"enabled".equals(level.getStatus())) {
+    if (!"enabled".equals(status)) {
       throw new IllegalArgumentException("门店级别已停用");
     }
     return level;
@@ -202,11 +200,7 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
   }
 
   public List<StoreLevel> listOperationalPricing() {
-    return enrich(lambdaQuery()
-        .eq(!com.zdm.platform.security.DataScope.isAll(identityProvider.require()), StoreLevel::getCreatedByAccountId, identityProvider.require().accountId())
-        .and(query -> query.eq(StoreLevel::getStatus, "enabled")
-            .or().inSql(StoreLevel::getId, "SELECT DISTINCT store_level_id FROM stores WHERE store_level_id IS NOT NULL"))
-        .orderByAsc(StoreLevel::getSortOrder).orderByAsc(StoreLevel::getId).list());
+    return listLevels();
   }
 
   @Override
@@ -216,18 +210,12 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
 
 
   private void requireUnreferenced(Long id) {
-    Long referenceCount = storeMapper.selectCount(
-        Wrappers.<Store>lambdaQuery().eq(Store::getStoreLevelId, id));
-    if (referenceCount > 0) {
-      throw new OperationBlockedException(STORE_REFERENCED_MESSAGE);
-    }
-    if (isPriceConfigured("accessory_markup_configurations", id) || isPriceConfigured("finished_markup_configurations", id)
-        || isPriceConfigured("slab_markup_configurations", id)) {
-      throw new OperationBlockedException(PRICE_REFERENCED_MESSAGE);
-    }
-    if (isPriceConfigured("accessory_product_prices", id) || isPriceConfigured("finished_product_prices", id)
-        || isPriceConfigured("slab_prices", id)) {
-      throw new OperationBlockedException(PRODUCT_PRICE_REFERENCED_MESSAGE);
+    var counts = jdbcTemplate.queryForMap("SELECT COUNT(*) AS total, SUM(status='disabled') AS archived FROM stores WHERE store_level_id=?", id);
+    long total = ((Number) counts.get("total")).longValue();
+    if (total > 0) {
+      long archived = ((Number) counts.get("archived")).longValue();
+      throw new OperationBlockedException("该门店级别仍有 " + total + " 家门店关联，其中正常经营门店 "
+          + (total - archived) + " 家，已归档门店 " + archived + " 家，暂不能删除");
     }
   }
 

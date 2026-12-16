@@ -131,7 +131,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
   @org.springframework.transaction.annotation.Transactional
   void disabledLevelAssignedToStoreStillPricesNewAccessoryProducts() {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,status,sort_order) VALUES (99407,'已有门店级别','enabled',1)");
     jdbc.update("UPDATE stores SET store_level_id=99407 WHERE id=1");
     jdbc.update("INSERT INTO accessory_markup_configurations (id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES (99407,'已有门店级别',99407,1.5,'enabled',false,1)");
@@ -160,9 +160,9 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void followsOnlyAutoPricesAndFreezesDisabledConfiguration() throws Exception {
+  void followsOnlyAutoPricesAndRejectsIndependentConfigurationChanges() throws Exception {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status = 'disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id, name, sort_order) VALUES (99101, '来源测试级别', 1)");
     jdbc.update("INSERT INTO accessory_products (id, name, sku) VALUES (99101, '来源测试商品', 'source-test')");
     jdbc.update("""
@@ -170,6 +170,9 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
           (id, name, store_level_id, price_coefficient, status, legacy_seeded, sort_order)
         VALUES (99101, '来源测试级别', 99101, 2, 'enabled', false, 1)
         """);
+    for (String other : List.of("finished","accessory","slab")) {
+      if (!other.equals("accessory")) jdbc.update("INSERT INTO "+other+"_markup_configurations(name,store_level_id,price_coefficient,sort_order) VALUES ('来源测试级别',99101,2,1)");
+    }
     for (String key : List.of("A", "B")) {
       long skuId = key.equals("A") ? 99111L : 99112L;
       jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (?,99101,?,1,10)", skuId, key);
@@ -190,10 +193,10 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertPrice("A", "40", "auto");
     assertPrice("B", "20", "manual");
     mvc.perform(delete("/api/admin/accessory-markup-configurations/99101").header("Authorization", token))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isNotFound());
     setStatus("disabled");
     updateCoefficient(5);
-    assertPrice("A", "40", "auto");
+    assertPrice("A", "50", "auto");
     setStatus("enabled");
     assertPrice("A", "50", "auto");
     assertPrice("B", "20", "manual");
@@ -445,9 +448,9 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void disabledStoreLevelKeepsHistoricalPriceOutsideCurrentPricing() {
+  void disabledStoreLevelWithoutStoresParticipatesInCurrentPricing() {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,status,sort_order) VALUES (99405,'已停用四级','disabled',1),(99406,'启用级别','enabled',2)");
     jdbc.update("INSERT INTO accessory_markup_configurations (id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES (99405,'已停用四级',99405,1.4,'enabled',false,1),(99406,'启用级别',99406,2,'enabled',false,2)");
     jdbc.update("INSERT INTO accessory_guide_price_settings (id,price_coefficient) VALUES (1,3) ON DUPLICATE KEY UPDATE price_coefficient=3");
@@ -458,37 +461,41 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     authenticateSupplyChain();
     lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,99405L);
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99405",BigDecimal.class))
-        .isEqualByComparingTo("12");
+        .isEqualByComparingTo("28");
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99406",BigDecimal.class))
         .isEqualByComparingTo("40");
 
     AccessoryProductPrice current = prices.listPrices(99405L).stream()
         .filter(price -> price.getStoreLevelId().equals(99406L)).findFirst().orElseThrow();
-    prices.replacePrices(99405L,List.of(current));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> prices.replacePrices(99405L,List.of(current)))
+        .isInstanceOf(IllegalArgumentException.class);
+    prices.replacePrices(99405L, prices.listPrices(99405L));
     var variant = new AccessoryProductVariant();
     variant.setId(99451L);
     prices.requireCompletePrices(99405L,List.of(variant));
     assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99405",BigDecimal.class))
-        .isEqualByComparingTo("12");
+        .isEqualByComparingTo("28");
 
     jdbc.update("UPDATE accessory_markup_configurations SET price_coefficient=1.8 WHERE id=99405");
-    var frozenPrices = jdbc.queryForList("SELECT * FROM accessory_product_prices WHERE accessory_product_id=99405 ORDER BY id");
     sync.refreshAutoPrices(configurations.selectById(99405L));
-    assertThat(jdbc.queryForList("SELECT * FROM accessory_product_prices WHERE accessory_product_id=99405 ORDER BY id")).isEqualTo(frozenPrices);
+    assertThat(jdbc.queryForObject("SELECT price FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99405",BigDecimal.class))
+        .isEqualByComparingTo("36");
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99452,99405,'规格B',1,30)");
     jdbc.update("INSERT INTO accessory_product_guide_prices (accessory_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES (99405,99452,'规格B',3,30,90)");
     sync.backfillMissingPrices(configurations.selectById(99405L));
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_product_prices WHERE accessory_product_id=99405 AND store_level_id=99405",Long.class))
-        .isEqualTo(1L);
+        .isEqualTo(2L);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"warehouse", "selling", "offShelf"})
   @org.springframework.transaction.annotation.Transactional
-  void enablingStoreLevelPersistsMissingPricesAndPreservesManualPricesAndProductStatus(String productStatus) throws Exception {
+  void dormantMigrationPersistsMissingPricesAndPreservesManualPricesAndProductStatus(String productStatus) throws Exception {
     long id = 99610L;
     prepareLevelPriceFixture(id, "enabled", productStatus);
-    enableStoreLevel(id);
+    confirmBackfill(id, 200);
+    confirmBackfill(id, 200);
+    assertThat(jdbc.queryForObject("SELECT status FROM store_levels WHERE id=?",String.class,id)).isEqualTo("disabled");
     assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY sku_id",BigDecimal.class,id))
         .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
         .containsExactly(new BigDecimal("1600"),new BigDecimal("3600"),new BigDecimal("5400"),BigDecimal.ZERO);
@@ -523,10 +530,11 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void enablingStoreLevelSupportsZeroCoefficientWithoutOverwritingManualPrice() throws Exception {
+  void dormantMigrationSupportsZeroCoefficientWithoutOverwritingManualPrice() throws Exception {
     long id = 99610L;
     prepareLevelPriceFixture(id,"enabled","warehouse");
     jdbc.update("UPDATE accessory_markup_configurations SET price_coefficient=0 WHERE id=?",id);
+    confirmBackfill(id, 200);
     enableStoreLevel(id);
     assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY sku_id",BigDecimal.class,id))
         .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
@@ -534,14 +542,12 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
   }
 
   @Test
-  void failedPriceBackfillRollsBackLevelActivationAndAutoPriceUpdates() throws Exception {
+  void failedDormantMigrationRollsBackAllPriceUpdates() throws Exception {
     long id = 99620L;
     prepareLevelPriceFixture(id,"enabled","selling");
     try {
       jdbc.update("UPDATE accessory_product_guide_prices SET cost_price=9999999999.99 WHERE sku_id=?",id+3);
-      mvc.perform(patch("/api/admin/store-levels/{id}/status",id).header("Authorization",token)
-          .contentType("application/json").content("{\"status\":\"enabled\"}"))
-          .andExpect(status().isInternalServerError());
+      confirmBackfill(id, 500);
       assertThat(jdbc.queryForObject("SELECT status FROM store_levels WHERE id=?",String.class,id)).isEqualTo("disabled");
       assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY sku_id",BigDecimal.class,id))
           .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class).containsExactly(new BigDecimal("1600"),new BigDecimal("2200"));
@@ -553,6 +559,14 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
       jdbc.update("DELETE FROM accessory_markup_configurations WHERE id=?",id);
       jdbc.update("DELETE FROM store_levels WHERE id=?",id);
     }
+  }
+
+  private void confirmBackfill(long id, int expectedStatus) throws Exception {
+    BigDecimal coefficient = jdbc.queryForObject("SELECT price_coefficient FROM accessory_markup_configurations WHERE id=?", BigDecimal.class, id);
+    mvc.perform(put("/api/admin/store-levels/{id}",id).header("Authorization",token)
+        .contentType("application/json").content("{\"name\":\"重新启用价格级别"+id+"\",\"coefficients\":{\"accessory\":"+coefficient+
+            "},\"previousCoefficients\":{\"accessory\":"+coefficient+"}}"))
+        .andExpect(status().is(expectedStatus));
   }
 
   private void enableStoreLevel(long id) throws Exception {
@@ -601,14 +615,16 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
   }
 
   private void updateCoefficient(int value) throws Exception {
-    mvc.perform(put("/api/admin/accessory-markup-configurations/99101").header("Authorization", token)
-        .contentType("application/json").content("{\"storeLevelId\":99101,\"priceCoefficient\":" + value + "}"))
+    BigDecimal prior = jdbc.queryForObject("SELECT price_coefficient FROM accessory_markup_configurations WHERE id=99101", BigDecimal.class);
+    mvc.perform(put("/api/admin/store-levels/99101").header("Authorization", token)
+        .contentType("application/json").content("{\"name\":\"来源测试级别\",\"coefficients\":{\"accessory\":" + value
+            + "},\"previousCoefficients\":{\"accessory\":" + prior + "}}"))
         .andExpect(status().isOk());
   }
   private void setStatus(String value) throws Exception {
     mvc.perform(patch("/api/admin/accessory-markup-configurations/99101/status").header("Authorization", token)
         .contentType("application/json").content("{\"status\":\"" + value + "\"}"))
-        .andExpect(status().isOk());
+        .andExpect(status().isNotFound());
   }
   private void assertPrice(String key, String value, String source) {
     AccessoryProductPrice row = prices.listPrices(99101L).stream()

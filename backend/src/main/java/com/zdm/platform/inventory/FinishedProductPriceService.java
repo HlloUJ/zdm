@@ -105,7 +105,7 @@ public class FinishedProductPriceService {
       Set<Long> actualIds = prices.stream().map(FinishedProductPrice::getStoreLevelId)
           .collect(Collectors.toSet());
       if (!actualIds.equals(expectedIds) || actualIds.size() != prices.size()) {
-        throw new IllegalArgumentException("每个成品规格都必须填写全部启用的价格层级");
+        throw new IllegalArgumentException("每个成品规格都必须填写全部门店级别的价格");
       }
       prices.forEach(price -> {
         FinishedProductPrice result = normalize(productId, skuId, price, levelNames);
@@ -130,7 +130,7 @@ public class FinishedProductPriceService {
   private FinishedProductPrice normalize(Long productId, Long skuId, FinishedProductPrice price,
       Map<Long, String> levelNames) {
     if (price.getStoreLevelId() == null || !levelNames.containsKey(price.getStoreLevelId())) {
-      throw new IllegalArgumentException("成品现货价格层级不存在或已停用");
+      throw new IllegalArgumentException("成品现货价格层级不存在");
     }
     BigDecimal coefficient = price.getPriceCoefficient();
     BigDecimal cost = price.getCostPrice();

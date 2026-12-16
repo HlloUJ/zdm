@@ -624,7 +624,7 @@
         :product="detailProduct"
         :attribute-names="detailAttributeNames"
         :operations="true"
-        :enabled-level-ids="enabledPriceLevels.map((level) => level.id)"
+        :price-levels="productPriceLevels"
         drawer-layout
         @preview="openProductMediaPreview"
       />

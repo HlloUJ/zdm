@@ -24,7 +24,32 @@ const seedLogin = async (page: import('@playwright/test').Page, permissions: str
   );
 };
 
-const mockMarkupConfigurations = async (page: import('@playwright/test').Page) => {
+const mockMarkupConfigurations = async (page: import('@playwright/test').Page, linked = true) => {
+  const levels = [
+    {id:3,name:'城市中心店',coefficients:{finished:1.3,accessory:1.4,slab:1.2},storeCount:linked?1:0,status:'enabled'},
+    {id:4,name:'区域合作店',coefficients:{finished:1.1,accessory:1.6,slab:1.05},storeCount:0,status:'enabled'},
+  ];
+  await page.route('**/api/admin/store-levels**',async route=>{
+    const req=route.request();
+    const path=new URL(req.url()).pathname;
+    const id=Number(path.split('/').at(-2));
+    let data:unknown=levels;
+    if(path.endsWith('/delete-preview')){
+      if(levels.find(l=>l.id===id)?.storeCount) return route.fulfill({status:400,headers:{'X-Zdm-Operation-Blocked':'true'},json:{code:400,message:'该门店级别仍有 1 家门店关联，其中正常经营门店 0 家，已归档门店 1 家，暂不能删除'}});
+      data={finished:{total:2},accessory:{total:3},slab:{total:4}};
+    } else if(path.endsWith('/disable-preview')) data=true;
+    else if(path.endsWith('/status')){
+      const current=levels.find(l=>l.id===id)!;
+      current.status=req.postDataJSON().status;
+      data=current;
+    } else if(path.endsWith('/reorder')){
+      levels.splice(0,levels.length,...req.postDataJSON().orderedIds.map((key:number)=>levels.find(l=>l.id===key)!));
+    } else if(req.method()==='DELETE'){
+      levels.splice(levels.findIndex(l=>l.id===Number(path.split('/').at(-1))),1);
+      data=true;
+    } else if(req.method()==='POST')data={id:5,...req.postDataJSON()};
+    await route.fulfill({json:{code:0,data}});
+  });
   const storeLevels = [
     { id: 11, name: '城市中心店', status: 'enabled', sortOrder: 1 },
     { id: 12, name: '区域合作店', status: 'enabled', sortOrder: 2 },
@@ -167,36 +192,49 @@ const mockMarkupConfigurations = async (page: import('@playwright/test').Page) =
   });
 };
 
-test('价格配置引用统一门店级别并仅配置系数', async ({ page }) => {
+test('成品价格配置随级别统一增删、停用和排序，指导价独立维护', async ({ page }) => {
   await seedLogin(page, ['all'], ['SUPER_ADMIN']);
   await mockMarkupConfigurations(page);
   await page.goto(productWarehouseUrl('/markup-configuration'));
 
   await expect(page.getByRole('main').locator('.page-header')).toHaveCount(0);
-  await expect(page.getByText('指导价设置', { exact: true })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: '门店级别' })).toBeVisible();
+  await expect(page.getByRole('main').getByText('指导价设置', { exact: true })).toBeVisible();
+  const guideCoefficientInput = page.locator('.guide-coefficient-input input');
+  await expect(guideCoefficientInput).toHaveValue('1.50');
+  await checkDecimalEditing(guideCoefficientInput);
+  await guideCoefficientInput.fill('0.5');
+  await guideCoefficientInput.blur();
+  await expect(page.getByText('价格系数不能小于1.00', { exact: true })).toBeVisible();
+
+  await page.getByText('大板指导价', {exact:true}).click();
+  await checkDecimalEditing(page.locator('.guide-coefficient-input input'));
+  await expect(page.getByRole('main').getByRole('table')).toHaveCount(0);
+  await page.goto('/store-level-management');
+  for (const name of ['级别名称','成品价格系数','配件价格系数','大板价格系数','关联门店数量']) {
+    await expect(page.getByRole('columnheader',{name})).toBeVisible();
+  }
   await expect(page.getByRole('columnheader', { name: '序号', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '状态' })).toBeVisible();
   await expect(page.locator('thead').getByTitle('拖拽排序')).toBeVisible();
   await expect(page.getByRole('cell', { name: '城市中心店', exact: true })).toBeVisible();
 
   const finishedRow = page.getByRole('row').filter({ hasText: '城市中心店' });
-  await expect(finishedRow.getByRole('cell', { name: '1', exact: true })).toBeVisible();
+  await expect(finishedRow.locator('td').nth(1)).toHaveText('1');
   const finishedStatusRequest = page.waitForRequest(
-    (request) => request.method() === 'PATCH' && request.url().endsWith('/finished-markup-configurations/3/status'),
+    (request) => request.method() === 'PATCH' && request.url().endsWith('/store-levels/3/status'),
   );
   await finishedRow.getByText('停用', { exact: true }).click();
-  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否停用成品价格配置“城市中心店”？');
+  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否停用门店级别“城市中心店”？');
   await page.getByRole('button', { name: '确认停用', exact: true }).click();
   expect((await finishedStatusRequest).postDataJSON()).toEqual({ status: 'disabled' });
   await expect(page.getByText('已停用“城市中心店”', { exact: true })).toBeVisible();
-  await expect(finishedRow.getByText('已停用', { exact: true })).toBeVisible();
-  await expect(finishedRow.locator('.t-tag').filter({ hasText: '已停用' })).toHaveClass(/t-tag--danger/);
+  await expect(finishedRow.getByText('停用', { exact: true })).toBeVisible();
+  await expect(finishedRow.locator('.t-tag').filter({ hasText: '停用' })).toHaveClass(/t-tag--danger/);
   await expect(finishedRow.getByText('编辑', { exact: true })).toBeVisible();
 
   const finishedReorderRequest = page.waitForRequest(
     (request) =>
-      request.method() === 'PATCH' && request.url().endsWith('/api/admin/finished-markup-configurations/reorder'),
+      request.method() === 'PATCH' && request.url().endsWith('/api/admin/store-levels/reorder'),
   );
   await page
     .getByRole('row')
@@ -208,86 +246,53 @@ test('价格配置引用统一门店级别并仅配置系数', async ({ page }) 
   await expect(page.getByText('已更新排序“城市中心店”', { exact: true })).toBeVisible();
   await page.getByText('已更新排序“城市中心店”', { exact: true }).first().waitFor({ state: 'detached' });
 
-  const guideCoefficientInput = page.locator('.guide-coefficient-input input');
-  await expect(guideCoefficientInput).toHaveValue('1.50');
-  await checkDecimalEditing(guideCoefficientInput);
-  await guideCoefficientInput.fill('0.5');
-  await guideCoefficientInput.blur();
-  await expect(page.getByText('价格系数不能小于1.00', { exact: true })).toBeVisible();
-
   await page.getByRole('button', { name: '新增', exact: true }).click();
-  const createDialog = page.locator('.t-dialog:visible').filter({ has: page.getByText('新增成品价格配置', { exact: true }) });
-  await createDialog.getByPlaceholder('请选择门店级别', { exact: true }).click();
-  const levelDropdown = page.locator('.t-select__dropdown:visible');
-  await expect(levelDropdown.getByText('城市中心店', { exact: true })).toBeVisible();
-  await expect(levelDropdown.getByText('区域合作店', { exact: true })).toBeVisible();
-  await levelDropdown.getByText('社区门店', { exact: true }).click();
-  await expect(createDialog.locator('.price-level-select')).toHaveCSS(
-    'width',
-    await createDialog.locator('.price-coefficient-input').evaluate((element) => getComputedStyle(element).width),
-  );
-  await checkDecimalEditing(createDialog.locator('.price-coefficient-input input'));
-  await createDialog.locator('.price-coefficient-input input').fill('-1');
-  await expect(createDialog.locator('.price-coefficient-input input')).toHaveValue('');
-  await createDialog.locator('.price-coefficient-input input').fill('1.234');
-  await createDialog.locator('.price-coefficient-input input').blur();
-  await expect(createDialog.locator('.price-coefficient-input input')).toHaveValue('');
+  const createDialog = page.locator('.t-dialog:visible').filter({ has: page.getByText('新增门店级别', { exact: true }) });
+  await createDialog.getByPlaceholder('请输入级别名称').fill('社区门店');
+  for (const type of ['成品','配件','大板']) if (type!='成品') await createDialog.getByPlaceholder('请输入'+type+'价格系数').fill('1.50');
+  await expect(createDialog.getByPlaceholder('请输入配件价格系数')).toHaveCSS('width',
+    await createDialog.getByPlaceholder('请输入成品价格系数').evaluate(el=>getComputedStyle(el).width));
+  await checkDecimalEditing(createDialog.getByPlaceholder('请输入成品价格系数'));
+  await createDialog.getByPlaceholder('请输入成品价格系数').fill('-1');
+  await expect(createDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
+  await createDialog.getByPlaceholder('请输入成品价格系数').fill('1.234');
+  await createDialog.getByPlaceholder('请输入成品价格系数').blur();
+  await expect(createDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
   await expect(createDialog.getByText('最多输入两位小数', { exact: true })).toHaveCount(0);
-  await createDialog.locator('.price-coefficient-input input').fill('0');
-  await createDialog.locator('.price-coefficient-input input').blur();
+  await createDialog.getByPlaceholder('请输入成品价格系数').fill('0');
+  await createDialog.getByPlaceholder('请输入成品价格系数').blur();
   await expect(createDialog.getByText('请输入正确的价格系数', { exact: true })).toHaveCount(0);
-  await createDialog.locator('.price-coefficient-input input').fill('0.50');
+  await createDialog.getByPlaceholder('请输入成品价格系数').fill('0.50');
   const createRequest = page.waitForRequest(
-    (request) => request.method() === 'POST' && request.url().endsWith('/api/admin/finished-markup-configurations'),
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/admin/store-levels'),
   );
   await createDialog
     .getByRole('button', { name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/ })
     .click();
-  expect((await createRequest).postDataJSON()).toEqual({ storeLevelId: 13, priceCoefficient: 0.5 });
+  expect((await createRequest).postDataJSON()).toMatchObject({name:'社区门店', coefficients:{finished:0.5,accessory:1.5,slab:1.5}});
 
-  await page.getByText('大板价格配置', { exact: true }).click();
-  await checkDecimalEditing(page.locator('.guide-coefficient-input input'));
-  await expect(page.getByRole('columnheader', { name: '序号', exact: true })).toBeVisible();
+  // The three coefficient columns now share one order and one status.
   const secondSlabRow = page.getByRole('row').filter({ hasText: '区域合作店' });
-  await expect(secondSlabRow.getByRole('cell', { name: '2', exact: true })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: '状态' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: '城市中心店', exact: true })).toBeVisible();
+  await expect(secondSlabRow.getByRole('cell', { name: '1', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('cell', { name: '1.2', exact: true })).toBeVisible();
-  const slabReorderRequest = page.waitForRequest(
-    (request) =>
-      request.method() === 'PATCH' && request.url().endsWith('/api/admin/slab-markup-configurations/reorder'),
-  );
-  await page
-    .getByRole('row')
-    .filter({ hasText: '城市中心店' })
-    .locator('td')
-    .nth(1)
-    .dragTo(page.getByRole('row').filter({ hasText: '区域合作店' }).locator('td').nth(1));
-  expect((await slabReorderRequest).postDataJSON()).toEqual({ orderedIds: [6, 2] });
-  await expect(page.getByText('已更新排序“城市中心店”', { exact: true })).toBeVisible();
-
   const slabRow = page.getByRole('row').filter({ hasText: '城市中心店' });
-  const statusRequest = page.waitForRequest(
-    (request) => request.method() === 'PATCH' && request.url().endsWith('/slab-markup-configurations/2/status'),
-  );
-  await slabRow.getByText('停用', { exact: true }).click();
-  await page.getByRole('button', { name: '确认停用', exact: true }).click();
-  expect((await statusRequest).postDataJSON()).toEqual({ status: 'disabled' });
-  await expect(page.getByText('已停用“城市中心店”', { exact: true })).toBeVisible();
-  await expect(slabRow.locator('.t-tag').filter({ hasText: '已停用' })).toHaveClass(/t-tag--danger/);
+  await expect(slabRow.getByText('启用',{exact:true})).toBeVisible();
+  await expect(slabRow.locator('.t-tag').filter({ hasText: '停用' })).toHaveClass(/t-tag--danger/);
   await expect(slabRow.getByText('编辑', { exact: true })).toBeVisible();
 
   await slabRow.getByText('删除', { exact: true }).click();
-  await expect(page.getByText('该价格配置正在被4条大板价格使用，不能删除，请先停用', { exact: true })).toBeVisible();
+  await expect(page.getByText('该门店级别仍有 1 家门店关联，其中正常经营门店 0 家，已归档门店 1 家，暂不能删除', { exact: true })).toBeVisible();
   await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toHaveCount(0);
 
   const unusedSlabRow = page.getByRole('row').filter({ hasText: '区域合作店' });
   await unusedSlabRow.getByText('删除', { exact: true }).click();
-  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除价格配置“区域合作店”？');
+  for(const line of ['成品价格记录 2 条','配件价格记录 3 条','大板价格记录 4 条','手动定价记录','不可恢复'])
+    await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText(line);
+  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除门店级别“区域合作店”？');
 });
 
 test('只有成品查看权限时隐藏页签栏，序号随实际记录跨页连续', async ({ page }) => {
-  await seedLogin(page, ['admin.product-data-center.markup-configuration.finished.view']);
+  await seedLogin(page, ['admin.product-data-center.markup-configuration.finished.view','admin.tenant.store-level-management.view']);
   await mockMarkupConfigurations(page);
   const records = Array.from({ length: 12 }, (_, index) => ({
     id: 100 + index,
@@ -297,15 +302,16 @@ test('只有成品查看权限时隐藏页签栏，序号随实际记录跨页�
     priceCoefficient: 1.5,
     status: 'enabled',
   }));
-  await page.route('**/api/admin/finished-markup-configurations', (route) =>
+  await page.route('**/api/admin/store-levels', (route) =>
     route.fulfill({ json: { code: 0, data: records } }),
   );
   await page.goto(productWarehouseUrl('/markup-configuration'));
 
   await expect(page.locator('.t-tabs')).toHaveCount(0);
-  await expect(page.getByText('指导价设置', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('指导价设置', { exact: true })).toBeVisible();
   await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();
   await expect(page.getByRole('button', { name: '确认保存' })).toHaveCount(0);
+  await page.goto('/store-level-management');
   const table = page.getByRole('main').getByRole('table');
   await expect(table.getByRole('columnheader').first()).toHaveText('序号');
   const numbers = table.locator('tbody tr > td:first-child');
@@ -322,12 +328,16 @@ test('价格配置无排序和停启权限时隐藏对应操作', async ({ page 
     [
       'admin.product-data-center.markup-configuration.finished.view',
       'admin.product-data-center.markup-configuration.finished.edit',
+      'admin.tenant.store-level-management.view',
+      'admin.tenant.store-level-management.delete',
       'admin.product-data-center.markup-configuration.finished.delete',
+      'admin.product-data-center.markup-configuration.accessory.delete',
+      'admin.product-data-center.markup-configuration.slab.delete',
     ],
     ['MARKUP_OPERATOR'],
   );
-  await mockMarkupConfigurations(page);
-  await page.goto(productWarehouseUrl('/markup-configuration'));
+  await mockMarkupConfigurations(page, false);
+  await page.goto('/store-level-management');
 
   const row = page.getByRole('row').filter({ hasText: '城市中心店' });
   await expect(row.getByText('编辑', { exact: true })).toBeVisible();
@@ -336,16 +346,16 @@ test('价格配置无排序和停启权限时隐藏对应操作', async ({ page 
   await expect(page.locator('.zdm-row-sort-table')).toHaveCount(0);
 
   await row.getByText('删除', { exact: true }).click();
-  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除价格配置“城市中心店”？');
+  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除门店级别“城市中心店”？');
   const deleteRequest = page.waitForRequest(
-    (request) => request.method() === 'DELETE' && request.url().endsWith('/api/admin/finished-markup-configurations/3'),
+    (request) => request.method() === 'DELETE' && request.url().endsWith('/api/admin/store-levels/3'),
   );
   await page.getByRole('button', { name: '确认删除', exact: true }).click();
   await deleteRequest;
   await expect(page.getByRole('row').filter({ hasText: '城市中心店' })).toHaveCount(0);
 });
 
-test('大板隐藏停用级别历史价格，启用级别缺失价格不预计算', async ({ page }) => {
+test('大板隐藏已删除级别历史价格，启用级别缺失价格不预计算', async ({ page }) => {
   await seedLogin(page, ['all'], ['SUPER_ADMIN']);
   await installAdminApiMocks(page);
   await page.route('**/api/admin/slab-markup-configurations/options', async (route) => {
@@ -521,33 +531,22 @@ for (const scope of ['finished', 'accessory', 'slab'] as const) {
     await page.route('**/api/admin/accessory-guide-price-setting', (route) =>
       route.fulfill({ json: { code: 0, data: { id: 3, priceCoefficient: 1.5 } } }),
     );
-    await page.route(new RegExp(`/api/admin/${scope}-markup-configurations(?:\\?.*)?$`), async (route) => {
-      const payload = route.request().method() === 'POST' ? route.request().postDataJSON() : null;
-      await route.fulfill({
-        json: {
-          code: 0,
-          data: payload
-            ? {
-                ...payload,
-                id: 99,
-                name: '社区门店',
-                status: 'enabled',
-                sortOrder: 1,
-              }
-            : [],
-        },
-      });
-    });
-    await page.goto(productWarehouseUrl('/markup-configuration'));
-    if (scope !== 'finished')
-      await page.getByText(scope === 'slab' ? '大板价格配置' : '配件价格配置', { exact: true }).click();
+    await page.goto('/store-level-management');
     await page.getByRole('button', { name: '新增', exact: true }).click();
-    const title = `新增${{ finished: '成品', slab: '大板', accessory: '配件' }[scope]}价格配置`;
+    const title = '新增门店级别';
     const dialog = page.locator('.t-dialog:visible').filter({ has: page.getByText(title, { exact: true }) });
     await waitForOpenedDialog(dialog);
-    await dialog.getByPlaceholder('请选择门店级别', { exact: true }).click();
-    await page.locator('.t-select__dropdown:visible').getByText('社区门店', { exact: true }).click();
-    await dialog.locator('.price-coefficient-input input').fill('1.50');
+    await dialog.getByPlaceholder('请输入级别名称').fill('社区门店');
+    for(const [key,type] of Object.entries({finished:'成品',accessory:'配件',slab:'大板'})) {
+      if (key!==scope) await dialog.getByPlaceholder('请输入'+type+'价格系数').fill('1.50');
+    }
+    await dialog.getByRole('button',{name:'确认新增',exact:true}).click();
+    const field = dialog.getByPlaceholder('请输入'+{finished:'成品',slab:'大板',accessory:'配件'}[scope]+'价格系数');
+    await expect(field).toBeVisible();
+    const warning=page.locator('.zdm-admin-feedback');
+    await expect(warning).toHaveText('表单校验未通过，请检查标红字段');
+    await expect(warning).toHaveCount(0);
+    await field.fill('1.50');
     await dialog.getByRole('button', { name: '确认新增', exact: true }).click();
     await expect(page.locator('.zdm-admin-feedback')).toHaveText('已新增“社区门店”');
     await expect(page.locator('.zdm-admin-feedback')).toHaveCount(1);

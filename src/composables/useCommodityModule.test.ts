@@ -65,7 +65,7 @@ describe('commodity module isolation', () => {
     const finished = pricePage.tabs.find((t) => t.value.endsWith('.finished'))!;
     expect(accessory).toEqual(
       JSON.parse(
-        JSON.stringify(finished).replaceAll('.finished', '.accessory').replaceAll('成品价格配置', '配件价格配置'),
+        JSON.stringify(finished).replaceAll('.finished', '.accessory').replaceAll('成品指导价', '配件指导价'),
       ),
     );
   });

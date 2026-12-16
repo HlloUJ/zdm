@@ -30,7 +30,7 @@ public class StoreLevelController {
   @GetMapping
   public ApiResponse<List<StoreLevel>> list() {
     permissionGuard.requireView(PERMISSION_PREFIX);
-    return ApiResponse.ok(permissionGuard.filterData(service.listLevels()));
+    return ApiResponse.ok(permissionGuard.filterData(service.managementLevels()));
   }
 
   @GetMapping("/pricing-options")
@@ -54,7 +54,7 @@ public class StoreLevelController {
   @PutMapping("/{id}")
   public ApiResponse<StoreLevel> update(
       @PathVariable Long id, @Valid @RequestBody StoreLevel payload) {
-    permissionGuard.requirePermission(PERMISSION_PREFIX + ".edit");
+    permissionGuard.requireView(PERMISSION_PREFIX);
     StoreLevel updated = service.updateLevel(id, payload);
     if (updated == null) {
       throw new IllegalArgumentException("门店级别不存在");
@@ -93,8 +93,14 @@ public class StoreLevelController {
   }
 
   @GetMapping("/{id}/delete-preview")
-  public ApiResponse<Boolean> previewDelete(@PathVariable Long id) {
+  public ApiResponse<java.util.Map<String, StoreLevelPricing.Impact>> previewDelete(@PathVariable Long id) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".delete");
-    return ApiResponse.ok(service.previewDelete(id));
+    return ApiResponse.ok(service.preview(id, true));
+  }
+
+  @GetMapping("/{id}/price-impact")
+  public ApiResponse<java.util.Map<String, StoreLevelPricing.Impact>> priceImpact(@PathVariable Long id) {
+    permissionGuard.requireView(PERMISSION_PREFIX);
+    return ApiResponse.ok(service.preview(id, false));
   }
 }

@@ -35,6 +35,9 @@ test('manages store levels under tenant store base data', async ({ page }) => {
   const dialog = page.locator('.t-dialog').filter({ hasText: '新增门店级别' });
   await expect(dialog.getByText('级别编码', { exact: true })).toHaveCount(0);
   await dialog.getByPlaceholder('请输入级别名称').fill('4级');
+  for (const type of ['成品','配件','大板']) {
+    await dialog.getByPlaceholder('请输入' + type + '价格系数').fill('1.25');
+  }
   await dialog
     .getByRole('button', {
       name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/,
@@ -113,4 +116,26 @@ test('hides store level operations without their permissions', async ({ page }) 
   await expect(main.getByText('1级', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
   await expect(main.locator('.table-actions .t-link')).toHaveCount(0);
+});
+
+test('仅配件调价先预览，保留手动价格且只提交变更的系数', async ({page})=>{
+  const record = {id:11,name:'城市中心店',status:'disabled',storeCount:0,pendingPrices:['finished','slab'],coefficients:{finished:1.1,accessory:1.2}};
+  await page.route('**/api/admin/store-levels',route=>route.fulfill({json:{code:0,data:[record]}}));
+  await page.route('**/api/admin/store-levels/11/price-impact',route=>route.fulfill({json:{code:0,data:{accessory:{automatic:9,manual:3,total:12}}}}));
+  const writes:unknown[]=[];
+  await page.route('**/api/admin/store-levels/11',route=>{
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({json:{code:0,data:record}});
+  });
+  await page.goto('/store-level-management');
+  await page.getByRole('row').filter({hasText:'城市中心店'}).getByText('编辑').click();
+  const dialog=page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别'});
+  await dialog.getByPlaceholder('请输入配件价格系数').fill('1.65');
+  await dialog.locator('.t-dialog__footer .t-button--theme-primary').click();
+  const impact=page.locator('.zdm-admin-confirm-dialog:visible');
+  await expect(impact).toContainText('预计更新 9 条自动定价记录，保留 3 条手动定价记录');
+  expect(writes).toEqual([]);
+  await impact.locator('.t-dialog__footer .t-button--theme-primary').click();
+  await expect(dialog).toBeHidden();
+  expect(writes).toEqual([expect.objectContaining({coefficients:{accessory:1.65},previousCoefficients:{accessory:1.2}})]);
 });

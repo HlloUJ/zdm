@@ -513,7 +513,12 @@ export const normalizeFunctionCatalogPermissions = (modules: FunctionModule[], p
     if (
       viewPermission &&
       !(viewPermission.endsWith('.all.view') && productAllViewPages.has(viewPermission.slice(0, -9))) &&
-      row.actions.some((action) => !isViewPermission(action.value) && selectedValues.has(action.value))
+      row.actions.some((action) =>
+        !isViewPermission(action.value) && selectedValues.has(action.value) &&
+        // Moving a price action must not grant access to the store level page on role save.
+        !(viewPermission === 'admin.tenant.store-level-management.view' &&
+          action.value.startsWith('admin.product-data-center.markup-configuration.')),
+      )
     ) {
       selectedValues.add(viewPermission);
     }

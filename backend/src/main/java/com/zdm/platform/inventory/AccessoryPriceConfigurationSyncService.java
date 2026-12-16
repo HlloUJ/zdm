@@ -21,7 +21,7 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
 
   @Override
   public void pricingLevelAdded(Long levelId, String name, boolean restored) {
-    if (restored) syncLevel(levelId, true);
+    syncLevel(levelId, true);
     logs.added(KIND, levelId, name);
   }
 
@@ -29,6 +29,9 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
   public void pricingLevelRemoved(Long levelId, String name, List<Level> columns) {
     logs.removed(KIND, levelId, name, columns);
   }
+
+  @Override
+  public String commodity() { return "accessory"; }
 
   @Override
   @Transactional
@@ -41,8 +44,7 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
         SELECT configuration.id, configuration.price_coefficient, level.name
         FROM accessory_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
-        WHERE level.id = ? AND (level.status = 'enabled'
-          OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
+        WHERE level.id = ?
           AND configuration.status = 'enabled' AND configuration.legacy_seeded = FALSE
           AND configuration.price_coefficient >= 0
         FOR UPDATE
@@ -81,8 +83,6 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
         SET price.price_coefficient = ?, price.price = ROUND(price.cost_price * ?, 2)
         WHERE price.source_configuration_id = ? AND price.price_source = 'auto'
           AND inventory.operations_deleted = FALSE
-          AND (level.status = 'enabled'
-            OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND price.cost_price >= 0
         """, configuration.getPriceCoefficient(), configuration.getPriceCoefficient(), configuration.getId());
     insertMissing(configuration);
@@ -111,8 +111,6 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
           AND price.sku_id = guide.sku_id AND price.store_level_id = configuration.store_level_id
         WHERE price.id IS NULL AND guide.cost_price >= 0
           AND inventory.operations_deleted = FALSE
-          AND (level.status = 'enabled'
-            OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND configuration.status = 'enabled'
           AND configuration.legacy_seeded = FALSE
         """, configuration.getId());

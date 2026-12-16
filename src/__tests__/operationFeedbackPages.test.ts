@@ -75,7 +75,7 @@ const entries: Entry[] = [
   ['store-category/management', 'openDeleteDialog', 'handleDeleteConfirm', 'store-categories'],
   ['product/attribute', 'openDeleteConfirm', 'handleConfirm', 'product-attributes'],
   ['product/attribute-value', 'openDeleteConfirm', 'handleConfirm', 'product-attribute-values'],
-  ['product/markup-configuration', 'openConfirm', 'submitConfirm', 'finished-markup-configurations'],
+  ['product/markup-configuration', '', 'saveGuidePriceSetting', 'finished-guide-price-setting'],
   ['craft/finished-stock', 'openDeleteConfirm', 'handleConfirm', 'crafts'],
   ['slab/variety', 'openDeleteConfirm', 'handleConfirm', 'slab-varieties'],
   ['slab/origin', 'openDeleteConfirm', 'handleConfirm', 'slab-origins'],
@@ -96,12 +96,16 @@ describe('registered page callbacks', () => {
     const writes: string[] = [];
     const messages = feedback();
     mockApi((path, method) => {
-      if (method !== 'GET' && path.includes('/' + collection + '/')) {
+      if (method !== 'GET' && (path.includes('/' + collection + '/') || path.endsWith('/' + collection))) {
         writes.push(method + ' ' + path);
         return pending.promise;
       }
     });
     const page = await pageState(name);
+    if (collection === 'finished-guide-price-setting') {
+      page.guideForm.priceCoefficient = '1.50';
+      page.guideFormRef = { validate: async () => true, clearValidate: vi.fn() };
+    }
     if (open) await page[open](row, arg);
     else page.context = { key: 'store-1' };
     const first = page[submit](91);
@@ -109,7 +113,8 @@ describe('registered page callbacks', () => {
     await flushPromises();
     expect(writes).toHaveLength(1);
     const falseResult = ['crafts', 'slab-varieties', 'slab-origins', 'slab-grades', 'store-levels'].includes(collection);
-    pending.resolve(response(falseResult ? false : collection === 'product-attributes' ? { deletionMode: 'physical', attributeValueCount: 0 } : true));
+    if (collection === 'finished-guide-price-setting') expect(writes).toEqual(['PUT /api/admin/finished-guide-price-setting']);
+    pending.resolve(response(collection === 'finished-guide-price-setting' ? { priceCoefficient: 1.5 } : falseResult ? false : collection === 'product-attributes' ? { deletionMode: 'physical', attributeValueCount: 0 } : true));
     await Promise.all([first, second]);
     if (falseResult) {
       expect(messages.deleted).not.toHaveBeenCalled();

@@ -1,6 +1,13 @@
 import { request } from './http';
 
+export type Commodity = 'finished' | 'accessory' | 'slab';
+export type Coefficients = Partial<Record<Commodity, number>>;
+export type PriceImpact = Record<Commodity, { automatic: number; manual: number; total: number; missing: number }>;
+
 export interface StoreLevelRecord {
+  coefficients?: Coefficients;
+  pendingPrices?: Commodity[];
+  storeCount?: number;
   id: number;
   name: string;
   sortOrder?: number;
@@ -16,6 +23,8 @@ export interface StoreLevelRecord {
 }
 
 export interface StoreLevelPayload {
+  coefficients: Coefficients;
+  previousCoefficients?: Coefficients;
   name: string;
   remark?: string;
   status: 'enabled' | 'disabled';
@@ -39,5 +48,6 @@ export const reorderStoreLevels = (orderedIds: number[]) =>
     method: 'PATCH',
     body: JSON.stringify({ orderedIds }),
   });
-export const previewStoreLevelDelete = (id: number) => request<boolean>(`/admin/store-levels/${id}/delete-preview`);
+export const previewStoreLevelDelete = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/delete-preview`);
 export const deleteStoreLevel = (id: number) => request<boolean>(`/admin/store-levels/${id}`, { method: 'DELETE' });
+export const getPriceImpact = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/price-impact`);

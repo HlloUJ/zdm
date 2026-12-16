@@ -60,14 +60,13 @@
                 row.status === 'normal' ? '启用' : '停用'
               }}</t-tag>
             </template>
-            <template #priceComplete="{ row }">
-              <t-tag :theme="row.priceComplete ? 'success' : 'warning'" variant="light">
-                {{ row.priceComplete ? '配置完整' : '价格待完善' }}
-              </t-tag>
+            <template v-for="item in visiblePrices" :key="item.key" #[item.key]="{ row }">
+              {{ row.coefficients?.[item.key] ?? '—' }}
+              <t-tag v-if="row.pendingPrices?.includes(item.key)" theme="warning" variant="light">待核实</t-tag>
             </template>
             <template #operation="{ row }">
               <div class="table-actions">
-                <t-link v-if="canEdit" :theme="buttonTheme('edit')" hover="color" @click="openEdit(row)">编辑</t-link>
+                <t-link v-if="canEdit || editablePrices(row).length" :theme="buttonTheme('edit')" hover="color" @click="openEdit(row)">编辑</t-link>
                 <t-link
                   v-if="canToggle"
                   :theme="buttonTheme(row.status === 'normal' ? 'disable' : 'enable')"
@@ -80,7 +79,7 @@
                   :theme="buttonTheme('delete')"
                   hover="color"
                   :disabled="operations.pending(`delete:${row.id}`)"
-                    @click="openConfirm(row, 'delete')"
+                  @click="openConfirm(row, 'delete')"
                   ><template #prefix-icon>
                     <span class="row-loading-slot">
                       <t-loading v-if="operations.checkingIndicator(`delete:${row.id}`)" size="small" />
@@ -113,13 +112,33 @@
     >
       <t-form ref="formRef" :data="formData" :rules="formRules" label-width="100px" colon>
         <t-form-item label="级别名称" name="name"
-          ><t-input v-model="formData.name" clearable placeholder="请输入级别名称"
+          ><t-input v-model="formData.name" :disabled="!!editingId && !canEdit" clearable placeholder="请输入级别名称"
         /></t-form-item>
+        <t-form-item v-for="item in formPrices" :key="item.key" :label="item.label + '价格系数'" :name="item.key">
+          <DecimalInput v-model="formData[item.key]" large-number :decimal-places="2"
+            :disabled="!!editingId && !editablePrices(original).includes(item)"
+            :placeholder="'请输入' + item.label + '价格系数'" />
+          <template v-if="original?.pendingPrices?.includes(item.key)" #help>
+            <t-checkbox v-if="editablePrices(original).includes(item)" v-model="verifiedPrices[item.key]">
+              核实并按此系数补齐{{ item.label }}价格
+            </t-checkbox>
+            <span v-else>历史配置或自动价待核实</span>
+          </template>
+        </t-form-item>
         <t-form-item label="备注" name="remark"
-          ><t-textarea v-model="formData.remark" placeholder="请输入备注" :maxlength="100" :autosize="{}"
+          ><t-textarea v-model="formData.remark" :disabled="!!editingId && !canEdit" placeholder="请输入备注" :maxlength="100" :autosize="{}"
         /></t-form-item>
       </t-form>
     </AdminDialog>
+    <AdminConfirmDialog
+      v-model:visible="impactVisible" function="submit" action="保存价格" title="是否修改门店级别？" object-type="门店级别"
+      :object-name="original?.name" :loading="submitLevelPending"
+      @confirm="confirmPrices" @cancel="impactVisible = false" @close="impactVisible = false"
+    >
+      <p>是否修改门店级别“{{ original?.name }}”？</p>
+      <p v-for="line in impactLines" :key="line">{{ line }}</p>
+      <p>修改后，关联门店获取的对应商品价格将同步更新。</p>
+    </AdminConfirmDialog>
     <AdminConfirmDialog
       v-model:visible="confirmVisible"
       :function="buttonFunctionFor('status', confirmType)"
@@ -130,7 +149,19 @@
       @confirm="submitConfirm"
       @cancel="confirmVisible = false"
       @close="confirmVisible = false"
-    />
+    >
+      <template v-if="confirmType === 'delete'">
+        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>
+        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>
+        <p v-for="item in prices" :key="item.key">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>
+        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>
+        <p>删除后不可恢复，请谨慎操作。</p>
+      </template>
+      <template v-else-if="confirmType === 'disable'">
+        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。
+      </template>
+      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>
+    </AdminConfirmDialog>
   </div>
 </template>
 
@@ -146,12 +177,16 @@ import { rejectFormSubmission } from '@/utils/submitValidation';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import { computed, onMounted, reactive, ref } from 'vue';
+import DecimalInput from '@/components/DecimalInput.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { adminFeedback, AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
 import {
+  getPriceImpact,
+  type PriceImpact,
+  type Commodity,
   createStoreLevel,
   deleteStoreLevel,
   listStoreLevels,
@@ -170,11 +205,27 @@ type LevelItem = Omit<StoreLevelRecord, 'status' | 'createdAt'> & { status: Leve
 const operations = useOperationPreflight();
 const permissionPrefix = 'admin.tenant.store-level-management';
 const loginUser = computed(() => getLoginUser());
-const canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
+const prices = [
+  { key: 'finished', label: '成品' },
+  { key: 'accessory', label: '配件' },
+  { key: 'slab', label: '大板' },
+] as const;
+const allowed = (key: Commodity, action: string) =>
+  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);
+const visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));
+const editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>
+  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.pendingPrices?.includes(key) && allowed(key, 'create'));
+const original = ref<LevelItem | null>(null);
+const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||
+  original.value.coefficients?.[key] != null || original.value.pendingPrices?.includes(key)));
+const deletion = ref<PriceImpact>();
+const impactVisible = ref(false);
+const impactLines = ref<string[]>([]);
+const canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));
 const canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));
 const canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));
-const canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));
+const canDelete = computed(() => prices.every(({key}) => allowed(key, 'delete')) && hasPermission(loginUser.value, `${permissionPrefix}.delete`));
 const listRequest = useContentRequest();
 const loading = listRequest.pending;
 const tableData = ref<LevelItem[]>([]);
@@ -185,7 +236,8 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),
   { colKey: 'index', title: '序号', width: 88, align: 'left' },
   { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },
-  { colKey: 'priceComplete', title: '价格状态', width: 130 },
+  ...visiblePrices.value.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),
+  { colKey: 'storeCount', title: '关联门店数量', width: 130 },
   { colKey: 'status', title: '状态', width: 120 },
   { colKey: 'createdByName', title: '创建人', width: 120 },
   { colKey: 'createdAt', title: '创建时间', width: 180 },
@@ -253,22 +305,45 @@ const handleReset = () => {
 const formRef = ref<FormInstanceFunctions>();
 const formVisible = ref(false);
 const editingId = ref<number | null>(null);
-const formData = reactive({ name: '', remark: '' });
+const verifiedPrices = ref<Partial<Record<Commodity, boolean>>>({});
+const formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });
 const formRules: Record<string, FormRule[]> = {
   name: [{ required: true, message: '请输入级别名称', type: 'error' }],
   remark: [{ max: 100, message: '备注最多输入100个汉字', type: 'error' }],
 };
+const priceChanged = (key: Commodity) => {
+  const row = original.value;
+  if (!row) return true;
+  if (row.pendingPrices?.includes(key) && verifiedPrices.value[key]) return true;
+  const value = formData[key];
+  const before = row.coefficients?.[key];
+  return value == null || value === '' ? before != null : before == null || Number(value) !== before;
+};
+for (const { key, label } of prices) {
+  formRules[key] = [
+    { validator: (v) => !priceChanged(key) || (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },
+    { validator: (v) => !priceChanged(key) || /^\d{1,3}(\.\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },
+  ];
+}
 const openCreate = () => {
+  verifiedPrices.value = {};
+  original.value = null;
+  for (const {key} of prices) formData[key] = undefined;
   editingId.value = null;
   Object.assign(formData, { name: '', remark: '' });
   formVisible.value = true;
 };
 const openEdit = (row: LevelItem) => {
+  verifiedPrices.value = {};
+  original.value = row;
+  for (const {key} of prices) formData[key] = row.coefficients?.[key];
   editingId.value = row.id;
   Object.assign(formData, { name: row.name, remark: row.remark ?? '' });
   formVisible.value = true;
 };
 const closeForm = () => {
+  impactVisible.value = false;
+  reviewed.value = undefined;
   formVisible.value = false;
   formRef.value?.clearValidate();
 };
@@ -295,13 +370,30 @@ const handleDragSort = async (context: { current: LevelItem; target: LevelItem }
 };
 const beginSubmitLevelFeedback = useServerFieldValidation(
   () => formVisible.value, formRef,
-  () => ({ name: formData.name, remark: formData.remark }),
+  () => ({ ...formData }),
 );
-const submitLevel = async () => {
+const reviewed = ref<StoreLevelPayload>();
+const submitLevel = async (accepted?: StoreLevelPayload) => {
   if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);
-  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim() };
+  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };
+  const row = original.value;
+  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;
+  for (const {key} of changes) {
+    payload.coefficients[key] = Number(formData[key]);
+    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];
+  }
   const reportFieldError = beginSubmitLevelFeedback();
   try {
+    if (row && changes.length && JSON.stringify(accepted) !== JSON.stringify(payload)) {
+      const counts = await getPriceImpact(row.id);
+      if (!formVisible.value || row !== original.value) return;
+      impactLines.value = changes.map(({key,label}) =>
+        `${label}价格系数 ${row.coefficients?.[key] ?? '未配置'} → ${payload.coefficients[key]}，预计更新 ${counts[key].automatic} 条自动定价记录，保留 ${counts[key].manual} 条手动定价记录。${counts[key].missing ? "预计补齐 " + counts[key].missing + " 条缺失价格。" : ""}`);
+      reviewed.value = payload;
+      impactVisible.value = true;
+      return;
+    }
+    impactVisible.value = false;
     if (editingId.value) await updateStoreLevel(editingId.value, payload);
     else await createStoreLevel(payload);
     const target = payload.name;
@@ -325,7 +417,11 @@ const openConfirm = (row: LevelItem, type: ConfirmType) => {
     confirmVisible.value = true;
   };
   if (type === 'enable') { operations.select(key); open(); return; }
-  return operations.check(key, () => (type === 'delete' ? previewStoreLevelDelete : previewStoreLevelDisable)(row.id).then(requireCondition), open);
+  if (type === 'delete') return operations.check(key, () => previewStoreLevelDelete(row.id), (impact) => {
+    deletion.value = impact;
+    open();
+  });
+  return operations.check(key, () => previewStoreLevelDisable(row.id).then(requireCondition), open);
 };
 const submitConfirm = async () => {
   if (!confirmRow.value) return;
@@ -360,7 +456,9 @@ operations.onInvalidate(() => {
 
 const contentLoading = listRequest.indicator;
 
-const { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);
+const { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);
+const submitLevelOnce = () => submit();
+const confirmPrices = () => submit(reviewed.value);
 </script>
 
 <style scoped>

@@ -11,7 +11,7 @@ public interface StoreLevelPricingDirectory {
 
   List<Level> listEnabledLevels();
 
-  /** Levels used for current pricing: enabled levels and levels assigned to existing stores. */
+  /** Levels used for current pricing: all existing levels, including disabled levels. */
   default List<Level> listOperationalPricingLevels() {
     return listEnabledLevels();
   }

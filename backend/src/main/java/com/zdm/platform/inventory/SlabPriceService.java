@@ -123,7 +123,7 @@ public class SlabPriceService {
       SlabMarkupConfiguration configuration,
       Map<Long, String> levelNames) {
     if (price.getStoreLevelId() == null || !levelNames.containsKey(price.getStoreLevelId())) {
-      throw new IllegalArgumentException("大板价格层级不存在或已停用");
+      throw new IllegalArgumentException("大板价格层级不存在");
     }
     BigDecimal coefficient = price.getPriceCoefficient();
     BigDecimal cost = price.getCostPrice();

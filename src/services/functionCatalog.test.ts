@@ -48,6 +48,23 @@ const catalogFixture: FunctionModule[] = [
 ];
 
 describe('full function catalog', () => {
+  it('keeps level, commodity price and guide price authorizations separate', () => {
+    const level = 'admin.tenant.store-level-management';
+    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog);
+    for (const type of ['finished', 'accessory', 'slab']) {
+      const prefix = 'admin.product-data-center.markup-configuration.' + type;
+      for (const action of ['view', 'create', 'edit', 'delete', 'guide-price.edit']) {
+        expect(values.filter(value => value === prefix + '.' + action)).toHaveLength(1);
+      }
+      expect(values).not.toContain(prefix + '.toggle-status');
+      expect(values).not.toContain(prefix + '.sort');
+      const oldRole = [prefix + '.view', prefix + '.edit'];
+      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, oldRole).sort()).toEqual(oldRole.sort());
+    }
+    expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [level + '.edit']).sort())
+      .toEqual([level + '.edit', level + '.view']);
+  });
+
   it('registers the actual customer operations and retires only standalone assignment', () => {
     const prefix = 'store.customer-management';
     const module = terminalFunctionTrees.store.find((entry) => entry.value === prefix)!;
