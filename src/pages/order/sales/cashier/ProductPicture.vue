@@ -1,7 +1,7 @@
 <template>
   <span class="product-picture" aria-hidden="true">
     <img
-      v-if="source || 'url' in picture && !picture.url.includes('/cashier/services/')"
+      v-if="source || !('url' in picture) || !picture.url.includes('/cashier/services/')"
       :src="source || defaultProductImage"
       alt=""
       draggable="false"

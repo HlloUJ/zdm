@@ -161,7 +161,7 @@
                         @click="openTableImage(row)"
                         @keydown.enter="openTableImage(row)"
                       />
-                      <span v-else class="slab-image-placeholder">暂无主图</span>
+                      <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="slab-image-placeholder" alt="暂无主图" />
                     </div>
                   </template>
                   <template #slab="{ row }">
@@ -668,6 +668,7 @@
               <img v-if="media.url && media.type === 'image'" :src="media.url" :alt="media.label" />
               <img v-else-if="media.url && media.coverUrl" :src="media.coverUrl" :alt="`${media.label}封面`" />
               <span v-else-if="media.url" class="slab-detail-media-placeholder">点击查看{{ media.label }}</span>
+              <img v-else-if="media.type === 'image'" src="@/pages/store-services/default-image.png" draggable="false" :alt="'暂无' + media.label" />
               <span v-else class="slab-detail-media-placeholder">暂无{{ media.label }}</span>
               <span class="slab-detail-media-label">{{ media.label }}</span>
             </button>
