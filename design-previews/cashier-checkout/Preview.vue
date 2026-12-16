@@ -18,7 +18,7 @@ const version=ref(0);
 const embed=computed(()=>plan===4 && review.value);
 const keyword=ref('');
 const results=computed(()=>products.filter(p=>p.name.includes(keyword.value.trim())));
-function exit(){ location.href='index.html#0'+plan; }
+function exit(){ location.href='index.html#'+String(plan).padStart(2,'0'); }
 window.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||document.querySelector('.t-popup--is-visible .t-select__dropdown'))return;
   if(!done.value && !(modal && review.value))exit();

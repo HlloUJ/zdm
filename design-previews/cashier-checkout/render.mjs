@@ -2,8 +2,8 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--0[6789]$/.test(arg));
-const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9];
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|10)$/.test(arg));
+const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9,10];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -98,6 +98,94 @@ async function checkRegionsAndPurchases(page, wait) {
   await wait();
   console.log('省市区跨省切换、换号清除、绿色新客与蓝色购买次数通过');
 }
+async function checkContactInputs(page,wait) {
+  const buyer=page.locator('.buyer input');
+  const phone=buyer.first(), name=buyer.last();
+  const tag=page.locator('.buyer .t-tag');
+  const same=page.locator('.same');
+  const check=page.locator('.detect');
+  const inputs=page.locator('.receiver input');
+  const recipient=inputs.first(), tel=inputs.last();
+  const verify=async (checked,who,number)=>{
+    assert.equal(await same.locator('input').isChecked(),checked);
+    assert.equal(await page.locator('.synced').count(),0);
+    assert.equal(await inputs.count(),2);
+    assert.equal(await recipient.inputValue(),who);
+    assert.equal(await tel.inputValue(),number);
+  };
+  const shot=async file=>{
+    await page.mouse.move(3,3);
+    await page.locator('.buyer h3').click();
+    await wait();
+    await page.screenshot({path:fileURLToPath(new URL(file,review)),clip:await page.locator('.entry').boundingBox(),animations:'disabled'});
+  };
+  await verify(false,'','');
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await phone.inputValue(),'13800008888');
+  await phone.press('Enter');
+  await phone.press('Tab');
+  assert.equal(await tag.count(),0);
+  assert.equal(await name.inputValue(),'');
+  await check.click();
+  assert.equal(await name.inputValue(),'王晓宁');
+  assert.equal(await tag.innerText(),'已购买3次');
+  await verify(false,'','');
+  await shot('10-detected.png');
+  for(const [width,height] of [[1745,860],[1366,768],[1440,900]]){
+    await page.setViewportSize({width,height});
+    await wait();
+    const before=await page.locator('.receiver').boundingBox();
+    await same.click();
+    await verify(true,'王晓宁','13800008888');
+    const after=await page.locator('.receiver').boundingBox();
+    assert.deepEqual(after,before);
+    const confirm=await page.locator('.confirm:visible').boundingBox();
+    assert.ok(confirm.y+confirm.height<=height && after.x+after.width<=width);
+    if(width===1440)await shot('10-same.png');
+    await same.click();
+    await verify(false,'','');
+    console.log(width,height,'勾选前后保留输入框且位置不变');
+  }
+  await recipient.fill('李文静');
+  await tel.fill('13900006666');
+  await same.click();
+  await verify(true,'王晓宁','13800008888');
+  await same.click();
+  await verify(false,'李文静','13900006666');
+  await phone.fill('13800006666');
+  await phone.press('Enter');
+  await phone.press('Tab');
+  assert.equal(await tag.count(),0);
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await name.getAttribute('placeholder'),'请输入姓名');
+  await verify(false,'李文静','13900006666');
+  await check.click();
+  assert.equal(await name.getAttribute('placeholder'),'未在客户管理模块维护姓名');
+  assert.equal(await tag.innerText(),'新客');
+  await same.click();
+  await verify(true,'','13800006666');
+  await name.fill('周宁');
+  await verify(true,'周宁','13800006666');
+  await name.fill('');
+  await phone.fill('13800008888');
+  await phone.press('Tab');
+  await verify(true,'','13800008888');
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await tag.count(),0);
+  await check.click();
+  await verify(true,'王晓宁','13800008888');
+  await recipient.fill('李女士');
+  await verify(false,'李女士','13800008888');
+  assert.equal(await name.inputValue(),'王晓宁');
+  await phone.fill('13800007777');
+  await check.click();
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await name.getAttribute('placeholder'),'请输入姓名');
+  assert.equal(await tag.innerText(),'新客');
+  console.log('检测时机、换号、未维护姓名、先勾选后检测、独立收货与回填通过');
+  await page.reload();
+  await wait();
+}
 const browser=await chromium.launch();
 const errors=[];
 try{
@@ -116,14 +204,14 @@ try{
       await page.mouse.move(3,3);
       await wait();
     }
-    await page.screenshot({path:fileURLToPath(new URL('0'+i+'.png',review)),animations:'disabled'});
+    await page.screenshot({path:fileURLToPath(new URL(String(i).padStart(2,'0')+'.png',review)),animations:'disabled'});
     console.log(i,await page.locator('.contact:visible,.goods:visible,.confirm:visible,.cashier__body:visible').evaluateAll(ns=>ns.map(el=>[el.className.split(' ')[0],...['x','y','width','height'].map(k=>Math.round(el.getBoundingClientRect()[k])),el.scrollHeight-el.clientHeight])));
   }
   await page.goto(new URL('index.html',review).href);
   await page.reload();
   for(const i of plans){
     await page.locator('nav a').nth(i-1).click();
-    await page.waitForFunction(n=>document.querySelector('img').src.endsWith('0'+n+'.png')&&document.querySelector('img').naturalWidth===1440,i);
+    await page.waitForFunction(n=>document.querySelector('img').src.endsWith(String(n).padStart(2,'0')+'.png')&&document.querySelector('img').naturalWidth===1440,i);
     await page.locator('#try').click();
     await wait();
     if(i===9)await checkRegionsAndPurchases(page,wait);
@@ -214,12 +302,16 @@ try{
       await page.locator('.place.chosen .t-link').click();
       assert.equal(await page.locator('.receiver input').first().inputValue(),'李文静');
     }
-    const same=page.locator('.same');
-    if(i===3||i===5)await same.click();
-    await page.locator('.synced').waitFor();
-    await same.click();
-    await page.locator('.receiver').waitFor();
-    await same.click();
+    if(i===10){
+      await checkContactInputs(page,wait);
+    }else{
+      const same=page.locator('.same');
+      if(i===3||i===5)await same.click();
+      await page.locator('.synced').waitFor();
+      await same.click();
+      await page.locator('.receiver').waitFor();
+      await same.click();
+    }
     if(i<7){
       await page.locator('.history').click();
       await page.locator('.place').first().click();
@@ -230,8 +322,14 @@ try{
     await wait();
     await page.locator('.cashier-order-actions__submit:visible').click();
     await page.locator('.contact:visible').waitFor();
+    if(i===10){
+      assert.equal(await page.locator('.same input').isChecked(),false);
+      assert.equal(await page.locator('.buyer input').last().inputValue(),'');
+      assert.equal(await page.locator('.buyer .t-tag').count(),0);
+      assert.equal(await page.locator('.receiver input').last().inputValue(),'');
+    }
     console.log('预览导航、收货人切换、模拟下单及返回通过',i);
-    await page.goto(new URL('index.html#0'+i,review).href);
+    await page.goto(new URL('index.html#'+String(i).padStart(2,'0'),review).href);
   }
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

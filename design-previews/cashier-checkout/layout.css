@@ -121,11 +121,11 @@
 }
 
 /* 08 单行商品名与备注按可用宽度截断，给小计保留空间。 */
-:is(.plan8,.plan9) .goods{grid-template-columns:minmax(0,1fr)}
-:is(.plan8,.plan9) .goods .section-title>span{font:var(--td-font-body-small)}
-:is(.plan8,.plan9) .identity{flex:1;min-width:0}
-:is(.plan8,.plan9) .item-copy{min-width:0;flex:1}
-:is(.plan8,.plan9) .item-name{font:var(--td-font-mark-medium)}
-:is(.plan8,.plan9) .calculation{display:flex;align-items:center;flex-wrap:wrap}
-:is(.plan8,.plan9) .calculation>span{white-space:nowrap}
-:is(.plan8,.plan9) .meta{min-width:0}
+:is(.plan8,.plan9,.plan10) .goods{grid-template-columns:minmax(0,1fr)}
+:is(.plan8,.plan9,.plan10) .goods .section-title>span{font:var(--td-font-body-small)}
+:is(.plan8,.plan9,.plan10) .identity{flex:1;min-width:0}
+:is(.plan8,.plan9,.plan10) .item-copy{min-width:0;flex:1}
+:is(.plan8,.plan9,.plan10) .item-name{font:var(--td-font-mark-medium)}
+:is(.plan8,.plan9,.plan10) .calculation{display:flex;align-items:center;flex-wrap:wrap}
+:is(.plan8,.plan9,.plan10) .calculation>span{white-space:nowrap}
+:is(.plan8,.plan9,.plan10) .meta{min-width:0}

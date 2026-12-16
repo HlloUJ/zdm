@@ -4,23 +4,42 @@ import { SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, A
 import { buyer,places,compact,findCustomer,previousPurchases } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
-const customer=reactive({...buyer});
+const manualCheck=props.plan===10;
+const customer=reactive({...buyer,name:manualCheck?'':buyer.name});
 const other=reactive(props.plan===5?{...places[1]}:{name:'',tel:''});
-const same=ref(props.plan!==5);
-const withDetection=props.plan===9;
-const region=ref(withDetection?'440606':places[0].region);
+const same=ref(!manualCheck && props.plan!==5);
+const withDetection=props.plan===9 || manualCheck;
+// 勾选仅切换展示来源，保留独立填写的收货人。编辑已同步的输入框时转为独立收货。
+function recipientField(key:'name'|'tel'){
+  return computed({
+    get:()=>manualCheck && same.value ? customer[key] : other[key],
+    set:(value:string)=>{
+      if(manualCheck && same.value){
+        Object.assign(other,customer);
+        same.value=false;
+      }
+      other[key]=value;
+    }
+  });
+}
+const recipientName=recipientField('name');
+const recipientPhone=recipientField('tel');
+const region=ref(manualCheck?'':withDetection?'440606':places[0].region);
 const checkedPhone=ref('');
 const canCheck=computed(()=>/^1\d{10}$/.test(customer.tel));
 const purchaseCount=computed(()=>checkedPhone.value && checkedPhone.value===customer.tel
   ? previousPurchases(customer.tel) : null);
-const detail=ref(places[0].detail);
+const detail=ref(manualCheck?'':places[0].detail);
 const selected=ref(0);
 const history=ref(props.plan===3);
 const pasting=ref(props.plan===2);
 const sample=buyer.name+'  '+buyer.tel+'  '+places[0].region.replaceAll(' / ','')+places[0].detail;
 const pasted=ref(sample);
 const warning=ref('');
-const match=computed(()=>compact ? findCustomer(customer.tel) : undefined);
+const match=computed(()=>{
+  if(!compact || (manualCheck && checkedPhone.value!==customer.tel)) return undefined;
+  return findCustomer(customer.tel);
+});
 const saved=computed(()=>compact ? !!match.value : customer.tel===buyer.tel && customer.name===buyer.name);
 const nameHint=computed(()=>match.value && !match.value.name ? '未在客户管理模块维护姓名' : '请输入姓名');
 function detect(){
@@ -39,7 +58,12 @@ function choose(i:number){
   detail.value=p.detail;
 }
 function changePhone(value:string){
+  const previousMatch=manualCheck && checkedPhone.value ? findCustomer(checkedPhone.value) : undefined;
   checkedPhone.value='';
+  if(manualCheck){
+    if(previousMatch?.name && customer.name===previousMatch.name) customer.name='';
+    return;
+  }
   if(compact){
     customer.name=findCustomer(value)?.name ?? '';
     region.value='';
@@ -78,7 +102,7 @@ function recognize(){
       </div>
       <div class="pair">
         <label>手机号码
-          <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="detect">
+          <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="!manualCheck && detect()">
             <template v-if="compact" #suffix-icon>
               <t-button variant="text" theme="primary" size="small" shape="square" class="detect"
                 :disabled="withDetection && !canCheck"
@@ -114,9 +138,9 @@ function recognize(){
           <t-textarea v-model="pasted" :autosize="{minRows:2,maxRows:3}" placeholder="粘贴收货人、联系电话和收货地址"/>
           <div><span>{{warning || '识别后请核对下方收货信息'}}</span><t-button size="small" variant="outline" theme="primary" class="recognize" @click="recognize">识别并填入</t-button></div>
         </div>
-        <div v-if="!same" class="pair receiver">
-          <label>收货人<t-input v-model="other.name" placeholder="请输入收货人" /></label>
-          <label>联系电话<t-input v-model="other.tel" placeholder="请输入联系电话" /></label>
+        <div v-if="manualCheck || !same" class="pair receiver">
+          <label>收货人<t-input v-model="recipientName" placeholder="请输入收货人" /></label>
+          <label>联系电话<t-input v-model="recipientPhone" placeholder="请输入联系电话" /></label>
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div class="fields">
