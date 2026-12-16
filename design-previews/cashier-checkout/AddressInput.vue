@@ -4,13 +4,20 @@ import { CascaderPanel, Popup } from 'tdesign-vue-next';
 import { ChevronDownIcon, ChevronUpIcon, CloseCircleFilledIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel, type ChinaRegionOption } from '@/utils/chinaRegions';
 
-const props=defineProps<{split?:boolean}>();
+const props=defineProps<{split?:boolean;adaptive?:boolean}>();
 const region=defineModel<string>('region',{required:true});
 const detail=defineModel<string>('detail',{required:true});
 const host=ref<HTMLElement>();
 const open=ref(false);
 const prefix=computed(()=>getChinaRegionLabel(region.value));
 const query=ref('');
+const street=ref<{focus:()=>void}>();
+const regionFocused=ref(false);
+async function chooseRegion(value:unknown){
+  if(!value)return;
+  await nextTick();
+  street.value?.focus();
+}
 
 // 20 版的地区是输入框内的选择按钮，详情独立编辑，不拼接到输入值中。
 const regionLabel=computed(()=>{
@@ -33,7 +40,8 @@ function clearAddress(){
   detail.value='';
   query.value='';
   open.value=false;
-  host.value?.querySelector('input')?.focus();
+  if(props.adaptive)street.value?.focus();
+  else host.value?.querySelector('input')?.focus();
 }
 
 // 19 版只用一个原生 input。已选区划与街道一起参与光标定位、全选和复制。
@@ -98,7 +106,27 @@ function protectRegion(e:InputEvent){
 </script>
 
 <template>
-  <Popup :visible="open" trigger="click" placement="bottom-left" overlay-class-name="t-cascader__popup"
+  <div v-if="adaptive" class="address-input" :data-open="open" @keydown.esc.capture="open=false">
+    <t-input ref="street" v-model="detail" autocomplete="off" aria-label="详细地址"
+      placeholder="请输入街道、小区和门牌号" :input-class="{'t-input--focused':regionFocused || open}">
+      <template #label>
+        <div class="address-region" :title="getChinaRegionLabel(region)" @click.stop @mousedown.stop
+          @focusin="regionFocused=true" @focusout="regionFocused=false">
+          <t-cascader v-model="region" :keys="chinaRegionKeys" :options="chinaRegionOptions"
+            clearable filterable borderless placeholder="请选择省 / 市 / 区"
+            :input-props="{autoWidth:true,inputClass:'address-region-control'}"
+            :popup-visible="open" @popup-visible-change="open=$event" @change="chooseRegion" />
+        </div>
+      </template>
+      <template v-if="region || detail" #suffix>
+        <t-button size="small" variant="text" shape="square" theme="default" aria-label="清空收货地址"
+          title="清空收货地址" @mousedown.prevent @click.stop="clearAddress">
+          <template #icon><CloseCircleFilledIcon /></template>
+        </t-button>
+      </template>
+    </t-input>
+  </div>
+  <Popup v-else :visible="open" trigger="click" placement="bottom-left" overlay-class-name="t-cascader__popup"
     @visible-change="(visible,context)=>{if(context.trigger!=='trigger-element-click')open=visible}">
     <div ref="host" class="address-input" :data-open="open" @beforeinput="protectRegion"
       @keydown.down.prevent="open=true" @keydown.esc="open=false" @keydown.tab="open=false">

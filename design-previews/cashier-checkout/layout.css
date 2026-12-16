@@ -191,15 +191,15 @@
 .plan15 .staff-field{max-width:calc(50% + 52px)}
 
 /* 16 两个独立的白色区块，分别用于核实客户、安排送货。 */
-:is(.plan16,.plan18,.plan19,.plan20) .entry{padding:0;background:transparent;border:0;border-radius:0}
-:is(.plan16,.plan18,.plan19,.plan20) .contact{display:flex;min-height:100%;flex-direction:column}
-:is(.plan16,.plan18,.plan19,.plan20) .contact>section{box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
-:is(.plan16,.plan18,.plan19,.plan20) .contact :is(.checkout-owner,.shipping){border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
-:is(.plan16,.plan18,.plan19,.plan20) .contact :is(.buyer,.checkout-remark){border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
-:is(.plan16,.plan18,.plan19,.plan20) .contact .shipping{margin-top:20px}
-:is(.plan16,.plan18,.plan19,.plan20) .contact .checkout-remark{flex:1}
-:is(.plan16,.plan18,.plan19,.plan20) .shipping .same{margin-left:auto}
-:is(.plan16,.plan18,.plan19,.plan20) .contact .fields{grid-template-columns:minmax(208px,0.94fr) 1.2fr}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .entry{padding:0;background:transparent;border:0;border-radius:0}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact{display:flex;min-height:100%;flex-direction:column}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact>section{box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact :is(.checkout-owner,.shipping){border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact :is(.buyer,.checkout-remark){border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact .shipping{margin-top:20px}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact .checkout-remark{flex:1}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .shipping .same{margin-left:auto}
+:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact .fields{grid-template-columns:minmax(208px,0.94fr) 1.2fr}
 
 /* 17 横排字段标签，整行地址，给长备注留出空间。 */
 .plan17 .contact .section-title::after{content:"";flex:1;border-top:1px solid var(--td-component-stroke)}
@@ -216,20 +216,20 @@
 }
 @media(max-height:855px){
   .plan13 .contact .fields,.plan14 .contact .fields,.plan15 .contact .fields{grid-template-columns:minmax(212px,1fr) 1.2fr}
-  :is(.plan16,.plan18,.plan19,.plan20) .contact .shipping{margin-top:16px}
-  :is(.plan16,.plan18,.plan19,.plan20) .contact>section{padding-bottom:16px}
-  :is(.plan16,.plan18,.plan19,.plan20) .contact :is(.checkout-owner,.shipping){padding-top:16px;padding-bottom:24px}
+  :is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact .shipping{margin-top:16px}
+  :is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact>section{padding-bottom:16px}
+  :is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact :is(.checkout-owner,.shipping){padding-top:16px;padding-bottom:24px}
   .plan17 .contact :is(.buyer,.shipping),.plan17 .fields,.plan17 .checkout-remark{margin-top:24px}
 }
 @media(max-width:1100px){
-  .plan15 .contact .fields,:is(.plan16,.plan18,.plan19,.plan20) .contact .fields,.plan17 .pair{grid-template-columns:1fr}
-  :is(.plan16,.plan18,.plan19,.plan20) .contact>section{padding-inline:20px}
+  .plan15 .contact .fields,:is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact .fields,.plan17 .pair{grid-template-columns:1fr}
+  :is(.plan16,.plan18,.plan19,.plan20,.plan21) .contact>section{padding-inline:20px}
 }
 
 /* 18 复用 16 的上下分区。下拉框与第二列共用列间距和列宽。 */
 .plan18 .contact{--region-width:clamp(200px,36%,280px)}
-:is(.plan18,.plan19,.plan20) .contact .staff-field{max-width:none}
-:is(.plan18,.plan19,.plan20) .staff-field .t-form__controls{width:100%}
+:is(.plan18,.plan19,.plan20,.plan21) .contact .staff-field{max-width:none}
+:is(.plan18,.plan19,.plan20,.plan21) .staff-field .t-form__controls{width:100%}
 .plan18 .contact .fields.address-group{
   position:relative;grid-template-columns:var(--region-width) minmax(0,1fr);align-items:end;gap:0
 }
@@ -248,8 +248,8 @@
 .address-group:has(.t-is-error)::before{border-color:var(--td-error-color)}
 
 /* 19 使用单个完整输入框，级联选择仅在浮层中显示。 */
-:is(.plan19,.plan20) .contact .fields{grid-template-columns:minmax(0,1fr)}
-:is(.plan19,.plan20) .address-input{width:100%;min-width:0}
+:is(.plan19,.plan20,.plan21) .contact .fields{grid-template-columns:minmax(0,1fr)}
+:is(.plan19,.plan20,.plan21) .address-input{width:100%;min-width:0}
 
 /* 20 地区位于同一 TInput 的 label 槽内，边框、聚焦和校验由 TInput 统一绘制。 */
 .plan20 .address-input{container-type:inline-size}
@@ -263,3 +263,16 @@
 .plan20 .region-placeholder{color:var(--td-text-color-placeholder)}
 .plan20 .region-picker[aria-expanded="true"] svg{color:var(--td-brand-color)}
 .region-search{min-width:232px;padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s)}
+
+/* 21 级联内联筛选，宽度跟随地区名，聚焦与错误框由外层输入统一显示。 */
+.plan21 .address-input{container-type:inline-size}
+.plan21 .address-region{display:flex;align-items:center;max-width:clamp(140px,100cqi - 204px,70cqi);gap:var(--td-comp-margin-m)}
+.plan21 .address-region::after{
+  content:"";flex:none;height:calc(var(--td-comp-size-m) - var(--td-comp-paddingLR-s) * 2);
+  border-left:1px solid var(--td-component-border)
+}
+.plan21 .address-region .t-cascader{width:auto;min-width:0;overflow:hidden}
+.plan21 .address-region .t-input__wrap{max-width:100%}
+.plan21 .address-region .address-region-control{
+  border:0;box-shadow:none;padding-inline:0;background:transparent;max-width:100%
+}
