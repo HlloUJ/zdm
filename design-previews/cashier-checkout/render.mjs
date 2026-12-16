@@ -311,7 +311,8 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   const wait=async()=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(400)};
   for(const i of plans){
-    await page.goto(new URL('preview.html?plan='+i,review).href);
+    await page.goto(new URL(i===12?'preview.html':'preview.html?plan='+i,review).href);
+    await page.locator('main.plan'+i).waitFor();
     await wait();
     await page.locator('.contact:visible').waitFor();
     if(i===9){

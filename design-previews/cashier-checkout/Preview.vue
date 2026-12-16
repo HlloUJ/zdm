@@ -5,12 +5,11 @@ import CashierBrand from '@/pages/order/sales/CashierBrand.vue';
 import CatalogSearchResults from '@/pages/order/sales/cashier/CatalogSearchResults.vue';
 import BundleOrderPanel from '@/pages/order/sales/cashier/BundleOrderPanel.vue';
 import {money} from '@/pages/order/sales/cashier/model';
-import {checkoutFields,compact,lines,products,ids,note,owner,total,count} from './order';
+import {plan,checkoutFields,compact,lines,products,ids,note,owner,total,count} from './order';
 import Goods from './Goods.vue';
 import Contact from './Contact.vue';
 import './layout.css';
 
-const plan=Number(new URLSearchParams(location.search).get('plan')) || 1;
 const modal=plan===1 || plan===3;
 const review=ref(true);
 const contact=ref<InstanceType<typeof Contact>>();
