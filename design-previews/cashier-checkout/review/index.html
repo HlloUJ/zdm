@@ -31,7 +31,7 @@ nav a[aria-current]{background:#dce8ff;border-radius:5px}
 @media(max-width:1250px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:780px){main{grid-template-columns:1fr}header,section{flex-wrap:wrap;gap:8px}header{padding:16px 4vw}main{padding-inline:4vw}}
 </style>
-<header><h1>收银台 · 右侧录入区对比</h1><aside><a href="#compare">五版对比</a><a href="#11">原版 11</a><a href="#01">全部方案</a></aside></header>
+<header><h1>收银台 · 右侧录入区对比</h1><aside><a href="preview.html?plan=18">试用 16 调整稿</a><a href="#compare">五版对比</a><a href="#11">原版 11</a><a href="#01">全部方案</a></aside></header>
 <main id="grid" aria-label="五个新方案及原版参照"></main>
 <div id="view" hidden><nav></nav>
 <section><p id="desc"></p><a id="try">试用此方案 →</a></section>
@@ -55,7 +55,8 @@ const options=[
 ['左右对照','下单人和收货人分列，电话、姓名逐行对照。'],
 ['标题侧排','左侧看分组和勾选项，右侧集中录入。'],
 ['上下分区','上方核对客户，下方填写配送与备注。'],
-['横排标签','标签和输入框同行，长备注能多显示两行。']
+['横排标签','标签和输入框同行，长备注能多显示两行。'],
+['16 调整稿','负责人下拉框与姓名对齐，选择省市区后可直接输入详细地址。']
 ];
 const numberFor=n=>String(n).padStart(2,'0');
 const nav=document.querySelector('nav');

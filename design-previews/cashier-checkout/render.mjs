@@ -2,9 +2,9 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-7])$/.test(arg));
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-8])$/.test(arg));
 const variants=[13,14,15,16,17];
-const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants];
+const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants,18];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -196,7 +196,7 @@ async function checkOwnerAndNote(page,wait,plan){
   const detect=page.locator('.detect');
   const same=page.locator('.same');
   const capture=async (file,clip)=>{
-    if(plan>=13 && !file.endsWith('-detected.png'))return;
+    if(variants.includes(plan) && !file.endsWith('-detected.png'))return;
     await page.mouse.move(2,2);
     await wait();
     await page.screenshot({path:fileURLToPath(new URL(file,review)),clip,animations:'disabled'});
@@ -224,6 +224,21 @@ async function checkOwnerAndNote(page,wait,plan){
         end:sheet.bottom,confirm:document.querySelector('.confirm').getBoundingClientRect().bottom};
     });
     console.log(width,metrics);
+    if(plan===18){
+      const bounds=await entry.evaluate(el=>{
+        const edge=s=>{const {left,right,top,bottom}=el.querySelector(s).getBoundingClientRect();return {left,right,top,bottom}};
+        return {ownerLabel:edge('.staff-field label'),phoneLabel:edge('.buyer .t-form-item__phone label'),
+          owner:edge('.staff-field .t-select'),name:edge('.buyer .t-form-item__buyerName .t-input'),
+          region:edge('.t-cascader'),detail:edge('.t-form-item__detail .t-input')};
+      });
+      assert.equal(bounds.ownerLabel.left,bounds.phoneLabel.left);
+      assert.equal(bounds.owner.left,bounds.name.left);
+      assert.equal(bounds.owner.right,bounds.name.right);
+      assert.equal(bounds.region.right,bounds.detail.left);
+      assert.equal(bounds.region.top,bounds.detail.top);
+      assert.equal(bounds.region.bottom,bounds.detail.bottom);
+      console.log('负责人标题靠左、下拉框和姓名同宽对齐，地址同行无间隙',width,bounds.owner.left,bounds.owner.right);
+    }
     if(plan===12){
       const edges=await entry.locator('.t-form__item .t-form__controls').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().x)));
       assert.equal(edges.length,8);
@@ -301,7 +316,22 @@ async function checkOwnerAndNote(page,wait,plan){
   for(const [idx,text] of ['广东省','佛山市','顺德区'].entries()){
     await page.locator('.t-cascader__menu:visible').nth(idx).getByText(text,{exact:true}).click();
   }
-  await page.locator('.fields input').last().fill('北滘镇悦庭花园 3 栋 1201 室');
+  const street=page.locator('.fields input').last();
+  if(plan===18){
+    await wait();
+    assert.ok(await street.evaluate(input=>document.activeElement===input));
+    await page.keyboard.insertText('北滘镇悦庭花园 3 栋 1201 室');
+    assert.equal(await street.inputValue(),'北滘镇悦庭花园 3 栋 1201 室');
+    await entry.locator('.shipping h3').click();
+    await capture('18-address.png',await entry.boundingBox());
+    await entry.locator('.t-cascader').click();
+    await page.locator('.t-cascader__menu:visible').last().getByText('南海区',{exact:true}).click();
+    await wait();
+    assert.equal(await street.inputValue(),'北滘镇悦庭花园 3 栋 1201 室');
+    assert.ok(await street.evaluate(input=>document.activeElement===input));
+    await entry.locator('.t-cascader').click();
+    await page.locator('.t-cascader__menu:visible').last().getByText('顺德区',{exact:true}).click();
+  }else await street.fill('北滘镇悦庭花园 3 栋 1201 室');
   await page.mouse.move(2,2);
   await wait();
   console.log('切换负责人、重新检测、备注及返回选品保留检查通过');
@@ -316,7 +346,7 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   const wait=async()=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(400)};
   for(const i of plans){
-    await page.goto(new URL(i===12?'preview.html':'preview.html?plan='+i,review).href);
+    await page.goto(new URL(i===18?'preview.html':'preview.html?plan='+i,review).href);
     await page.locator('main.plan'+i).waitFor();
     await wait();
     await page.locator('.contact:visible').waitFor();

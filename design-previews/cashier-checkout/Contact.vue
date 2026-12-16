@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import { Form, FormItem } from 'tdesign-vue-next';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import { rejectFormSubmission } from '@/utils/submitValidation';
@@ -8,6 +8,13 @@ import { UserBusinessIcon, FileEditIcon, SearchIcon, UserIcon, LocationIcon, Fil
 import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,simpleLayout,alternatives,owner,staffOptions } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
+const unifiedAddress=props.plan===18;
+const detailInput=ref<{focus:()=>void}>();
+async function focusStreet(value:unknown){
+  if(!unifiedAddress || !value)return;
+  await nextTick();
+  detailInput.value?.focus();
+}
 const manualCheck=props.plan===10 || checkoutFields;
 const responsible=ref(owner);
 const remark=ref('');
@@ -137,14 +144,15 @@ function recognize(){
   <component :is="checkoutFields ? Form : 'div'" ref="checkoutForm" v-bind="formProps" class="contact" :class="{horizontal:plan===5}">
     <section v-if="checkoutFields" class="checkout-owner" :class="{'section-title':plan===11}">
       <h3 v-if="plan===11"><UserBusinessIcon/></h3>
-      <FormItem class="staff-field" name="responsible" label="订单负责人" label-align="left" :label-width="plan===15?136:plan===17?92:116" required-mark>
+      <FormItem class="staff-field" :class="{pair:unifiedAddress}" name="responsible" label="订单负责人"
+        label-align="left" :label-width="unifiedAddress?'auto':plan===15?136:plan===17?92:116" required-mark>
         <t-select clearable :value="responsible" :options="staffOptions" aria-label="订单负责人"
           placeholder="请选择订单负责人" @change="changeResponsible" />
       </FormItem>
     </section>
     <section class="buyer">
       <div class="section-title">
-        <h3><UserIcon v-if="!simpleLayout && (!alternatives || plan===13 || plan===16)"/>下单人</h3>
+        <h3><UserIcon v-if="!simpleLayout && (!alternatives || plan===13 || plan===16 || unifiedAddress)"/>下单人</h3>
         <template v-if="withDetection">
           <t-tag v-if="purchaseCount!==null" variant="light" :theme="purchaseCount===0?'success':'primary'" size="small" aria-live="polite">{{purchaseCount===0?'新客':'已购买'+purchaseCount+'次'}}</t-tag>
         </template>
@@ -168,7 +176,7 @@ function recognize(){
     </section>
     <section class="shipping">
       <div class="section-title">
-        <h3><LocationIcon v-if="!simpleLayout && (!alternatives || plan===13 || plan===16)"/>收货信息</h3>
+        <h3><LocationIcon v-if="!simpleLayout && (!alternatives || plan===13 || plan===16 || unifiedAddress)"/>收货信息</h3>
         <t-checkbox v-if="!history" v-model="same" class="same">同下单人</t-checkbox>
         <div v-if="!compact" class="utilities">
           <t-link v-if="saved && !history" theme="primary" class="history" @click="choose(selected);history=true;pasting=false"><TimeIcon/>历史地址</t-link>
@@ -194,13 +202,18 @@ function recognize(){
           </CheckoutField>
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
-        <div class="fields">
+        <div class="fields" :class="{'address-group':unifiedAddress}"
+          v-bind="unifiedAddress?{role:'group','aria-label':'收货地址'}:{}">
           <CheckoutField v-if="withDetection" label="收货地址" name="region">
             <t-cascader v-model="region" :options="chinaRegionOptions" :keys="chinaRegionKeys"
-              clearable filterable placeholder="请选择省 / 市 / 区" />
+              clearable filterable placeholder="请选择省 / 市 / 区"
+              :borderless="unifiedAddress" @change="focusStreet" />
           </CheckoutField>
           <label v-else>{{compact?'收货地址':'所在地区'}}<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
-          <CheckoutField label="详细地址" name="detail"><t-input v-model="detail" placeholder="请输入街道、小区和门牌号" /></CheckoutField>
+          <CheckoutField label="详细地址" name="detail">
+            <t-input ref="detailInput" v-model="detail" aria-label="详细地址" :borderless="unifiedAddress"
+              placeholder="请输入街道、小区和门牌号" />
+          </CheckoutField>
         </div>
       </template>
     </section>
