@@ -2,9 +2,9 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-9]|2[01])$/.test(arg));
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-9]|2[0-2])$/.test(arg));
 const variants=[13,14,15,16,17];
-const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants,18,19,20,21];
+const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants,18,19,20,21,22];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -226,7 +226,7 @@ async function checkOwnerAndNote(page,wait,plan){
     console.log(width,metrics);
     if(plan>=19){
       const address=entry.locator('.fields');
-      if(plan===21){
+      if(plan>=21){
         assert.equal(await address.locator('.address-input > .t-input__wrap > .t-input').count(),1);
         assert.equal(await address.locator('.address-region .t-cascader input').count(),1);
         assert.equal(await address.locator('input[placeholder="请输入街道、小区和门牌号"]').count(),1);
@@ -349,7 +349,7 @@ async function checkOwnerAndNote(page,wait,plan){
   await note.fill('试'.repeat(200));
   assert.equal((await note.inputValue()).length,200);
   await note.fill('');
-  if(plan===21){
+  if(plan>=21){
     const box=entry.locator('.fields');
     const picker=box.locator('.t-cascader input');
     const street=box.getByPlaceholder('请输入街道、小区和门牌号');
@@ -373,7 +373,7 @@ async function checkOwnerAndNote(page,wait,plan){
       const column=menus.nth(idx);
       if(idx===2){
         await column.waitFor();
-        await capture('21-region.png');
+        await capture(plan+'-region.png');
       }
       await column.getByText(text,{exact:true}).click();
     }
@@ -383,7 +383,7 @@ async function checkOwnerAndNote(page,wait,plan){
     const shortWidth=await width();
     assert.ok(shortWidth>emptyWidth);
     await checkFrame();
-    await capture('21-selected.png',await entry.boundingBox());
+    await capture(plan+'-selected.png',await entry.boundingBox());
     await submit.click();
     await wait();
     assert.match(await box.innerText(),/请输入详细地址/);
@@ -414,7 +414,28 @@ async function checkOwnerAndNote(page,wait,plan){
     assert.equal(await picker.inputValue(),'湖北省 / 武汉市 / 江岸区');
     await messages.first().waitFor({state:'hidden',timeout:6500});
     await checkFrame();
-    await capture('21-address.png',await entry.boundingBox());
+    await capture(plan+'-address.png',await entry.boundingBox());
+    if(plan===22){
+      await picker.click();
+      await menus.nth(2).waitFor();
+      await picker.fill('东城区');
+      await menus.first().locator('.t-cascader__item').filter({hasText:'北京市/北京市/东城区'}).click();
+      await wait();
+      assert.equal(await picker.inputValue(),'北京市 / 北京市 / 东城区');
+      await street.fill('东长安街 8 号');
+      await page.mouse.move(2,2);
+      await wait();
+      const control=box.locator('.address-region-control');
+      const color=()=>control.evaluate(el=>getComputedStyle(el).backgroundColor);
+      const idle=await color();
+      await picker.hover();
+      await wait();
+      assert.equal(await color(),idle);
+      assert.equal(idle,'rgba(0, 0, 0, 0)');
+      assert.ok(await control.locator('.t-input__clear').isVisible());
+      await checkFrame();
+      await page.screenshot({path:fileURLToPath(new URL('22-hover.png',review)),clip:await entry.boundingBox(),animations:'disabled'});
+    }
     await entry.locator('.shipping h3').click();
     await wait();
     assert.equal(await box.locator('.t-input--focused').count(),0);
@@ -550,7 +571,7 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   const wait=async()=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(400)};
   for(const i of plans){
-    await page.goto(new URL(i===21?'preview.html':'preview.html?plan='+i,review).href);
+    await page.goto(new URL(i===22?'preview.html':'preview.html?plan='+i,review).href);
     await page.locator('main.plan'+i).waitFor();
     await wait();
     await page.locator('.contact:visible').waitFor();

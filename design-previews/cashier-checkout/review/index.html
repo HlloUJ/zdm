@@ -31,7 +31,7 @@ nav a[aria-current]{background:#dce8ff;border-radius:5px}
 @media(max-width:1250px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:780px){main{grid-template-columns:1fr}header,section{flex-wrap:wrap;gap:8px}header{padding:16px 4vw}main{padding-inline:4vw}}
 </style>
-<header><h1>收银台 · 右侧录入区对比</h1><aside><a href="preview.html?plan=21">试用 21 自适应地址</a><a href="#20">对比 20</a><a href="#19">对比 19</a><a href="#18">对比 18</a><a href="#compare">五版对比</a><a href="#11">原版 11</a><a href="#01">全部方案</a></aside></header>
+<header><h1>收银台 · 右侧录入区对比</h1><aside><a href="preview.html?plan=22">试用 22</a><a href="#21">对比 21</a><a href="#20">对比 20</a><a href="#19">对比 19</a><a href="#18">对比 18</a><a href="#compare">五版对比</a><a href="#11">原版 11</a><a href="#01">全部方案</a></aside></header>
 <main id="grid" aria-label="五个新方案及原版参照"></main>
 <div id="view" hidden><nav></nav>
 <section><p id="desc"></p><a id="try">试用此方案 →</a></section>
@@ -59,7 +59,8 @@ const options=[
 ['16 调整稿','负责人下拉框与姓名对齐，选择省市区后可直接输入详细地址。'],
 ['单框地址','点击收货地址选择省市区，接着输入街道和门牌号。可全选复制完整地址。'],
 ['分区地址','同一框内，左侧选省市区，右侧填详细地址。改选地区保留门牌信息。'],
-['自适应地址','左侧可输入地名筛选或级联选择。短竖线跟随地区名称移动，右侧独立填写详细地址。']
+['自适应地址','左侧可输入地名筛选或级联选择。短竖线跟随地区名称移动，右侧独立填写详细地址。'],
+['悬停无底色','移到地区名称上仍显示清除图标，地址框内部保持相同底色。']
 ];
 const numberFor=n=>String(n).padStart(2,'0');
 const nav=document.querySelector('nav');

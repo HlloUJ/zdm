@@ -212,7 +212,7 @@ function recognize(){
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div v-if="singleAddress" class="fields">
           <CheckoutField label="收货地址" name="address">
-            <AddressInput :split="plan===20" :adaptive="plan===21" v-model:region="region" v-model:detail="detail" />
+            <AddressInput :split="plan===20" :adaptive="plan>=21" v-model:region="region" v-model:detail="detail" />
           </CheckoutField>
         </div>
         <div v-else class="fields" :class="{'address-group':unifiedAddress}"
