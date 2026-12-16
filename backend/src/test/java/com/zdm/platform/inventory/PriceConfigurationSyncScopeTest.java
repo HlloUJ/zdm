@@ -240,6 +240,9 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     price(kind, 99781, "manual");
     var level = new StoreLevel();
     level.coefficients = java.util.Map.of("slab", new BigDecimal("1.8"), "finished", new BigDecimal("2"), "accessory", new BigDecimal("2"));
+    if ("slab".equals(kind)) {
+      jdbc.update("UPDATE slab_inventory SET guide_price=30,guide_price_coefficient=3 WHERE id=99781");
+    }
     level.setName("待移除级别");
     long id = levels.createLevel(level).getId();
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99772,'后一列',600,'enabled')");
@@ -249,7 +252,24 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
         + ("slab".equals(kind) ? "slab_id" : "product_id")
         + "=? AND operator_name='同步范围测试' ORDER BY id", String.class, 99781))
         .containsExactly("新增价格层级「待移除级别」", "移除价格层级「待移除级别」");
-    var log = json.readTree(("slab".equals(kind) ? logs(99781) : variantLogs(kind, 99781)).getLast());
+    var history = "slab".equals(kind) ? logs(99781) : variantLogs(kind, 99781);
+    var added = json.readTree(history.getFirst());
+    var snapshot = added.at("/新增级别价格快照/after");
+    var tiers = snapshot.path("tiers");
+    assertThat(tiers.findValuesAsText("storeLevelName")).endsWith("原有级别", "待移除级别").doesNotContain("后一列");
+    assertThat(tiers.get(tiers.size() - 2).get("priceSource").asText()).isEqualTo("manual");
+    assertThat(tiers.get(tiers.size() - 2).get("price").decimalValue()).isEqualByComparingTo("20");
+    assertThat(tiers.get(tiers.size() - 1).get("storeLevelId").asLong()).isEqualTo(id);
+    assertThat(tiers.get(tiers.size() - 1).get("price").decimalValue()).isEqualByComparingTo("slab".equals(kind) ? "18" : "20");
+    if ("slab".equals(kind)) {
+      assertThat(snapshot.path("guidePrice").decimalValue()).isEqualByComparingTo("30");
+      assertThat(snapshot.path("costPrice").decimalValue()).isEqualByComparingTo("10");
+    } else {
+      assertThat(added.at("/指导价/after/0/price").decimalValue()).isEqualByComparingTo("30");
+      assertThat(added.at("/销售规格/after/0/skuId").asLong()).isEqualTo(99781);
+    }
+    var log = json.readTree(history.getLast());
+    assertThat(log.has("新增级别价格快照")).isFalse();
     var change = log.path("slab".equals(kind) ? "价格层级" : "层级价格");
     var before = change.path("before");
     int index = 0;

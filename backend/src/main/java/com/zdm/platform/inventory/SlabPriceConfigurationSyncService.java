@@ -32,8 +32,45 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
   @Override
   public void pricingLevelAdded(Long levelId, String name, boolean restored) {
     syncLevel(levelId, true);
-    for (var row : snapshots(levelId, name)) {
-      record(row.slab(), List.of(), List.of(row.tier()));
+    var rows = snapshots(levelId, name);
+    var columns = jdbcTemplate.query("SELECT id,name,sort_order FROM store_levels ORDER BY sort_order,id",
+        (rs, i) -> new Level(rs.getLong(1), rs.getString(2), rs.getInt(3)));
+    for (int offset = 0; offset < rows.size(); offset += 500) {
+      recordAdditions(levelId, columns, rows.subList(offset, Math.min(offset + 500, rows.size())));
+    }
+  }
+
+  private void recordAdditions(Long levelId, List<Level> columns, List<Snapshot> batch) {
+    Map<Long, Map<Long, Map<String, Object>>> saved = new LinkedHashMap<>();
+    jdbcTemplate.query("""
+        SELECT slab_id,store_level_id,price_coefficient,price,price_source FROM slab_prices
+        WHERE slab_id BETWEEN ? AND ? AND store_level_id<>?
+        """, rs -> {
+          var tier = new LinkedHashMap<String, Object>();
+          tier.put("priceCoefficient", rs.getBigDecimal("price_coefficient"));
+          tier.put("price", rs.getBigDecimal("price"));
+          tier.put("priceSource", rs.getString("price_source"));
+          saved.computeIfAbsent(rs.getLong("slab_id"), key -> new LinkedHashMap<>())
+              .put(rs.getLong("store_level_id"), tier);
+        }, batch.getFirst().slab().getId(), batch.getLast().slab().getId(), levelId);
+    for (var row : batch) {
+      var slab = row.slab();
+      var prices = saved.getOrDefault(slab.getId(), Map.of());
+      var tiers = columns.stream().map(column -> {
+        if (levelId.equals(column.id())) return row.tier();
+        var tier = prices.getOrDefault(column.id(), new LinkedHashMap<>());
+        tier.put("storeLevelId", column.id());
+        tier.put("storeLevelName", column.name());
+        return tier;
+      }).toList();
+      var snapshot = new LinkedHashMap<String, Object>();
+      snapshot.put("costPrice", slab.getCostPrice());
+      snapshot.put("guidePrice", slab.getGuidePrice());
+      snapshot.put("guidePriceCoefficient", slab.getGuidePriceCoefficient());
+      snapshot.put("tiers", tiers);
+      logs.record(slab, "PRICE_UPDATE", slab.getStatus(), slab.getStatus(), null, null, "MANUAL",
+          Map.of("价格层级", Map.of("before", List.of(), "after", List.of(row.tier())),
+              "新增级别价格快照", Map.of("after", snapshot)));
     }
   }
 
@@ -91,6 +128,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
   private List<Snapshot> snapshots(Long levelId, String name) {
     return jdbcTemplate.query("""
         SELECT s.id, s.name, s.serial_no, s.status, s.publisher_type, s.created_by_account_id,
+               s.cost_price, s.guide_price, s.guide_price_coefficient,
                p.price_coefficient, p.price, COALESCE(p.price_source, 'auto') AS price_source
         FROM slab_inventory s
         LEFT JOIN slab_prices p ON p.slab_id = s.id AND p.store_level_id = ?
@@ -100,6 +138,9 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
           var slab = new SlabInventory();
           slab.setId(rs.getLong("id"));
           slab.setName(rs.getString("name"));
+          slab.setCostPrice(rs.getBigDecimal("cost_price"));
+          slab.setGuidePrice(rs.getBigDecimal("guide_price"));
+          slab.setGuidePriceCoefficient(rs.getBigDecimal("guide_price_coefficient"));
           slab.setSerialNo(rs.getString("serial_no"));
           slab.setStatus(rs.getString("status"));
           slab.setPublisherType(rs.getString("publisher_type"));

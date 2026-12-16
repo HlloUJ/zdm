@@ -27,8 +27,16 @@
       <SalesLogFullscreen v-if="initialWarehousePrice" title="入仓价格">
         <FinishedSalesLogTable :snapshot="priceLogSnapshot(changes['入仓价格'].after)" :other="{}" price-only />
       </SalesLogFullscreen>
+      <SalesLogFullscreen v-if="addedTier?.snapshot">
+        <h4>销售规格</h4>
+        <FinishedSalesLogTable
+          :snapshot="{ ...creationSnapshot, 层级价格: addedTier.snapshot.tiers }"
+          :other="{}"
+          :added-tier-id="addedTier.id"
+        />
+      </SalesLogFullscreen>
       <FinishedCreationSnapshot
-        v-if="fullSnapshot"
+        v-else-if="fullSnapshot"
         :snapshot="creationSnapshot"
         :category-hint="changes['商品分类']?.hint"
         :media="allMediaRows"
@@ -217,8 +225,10 @@ const initialWarehousePrice = computed(
     isArrival.value &&
     !!changes.value['入仓价格'],
 );
+const detailTier = computed(() => detail.value && tierEvent(detail.value));
+const addedTier = computed(() => detailTier.value?.added ? detailTier.value : undefined);
 const displayChanges = computed(() => {
-  const event = detail.value && tierEvent(detail.value);
+  const event = detailTier.value;
   if (event?.added) return {};
   if (event) {
     // Only the comparison view reuses the original column and its position.

@@ -114,8 +114,8 @@
         <t-form-item label="级别名称" name="name"
           ><t-input v-model="formData.name" :disabled="!!editingId && !canEdit" clearable placeholder="请输入级别名称"
         /></t-form-item>
-        <t-form-item v-for="item in formPrices" :key="item.key" :label="item.label + '价格系数'" :name="item.key">
-          <DecimalInput v-model="formData[item.key]" large-number :decimal-places="2"
+        <t-form-item v-for="item in formPrices" :key="item.key" :label="item.label + '价格系数'" :name="item.key" required-mark>
+          <DecimalInput v-model="formData[item.key]" plain :decimal-places="2"
             :disabled="!!editingId && !editablePrices(original).includes(item)"
             :placeholder="'请输入' + item.label + '价格系数'" />
           <template v-if="original?.pendingPrices?.includes(item.key)" #help>
@@ -152,13 +152,24 @@
     >
       <template v-if="confirmType === 'delete'">
         <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>
-        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>
-        <p v-for="item in prices" :key="item.key">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>
-        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>
+        <p>删除后，将同步移除商品中，对应的门店级别价格（包含手动定价）。但商品信息、库存、其他门店级别价格、及历史成交记录不受影响。</p>
+        <p>受影响商品范围：</p>
+        <t-table
+          row-key="key"
+          size="small"
+          bordered
+          :data="prices.map(({ key, label }) => ({
+            key, label: key === 'finished' ? '成品现货' : label, count: deletion?.[key]?.total,
+          }))"
+          :columns="[{ colKey: 'label', title: '商品类型' }, { colKey: 'count', title: '受影响数量', align: 'right' }]"
+        >
+          <template #count="{ row }">{{ row.count == null ? '—' : row.count + ' 条' }}</template>
+        </t-table>
         <p>删除后不可恢复，请谨慎操作。</p>
       </template>
       <template v-else-if="confirmType === 'disable'">
-        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。
+        <p>是否停用门店级别“{{ confirmRow?.name }}”？</p>
+        <p>停用后，新增门店无法选择该级别，但已关联该门店级别的商家、及商品，仍可正常运营。</p>
       </template>
       <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>
     </AdminConfirmDialog>

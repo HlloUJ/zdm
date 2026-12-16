@@ -34,7 +34,13 @@ test('manages store levels under tenant store base data', async ({ page }) => {
   await main.getByRole('button', { name: '新增', exact: true }).click();
   const dialog = page.locator('.t-dialog').filter({ hasText: '新增门店级别' });
   await expect(dialog.getByText('级别编码', { exact: true })).toHaveCount(0);
+  await expect(dialog.locator('.t-input-number')).toHaveCount(0);
+  await expect(dialog.locator('.t-form__label--required')).toHaveCount(4);
   await dialog.getByPlaceholder('请输入级别名称').fill('4级');
+  await dialog.getByRole('button', { name: '确认新增' }).click();
+  for (const type of ['成品', '配件', '大板']) {
+    await expect(dialog.getByText('请输入' + type + '价格系数', { exact: true })).toBeVisible();
+  }
   for (const type of ['成品','配件','大板']) {
     await dialog.getByPlaceholder('请输入' + type + '价格系数').fill('1.25');
   }
@@ -48,6 +54,7 @@ test('manages store levels under tenant store base data', async ({ page }) => {
 
   await main.getByRole('row').filter({ hasText: '1级' }).first().getByText('编辑', { exact: true }).click();
   const editDialog = page.locator('.t-dialog').filter({ hasText: '编辑门店级别' });
+  await expect(editDialog.locator('.t-input-number')).toHaveCount(0);
   await expect(editDialog.getByText('级别编码', { exact: true })).toHaveCount(0);
 });
 
@@ -94,6 +101,9 @@ test('allows disabling a referenced store level after the precheck', async ({ pa
   const row = page.getByRole('main').getByRole('row').filter({ hasText: '1级' }).first();
   await row.getByText('停用', { exact: true }).click();
 
+  await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText(
+    '停用后，新增门店无法选择该级别，但已关联该门店级别的商家、及商品，仍可正常运营。',
+  );
   await expect(page.getByRole('button', { name: '确认停用', exact: true })).toBeVisible();
 });
 

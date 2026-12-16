@@ -125,12 +125,20 @@ class VariantPriceTierLogs {
   }
 
   void added(Kind kind, Long level, String name) {
-    snapshots(kind, level, name).forEach((product, snapshot) ->
-        record(kind, product, snapshot, List.of(), snapshot.prices, "新增价格层级「" + name + "」"));
+    var columns = levelColumns();
+    var batch = new LinkedHashMap<Product, Snapshot>();
+    snapshots(kind, level, name).forEach((product, snapshot) -> {
+      batch.put(product, snapshot);
+      if (batch.size() == 500) {
+        recordChanges(kind, level, columns, batch, Map.of(), "新增价格层级「" + name + "」", true);
+        batch.clear();
+      }
+    });
+    recordChanges(kind, level, columns, batch, Map.of(), "新增价格层级「" + name + "」", true);
   }
 
   void removed(Kind kind, Long level, String name, List<Level> columns) {
-    recordChanges(kind, level, columns, snapshots(kind, level, name), Map.of(), "移除价格层级「" + name + "」");
+    recordChanges(kind, level, columns, snapshots(kind, level, name), Map.of(), "移除价格层级「" + name + "」", false);
   }
 
   void sync(Kind kind, Long level, String name, Runnable write) {
@@ -146,18 +154,21 @@ class VariantPriceTierLogs {
       }
     });
     if (changed.isEmpty()) return;
-    var columns = jdbc.query("""
+    recordChanges(kind, level, levelColumns(), changed, updated, null, false);
+  }
+
+  private List<Level> levelColumns() {
+    return jdbc.query("""
         SELECT id, name, sort_order FROM store_levels l
         ORDER BY sort_order, id
         """, (rs, i) -> new Level(rs.getLong(1), rs.getString(2), rs.getInt(3)));
-    recordChanges(kind, level, columns, changed, updated, null);
   }
 
   private void recordChanges(Kind kind, Long level, List<Level> columns, Map<Product, Snapshot> products,
-      Map<Long, Map<String, Object>> updated, String summary) {
+      Map<Long, Map<String, Object>> updated, String summary, boolean adding) {
     if (products.isEmpty()) return;
     loadSalesContext(kind, products);
-    // Only the target tier changes. Capture the other levels and guides once for both sides.
+    // Capture context once, including empty slots, in the order at the time of the event.
     Map<Long, Map<Long, Map<String, Object>>> bySku = new LinkedHashMap<>();
     named.query("""
         SELECT t.sku_id, t.store_level_id, t.price_coefficient, t.price, t.price_source
@@ -198,17 +209,24 @@ class VariantPriceTierLogs {
           price.put("storeLevelId", column.id());
           price.put("storeLevelName", column.name());
           before.add(price);
-          after.add(price);
+          if (!adding) after.add(price);
         }
       }
-      record(kind, product, snapshot, before, after, summary);
+      // Keep the original event delta separate from the full sales table used for display.
+      if (adding) {
+        record(kind, product, snapshot, List.of(), snapshot.prices, summary, before);
+      } else {
+        record(kind, product, snapshot, before, after, summary, List.of());
+      }
     });
   }
 
   private void record(Kind kind, Product product, Snapshot snapshot,
-      List<Map<String, Object>> previous, List<Map<String, Object>> current, String tierSummary) {
+      List<Map<String, Object>> previous, List<Map<String, Object>> current, String tierSummary,
+      List<Map<String, Object>> addedSnapshot) {
     var before = snapshot.fields(product.status(), previous);
     var after = snapshot.fields(product.status(), current);
+    if (!addedSnapshot.isEmpty()) after.put("新增级别价格快照", Map.of("tiers", addedSnapshot));
     if (kind == Kind.FINISHED) {
       var item = new FinishedProduct();
       item.setId(product.id());

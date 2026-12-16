@@ -286,8 +286,12 @@ test('成品价格配置随级别统一增删、停用和排序，指导价独�
 
   const unusedSlabRow = page.getByRole('row').filter({ hasText: '区域合作店' });
   await unusedSlabRow.getByText('删除', { exact: true }).click();
-  for(const line of ['成品价格记录 2 条','配件价格记录 3 条','大板价格记录 4 条','手动定价记录','不可恢复'])
-    await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText(line);
+  const warning = page.locator('.zdm-admin-confirm-dialog:visible');
+  await expect(warning).toContainText('删除后，将同步移除商品中，对应的门店级别价格（包含手动定价）。但商品信息、库存、其他门店级别价格、及历史成交记录不受影响。');
+  await expect(warning).toContainText('受影响商品范围：');
+  await expect(warning.locator('thead th')).toHaveText(['商品类型', '受影响数量']);
+  await expect(warning.locator('tbody td')).toHaveText(['成品现货', '2 条', '配件', '3 条', '大板', '4 条']);
+  await expect(warning).toContainText('删除后不可恢复，请谨慎操作。');
   await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除门店级别“区域合作店”？');
 });
 

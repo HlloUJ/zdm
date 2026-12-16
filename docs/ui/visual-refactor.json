@@ -3433,6 +3433,20 @@
           "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
           "before": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n",
           "after": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n    const prices = changes.value['层级价格'];\n    const before = prices.before as { storeLevelId: number }[];\n    const after = before.map((row) => row.storeLevelId === event.id ? { ...row, tierRemoved: true } : row);\n    return { ...changes.value, 层级价格: { ...prices, after } };\n  }\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "      <SalesLogFullscreen v-if=\"initialWarehousePrice\" title=\"入仓价格\">\n        <FinishedSalesLogTable :snapshot=\"priceLogSnapshot(changes['入仓价格'].after)\" :other=\"{}\" price-only />\n      </SalesLogFullscreen>\n      <FinishedCreationSnapshot\n        v-if=\"fullSnapshot\"\n        :snapshot=\"creationSnapshot\"\n        :category-hint=\"changes['商品分类']?.hint\"\n        :media=\"allMediaRows\"\n",
+          "after": "      <SalesLogFullscreen v-if=\"initialWarehousePrice\" title=\"入仓价格\">\n        <FinishedSalesLogTable :snapshot=\"priceLogSnapshot(changes['入仓价格'].after)\" :other=\"{}\" price-only />\n      </SalesLogFullscreen>\n      <SalesLogFullscreen v-if=\"addedTier?.snapshot\">\n        <h4>销售规格</h4>\n        <FinishedSalesLogTable\n          :snapshot=\"{ ...creationSnapshot, 层级价格: addedTier.snapshot.tiers }\"\n          :other=\"{}\"\n          :added-tier-id=\"addedTier.id\"\n        />\n      </SalesLogFullscreen>\n      <FinishedCreationSnapshot\n        v-else-if=\"fullSnapshot\"\n        :snapshot=\"creationSnapshot\"\n        :category-hint=\"changes['商品分类']?.hint\"\n        :media=\"allMediaRows\"\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n",
+          "after": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst detailTier = computed(() => detail.value && tierEvent(detail.value));\nconst addedTier = computed(() => detailTier.value?.added ? detailTier.value : undefined);\nconst displayChanges = computed(() => {\n  const event = detailTier.value;\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n"
         }
       ]
     },
@@ -3809,6 +3823,27 @@
           "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
           "before": ".sales-log-table :deep(.sales-value-added) {\n  color: var(--td-brand-color-active);\n}\n.sales-log-table :deep(.sales-value-deleted) {\n  color: var(--td-text-color-disabled);\n  text-decoration: line-through;\n}\n",
           "after": ".sales-log-table :deep(.sales-value-added) {\n  color: var(--td-brand-color-active);\n}\n.sales-log-table :deep(.sales-value-deleted),\n.sales-log-table :deep(.sales-tier-deleted),\n.sales-log-table :deep(.sales-tier-deleted .price-source-badge) {\n  color: var(--td-text-color-disabled);\n  text-decoration: line-through;\n}\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "  snapshot: Record<string, unknown>;\n  other: Record<string, unknown>;\n  highlightChanges?: boolean;\n  priceOnly?: boolean;\n  storeMode?: boolean;\n  supplyEdit?: boolean;\n",
+          "after": "  snapshot: Record<string, unknown>;\n  other: Record<string, unknown>;\n  highlightChanges?: boolean;\n  addedTierId?: number;\n  priceOnly?: boolean;\n  storeMode?: boolean;\n  supplyEdit?: boolean;\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: deletedTier.value != null && id === deletedTier.value\n      ? () => h('span', { class: 'sales-value-deleted' }, name)\n      : props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n",
+          "after": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: props.addedTierId != null && id === props.addedTierId\n      ? () => h(Tag, { theme: 'primary', variant: 'light' }, () => name + '（新增）')\n      : deletedTier.value != null && id === deletedTier.value\n      ? () => h('span', { class: 'sales-value-deleted' }, name)\n      : props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
+          "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -16798,6 +16833,27 @@
           "stage": "before-migrations",
           "before": "    const latest = toSlabItem(await getSlabDetail(row.id));\n    if (!request.current()) return;\n    detailDrawerRow.value = latest;\n    detailPriceRows.value = buildPriceRows(latest);\n    detailDrawerVisible.value = true;\n  } catch (error) {\n    if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');\n",
           "after": "    const latest = toSlabItem(await getSlabDetail(row.id));\n    if (!request.current()) return;\n    detailDrawerRow.value = latest;\n    const savedLevels = new Set(latest.markupPrices?.map((price) => price.storeLevelId));\n    detailPriceRows.value = buildPriceRows(latest).map((row) =>\n      row.configurationId != null && !savedLevels.has(row.configurationId)\n        ? { ...row, price: '待补价', priceSource: undefined }\n        : row,\n    );\n    detailDrawerVisible.value = true;\n  } catch (error) {\n    if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n",
+          "after": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <AdminSectionCard v-if=\"addedPriceRows.length\">\n          <h3 class=\"slab-creation-title\">销售信息</h3>\n          <t-table\n            class=\"operation-log-detail__prices\"\n            row-key=\"key\"\n            :data=\"addedPriceRows\"\n            :columns=\"creationLogPriceColumns\"\n            bordered\n          >\n            <template #label=\"{ row }\">\n              <t-tag v-if=\"row.added\" theme=\"primary\" variant=\"light\">{{ row.label }}（新增）</t-tag>\n              <span v-else>{{ row.label }}</span>\n            </template>\n            <template #coefficient=\"{ row }\">\n              <t-typography-text v-if=\"row.added\" theme=\"primary\">{{ row.coefficient }}</t-typography-text>\n              <span v-else>{{ row.coefficient }}</span>\n            </template>\n            <template #price=\"{ row }\">\n              <t-space align=\"center\" size=\"small\">\n                <t-typography-text v-if=\"row.added\" theme=\"primary\">{{ row.price }}</t-typography-text>\n                <span v-else>{{ row.price }}</span>\n                <PriceSourceToggle v-if=\"row.priceSource\" :source=\"row.priceSource\" :available=\"false\" readonly />\n              </t-space>\n            </template>\n          </t-table>\n        </AdminSectionCard>\n        <div v-else-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { buildSlabPriceTierComparison } from '../shared/operationLogPriceTiers';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "  { colKey: 'coefficient', title: '价格系数' },\n  { colKey: 'price', title: '价格' },\n]);\nconst creationLogPrices = computed(() => {\n  if (!operationLogIsCreate.value) return [];\n  const rows = operationLogChangeRows.value;\n",
+          "after": "  { colKey: 'coefficient', title: '价格系数' },\n  { colKey: 'price', title: '价格' },\n]);\nconst addedPriceRows = computed(() => {\n  const event = operationLogTierEvent.value;\n  const snapshot = event?.snapshot;\n  if (!snapshot) return [];\n  const amount = (value?: number | null) => value == null ? '未填写' : Number(value).toFixed(2);\n  return [\n    { key: 'cost', label: '成本价', coefficient: '—', price: amount(snapshot.costPrice) },\n    { key: 'guide', label: '指导价', coefficient: amount(snapshot.guidePriceCoefficient), price: amount(snapshot.guidePrice) },\n    ...buildSlabPriceTierComparison([], snapshot.tiers, []).map((tier) => ({\n      key: tier.key, label: tier.label, coefficient: tier.afterCoefficient, price: tier.afterPrice,\n      priceSource: tier.afterSource, added: tier.key === String(event.id),\n    })),\n  ];\n});\nconst creationLogPrices = computed(() => {\n  if (!operationLogIsCreate.value) return [];\n  const rows = operationLogChangeRows.value;\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -19782,6 +19838,20 @@
           "stage": "before-migrations",
           "before": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);\n</script>\n\n<style scoped>\n",
           "after": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);\nconst submitLevelOnce = () => submit();\nconst confirmPrices = () => submit(reviewed.value);\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\">\n          <DecimalInput v-model=\"formData[item.key]\" large-number :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n",
+          "after": "        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 验收反馈，调整级别表单、确认提示和新增级别日志单表高亮",
+          "stage": "before-migrations",
+          "before": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>\n        <p v-for=\"item in prices\" :key=\"item.key\">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>\n        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n",
+          "after": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后，将同步移除商品中，对应的门店级别价格（包含手动定价）。但商品信息、库存、其他门店级别价格、及历史成交记录不受影响。</p>\n        <p>受影响商品范围：</p>\n        <t-table\n          row-key=\"key\"\n          size=\"small\"\n          bordered\n          :data=\"prices.map(({ key, label }) => ({\n            key, label: key === 'finished' ? '成品现货' : label, count: deletion?.[key]?.total,\n          }))\"\n          :columns=\"[{ colKey: 'label', title: '商品类型' }, { colKey: 'count', title: '受影响数量', align: 'right' }]\"\n        >\n          <template #count=\"{ row }\">{{ row.count == null ? '—' : row.count + ' 条' }}</template>\n        </t-table>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        <p>是否停用门店级别“{{ confirmRow?.name }}”？</p>\n        <p>停用后，新增门店无法选择该级别，但已关联该门店级别的商家、及商品，仍可正常运营。</p>\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n"
         }
       ]
     },
