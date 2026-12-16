@@ -249,43 +249,84 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
   await addTable();
-  const owner = cashier.locator('.owner-trigger');
-  await expect(owner).toHaveText('订单负责人：原型导购');
-  await cashier.getByRole('button', { name: '下单', exact: true }).click();
-  const review = page.getByRole('dialog', { name: '核对订单' });
-  await expect(review.getByText('订单负责人：原型导购', { exact: true })).toBeVisible();
-  await expect(review.locator('.cashier-footer-note')).toHaveCount(0);
+  const checks: string[] = [];
+  await page.route('**/api/store/sales-orders/cashier/customer', route => {
+    const data = route.request().postDataJSON();
+    expect(data.context).toBe('1:2:7');
+    expect(data.ownerAccountId).toBe('13');
+    checks.push(data.phone);
+    return route.fulfill({ json: { code: 0, data: data.phone === '123'
+      ? { found: true, name: '', purchases: 0 }
+      : { found: true, name: '王女士', purchases: 3 } } });
+  });
+  await expect(cashier.getByText('订单备注')).toHaveCount(0);
+  await expect(cashier.getByText('订单负责人')).toHaveCount(0);
+  const review = cashier.locator('.cashier-checkout');
+  const orderButton = cashier.getByRole('button', { name: '下单', exact: true });
+  await orderButton.click();
+  const owner = review.locator('.checkout-owner .t-input__inner');
+  await expect(owner).toHaveValue('原型导购');
+  await expect(review.getByRole('checkbox')).not.toBeChecked();
   await page.keyboard.press('Escape');
   await expect(review).toBeHidden();
+  await cashier.getByRole('button', { name: '定制', exact: true }).click();
+  await orderButton.click();
+  await expect(review.locator('.goods')).toContainText('定制');
   await owner.click();
   const options = page.locator('.t-select-option:visible');
   await expect(options).toHaveText(['原型导购', '同店员工']);
   await page.keyboard.press('Escape');
-  await expect(owner).toHaveText('订单负责人：原型导购');
+  await expect(owner).toHaveValue('原型导购');
   await owner.click();
   await options.filter({ hasText: '同店员工' }).click();
   await expect(options).toHaveCount(0);
-  await expect(owner).toHaveText('订单负责人：同店员工');
-  await cashier.getByRole('button', { name: '定制', exact: true }).click();
-  await cashier.getByRole('button', { name: '订单备注', exact: true }).click();
-  await page.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
-  await page.getByRole('button', { name: '确认保存', exact: true }).click();
-  await cashier.getByRole('button', { name: '下单', exact: true }).click();
-  const receipt = page.getByRole('dialog', { name: '核对订单' });
-  await expect(receipt.locator('.owner-readout')).toHaveText('订单负责人：同店员工');
-  await expect(receipt.getByText('备注：请提前联系', { exact: true })).toBeVisible();
-  const confirm = receipt.getByRole('button', { name: '确认', exact: true });
+  await expect(owner).toHaveValue('同店员工');
+  const phone = review.locator('.buyer').getByPlaceholder('请输入联系电话');
+  const detect = review.getByRole('button', { name: '检测客户及购买次数' });
+  await phone.fill('123');
+  await detect.click();
+  await expect(review.getByText('新客')).toBeVisible();
+  await expect(review.getByPlaceholder('未在客户管理模块维护姓名')).toBeVisible();
+  await phone.fill('13800008888');
+  await expect(review.getByText('新客')).toBeHidden();
+  const buyer = review.locator('.buyer').getByPlaceholder('请输入姓名');
+  await expect(buyer).toHaveValue('');
+  expect(checks).toEqual(['123']);
+  await detect.click();
+  await expect(buyer).toHaveValue('王女士');
+  await expect(review.getByText('已购买3次')).toBeVisible();
+  await review.getByText('同下单人').click();
+  await expect(review.locator('.receiver').getByPlaceholder('请输入姓名')).toHaveValue('王女士');
+  await expect(review.locator('.receiver').getByPlaceholder('请输入联系电话')).toHaveValue('13800008888');
+  const confirm = review.getByRole('button', { name: '确认下单', exact: true });
   await confirm.click();
-  await expect(receipt).toBeVisible();
+  await expect(review.getByText('请选择收货地址', { exact: true })).toBeVisible();
+  const picker = review.locator('.address-region input');
+  await picker.click();
+  for (const [i, label] of ['广东省', '佛山市', '顺德区'].entries()) {
+    await page.locator('.t-cascader__menu:visible').nth(i).getByText(label, { exact: true }).click();
+  }
+  await expect(review.getByPlaceholder('请输入街道、小区和门牌号')).toBeFocused();
+  await review.getByPlaceholder('请输入街道、小区和门牌号').fill('北滘镇8号');
+  await review.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
+  await review.getByText('返回选品').click();
+  await expect(review).toBeHidden();
+  await orderButton.click();
+  await expect(review.getByPlaceholder('请输入备注')).toHaveValue('请提前联系');
+  expect(submitted).toHaveLength(0);
+  await confirm.click();
+  await expect(review).toBeVisible();
   await expect(page.getByText(/订单暂时未能保存/)).toBeVisible();
   await confirm.click();
-  await expect(receipt).toBeHidden();
+  await expect(review).toBeHidden();
   await expect(page.getByText('订单创建成功', { exact: true })).toBeVisible();
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
-  await expect(owner).toHaveText('订单负责人：原型导购');
+  await expect(review).toHaveCount(0);
   expect(submitted[0]).toMatchObject({
     context: '1:2:7', ownerAccountId: '13', note: '请提前联系',
+    contact: { name: '王女士', phone: '13800008888', recipientName: '王女士', recipientPhone: '13800008888',
+      regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号' },
     lines: [{ product: 'finished:812003', spec: 'finished:812003:911', cents: 198000, quantity: 1, customized: true }],
   });
   expect(submitted).toHaveLength(2);

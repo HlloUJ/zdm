@@ -283,6 +283,19 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     }
   }
 
+  @Test void foreignCustomerLinkBlocksStoreExitBeforeAnOrderCanBeDetached() {
+    long target = store(), other = store(), order = previewOrder(other, null);
+    long followup = previewFollowup(target);
+    jdbc.update("""
+        UPDATE store_sales_orders SET customer_id=(SELECT customer_id FROM store_customer_followups WHERE id=?) WHERE id=?
+        """, followup, order);
+    var preview = stores.previewDelete(target);
+    assertFalse(preview.eligible());
+    assertTrue(preview.blockers().contains("该门店仍有跨组织引用，不能彻底删除"));
+    assertThrows(IllegalArgumentException.class, () -> stores.deleteStore(target, preview.planHash()));
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE id=? AND customer_id IS NOT NULL", Integer.class, order));
+  }
+
   @Test void actualCashierOrdersBlockPermanentStoreExit() {
     long target = store();
     long order = previewOrder(target, java.util.UUID.randomUUID().toString());

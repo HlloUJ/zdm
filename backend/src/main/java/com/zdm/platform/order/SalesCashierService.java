@@ -40,7 +40,13 @@ public class SalesCashierService {
   private static final String IMAGE_ACCESS = "store-order";
   private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Shanghai");
 
-  record Input(String context, String requestId, Long ownerAccountId, String note, List<LineInput> lines) {}
+  record Input(String context, String requestId, Long ownerAccountId, String note, List<LineInput> lines,
+      Contact contact) {}
+  record Contact(String name, String phone, String recipientName, String recipientPhone,
+      String regionCode, String region, String detail) {}
+  record Lookup(String context, Long ownerAccountId, String phone) {}
+  record CustomerCheck(boolean found, String name, long purchases) {}
+  private record Customer(long id, String name) {}
   record LineInput(String product, String spec, Long cents, Integer quantity, boolean customized,
                    String name, String specification, Long imageId) {}
   record Created(String id, String number) {}
@@ -115,7 +121,7 @@ public class SalesCashierService {
   }
 
   private Owner resolveOwner(CurrentIdentity store, Long accountId) {
-    if (accountId == null) accountId = store.accountId();
+    if (accountId == null) throw new IllegalArgumentException("请选择订单负责人");
     // A store administrator can retain the default without being listed as an employee.
     if (accountId.equals(store.accountId()) && store.employeeId() == null) {
       return new Owner(store.accountId().toString(), store.displayName());
@@ -124,6 +130,75 @@ public class SalesCashierService {
         (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
         store.clientCode(), store.tenantId(), store.storeId(), accountId).stream().findFirst()
         .orElseThrow(() -> new IllegalArgumentException("订单负责人已不可用，请重新选择本店在职员工"));
+  }
+
+  private static String required(String value, int limit, String field) {
+    String clean = Objects.toString(value, "").strip();
+    if (clean.isEmpty()) throw new IllegalArgumentException("请填写" + field);
+    if (clean.codePointCount(0, clean.length()) > limit) {
+      throw new IllegalArgumentException(field + "最多可输入" + limit + "个字符");
+    }
+    return clean;
+  }
+
+  private static Contact validateContact(Contact contact) {
+    if (contact == null) throw new IllegalArgumentException("请填写下单人和收货信息");
+    if (contact.regionCode() == null || !contact.regionCode().matches("[0-9]{6}")) {
+      throw new IllegalArgumentException("请选择收货地址");
+    }
+    return new Contact(required(contact.name(), 80, "下单人姓名"), required(contact.phone(), 40, "下单人联系电话"),
+        required(contact.recipientName(), 80, "收货人姓名"), required(contact.recipientPhone(), 80, "收货人联系电话"),
+        contact.regionCode(), required(contact.region(), 160, "收货地址"), required(contact.detail(), 500, "详细地址"));
+  }
+
+  private Customer findCustomer(CurrentIdentity store, long owner, String phone, boolean lock) {
+    var matches = jdbc.query("""
+        SELECT id,name FROM store_customers
+        WHERE tenant_id=? AND store_id=? AND owner_account_id=? AND phone=?
+        ORDER BY id LIMIT 2
+        """ + (lock ? " FOR UPDATE" : ""), (row, index) -> new Customer(row.getLong("id"), row.getString("name")),
+        store.tenantId(), store.storeId(), owner, phone);
+    if (matches.size() > 1) {
+      throw new IllegalArgumentException("该订单负责人名下有多位客户使用此联系电话，请先在客户管理中处理重复号码");
+    }
+    return matches.isEmpty() ? null : matches.getFirst();
+  }
+
+  @Transactional
+  public CustomerCheck checkCustomer(Lookup lookup) {
+    CurrentIdentity store = cashierStore(lookup.context());
+    resolveOwner(store, lookup.ownerAccountId());
+    DataScope.requireAccess(store, lookup.ownerAccountId());
+    String phone = required(lookup.phone(), 40, "下单人联系电话");
+    Customer customer = findCustomer(store, lookup.ownerAccountId(), phone, false);
+    if (customer == null) return new CustomerCheck(false, null, 0);
+    long count = jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders
+        WHERE tenant_id=? AND store_id=? AND owner_account_id=? AND customer_id=?
+        """, Long.class, store.tenantId(), store.storeId(), lookup.ownerAccountId(), customer.id());
+    return new CustomerCheck(true, customer.name(), count);
+  }
+
+  // Called under the same store lock and transaction as the order, even if the cashier skipped detection.
+  private long linkCustomer(CurrentIdentity store, long owner, Contact contact) {
+    Customer existing = findCustomer(store, owner, contact.phone(), true);
+    if (existing != null) return existing.id();
+    GeneratedKeyHolder key = new GeneratedKeyHolder();
+    jdbc.update(connection -> {
+      var statement = connection.prepareStatement("""
+          INSERT INTO store_customers
+            (tenant_id,store_id,owner_account_id,created_by_account_id,name,phone,requirement,remark)
+          VALUES (?,?,?,?,?,?,'','')
+          """, Statement.RETURN_GENERATED_KEYS);
+      statement.setLong(1, store.tenantId());
+      statement.setLong(2, store.storeId());
+      statement.setLong(3, owner);
+      statement.setLong(4, store.accountId());
+      statement.setString(5, contact.name());
+      statement.setString(6, contact.phone());
+      return statement;
+    }, key);
+    return Objects.requireNonNull(key.getKey()).longValue();
   }
 
   @Transactional(readOnly = true)
@@ -150,7 +225,9 @@ public class SalesCashierService {
     List<Line> lines = resolveLines(store, input.lines());
     BigDecimal total = total(lines);
     Owner owner = resolveOwner(store, input.ownerAccountId());
-    Created created = insertOrder(store, owner, request, note, total);
+    Contact contact = validateContact(input.contact());
+    long customerId = linkCustomer(store, input.ownerAccountId(), contact);
+    Created created = insertOrder(store, owner, request, note, total, customerId, contact);
     long orderId = Long.parseLong(created.id());
     Map<String, Long> images = new LinkedHashMap<>();
     for (int position = 0; position < lines.size(); position++) {
@@ -239,7 +316,8 @@ public class SalesCashierService {
     return BigDecimal.valueOf(cents, 2);
   }
 
-  private Created insertOrder(CurrentIdentity store, Owner owner, String request, String note, BigDecimal total) {
+  private Created insertOrder(CurrentIdentity store, Owner owner, String request, String note, BigDecimal total,
+      long customerId, Contact contact) {
     Instant time = Instant.now();
     LocalDateTime at = LocalDateTime.ofInstant(time, STORE_ZONE);
     for (int attempt = 0; attempt < 32; attempt++) {
@@ -251,12 +329,16 @@ public class SalesCashierService {
           var statement = connection.prepareStatement("""
               INSERT INTO store_sales_orders
                 (tenant_id,store_id,order_no,status,owner_account_id,owner_name,created_by_account_id,creator_name,
-                 total_amount,created_at,updated_at,status_at,order_note,cashier_request_id)
-              VALUES (?,?,?,'pending',?,?,?,?,?,?,?,?,?,?)
+                 total_amount,created_at,updated_at,status_at,order_note,cashier_request_id,
+                 customer_id,customer_name,customer_phone,recipient_name,recipient_phone,
+                 delivery_region_code,delivery_region,delivery_detail)
+              VALUES (?,?,?,'pending',?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?)
               """, Statement.RETURN_GENERATED_KEYS);
           int parameter = 0;
           for (Object value : List.of(store.tenantId(), store.storeId(), number, Long.valueOf(owner.id()),
-              owner.name(), store.accountId(), store.displayName(), total, at, at, at, note, request)) {
+              owner.name(), store.accountId(), store.displayName(), total, at, at, at, note, request,
+              customerId, contact.name(), contact.phone(), contact.recipientName(), contact.recipientPhone(),
+              contact.regionCode(), contact.region(), contact.detail())) {
             statement.setObject(++parameter, value);
           }
           return statement;

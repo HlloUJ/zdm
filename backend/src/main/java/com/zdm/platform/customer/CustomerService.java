@@ -142,6 +142,8 @@ public class CustomerService {
       throw new FieldValidationException("ownerAccountId", "请选择当前门店有效的归属人");
     }
     String callingCode=validateContact(p,null);
+    lockStore(i);
+    requireAvailable(i, p.ownerAccountId(), p.phone(), null, "phone");
     long id = insert("INSERT INTO store_customers(tenant_id,store_id,name,phone,wechat,requirement,remark,owner_account_id,created_by_account_id,nationality,phone_region,calling_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         i.tenantId(),i.storeId(),text(p.name()),phoneText(p.phone()),text(p.wechat()),text(p.requirement()),text(p.remark()),p.ownerAccountId(),i.accountId(),text(p.nationality()),text(p.phoneRegion()),callingCode);
     // Creation may explicitly select another owner; later reads still enforce the configured data scope.
@@ -150,11 +152,13 @@ public class CustomerService {
   }
   @Transactional
   public Customer update(Long id, CustomerRequests.Profile p) {
+    lockStore(identity());
     Customer c=accessible(id,true); permission(c.status(),"edit");
     if (validOwnerCandidates(identity()).stream().noneMatch(o -> Objects.equals(o.accountId(),p.ownerAccountId()))) {
       throw new FieldValidationException("ownerAccountId", "请选择当前门店有效的归属人");
     }
     String callingCode=validateContact(p,c);
+    requireAvailable(identity(), p.ownerAccountId(), p.phone(), id, "phone");
     jdbc.update("UPDATE store_customers SET name=?,phone=?,wechat=?,requirement=?,remark=?,owner_account_id=?,nationality=?,phone_region=?,calling_code=? WHERE id=?",
         text(p.name()),phoneText(p.phone()),text(p.wechat()),text(p.requirement()),text(p.remark()),p.ownerAccountId(),text(p.nationality()),text(p.phoneRegion()),callingCode,id);
     // The pre-update owner is authorized above; later requests use the newly persisted owner.
@@ -165,6 +169,26 @@ public class CustomerService {
   public CustomerContactRegions.Catalogue contactCatalogue(String status) {
     permission(status,"view"); return contactRegions.catalogue();
   }
+  // Acquire the same store lock as cashier submission before checking even a previously absent phone.
+  private void lockStore(CurrentIdentity store) {
+    if (jdbc.queryForList("""
+        SELECT id FROM stores WHERE tenant_id=? AND id=? AND status='enabled' FOR UPDATE
+        """, Long.class, store.tenantId(), store.storeId()).isEmpty()) {
+      throw new AccessDeniedException("门店不可用");
+    }
+  }
+
+  private void requireAvailable(CurrentIdentity store, Long owner, String phone, Long exceptId, String field) {
+    if (text(phone).isEmpty()) return;
+    if (!jdbc.queryForList("""
+        SELECT id FROM store_customers
+        WHERE tenant_id=? AND store_id=? AND owner_account_id=? AND phone=? AND id<>?
+        LIMIT 1 FOR UPDATE
+        """, Long.class, store.tenantId(), store.storeId(), owner, phone, exceptId == null ? 0L : exceptId).isEmpty()) {
+      throw new FieldValidationException(field, "该归属人名下已存在相同联系电话的客户");
+    }
+  }
+
   private static String phoneText(String value) { return value == null ? "" : value; }
   private String validateContact(CustomerRequests.Profile p, Customer previous) {
     contactRegions.nationality(text(p.nationality()));
@@ -240,6 +264,7 @@ public class CustomerService {
     if (ids.isEmpty() || (!batch && ids.size()!=1) || ids.size()!=request.ids().size()) {
       throw new IllegalArgumentException("请选择有效的客户档案");
     }
+    if ("assign".equals(request.action())) lockStore(identity());
     List<Customer> records=new ArrayList<>();
     for (Long id:ids) {
       Customer c=accessible(id,true);
@@ -253,6 +278,16 @@ public class CustomerService {
     if ("archive".equals(request.action()) && !"daily".equals(request.status())
         || List.of("restore","purge").contains(request.action()) && !"archived".equals(request.status())) {
       throw new IllegalArgumentException("当前客户状态不允许此操作");
+    }
+    if ("assign".equals(request.action())) {
+      CurrentIdentity store = identity();
+      var numbers = new java.util.HashSet<String>();
+      for (Customer c : records) {
+        if (!text(c.phone()).isEmpty() && !numbers.add(c.phone())) {
+          throw new FieldValidationException("ownerAccountId", "所选客户中有相同联系电话，不能调整至同一归属人");
+        }
+        requireAvailable(store, request.ownerAccountId(), c.phone(), c.id(), "ownerAccountId");
+      }
     }
     for (Customer c:records) {
       switch(request.action()) {

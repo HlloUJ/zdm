@@ -32,6 +32,11 @@ public class SalesCashierController {
     return ApiResponse.ok(cashier.owners(context));
   }
 
+  @PostMapping("/cashier/customer")
+  public ApiResponse<SalesCashierService.CustomerCheck> customer(@RequestBody SalesCashierService.Lookup lookup) {
+    return ApiResponse.ok(cashier.checkCustomer(lookup));
+  }
+
   @GetMapping("/cashier/catalog")
   public ApiResponse<SalesCashierCatalog.Result> catalog(@RequestParam String context,
       @RequestParam(required = false) String keyword, @RequestParam(required = false) String product) {
