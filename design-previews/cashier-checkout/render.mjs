@@ -2,8 +2,8 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--(?:0[6-9]|10)$/.test(arg));
-const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9,10];
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|10|11)$/.test(arg));
+const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9,10,11];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -186,6 +186,108 @@ async function checkContactInputs(page,wait) {
   await page.reload();
   await wait();
 }
+async function checkOwnerAndNote(page,wait){
+  const entry=page.locator('.entry');
+  const owner=entry.locator('.staff-field');
+  const note=entry.locator('.checkout-remark textarea');
+  const name=page.locator('.buyer input').last();
+  const tag=page.locator('.buyer .t-tag');
+  const detect=page.locator('.detect');
+  const same=page.locator('.same');
+  const capture=async (file,clip)=>{
+    await page.mouse.move(2,2);
+    await wait();
+    await page.screenshot({path:fileURLToPath(new URL(file,review)),clip,animations:'disabled'});
+  };
+  const selectedOwner=async()=>owner.evaluate(el=>[el.innerText,...Array.from(el.querySelectorAll('input'),input=>input.value+' '+input.placeholder)].join(' '));
+  assert.match(await selectedOwner(),/林晓雨/);
+  assert.equal(await note.inputValue(),'');
+  assert.equal(await page.locator('.goods .meta').count(),0);
+  assert.equal(await same.locator('input').isChecked(),false);
+  for(const [width,height] of [[1745,860],[1366,768],[1440,900]]){
+    await page.setViewportSize({width,height});
+    await wait();
+    const metrics=await entry.evaluate(el=>{
+      const box=s=>el.querySelector(s).getBoundingClientRect();
+      const sheet=el.getBoundingClientRect();
+      return {overflow:el.scrollHeight-el.clientHeight,owner:box('.checkout-owner').bottom,buyer:box('.buyer').top,
+        address:box('.fields').bottom,remark:box('.checkout-remark').top,textarea:box('textarea').bottom,
+        end:sheet.bottom,confirm:document.querySelector('.confirm').getBoundingClientRect().bottom};
+    });
+    console.log(width,metrics);
+    assert.ok(metrics.owner<metrics.buyer && metrics.address<=metrics.remark);
+    assert.ok(metrics.overflow<=0 && metrics.textarea<=metrics.end && metrics.confirm<=height);
+  }
+  assert.equal(await entry.locator('.t-form__label--required').count(),7);
+  const fields=entry.locator('.t-form__item');
+  const phone=page.locator('.buyer input').first();
+  const submit=page.locator('.confirm:visible');
+  const messages=page.locator('.t-message:visible');
+  await owner.locator('.t-select').hover();
+  await owner.locator('.t-input__clear:visible,.t-input__suffix-clear:visible,.t-icon-close-circle-filled:visible,.t-icon-close-circle:visible').first().click();
+  await detect.click();
+  await wait();
+  assert.equal(await tag.count(),0);
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await messages.count(),1);
+  assert.equal((await messages.innerText()).trim(),'请选择订单负责人');
+  assert.equal(await entry.locator('.t-is-error').count(),0);
+  await capture('11-warning.png');
+  await messages.first().waitFor({state:'hidden',timeout:6500});
+  await phone.fill('');
+  await submit.click();
+  await wait();
+  assert.equal(await messages.count(),1);
+  assert.equal((await messages.innerText()).trim(),'表单校验未通过，请检查标红字段');
+  await capture('11-errors.png');
+  console.log('标红字段',await entry.locator('.t-is-error').evaluateAll(els=>els.map(el=>el.closest('.t-form__item')?.innerText)));
+  assert.equal(await entry.locator('.t-form__item:has(.t-is-error)').count(),7);
+  for(const [i,text] of ['请选择订单负责人','请输入手机号码','请输入姓名','请输入收货人','请输入联系电话','请选择收货地址','请输入详细地址'].entries()){
+    assert.ok((await fields.nth(i).innerText()).includes(text),text);
+  }
+  await page.reload();
+  await wait();
+  console.log('七个必填标记、检测前置警告、提交汇总和字段文案通过');
+  await detect.click();
+  assert.equal(await name.inputValue(),'王晓宁');
+  await same.click();
+  await note.fill('送货前一天电话联系，电梯入户。');
+  await owner.locator('.t-select').click();
+  await page.locator('.t-select-option:visible').first().waitFor();
+  await capture('11-owner.png',await entry.boundingBox());
+  await page.locator('.t-select-option:visible').filter({hasText:'周明'}).click();
+  await wait();
+  assert.match(await selectedOwner(),/周明/);
+  assert.equal(await name.inputValue(),'');
+  assert.equal(await tag.count(),0);
+  assert.equal(await page.locator('.receiver input').first().inputValue(),'');
+  await page.locator('.buyer input').first().fill('13800007777');
+  await detect.click();
+  assert.equal(await name.inputValue(),'周女士');
+  assert.equal(await page.locator('.receiver input').first().inputValue(),'周女士');
+  await page.getByRole('button',{name:'返回选品'}).click();
+  await page.locator('.cashier-order-actions__submit:visible').waitFor();
+  const panel=page.locator('.order-panel:visible');
+  assert.doesNotMatch(await panel.innerText(),/订单负责人|订单备注|送货前一天/);
+  assert.equal(await panel.locator('.cashier-footer-note,[aria-label="删除订单备注"],.owner-caption').count(),0);
+  assert.equal(await panel.getByRole('button',{name:'手动添加',exact:true}).count(),1);
+  await capture('11-catalog.png');
+  await page.locator('.cashier-order-actions__submit:visible').click();
+  await wait();
+  assert.match(await selectedOwner(),/周明/);
+  assert.equal(await note.inputValue(),'送货前一天电话联系，电梯入户。');
+  await note.fill('试'.repeat(200));
+  assert.equal((await note.inputValue()).length,200);
+  await note.fill('');
+  await entry.locator('.t-cascader').first().click();
+  for(const [idx,text] of ['广东省','佛山市','顺德区'].entries()){
+    await page.locator('.t-cascader__menu:visible').nth(idx).getByText(text,{exact:true}).click();
+  }
+  await page.locator('.fields input').last().fill('北滘镇悦庭花园 3 栋 1201 室');
+  await page.mouse.move(2,2);
+  await wait();
+  console.log('切换负责人、重新检测、备注及返回选品保留检查通过');
+}
 const browser=await chromium.launch();
 const errors=[];
 try{
@@ -302,7 +404,9 @@ try{
       await page.locator('.place.chosen .t-link').click();
       assert.equal(await page.locator('.receiver input').first().inputValue(),'李文静');
     }
-    if(i===10){
+    if(i===11){
+      await checkOwnerAndNote(page,wait);
+    }else if(i===10){
       await checkContactInputs(page,wait);
     }else{
       const same=page.locator('.same');
@@ -322,7 +426,11 @@ try{
     await wait();
     await page.locator('.cashier-order-actions__submit:visible').click();
     await page.locator('.contact:visible').waitFor();
-    if(i===10){
+    if(i===11){
+      assert.equal(await page.locator('.checkout-remark textarea').inputValue(),'');
+      assert.match(await page.locator('.staff-field').evaluate(el=>el.innerText+' '+el.querySelector('input').value),/林晓雨/);
+    }
+    if(i===10 || i===11){
       assert.equal(await page.locator('.same input').isChecked(),false);
       assert.equal(await page.locator('.buyer input').last().inputValue(),'');
       assert.equal(await page.locator('.buyer .t-tag').count(),0);

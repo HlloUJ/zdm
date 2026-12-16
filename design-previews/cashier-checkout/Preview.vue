@@ -5,7 +5,7 @@ import CashierBrand from '@/pages/order/sales/CashierBrand.vue';
 import CatalogSearchResults from '@/pages/order/sales/cashier/CatalogSearchResults.vue';
 import BundleOrderPanel from '@/pages/order/sales/cashier/BundleOrderPanel.vue';
 import {money} from '@/pages/order/sales/cashier/model';
-import {compact,lines,products,ids,note,owner,total,count} from './order';
+import {checkoutFields,compact,lines,products,ids,note,owner,total,count} from './order';
 import Goods from './Goods.vue';
 import Contact from './Contact.vue';
 import './layout.css';
@@ -13,6 +13,10 @@ import './layout.css';
 const plan=Number(new URLSearchParams(location.search).get('plan')) || 1;
 const modal=plan===1 || plan===3;
 const review=ref(true);
+const contact=ref<InstanceType<typeof Contact>>();
+async function confirmCheckout(){
+  if(!checkoutFields || await contact.value?.validateCheckout()) done.value=true;
+}
 const done=ref(false);
 const version=ref(0);
 const embed=computed(()=>plan===4 && review.value);
@@ -44,8 +48,8 @@ function again(){done.value=false;version.value++;review.value=false;keyword.val
             <div v-if="!results.length" class="catalog-empty">未找到商品</div>
           </div></div>
         </section>
-        <BundleOrderPanel v-if="!embed" :lines="lines" :total="total" :order-note="note" :drop-active="false" :incoming="false" @review="review=true">
-          <template #owner><span class="owner-caption">订单负责人：{{owner}}</span></template>
+        <BundleOrderPanel v-if="!embed" :lines="lines" :total="total" :order-note="checkoutFields ? '' : note" :drop-active="false" :incoming="false" @review="review=true">
+          <template v-if="!checkoutFields" #owner><span class="owner-caption">订单负责人：{{owner}}</span></template>
         </BundleOrderPanel>
         <section v-show="embed" v-if="plan===4" class="sheet fourth">
           <Goods foot/>
@@ -72,7 +76,7 @@ function again(){done.value=false;version.value++;review.value=false;keyword.val
         </template>
       </t-dialog>
       <section v-if="!modal && plan!==4" v-show="review" class="full" :class="{wide:plan===5,combined:plan===6 || compact,compact}">
-        <div class="sheet entry"><Contact :key="version" :plan="plan"/></div>
+        <div class="sheet entry"><Contact ref="contact" :key="version" :plan="plan"/></div>
         <div class="sheet summary"><Goods :table="plan===5" /></div>
         <div class="sheet checkout-foot">
           <div v-if="plan===7" class="cashier-order-summary">
@@ -81,7 +85,7 @@ function again(){done.value=false;version.value++;review.value=false;keyword.val
           </div>
           <div v-else class="amount">订单总价<strong>{{money(total)}}</strong><span v-if="plan!==6 && !compact">数量合计 {{count}} 件</span></div>
           <div class="buttons"><t-button size="large" theme="default" @click="review=false">返回选品</t-button>
-          <t-button size="large" class="confirm" @click="done=true">确认下单</t-button></div>
+          <t-button size="large" class="confirm" @click="confirmCheckout">确认下单</t-button></div>
         </div>
       </section>
     </div>

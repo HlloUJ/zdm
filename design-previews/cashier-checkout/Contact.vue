@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
-import { buyer,places,compact,findCustomer,previousPurchases } from './order';
+import { Form, FormItem } from 'tdesign-vue-next';
+import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
+import { rejectFormSubmission } from '@/utils/submitValidation';
+import CheckoutField from './CheckoutField.vue';
+import { UserBusinessIcon, FileEditIcon, SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
+import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,owner,staffOptions } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
-const manualCheck=props.plan===10;
+const manualCheck=props.plan===10 || checkoutFields;
+const responsible=ref(owner);
+const remark=ref('');
 const customer=reactive({...buyer,name:manualCheck?'':buyer.name});
 const other=reactive(props.plan===5?{...places[1]}:{name:'',tel:''});
 const same=ref(!manualCheck && props.plan!==5);
@@ -38,11 +44,33 @@ const pasted=ref(sample);
 const warning=ref('');
 const match=computed(()=>{
   if(!compact || (manualCheck && checkedPhone.value!==customer.tel)) return undefined;
-  return findCustomer(customer.tel);
+  return findCustomer(customer.tel,responsible.value);
 });
 const saved=computed(()=>compact ? !!match.value : customer.tel===buyer.tel && customer.name===buyer.name);
 const nameHint=computed(()=>match.value && !match.value.name ? '未在客户管理模块维护姓名' : '请输入姓名');
+const checkoutForm=ref();
+const data=reactive({responsible, phone:computed(()=>customer.tel), buyerName:computed(()=>customer.name),
+  recipientName,recipientPhone,region,detail});
+const submitted=ref(false);
+const required=(message:string)=>[{required:true,whitespace:true,message,trigger:submitted.value?'change':'submit'}];
+const formProps=computed(()=>checkoutFields?{data,labelAlign:'top',scrollToFirstError:'',rules:{
+  responsible:required('请选择订单负责人'),phone:required('请输入手机号码'),buyerName:required('请输入姓名'),
+  recipientName:required('请输入收货人'),recipientPhone:required('请输入联系电话'),
+  region:required('请选择收货地址'),detail:required('请输入详细地址'),
+}}:{});
+async function validateCheckout(){
+  if(!checkoutFields) return true;
+  const result=await checkoutForm.value.validate({trigger:'all'});
+  submitted.value=true;
+  return result===true || rejectFormSubmission(checkoutForm.value);
+}
+defineExpose({validateCheckout});
+
 function detect(){
+  if(checkoutFields && !responsible.value){
+    adminFeedback.warning('请选择订单负责人');
+    return;
+  }
   if(withDetection){
     if(!canCheck.value) return;
     checkedPhone.value=customer.tel;
@@ -57,13 +85,23 @@ function choose(i:number){
   region.value=p.region;
   detail.value=p.detail;
 }
-function changePhone(value:string){
-  const previousMatch=manualCheck && checkedPhone.value ? findCustomer(checkedPhone.value) : undefined;
+function invalidateCustomer(){
+  const previousMatch=checkedPhone.value ? findCustomer(checkedPhone.value,responsible.value) : undefined;
   checkedPhone.value='';
+  if(previousMatch?.name && customer.name===previousMatch.name) customer.name='';
+}
+function changeResponsible(value:unknown){
+  const selected=typeof value==='string'?value:'';
+  if(responsible.value===selected) return;
+  invalidateCustomer();
+  responsible.value=selected;
+}
+function changePhone(value:string){
   if(manualCheck){
-    if(previousMatch?.name && customer.name===previousMatch.name) customer.name='';
+    invalidateCustomer();
     return;
   }
+  checkedPhone.value='';
   if(compact){
     customer.name=findCustomer(value)?.name ?? '';
     region.value='';
@@ -91,7 +129,14 @@ function recognize(){
 }
 </script>
 <template>
-  <div class="contact" :class="{horizontal:plan===5}">
+  <component :is="checkoutFields ? Form : 'div'" ref="checkoutForm" v-bind="formProps" class="contact" :class="{horizontal:plan===5}">
+    <section v-if="checkoutFields" class="section-title checkout-owner">
+      <h3><UserBusinessIcon/></h3>
+      <FormItem class="staff-field" name="responsible" label="订单负责人" label-align="left" label-width="116px" required-mark>
+        <t-select clearable :value="responsible" :options="staffOptions" aria-label="订单负责人"
+          placeholder="请选择订单负责人" @change="changeResponsible" />
+      </FormItem>
+    </section>
     <section class="buyer">
       <div class="section-title">
         <h3><UserIcon/>下单人</h3>
@@ -101,19 +146,19 @@ function recognize(){
         <t-tag v-else-if="saved" variant="light" theme="success" size="small">老客户</t-tag>
       </div>
       <div class="pair">
-        <label>手机号码
+        <CheckoutField label="手机号码" name="phone">
           <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="!manualCheck && detect()">
             <template v-if="compact" #suffix-icon>
               <t-button variant="text" theme="primary" size="small" shape="square" class="detect"
-                :disabled="withDetection && !canCheck"
+                :disabled="withDetection && !canCheck && (!checkoutFields || !!responsible)"
                 :title="withDetection?'检测客户及购买次数':'检测订单负责人名下的客户'"
                 :aria-label="withDetection?'检测客户及购买次数':'检测订单负责人名下的客户'" @click.prevent="detect">
                 <template #icon><SearchIcon /></template>
               </t-button>
             </template>
           </t-input>
-        </label>
-        <label>姓名<t-input v-model="customer.name" @change="history=false" :placeholder="nameHint" /></label>
+        </CheckoutField>
+        <CheckoutField label="姓名" name="buyerName"><t-input v-model="customer.name" @change="history=false" :placeholder="nameHint" /></CheckoutField>
       </div>
     </section>
     <section class="shipping">
@@ -139,19 +184,23 @@ function recognize(){
           <div><span>{{warning || '识别后请核对下方收货信息'}}</span><t-button size="small" variant="outline" theme="primary" class="recognize" @click="recognize">识别并填入</t-button></div>
         </div>
         <div v-if="manualCheck || !same" class="pair receiver">
-          <label>收货人<t-input v-model="recipientName" placeholder="请输入收货人" /></label>
-          <label>联系电话<t-input v-model="recipientPhone" placeholder="请输入联系电话" /></label>
+          <CheckoutField label="收货人" name="recipientName"><t-input v-model="recipientName" placeholder="请输入收货人" /></CheckoutField>
+          <CheckoutField label="联系电话" name="recipientPhone"><t-input v-model="recipientPhone" placeholder="请输入联系电话" /></CheckoutField>
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div class="fields">
-          <label v-if="withDetection">收货地址
+          <CheckoutField v-if="withDetection" label="收货地址" name="region">
             <t-cascader v-model="region" :options="chinaRegionOptions" :keys="chinaRegionKeys"
               clearable filterable placeholder="请选择省 / 市 / 区" />
-          </label>
+          </CheckoutField>
           <label v-else>{{compact?'收货地址':'所在地区'}}<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
-          <label>详细地址<t-input v-model="detail" placeholder="请输入街道、小区和门牌号" /></label>
+          <CheckoutField label="详细地址" name="detail"><t-input v-model="detail" placeholder="请输入街道、小区和门牌号" /></CheckoutField>
         </div>
       </template>
     </section>
-  </div>
+    <section v-if="checkoutFields" class="checkout-remark">
+      <div class="section-title"><h3><FileEditIcon/>订单备注</h3></div>
+      <t-textarea v-model="remark" aria-label="订单备注" placeholder="请输入备注" :maxlength="200" :autosize="{}" />
+    </section>
+  </component>
 </template>

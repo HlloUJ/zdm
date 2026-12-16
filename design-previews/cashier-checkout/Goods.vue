@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SingleLine from './SingleLine.vue';
-import { refined, compact, count, lines, note, owner, total } from './order';
+import { checkoutFields, refined, compact, count, lines, note, owner, total } from './order';
 import { money } from '@/pages/order/sales/cashier/model';
 defineProps<{table?:boolean; foot?:boolean}>();
 </script>
@@ -32,7 +32,7 @@ defineProps<{table?:boolean; foot?:boolean}>();
         <b>{{money(item.cents*item.quantity)}}</b>
       </div>
     </div>
-    <div class="meta">
+    <div v-if="!checkoutFields" class="meta">
       <div>订单负责人 <b>{{owner}}</b></div>
       <SingleLine v-if="refined" class="order-remark" prefix="备注：" :text="note"/>
       <div v-else>订单备注 <b>{{note}}</b></div>

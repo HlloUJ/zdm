@@ -11,7 +11,17 @@ const results = await build({
   root,
   configFile: false,
   logLevel: 'warn',
-  plugins: [vue()],
+  plugins: [{
+    // 只对预览编译时的模板加开关，保留旧稿和正式收银台。
+    name: 'preview-note-entry',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/pages/order/sales/cashier/BundleOrderPanel.vue')) return;
+      const note = /<t-button [^>]*>订单备注<\/t-button>/;
+      if (!note.test(code)) throw Error('收银台备注入口已变化');
+      return code.replace(note, button => button.replace('<t-button ', '<t-button v-if="$slots.owner" '));
+    },
+  }, vue()],
   resolve: {
     alias: { '@': join(sourceRoot, 'src') },
     dedupe: ['vue', 'tdesign-vue-next', 'tdesign-icons-vue-next'],

@@ -19,7 +19,8 @@ const sample = [
   ['米色洞石一体盆浴室柜','浅米色 / 900 mm',basin,2000,1],
 ] as const;
 const plan=Number(new URLSearchParams(location.search).get('plan'));
-export const refined=plan===8 || plan===9 || plan===10;
+export const checkoutFields=plan===11;
+export const refined=plan===8 || plan===9 || plan===10 || checkoutFields;
 export const compact=plan===7 || refined;
 const goods=compact?sample:sample.slice(0,3);
 export const products:Product[] = goods.map(([name,spec,url,price],i) => ({
@@ -39,6 +40,7 @@ export const note=refined
   ? '送货前一天电话联系，电梯入户。请在工作日上午十点后送达，餐桌与岛台分开包装，搬运时注意保护门框和客厅木地板。'
   : '送货前一天电话联系，电梯入户';
 export const owner='林晓雨';
+export const staffOptions=[owner,'周明','陈佳宁','王思远','刘洋','赵欣'].map(name=>({value:name,label:name}));
 export const buyer={name:'王晓宁',tel:'13800008888'};
 // 仅展示订单负责人名下的模拟客户。相同组织内其他负责人的记录不匹配。
 const contacts=[
@@ -46,8 +48,8 @@ const contacts=[
   {owner,tel:'13800006666',name:''},
   {owner:'周明',tel:'13800007777',name:'周女士'},
 ];
-export function findCustomer(phone:string){
-  return contacts.find(row=>row.owner===owner && row.tel===phone);
+export function findCustomer(phone:string, responsible=owner){
+  return contacts.find(row=>row.owner===responsible && row.tel===phone);
 }
 // 模拟本次开单之前的购买记录。客户资料是否存在不决定购买次数。
 const purchases = new Map([
