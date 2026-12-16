@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
-import { buyer,places,compact,findCustomer } from './order';
+import { buyer,places,compact,findCustomer,previousPurchases } from './order';
+import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
 const customer=reactive({...buyer});
 const other=reactive(props.plan===5?{...places[1]}:{name:'',tel:''});
 const same=ref(props.plan!==5);
-const region=ref(places[0].region);
+const withDetection=props.plan===9;
+const region=ref(withDetection?'440606':places[0].region);
+const checkedPhone=ref('');
+const canCheck=computed(()=>/^1\d{10}$/.test(customer.tel));
+const purchaseCount=computed(()=>checkedPhone.value && checkedPhone.value===customer.tel
+  ? previousPurchases(customer.tel) : null);
 const detail=ref(places[0].detail);
 const selected=ref(0);
 const history=ref(props.plan===3);
@@ -18,6 +24,10 @@ const match=computed(()=>compact ? findCustomer(customer.tel) : undefined);
 const saved=computed(()=>compact ? !!match.value : customer.tel===buyer.tel && customer.name===buyer.name);
 const nameHint=computed(()=>match.value && !match.value.name ? '未在客户管理模块维护姓名' : '请输入姓名');
 function detect(){
+  if(withDetection){
+    if(!canCheck.value) return;
+    checkedPhone.value=customer.tel;
+  }
   if(match.value?.name) customer.name=match.value.name;
 }
 function choose(i:number){
@@ -29,6 +39,7 @@ function choose(i:number){
   detail.value=p.detail;
 }
 function changePhone(value:string){
+  checkedPhone.value='';
   if(compact){
     customer.name=findCustomer(value)?.name ?? '';
     region.value='';
@@ -60,14 +71,19 @@ function recognize(){
     <section class="buyer">
       <div class="section-title">
         <h3><UserIcon/>下单人</h3>
-        <t-tag v-if="saved" variant="light" theme="success" size="small">老客户</t-tag>
+        <template v-if="withDetection">
+          <t-tag v-if="purchaseCount!==null" variant="light" :theme="purchaseCount===0?'success':'primary'" size="small" aria-live="polite">{{purchaseCount===0?'新客':'已购买'+purchaseCount+'次'}}</t-tag>
+        </template>
+        <t-tag v-else-if="saved" variant="light" theme="success" size="small">老客户</t-tag>
       </div>
       <div class="pair">
         <label>手机号码
           <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="detect">
             <template v-if="compact" #suffix-icon>
               <t-button variant="text" theme="primary" size="small" shape="square" class="detect"
-                title="检测订单负责人名下的客户" aria-label="检测订单负责人名下的客户" @click.prevent="detect">
+                :disabled="withDetection && !canCheck"
+                :title="withDetection?'检测客户及购买次数':'检测订单负责人名下的客户'"
+                :aria-label="withDetection?'检测客户及购买次数':'检测订单负责人名下的客户'" @click.prevent="detect">
                 <template #icon><SearchIcon /></template>
               </t-button>
             </template>
@@ -104,7 +120,11 @@ function recognize(){
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div class="fields">
-          <label>{{compact?'收货地址':'所在地区'}}<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
+          <label v-if="withDetection">收货地址
+            <t-cascader v-model="region" :options="chinaRegionOptions" :keys="chinaRegionKeys"
+              clearable filterable placeholder="请选择省 / 市 / 区" />
+          </label>
+          <label v-else>{{compact?'收货地址':'所在地区'}}<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
           <label>详细地址<t-input v-model="detail" placeholder="请输入街道、小区和门牌号" /></label>
         </div>
       </template>

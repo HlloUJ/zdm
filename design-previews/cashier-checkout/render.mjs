@@ -2,8 +2,8 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--0[678]$/.test(arg));
-const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8];
+const variant=process.argv.find(arg=>/^--0[6789]$/.test(arg));
+const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -48,6 +48,56 @@ async function checkDetails(page, width) {
     await tip.waitFor({state:'hidden'});
   }
 }
+async function checkRegionsAndPurchases(page, wait) {
+  const tag=page.locator('.buyer .t-tag');
+  const phone=page.locator('.buyer input').first();
+  const button=page.locator('.detect');
+  const region=page.locator('.fields .t-cascader').first();
+  const menu=page.locator('.t-cascader__menu:visible');
+  assert.equal(await tag.count(),0);
+  await button.click();
+  assert.equal(await tag.innerText(),'已购买3次');
+  assert.ok(await tag.evaluate(el=>el.classList.contains('t-tag--primary')));
+  await region.click();
+  await menu.nth(2).waitFor();
+  await page.mouse.move(3,3);
+  await wait();
+  assert.equal(await menu.first().getByText('广东省',{exact:true}).count(),1);
+  assert.equal(await menu.first().getByText('浙江省',{exact:true}).count(),1);
+  assert.ok((await menu.nth(2).innerText()).includes('顺德区'));
+  const addressCard=await page.locator('.entry').boundingBox();
+  const panel=await page.locator('.t-cascader__panel:visible').first().boundingBox();
+  const bottom=Math.max(addressCard.y+addressCard.height, panel.y+panel.height+14);
+  await page.screenshot({path:fileURLToPath(new URL('09-region.png',review)),clip:{...addressCard,height:bottom-addressCard.y},animations:'disabled'});
+  for(const [level,label] of ['浙江省','杭州市','西湖区'].entries()){
+    await menu.nth(level).getByText(label,{exact:true}).click();
+  }
+  await menu.first().waitFor({state:'hidden'});
+  await wait();
+  const selected=await region.evaluate(el=>[el.innerText,...Array.from(el.querySelectorAll('input'),n=>n.value+' '+n.placeholder)].join(' '));
+  assert.match(selected,/浙江省.*杭州市.*西湖区/);
+  assert.doesNotMatch(selected,/顺德区/);
+  await phone.fill('1380000');
+  assert.equal(await tag.count(),0);
+  assert.ok(await button.isDisabled());
+  for(const [tel,result] of [['13800006666','新客'],['13800005555','已购买1次'],['13800001234','新客'],['13800008888','已购买3次']]){
+    await phone.fill(tel);
+    assert.equal(await tag.count(),0);
+    await button.click();
+    assert.equal(await tag.innerText(),result);
+    assert.ok(await tag.evaluate((el,theme)=>el.classList.contains(theme),result==='新客'?'t-tag--success':'t-tag--primary'));
+    if(tel==='13800006666'){
+      await page.mouse.move(2,2);
+      await wait();
+      const card=await page.locator('.entry').boundingBox();
+      const buyer=await page.locator('.buyer').boundingBox();
+      await page.screenshot({path:fileURLToPath(new URL('09-new.png',review)),clip:{...card,height:buyer.y+buyer.height+24-card.y},animations:'disabled'});
+    }
+  }
+  await page.reload();
+  await wait();
+  console.log('省市区跨省切换、换号清除、绿色新客与蓝色购买次数通过');
+}
 const browser=await chromium.launch();
 const errors=[];
 try{
@@ -61,6 +111,11 @@ try{
     await page.goto(new URL('preview.html?plan='+i,review).href);
     await wait();
     await page.locator('.contact:visible').waitFor();
+    if(i===9){
+      await page.locator('.detect').click();
+      await page.mouse.move(3,3);
+      await wait();
+    }
     await page.screenshot({path:fileURLToPath(new URL('0'+i+'.png',review)),animations:'disabled'});
     console.log(i,await page.locator('.contact:visible,.goods:visible,.confirm:visible,.cashier__body:visible').evaluateAll(ns=>ns.map(el=>[el.className.split(' ')[0],...['x','y','width','height'].map(k=>Math.round(el.getBoundingClientRect()[k])),el.scrollHeight-el.clientHeight])));
   }
@@ -71,7 +126,8 @@ try{
     await page.waitForFunction(n=>document.querySelector('img').src.endsWith('0'+n+'.png')&&document.querySelector('img').naturalWidth===1440,i);
     await page.locator('#try').click();
     await wait();
-    if(i===7 || i===8){
+    if(i===9)await checkRegionsAndPurchases(page,wait);
+    if(i===7 || i===8 || i===9){
       const list=page.locator('.scrollable');
       const phone=page.locator('.buyer input').first();
       const name=page.locator('.buyer input').last();
@@ -119,7 +175,8 @@ try{
         assert.equal(await name.inputValue(),value);
         assert.equal(await page.locator('.fields input').last().inputValue(),'');
         assert.equal(await name.getAttribute('placeholder'),hint);
-        assert.equal(await page.locator('.buyer .t-tag').count(),Number(number==='13800006666'||number==='13800008888'));
+        if(i===9)assert.equal(await page.locator('.buyer .t-tag').count(),0);
+        else assert.equal(await page.locator('.buyer .t-tag').count(),Number(number==='13800006666'||number==='13800008888'));
         if(i===7 && number==='13800006666'){
           await page.mouse.move(2,2);await page.locator('.section-title h3').first().click();
           await wait();
@@ -163,7 +220,7 @@ try{
     await same.click();
     await page.locator('.receiver').waitFor();
     await same.click();
-    if(i!==7 && i!==8){
+    if(i<7){
       await page.locator('.history').click();
       await page.locator('.place').first().click();
     }

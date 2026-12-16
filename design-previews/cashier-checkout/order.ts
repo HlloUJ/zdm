@@ -19,7 +19,7 @@ const sample = [
   ['米色洞石一体盆浴室柜','浅米色 / 900 mm',basin,2000,1],
 ] as const;
 const plan=Number(new URLSearchParams(location.search).get('plan'));
-export const refined=plan===8;
+export const refined=plan===8 || plan===9;
 export const compact=plan===7 || refined;
 const goods=compact?sample:sample.slice(0,3);
 export const products:Product[] = goods.map(([name,spec,url,price],i) => ({
@@ -48,6 +48,14 @@ const contacts=[
 ];
 export function findCustomer(phone:string){
   return contacts.find(row=>row.owner===owner && row.tel===phone);
+}
+// 模拟本次开单之前的购买记录。客户资料是否存在不决定购买次数。
+const purchases = new Map([
+  [buyer.tel, 3],
+  ['13800005555', 1],
+]);
+export function previousPurchases(phone:string) {
+  return purchases.get(phone) ?? 0;
 }
 export const places=[
   { ...buyer,region:'广东省 / 佛山市 / 顺德区',detail:'北滘镇悦庭花园 3 栋 1201 室'},
