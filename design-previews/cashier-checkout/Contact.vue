@@ -3,12 +3,16 @@ import { computed, nextTick, reactive, ref } from 'vue';
 import { Form, FormItem } from 'tdesign-vue-next';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import { rejectFormSubmission } from '@/utils/submitValidation';
+import AddressInput from './AddressInput.vue';
 import CheckoutField from './CheckoutField.vue';
 import { UserBusinessIcon, FileEditIcon, SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
 import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,simpleLayout,alternatives,owner,staffOptions } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
-const unifiedAddress=props.plan===18;
+const singleAddress=props.plan===19;
+const phoneLabel=props.plan===19?'联系电话':'手机号码';
+const recipientLabel=props.plan===19?'姓名':'收货人';
+const unifiedAddress=props.plan===18 || singleAddress;
 const detailInput=ref<{focus:()=>void}>();
 async function focusStreet(value:unknown){
   if(!unifiedAddress || !value)return;
@@ -38,13 +42,13 @@ function recipientField(key:'name'|'tel'){
 const recipientName=recipientField('name');
 const recipientPhone=recipientField('tel');
 const receiverFields=[
-  {label:'收货人',name:'recipientName'},
+  {label:recipientLabel,name:'recipientName'},
   {label:'联系电话',name:'recipientPhone'},
 ] as const;
 const receiverOrder=props.plan===14?[receiverFields[1],receiverFields[0]]:receiverFields;
 const region=ref(manualCheck?'':withDetection?'440606':places[0].region);
 const checkedPhone=ref('');
-const canCheck=computed(()=>/^1\d{10}$/.test(customer.tel));
+const canCheck=computed(()=>props.plan===19 || /^1\d{10}$/.test(customer.tel));
 const purchaseCount=computed(()=>checkedPhone.value && checkedPhone.value===customer.tel
   ? previousPurchases(customer.tel) : null);
 const detail=ref(manualCheck?'':places[0].detail);
@@ -62,13 +66,17 @@ const saved=computed(()=>compact ? !!match.value : customer.tel===buyer.tel && c
 const nameHint=computed(()=>match.value && !match.value.name ? '未在客户管理模块维护姓名' : '请输入姓名');
 const checkoutForm=ref();
 const data=reactive({responsible, phone:computed(()=>customer.tel), buyerName:computed(()=>customer.name),
-  recipientName,recipientPhone,region,detail});
+  recipientName,recipientPhone,region,detail,
+  address:computed(()=>region.value ? region.value+detail.value : '')});
 const submitted=ref(false);
 const required=(message:string)=>[{required:true,whitespace:true,message,trigger:submitted.value?'change':'submit'}];
 const formProps=computed(()=>checkoutFields?{data,labelAlign:simpleLayout || props.plan===17?'left':'top',labelWidth:simpleLayout?'116px':props.plan===17?'92px':undefined,scrollToFirstError:'',rules:{
-  responsible:required('请选择订单负责人'),phone:required('请输入手机号码'),buyerName:required('请输入姓名'),
-  recipientName:required('请输入收货人'),recipientPhone:required('请输入联系电话'),
-  region:required('请选择收货地址'),detail:required('请输入详细地址'),
+  responsible:required('请选择订单负责人'),phone:required('请输入'+phoneLabel),buyerName:required('请输入姓名'),
+  recipientName:required('请输入'+recipientLabel),recipientPhone:required('请输入联系电话'),
+  ...(singleAddress ? {address:[
+    ...required('请选择收货地址'),
+    {validator:()=>!region.value || !!detail.value.trim(),message:'请输入详细地址',trigger:submitted.value?'change':'submit'},
+  ]} : {region:required('请选择收货地址'),detail:required('请输入详细地址')}),
 }}:{});
 async function validateCheckout(){
   if(!checkoutFields) return true;
@@ -159,8 +167,8 @@ function recognize(){
         <t-tag v-else-if="saved" variant="light" theme="success" size="small">老客户</t-tag>
       </div>
       <div class="pair">
-        <CheckoutField label="手机号码" name="phone">
-          <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="!manualCheck && detect()">
+        <CheckoutField :label="phoneLabel" name="phone">
+          <t-input v-model="customer.tel" :placeholder="'请输入'+phoneLabel" @change="changePhone" @enter="!manualCheck && detect()">
             <template v-if="compact" #suffix-icon>
               <t-button variant="text" theme="primary" size="small" shape="square" class="detect"
                 :disabled="withDetection && !canCheck && (!checkoutFields || !!responsible)"
@@ -202,7 +210,12 @@ function recognize(){
           </CheckoutField>
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
-        <div class="fields" :class="{'address-group':unifiedAddress}"
+        <div v-if="singleAddress" class="fields">
+          <CheckoutField label="收货地址" name="address">
+            <AddressInput v-model:region="region" v-model:detail="detail" />
+          </CheckoutField>
+        </div>
+        <div v-else class="fields" :class="{'address-group':unifiedAddress}"
           v-bind="unifiedAddress?{role:'group','aria-label':'收货地址'}:{}">
           <CheckoutField v-if="withDetection" label="收货地址" name="region">
             <t-cascader v-model="region" :options="chinaRegionOptions" :keys="chinaRegionKeys"

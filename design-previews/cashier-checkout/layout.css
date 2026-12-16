@@ -191,15 +191,15 @@
 .plan15 .staff-field{max-width:calc(50% + 52px)}
 
 /* 16 两个独立的白色区块，分别用于核实客户、安排送货。 */
-:is(.plan16,.plan18) .entry{padding:0;background:transparent;border:0;border-radius:0}
-:is(.plan16,.plan18) .contact{display:flex;min-height:100%;flex-direction:column}
-:is(.plan16,.plan18) .contact>section{box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
-:is(.plan16,.plan18) .contact :is(.checkout-owner,.shipping){border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
-:is(.plan16,.plan18) .contact :is(.buyer,.checkout-remark){border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
-:is(.plan16,.plan18) .contact .shipping{margin-top:20px}
-:is(.plan16,.plan18) .contact .checkout-remark{flex:1}
-:is(.plan16,.plan18) .shipping .same{margin-left:auto}
-:is(.plan16,.plan18) .contact .fields{grid-template-columns:minmax(208px,0.94fr) 1.2fr}
+:is(.plan16,.plan18,.plan19) .entry{padding:0;background:transparent;border:0;border-radius:0}
+:is(.plan16,.plan18,.plan19) .contact{display:flex;min-height:100%;flex-direction:column}
+:is(.plan16,.plan18,.plan19) .contact>section{box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
+:is(.plan16,.plan18,.plan19) .contact :is(.checkout-owner,.shipping){border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
+:is(.plan16,.plan18,.plan19) .contact :is(.buyer,.checkout-remark){border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
+:is(.plan16,.plan18,.plan19) .contact .shipping{margin-top:20px}
+:is(.plan16,.plan18,.plan19) .contact .checkout-remark{flex:1}
+:is(.plan16,.plan18,.plan19) .shipping .same{margin-left:auto}
+:is(.plan16,.plan18,.plan19) .contact .fields{grid-template-columns:minmax(208px,0.94fr) 1.2fr}
 
 /* 17 横排字段标签，整行地址，给长备注留出空间。 */
 .plan17 .contact .section-title::after{content:"";flex:1;border-top:1px solid var(--td-component-stroke)}
@@ -216,20 +216,20 @@
 }
 @media(max-height:855px){
   .plan13 .contact .fields,.plan14 .contact .fields,.plan15 .contact .fields{grid-template-columns:minmax(212px,1fr) 1.2fr}
-  :is(.plan16,.plan18) .contact .shipping{margin-top:16px}
-  :is(.plan16,.plan18) .contact>section{padding-bottom:16px}
-  :is(.plan16,.plan18) .contact :is(.checkout-owner,.shipping){padding-top:16px;padding-bottom:24px}
+  :is(.plan16,.plan18,.plan19) .contact .shipping{margin-top:16px}
+  :is(.plan16,.plan18,.plan19) .contact>section{padding-bottom:16px}
+  :is(.plan16,.plan18,.plan19) .contact :is(.checkout-owner,.shipping){padding-top:16px;padding-bottom:24px}
   .plan17 .contact :is(.buyer,.shipping),.plan17 .fields,.plan17 .checkout-remark{margin-top:24px}
 }
 @media(max-width:1100px){
-  .plan15 .contact .fields,:is(.plan16,.plan18) .contact .fields,.plan17 .pair{grid-template-columns:1fr}
-  :is(.plan16,.plan18) .contact>section{padding-inline:20px}
+  .plan15 .contact .fields,:is(.plan16,.plan18,.plan19) .contact .fields,.plan17 .pair{grid-template-columns:1fr}
+  :is(.plan16,.plan18,.plan19) .contact>section{padding-inline:20px}
 }
 
 /* 18 复用 16 的上下分区。下拉框与第二列共用列间距和列宽。 */
 .plan18 .contact{--region-width:clamp(200px,36%,280px)}
-.plan18 .contact .staff-field{max-width:none}
-.plan18 .staff-field .t-form__controls{width:100%}
+:is(.plan18,.plan19) .contact .staff-field{max-width:none}
+:is(.plan18,.plan19) .staff-field .t-form__controls{width:100%}
 .plan18 .contact .fields.address-group{
   position:relative;grid-template-columns:var(--region-width) minmax(0,1fr);align-items:end;gap:0
 }
@@ -246,3 +246,7 @@
 }
 .address-group:has(.t-input:hover)::before,.address-group:focus-within::before{border-color:var(--td-brand-color)}
 .address-group:has(.t-is-error)::before{border-color:var(--td-error-color)}
+
+/* 19 使用单个完整输入框，级联选择仅在浮层中显示。 */
+.plan19 .contact .fields{grid-template-columns:minmax(0,1fr)}
+.plan19 .address-input{width:100%;min-width:0}

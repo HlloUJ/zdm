@@ -18,9 +18,9 @@ const sample = [
   ['胡桃木藤编餐椅','胡桃木 / 原色藤编',woven,980,2],
   ['米色洞石一体盆浴室柜','浅米色 / 900 mm',basin,2000,1],
 ] as const;
-export const plan=Number(new URLSearchParams(location.search).get('plan')) || 18;
+export const plan=Number(new URLSearchParams(location.search).get('plan')) || 19;
 export const simpleLayout=plan===12;
-export const alternatives=plan>=13 && plan<=18;
+export const alternatives=plan>=13 && plan<=19;
 export const checkoutFields=plan===11 || simpleLayout || alternatives;
 export const refined=plan===8 || plan===9 || plan===10 || checkoutFields;
 export const compact=plan===7 || refined;

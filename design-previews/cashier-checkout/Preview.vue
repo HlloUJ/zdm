@@ -23,7 +23,7 @@ const keyword=ref('');
 const results=computed(()=>products.filter(p=>p.name.includes(keyword.value.trim())));
 function exit(){ location.href='index.html#'+String(plan).padStart(2,'0'); }
 window.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||document.querySelector('.t-popup--is-visible .t-select__dropdown'))return;
+  if(e.key!=='Escape'||document.querySelector('.t-popup--is-visible .t-select__dropdown,.address-input[data-open="true"]'))return;
   if(!done.value && !(modal && review.value))exit();
 },{capture:true});
 function again(){done.value=false;version.value++;review.value=false;keyword.value='';}

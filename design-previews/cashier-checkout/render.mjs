@@ -2,9 +2,9 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-8])$/.test(arg));
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|1[0-9])$/.test(arg));
 const variants=[13,14,15,16,17];
-const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants,18];
+const plans=variant?[Number(variant.slice(2))]:process.argv.includes('--new')?variants:[1,2,3,4,5,6,7,8,9,10,11,12,...variants,18,19];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -224,6 +224,20 @@ async function checkOwnerAndNote(page,wait,plan){
         end:sheet.bottom,confirm:document.querySelector('.confirm').getBoundingClientRect().bottom};
     });
     console.log(width,metrics);
+    if(plan===19){
+      const address=entry.locator('.fields');
+      assert.equal(await address.locator('input').count(),1);
+      assert.equal(await address.locator('.t-input').count(),1);
+      const edges=await entry.evaluate(el=>{
+        const edge=s=>{const {left,right}=el.querySelector(s).getBoundingClientRect();return [left,right]};
+        return {address:edge('.fields .t-input'),note:edge('.checkout-remark textarea'),
+          owner:edge('.staff-field .t-select'),name:edge('.buyer .t-form-item__buyerName .t-input'),
+          label:edge('.staff-field label'),phone:edge('.buyer label')};
+      });
+      assert.deepEqual(edges.address,edges.note);
+      assert.deepEqual(edges.owner,edges.name);
+      assert.equal(edges.label[0],edges.phone[0]);
+    }
     if(plan===18){
       const bounds=await entry.evaluate(el=>{
         const edge=s=>{const {left,right,top,bottom}=el.querySelector(s).getBoundingClientRect();return {left,right,top,bottom}};
@@ -248,11 +262,25 @@ async function checkOwnerAndNote(page,wait,plan){
     assert.ok(metrics.owner<metrics.buyer && metrics.address<=metrics.remark);
     assert.ok(metrics.overflow<=0 && metrics.textarea<=metrics.end && metrics.confirm<=height);
   }
-  assert.equal(await entry.locator('.t-form__label--required').count(),7);
+  const requiredFields=plan===19?6:7; // 19 在同一表单项里依次校验地区和详情
+  assert.equal(await entry.locator('.t-form__label--required').count(),requiredFields);
   const fields=entry.locator('.t-form__item');
   const phone=page.locator('.buyer input').first();
   const submit=page.locator('.confirm:visible');
   const messages=page.locator('.t-message:visible');
+  if(plan===19){
+    assert.deepEqual(await entry.locator('.buyer label').allTextContents(),['联系电话','姓名']);
+    assert.deepEqual(await entry.locator('.receiver label').allTextContents(),['姓名','联系电话']);
+    assert.equal(await phone.getAttribute('placeholder'),'请输入联系电话');
+    for(const number of ['','123','0716-1234567','13800008888111']){
+      await phone.fill(number);
+      assert.equal(await detect.isEnabled(),true);
+      await detect.click();
+      if(number)assert.equal(await tag.innerText(),'新客');
+    }
+    await phone.fill('13800008888');
+    assert.equal(await tag.count(),0);
+  }
   await owner.locator('.t-select').hover();
   await owner.locator('.t-input__clear:visible,.t-input__suffix-clear:visible,.t-icon-close-circle-filled:visible,.t-icon-close-circle:visible').first().click();
   await detect.click();
@@ -271,19 +299,22 @@ async function checkOwnerAndNote(page,wait,plan){
   assert.equal((await messages.innerText()).trim(),'表单校验未通过，请检查标红字段');
   await capture(plan+'-errors.png');
   console.log('标红字段',await entry.locator('.t-is-error').evaluateAll(els=>els.map(el=>el.closest('.t-form__item')?.innerText)));
-  assert.equal(await entry.locator('.t-form__item:has(.t-is-error)').count(),7);
+  assert.equal(await entry.locator('.t-form__item:has(.t-is-error)').count(),requiredFields);
   const receiverErrors=plan===14?['请输入联系电话','请输入收货人']:['请输入收货人','请输入联系电话'];
-  for(const [i,text] of ['请选择订单负责人','请输入手机号码','请输入姓名',...receiverErrors,'请选择收货地址','请输入详细地址'].entries()){
+  const expectedErrors=plan===19?
+    ['请选择订单负责人','请输入联系电话','请输入姓名','请输入姓名','请输入联系电话','请选择收货地址']:
+    ['请选择订单负责人','请输入手机号码','请输入姓名',...receiverErrors,'请选择收货地址','请输入详细地址'];
+  for(const [i,text] of expectedErrors.entries()){
     assert.ok((await fields.nth(i).innerText()).includes(text),text);
   }
   await page.reload();
   await wait();
-  console.log('七个必填标记、检测前置警告、提交汇总和字段文案通过');
+  console.log('必填标记、检测前置警告、提交汇总和字段文案通过');
   await detect.click();
   assert.equal(await name.inputValue(),'王晓宁');
   await same.click();
-  assert.equal(await page.getByPlaceholder('请输入收货人',{exact:true}).inputValue(),'王晓宁');
-  assert.equal(await page.getByPlaceholder('请输入联系电话',{exact:true}).inputValue(),'13800008888');
+  assert.equal(await entry.locator('.receiver').getByPlaceholder(plan===19?'请输入姓名':'请输入收货人',{exact:true}).inputValue(),'王晓宁');
+  assert.equal(await entry.locator('.receiver').getByPlaceholder('请输入联系电话',{exact:true}).inputValue(),'13800008888');
   await note.fill('送货前一天电话联系，电梯入户。');
   await owner.locator('.t-select').click();
   await page.locator('.t-select-option:visible').first().waitFor();
@@ -293,11 +324,11 @@ async function checkOwnerAndNote(page,wait,plan){
   assert.match(await selectedOwner(),/周明/);
   assert.equal(await name.inputValue(),'');
   assert.equal(await tag.count(),0);
-  assert.equal(await page.getByPlaceholder('请输入收货人',{exact:true}).inputValue(),'');
+  assert.equal(await entry.locator('.receiver').getByPlaceholder(plan===19?'请输入姓名':'请输入收货人',{exact:true}).inputValue(),'');
   await page.locator('.buyer input').first().fill('13800007777');
   await detect.click();
   assert.equal(await name.inputValue(),'周女士');
-  assert.equal(await page.getByPlaceholder('请输入收货人',{exact:true}).inputValue(),'周女士');
+  assert.equal(await entry.locator('.receiver').getByPlaceholder(plan===19?'请输入姓名':'请输入收货人',{exact:true}).inputValue(),'周女士');
   await page.getByRole('button',{name:'返回选品'}).click();
   await page.locator('.cashier-order-actions__submit:visible').waitFor();
   const panel=page.locator('.order-panel:visible');
@@ -312,6 +343,47 @@ async function checkOwnerAndNote(page,wait,plan){
   await note.fill('试'.repeat(200));
   assert.equal((await note.inputValue()).length,200);
   await note.fill('');
+  if(plan===19){
+    const box=entry.locator('.fields');
+    const address=box.locator('input');
+    await address.click();
+    for(const [idx,text] of ['湖北省','荆州市','沙市区'].entries()){
+      const column=page.locator('.t-cascader__menu:visible').nth(idx);
+      if(idx===2){
+        await column.waitFor();
+        await capture('19-region.png');
+      }
+      await column.getByText(text,{exact:true}).click();
+    }
+    await wait();
+    assert.ok(await address.evaluate(input=>document.activeElement===input));
+    assert.equal(await address.inputValue(),'湖北省荆州市沙市区');
+    await submit.click();
+    await wait();
+    assert.match(await box.innerText(),/请输入详细地址/);
+    assert.equal(await page.locator('.success:visible').count(),0);
+    await address.click();
+    await address.press('End');
+    await page.keyboard.insertText('北京中路 12 号');
+    await wait();
+    assert.equal(await address.inputValue(),'湖北省荆州市沙市区北京中路 12 号');
+    assert.equal(await box.locator('.t-is-error').count(),0);
+    await address.selectText();
+    assert.ok(await address.evaluate(i=>i.selectionStart===0 && i.selectionEnd===i.value.length));
+    await address.press('End');
+    await box.getByRole('button',{name:'选择省市区'}).click();
+    await page.locator('.t-cascader__menu:visible').last().getByText('荆州区',{exact:true}).click();
+    await wait();
+    assert.equal(await address.inputValue(),'湖北省荆州市荆州区北京中路 12 号');
+    await box.getByRole('button',{name:'选择省市区'}).click();
+    await page.locator('.t-cascader__menu:visible').last().getByText('沙市区',{exact:true}).click();
+    await wait();
+    assert.equal(await address.inputValue(),'湖北省荆州市沙市区北京中路 12 号');
+    assert.equal(await box.locator('.t-input--focused').count(),1);
+    await capture('19-address.png',await entry.boundingBox());
+    console.log('单框选区、详细地址必填、连续输入、整行全选和改选保留通过');
+    return;
+  }
   await entry.locator('.t-cascader').first().click();
   for(const [idx,text] of ['广东省','佛山市','顺德区'].entries()){
     await page.locator('.t-cascader__menu:visible').nth(idx).getByText(text,{exact:true}).click();
@@ -346,7 +418,7 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   const wait=async()=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(400)};
   for(const i of plans){
-    await page.goto(new URL(i===18?'preview.html':'preview.html?plan='+i,review).href);
+    await page.goto(new URL(i===19?'preview.html':'preview.html?plan='+i,review).href);
     await page.locator('main.plan'+i).waitFor();
     await wait();
     await page.locator('.contact:visible').waitFor();
