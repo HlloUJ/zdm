@@ -1089,6 +1089,16 @@
         "opened → restorePageScroll": "view"
       }
     },
+    "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
+      "script": "ca40c39410078e6f64c3f05da2ce2d1afb6af1f305e7675a26804378dccf2325",
+      "actions": {
+        "change → handleGuideCoefficientChange": "view",
+        "click → activeType = tab.value": "view",
+        "click → load(activeType)": "query",
+        "click → saveGuidePriceSetting": "form",
+        "keydown → handlePriceCoefficientKeydown": "view"
+      }
+    },
     "src/pages/product/markup-configuration/index.vue": {
       "script": "cd4a34874cb7d2f96d210db30897258c2950167b70991d9eafeeb8684d72a5b2",
       "actions": {
@@ -2004,16 +2014,6 @@
     "src/pages/login/SkyLoginScene.vue": {
       "script": "322d8d4a64ea2f728dc2090dcf36490e2b1604614a7033245d59ff8ce5b15e1a",
       "actions": {}
-    },
-    "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
-      "script": "ca40c39410078e6f64c3f05da2ce2d1afb6af1f305e7675a26804378dccf2325",
-      "actions": {
-        "change → handleGuideCoefficientChange": "view",
-        "click → activeType = tab.value": "view",
-        "click → load(activeType)": "query",
-        "click → saveGuidePriceSetting": "form",
-        "keydown → handlePriceCoefficientKeydown": "view"
-      }
     }
   },
   "dependencies": {
