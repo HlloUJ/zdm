@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { compact, count, lines, note, owner, total } from './order';
+import SingleLine from './SingleLine.vue';
+import { refined, compact, count, lines, note, owner, total } from './order';
 import { money } from '@/pages/order/sales/cashier/model';
 defineProps<{table?:boolean; foot?:boolean}>();
 </script>
@@ -11,7 +12,16 @@ defineProps<{table?:boolean; foot?:boolean}>();
       <div v-for="item in lines" :key="item.id" class="line">
         <div class="identity">
           <img :src="item.photo" alt="" />
-          <div><b>{{item.name}}</b>
+          <div v-if="refined" class="item-copy">
+            <SingleLine class="item-name" :text="item.name"/>
+            <p>{{item.specification}}</p>
+            <p class="calculation">
+              <span>{{money(item.cents)}} × {{item.quantity}}</span>
+              <t-tag v-if="!item.specId" size="small" theme="warning" variant="light">手动添加</t-tag>
+              <t-tag v-if="item.customized" size="small" theme="primary" variant="light">定制</t-tag>
+            </p>
+          </div>
+          <div v-else><b>{{item.name}}</b>
             <t-tag v-if="!item.specId" size="small" theme="warning" variant="light">手动添加</t-tag>
             <t-tag v-if="item.customized" size="small" theme="primary" variant="light">定制</t-tag>
             <template v-if="!table"><p>{{item.specification}}</p><p>{{money(item.cents)}} × {{item.quantity}}</p></template></div>
@@ -22,7 +32,11 @@ defineProps<{table?:boolean; foot?:boolean}>();
         <b>{{money(item.cents*item.quantity)}}</b>
       </div>
     </div>
-    <div class="meta"><div>订单负责人 <b>{{owner}}</b></div><div>订单备注 <b>{{note}}</b></div></div>
+    <div class="meta">
+      <div>订单负责人 <b>{{owner}}</b></div>
+      <SingleLine v-if="refined" class="order-remark" prefix="备注：" :text="note"/>
+      <div v-else>订单备注 <b>{{note}}</b></div>
+    </div>
     <div v-if="foot" class="amount"><span>订单总价</span><strong>{{money(total)}}</strong></div>
   </section>
 </template>

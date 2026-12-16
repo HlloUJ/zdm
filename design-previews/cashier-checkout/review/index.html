@@ -21,7 +21,7 @@ footer{color:#56677b;justify-content:space-between;margin:14px 0}
 <header><h1>收银台下单设计</h1><nav></nav></header>
 <main>
 <section><p id="desc"></p><a id="try">试用此方案 →</a></section>
-<a id="original"><img src="07.png" width="1440" alt="核对订单效果图"></a>
+<a id="original"><img src="08.png" width="1440" alt="核对订单效果图"></a>
 <footer><span>← → 切换方案　·　点击图片看原图</span><span>模拟数据，仅供试用，请勿填写真实信息</span></footer>
 </main>
 <script>
@@ -32,7 +32,8 @@ const options=[
 ['三栏同屏','搜索、商品清单和客户信息同时可见。适合宽屏电脑，规格显示空间较小。'],
 ['横向整单','上方分开核对下单人与收货人，下方逐行核价。适合代收和多规格订单，商品多时页面较长。'],
 ['全屏核对','沿用 01 的信息和 02 的全屏布局。左侧填写，右侧核单，粘贴识别按需展开。'],
-['商品与客户','左侧滚动核单，右侧输入手机号。试用 13800008888（有姓名）、13800006666（未维护姓名）、13800007777（其他负责人）。']
+['商品与客户','左侧滚动核单，右侧输入手机号。试用 13800008888（有姓名）、13800006666（未维护姓名）、13800007777（其他负责人）。'],
+['明细核对','悬停商品名或备注查看全文。第 4 款商品同时显示「手动添加」和「定制」。']
 ];
 const nav=document.querySelector('nav');
 for(const [i,[name]] of options.entries()){

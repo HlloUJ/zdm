@@ -18,22 +18,26 @@ const sample = [
   ['胡桃木藤编餐椅','胡桃木 / 原色藤编',woven,980,2],
   ['米色洞石一体盆浴室柜','浅米色 / 900 mm',basin,2000,1],
 ] as const;
-export const compact=new URLSearchParams(location.search).get('plan')==='7';
+const plan=Number(new URLSearchParams(location.search).get('plan'));
+export const refined=plan===8;
+export const compact=plan===7 || refined;
 const goods=compact?sample:sample.slice(0,3);
 export const products:Product[] = goods.map(([name,spec,url,price],i) => ({
-  id:String(i),displayId:String(298868041720+i),name,kind:'成品现货',picture:{url},
+  id:String(i),displayId:String(298868041720+i),name:refined && i===0?'米色洞石长餐桌 · 天然石材圆角加厚台面搭配实木双柱底座六人位':name,kind:'成品现货',picture:{url},
   category:['餐桌','餐椅','茶几','岛台','餐椅','浴室柜','餐椅','浴室柜'][i],
   specs:[{id:'spec-'+i,values:[spec],cents:price*100,stock:12}]
 }));
 export const lines=products.map((p,i)=>({...catalogOrderLine(p,p.specs[0]),
   quantity:goods[i][4],photo:goods[i][2],
   ...(compact && (i===0 || i===3) ? {customized:true}:{}),
-  ...(compact && i===2 ? {specId:undefined,productId:undefined}:{}),
+  ...(compact && (i===2 || (refined && i===3)) ? {specId:undefined,productId:undefined}:{}),
 }));
 export const ids=new Set(lines.map(l=>l.id));
 export const total=lines.reduce((sum,l)=>sum+l.quantity*l.cents,0);
 export const count=lines.reduce((sum,l)=>sum+l.quantity,0);
-export const note='送货前一天电话联系，电梯入户';
+export const note=refined
+  ? '送货前一天电话联系，电梯入户。请在工作日上午十点后送达，餐桌与岛台分开包装，搬运时注意保护门框和客厅木地板。'
+  : '送货前一天电话联系，电梯入户';
 export const owner='林晓雨';
 export const buyer={name:'王晓宁',tel:'13800008888'};
 // 仅展示订单负责人名下的模拟客户。相同组织内其他负责人的记录不匹配。

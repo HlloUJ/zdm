@@ -119,3 +119,13 @@
   .compact.full{height:auto;grid-template-columns:1fr;grid-template-rows:480px auto auto}
   .compact .entry{grid-column:1;grid-row:2}
 }
+
+/* 08 单行商品名与备注按可用宽度截断，给小计保留空间。 */
+.plan8 .goods{grid-template-columns:minmax(0,1fr)}
+.plan8 .goods .section-title>span{font:var(--td-font-body-small)}
+.plan8 .identity{flex:1;min-width:0}
+.plan8 .item-copy{min-width:0;flex:1}
+.plan8 .item-name{font:var(--td-font-mark-medium)}
+.plan8 .calculation{display:flex;align-items:center;flex-wrap:wrap}
+.plan8 .calculation>span{white-space:nowrap}
+.plan8 .meta{min-width:0}

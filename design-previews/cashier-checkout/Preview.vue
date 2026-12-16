@@ -75,11 +75,11 @@ function again(){done.value=false;version.value++;review.value=false;keyword.val
         <div class="sheet entry"><Contact :key="version" :plan="plan"/></div>
         <div class="sheet summary"><Goods :table="plan===5" /></div>
         <div class="sheet checkout-foot">
-          <div v-if="compact" class="cashier-order-summary">
+          <div v-if="plan===7" class="cashier-order-summary">
             <div class="cashier-order-summary__label">订单总价<span class="bo-meta">数量合计 {{count}} 件</span></div>
             <output class="number">{{money(total)}}</output>
           </div>
-          <div v-else class="amount">订单总价<strong>{{money(total)}}</strong><span v-if="plan!==6">数量合计 {{count}} 件</span></div>
+          <div v-else class="amount">订单总价<strong>{{money(total)}}</strong><span v-if="plan!==6 && !compact">数量合计 {{count}} 件</span></div>
           <div class="buttons"><t-button size="large" theme="default" @click="review=false">返回选品</t-button>
           <t-button size="large" class="confirm" @click="done=true">确认下单</t-button></div>
         </div>

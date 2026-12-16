@@ -2,7 +2,52 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const plans=process.argv.includes('--07')?[7]:process.argv.includes('--06')?[6]:[1,2,3,4,5,6,7];
+const variant=process.argv.find(arg=>/^--0[678]$/.test(arg));
+const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8];
+async function checkDetails(page, width) {
+  const list=page.locator('.goods .scrollable');
+  const stats=page.locator('.goods .section-title>span');
+  assert.match(await stats.innerText(),/8\s*款\s*·\s*13\s*件/);
+  assert.equal(await stats.evaluate(el=>getComputedStyle(el).fontSize),'12px');
+  assert.doesNotMatch(await page.locator('.checkout-foot').innerText(),/数量合计|13 件/);
+  assert.match(await page.locator('.checkout-foot').innerText(),/28,960.00/);
+  const expected=[['定制'],[],['手动添加'],['手动添加','定制']];
+  for(const [idx,tags] of expected.entries()){
+    const row=list.locator('.line').nth(idx);
+    assert.deepEqual(await row.locator('.calculation .t-tag').allTextContents(),tags);
+    assert.equal(await row.locator('.t-tag').count(),tags.length);
+    assert.ok(await row.locator('.calculation').evaluate(el=>{
+      const [amount,...labels]=Array.from(el.children,n=>n.getBoundingClientRect());
+      return labels.every(tag=>tag.left>amount.right && Math.abs(tag.top-amount.top)<2);
+    }));
+  }
+  assert.equal(await list.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  assert.equal(await list.locator('.item-name .one-line__value').nth(1).innerText(),'奶油色弧背餐椅');
+  for(const [key,selector] of [['name','.item-name'],['note','.order-remark']]){
+    const value=page.locator(selector+' .one-line__value').first();
+    const full=await value.getAttribute('aria-label');
+    const shown=await value.innerText();
+    assert.ok(shown.endsWith('...') && full.startsWith(shown.slice(0,-3)),shown);
+    if(key==='note')assert.ok(shown.startsWith('备注：'));
+    assert.ok(await value.evaluate(el=>el.getClientRects().length===1 &&
+      el.getBoundingClientRect().right<=el.closest('.one-line').getBoundingClientRect().right+0.5));
+    await value.hover();
+    const tip=page.locator('.checkout-tip:visible');
+    await tip.waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await tip.innerText(),key==='note'?full.slice(3):full);
+    const a=await value.boundingBox(), b=await tip.boundingBox();
+    assert.ok(b.y>=a.y+a.height-1 && b.y+b.height<=page.viewportSize().height,JSON.stringify({key,a,b}));
+    if(width===1745){
+      const y=Math.floor(a.y-10);
+      const x=Math.floor(a.x-14);
+      const clip={x,y,width:Math.min(width-x,Math.ceil(Math.max(a.x+a.width,b.x+b.width)-x+26)),height:Math.min(page.viewportSize().height-y,Math.ceil(b.y+b.height-y+24))};
+      await page.screenshot({path:fileURLToPath(new URL('08-'+key+'.png',review)),clip,animations:'disabled'});
+    }
+    await page.mouse.move(3,3);
+    await tip.waitFor({state:'hidden'});
+  }
+}
 const browser=await chromium.launch();
 const errors=[];
 try{
@@ -26,7 +71,7 @@ try{
     await page.waitForFunction(n=>document.querySelector('img').src.endsWith('0'+n+'.png')&&document.querySelector('img').naturalWidth===1440,i);
     await page.locator('#try').click();
     await wait();
-    if(i===7){
+    if(i===7 || i===8){
       const list=page.locator('.scrollable');
       const phone=page.locator('.buyer input').first();
       const name=page.locator('.buyer input').last();
@@ -35,7 +80,7 @@ try{
       assert.equal(await page.locator('.line:visible').count(),8);
       assert.match(await list.innerText(),/手动添加/);
       assert.match(await list.innerText(),/定制/);
-      assert.match(await page.locator('.checkout-foot').innerText(),/数量合计\s*13\s*件/);
+      if(i===7)assert.match(await page.locator('.checkout-foot').innerText(),/数量合计\s*13\s*件/);
       assert.equal(await page.locator('.detect:visible').count(),1);
       for(const [width,height] of [[1745,860],[1366,768],[1440,900]]){
         await page.setViewportSize({width,height});
@@ -51,6 +96,7 @@ try{
             row:rect('.line').height,rows:Math.floor(list.clientHeight/rect('.line').height)};
         });
         console.log(width,metrics);
+        if(i===8)await checkDetails(page,width);
         assert.ok(metrics.left && metrics.footer<=height && metrics.scroll>0 && metrics.bar==='none');
         assert.ok(Math.abs(metrics.image-metrics.copy)<=2 && metrics.font==='12px' && metrics.rows>=4);
       }
@@ -74,7 +120,7 @@ try{
         assert.equal(await page.locator('.fields input').last().inputValue(),'');
         assert.equal(await name.getAttribute('placeholder'),hint);
         assert.equal(await page.locator('.buyer .t-tag').count(),Number(number==='13800006666'||number==='13800008888'));
-        if(number==='13800006666'){
+        if(i===7 && number==='13800006666'){
           await page.mouse.move(2,2);await page.locator('.section-title h3').first().click();
           await wait();
           await page.screenshot({path:fileURLToPath(new URL('07-no-name.png',review)),animations:'disabled',clip:await page.locator('.entry').boundingBox()});
@@ -117,7 +163,7 @@ try{
     await same.click();
     await page.locator('.receiver').waitFor();
     await same.click();
-    if(i!==7){
+    if(i!==7 && i!==8){
       await page.locator('.history').click();
       await page.locator('.place').first().click();
     }
