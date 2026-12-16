@@ -121,22 +121,22 @@
 }
 
 /* 08 单行商品名与备注按可用宽度截断，给小计保留空间。 */
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .goods{grid-template-columns:minmax(0,1fr)}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .goods .section-title>span{font:var(--td-font-body-small)}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .identity{flex:1;min-width:0}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .item-copy{min-width:0;flex:1}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .item-name{font:var(--td-font-mark-medium)}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .calculation{display:flex;align-items:center;flex-wrap:wrap}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .calculation>span{white-space:nowrap}
-:is(.plan8,.plan9,.plan10,.plan11,.plan12) .meta{min-width:0}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .goods{grid-template-columns:minmax(0,1fr)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .goods .section-title>span{font:var(--td-font-body-small)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .identity{flex:1;min-width:0}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .item-copy{min-width:0;flex:1}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .item-name{font:var(--td-font-mark-medium)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .calculation{display:flex;align-items:center;flex-wrap:wrap}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .calculation>span{white-space:nowrap}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12,.alternatives) .meta{min-width:0}
 
 /* 11 核对时集中设置订单信息。 */
 .plan11 .entry{min-height:0;overflow-y:auto;padding-block:20px}
-:is(.plan11,.plan12) .goods{grid-template-rows:auto minmax(0,1fr)}
+:is(.plan11,.plan12,.alternatives) .goods{grid-template-rows:auto minmax(0,1fr)}
 .plan11 .entry .section-title{margin-bottom:8px}
 .plan11 .entry .checkout-owner{gap:8px;margin-bottom:16px;padding-bottom:24px;border-bottom:1px solid var(--td-component-stroke)}
 .plan11 .staff-field{width:336px;max-width:90%}
-:is(.plan11,.plan12) .contact .t-form__item{min-width:0;margin:0}
+:is(.plan11,.plan12,.alternatives) .contact .t-form__item{min-width:0;margin:0}
 .plan11 .contact .pair,.plan11 .contact .fields{align-items:start}
 .plan11 .shipping,.plan11 .checkout-remark{margin-top:24px;padding-top:12px;border-top:1px solid var(--td-component-stroke)}
 @media (min-width:901px) and (max-height:840px){
@@ -155,4 +155,73 @@
   .plan12 .entry .section-title{margin-bottom:12px}
   .plan12 .buyer,.plan12 .shipping{margin-top:24px}
   .plan12 .shipping{padding-top:12px}
+}
+
+/* 13–17 延续 11 的双栏联系信息，交互共享。 */
+.alternatives .entry{min-height:0;overflow-y:auto}
+.alternatives .contact .section-title h3{font:var(--td-font-title-large);font-weight:400}
+.alternatives .pair,.alternatives .fields{align-items:start}
+.alternatives .contact .section-title{min-height:26px;margin-bottom:20px}
+.alternatives .checkout-remark{margin-top:24px}
+.alternatives .staff-field{max-width:360px}
+.alternatives .buyer{margin-top:24px}
+.alternatives .shipping{margin-top:24px;padding-top:24px}
+
+/* 13 减去非必要图标，保留原有两组联系信息。 */
+.plan13 .checkout-owner{padding-bottom:24px;border-bottom:1px solid var(--td-component-stroke)}
+.plan13 .shipping{border:0;padding-top:0;margin-top:32px}
+.plan13 .shipping .same{margin-left:auto}
+
+/* 14 两位联系人左右核对，配送地址共用下方的整行。 */
+.plan14 .contact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.plan14 .checkout-owner,.plan14 .fields,.plan14 .checkout-remark{grid-column:1/-1}
+.plan14 .checkout-owner{border-bottom:1px solid var(--td-component-stroke);padding-bottom:24px;margin-bottom:24px}
+.plan14 .buyer{grid-area:2/1/3/2;margin:0}
+.plan14 .shipping{display:contents}
+.plan14 .shipping .section-title{grid-area:2/2/3/3;align-self:start}
+.plan14 .receiver{grid-area:2/2/3/3;margin-top:46px}
+.plan14 .pair{grid-template-columns:minmax(0,1fr)}
+.plan14 .fields{padding-top:24px;border-top:1px solid var(--td-component-stroke)}
+
+/* 15 分区名及操作在左，输入区在右。 */
+.plan15 .contact :is(.buyer,.shipping){display:grid;grid-template-columns:136px minmax(0,1fr);border-top:1px solid var(--td-component-stroke);padding-top:24px}
+.plan15 .contact .section-title{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:0}
+.plan15 .fields{grid-column:2}
+.plan15 .checkout-remark{padding-top:24px;border-top:1px solid var(--td-component-stroke)}
+.plan15 .staff-field{max-width:calc(50% + 52px)}
+
+/* 16 两个独立的白色区块，分别用于核实客户、安排送货。 */
+.plan16 .entry{padding:0;background:transparent;border:0;border-radius:0}
+.plan16 .contact{display:flex;min-height:100%;flex-direction:column}
+.plan16 .contact>section{box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
+.plan16 .contact :is(.checkout-owner,.shipping){border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
+.plan16 .contact :is(.buyer,.checkout-remark){border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
+.plan16 .contact .shipping{margin-top:20px}
+.plan16 .contact .checkout-remark{flex:1}
+.plan16 .shipping .same{margin-left:auto}
+.plan16 .contact .fields{grid-template-columns:minmax(208px,0.94fr) 1.2fr}
+
+/* 17 横排字段标签，整行地址，给长备注留出空间。 */
+.plan17 .contact .section-title::after{content:"";flex:1;border-top:1px solid var(--td-component-stroke)}
+.plan17 .contact :is(.buyer,.shipping){margin-top:36px;border:0;padding:0}
+.plan17 .fields,.plan17 .checkout-remark{margin-top:32px}
+.plan17 .fields{row-gap:32px}
+.plan17 .staff-field{max-width:calc(50% - 16px)}
+
+@media(max-height:895px){
+  :is(.plan13,.plan14,.plan15,.plan17) .entry{padding-block:20px}
+  .alternatives .contact .section-title{margin-bottom:12px}
+  .plan14 .receiver{margin-top:38px}
+  .plan13 .shipping{margin-top:24px}
+}
+@media(max-height:855px){
+  .plan13 .contact .fields,.plan14 .contact .fields,.plan15 .contact .fields{grid-template-columns:minmax(212px,1fr) 1.2fr}
+  .plan16 .contact .shipping{margin-top:16px}
+  .plan16 .contact>section{padding-bottom:16px}
+  .plan16 .contact :is(.checkout-owner,.shipping){padding-top:16px;padding-bottom:24px}
+  .plan17 .contact :is(.buyer,.shipping),.plan17 .fields,.plan17 .checkout-remark{margin-top:24px}
+}
+@media(max-width:1100px){
+  .plan15 .contact .fields,.plan16 .contact .fields,.plan17 .pair{grid-template-columns:1fr}
+  .plan16 .contact>section{padding-inline:20px}
 }

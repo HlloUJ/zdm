@@ -20,7 +20,8 @@ const sample = [
 ] as const;
 export const plan=Number(new URLSearchParams(location.search).get('plan')) || 12;
 export const simpleLayout=plan===12;
-export const checkoutFields=plan===11 || simpleLayout;
+export const alternatives=plan>=13 && plan<=17;
+export const checkoutFields=plan===11 || simpleLayout || alternatives;
 export const refined=plan===8 || plan===9 || plan===10 || checkoutFields;
 export const compact=plan===7 || refined;
 const goods=compact?sample:sample.slice(0,3);
