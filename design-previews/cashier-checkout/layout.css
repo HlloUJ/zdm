@@ -48,6 +48,9 @@
 .full{display:grid;max-width:1400px;margin:0 auto;grid-template-columns:1.28fr 1fr;gap:20px}
 .full .checkout-foot{grid-column:1/-1;padding-block:18px}
 .full .fields{grid-template-columns:minmax(212px,0.93fr) 1.3fr}
+.combined .fields{grid-template-columns:1fr}
+.combined .shipping{margin-top:32px;padding-top:32px}
+.combined .checkout-foot{position:sticky;bottom:0;z-index:1}
 .summary .identity img{width:96px;height:96px}
 .summary .line{padding-block:20px}
 .wide{grid-template-columns:1fr;gap:16px}
