@@ -1566,7 +1566,7 @@
       }
     },
     "src/pages/tenant/store/index.vue": {
-      "script": "ad4d8391bad399134813a9d4a7d9acaf1a32b06705ae9a97e14bcd36b72ce9f3",
+      "script": "f8f173f471839f83c4374326587dc109e6b31bb5238cc43ebeb4991a26eae049",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeFormDialog": "view",
@@ -2003,6 +2003,10 @@
     },
     "src/pages/login/SkyLoginScene.vue": {
       "script": "322d8d4a64ea2f728dc2090dcf36490e2b1604614a7033245d59ff8ce5b15e1a",
+      "actions": {}
+    },
+    "src/pages/tenant/store/StoreDeleteNotice.vue": {
+      "script": "64062f74dc934056f869cf3e48db06f5bf60cb36fddcec63fcc1e153f7043ab8",
       "actions": {}
     }
   },
@@ -9465,7 +9469,7 @@
     },
     "src/pages/tenant/store/index.vue": {
       "baseSha256": "ce460c541cca46dd8c013e1fef94ef5f1679f1cd7b8dd61e59e40494eccec00f",
-      "patchCount": 27,
+      "patchCount": 38,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9595,6 +9599,50 @@
         {
           "before": "      v-model:visible=\"deleteResultVisible\"\n      header=\"删除结果\"\n      confirm-function=\"close\"\n",
           "after": "      v-model:visible=\"deleteResultVisible\"\n      header=\"门店彻底删除结果\"\n      confirm-function=\"close\"\n"
+        },
+        {
+          "before": "      :action=\"confirmAction\"\n      object-type=\"门店\"",
+          "after": "      :action=\"confirmAction\"\n      :title=\"confirmState.type === 'delete' ? deleteTitle : undefined\"\n      :width=\"confirmState.type === 'delete' ? deleteDialogWidth : undefined\"\n      object-type=\"门店\""
+        },
+        {
+          "before": "      {{ confirmState.content }}",
+          "after": "      <StoreDeleteNotice\n        v-if=\"confirmState.type === 'delete' && deletePreview\"\n        :accounts-to-delete=\"deletePreview.counts.accounts_delete\"\n        :retained-accounts=\"deletePreview.counts.accounts_retained\"\n      />\n      <template v-else>{{ confirmState.content }}</template>"
+        },
+        {
+          "before": "      header=\"门店彻底删除结果\"",
+          "after": "      :header=\"`门店“${deletedStoreName}”已删除`\"\n      :width=\"deleteDialogWidth\""
+        },
+        {
+          "before": "      <t-descriptions\n        v-if=\"deleteResult\"\n        :column=\"1\"\n        :items=\"[\n          { label: '经营数据', content: '已清理' },\n          {\n            label: '后续处理',\n            content:\n              deleteResult.cleanupStatus === 'COMPLETE'\n                ? '已完成'\n                : deleteResult.cleanupStatus === 'ATTENTION'\n                  ? '有收尾事项需人工核验，经营数据清理结果不回退'\n                  : `仍有${deleteResult.pendingTasks}项收尾任务，系统将按规则处理`,\n          },\n          { label: '保留范围', content: deleteResult.retained.join('；') },\n        ]\"\n      />\n",
+          "after": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />\n"
+        },
+        {
+          "before": "  type StoreExitResult,",
+          "after": "  type StoreExitPreview,\n  type StoreExitResult,"
+        },
+        {
+          "before": "import { sortByCreatedAtDesc } from '@/services/recordSorting';",
+          "after": "import { sortByCreatedAtDesc } from '@/services/recordSorting';\nimport StoreDeleteNotice from './StoreDeleteNotice.vue';"
+        },
+        {
+          "before": "const deleteResult = ref<StoreExitResult | null>(null);",
+          "after": "const deleteDialogWidth = 'min(508px, 94vw)';\nconst deletePreview = ref<StoreExitPreview | null>(null);\nconst deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);\nconst deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);"
+        },
+        {
+          "before": "  const businessCount = Object.entries(preview.counts)\n    .filter(\n      ([name]) =>\n        !['media_lifecycle_candidates', 'accounts_delete', 'accounts_retained', 'phones_released'].includes(name),\n    )\n    .reduce((sum, [, count]) => sum + count, 0);\n  confirmState.content = `将清理门店“${preview.storeName}”的独占业务数据，预检涉及${businessCount}条业务数据，${preview.counts.media_lifecycle_candidates ?? 0}项媒体候选；删除独立账号${preview.counts.accounts_delete ?? 0}个，保留仍有业务关联或受保护账号${preview.counts.accounts_retained ?? 0}个。${preview.retained.join('；')}。删除后无法通过产品恢复。`;\n",
+          "after": "  confirmState.content = '';\n  deletePreview.value = preview;\n"
+        },
+        {
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deleteResult.value = result;",
+          "after": "        const storeName = deletePreview.value?.storeName ?? target.shopName;\n        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deletedStoreName.value = storeName;\n        deleteResult.value = result;"
+        },
+        {
+          "before": "  confirmState.row = null;\n};",
+          "after": "  confirmState.row = null;\n  deletePreview.value = null;\n};"
+        },
+        {
+          "before": "  deletePlanHash.value = '';\n});",
+          "after": "  deletePlanHash.value = '';\n  deletePreview.value = null;\n});"
         }
       ]
     },

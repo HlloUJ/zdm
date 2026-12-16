@@ -20722,6 +20722,83 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"deleteResultVisible\"\n      header=\"删除结果\"\n      confirm-function=\"close\"\n",
           "after": "      v-model:visible=\"deleteResultVisible\"\n      header=\"门店彻底删除结果\"\n      confirm-function=\"close\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      :action=\"confirmAction\"\n      object-type=\"门店\"",
+          "after": "      :action=\"confirmAction\"\n      :title=\"confirmState.type === 'delete' ? deleteTitle : undefined\"\n      :width=\"confirmState.type === 'delete' ? deleteDialogWidth : undefined\"\n      object-type=\"门店\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      {{ confirmState.content }}",
+          "after": "      <StoreDeleteNotice\n        v-if=\"confirmState.type === 'delete' && deletePreview\"\n        :accounts-to-delete=\"deletePreview.counts.accounts_delete\"\n        :retained-accounts=\"deletePreview.counts.accounts_retained\"\n      />\n      <template v-else>{{ confirmState.content }}</template>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      header=\"门店彻底删除结果\"",
+          "after": "      :header=\"`门店“${deletedStoreName}”已删除`\"\n      :width=\"deleteDialogWidth\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      <t-descriptions\n        v-if=\"deleteResult\"\n        :column=\"1\"\n        :items=\"[\n          { label: '经营数据', content: '已清理' },\n          {\n            label: '后续处理',\n            content:\n              deleteResult.cleanupStatus === 'COMPLETE'\n                ? '已完成'\n                : deleteResult.cleanupStatus === 'ATTENTION'\n                  ? '有收尾事项需人工核验，经营数据清理结果不回退'\n                  : `仍有${deleteResult.pendingTasks}项收尾任务，系统将按规则处理`,\n          },\n          { label: '保留范围', content: deleteResult.retained.join('；') },\n        ]\"\n      />\n",
+          "after": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  type StoreExitResult,",
+          "after": "  type StoreExitPreview,\n  type StoreExitResult,"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "import { sortByCreatedAtDesc } from '@/services/recordSorting';",
+          "after": "import { sortByCreatedAtDesc } from '@/services/recordSorting';\nimport StoreDeleteNotice from './StoreDeleteNotice.vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "const deleteResult = ref<StoreExitResult | null>(null);",
+          "after": "const deleteDialogWidth = 'min(508px, 94vw)';\nconst deletePreview = ref<StoreExitPreview | null>(null);\nconst deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);\nconst deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  const businessCount = Object.entries(preview.counts)\n    .filter(\n      ([name]) =>\n        !['media_lifecycle_candidates', 'accounts_delete', 'accounts_retained', 'phones_released'].includes(name),\n    )\n    .reduce((sum, [, count]) => sum + count, 0);\n  confirmState.content = `将清理门店“${preview.storeName}”的独占业务数据，预检涉及${businessCount}条业务数据，${preview.counts.media_lifecycle_candidates ?? 0}项媒体候选；删除独立账号${preview.counts.accounts_delete ?? 0}个，保留仍有业务关联或受保护账号${preview.counts.accounts_retained ?? 0}个。${preview.retained.join('；')}。删除后无法通过产品恢复。`;\n",
+          "after": "  confirmState.content = '';\n  deletePreview.value = preview;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deleteResult.value = result;",
+          "after": "        const storeName = deletePreview.value?.storeName ?? target.shopName;\n        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deletedStoreName.value = storeName;\n        deleteResult.value = result;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  confirmState.row = null;\n};",
+          "after": "  confirmState.row = null;\n  deletePreview.value = null;\n};"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  deletePlanHash.value = '';\n});",
+          "after": "  deletePlanHash.value = '';\n  deletePreview.value = null;\n});"
         }
       ]
     },

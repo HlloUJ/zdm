@@ -237,6 +237,8 @@
       v-model:visible="confirmDialogVisible"
       :function="buttonFunctionFor('status', confirmState.type)"
       :action="confirmAction"
+      :title="confirmState.type === 'delete' ? deleteTitle : undefined"
+      :width="confirmState.type === 'delete' ? deleteDialogWidth : undefined"
       object-type="门店"
       :object-name="confirmState.row?.shopName"
       :loading="operations.pending(`${confirmState.type}:${confirmState.row?.id}`)"
@@ -244,32 +246,22 @@
       @cancel="closeConfirmDialog"
       @close="closeConfirmDialog"
     >
-      {{ confirmState.content }}
+      <StoreDeleteNotice
+        v-if="confirmState.type === 'delete' && deletePreview"
+        :accounts-to-delete="deletePreview.counts.accounts_delete"
+        :retained-accounts="deletePreview.counts.accounts_retained"
+      />
+      <template v-else>{{ confirmState.content }}</template>
     </AdminConfirmDialog>
     <AdminDialog
       v-model:visible="deleteResultVisible"
-      header="门店彻底删除结果"
+      :header="`门店“${deletedStoreName}”已删除`"
+      :width="deleteDialogWidth"
       confirm-function="close"
       :confirmation="{ kind: 'none' }"
       :footer="false"
     >
-      <t-descriptions
-        v-if="deleteResult"
-        :column="1"
-        :items="[
-          { label: '经营数据', content: '已清理' },
-          {
-            label: '后续处理',
-            content:
-              deleteResult.cleanupStatus === 'COMPLETE'
-                ? '已完成'
-                : deleteResult.cleanupStatus === 'ATTENTION'
-                  ? '有收尾事项需人工核验，经营数据清理结果不回退'
-                  : `仍有${deleteResult.pendingTasks}项收尾任务，系统将按规则处理`,
-          },
-          { label: '保留范围', content: deleteResult.retained.join('；') },
-        ]"
-      />
+      <StoreDeleteNotice v-if="deleteResult" :key="deleteResult.operationId" :cleanup-status="deleteResult.cleanupStatus" />
     </AdminDialog>
   </div>
 </template>
@@ -305,6 +297,7 @@ import {
   createStore,
   deleteStore,
   getStorePurgePreview,
+  type StoreExitPreview,
   type StoreExitResult,
   listStores,
   restoreStore,
@@ -314,6 +307,7 @@ import {
   type StoreRecord,
 } from '@/services/stores';
 import { sortByCreatedAtDesc } from '@/services/recordSorting';
+import StoreDeleteNotice from './StoreDeleteNotice.vue';
 import { listTenants, type TenantRecord } from '@/services/tenants';
 import { listStoreLevelOptions, type StoreLevelRecord } from '@/services/storeLevels';
 import {
@@ -747,6 +741,10 @@ const openRestoreConfirm = (row: StoreItem) => operations.check(`restore:${row.i
   confirmDialogVisible.value = true;
 });
 
+const deleteDialogWidth = 'min(508px, 94vw)';
+const deletePreview = ref<StoreExitPreview | null>(null);
+const deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);
+const deletedStoreName = ref('');
 const deleteResult = ref<StoreExitResult | null>(null);
 const deleteResultVisible = ref(false);
 const deletePlanHash = ref('');
@@ -764,19 +762,15 @@ const openDeleteConfirm = (row: StoreItem) => operations.check(`delete:${row.id}
   deletePlanHash.value = preview.planHash;
   confirmState.type = 'delete';
   confirmState.row = row;
-  const businessCount = Object.entries(preview.counts)
-    .filter(
-      ([name]) =>
-        !['media_lifecycle_candidates', 'accounts_delete', 'accounts_retained', 'phones_released'].includes(name),
-    )
-    .reduce((sum, [, count]) => sum + count, 0);
-  confirmState.content = `将清理门店“${preview.storeName}”的独占业务数据，预检涉及${businessCount}条业务数据，${preview.counts.media_lifecycle_candidates ?? 0}项媒体候选；删除独立账号${preview.counts.accounts_delete ?? 0}个，保留仍有业务关联或受保护账号${preview.counts.accounts_retained ?? 0}个。${preview.retained.join('；')}。删除后无法通过产品恢复。`;
+  confirmState.content = '';
+  deletePreview.value = preview;
   confirmDialogVisible.value = true;
 });
 
 const closeConfirmDialog = () => {
   confirmDialogVisible.value = false;
   confirmState.row = null;
+  deletePreview.value = null;
 };
 
 const handleConfirm = async () => {
@@ -788,8 +782,10 @@ const handleConfirm = async () => {
   await operations.execute(`${operationType}:${target.id}`, async (current) => {
     try {
       if (operationType === 'delete') {
+        const storeName = deletePreview.value?.storeName ?? target.shopName;
         const result = await deleteStore(target.id, deletePlanHash.value);
         if (!current()) return;
+        deletedStoreName.value = storeName;
         deleteResult.value = result;
         deleteResultVisible.value = true;
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
@@ -826,6 +822,7 @@ onMounted(loadStorePage);
 operations.onInvalidate(() => {
   confirmDialogVisible.value = false;
   deletePlanHash.value = '';
+  deletePreview.value = null;
 });
 
 const contentLoading = listRequest.indicator;
