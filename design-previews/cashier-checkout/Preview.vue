@@ -5,7 +5,7 @@ import CashierBrand from '@/pages/order/sales/CashierBrand.vue';
 import CatalogSearchResults from '@/pages/order/sales/cashier/CatalogSearchResults.vue';
 import BundleOrderPanel from '@/pages/order/sales/cashier/BundleOrderPanel.vue';
 import {money} from '@/pages/order/sales/cashier/model';
-import {lines,products,ids,note,owner,total,count} from './order';
+import {compact,lines,products,ids,note,owner,total,count} from './order';
 import Goods from './Goods.vue';
 import Contact from './Contact.vue';
 import './layout.css';
@@ -71,11 +71,15 @@ function again(){done.value=false;version.value++;review.value=false;keyword.val
           </div>
         </template>
       </t-dialog>
-      <section v-if="!modal && plan!==4" v-show="review" class="full" :class="{wide:plan===5,combined:plan===6}">
+      <section v-if="!modal && plan!==4" v-show="review" class="full" :class="{wide:plan===5,combined:plan===6 || compact,compact}">
         <div class="sheet entry"><Contact :key="version" :plan="plan"/></div>
         <div class="sheet summary"><Goods :table="plan===5" /></div>
         <div class="sheet checkout-foot">
-          <div class="amount">订单总价<strong>{{money(total)}}</strong><span v-if="plan!==6">数量合计 {{count}} 件</span></div>
+          <div v-if="compact" class="cashier-order-summary">
+            <div class="cashier-order-summary__label">订单总价<span class="bo-meta">数量合计 {{count}} 件</span></div>
+            <output class="number">{{money(total)}}</output>
+          </div>
+          <div v-else class="amount">订单总价<strong>{{money(total)}}</strong><span v-if="plan!==6">数量合计 {{count}} 件</span></div>
           <div class="buttons"><t-button size="large" theme="default" @click="review=false">返回选品</t-button>
           <t-button size="large" class="confirm" @click="done=true">确认下单</t-button></div>
         </div>

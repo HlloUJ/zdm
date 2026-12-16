@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
-import { buyer,places } from './order';
+import { SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
+import { buyer,places,compact,findCustomer } from './order';
 const props=defineProps<{plan:number}>();
 const customer=reactive({...buyer});
 const other=reactive(props.plan===5?{...places[1]}:{name:'',tel:''});
@@ -14,7 +14,12 @@ const pasting=ref(props.plan===2);
 const sample=buyer.name+'  '+buyer.tel+'  '+places[0].region.replaceAll(' / ','')+places[0].detail;
 const pasted=ref(sample);
 const warning=ref('');
-const saved=computed(()=>customer.tel===buyer.tel && customer.name===buyer.name);
+const match=computed(()=>compact ? findCustomer(customer.tel) : undefined);
+const saved=computed(()=>compact ? !!match.value : customer.tel===buyer.tel && customer.name===buyer.name);
+const nameHint=computed(()=>match.value && !match.value.name ? '未在客户管理模块维护姓名' : '请输入姓名');
+function detect(){
+  if(match.value?.name) customer.name=match.value.name;
+}
 function choose(i:number){
   const p=places[i];
   selected.value=i;
@@ -24,6 +29,14 @@ function choose(i:number){
   detail.value=p.detail;
 }
 function changePhone(value:string){
+  if(compact){
+    customer.name=findCustomer(value)?.name ?? '';
+    region.value='';
+    detail.value='';
+    Object.assign(other,{name:'',tel:''});
+    same.value=true;
+    return;
+  }
   if(value===buyer.tel) customer.name=buyer.name;
   else { history.value=false; Object.assign(other,{name:'',tel:''}); pasted.value=''; customer.name=''; region.value='';detail.value='';same.value=true; }
 }
@@ -50,15 +63,24 @@ function recognize(){
         <t-tag v-if="saved" variant="light" theme="success" size="small">老客户</t-tag>
       </div>
       <div class="pair">
-        <label>手机号码<t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" /></label>
-        <label>姓名<t-input v-model="customer.name" @change="history=false" placeholder="请输入姓名" /></label>
+        <label>手机号码
+          <t-input v-model="customer.tel" placeholder="请输入手机号码" @change="changePhone" @enter="detect">
+            <template v-if="compact" #suffix-icon>
+              <t-button variant="text" theme="primary" size="small" shape="square" class="detect"
+                title="检测订单负责人名下的客户" aria-label="检测订单负责人名下的客户" @click.prevent="detect">
+                <template #icon><SearchIcon /></template>
+              </t-button>
+            </template>
+          </t-input>
+        </label>
+        <label>姓名<t-input v-model="customer.name" @change="history=false" :placeholder="nameHint" /></label>
       </div>
     </section>
     <section class="shipping">
       <div class="section-title">
         <h3><LocationIcon/>收货信息</h3>
         <t-checkbox v-if="!history" v-model="same" class="same">同下单人</t-checkbox>
-        <div class="utilities">
+        <div v-if="!compact" class="utilities">
           <t-link v-if="saved && !history" theme="primary" class="history" @click="choose(selected);history=true;pasting=false"><TimeIcon/>历史地址</t-link>
           <t-link v-if="history" theme="primary" @click="newPlace"><AddIcon/>新增地址</t-link>
           <t-link v-if="!history" theme="primary" class="paste" @click="pasting=!pasting"><FileCopyIcon/>{{pasting?'收起识别':'粘贴识别'}}</t-link>
@@ -82,7 +104,7 @@ function recognize(){
         </div>
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div class="fields">
-          <label>所在地区<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
+          <label>{{compact?'收货地址':'所在地区'}}<t-select v-model="region" :options="places.map(p=>({label:p.region,value:p.region}))" placeholder="请选择省 / 市 / 区" /></label>
           <label>详细地址<t-input v-model="detail" placeholder="请输入街道、小区和门牌号" /></label>
         </div>
       </template>

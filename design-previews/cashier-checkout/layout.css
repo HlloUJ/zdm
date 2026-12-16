@@ -90,3 +90,32 @@
   .checkout-foot{flex-wrap:wrap}
   .wide .meta{flex-wrap:wrap;gap:8px}
 }
+
+/* 07 只让商品明细滚动，底部信息保持可见。 */
+.compact.full{grid-template-columns:1fr 1.28fr;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:624px}
+.compact .summary{grid-column:1;grid-row:1;min-height:0;padding-bottom:16px}
+.compact .entry{grid-column:2;grid-row:1}
+.compact .goods{display:grid;height:100%;grid-template-rows:auto minmax(0,1fr) auto}
+.compact .scrollable{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.compact .scrollable::-webkit-scrollbar{display:none}
+.compact .line{padding-block:10px}
+.compact .line:last-child{border-bottom:none}
+.compact .identity img{
+  width:calc(var(--td-line-height-mark-medium) + 2 * var(--td-line-height-body-small) + 8px);
+  height:auto;aspect-ratio:1;flex:none
+}
+.compact .identity .t-tag{margin-left:8px;vertical-align:middle}
+.compact .meta{margin:0;padding-top:10px;border-top:1px solid var(--td-component-stroke);gap:2px;font:var(--td-font-body-small)}
+.compact .meta b{font:inherit;color:var(--td-text-color-secondary)}
+.compact .cashier-order-summary{gap:20px}
+.compact .cashier-order-summary__label span{font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+.compact .checkout-foot{padding-block:16px}
+@media(max-width:1200px) and (min-width:901px){
+  .compact.full{grid-template-columns:minmax(394px,1fr) minmax(460px,1.24fr)}
+  .compact .pair{column-gap:18px}
+  .compact .synced{gap:8px}
+}
+@media(max-width:900px){
+  .compact.full{height:auto;grid-template-columns:1fr;grid-template-rows:480px auto auto}
+  .compact .entry{grid-column:1;grid-row:2}
+}
