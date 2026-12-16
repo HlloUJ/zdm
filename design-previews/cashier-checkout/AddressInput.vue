@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { CascaderPanel, Popup } from 'tdesign-vue-next';
-import { ChevronDownIcon, ChevronUpIcon, CloseCircleFilledIcon } from 'tdesign-icons-vue-next';
+import { ChevronDownIcon, ChevronUpIcon, CloseCircleFilledIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel, type ChinaRegionOption } from '@/utils/chinaRegions';
 
+const props=defineProps<{split?:boolean}>();
 const region=defineModel<string>('region',{required:true});
 const detail=defineModel<string>('detail',{required:true});
 const host=ref<HTMLElement>();
@@ -11,7 +12,31 @@ const open=ref(false);
 const prefix=computed(()=>getChinaRegionLabel(region.value));
 const query=ref('');
 
-// 只用一个原生 input。已选区划与街道一起参与光标定位、全选和复制。
+// 20 版的地区是输入框内的选择按钮，详情独立编辑，不拼接到输入值中。
+const regionLabel=computed(()=>{
+  if(!props.split || !region.value)return '';
+  for(const province of chinaRegionOptions){
+    for(const city of province.children??[]){
+      const district=city.children?.find(row=>row.value===region.value);
+      if(district)return [province.text,city.text,district.text].join(' / ');
+    }
+  }
+  return '';
+});
+function toggleRegion(){
+  query.value='';
+  open.value=!open.value;
+  host.value?.querySelector('input')?.focus();
+}
+function clearAddress(){
+  region.value='';
+  detail.value='';
+  query.value='';
+  open.value=false;
+  host.value?.querySelector('input')?.focus();
+}
+
+// 19 版只用一个原生 input。已选区划与街道一起参与光标定位、全选和复制。
 const text=computed({
   get:()=>region.value ? prefix.value+detail.value : query.value,
   set:(value:string)=>{
@@ -61,7 +86,7 @@ function clickText({e}:{e:MouseEvent}){
   open.value=!region.value || (e.target.selectionStart??0)<prefix.value.length;
 }
 function protectRegion(e:InputEvent){
-  if(!region.value || !(e.target instanceof HTMLInputElement))return;
+  if(props.split || !region.value || !(e.target instanceof HTMLInputElement))return;
   const {selectionStart:start,selectionEnd:end,value}=e.target;
   if(start===null || end===null || (start===0 && end===value.length))return;
   // 行政区从菜单改选，退格到省市区边界时保留已填的详细地址。
@@ -77,7 +102,23 @@ function protectRegion(e:InputEvent){
     @visible-change="(visible,context)=>{if(context.trigger!=='trigger-element-click')open=visible}">
     <div ref="host" class="address-input" :data-open="open" @beforeinput="protectRegion"
       @keydown.down.prevent="open=true" @keydown.esc="open=false" @keydown.tab="open=false">
-      <t-input v-model="text" autocomplete="off" aria-label="收货地址"
+      <t-input v-if="split" v-model="detail" autocomplete="off" aria-label="详细地址"
+        placeholder="请输入街道、小区和门牌号" @click="open=false">
+        <template #label>
+          <button class="region-picker" type="button" aria-label="选择省市区" :aria-expanded="open"
+            :title="regionLabel || '选择省市区'" @mousedown.prevent @click.stop="toggleRegion">
+            <span :class="{'region-placeholder':!regionLabel}">{{regionLabel || '请选择省 / 市 / 区'}}</span>
+            <ChevronUpIcon v-if="open"/><ChevronDownIcon v-else/>
+          </button>
+        </template>
+        <template v-if="region || detail" #suffix>
+          <t-button size="small" variant="text" shape="square" theme="default" aria-label="清空收货地址"
+            title="清空收货地址" @mousedown.prevent @click.stop="clearAddress">
+            <template #icon><CloseCircleFilledIcon /></template>
+          </t-button>
+        </template>
+      </t-input>
+      <t-input v-else v-model="text" autocomplete="off" aria-label="收货地址"
         placeholder="请选择省市区，再输入街道、小区和门牌号" @click="clickText">
         <template #suffix>
           <t-button v-if="text" size="small" variant="text" shape="square" theme="default" aria-label="清空收货地址"
@@ -92,7 +133,12 @@ function protectRegion(e:InputEvent){
       </t-input>
     </div>
     <template #content>
-      <CascaderPanel :value="region" :options="options" :keys="chinaRegionKeys" @change="choose" />
+      <div v-if="split" class="region-search" @keydown.esc="open=false">
+        <t-input v-model="query" aria-label="搜索省市区" clearable placeholder="搜索省、市、区">
+          <template #prefix-icon><SearchIcon/></template>
+        </t-input>
+      </div>
+      <CascaderPanel :value="split && query?'':region" :options="options" :keys="chinaRegionKeys" @change="choose" />
     </template>
   </Popup>
 </template>

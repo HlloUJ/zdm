@@ -9,9 +9,9 @@ import { UserBusinessIcon, FileEditIcon, SearchIcon, UserIcon, LocationIcon, Fil
 import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,simpleLayout,alternatives,owner,staffOptions } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
-const singleAddress=props.plan===19;
-const phoneLabel=props.plan===19?'联系电话':'手机号码';
-const recipientLabel=props.plan===19?'姓名':'收货人';
+const singleAddress=props.plan>=19;
+const phoneLabel=props.plan>=19?'联系电话':'手机号码';
+const recipientLabel=props.plan>=19?'姓名':'收货人';
 const unifiedAddress=props.plan===18 || singleAddress;
 const detailInput=ref<{focus:()=>void}>();
 async function focusStreet(value:unknown){
@@ -48,7 +48,7 @@ const receiverFields=[
 const receiverOrder=props.plan===14?[receiverFields[1],receiverFields[0]]:receiverFields;
 const region=ref(manualCheck?'':withDetection?'440606':places[0].region);
 const checkedPhone=ref('');
-const canCheck=computed(()=>props.plan===19 || /^1\d{10}$/.test(customer.tel));
+const canCheck=computed(()=>props.plan>=19 || /^1\d{10}$/.test(customer.tel));
 const purchaseCount=computed(()=>checkedPhone.value && checkedPhone.value===customer.tel
   ? previousPurchases(customer.tel) : null);
 const detail=ref(manualCheck?'':places[0].detail);
@@ -212,7 +212,7 @@ function recognize(){
         <div v-else class="synced"><span>收货人</span><b>{{ customer.name || '待填写' }}</b><span>联系电话</span><b>{{ customer.tel || '待填写' }}</b></div>
         <div v-if="singleAddress" class="fields">
           <CheckoutField label="收货地址" name="address">
-            <AddressInput v-model:region="region" v-model:detail="detail" />
+            <AddressInput :split="plan===20" v-model:region="region" v-model:detail="detail" />
           </CheckoutField>
         </div>
         <div v-else class="fields" :class="{'address-group':unifiedAddress}"
