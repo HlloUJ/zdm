@@ -24,11 +24,17 @@ export async function searchCashierCatalog(
   return { products: data.products.map(toProduct), pairings: data.pairings.map(toProduct) };
 }
 
-export function createSalesOrder(context: string, requestId: string, note: string, lines: OrderLine[]) {
+export interface CashierOwner { id: string; name: string }
+
+export function listCashierOwners(context: string, signal: AbortSignal) {
+  return request<CashierOwner[]>(orderPath + '/cashier/owners?' + new URLSearchParams({ context }), { signal });
+}
+
+export function createSalesOrder(context: string, requestId: string, note: string, lines: OrderLine[], ownerAccountId: string) {
   return request<{ id: string; number: string }>(orderPath, {
     method: 'POST',
     body: JSON.stringify({
-      context, requestId, note,
+      context, requestId, ownerAccountId, note,
       lines: lines.map(({ productId, specId, name, specification, imageId, cents, quantity, customized }) => ({
         product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
         ...(specId ? {} : { name, specification, imageId }),

@@ -128,12 +128,20 @@ export function setLoginUser(user: LoginUser) {
   loginUserState.value = normalizedUser;
 }
 
+let loggingOut = false;
+
+export function isLoggingOut() {
+  return loggingOut;
+}
+
 export async function logout() {
+  loggingOut = true;
   try {
     await request<boolean>('/admin/auth/logout', { method: 'POST' });
   } catch {
     // A stale or unreachable session must not prevent local logout.
   } finally {
+    loggingOut = false;
     clearLocalLoginSession();
   }
 }

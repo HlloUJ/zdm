@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
-import { getLoginUser } from '@/services/auth';
+import { getLoginUser, isLoggingOut } from '@/services/auth';
 import { requireCurrentStoreScope } from '@/services/storeScopeValidity';
 import { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
@@ -280,6 +280,8 @@ router.beforeEach(async (to) => {
 });
 
 window.addEventListener('zdm-auth-session-cleared', () => {
+  // The logout button owns the success message and login redirect.
+  if (isLoggingOut()) return;
   adminFeedback.warning(SESSION_EXPIRED_MESSAGE);
   void router.replace('/login');
 });

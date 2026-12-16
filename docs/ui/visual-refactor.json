@@ -106,7 +106,23 @@
     },
     "src/__tests__/sessionExpiry.test.ts": {
       "content": "04179e021f4142722ebe39a18bb3fd0cd5b3fa40cb979bdb5e5dc73d8423b795",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "import { expect, it, vi } from 'vitest';\nimport router from '@/router';\nimport { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport { SESSION_EXPIRED_MESSAGE } from '@/services/http';\n\nvi.mock('@/components/foundation/feedback/adminFeedback', () => ({\n  adminFeedback: { warning: vi.fn() },\n}));\n\nit('shows the session expiry toast and replaces the current route with login', () => {\n",
+          "after": "import { afterEach, expect, it, vi } from 'vitest';\nimport router from '@/router';\nimport { adminFeedback } from '@/components/foundation/feedback/adminFeedback';\nimport { logout } from '@/services/auth';\nimport { request, SESSION_EXPIRED_MESSAGE, SessionExpiredError, setAuthToken } from '@/services/http';\n\nvi.mock('@/components/foundation/feedback/adminFeedback', () => ({\n  adminFeedback: { warning: vi.fn() },\n}));\n\nafterEach(() => {\n  vi.unstubAllGlobals();\n  vi.restoreAllMocks();\n  vi.clearAllMocks();\n  window.localStorage.clear();\n});\n\nit('shows the session expiry toast and replaces the current route with login', () => {\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "  expect(replace).toHaveBeenCalledWith('/login');\n});\n",
+          "after": "  expect(replace).toHaveBeenCalledWith('/login');\n});\n\nconst unauthorized = { ok: false, status: 401, json: async () => ({ code: 401 }) };\n\nit('leaves feedback and navigation to the logout button even if logout returns 401', async () => {\n  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined);\n  setAuthToken('active');\n  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(unauthorized));\n\n  await logout();\n\n  expect(adminFeedback.warning).not.toHaveBeenCalled();\n  expect(replace).not.toHaveBeenCalled();\n  expect(window.localStorage.getItem('zdm-admin-token')).toBeNull();\n});\n\nit.each(['during', 'after'])('ignores a late 401 %s logout but warns on the next session expiry', async (when) => {\n  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined);\n  setAuthToken('old');\n  let finishLogout!: () => void;\n  const pending = new Promise<void>((resolve) => { finishLogout = resolve; });\n  let failOldRequest!: () => void;\n  const delayed = new Promise<void>((resolve) => { failOldRequest = resolve; });\n  vi.stubGlobal('fetch', vi.fn()\n    .mockImplementationOnce(async () => {\n      await delayed;\n      return unauthorized;\n    })\n    .mockImplementationOnce(async () => {\n      await pending;\n      return { ok: true, json: async () => ({ code: 0, data: true }) };\n    })\n    .mockResolvedValue(unauthorized));\n  const old = request('/admin/auth/contexts');\n  const exiting = logout();\n  if (when === 'after') {\n    finishLogout();\n    await exiting;\n  }\n  failOldRequest();\n  await expect(old).rejects.toBeInstanceOf(SessionExpiredError);\n  finishLogout();\n  await exiting;\n  expect(adminFeedback.warning).not.toHaveBeenCalled();\n  expect(replace).not.toHaveBeenCalled();\n\n  setAuthToken('new');\n  await expect(request('/admin/auth/contexts')).rejects.toBeInstanceOf(SessionExpiredError);\n  expect(adminFeedback.warning).toHaveBeenCalledExactlyOnceWith(SESSION_EXPIRED_MESSAGE);\n  expect(replace).toHaveBeenCalledExactlyOnceWith('/login');\n});\n"
+        }
+      ]
     },
     "src/components/AdminSideMenu.vue": {
       "script": "f52b00a25f57aa54dec8335839182309ed10324623fc0918cd00cdc5fc9e71be",
@@ -495,6 +511,174 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  }\n};\n\nconst handleLogout = async () => {\n  await logout();\n  adminFeedback.success('已退出登录');\n  await router.replace('/login');\n};\n\nonMounted(async () => {\n",
           "after": "  }\n};\n\nconst loggingOut = ref(false);\nconst handleLogout = async () => {\n  if (loggingOut.value) return;\n  loggingOut.value = true;\n  try {\n    await logout();\n    adminFeedback.success('已退出登录');\n    await router.replace('/login');\n  } finally {\n    loggingOut.value = false;\n  }\n};\n\nonMounted(async () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏品牌区采用 02 毛绒头像与原生字标，保留身份和账号操作。",
+          "before": "      <div class=\"brand-logo\">装</div>\n      <div class=\"brand-title\">装点猫</div>",
+          "after": "      <AdminBrand />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏品牌区采用 02 毛绒头像与原生字标，保留身份和账号操作。",
+          "before": "import IdentityContextIcon from '@/components/IdentityContextIcon.vue';",
+          "after": "import AdminBrand from '@/components/AdminBrand.vue';\nimport IdentityContextIcon from '@/components/IdentityContextIcon.vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "minWidth: '340px'",
+          "after": "minWidth: '316px'"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "        <template #panelTopContent><div class=\"identity-panel-heading\">切换身份</div></template>",
+          "after": "        <template #panelTopContent>\n          <div class=\"identity-panel-heading\"><SwapIcon aria-hidden=\"true\" />切换身份</div>\n        </template>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "      <div class=\"user-entry\">\n        <t-avatar size=\"small\">{{ avatarText }}</t-avatar>\n        <div class=\"user-meta\">\n          <span class=\"user-name\">{{ loginUser.name }}</span>\n          <span class=\"user-role\">{{ roleText }}</span>\n        </div>\n      </div>",
+          "after": "      <div class=\"user-meta\">\n        <span class=\"user-name\" :title=\"loginUser.name\">{{ loginUser.name }}</span>\n        <span class=\"user-role\" :title=\"roleText\">{{ roleText }}</span>\n        <svg class=\"account-paw\" viewBox=\"0 0 46 42\" fill=\"currentColor\" aria-hidden=\"true\">\n          <ellipse cx=\"7\" cy=\"18\" rx=\"4\" ry=\"6\" transform=\"rotate(-28 7 18)\"/>\n          <ellipse cx=\"16\" cy=\"9\" rx=\"4.5\" ry=\"6.5\" transform=\"rotate(-14 16 9)\"/>\n          <ellipse cx=\"29\" cy=\"9\" rx=\"4.5\" ry=\"6.5\" transform=\"rotate(14 29 9)\"/>\n          <ellipse cx=\"39\" cy=\"18\" rx=\"4\" ry=\"6\" transform=\"rotate(28 39 18)\"/>\n          <path d=\"M9 33Q9 28 16 22C20 17 26 17 30 22Q37 28 37 33Q36 40 29 38Q23 36 17 38Q10 40 9 33\"/>\n        </svg>\n      </div>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "import { computed, onMounted, ref } from 'vue';",
+          "after": "import { SwapIcon } from 'tdesign-icons-vue-next';\nimport { computed, onMounted, ref } from 'vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "const avatarText = computed(() => loginUser.value.name.trim().slice(0, 1) || '管');\nconst storeTypeLabels:",
+          "after": "const storeTypeLabels:"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "const identityIcon = (\n  context: Pick<IdentityContext, 'storeId' | 'storeName' | 'storeType'>,\n): 'city' | 'storefront' | 'city-8' =>\n  context.storeId || context.storeName ? (context.storeType === 'factory' ? 'city' : 'storefront') : 'city-8';\n",
+          "after": "const identityIcon = (\n  context: Pick<IdentityContext, 'clientCode' | 'tenantId' | 'storeId' | 'storeName' | 'storeType'>,\n): 'undertake-delivery' | 'chart-line-board' | 'city' | 'storefront' | 'city-8' => {\n  if (context.clientCode === 'supply-chain') return 'undertake-delivery';\n  if (context.storeId || context.storeName) return context.storeType === 'factory' ? 'city' : 'storefront';\n  return context.tenantId ? 'city-8' : 'chart-line-board';\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": ".identity-option-icon {\n  color: var(--td-text-color-secondary);\n  background: #f0f2f5;\n}\n\n.identity-panel-heading {\n  margin: 0 var(--td-comp-margin-s);\n  padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-s);\n  border-bottom: 1px solid var(--td-component-stroke);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n\n.identity-static {\n  display: flex;\n  align-items: center;\n}\n\n.identity-lines {\n  display: flex;",
+          "after": ".identity-lines {\n  display: flex;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": ":global(.zdm-identity-popup .t-select-option) {\n  height: auto;\n  position: relative;\n  min-height: var(--td-comp-size-xxxxl);\n  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);\n}\n\n:global(.zdm-identity-popup .t-select-option > span) {\n  width: 100%;\n}\n\n.identity-option-layout {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: var(--td-comp-margin-m);\n}\n\n.identity-option-layout > .identity-lines {\n  flex: 1;\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)) {\n  margin-top: calc(var(--td-comp-margin-s) * 2 + 1px);\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)::before) {\n  position: absolute;\n  top: calc(-1 * var(--td-comp-margin-s) - 1px);\n  right: 0;\n  left: 0;\n  height: 1px;\n  background: var(--td-component-stroke);\n  content: '';\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)),\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled):hover) {\n  background-color: #ebf3fe;\n  color: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-name),\n:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {\n  color: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-option-icon) {\n  background: #e2edfe;\n}\n\n/* Approved C uses a blue tint locally; the project theme remains unchanged. */\n:global(.t-popup[data-popper-placement] .zdm-identity-popup.t-popup__content) {\n  margin: 0;\n  max-height: min(600px, calc(100vh - 88px));\n  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);\n  border: 1px solid var(--td-component-stroke);\n  border-radius: var(--td-radius-default);\n  background: var(--td-bg-color-container);\n}\n\n:global(.zdm-identity-popup .t-select__list) {\n  padding: var(--td-comp-paddingTB-s);\n}\n\n:global(.zdm-identity-popup .t-select-option + .t-select-option:not(:has(.identity-section-start))) {\n  margin-top: var(--td-comp-margin-xxs);\n}\n\n",
+          "after": "/* The Select popup is teleported outside the header. Keep its rules local to the identity popup. */\n:global(.t-popup .zdm-identity-popup.t-popup__content) {\n  padding: 0;\n  margin: 0;\n  max-height: min(600px, calc(100vh - 88px));\n  overflow: hidden;\n  border: 1px solid var(--td-component-border);\n  border-radius: var(--td-radius-large);\n  background: var(--td-bg-color-container);\n  box-shadow: var(--td-shadow-2);\n}\n\n:global(.zdm-identity-popup .t-select__dropdown-inner) {\n  /* Leave the 44px heading visible while scrolling long lists. */\n  max-height: min(554px, calc(100vh - 134px));\n  overflow-y: auto;\n}\n\n:global(.zdm-identity-popup .t-select__list) {\n  padding: 0;\n  background: linear-gradient(90deg, #eef3fc 58px, white 58px);\n}\n\n.identity-panel-heading {\n  position: relative;\n  display: flex;\n  height: 44px;\n  padding-left: 72px;\n  background: linear-gradient(90deg, #eef3fc 58px, white 58px);\n  align-items: center;\n  border-bottom: 1px solid var(--td-component-border);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n\n.identity-panel-heading .t-icon {\n  position: absolute;\n  left: 20px;\n  color: var(--td-brand-color);\n  font-size: 22px;\n}\n\n:global(.zdm-identity-popup .t-select-option) {\n  position: relative;\n  height: auto;\n  min-height: 60px;\n  padding: 12px 16px 12px 12px;\n  border-radius: 0;\n}\n\n:global(.zdm-identity-popup .t-select-option + .t-select-option) {\n  margin-top: 0;\n}\n\n:global(.zdm-identity-popup .t-select-option > span) {\n  display: block;\n  width: 100%;\n  min-width: 0;\n}\n\n.identity-option-layout {\n  display: flex;\n  width: 100%;\n  align-items: center;\n  gap: 26px;\n}\n\n.identity-option-layout > .identity-lines {\n  flex: 1;\n}\n\n.identity-option-icon {\n  width: 34px;\n  height: 34px;\n  color: var(--td-text-color-secondary);\n  background: transparent;\n}\n\n:global(.zdm-identity-popup .identity-option-icon .identity-glyph) {\n  width: 20px;\n  height: 20px;\n}\n\n:global(.zdm-identity-popup .t-select-option:has(.identity-section-start)) {\n  border-top: 1px solid var(--td-component-border);\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected:not(.t-is-disabled)) {\n  background: var(--td-brand-color);\n}\n\n:global(.zdm-identity-popup .t-is-selected :is(.identity-name, .identity-current-check, .identity-option-icon)) {\n  color: white;\n}\n\n:global(.zdm-identity-popup .t-is-selected .identity-type) {\n  color: #e4f1ff;\n}\n\n:global(.zdm-identity-popup .t-select-option.t-is-selected.t-is-hover) {\n  outline: 1px solid var(--td-brand-color-focus);\n  outline-offset: -1px;\n}\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": ".user-entry {\n  width: max-content;\n  flex: 0 0 auto;\n}\n\n.user-meta {\n  display: flex;\n  flex: 0 0 auto;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  line-height: var(--td-line-height-body-medium);\n  white-space: nowrap;\n}\n\n.user-name {\n  color: var(--td-text-color-primary);\n  font: var(--td-font-body-medium);\n}\n\n.user-role {\n  color: var(--td-text-color-placeholder);\n  font: var(--td-font-body-small);\n  white-space: nowrap;\n}\n",
+          "after": ".admin-layout > .top-nav .top-actions {\n  gap: 12px;\n  max-width: 53vw;\n}\n\n.user-meta {\n  display: flex;\n  position: relative;\n  flex: 0 1 auto;\n  min-width: 0;\n  height: 38px;\n  align-items: center;\n  gap: 10px;\n  padding: 0 16px 0 42px;\n  border-radius: 24px;\n  color: #163861;\n  background: #eef5ff;\n}\n\n.account-paw {\n  position: absolute;\n  left: 11px;\n  width: 22px;\n  color: #f09339;\n  transform: rotate(-16deg);\n}\n\n.user-name,\n.user-role {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.user-name {\n  max-width: 132px;\n  font: var(--td-font-mark-medium);\n}\n\n.user-role {\n  max-width: min(200px, 18vw);\n  padding-left: 10px;\n  border-left: 1px solid #bbcde4;\n  color: #395a83;\n  font: var(--td-font-body-small);\n}\n"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "      <AdminBrand />\n    </div>\n    <div class=\"identity-context\">\n      <t-select\n        v-if=\"switchableIdentityContexts.some((context) => context.identityId !== loginUser.identityId)\"\n        v-model=\"selectedIdentityId\"\n        v-model:popup-visible=\"identitySelectorOpen\"\n        class=\"brand-context-select\"\n        :readonly=\"switchingIdentity\"\n        :aria-busy=\"switchingIdentity\"\n        :class=\"{ 'identity-pointer-focus': identityPointerFocus }\"\n        :input-props=\"{ inputClass: 'identity-context-input', borderless: true }\"\n        :popup-props=\"{\n          overlayInnerClassName: 'zdm-identity-popup',\n",
+          "after": "      <AdminBrand />\n    </div>\n    <div\n      class=\"identity-context\"\n      :aria-busy=\"!identityContexts\"\n      :role=\"canSwitchIdentity ? undefined : 'group'\"\n      :aria-label=\"canSwitchIdentity ? undefined : `${currentIdentityLabel} · ${currentIdentityType}`\"\n    >\n      <t-select\n        v-model=\"selectedIdentityId\"\n        v-model:popup-visible=\"identitySelectorOpen\"\n        class=\"identity-control\"\n        :inert=\"!canSwitchIdentity\"\n        :readonly=\"!canSwitchIdentity || switchingIdentity\"\n        :aria-busy=\"switchingIdentity\"\n        :class=\"{\n          'brand-context-select': canSwitchIdentity,\n          'identity-static': !canSwitchIdentity,\n          'identity-pointer-focus': identityPointerFocus,\n        }\"\n        :input-props=\"{ inputClass: 'identity-context-input', borderless: true, value: '', placeholder: '' }\"\n        :popup-props=\"{\n          overlayInnerClassName: 'zdm-identity-popup',\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "          overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },\n        }\"\n        aria-label=\"切换业务身份\"\n        @pointerdown.capture=\"identityPointerFocus = true\"\n        @keydown.capture=\"identityPointerFocus = false\"\n",
+          "after": "          overlayInnerStyle: { minWidth: '316px', maxWidth: 'calc(100vw - 32px)' },\n        }\"\n        :aria-label=\"canSwitchIdentity ? '切换业务身份' : undefined\"\n        @pointerdown.capture=\"identityPointerFocus = true\"\n        @keydown.capture=\"identityPointerFocus = false\"\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "        </template>\n        <template #suffixIcon><span /></template>\n        <template #valueDisplay>\n          <span class=\"brand-context-label identity-lines\">\n            <span class=\"identity-title-row\">\n",
+          "after": "        </template>\n        <template #suffixIcon><span /></template>\n        <!-- The current identity is available before Select has any matching options. -->\n        <template #label>\n          <span class=\"brand-context-label identity-lines\">\n            <span class=\"identity-title-row\">\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "        </t-option>\n      </t-select>\n      <div v-else class=\"identity-static\">\n        <span class=\"identity-icon identity-trigger-icon\"><IdentityContextIcon :name=\"identityIcon(loginUser)\" /></span>\n        <span class=\"brand-subtitle identity-lines\">\n          <span class=\"identity-name\" :title=\"currentIdentityLabel\">{{ currentIdentityLabel }}</span>\n          <span class=\"identity-type\">{{ currentIdentityType }}</span>\n        </span>\n      </div>\n    </div>\n\n",
+          "after": "        </t-option>\n      </t-select>\n    </div>\n\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "const router = useRouter();\nconst loginUser = computed(() => getLoginUser());\nconst identityContexts = ref<IdentityContext[]>([]);\nconst selectedIdentityId = ref<number>();\nconst switchingIdentity = ref(false);\nconst identityPointerFocus = ref(false);\n",
+          "after": "const router = useRouter();\nconst loginUser = computed(() => getLoginUser());\nconst identityContexts = ref<IdentityContext[]>();\nconst selectedIdentityId = ref(loginUser.value.identityId);\nconst switchingIdentity = ref(false);\nconst identityPointerFocus = ref(false);\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "};\nconst switchableIdentityContexts = computed(() =>\n  identityContexts.value.filter(\n    (context) => !context.tenantId || context.identityType === 'platform_admin' || Boolean(context.storeId),\n  ),\n);\n// Icons describe the existing context; they never decide access or switching scope.\n",
+          "after": "};\nconst switchableIdentityContexts = computed(() =>\n  (identityContexts.value ?? []).filter(\n    (context) => !context.tenantId || context.identityType === 'platform_admin' || Boolean(context.storeId),\n  ),\n);\nconst canSwitchIdentity = computed(() =>\n  switchableIdentityContexts.value.some((context) => context.identityId !== loginUser.value.identityId),\n);\n// Icons describe the existing context; they never decide access or switching scope.\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "const handleIdentityChange = async (value: string | number) => {\n  const identityId = Number(value);\n  if (switchingIdentity.value || !Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;\n  switchingIdentity.value = true;\n  try {\n",
+          "after": "const handleIdentityChange = async (value: string | number) => {\n  const identityId = Number(value);\n  if (!canSwitchIdentity.value || switchingIdentity.value) return;\n  if (!Number.isFinite(identityId) || identityId === loginUser.value.identityId) return;\n  switchingIdentity.value = true;\n  try {\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "\nonMounted(async () => {\n  selectedIdentityId.value = loginUser.value.identityId;\n  try {\n    identityContexts.value = await listIdentityContexts();\n",
+          "after": "\nonMounted(async () => {\n  try {\n    identityContexts.value = await listIdentityContexts();\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select {\n  width: 240px;\n  max-width: 100%;\n",
+          "after": "}\n\n.identity-control {\n  width: 240px;\n  max-width: 100%;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "\n/* The native input and option only need content height for the two-line layout. */\n.brand-context-select :deep(.identity-context-input) {\n  height: auto;\n  min-height: var(--td-comp-size-xxl);\n",
+          "after": "\n/* The native input and option only need content height for the two-line layout. */\n.identity-control :deep(.identity-context-input) {\n  height: auto;\n  min-height: var(--td-comp-size-xxl);\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {\n  min-width: 0;\n  flex: 1;\n}\n\n.brand-context-select :deep(.identity-context-input > .t-input__inner) {\n  width: 0;\n  flex: none;\n",
+          "after": "}\n\n.identity-control :deep(.identity-context-input > .t-input__prefix:not(.t-input__prefix-icon)) {\n  min-width: 0;\n  flex: 1;\n}\n\n.identity-control :deep(.identity-context-input > .t-input__inner) {\n  width: 0;\n  flex: none;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-label .identity-name,\n.identity-static .identity-name {\n  font: var(--td-font-mark-medium);\n}\n\n",
+          "after": "}\n\n.identity-static .identity-toggle {\n  visibility: hidden;\n}\n\n",
+          "stage": "before-migrations"
+        },
+        {
+          "task": "043",
+          "reason": "统一身份列表加载前后的顶栏布局，保留身份过滤、切换和退出规则。",
+          "before": "}\n\n.brand-context-select :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
+          "after": "}\n\n.identity-control :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -12835,6 +13019,18 @@
           "reason": "登录页仅失焦或主动操作校验，修改时清除本字段错误并明确格式提示",
           "before": "const stopCounter = () => {",
           "after": "for (const field of ['phone', 'verifyCode'] as const) {\n  watch(() => formData[field], () => formRef.value?.clearValidate([field]));\n}\n\nconst stopCounter = () => {"
+        },
+        {
+          "task": "037",
+          "reason": "登录页复用浅蓝橱窗 19 号构图和手机号图标，保留所有原有登录操作和绑定。",
+          "before": "<template>\n  <main class=\"login-wrapper light\">\n    <header class=\"login-header\">\n      <div class=\"brand-mark\">装点猫</div>\n      <span>管理后台</span>\n    </header>\n\n    <section class=\"login-container\" aria-label=\"登录\">\n      <div class=\"title-container\">\n        <h1 class=\"title margin-no\">欢迎登录</h1>\n        <h2 class=\"title\">装点猫管理后台</h2>\n      </div>\n\n      <t-form\n        ref=\"formRef\"\n        class=\"item-container login-phone\"\n        :data=\"formData\"\n        :rules=\"FORM_RULES\"\n        label-width=\"0\"\n        @submit=\"onSubmit\"\n      >\n        <t-form-item name=\"phone\">\n          <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n            <template #prefix-icon>\n              <t-icon name=\"mobile\" />\n            </template>\n          </t-input>\n        </t-form-item>\n\n        <t-form-item class=\"verification-code\" name=\"verifyCode\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </t-form-item>\n\n        <div class=\"check-container remember-account\">\n          <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n        </div>\n\n        <t-form-item class=\"btn-container\">\n          <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n        </t-form-item>\n      </t-form>\n    </section>\n  </main>\n</template>\n\n<script setup lang=\"ts\">\n",
+          "after": "<template>\n  <SkyLoginScene>\n    <t-form\n      ref=\"formRef\"\n      class=\"login-form\"\n      :data=\"formData\"\n      :rules=\"FORM_RULES\"\n      label-width=\"0\"\n      @submit=\"onSubmit\"\n    >\n      <t-form-item name=\"phone\">\n        <t-input v-model=\"formData.phone\" size=\"large\" clearable :maxlength=\"11\" placeholder=\"请输入手机号\">\n          <template #prefix-icon>\n            <MobileIcon />\n          </template>\n        </t-input>\n      </t-form-item>\n\n      <t-form-item name=\"verifyCode\">\n        <div class=\"code-row\">\n          <t-input\n            :model-value=\"formData.verifyCode\"\n            size=\"large\"\n            clearable\n            placeholder=\"请输入验证码\"\n            @update:model-value=\"normalizeVerifyCode\"\n          />\n          <t-button\n            :theme=\"buttonTheme('verification-code')\"\n            size=\"large\"\n            variant=\"outline\"\n            :disabled=\"countDown > 0\"\n            @click=\"sendCode\"\n          >\n            {{ countDown > 0 ? `${countDown}s` : '获取验证码' }}\n          </t-button>\n        </div>\n      </t-form-item>\n\n      <div class=\"remember\">\n        <t-checkbox v-model=\"formData.rememberAccount\">记住账号</t-checkbox>\n      </div>\n\n      <t-form-item>\n        <t-button data-loading-button :theme=\"buttonTheme('login')\" block size=\"large\" type=\"submit\" :disabled=\"submitting\" :loading=\"submitIndicator\">登录</t-button>\n      </t-form-item>\n    </t-form>\n  </SkyLoginScene>\n</template>\n\n<script setup lang=\"ts\">\nimport { MobileIcon } from 'tdesign-icons-vue-next';\nimport SkyLoginScene from './SkyLoginScene.vue';\n"
+        },
+        {
+          "task": "037",
+          "reason": "19 号定稿的局部表单布局，场景由 SkyLoginScene 复用。",
+          "before": "<style scoped>\n.login-wrapper {\n  position: relative;\n  min-height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  background-color: var(--td-bg-color-container);\n  background-image: url('@/assets/assets-login-bg-white.png');\n  background-position: 100% center;\n  background-size: cover;\n}\n\n.login-header {\n  height: 64px;\n  display: flex;\n  align-items: center;\n  gap: var(--td-comp-margin-s);\n  padding: 0 5%;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-title-medium);\n}\n\n.brand-mark {\n  height: 32px;\n  min-width: 82px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border-radius: var(--td-radius-medium);\n  color: var(--td-text-color-anti);\n  background: var(--td-brand-color);\n  font: var(--td-font-title-small);\n}\n\n.login-container {\n  position: absolute;\n  top: 22%;\n  left: 5%;\n  width: min(400px, calc(100vw - 48px));\n}\n\n.title-container .title {\n  margin: var(--td-comp-margin-xs) 0 0;\n  color: var(--td-text-color-primary);\n  font: var(--td-font-headline-large);\n  letter-spacing: 0;\n}\n\n.title-container .title.margin-no {\n  margin-top: 0;\n}\n\n.item-container {\n  width: 100%;\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n.verification-code {\n  display: flex;\n  align-items: center;\n}\n\n.verification-code :deep(.t-form__controls) {\n  width: 100%;\n}\n\n.verification-code :deep(.t-form__controls-content) {\n  display: flex;\n  gap: var(--td-comp-margin-l);\n}\n\n.verification-code :deep(.t-button) {\n  width: 128px;\n  flex-shrink: 0;\n}\n\n.check-container {\n  margin-top: var(--td-comp-margin-xs);\n  font: var(--td-font-body-medium);\n  color: var(--td-text-color-secondary);\n}\n\n.btn-container {\n  margin-top: var(--td-comp-margin-xxxxl);\n}\n\n@media (max-width: 720px) {\n  .login-wrapper {\n    background-position: 58% center;\n  }\n\n  .login-container {\n    top: 18%;\n  }\n\n  .title-container .title {\n    font: var(--td-font-headline-medium);\n  }\n}\n</style>\n",
+          "after": "<style scoped>\n.login-form { position: relative; }\n.code-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 14px; }\n.remember { display: flex; margin-bottom: 24px; }\n@media (max-width: 440px) {\n  .code-row { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }\n}\n</style>\n"
         }
       ]
     },
@@ -20489,6 +20685,20 @@
           "before": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    ...(['sales', 'fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
           "after": "      name: 'storeCustomerManagement',\n      component: () => import('@/pages/customer/index.vue'),\n    },\n    { path: '/store/order-management', redirect: '/store/order-management/sales' },\n    {\n      path: '/store/order-management/sales',\n      name: 'storeOrder-sales',\n      component: () => import('@/pages/order/sales/index.vue'),\n      meta: { permissionPrefix: 'store.order-management.sales' },\n    },\n    ...(['fulfillment', 'settings'] as const).map((part) => ({\n      path: `/store/order-management/${part}`,\n      name: `storeOrder-${part}`,\n      component: () => import('@/pages/order/prototype/index.vue'),\n      meta: { permissionPrefix: `store.order-management.${part}` },\n",
           "stage": "before-migrations"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "import { createRouter, createWebHistory } from 'vue-router';\n\nimport { getLoginUser } from '@/services/auth';\nimport { requireCurrentStoreScope } from '@/services/storeScopeValidity';\nimport { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';\n",
+          "after": "import { createRouter, createWebHistory } from 'vue-router';\n\nimport { getLoginUser, isLoggingOut } from '@/services/auth';\nimport { requireCurrentStoreScope } from '@/services/storeScopeValidity';\nimport { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n",
+          "after": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  // The logout button owns the success message and login redirect.\n  if (isLoggingOut()) return;\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n"
         }
       ]
     },
@@ -20633,6 +20843,20 @@
           "after": "    if (suffix === 'query' || suffix === '查询') {\n      normalized.add(viewPermission);\n      return;\n    }\n    if (suffix !== 'view' && separatorIndex >= 0 && !isProductGlobalAction(permission)) normalized.add(viewPermission);\n    normalized.add(permission);\n  });\n  return Array.from(normalized);\n};\n",
           "stage": "before-migrations",
           "reason": "用户授权V1.4：发布/商品中心提升页面全局，全部仅查看，保留状态权限；无上架权限隐藏字段且新增入库/编辑保留状态。"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "}\n\nexport async function logout() {\n  try {\n    await request<boolean>('/admin/auth/logout', { method: 'POST' });\n",
+          "after": "}\n\nlet loggingOut = false;\n\nexport function isLoggingOut() {\n  return loggingOut;\n}\n\nexport async function logout() {\n  loggingOut = true;\n  try {\n    await request<boolean>('/admin/auth/logout', { method: 'POST' });\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    clearLocalLoginSession();\n  }\n",
+          "after": "    // A stale or unreachable session must not prevent local logout.\n  } finally {\n    loggingOut = false;\n    clearLocalLoginSession();\n  }\n"
         }
       ]
     },
@@ -21625,7 +21849,23 @@
     },
     "src/services/http.ts": {
       "content": "22725a6e76f7579d796f8d4cfbd4d72ec0c71c0c4b8916d47c1e1a436262794a",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "\nexport function clearAuthToken() {\n  window.localStorage.removeItem('zdm-admin-token');\n}\n",
+          "after": "\nexport function clearAuthToken() {\n  // Late 401s after explicit logout belong to an already cleared session.\n  sessionExpirationHandled = true;\n  window.localStorage.removeItem('zdm-admin-token');\n}\n"
+        },
+        {
+          "task": "037",
+          "stage": "before-migrations",
+          "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
+          "before": "function clearExpiredLoginSession() {\n  if (sessionExpirationHandled) return;\n  sessionExpirationHandled = true;\n  clearAuthToken();\n  window.localStorage.removeItem('zdm-admin-user');\n",
+          "after": "function clearExpiredLoginSession() {\n  if (sessionExpirationHandled) return;\n  clearAuthToken();\n  window.localStorage.removeItem('zdm-admin-user');\n"
+        }
+      ]
     },
     "src/services/media.ts": {
       "content": "c15e9a1ec40e6a970c7108c3fd040763ffe055100f65e4e205d9e51337ed3ac5",
@@ -22181,7 +22421,23 @@
     },
     "src/components/IdentityContextIcon.vue": {
       "script": "28244204c15ad5c8535d01e7c2151d2b9c43659ddc9cd71924c00f123df15e90",
-      "template": "7c675925a8f840ac9d8783c6be6acce3156a35454b2f4fa1c501500ccdc75eec"
+      "template": "7c675925a8f840ac9d8783c6be6acce3156a35454b2f4fa1c501500ccdc75eec",
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "  <t-icon\n    v-else\n    :name=\"name\"",
+          "after": "  <component\n    :is=\"platformIcons[name]\"\n    v-else-if=\"name === 'chart-line-board' || name === 'undertake-delivery'\"\n    class=\"identity-glyph\"\n    :data-kind=\"name\"\n    aria-hidden=\"true\"\n  />\n  <t-icon\n    v-else\n    :name=\"name\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "037",
+          "reason": "顶栏按 04 修订版区分身份图标及选中态，按 05 定稿显示猫爪姓名牌。",
+          "before": "defineProps<{ name: 'storefront' | 'city-8' | 'city' }>();",
+          "after": "import { ChartLineBoardIcon, UndertakeDeliveryIcon } from 'tdesign-icons-vue-next';\n\nconst platformIcons = { 'chart-line-board': ChartLineBoardIcon, 'undertake-delivery': UndertakeDeliveryIcon };\ndefineProps<{ name: 'storefront' | 'city-8' | 'city' | keyof typeof platformIcons }>();"
+        }
+      ]
     },
     "src/components/foundation/AdminPhoneInput.vue": {
       "script": "b3e96df04797434667b42975ec73a073571177ad90def5b70a48f617a0529eca",

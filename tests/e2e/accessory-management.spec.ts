@@ -1,3 +1,4 @@
+import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
@@ -2307,8 +2308,9 @@ async function switchSpecMode(page: Page, mode: 'single' | 'layered', expectConf
   const dialog = page.locator('.spec-dialog');
   await dialog.getByText(label, { exact: true }).click();
   if (expectConfirmation) {
-    await expect(page.getByText(/您正在从【单层展示】切换至【分层展示】/)).toBeVisible();
-    await page.getByRole('button', { name: '确认切换展示模式', exact: true }).click();
+    const confirmation = page.locator('.t-dialog').filter({ hasText: '您正在从【单层展示】切换至【分层展示】' });
+    await expect(confirmation.getByText(/您正在从【单层展示】切换至【分层展示】/)).toBeVisible();
+    await clickOpenedDialogConfirmation(confirmation, '确认切换展示模式');
   }
   await expect(dialog.getByRole('radio', { name: label, exact: true })).toBeChecked();
   await expect(dialog.locator('.t-alert')).toHaveCount(0);
@@ -2431,7 +2433,7 @@ test('preserves sparse SKU identities and values when editing without changing d
     .getByPlaceholder(/^请输入.+/)
     .first()
     .fill('未确认颜色');
-  await size.locator('.spec-group-head').dragTo(color, { targetPosition: { x: 10, y: 10 } });
+  await size.locator('.spec-group-head').dragTo(color.locator('.spec-group-head'), { steps: 8 });
   await expect(dialog.locator('.spec-group-title')).toHaveText(['尺寸', '颜色']);
   await dialog.getByRole('button', { name: '重置', exact: true }).click();
   await expect(dialog.locator('.spec-group-title')).toHaveText(['颜色', '尺寸']);

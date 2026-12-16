@@ -43,7 +43,14 @@ test('stores and displays the logged-in user', async ({ page }) => {
   await expect(page).toHaveURL(/\/employee-management$/);
   await expect(page.locator('.top-nav .user-name')).toHaveText('测试员工');
   await expect(page.locator('.top-nav .user-role')).toHaveText('运营经理');
-  await expect(page.locator('.top-nav .user-meta')).toHaveCSS('flex-direction', 'row');
+  const account = page.locator('.top-nav .user-meta');
+  await expect(account).toHaveCSS('flex-direction', 'row');
+  await expect(account).toHaveCSS('background-color', 'rgb(238, 245, 255)');
+  await expect(account).toHaveCSS('height', '38px');
+  await expect(account.locator('.account-paw')).toHaveCSS('color', 'rgb(240, 147, 57)');
+  await expect(page.locator('.top-actions .t-avatar')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '消息通知' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '退出登录' })).toBeVisible();
 });
 
 test('logs out and clears the local account session', async ({ page }) => {
@@ -143,7 +150,11 @@ test('built-in super admin switches to the supply-chain system with full scoped 
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) identityNavigations.push(request.url());
   });
   await page.locator('.brand-context-select').click();
+  await expect(page.locator('.identity-trigger-icon [data-kind="chart-line-board"]')).toBeVisible();
+  const supply = page.locator('.t-select-option').filter({ hasText: '供应链协同系统' });
+  await expect(supply.locator('[data-kind="undertake-delivery"]')).toBeVisible();
   await Promise.all([page.waitForEvent('load'), page.getByText('供应链协同系统', { exact: true }).click()]);
+  await expect(page.locator('.identity-trigger-icon [data-kind="undertake-delivery"]')).toBeVisible();
   expect(identityNavigations).toHaveLength(1);
   await expect(page.locator('.brand-context-label .identity-name')).toHaveText('供应链协同系统');
   await page.locator('.side-nav').getByText('商品管理', { exact: true }).click();
@@ -221,8 +232,8 @@ for (const storeCount of [1, 2]) {
 
     await expect(page.locator('.top-actions .t-select')).toHaveCount(0);
     if (storeCount === 1) {
-      await expect(page.locator('.brand-subtitle')).toContainText('杭州体验门店');
-      await expect(page.locator('.brand-subtitle .identity-type')).toHaveText('门店端 · 合伙人门店');
+      await expect(page.locator('.identity-static')).toContainText('杭州体验门店');
+      await expect(page.locator('.identity-static .identity-type')).toHaveText('门店端 · 合伙人门店');
       await expect(page.locator('.top-nav .t-tag')).toHaveCount(0);
       await expect(page.locator('.brand-context-select')).toHaveCount(0);
     } else {
@@ -261,16 +272,19 @@ for (const storeCount of [1, 2]) {
       await expect(page.locator('.identity-context-input')).toHaveClass(/t-input--borderless/);
       await expect(page.locator('.identity-context-input')).toHaveCSS('outline-style', 'none');
       await expect(page.locator('.identity-trigger-icon')).toHaveCSS('width', '32px');
-      await expect(current.locator('.identity-option-icon')).toHaveCSS('width', '40px');
+      await expect(current.locator('.identity-option-icon')).toHaveCSS('width', '34px');
       await expect(page.locator('.identity-panel-heading')).toHaveText('切换身份');
       await expect(page.locator('.identity-trigger-icon [data-kind="storefront"]')).toBeVisible();
       await expect(current.locator('.identity-option-icon [data-kind="storefront"]')).toBeVisible();
-      await expect(current).toHaveCSS('background-color', 'rgb(235, 243, 254)');
-      await expect(current.locator('.identity-option-icon')).toHaveCSS('background-color', 'rgb(226, 237, 254)');
+      await expect(current).toHaveCSS('background-color', 'rgb(0, 82, 217)');
+      await expect(current.locator('.identity-option-icon')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(current.locator('.identity-name')).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(current.locator('.identity-type')).toHaveCSS('color', 'rgb(228, 241, 255)');
+      await expect(current.locator('.identity-current-check')).toHaveCSS('color', 'rgb(255, 255, 255)');
       const iconBox = await current.locator('.identity-glyph').boundingBox();
-      expect(iconBox!.width).toBe(24);
-      expect(iconBox!.height).toBe(24);
-      expect(currentBox!.height).toBe(64);
+      expect(iconBox!.width).toBe(20);
+      expect(iconBox!.height).toBe(20);
+      expect(currentBox!.height).toBe(68);
       const brandBox = await page.locator('.identity-brand').boundingBox();
       const triggerBox = await page.locator('.brand-context-select').boundingBox();
       expect(triggerBox!.x - brandBox!.x - brandBox!.width).toBeLessThanOrEqual(48);
@@ -283,6 +297,8 @@ for (const storeCount of [1, 2]) {
         .toBeLessThanOrEqual(2);
       const panelBox = await panel.boundingBox();
       expect(Math.abs(panelBox!.y - triggerBox!.y - triggerBox!.height - 4)).toBeLessThanOrEqual(2);
+      expect(panelBox!.width).toBe(316);
+      await expect(panel.locator('.identity-panel-heading')).toHaveCSS('height', '44px');
       const arrowBox = await page.locator('.identity-toggle').boundingBox();
       const currentNameBox = await page.locator('.brand-context-label .identity-name').boundingBox();
       expect(
@@ -293,7 +309,7 @@ for (const storeCount of [1, 2]) {
       // Compare the approved mockup shadow using normalized browser color formatting.
       const expectedShadow = await panel.evaluate((element) => {
         const probe = document.createElement('div');
-        probe.style.boxShadow = '0 4px 12px rgb(0 0 0 / 10%)';
+        probe.style.boxShadow = 'var(--td-shadow-2)';
         element.appendChild(probe);
         const result = getComputedStyle(probe).boxShadow;
         probe.remove();
@@ -383,9 +399,11 @@ for (const platformIdentityType of ['platform_admin', 'employee']) {
       const section = page.locator('.t-select-option').filter({ has: page.locator('.identity-section-start') });
       const sectionBox = await section.boundingBox();
       const precedingBox = await section.locator('xpath=preceding-sibling::li[1]').boundingBox();
-      expect(sectionBox!.y - precedingBox!.y - precedingBox!.height).toBeGreaterThanOrEqual(16);
+      expect(sectionBox!.y - precedingBox!.y - precedingBox!.height).toBe(0);
+      await expect(section).toHaveCSS('border-top-width', '1px');
+      await expect(section).toHaveCSS('border-top-style', 'solid');
       if (platformIdentityType === 'platform_admin' && label === '运营管理平台') {
-        await expect(page.locator('.identity-option-icon [data-kind="city-8"]')).toBeVisible();
+        await expect(page.locator('.identity-option-icon [data-kind="chart-line-board"]')).toBeVisible();
         await expect(page.locator('.identity-option-icon [data-kind="city"]')).toBeVisible();
         await expect(page.locator('.identity-toggle')).toBeVisible();
         const displayedName = page.locator('.brand-context-label .identity-name');
@@ -400,7 +418,7 @@ for (const platformIdentityType of ['platform_admin', 'employee']) {
       await Promise.all([page.waitForEvent('load'), page.getByText(label, { exact: true }).click()]);
       await expect(page.locator('.brand-context-label .identity-name')).toHaveText(label);
       await expect(page.locator('.brand-context-label .identity-type')).toHaveText(type);
-      const icon = type.includes('工厂') ? 'city' : type.startsWith('门店端') ? 'storefront' : 'city-8';
+      const icon = type.includes('工厂') ? 'city' : type.startsWith('门店端') ? 'storefront' : 'chart-line-board';
       await expect(page.locator(`.identity-trigger-icon [data-kind="${icon}"]`)).toBeVisible();
       await expect(page.locator('.top-nav .t-tag')).toHaveCount(0);
       const nameBox = await page.locator('.brand-context-label .identity-name').boundingBox();
@@ -576,8 +594,8 @@ test('two-line identity selection retains the current identity and permissions a
   await expect(page.locator('.t-select-option .identity-current-check')).toHaveCount(1);
 });
 
-for (const storeCount of [1, 2]) {
-  test(`identity layout contains long names with ${storeCount} contexts`, async ({ page }) => {
+for (const storeCount of [1, 2, 0]) {
+  test(`identity layout stays stable for long names with ${storeCount || 'failed'} contexts`, async ({ page }) => {
     await installAdminApiMocks(page);
     const longName = '杭州旗舰石材家居体验门店超长名称用于验证完整身份信息展示';
     const user = {
@@ -599,7 +617,13 @@ for (const storeCount of [1, 2]) {
       identityId: 11 + index,
       storeId: 1 + index,
     }));
-    await page.route('**/api/admin/auth/contexts', (route) => route.fulfill({ json: { code: 0, data: contexts } }));
+    let releaseContexts!: () => void;
+    const pending = new Promise<void>((resolve) => { releaseContexts = resolve; });
+    await page.route('**/api/admin/auth/contexts', async (route) => {
+      await pending;
+      if (!storeCount) return route.fulfill({ status: 500, json: { code: 500, message: '加载失败' } });
+      await route.fulfill({ json: { code: 0, data: contexts } });
+    });
     await page.addInitScript((initial) => {
       localStorage.setItem('zdm-admin-token', 'long-name-token');
       localStorage.setItem('zdm-admin-user', JSON.stringify(initial));
@@ -609,7 +633,22 @@ for (const storeCount of [1, 2]) {
     const title = page.locator('.identity-context .identity-name');
     await expect(title).toHaveAttribute('title', longName);
     await expect(title).toHaveCSS('text-overflow', 'ellipsis');
-    const contextBox = await page.locator('.identity-context').boundingBox();
+    const context = page.locator('.identity-context');
+    const layout = () => context.locator('.identity-trigger-icon, .identity-name, .identity-type').evaluateAll(
+      (elements) => elements.map((element) => element.getBoundingClientRect().toJSON()),
+    );
+    await expect(context).toHaveAttribute('aria-busy', 'true');
+    await expect(context.locator('.identity-control')).toHaveJSProperty('inert', true);
+    await expect(context.locator('.identity-toggle')).toBeHidden();
+    await expect(context.locator('.identity-type')).toHaveText('门店端 · 合伙人门店');
+    const before = await layout();
+    expect(before).toHaveLength(3);
+    releaseContexts();
+    await expect(context).toHaveAttribute('aria-busy', 'false');
+    await expect(context.locator('.identity-control')).toHaveJSProperty('inert', storeCount !== 2);
+    await expect(title).toHaveText(longName);
+    expect(await layout()).toEqual(before);
+    const contextBox = await context.boundingBox();
     const textBox = await title.boundingBox();
     expect(textBox!.x + textBox!.width).toBeLessThanOrEqual(contextBox!.x + contextBox!.width);
     if (storeCount === 2) {
@@ -624,3 +663,46 @@ for (const storeCount of [1, 2]) {
     }
   });
 }
+
+test('long account and role names fit alongside a scrollable identity list', async ({ page }) => {
+  await installAdminApiMocks(page);
+  const user = {
+    id: 1, name: '华东区域杭州旗舰门店联合运营负责人', phone: '15900000001',
+    roles: ['OPERATION_MANAGER', 'STORE_MANAGER'],
+    roleNames: ['华东区域运营负责人', '门店销售及供应链协同管理员'],
+    permissions: ['all'], dataPermission: 'all',
+  };
+  const contexts = Array.from({ length: 14 }, (_, i) => ({
+    identityId: 10 + i, identityType: 'store_admin', tenantId: 1,
+    storeId: i + 1, storeName: '杭州体验门店' + (i + 1), storeType: 'cityPartner',
+  }));
+  await page.route('**/api/admin/auth/contexts', route => route.fulfill({ json: { code: 0, data: contexts } }));
+  await page.route('**/api/admin/auth/switch-identity', route => {
+    const target = contexts.find(item => item.identityId === route.request().postDataJSON().identityId);
+    return route.fulfill({ json: { code: 0, data: { token: 'many-stores', user: { ...user, ...target } } } });
+  });
+  await page.addInitScript(initial => {
+    if (!localStorage.getItem('zdm-admin-token')) {
+      localStorage.setItem('zdm-admin-token', 'many-stores');
+      localStorage.setItem('zdm-admin-user', JSON.stringify(initial));
+    }
+  }, { ...user, ...contexts[0] });
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await page.goto(productWarehouseUrl('/dashboard'));
+  const account = page.locator('.top-actions');
+  await expect(account.locator('.user-name')).toHaveAttribute('title', user.name);
+  await expect(account.locator('.user-role')).toHaveAttribute('title', user.roleNames.join('、'));
+  await expect(account.locator('.user-role')).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(account.getByRole('button', { name: '退出登录' })).toBeInViewport({ ratio: 1 });
+  const trigger = page.locator('.brand-context-select');
+  const box = await trigger.boundingBox();
+  expect((await account.boundingBox())!.x).toBeGreaterThan(box!.x + box!.width);
+  await trigger.click();
+  const last = page.locator('.zdm-identity-popup .t-select-option').last();
+  await expect(last).toContainText('杭州体验门店14');
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.identity-panel-heading')).toBeInViewport({ ratio: 1 });
+  await Promise.all([page.waitForEvent('load'), last.click()]);
+  await expect(trigger.locator('.identity-name')).toHaveText('杭州体验门店14');
+});

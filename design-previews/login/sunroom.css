@@ -1,0 +1,87 @@
+/* 16 暖色客厅，表单直接落在有自然光的墙面上。 */
+.lounge {
+  --form-width: min(368px, 37vw);
+  --form-start: calc(23.5vw - var(--form-width) / 2);
+  background: #ffeeda;
+  color: #372316;
+  padding-block: 92px;
+}
+.lounge-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lounge-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 46% 18%;
+}
+.lounge-photo .wall { display: none; }
+.lounge .signature { left: var(--form-start); }
+.lounge .entry {
+  width: var(--form-width);
+  justify-self: start;
+  margin-left: var(--form-start);
+  margin-bottom: 32px;
+}
+.lounge h1 { font: var(--td-font-display-medium); }
+.lounge h2 { color: #49321f; letter-spacing: .1em; margin-top: 12px; }
+.lounge .greeting { margin-bottom: 38px; }
+
+/* 16 原有的超宽屏构图。 */
+@media (min-aspect-ratio: 17/10) {
+  .sunroom .lounge-photo {
+    container-type: size;
+    --photo-width: 169.5cqh;
+  }
+  .sunroom .lounge-photo img {
+    position: absolute;
+    top: -2.34%;
+    right: 0;
+    height: 113%;
+    width: var(--photo-width);
+  }
+  .sunroom .lounge-photo .wall {
+    display: block;
+    left: 0;
+    width: calc((100% - var(--photo-width) * .55) / .45);
+    object-fit: fill;
+    mask-image: linear-gradient(to right, black 38%, transparent 45%);
+  }
+  .sunroom .lounge-photo .room-photo {
+    mask-image: linear-gradient(to right, transparent, black 33%);
+  }
+}
+@media (max-width: 800px), (max-aspect-ratio: 11/10) {
+  .lounge {
+    grid-template-columns: 100%;
+    grid-template-rows: max(60vw, clamp(252px, 46svh, 500px)) auto;
+    align-content: start;
+    padding: 0 0 68px;
+    gap: 10px;
+  }
+  .lounge-photo {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+  }
+  .sunroom .lounge-photo { mask-image: linear-gradient(black 84%, transparent); }
+  .lounge-photo img { object-position: 84% 18%; }
+  .lounge .signature { display: none; }
+  .lounge .entry {
+    grid-area: 2 / 1;
+    justify-self: center;
+    margin: 0;
+    width: min(368px, 100% - 48px);
+  }
+  .lounge .greeting { margin-bottom: 24px; }
+  .lounge h1 { font: var(--td-font-headline-medium); }
+  .lounge h2 { margin-top: 6px; }
+}

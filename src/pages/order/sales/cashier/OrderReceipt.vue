@@ -32,8 +32,9 @@
         </div>
       </dl>
 
-      <div v-if="note.trim()" class="order-receipt__note">
-        <OrderNoteSummary :note="note" prefix="备注：" :removable="false" />
+      <div v-if="note.trim() || $slots.beforeNote" class="order-receipt__note">
+        <slot name="beforeNote" />
+        <OrderNoteSummary v-if="note.trim()" :note="note" prefix="备注：" :removable="false" />
       </div>
     </section>
   </div>

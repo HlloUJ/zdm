@@ -124,6 +124,80 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
   }
 
+  @Test void cashierOwnersRequireCreatePermissionAndCurrentStoreContext() throws Exception {
+    String path = BASE + "/cashier/owners";
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(path).param("context", "1:96001:96001")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "self", CREATE);
+    mvc.perform(get(path).param("context", "1:96002:96001")).andExpect(status().isForbidden());
+    identity(STORE, "supply-chain", "all", "all");
+    mvc.perform(get(path).param("context", "1:96001:96001")).andExpect(status().isForbidden());
+  }
+
+  @Test void cashierAssignsOnlyStoreStaffAndPreservesCreatorAndOwnerScope() throws Exception {
+    String context = "1:96001:96001";
+    identity(STORE, "admin", "self", CREATE, PENDING);
+    String input = cashierOrder(context, """
+        {"name":"样品","specification":"白色","cents":500,"quantity":1}
+        """).replaceFirst("\\{", "{\"ownerAccountId\":\"96002\",");
+    jdbc.update("""
+        INSERT INTO accounts(id,phone,display_name,status) VALUES
+        (96002,'13996000002','同店导购','enabled'),(96003,'13996000003','外店导购','enabled'),
+        (96004,'13996000004','其他终端','enabled'),(96005,'13996000005','新员工','enabled')
+        """);
+    try {
+      jdbc.update("""
+          INSERT INTO employees(id,account_id,tenant_id,store_id,client_code,status,data_permission,created_by_account_id)
+          VALUES (96002,96002,1,96001,'admin','enabled','self',1),
+                 (96003,96003,1,96002,'admin','enabled','all',1),
+                 (96004,96004,NULL,NULL,'supply-chain','enabled','all',1),
+                 (96005,96005,1,96001,'admin','disabled','self',1)
+          """);
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+          .andExpect(jsonPath("$.data[0].id").value("96002"))
+          .andExpect(jsonPath("$.data[0].name").value("同店导购"))
+          .andExpect(jsonPath("$.data[*].phone").isEmpty());
+      for (String invalid : List.of("96003", "96004", "96005", "99999")) {
+        mvc.perform(post(BASE).contentType("application/json").content(input.replace("96002", invalid)))
+            .andExpect(status().isBadRequest());
+      }
+      jdbc.update("UPDATE employees SET status='disabled' WHERE id=96002");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+      mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isBadRequest());
+      jdbc.update("UPDATE employees SET status='enabled', store_id=96002 WHERE id=96002");
+      mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isBadRequest());
+      assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
+      jdbc.update("UPDATE employees SET store_id=96001 WHERE id=96002");
+      jdbc.update("UPDATE employees SET status='enabled' WHERE id=96005");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2));
+      jdbc.update("DELETE FROM employees WHERE id=96005");
+      mvc.perform(get(BASE + "/cashier/owners").param("context", context))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+          .andExpect(jsonPath("$.data[0].id").value("96002"));
+      mvc.perform(post(BASE).contentType("application/json").content(input.replace("96002", "96005")))
+          .andExpect(status().isBadRequest());
+      mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+      jdbc.update("UPDATE accounts SET display_name='变更后' WHERE id=96002");
+      mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+      var row = jdbc.queryForMap("SELECT owner_account_id,owner_name,created_by_account_id,creator_name FROM store_sales_orders");
+      assertEquals(COWORKER, row.get("owner_account_id"));
+      assertEquals("同店导购", row.get("owner_name"));
+      assertEquals(ACTOR, row.get("created_by_account_id"));
+      assertEquals("导购", row.get("creator_name"));
+      mvc.perform(get(BASE)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+      identity(STORE, "admin", "all", PENDING);
+      mvc.perform(get(BASE).param("owner", "96002")).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].ownerName").value("同店导购"))
+          .andExpect(jsonPath("$.data.items[0].creator").value("导购"));
+    } finally {
+      jdbc.update("DELETE FROM employees WHERE id BETWEEN 96002 AND 96005");
+      jdbc.update("DELETE FROM accounts WHERE id BETWEEN 96002 AND 96005");
+    }
+  }
+
   @Test void cashierCreatesOnePendingOrderWithSnapshotsAuditFieldsAndDefaultOwner() throws Exception {
     identity(STORE, "admin", "self", CREATE, PENDING);
     String input = cashierOrder("1:96001:96001", """
@@ -159,6 +233,8 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     mvc.perform(get(BASE)).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.items[0].creator").value("导购"))
         .andExpect(jsonPath("$.data.items[0].number").value(order.get("order_no")))
+        .andExpect(jsonPath("$.data.items[0].lines[0].manualEntry").value(true))
+        .andExpect(jsonPath("$.data.items[0].lines[0].customized").value(true))
         .andExpect(jsonPath("$.data.items[0].lines[0].name").value("现场样品"));
   }
 
@@ -390,6 +466,8 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.owners.length()").value(1))
         .andExpect(jsonPath("$.data.items[0].number").value("XS-OWN"))
         .andExpect(jsonPath("$.data.items[0].phone").value("138****2222"))
+        .andExpect(jsonPath("$.data.items[0].lines[0].manualEntry").value(false))
+        .andExpect(jsonPath("$.data.items[0].lines[0].customized").value(false))
         .andExpect(jsonPath("$.data.items[0].lines[0].name").value("商品快照"));
     mvc.perform(get(BASE).param("status", "shipped")).andExpect(status().isForbidden());
     mvc.perform(get(BASE).param("owner", Long.toString(COWORKER)))

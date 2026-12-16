@@ -5,6 +5,7 @@ import com.zdm.platform.media.MediaAssetService;
 import com.zdm.platform.media.MediaCleanupService;
 import com.zdm.platform.media.MediaReferenceService;
 import com.zdm.platform.order.SalesCashierCatalog.ProductKey;
+import com.zdm.platform.order.StoreSalesOrderService.Owner;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.security.DataScope;
 import com.zdm.platform.security.PermissionGuard;
@@ -39,7 +40,7 @@ public class SalesCashierService {
   private static final String IMAGE_ACCESS = "store-order";
   private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Shanghai");
 
-  record Input(String context, String requestId, String note, List<LineInput> lines) {}
+  record Input(String context, String requestId, Long ownerAccountId, String note, List<LineInput> lines) {}
   record LineInput(String product, String spec, Long cents, Integer quantity, boolean customized,
                    String name, String specification, Long imageId) {}
   record Created(String id, String number) {}
@@ -98,6 +99,33 @@ public class SalesCashierService {
     return store;
   }
 
+  // Use the same live roster for the picker and the locked check when submitting.
+  private static final String OWNER_QUERY = """
+      SELECT a.id, a.display_name FROM employees e JOIN accounts a ON a.id=e.account_id
+      WHERE e.client_code=? AND e.tenant_id=? AND e.store_id=?
+        AND e.status='enabled' AND a.status='enabled'
+      """;
+
+  @Transactional(readOnly = true)
+  public List<Owner> owners(String context) {
+    CurrentIdentity store = cashierStore(context);
+    return jdbc.query(OWNER_QUERY + " ORDER BY a.display_name, a.id",
+        (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
+        store.clientCode(), store.tenantId(), store.storeId());
+  }
+
+  private Owner resolveOwner(CurrentIdentity store, Long accountId) {
+    if (accountId == null) accountId = store.accountId();
+    // A store administrator can retain the default without being listed as an employee.
+    if (accountId.equals(store.accountId()) && store.employeeId() == null) {
+      return new Owner(store.accountId().toString(), store.displayName());
+    }
+    return jdbc.query(OWNER_QUERY + " AND e.account_id=? FOR UPDATE",
+        (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
+        store.clientCode(), store.tenantId(), store.storeId(), accountId).stream().findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("订单负责人已不可用，请重新选择本店在职员工"));
+  }
+
   @Transactional(readOnly = true)
   public SalesCashierCatalog.Result search(String context, String keyword, String product) {
     return catalog.search(cashierStore(context), keyword, product);
@@ -121,7 +149,8 @@ public class SalesCashierService {
     if (note.codePointCount(0, note.length()) > 200) throw new IllegalArgumentException("订单备注最多可输入200个字符");
     List<Line> lines = resolveLines(store, input.lines());
     BigDecimal total = total(lines);
-    Created created = insertOrder(store, request, note, total);
+    Owner owner = resolveOwner(store, input.ownerAccountId());
+    Created created = insertOrder(store, owner, request, note, total);
     long orderId = Long.parseLong(created.id());
     Map<String, Long> images = new LinkedHashMap<>();
     for (int position = 0; position < lines.size(); position++) {
@@ -210,7 +239,7 @@ public class SalesCashierService {
     return BigDecimal.valueOf(cents, 2);
   }
 
-  private Created insertOrder(CurrentIdentity store, String request, String note, BigDecimal total) {
+  private Created insertOrder(CurrentIdentity store, Owner owner, String request, String note, BigDecimal total) {
     Instant time = Instant.now();
     LocalDateTime at = LocalDateTime.ofInstant(time, STORE_ZONE);
     for (int attempt = 0; attempt < 32; attempt++) {
@@ -226,8 +255,8 @@ public class SalesCashierService {
               VALUES (?,?,?,'pending',?,?,?,?,?,?,?,?,?,?)
               """, Statement.RETURN_GENERATED_KEYS);
           int parameter = 0;
-          for (Object value : List.of(store.tenantId(), store.storeId(), number, store.accountId(),
-              store.displayName(), store.accountId(), store.displayName(), total, at, at, at, note, request)) {
+          for (Object value : List.of(store.tenantId(), store.storeId(), number, Long.valueOf(owner.id()),
+              owner.name(), store.accountId(), store.displayName(), total, at, at, at, note, request)) {
             statement.setObject(++parameter, value);
           }
           return statement;

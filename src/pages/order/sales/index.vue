@@ -15,6 +15,10 @@
             :active-tab="activeStatus"
             :filters="filters"
             :rows="rows"
+            :can="canOrderAction"
+            :detail-id="detailId"
+            @detail="openDetail"
+            @back="detailId = undefined"
             :loading="reading.pending.value"
             :error="loadError"
             :expanded-order-ids="expanded"
@@ -75,6 +79,7 @@ import {
 import { listStoreSalesOrders, type SalesOrderPage } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
 import SalesOrderList from '../prototype/SalesOrderList.vue';
+import { prefix, type SalesAction } from '../prototype/resources';
 import CashierDock from './CashierDock.vue';
 import Cashier from './cashier/Cashier.vue';
 
@@ -112,6 +117,9 @@ const applied = shallowRef<FilterValues>({});
 const page = ref(1);
 const pageSize = ref(10);
 const expanded = ref<Array<string | number>>([]);
+const detailId = ref<string>();
+const canOrderAction = (status: Status, action: SalesAction) =>
+  hasPermission(user.value, `${prefix}.sales.${status}.${action}`);
 let controller: AbortController | undefined;
 let stopScopeMonitor: (() => void) | undefined;
 
@@ -185,6 +193,7 @@ const filters = computed<ListFilter[]>(() => [
 const rows = computed(() => reading.pending.value || loadError.value ? [] : result.value?.items ?? []);
 
 function clearResult() {
+  detailId.value = undefined;
   controller?.abort();
   reading.cancel();
   result.value = undefined;
@@ -193,6 +202,7 @@ function clearResult() {
 }
 
 async function load() {
+  detailId.value = undefined;
   if (!scopeVerified.value) return;
   controller?.abort();
   controller = new AbortController();
@@ -239,19 +249,32 @@ async function load() {
   }
 }
 
-async function updateExpansion(id: string) {
+async function runScopedRead(read: () => void) {
   const previous = result.value;
   const currentScope = scope.value;
   try {
     await requireCurrentStoreScope();
     if (previous === result.value && currentScope === scope.value && scopeVerified.value) {
-      expanded.value = expanded.value.includes(id)
-        ? expanded.value.filter((entry) => entry !== id)
-        : [...expanded.value, id];
+      read();
     }
   } catch (error) {
     if (previous === result.value && currentScope === scope.value) onScopeError(error);
   }
+}
+
+function updateExpansion(id: string) {
+  return runScopedRead(() => {
+    expanded.value = expanded.value.includes(id)
+      ? expanded.value.filter((entry) => entry !== id)
+      : [...expanded.value, id];
+  });
+}
+
+function openDetail(id: string) {
+  return runScopedRead(() => {
+    const order = rows.value.find((row) => row.id === id);
+    if (order && canOrderAction(order.status, 'detail')) detailId.value = order.id;
+  });
 }
 
 function search() {
