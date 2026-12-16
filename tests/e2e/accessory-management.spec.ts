@@ -4,6 +4,7 @@ import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
+import { checkPriceTierLogs } from './price-tier-logs';
 import {
   expectEditableDrawer,
   expectDrawerWithinViewport,
@@ -1807,6 +1808,7 @@ for (const coefficient of [1.8, 0, undefined]) {
     const zeroCostLevel = editor.locator('.spec-table-block tbody tr').nth(2).locator('td').nth(3);
     await expect(editor.locator('.spec-table-block thead')).toContainText('4级合伙人');
     await expect(firstLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
+    await expect(missingLevel.getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true })).toBeVisible();
     // Configuration alone must not invent a price absent from the server response.
     await expect(missingLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('');
     await editor.getByRole('button', { name: '取消', exact: true }).click();
@@ -3233,3 +3235,10 @@ for (const mode of ['single', 'layered'] as const) {
 registerAttributeFeedbackTests('accessory-products', installFinishedMocks);
 
 registerOperationsSpecChangeCase('/accessory-management', 'accessory-products', installFinishedMocks);
+
+test('operations records a new tier by name and strikes only the removed price tier', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
+  await installFinishedMocks(page, 'admin');
+  await page.goto(productWarehouseUrl('/accessory-management'));
+  await checkPriceTierLogs(page, 'accessory-products');
+});

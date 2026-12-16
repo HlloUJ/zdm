@@ -71,7 +71,7 @@ public class SlabMarkupConfigurationService {
       throw new FieldValidationException("storeLevelId", DUPLICATE_LEVEL_MESSAGE, exception);
     }
     SlabMarkupConfiguration created = requireConfiguration(payload.getId());
-    priceSyncService.backfillMissingPrices(created);
+    priceSyncService.syncPrices(created);
     enrichUsage(created);
     return created;
   }
@@ -95,7 +95,7 @@ public class SlabMarkupConfigurationService {
       throw new FieldValidationException("storeLevelId", DUPLICATE_LEVEL_MESSAGE, exception);
     }
     SlabMarkupConfiguration updated = requireConfiguration(id);
-    priceSyncService.refreshAutoPrices(updated);
+    priceSyncService.syncPrices(updated);
     enrichUsage(updated);
     return updated;
   }
@@ -111,8 +111,7 @@ public class SlabMarkupConfigurationService {
     mapper.updateById(existing);
     SlabMarkupConfiguration updated = requireConfiguration(id);
     if ("enabled".equals(status)) {
-      priceSyncService.refreshAutoPrices(updated);
-      priceSyncService.backfillMissingPrices(updated);
+      priceSyncService.syncPrices(updated);
     }
     enrichUsage(updated);
     return updated;

@@ -85,7 +85,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     return values;
   }
 
-  private Map<String, String> salesAttributeNames(JsonNode variants) {
+  Map<String, String> salesAttributeNames(JsonNode variants) {
     Map<String, String> result = new LinkedHashMap<>();
     variants.forEach(variant -> variant.path("salesAttributes").fieldNames().forEachRemaining(key -> {
       if (result.containsKey(key) || !key.matches("attribute_[0-9]+")) { return; }
@@ -177,6 +177,16 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
 
   private void record(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after,
       String forcedType, boolean includeStock) {
+    record(product, before, after, forcedType, includeStock, null);
+  }
+
+  void recordPriceOperation(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after, String summary) {
+    // Keep unchanged SKUs as context. Only the changed prices are highlighted.
+    record(product, before, after, "PRICE_UPDATE", true, summary);
+  }
+
+  private void record(AccessoryProduct product, Map<String, Object> before, Map<String, Object> after,
+      String forcedType, boolean includeStock, String summary) {
     Map<String, Object> changes = new LinkedHashMap<>();
     Map<String, Object> source = after == null ? before : after;
     source.forEach((key, value) -> {
@@ -216,7 +226,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     log.setMerchantCode(product.getSku());
     log.setPublisherType(product.getPublisherType());
     log.setOperationType(type);
-    log.setOperationSummary(labels.get(type));
+    log.setOperationSummary(summary == null ? labels.get(type) : summary);
     log.setBeforeStatus(previousStatus);
     log.setAfterStatus(nextStatus);
     log.setStandardReason("OFF_SHELF".equals(type) ? product.getOffShelfReason() : null);

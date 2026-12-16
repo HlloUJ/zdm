@@ -28,6 +28,7 @@ public class StoreExitCoordinator {
   public static final String RULE_VERSION = "V1.3";
   private static final Logger LOG = LoggerFactory.getLogger(StoreExitCoordinator.class);
   private final JdbcTemplate jdbc;
+  private final com.zdm.platform.common.StoreLevelPricingVisibility pricingVisibility;
   private final StoreExitRegistry registry;
   private final StoreExitCoverage coverage;
   private final StoreExitJournal journal;
@@ -44,7 +45,9 @@ public class StoreExitCoordinator {
       StoreExitJournal journal, StoreExitMedia media, AccountLifecycleService accounts,
       CurrentIdentityProvider identities, ObjectMapper json, PlatformTransactionManager transactions,
       StoreExitRecoveryState recovery, StoreExitMediaFollowup mediaFollowup,
-      com.zdm.platform.security.SecurityAuditService securityAudit) {
+      com.zdm.platform.security.SecurityAuditService securityAudit,
+      com.zdm.platform.common.StoreLevelPricingVisibility pricingVisibility) {
+    this.pricingVisibility = pricingVisibility;
     this.jdbc = jdbc; this.registry = registry; this.coverage = coverage; this.journal = journal;
     this.media = media; this.accounts = accounts; this.identities = identities; this.json = json;
     this.recovery = recovery;
@@ -172,7 +175,10 @@ public class StoreExitCoordinator {
     media.release(scope, operation, mediaIds);
     securityAudit.preserveStoreHistory(scope.storeId(), scope.tenantId(), scope.ids("account_identities"), preview.storeName(), tenantName, null);
     for (StoreExitModule module : registry.modules()) { module.execute(jdbc, scope); }
-    jdbc.update("DELETE FROM stores WHERE id=? AND tenant_id=? AND status='disabled'", storeId, scope.tenantId());
+    int removed = jdbc.update("DELETE FROM stores WHERE id=? AND tenant_id=? AND status='disabled'", storeId, scope.tenantId());
+    if (removed == 1 && store.get("store_level_id") instanceof Number level) {
+      pricingVisibility.storeDetached(level.longValue());
+    }
     for (StoreExitModule module : registry.modules()) {
       module.verify(jdbc, scope);
       if (inspectModule(module, scope).values().stream().anyMatch(count -> count > 0)) {
@@ -370,7 +376,7 @@ public class StoreExitCoordinator {
   }
 
   private Map<String, Object> target(long storeId, boolean lock) {
-    var rows = jdbc.queryForList("SELECT id,tenant_id,name,status,created_by_account_id FROM stores WHERE id=?" + (lock ? " FOR UPDATE" : ""), storeId);
+    var rows = jdbc.queryForList("SELECT id,tenant_id,name,status,created_by_account_id,store_level_id FROM stores WHERE id=?" + (lock ? " FOR UPDATE" : ""), storeId);
     if (rows.isEmpty()) { throw new IllegalArgumentException("门店不存在；需核对删除凭证和残留，不能直接认定已完成"); }
     return rows.getFirst();
   }

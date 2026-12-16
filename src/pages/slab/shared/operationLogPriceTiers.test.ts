@@ -85,3 +85,17 @@ it('keeps legacy source arrival snapshots while omitting the redundant reentry r
     '20.00',
   );
 });
+
+it('shows empty tier additions, removals and coefficient-only changes at stored precision', () => {
+  const tier = { storeLevelId: 4, storeLevelName: '华中中心店', priceSource: 'auto' };
+  const detail = ref({ operationType: 'PRICE_UPDATE' } as SlabOperationLogRecord);
+  const view = useSlabOperationLogPresentation(detail, () => [], () => ({}));
+  const compare = (before: unknown[], after: unknown[]) => {
+    detail.value.changeDetails = JSON.stringify({ 价格层级: { before, after } });
+    return view.operationLogChangeRows.value[0]?.priceTiers?.[0];
+  };
+  expect(compare([], [tier])).toMatchObject({ label: '华中中心店', afterSource: 'auto', afterPrice: '未填写' });
+  expect(compare([tier], [])).toMatchObject({ beforeSource: 'auto', afterSource: undefined });
+  expect(compare([{ ...tier, priceCoefficient: 1.201, price: 0 }], [{ ...tier, priceCoefficient: 1.2011, price: 0 }]))
+    .toMatchObject({ beforeCoefficient: '1.201', afterCoefficient: '1.2011' });
+});

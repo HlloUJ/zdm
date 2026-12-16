@@ -25,11 +25,7 @@ export const useFinishedStockSpecRows = (
           {
             coefficient: coefficient == null ? '' : coefficient.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''),
             price: existing ? String(existing.price) : '',
-            priceSource: existing
-              ? (existing.priceSource ?? 'manual')
-              : configuration.configurationId
-                ? ('auto' as const)
-                : ('manual' as const),
+            priceSource: existing ? (existing.priceSource ?? 'manual') : ('auto' as const),
             sourceConfigurationId:
               existing?.sourceConfigurationId ?? (existing ? undefined : configuration.configurationId),
           },

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { buildSlabPriceRows, buildSlabSalesPriceRows } from './slabPriceRows';
 import { makeProductForm, type SlabItem } from './slabPageModel';
 import { fillSlabProductForm, toSlabPayload } from './slabPageMapping';
 
@@ -27,6 +28,27 @@ const item = {
 } satisfies SlabItem;
 
 describe('shared slab page mapping', () => {
+  it('未定价级别默认跟随并留空，已有手工价格不变', () => {
+    const levels = [
+      { id: 1, label: '已有', status: 'enabled' as const },
+      { id: 2, label: '新增', status: 'enabled' as const },
+    ];
+    const row: SlabItem = {
+      ...item,
+      markupPrices: [{ storeLevelId: 1, priceCoefficient: 1.2, costPrice: 1000, price: 1200, priceSource: 'manual' }],
+    };
+    for (const mode of ['edit', 'detail'] as const) {
+      expect(buildSlabPriceRows(row, mode, levels, []).slice(2)).toMatchObject([
+        { priceSource: 'manual', price: '1200' },
+        { priceSource: 'auto', ratio: '', price: '' },
+      ]);
+    }
+    expect(buildSlabSalesPriceRows(row.id, [row], levels, [])).toMatchObject([
+      { priceSource: 'manual', priceCoefficient: 1.2 },
+      { priceSource: 'auto', priceCoefficient: undefined },
+    ]);
+  });
+
   it('keeps warehouse omission and numeric price conversion in payloads', () => {
     expect(toSlabPayload(item)).toMatchObject({
       name: '测试大板',

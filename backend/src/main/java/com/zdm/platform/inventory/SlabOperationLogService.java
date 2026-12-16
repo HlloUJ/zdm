@@ -319,7 +319,18 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       case "PURGE" -> "彻底删除商品";
       case "SOLD_OUT" -> "商品售罄";
       case "UPDATE" -> "编辑商品";
-      case "PRICE_UPDATE" -> changes.containsKey("价格联动") ? "供应链成本变更，按当前系数重算售价" : "修改价格";
+      case "PRICE_UPDATE" -> {
+        if (changes.containsKey("价格联动")) yield "供应链成本变更，按当前系数重算售价";
+        if (changes.get("价格层级") instanceof Map<?, ?> tiers
+            && tiers.get("before") instanceof List<?> before && tiers.get("after") instanceof List<?> after) {
+          var tiersChanged = before.isEmpty() ? after : before;
+          String suffix = tiersChanged.size() == 1 && tiersChanged.getFirst() instanceof Map<?, ?> tier
+              && tier.get("storeLevelName") instanceof String name && !name.isBlank() ? "「" + name + "」" : "";
+          if (before.isEmpty() && !after.isEmpty()) yield "新增价格层级" + suffix;
+          if (after.isEmpty() && !before.isEmpty()) yield "移除价格层级" + suffix;
+        }
+        yield "修改价格";
+      }
       case "SOURCE_SHELF" -> beforeStatus == null ? "供应链已上架，商品进入运营管理平台仓库" : "供应链上架，商品进入运营仓库";
       default -> "修改大板状态";
     };

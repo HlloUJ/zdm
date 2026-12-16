@@ -53,7 +53,7 @@ export const buildSlabPriceRows = (
       ratio,
       // Match the finished-stock editor: only saved prices populate the price field.
       price: mode === 'detail' && cost && ratio ? formatPrice(cost * toNumber(ratio)) : '',
-      priceSource: configuration == null ? 'manual' : 'auto',
+      priceSource: 'auto',
       sourceConfigurationId: configuration?.id,
     });
   });
@@ -105,7 +105,7 @@ export function buildSlabSalesPriceRows(
       id: level.id,
       label: level.label,
       priceCoefficient: configuration == null ? undefined : Number(configuration.priceCoefficient),
-      priceSource: configuration == null ? 'manual' : 'auto',
+      priceSource: 'auto',
       sourceConfigurationId: configuration?.id,
     });
   });

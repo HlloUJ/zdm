@@ -1,6 +1,9 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreLevelPriceSynchronizer;
+import com.zdm.platform.common.StoreLevelPricingDirectory.Level;
+import com.zdm.platform.inventory.CatalogSpecChanges.Kind;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,13 +11,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSynchronizer {
   private final JdbcTemplate jdbc;
-  public AccessoryPriceConfigurationSyncService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+  private final VariantPriceTierLogs logs;
+  private static final Kind KIND = Kind.ACCESSORY;
+
+  public AccessoryPriceConfigurationSyncService(JdbcTemplate jdbc, VariantPriceTierLogs logs) {
+    this.jdbc = jdbc;
+    this.logs = logs;
+  }
+
+  @Override
+  public void pricingLevelAdded(Long levelId, String name, boolean restored) {
+    if (restored) syncLevel(levelId, true);
+    logs.added(KIND, levelId, name);
+  }
+
+  @Override
+  public void pricingLevelRemoved(Long levelId, String name, List<Level> columns) {
+    logs.removed(KIND, levelId, name, columns);
+  }
 
   @Override
   @Transactional
   public void syncEnabledStoreLevel(Long levelId) {
+    syncLevel(levelId, false);
+  }
+
+  private void syncLevel(Long levelId, boolean restored) {
     var configurations = jdbc.query("""
-        SELECT configuration.id, configuration.price_coefficient
+        SELECT configuration.id, configuration.price_coefficient, level.name
         FROM accessory_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         WHERE level.id = ? AND (level.status = 'enabled'
@@ -26,12 +50,14 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
           var configuration = new AccessoryMarkupConfiguration();
           configuration.setId(result.getLong("id"));
           configuration.setPriceCoefficient(result.getBigDecimal("price_coefficient"));
+          configuration.setStoreLevelId(levelId);
+          configuration.setName(result.getString("name"));
           configuration.setStatus("enabled");
           return configuration;
         }, levelId);
     for (var configuration : configurations) {
-      refreshAutoPrices(configuration);
-      backfillMissingPrices(configuration);
+      if (restored) writePrices(configuration);
+      else refreshAutoPrices(configuration);
     }
   }
 
@@ -41,10 +67,13 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
     return count == null ? 0 : count;
   }
 
+  @Transactional
   public void refreshAutoPrices(AccessoryMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
-    }
+    if (!"enabled".equals(configuration.getStatus())) return;
+    logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> writePrices(configuration));
+  }
+
+  private void writePrices(AccessoryMarkupConfiguration configuration) {
     jdbc.update("""
         UPDATE accessory_product_prices price
         INNER JOIN accessory_products inventory ON inventory.id = price.accessory_product_id
@@ -56,12 +85,16 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
             OR EXISTS (SELECT 1 FROM stores store WHERE store.store_level_id = level.id))
           AND price.cost_price >= 0
         """, configuration.getPriceCoefficient(), configuration.getPriceCoefficient(), configuration.getId());
+    insertMissing(configuration);
   }
 
+  @Transactional
   public void backfillMissingPrices(AccessoryMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) {
-      return;
-    }
+    if (!"enabled".equals(configuration.getStatus())) return;
+    logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> insertMissing(configuration));
+  }
+
+  private void insertMissing(AccessoryMarkupConfiguration configuration) {
     jdbc.update("""
         INSERT INTO accessory_product_prices
           (accessory_product_id, sku_id, variant_label, store_level_id, store_level_name,

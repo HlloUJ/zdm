@@ -15,6 +15,10 @@ export interface OperationLogPriceTierRow {
   afterMissingReason?: string;
 }
 
+// 系数允许四位小数，避免同价的微小系数变化被日志比较过滤。
+const formatCoefficient = (value: number) =>
+  Number(value).toFixed(4).replace(/(\.\d{2}\d*?)0+$/, '$1');
+
 export const formatSlabPriceTierChanges = (value: unknown, configurations: PriceLevelName[]): string | null => {
   if (!Array.isArray(value)) return null;
   return value
@@ -75,7 +79,7 @@ const normalizePriceTierChanges = (value: unknown, configurations: PriceLevelNam
             ? price.markupRate == null
               ? '未填写'
               : (1 + Number(price.markupRate) / 100).toFixed(2)
-            : Number(price.priceCoefficient).toFixed(2),
+            : formatCoefficient(price.priceCoefficient),
         price: price.missingReason || (price.price == null ? '未填写' : Number(price.price).toFixed(2)),
       },
     ];
