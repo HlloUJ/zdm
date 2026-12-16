@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收银台 · 下单设计对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#203852;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5f7}
+header,nav,section,footer{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;padding:12px 3vw;background:white;border-bottom:1px solid #ddd}
+h1{font-size:18px;margin:0}
+nav{gap:4px}
+a{color:#0052d9;text-decoration:none}
+nav a{padding:8px 12px;color:#354150;border-radius:5px}
+nav a[aria-current],nav a:hover{background:#e8efff;color:#0052d9}
+main{margin:auto;width:min(94vw,1440px,calc((100dvh - 194px)*1.6));min-width:min(94vw,700px)}
+section{justify-content:space-between;margin:16px 0}
+section p{margin:0}
+#try{background:#0052d9;color:white;padding:8px 20px;border-radius:5px}
+img{width:100%;display:block;box-shadow:0 4px 20px #162a4512}
+footer{color:#56677b;justify-content:space-between;margin:14px 0}
+</style>
+<header><h1>收银台下单设计</h1><nav></nav></header>
+<main>
+<section><p id="desc"></p><a id="try">试用此方案 →</a></section>
+<a id="original"><img src="01.png" width="1440" alt="核对订单效果图"></a>
+<footer><span>← → 切换方案　·　点击图片看原图</span><span>模拟数据，仅供试用，请勿填写真实信息</span></footer>
+</main>
+<script>
+const options=[
+['双栏核对','左侧看商品，右侧填地址。适合日常开单，商品多时要滚动查看。'],
+['粘贴录入','左侧粘贴整段收货信息，右侧对照商品。适合微信接单，录入区占用空间较多。'],
+['历史地址','直接点选本店老客户的常用地址。新地址需点「新增地址」。'],
+['三栏同屏','搜索、商品清单和客户信息同时可见。适合宽屏电脑，规格显示空间较小。'],
+['横向整单','上方分开核对下单人与收货人，下方逐行核价。适合代收和多规格订单，商品多时页面较长。']
+];
+const nav=document.querySelector('nav');
+for(const [i,[name]] of options.entries()){
+ const a=document.createElement('a');a.href='#0'+(i+1);a.textContent='0'+(i+1)+'  '+name;nav.append(a)
+}
+let n=1;
+function show(){
+ n=[1,2,3,4,5].includes(+location.hash.slice(1))?+location.hash.slice(1):1;
+ [...nav.children].forEach((a,i)=>a.toggleAttribute('aria-current',i===n-1));
+ document.getElementById('desc').textContent=options[n-1][1];
+ document.getElementById('try').href='preview.html?plan='+n;
+ document.getElementById('original').href=document.querySelector('img').src='0'+n+'.png';
+}
+window.addEventListener('hashchange',show);
+window.addEventListener('keydown',e=>{
+ if(['ArrowLeft','ArrowRight'].includes(e.key))location.hash='0'+((n+(e.key==='ArrowRight'?0:3))%5+1)
+});
+show()
+</script></html>
