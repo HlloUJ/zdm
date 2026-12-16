@@ -755,7 +755,8 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
           >
             <div class="product-image">
               <t-loading v-if="detailIndicator(keyOf(p))" class="detail-read-indicator" size="small" role="status" aria-label="正在读取商品详情" />
-              <img :src="p.imageUrl || undefined" :alt="p.name" />
+              <img v-if="p.imageUrl" :src="p.imageUrl" :alt="p.name" />
+              <img v-else src="@/pages/store-services/default-image.png" draggable="false" :alt="p.name" />
               <div class="image-tags">
                 <t-tag v-if="!canMaintain(p)" theme="default" variant="light">{{ permissionLabel(p) }}</t-tag>
                 <t-tag v-if="p.inSelection && !p.addedToStore" theme="success" variant="light"
@@ -823,7 +824,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
                     <template #loading><t-icon name="image" /></template>
                     <template #error><span role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span></template>
                   </t-image>
-                  <span v-else class="basket-thumbnail" role="img" aria-label="暂无商品图片"><t-icon name="image-off" /></span>
+                  <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="basket-thumbnail" alt="暂无商品图片" />
                   <div class="basket-product-info">
                     <div class="product-name">{{ p.name }}</div>
                     <ProductUpstreamTags v-if="p.operationsUnavailableState" :states="[{ source: 'admin', state: p.operationsUnavailableState }]" />

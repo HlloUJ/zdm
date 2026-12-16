@@ -97,7 +97,7 @@ onBeforeUnmount(unlock);
               aria-label="商品视频"
             />
             <img v-else-if="images[index]" :src="images[index]" :alt="detail.product.name" />
-            <t-empty v-else description="暂无商品媒体" />
+            <img v-else src="@/pages/store-services/default-image.png" draggable="false" alt="暂无商品媒体" />
           </div>
           <div v-if="video && images.length" class="media-mode-switch">
             <t-radio-group v-model="mode" variant="default-filled"

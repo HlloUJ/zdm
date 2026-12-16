@@ -780,7 +780,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "87c40f18471a7d5a36330b837fa50b5418ec842e5569fd4d64ddaf19eaf1a345",
+      "script": "79e7f2ca92286245dc4027099af5249a917cdeaec0da5460b0a06b9c0fb77122",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → formatDecimalValue(row, 'level1')": "form",
@@ -1671,7 +1671,7 @@
       }
     },
     "src/pages/store-bundles/BundleThumbnail.vue": {
-      "script": "c754e315f1733cc2b84f6be4d67ee2dca9302e3ce22ea1c10e43efa97b96a7a1",
+      "script": "d21e61ca6575294dd99ad55242bc99c3863c6396f0827c53862bac9d54b413c5",
       "actions": {}
     },
     "src/pages/store-bundles/ListFrame.vue": {
@@ -2456,7 +2456,7 @@
     },
     "src/pages/craft/finished-stock/index.vue": {
       "baseSha256": "fee4684dce44b6badbfc8d3c712b61e8365a906ef02e74f8c6cfe7c839cd16a7",
-      "patchCount": 22,
+      "patchCount": 25,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2569,6 +2569,21 @@
         {
           "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
           "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增成品工艺' : '编辑成品工艺'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                <img v-if=\"row.image?.[0]?.url\" class=\"craft-image__thumb\" :src=\"row.image[0].url\" alt=\"工艺图片\" />\n                <span v-else class=\"craft-image__empty\">暂无图片</span>\n              </button>\n",
+          "after": "                <img v-if=\"row.image?.[0]?.url\" class=\"craft-image__thumb\" :src=\"row.image[0].url\" alt=\"工艺图片\" />\n                <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"craft-image__thumb\" alt=\"暂无图片\" />\n              </button>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "        />\n        <div v-else class=\"image-preview__empty\">暂无图片</div>\n      </div>\n",
+          "after": "        />\n        <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"image-preview__img\" alt=\"暂无图片\" />\n      </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "\n.craft-image__empty {\n  font: var(--td-font-body-small);\n}\n\n.table-actions {\n",
+          "after": "\n.table-actions {\n"
         }
       ]
     },
@@ -4086,7 +4101,7 @@
     },
     "src/pages/finished-stock/store/index.vue": {
       "baseSha256": "f1f785011a4d1a96737a1b17627dcc8ec77f54e224bfaa60c4f21f79fd6df568",
-      "patchCount": 157,
+      "patchCount": 158,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4842,6 +4857,11 @@
         {
           "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
           "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                  <img v-if=\"row.imageUrl\" :src=\"row.imageUrl\" :alt=\"row.name\" />\n                  <t-icon v-else name=\"image-off\" />\n                </button>\n",
+          "after": "                  <img v-if=\"row.imageUrl\" :src=\"row.imageUrl\" :alt=\"row.name\" />\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无商品图片\" />\n                </button>\n"
         }
       ]
     },
@@ -4990,7 +5010,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 229,
+      "patchCount": 232,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6029,6 +6049,21 @@
           "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
           "before": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n",
           "after": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n  const errors = new Map<number, Record<string, string>>();\n  if (!specSubmitted.value || isOperationsEdit.value) return errors;\n  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));\n  const activeIds = new Set(specRows.value.map(({ id }) => id));\n  const rows = salesSpecRows.value;\n  rows.forEach((row, rowIndex) => {\n    const rowErrors: Record<string, string> = {};\n    for (const field of fields) {\n      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};\n      // A merged cell must show the error even if it comes from a row below the visible cell.\n      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {\n        if (!activeIds.has(member.id)) continue;\n        const message = attributeMessage(field, member[field.key], member);\n        if (message) {\n          rowErrors[field.key] = message;\n          break;\n        }\n      }\n    }\n    errors.set(row.id, rowErrors);\n  });\n  return errors;\n});\nconst layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <t-icon v-else name=\"image-off\" />\n                      </button>\n",
+          "after": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <img v-else :src=\"defaultImage\" alt=\"暂无商品图片\" />\n                      </button>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n",
+          "after": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport defaultImage from '@/pages/store-services/default-image.png';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n",
+          "after": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image || defaultImage;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n"
         }
       ]
     },
@@ -7231,7 +7266,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 46,
+      "patchCount": 48,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7443,6 +7478,16 @@
           "reason": "036 选品清单方案 01 调整版（392c523），仅调整布局及视觉，保留 64 像素主图、既有计数和操作。",
           "before": "</p></t-card\n            >\n          </aside>",
           "after": "</p>\n            </div>\n          </aside>"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "              <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n              <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n              <div class=\"image-tags\">\n",
+          "after": "              <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n              <img v-if=\"p.imageUrl\" :src=\"p.imageUrl\" :alt=\"p.name\" />\n              <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" :alt=\"p.name\" />\n              <div class=\"image-tags\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n",
+          "after": "                  </t-image>\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"basket-thumbnail\" alt=\"暂无商品图片\" />\n                  <div class=\"basket-product-info\">\n"
         }
       ]
     },
@@ -8218,7 +8263,7 @@
     },
     "src/pages/slab/supply-chain/index.vue": {
       "baseSha256": "0181b2543f11c694d882f3f565779c2f0b3c3a3332a24d2277acbf6009ce93d6",
-      "patchCount": 72,
+      "patchCount": 74,
       "patches": [
         {
           "stage": "before-migrations",
@@ -8570,6 +8615,16 @@
           "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
           "before": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';",
           "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                      />\n                      <span v-else class=\"slab-image-placeholder\">暂无主图</span>\n                    </div>\n",
+          "after": "                      />\n                      <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"slab-image-placeholder\" alt=\"暂无主图\" />\n                    </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n",
+          "after": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <img v-else-if=\"media.type === 'image'\" src=\"@/pages/store-services/default-image.png\" draggable=\"false\" :alt=\"'暂无' + media.label\" />\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n"
         }
       ]
     },
@@ -9727,7 +9782,7 @@
     },
     "src/pages/selection-center/components/SelectionDetail.vue": {
       "baseSha256": "4213738cabdb948ef2298146f177527df645a75e5ab7388931cd89a8a9c76ebf",
-      "patchCount": 24,
+      "patchCount": 25,
       "patches": [
         {
           "before": "import { selectionSalesModel, selectionAttributes } from '../selectionDetailModel';\nimport HistoricalRichText from '@/pages/finished-stock/management/components/HistoricalRichText.vue';\nconst props = defineProps<{ detail: CenterDetail | null }>();\nconst emit = defineEmits<{ close: []; add: [product: CenterProduct] }>();\nconst mode = ref<'video' | 'gallery'>('gallery');\n",
@@ -9860,6 +9915,11 @@
         {
           "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
           "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "            <img v-else-if=\"images[index]\" :src=\"images[index]\" :alt=\"detail.product.name\" />\n            <t-empty v-else description=\"暂无商品媒体\" />\n          </div>\n",
+          "after": "            <img v-else-if=\"images[index]\" :src=\"images[index]\" :alt=\"detail.product.name\" />\n            <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无商品媒体\" />\n          </div>\n"
         }
       ]
     },
@@ -11183,6 +11243,287 @@
       "sha256": "8af21c2700ce6d86a768a633e677b7952c437cccae6284829c919813e9b79fa2",
       "pages": {},
       "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "39660a59ecd601478da79b44a3dcda155b3bb8fbd121abc44478e5a3af36b791",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "316477dca7addcb7163487d877420937184120e6b4f6f0098acd787e3258ea06",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "e294f729df314b12151dce1ba7aa5a35091200b9807d850869d03296f23f24bd",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "d014428df29b140a16eb113777ce7741130e0acae29bc253507e3af3b390ff5f",
+          "actions": {
+            "blur → formatDecimalValue(row, 'level1')": "form",
+            "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level2')": "form",
+            "blur → formatDecimalValue(row, 'level2Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level3')": "form",
+            "blur → formatDecimalValue(row, 'level3Coefficient')": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level1Coefficient', 'level1', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level2Coefficient', 'level2', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level3Coefficient', 'level3', $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level1', 'level1Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level2', 'level2Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level3', 'level3Coefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "change → updateManagementListFilter('supplier', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "remove → stageRemoval(row.skuId)": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e765fc845ee73a9d198a6e65541fc0b881d998b7212baefd7f34a68cf9de413b"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "ec3698c2d253034dff370dff08e623e304858f7b9c7d9105cdf01342acadfb05",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "d014428df29b140a16eb113777ce7741130e0acae29bc253507e3af3b390ff5f",
+          "actions": {
+            "blur → formatDecimalValue(row, 'level1')": "form",
+            "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level2')": "form",
+            "blur → formatDecimalValue(row, 'level2Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level3')": "form",
+            "blur → formatDecimalValue(row, 'level3Coefficient')": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level1Coefficient', 'level1', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level2Coefficient', 'level2', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level3Coefficient', 'level3', $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level1', 'level1Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level2', 'level2Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level3', 'level3Coefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "change → updateManagementListFilter('supplier', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "remove → stageRemoval(row.skuId)": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e765fc845ee73a9d198a6e65541fc0b881d998b7212baefd7f34a68cf9de413b"
+      }
+    },
+    {
+      "source": "src/pages/selection-center/components/SelectionDetail.vue",
+      "sha256": "3f3a69e3dcd8e652c668be9853d1db7a90121782616efb91fddfa161b885ad36",
+      "pages": {
+        "src/pages/selection-center/components/SelectionDetail.vue": {
+          "script": "3aa4c38ae1551fb72d62c73216df5de75197689703c96dc753794e522357475d",
+          "actions": {
+            "change → mode = 'gallery'; index = i;": "view",
+            "change → mode = 'video'": "view",
+            "click → emit('add', detail.product)": "single",
+            "close → emit('close')": "view",
+            "close → mediaPreview = null": "view",
+            "preview → mediaPreview = $event": "view",
+            "update:visible → !$event && (mediaPreview = null)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/selection-center/components/SelectionDetail.vue": "3dd50d39608b6ce69c68f93d672353730941bebcdbed6584811857980fcdddd7"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "e4edaba4b21b0e6c682229339a6abf562d7f2fbd6ac130508b174b5468c802cb",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "7756579e024b38d63d3fc258ee3fdcb868a9bb742e3cd5b608e297723fdbdd9b",
+          "actions": {
+            "blur → handleMeasurementBlur('height')": "form",
+            "blur → handleMeasurementBlur('length')": "form",
+            "blur → handleMeasurementBlur('tolerance')": "form",
+            "blur → handleMeasurementBlur('width')": "form",
+            "blur → handleMeasurementBlur(item.key)": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearProductFieldError('colorId')": "view",
+            "change → clearProductFieldError('gradeId')": "view",
+            "change → clearProductFieldError('origin')": "view",
+            "change → clearProductFieldError('textureId')": "view",
+            "change → clearProductFieldError('variety')": "view",
+            "change → clearSalesFieldError('sku')": "view",
+            "change → clearSalesFieldError('supplier')": "view",
+            "change → handleBatchPriceChange(index)": "view",
+            "change → handleBatchRatioChange(index)": "view",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handleMeasurementChange('height')": "view",
+            "change → handleMeasurementChange('length')": "view",
+            "change → handleMeasurementChange('tolerance')": "view",
+            "change → handleMeasurementChange('width')": "view",
+            "change → handleMeasurementChange(item.key)": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleStockChange": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "click → saveBatchPrice": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markDrawerPriceManual(row)": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → handleStockKeydown": "view",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "removed → releasePendingUpload": "form",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleDrawerPriceSource(row)": "view",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "update:model-value → row.ratio = $event": "view",
+            "uploaded → uploadErrors[item.key] = false": "form"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "e32ab4565416eb744a90b28e412f437cffecef57ce24ccbd09f240089e175cba"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "a5a704563186722459eac52fed526e49a68255f5c74f89cf44dda8c14f577b4b",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "e32ab4565416eb744a90b28e412f437cffecef57ce24ccbd09f240089e175cba"
+      }
     }
   ]
 }
