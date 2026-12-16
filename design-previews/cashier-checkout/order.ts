@@ -19,7 +19,8 @@ const sample = [
   ['米色洞石一体盆浴室柜','浅米色 / 900 mm',basin,2000,1],
 ] as const;
 const plan=Number(new URLSearchParams(location.search).get('plan'));
-export const checkoutFields=plan===11;
+export const simpleLayout=plan===12;
+export const checkoutFields=plan===11 || simpleLayout;
 export const refined=plan===8 || plan===9 || plan===10 || checkoutFields;
 export const compact=plan===7 || refined;
 const goods=compact?sample:sample.slice(0,3);

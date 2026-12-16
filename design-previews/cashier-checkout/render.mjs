@@ -2,8 +2,8 @@ import { chromium } from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const review=new URL('./review/',import.meta.url);
-const variant=process.argv.find(arg=>/^--(?:0[6-9]|10|11)$/.test(arg));
-const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9,10,11];
+const variant=process.argv.find(arg=>/^--(?:0[6-9]|10|11|12)$/.test(arg));
+const plans=variant?[Number(variant.slice(2))]:[1,2,3,4,5,6,7,8,9,10,11,12];
 async function checkDetails(page, width) {
   const list=page.locator('.goods .scrollable');
   const stats=page.locator('.goods .section-title>span');
@@ -186,7 +186,7 @@ async function checkContactInputs(page,wait) {
   await page.reload();
   await wait();
 }
-async function checkOwnerAndNote(page,wait){
+async function checkOwnerAndNote(page,wait,plan){
   const entry=page.locator('.entry');
   const owner=entry.locator('.staff-field');
   const note=entry.locator('.checkout-remark textarea');
@@ -200,6 +200,13 @@ async function checkOwnerAndNote(page,wait){
     await page.screenshot({path:fileURLToPath(new URL(file,review)),clip,animations:'disabled'});
   };
   const selectedOwner=async()=>owner.evaluate(el=>[el.innerText,...Array.from(el.querySelectorAll('input'),input=>input.value+' '+input.placeholder)].join(' '));
+  if(plan===12){
+    await detect.click();
+    await page.locator('.buyer h3').click();
+    await capture('12-detected.png',await entry.boundingBox());
+    await page.reload();
+    await wait();
+  }
   assert.match(await selectedOwner(),/林晓雨/);
   assert.equal(await note.inputValue(),'');
   assert.equal(await page.locator('.goods .meta').count(),0);
@@ -215,6 +222,12 @@ async function checkOwnerAndNote(page,wait){
         end:sheet.bottom,confirm:document.querySelector('.confirm').getBoundingClientRect().bottom};
     });
     console.log(width,metrics);
+    if(plan===12){
+      const edges=await entry.locator('.t-form__item .t-form__controls').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().x)));
+      assert.equal(edges.length,8);
+      assert.equal(new Set(edges).size,1,JSON.stringify(edges));
+      assert.equal(await entry.locator('.section-title h3').count(),2);
+    }
     assert.ok(metrics.owner<metrics.buyer && metrics.address<=metrics.remark);
     assert.ok(metrics.overflow<=0 && metrics.textarea<=metrics.end && metrics.confirm<=height);
   }
@@ -232,14 +245,14 @@ async function checkOwnerAndNote(page,wait){
   assert.equal(await messages.count(),1);
   assert.equal((await messages.innerText()).trim(),'请选择订单负责人');
   assert.equal(await entry.locator('.t-is-error').count(),0);
-  await capture('11-warning.png');
+  await capture(plan+'-warning.png');
   await messages.first().waitFor({state:'hidden',timeout:6500});
   await phone.fill('');
   await submit.click();
   await wait();
   assert.equal(await messages.count(),1);
   assert.equal((await messages.innerText()).trim(),'表单校验未通过，请检查标红字段');
-  await capture('11-errors.png');
+  await capture(plan+'-errors.png');
   console.log('标红字段',await entry.locator('.t-is-error').evaluateAll(els=>els.map(el=>el.closest('.t-form__item')?.innerText)));
   assert.equal(await entry.locator('.t-form__item:has(.t-is-error)').count(),7);
   for(const [i,text] of ['请选择订单负责人','请输入手机号码','请输入姓名','请输入收货人','请输入联系电话','请选择收货地址','请输入详细地址'].entries()){
@@ -254,7 +267,7 @@ async function checkOwnerAndNote(page,wait){
   await note.fill('送货前一天电话联系，电梯入户。');
   await owner.locator('.t-select').click();
   await page.locator('.t-select-option:visible').first().waitFor();
-  await capture('11-owner.png',await entry.boundingBox());
+  await capture(plan+'-owner.png',await entry.boundingBox());
   await page.locator('.t-select-option:visible').filter({hasText:'周明'}).click();
   await wait();
   assert.match(await selectedOwner(),/周明/);
@@ -271,7 +284,7 @@ async function checkOwnerAndNote(page,wait){
   assert.doesNotMatch(await panel.innerText(),/订单负责人|订单备注|送货前一天/);
   assert.equal(await panel.locator('.cashier-footer-note,[aria-label="删除订单备注"],.owner-caption').count(),0);
   assert.equal(await panel.getByRole('button',{name:'手动添加',exact:true}).count(),1);
-  await capture('11-catalog.png');
+  await capture(plan+'-catalog.png');
   await page.locator('.cashier-order-actions__submit:visible').click();
   await wait();
   assert.match(await selectedOwner(),/周明/);
@@ -404,8 +417,8 @@ try{
       await page.locator('.place.chosen .t-link').click();
       assert.equal(await page.locator('.receiver input').first().inputValue(),'李文静');
     }
-    if(i===11){
-      await checkOwnerAndNote(page,wait);
+    if(i===11 || i===12){
+      await checkOwnerAndNote(page,wait,i);
     }else if(i===10){
       await checkContactInputs(page,wait);
     }else{
@@ -426,11 +439,11 @@ try{
     await wait();
     await page.locator('.cashier-order-actions__submit:visible').click();
     await page.locator('.contact:visible').waitFor();
-    if(i===11){
+    if(i===11 || i===12){
       assert.equal(await page.locator('.checkout-remark textarea').inputValue(),'');
       assert.match(await page.locator('.staff-field').evaluate(el=>el.innerText+' '+el.querySelector('input').value),/林晓雨/);
     }
-    if(i===10 || i===11){
+    if(i===10 || i===11 || i===12){
       assert.equal(await page.locator('.same input').isChecked(),false);
       assert.equal(await page.locator('.buyer input').last().inputValue(),'');
       assert.equal(await page.locator('.buyer .t-tag').count(),0);

@@ -121,24 +121,38 @@
 }
 
 /* 08 单行商品名与备注按可用宽度截断，给小计保留空间。 */
-:is(.plan8,.plan9,.plan10,.plan11) .goods{grid-template-columns:minmax(0,1fr)}
-:is(.plan8,.plan9,.plan10,.plan11) .goods .section-title>span{font:var(--td-font-body-small)}
-:is(.plan8,.plan9,.plan10,.plan11) .identity{flex:1;min-width:0}
-:is(.plan8,.plan9,.plan10,.plan11) .item-copy{min-width:0;flex:1}
-:is(.plan8,.plan9,.plan10,.plan11) .item-name{font:var(--td-font-mark-medium)}
-:is(.plan8,.plan9,.plan10,.plan11) .calculation{display:flex;align-items:center;flex-wrap:wrap}
-:is(.plan8,.plan9,.plan10,.plan11) .calculation>span{white-space:nowrap}
-:is(.plan8,.plan9,.plan10,.plan11) .meta{min-width:0}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .goods{grid-template-columns:minmax(0,1fr)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .goods .section-title>span{font:var(--td-font-body-small)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .identity{flex:1;min-width:0}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .item-copy{min-width:0;flex:1}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .item-name{font:var(--td-font-mark-medium)}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .calculation{display:flex;align-items:center;flex-wrap:wrap}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .calculation>span{white-space:nowrap}
+:is(.plan8,.plan9,.plan10,.plan11,.plan12) .meta{min-width:0}
 
 /* 11 核对时集中设置订单信息。 */
 .plan11 .entry{min-height:0;overflow-y:auto;padding-block:20px}
-.plan11 .goods{grid-template-rows:auto minmax(0,1fr)}
+:is(.plan11,.plan12) .goods{grid-template-rows:auto minmax(0,1fr)}
 .plan11 .entry .section-title{margin-bottom:8px}
 .plan11 .entry .checkout-owner{gap:8px;margin-bottom:16px;padding-bottom:24px;border-bottom:1px solid var(--td-component-stroke)}
 .plan11 .staff-field{width:336px;max-width:90%}
-.plan11 .contact .t-form__item{min-width:0;margin:0}
+:is(.plan11,.plan12) .contact .t-form__item{min-width:0;margin:0}
 .plan11 .contact .pair,.plan11 .contact .fields{align-items:start}
 .plan11 .shipping,.plan11 .checkout-remark{margin-top:24px;padding-top:12px;border-top:1px solid var(--td-component-stroke)}
 @media (min-width:901px) and (max-height:840px){
   .plan11 .fields{grid-template-columns:minmax(208px,.9fr) 1.2fr;gap:24px}
+}
+
+/* 12 统一标签宽度，分组标题右侧的操作对齐输入框。 */
+.plan12 .entry{min-height:0;overflow-y:auto}
+.plan12 .entry .section-title{display:grid;grid-template-columns:116px 1fr;gap:0;justify-items:start;margin:0 0 16px}
+.plan12 .contact .pair,.plan12 .contact .fields{grid-template-columns:minmax(0,1fr);row-gap:24px}
+.plan12 .buyer{margin-top:32px}
+.plan12 .shipping{margin-top:28px;padding-top:24px}
+.plan12 .checkout-remark{margin-top:24px}
+@media (max-height:820px){
+  .plan12 .entry{padding-block:16px}
+  .plan12 .entry .section-title{margin-bottom:12px}
+  .plan12 .buyer,.plan12 .shipping{margin-top:24px}
+  .plan12 .shipping{padding-top:12px}
 }

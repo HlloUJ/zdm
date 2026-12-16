@@ -5,7 +5,7 @@ import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import CheckoutField from './CheckoutField.vue';
 import { UserBusinessIcon, FileEditIcon, SearchIcon, UserIcon, LocationIcon, FileCopyIcon, TimeIcon, EditIcon, AddIcon } from 'tdesign-icons-vue-next';
-import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,owner,staffOptions } from './order';
+import { buyer,places,compact,findCustomer,previousPurchases,checkoutFields,simpleLayout,owner,staffOptions } from './order';
 import { chinaRegionOptions, chinaRegionKeys } from '@/utils/chinaRegions';
 const props=defineProps<{plan:number}>();
 const manualCheck=props.plan===10 || checkoutFields;
@@ -53,7 +53,7 @@ const data=reactive({responsible, phone:computed(()=>customer.tel), buyerName:co
   recipientName,recipientPhone,region,detail});
 const submitted=ref(false);
 const required=(message:string)=>[{required:true,whitespace:true,message,trigger:submitted.value?'change':'submit'}];
-const formProps=computed(()=>checkoutFields?{data,labelAlign:'top',scrollToFirstError:'',rules:{
+const formProps=computed(()=>checkoutFields?{data,labelAlign:simpleLayout?'left':'top',labelWidth:simpleLayout?'116px':undefined,scrollToFirstError:'',rules:{
   responsible:required('请选择订单负责人'),phone:required('请输入手机号码'),buyerName:required('请输入姓名'),
   recipientName:required('请输入收货人'),recipientPhone:required('请输入联系电话'),
   region:required('请选择收货地址'),detail:required('请输入详细地址'),
@@ -130,8 +130,8 @@ function recognize(){
 </script>
 <template>
   <component :is="checkoutFields ? Form : 'div'" ref="checkoutForm" v-bind="formProps" class="contact" :class="{horizontal:plan===5}">
-    <section v-if="checkoutFields" class="section-title checkout-owner">
-      <h3><UserBusinessIcon/></h3>
+    <section v-if="checkoutFields" class="checkout-owner" :class="{'section-title':!simpleLayout}">
+      <h3 v-if="!simpleLayout"><UserBusinessIcon/></h3>
       <FormItem class="staff-field" name="responsible" label="订单负责人" label-align="left" label-width="116px" required-mark>
         <t-select clearable :value="responsible" :options="staffOptions" aria-label="订单负责人"
           placeholder="请选择订单负责人" @change="changeResponsible" />
@@ -139,7 +139,7 @@ function recognize(){
     </section>
     <section class="buyer">
       <div class="section-title">
-        <h3><UserIcon/>下单人</h3>
+        <h3><UserIcon v-if="!simpleLayout"/>下单人</h3>
         <template v-if="withDetection">
           <t-tag v-if="purchaseCount!==null" variant="light" :theme="purchaseCount===0?'success':'primary'" size="small" aria-live="polite">{{purchaseCount===0?'新客':'已购买'+purchaseCount+'次'}}</t-tag>
         </template>
@@ -163,7 +163,7 @@ function recognize(){
     </section>
     <section class="shipping">
       <div class="section-title">
-        <h3><LocationIcon/>收货信息</h3>
+        <h3><LocationIcon v-if="!simpleLayout"/>收货信息</h3>
         <t-checkbox v-if="!history" v-model="same" class="same">同下单人</t-checkbox>
         <div v-if="!compact" class="utilities">
           <t-link v-if="saved && !history" theme="primary" class="history" @click="choose(selected);history=true;pasting=false"><TimeIcon/>历史地址</t-link>
@@ -199,8 +199,10 @@ function recognize(){
       </template>
     </section>
     <section v-if="checkoutFields" class="checkout-remark">
-      <div class="section-title"><h3><FileEditIcon/>订单备注</h3></div>
-      <t-textarea v-model="remark" aria-label="订单备注" placeholder="请输入备注" :maxlength="200" :autosize="{}" />
+      <div v-if="!simpleLayout" class="section-title"><h3><FileEditIcon/>订单备注</h3></div>
+      <component :is="simpleLayout ? FormItem : 'div'" v-bind="simpleLayout ? {label:'订单备注'} : {}">
+        <t-textarea v-model="remark" aria-label="订单备注" placeholder="请输入备注" :maxlength="200" :autosize="{}" />
+      </component>
     </section>
   </component>
 </template>
