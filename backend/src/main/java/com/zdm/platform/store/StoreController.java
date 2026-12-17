@@ -2,7 +2,6 @@ package com.zdm.platform.store;
 
 import com.zdm.platform.common.ApiResponse;
 import com.zdm.platform.security.PermissionGuard;
-import com.zdm.platform.storeexit.StoreExitFollowupService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,14 +23,11 @@ public class StoreController {
   private final StoreService storeService;
   private final StoreLevelService storeLevelService;
   private final PermissionGuard permissionGuard;
-  private final StoreExitFollowupService followups;
 
   public StoreController(
       StoreService storeService,
       StoreLevelService storeLevelService,
-      PermissionGuard permissionGuard,
-      StoreExitFollowupService followups) {
-    this.followups = followups;
+      PermissionGuard permissionGuard) {
     this.storeService = storeService;
     this.storeLevelService = storeLevelService;
     this.permissionGuard = permissionGuard;
@@ -102,18 +98,6 @@ public class StoreController {
   public ApiResponse<com.zdm.platform.storeexit.StoreExitResult> purgeResult(@PathVariable Long id) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".archived.delete");
     return ApiResponse.ok(storeService.deleteResult(id));
-  }
-
-  @GetMapping("/purge-follow-ups")
-  public ApiResponse<List<StoreExitFollowupService.Notice>> followUps() {
-    permissionGuard.requirePermission(PERMISSION_PREFIX + ".archived.delete");
-    return ApiResponse.ok(followups.outstanding());
-  }
-
-  @PostMapping("/{id}/purge-result/seen")
-  public ApiResponse<Boolean> seen(@PathVariable Long id, @RequestParam String operationId) {
-    permissionGuard.requirePermission(PERMISSION_PREFIX + ".archived.delete");
-    return ApiResponse.ok(followups.acknowledge(id, operationId));
   }
 
   @PostMapping("/{id}/purge-retry")
