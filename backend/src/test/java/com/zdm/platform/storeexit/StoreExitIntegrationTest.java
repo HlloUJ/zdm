@@ -286,11 +286,34 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
   @Test void actualCashierOrdersBlockPermanentStoreExit() {
     long target = store();
     long order = previewOrder(target, java.util.UUID.randomUUID().toString());
-    var preview = stores.previewDelete(target);
+    var preview = coordinator.previewForTenant(target);
     assertFalse(preview.eligible());
     assertTrue(preview.blockers().contains("该门店有收银台创建的订单，订单保留规则明确前不能彻底删除"));
-    assertThrows(IllegalArgumentException.class, () -> stores.deleteStore(target, preview.planHash()));
+    var transaction = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    assertThrows(IllegalArgumentException.class, () -> transaction.executeWithoutResult(status -> {
+      coordinator.requireTenantLock(1);
+      coordinator.execute(target, preview.planHash(), true);
+    }));
     assertEquals(1, count("store_sales_orders", "id", order));
+  }
+
+  @Test void standaloneStoreExitDeletesOnlyItsOwnCashierOrdersAndLines() {
+    long target = store();
+    long order = previewOrder(target, java.util.UUID.randomUUID().toString());
+    long otherOrder = previewOrder(store(), java.util.UUID.randomUUID().toString());
+    jdbc.update("""
+        INSERT INTO store_sales_order_lines(order_id,sku,product_name,unit_price,line_amount,quantity)
+        VALUES (?,'A','商品',100,100,1),(?,'B','商品',100,100,1)
+        """, order, otherOrder);
+
+    var preview = stores.previewDelete(target);
+    assertTrue(preview.eligible(), preview.blockers().toString());
+    stores.deleteStore(target, preview.planHash());
+    assertEquals(0, count("stores", "id", target));
+    assertEquals(0, count("store_sales_orders", "id", order));
+    assertEquals(0, count("store_sales_order_lines", "order_id", order));
+    assertEquals(1, count("store_sales_orders", "id", otherOrder));
+    assertEquals(1, count("store_sales_order_lines", "order_id", otherOrder));
   }
 
   private long previewOrder(long store, String requestId) {
