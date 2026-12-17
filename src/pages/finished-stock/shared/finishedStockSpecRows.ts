@@ -1,3 +1,4 @@
+import { guideFields } from './finishedStockGuidePrice';
 import type { FinishedProductPrice } from '@/services/finishedProducts';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { SpecMode, SpecRow, StockItem } from './finishedStockPageModel';
@@ -33,8 +34,6 @@ export const useFinishedStockSpecRows = (
       }),
     );
   };
-  const defaultGuideCoefficient = () =>
-    getGuideCoefficient() == null ? '' : Number(getGuideCoefficient()).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
   const createBaseSpecRow = (partial: Partial<SpecRow>): SpecRow => ({
     id: createDraftId(),
     mode: getSpecMode(),
@@ -50,7 +49,7 @@ export const useFinishedStockSpecRows = (
     sizeImage: false,
     costCoefficient: '',
     cost: '',
-    guideCoefficient: defaultGuideCoefficient(),
+    ...guideFields(getGuideCoefficient()),
     guide: '',
     guidePriceSource: getGuideCoefficient() == null ? 'manual' : 'auto',
     level1Coefficient: '',
@@ -79,7 +78,7 @@ export const useFinishedStockSpecRows = (
           size: variant.sizeValue || '',
           costCoefficient: '1',
           cost: String(variant.costPrice ?? guidePrice?.costPrice ?? markupPrices[0]?.costPrice ?? ''),
-          guideCoefficient: guidePrice == null ? '' : String(Number(guidePrice.priceCoefficient)),
+          ...guideFields(guidePrice?.priceCoefficient),
           guide: guidePrice == null ? '' : String(guidePrice.price),
           guidePriceSource: guidePrice
             ? (guidePrice.priceSource ?? 'manual')
@@ -99,7 +98,7 @@ export const useFinishedStockSpecRows = (
         id: row.id * 10 + 1,
         mode: 'single',
         specText: row.name,
-        guideCoefficient: '',
+        ...guideFields(),
         guide: row.guidePrice == null ? '' : String(row.guidePrice),
         quantity: row.stock,
         merchantCode: row.code,

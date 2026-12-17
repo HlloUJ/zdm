@@ -63,6 +63,7 @@ export const buildSlabPriceRows = (
       label: '指导价',
       ratio: guideRatio,
       price: guidePrice,
+      priceSource: row.guidePriceSource ?? (guidePrice ? 'manual' : undefined),
     },
     ...sortRowsByStoreLevel(configuredRows),
   ];
