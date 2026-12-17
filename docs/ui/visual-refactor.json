@@ -6514,6 +6514,30 @@
           "after": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value, true)"
         },
         {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n",
+          "after": "import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { batchGuideFields, guideFields, guideRate } from '../shared/finishedStockGuidePrice';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "  return JSON.stringify([\n    normalize(row.guide), normalize(row.guideCoefficient), row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n",
+          "after": "  return JSON.stringify([\n    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "    guide: String(snapshot?.guide?.price ?? ''),\n    guideCoefficient: String(snapshot?.guide?.priceCoefficient ?? ''),\n    guidePriceSource: snapshot?.guide?.priceSource ?? 'manual',\n",
+          "after": "    guide: String(snapshot?.guide?.price ?? ''),\n    ...guideFields(snapshot?.guide?.priceCoefficient),\n    guidePriceSource: snapshot?.guide?.priceSource ?? 'manual',\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "            cost: batchFillForm.cost || row.cost,\n            guidePriceSource: batchFillForm.guideCoefficient || batchFillForm.guide ? 'manual' : row.guidePriceSource,\n            guideCoefficient:\n              batchFillForm.guideCoefficient ||\n              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0\n                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)\n                : row.guideCoefficient),\n            guide:\n              batchFillForm.guide ||\n              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&\n              decimalNumber(batchFillForm.cost || row.cost) !== null &&\n              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null\n                ? (\n                    Number(batchFillForm.cost || row.cost) *\n                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)\n                  ).toFixed(2)\n                : row.guide),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n",
+          "after": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n"
+        },
+        {
           "task": "032",
           "reason": "保留删除前的规格顺序及确认价格完整的新规格",
           "before": "  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);",

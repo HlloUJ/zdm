@@ -1,3 +1,5 @@
+import { guideAmount } from '@/utils/guidePrice';
+import { guideFields, guideRate } from './finishedStockGuidePrice';
 import { normalizeNumeric } from '@/utils/numericInput';
 import type { Ref } from 'vue';
 import { isValidSpecPriceNumber } from '../management/priceValidation';
@@ -37,7 +39,7 @@ export const useFinishedStockPriceEditor = (
     const cost = decimalNumber(row.cost);
     const coefficient = decimalNumber(row[coefficientField]);
     if (cost === null || coefficient === null) return;
-    row[priceField] = (cost * coefficient).toFixed(2);
+    row[priceField] = (priceField === 'guide' ? guideAmount(cost, guideRate(row)) : cost * coefficient).toFixed(2);
   };
   const syncSpecCoefficientByPrice = (row: SpecRow, priceField: DecimalField, coefficientField: DecimalField) => {
     const cost = decimalNumber(row.cost);
@@ -96,8 +98,10 @@ export const useFinishedStockPriceEditor = (
     syncSpecCoefficientByPrice(row, priceField, coefficientField);
   };
   const markGuidePriceManual = (row: SpecRow) => {
-    if (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))
+    if (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)) {
       row.guidePriceSource = 'manual';
+      row.exactGuideCoefficient = undefined;
+    }
   };
   const toggleGuidePriceSource = (row: SpecRow) => {
     if (row.guidePriceSource === 'auto') {
@@ -106,9 +110,9 @@ export const useFinishedStockPriceEditor = (
     }
     const coefficient = getGuideCoefficient();
     if (coefficient == null) return;
-    row.guideCoefficient = String(coefficient);
+    Object.assign(row, guideFields(coefficient));
     row.guidePriceSource = 'auto';
-    if (isValidSpecPriceNumber(row.cost)) row.guide = (Number(row.cost) * coefficient).toFixed(2);
+    if (isValidSpecPriceNumber(row.cost)) row.guide = guideAmount(Number(row.cost), coefficient).toFixed(2);
   };
   const toggleSpecPriceSource = (row: SpecRow, levelId: number) => {
     const editor = row.markupPrices[levelId];
@@ -153,7 +157,7 @@ export const useFinishedStockPriceEditor = (
     const cost = decimalNumber(batchFillForm.cost);
     const coefficient = decimalNumber(batchFillForm[coefficientField]);
     if (cost === null || coefficient === null) return;
-    batchFillForm[priceField] = (cost * coefficient).toFixed(2);
+    batchFillForm[priceField] = (priceField === 'guide' ? guideAmount(cost, coefficient) : cost * coefficient).toFixed(2);
   };
   const syncBatchCoefficientByPrice = (priceField: DecimalField, coefficientField: DecimalField) => {
     if (!isValidSpecPriceNumber(batchFillForm.cost) || !isValidSpecPriceNumber(batchFillForm[priceField])) return;

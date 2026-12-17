@@ -12,7 +12,7 @@ async function openEditor(
   numberLabel = '销售数字属性',
   variantCount = 2,
   client = 'supply-chain',
-  guideFixture?: { coefficient: number | null },
+  guideFixture?: { coefficient: number | null; precision?: boolean },
   historicalFixture?: 'bound' | 'unknown' | 'saved',
 ) {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
@@ -100,6 +100,12 @@ async function openEditor(
       },
     })),
   };
+  if (guideFixture?.precision) {
+    product.variants[0]!.costPrice = 4.5;
+    Object.assign(product.guidePrices![0]!, { costPrice: 4.5, priceCoefficient: 1.01, price: 4.55 });
+    product.variants[1]!.costPrice = 100;
+    Object.assign(product.guidePrices![1]!, { costPrice: 100, priceCoefficient: 1.2345, price: 123.45 });
+  }
   if (historicalFixture) {
     if (historicalFixture !== 'saved') product.specDimensions = [];
     if (historicalFixture === 'unknown') product.attributeTemplateSnapshot = [];
@@ -272,6 +278,29 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     expect(writes[0]!.guidePrices).toEqual([
       expect.objectContaining({ skuId: 951, priceCoefficient: 5, price: 50, priceSource: 'manual' }),
       expect.objectContaining({ skuId: 952, priceCoefficient: 2.5, price: 50, priceSource: 'manual' }),
+    ]);
+  });
+  test('guide rounds half cents on restore and retains untouched four-place manual coefficients', async ({ page }) => {
+    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'admin', {
+      coefficient: 1.01,
+      precision: true,
+    });
+    const guides = table.locator('tbody .price-pair.with-source');
+    const first = guides.nth(0);
+    const second = guides.nth(1);
+    await expect(second.getByPlaceholder('请输入系数')).toHaveValue('1.23');
+    await expect(second.getByPlaceholder('请输入价格')).toHaveValue('123.45');
+    await first.getByPlaceholder('请输入系数').fill('2');
+    await first.getByPlaceholder('请输入系数').blur();
+    await expect(first.getByPlaceholder('请输入价格')).toHaveValue('9.00');
+    await first.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
+    await page.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
+    await expect(first.getByPlaceholder('请输入价格')).toHaveValue('4.55');
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.guidePrices).toEqual([
+      expect.objectContaining({ skuId: 951, priceCoefficient: 1.01, price: 4.55, priceSource: 'auto' }),
+      expect.objectContaining({ skuId: 952, priceCoefficient: 1.2345, price: 123.45, priceSource: 'manual' }),
     ]);
   });
   test('guide without configuration keeps manual values and blocks following', async ({ page }) => {

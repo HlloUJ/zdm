@@ -1,3 +1,4 @@
+import { guideRate } from './finishedStockGuidePrice';
 import { templateAttributeValue } from './finishedStockAttributeValidation';
 import type { FinishedProductPayload, FinishedSpecDimension } from '@/services/finishedProducts';
 import type { ProductForm, SpecMode, SpecRow, StockItem } from './finishedStockPageModel';
@@ -161,7 +162,7 @@ export const buildFinishedOperationsPricePayload = (
     skuId: row.skuId!,
     variantLabel: context.variantLabel(row),
     costPrice: Number(row.cost),
-    priceCoefficient: Number(row.guideCoefficient),
+    priceCoefficient: guideRate(row),
     price: Number(row.guide),
     priceSource: row.guidePriceSource ?? 'manual',
   })),
