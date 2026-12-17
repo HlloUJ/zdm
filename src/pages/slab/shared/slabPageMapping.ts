@@ -43,6 +43,7 @@ export const toSlabPayload = (item: SlabItem, patch: Partial<SlabItem> = {}): Sl
     costPrice: toNumber(next.price.cost),
     guidePrice: toNumber(next.price.guide),
     guidePriceCoefficient: next.guidePriceCoefficient,
+    guidePriceSource: next.guidePriceSource,
     markupPrices: next.markupPrices,
     status: next.status,
   };
@@ -82,6 +83,7 @@ export const fillSlabProductForm = (
           ? formatRatio(toNumber(row.price.guide) / toNumber(row.price.cost))
           : '',
     guidePrice: row.price.guide,
+    guidePriceSource: row.guidePriceSource ?? 'manual',
     level1Ratio: '1.45',
     level1Price: row.price.level1,
     level2Ratio: '1.30',

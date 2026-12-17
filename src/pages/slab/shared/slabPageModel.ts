@@ -115,6 +115,7 @@ export interface SlabItem extends WarehouseEntryInformation {
   corner4WidthMm?: number;
   areaSquareMeter?: number;
   guidePriceCoefficient?: number;
+  guidePriceSource?: 'auto' | 'manual';
   markupPrices?: SlabPrice[];
   offShelfRecords: SlabOffShelfRecord[];
 }
@@ -140,6 +141,7 @@ export interface ProductForm {
   cost: string;
   stock: string;
   sku: string;
+  guidePriceSource: 'auto' | 'manual';
   guideRatio: string;
   guidePrice: string;
   level1Ratio: string;
@@ -212,6 +214,7 @@ export const makeProductForm = (): ProductForm => ({
   cost: '',
   stock: '',
   sku: '',
+  guidePriceSource: 'manual',
   guideRatio: '',
   guidePrice: '',
   level1Ratio: '1.45',

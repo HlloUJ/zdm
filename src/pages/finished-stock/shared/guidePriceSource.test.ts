@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
+import { batchGuideFields, guideRate } from './finishedStockGuidePrice';
 import { useFinishedStockPriceEditor } from './finishedStockPriceEditor';
 import { useFinishedStockSpecRows } from './finishedStockSpecRows';
 import { buildFinishedOperationsPricePayload } from './finishedStockPayload';
@@ -56,6 +57,40 @@ describe('one guide source per SKU without store-level dimensions', () => {
     expect(second).toMatchObject({ guidePriceSource: 'manual', guideCoefficient: '3', guide: '60' });
     editor.markGuidePriceManual(first);
     expect(first.guidePriceSource).toBe('manual');
+  });
+  it('rounds half cents like slabs for cost, single and batch coefficient edits', () => {
+    const form = { cost: '4.50' } as BatchFillForm;
+    const editor = useFinishedStockPriceEditor(() => [], form, ref({}));
+    const row = rows(1.01).createBaseSpecRow({});
+    editor.handleSpecCostChange(row, '4.50');
+    expect(row.guide).toBe('4.55');
+    editor.handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', '2.5');
+    editor.handleSpecCostChange(row, '10.25');
+    expect(row.guide).toBe('25.63');
+    editor.handleBatchCoefficientChange('guideCoefficient', 'guide', '1.01');
+    expect(form.guide).toBe('4.55');
+    expect(batchGuideFields(row, { guideCoefficient: '2.5' } as BatchFillForm))
+      .toMatchObject({ guide: '25.63', guidePriceSource: 'manual' });
+    editor.handleSpecCostChange(row, '0');
+    expect(row.guide).toBe('0.00');
+  });
+  it('retains the configured precision per SKU until a manual edit and restores it on follow', () => {
+    const editor = useFinishedStockPriceEditor(() => [], {} as BatchFillForm, ref({}), () => 1.2345);
+    const row = rows(1.2345).createBaseSpecRow({});
+    editor.handleSpecCostChange(row, '100');
+    expect(row).toMatchObject({ guideCoefficient: '1.23', guide: '123.45' });
+    editor.toggleGuidePriceSource(row);
+    expect(guideRate(row)).toBe(1.2345);
+    expect(batchGuideFields(row, { cost: '200' } as BatchFillForm).guide).toBe('246.90');
+    const batch = batchGuideFields(row, { guideCoefficient: '1.23' } as BatchFillForm);
+    expect(batch.guide).toBe('123.00');
+    expect(guideRate({ ...row, ...batch })).toBe(1.23);
+    editor.handleSpecPriceChange(row, 'guide', 'guideCoefficient', '123.00');
+    editor.markGuidePriceManual(row);
+    expect(guideRate(row)).toBe(1.23);
+    editor.toggleGuidePriceSource(row);
+    expect(row).toMatchObject({ guidePriceSource: 'auto', guide: '123.45' });
+    expect(guideRate(row)).toBe(1.2345);
   });
   it('does not manufacture a follow coefficient without configuration', () => {
     const editor = useFinishedStockPriceEditor(() => [], {} as BatchFillForm, ref({}));

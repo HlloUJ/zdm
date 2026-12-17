@@ -85,6 +85,7 @@ export interface SlabRecord extends WarehouseEntryInformation {
   costPrice?: number;
   guidePrice?: number;
   guidePriceCoefficient?: number;
+  guidePriceSource?: 'auto' | 'manual';
   markupPrices?: SlabPrice[];
   offShelfRecords?: SlabOffShelfRecord[];
   status?: SlabStatus;
@@ -125,6 +126,7 @@ export interface SlabPayload {
   costPrice?: number;
   guidePrice?: number;
   guidePriceCoefficient?: number;
+  guidePriceSource?: 'auto' | 'manual';
   markupPrices?: SlabPrice[];
   status: SlabStatus;
 }

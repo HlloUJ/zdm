@@ -136,6 +136,7 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
   private BigDecimal costPrice;
   private BigDecimal guidePrice;
   private BigDecimal guidePriceCoefficient;
+  private String guidePriceSource;
 
   @TableField(exist = false)
   private List<SlabOffShelfRecord> sourceOffShelfRecords;
@@ -465,6 +466,14 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
 
   public void setGuidePrice(BigDecimal guidePrice) {
     this.guidePrice = guidePrice;
+  }
+
+  public String getGuidePriceSource() {
+    return guidePriceSource;
+  }
+
+  public void setGuidePriceSource(String guidePriceSource) {
+    this.guidePriceSource = guidePriceSource;
   }
 
   public BigDecimal getGuidePriceCoefficient() {

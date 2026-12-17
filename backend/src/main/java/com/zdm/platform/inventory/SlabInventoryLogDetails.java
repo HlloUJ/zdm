@@ -92,6 +92,8 @@ final class SlabInventoryLogDetails {
     addChange(changes, "成本价", before.getCostPrice(), after.getCostPrice());
     addChange(changes, "指导价", before.getGuidePrice(), after.getGuidePrice());
     addChange(changes, "指导价系数", before.getGuidePriceCoefficient(), after.getGuidePriceCoefficient());
+    addChange(changes, "指导价来源", "auto".equals(before.getGuidePriceSource()) ? "跟随配置" : "手工价格",
+        "auto".equals(after.getGuidePriceSource()) ? "跟随配置" : "手工价格");
     addChange(changes, "价格层级", priceDetails(beforePrices), priceDetails(after.getMarkupPrices()));
     for (SlabPrice price : after.getMarkupPrices()) {
       SlabPrice previous = beforePrices.stream()

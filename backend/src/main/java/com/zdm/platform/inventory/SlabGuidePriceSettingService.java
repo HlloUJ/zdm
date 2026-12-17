@@ -47,9 +47,8 @@ public class SlabGuidePriceSettingService {
     } else {
       mapper.updateById(setting);
     }
-    SlabGuidePriceSetting result = mapper.selectById(SETTING_ID);
-    if (result != null && !com.zdm.platform.security.DataScope.canAccess(identityProvider.require(), result.getCreatedByAccountId())) { return null; }
-    return result;
+    mapper.syncGuidePrices(setting.getPriceCoefficient());
+    return getSetting();
   }
 
   private CurrentIdentity requirePlatformScope() {

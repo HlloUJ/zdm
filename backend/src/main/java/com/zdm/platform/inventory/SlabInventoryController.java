@@ -306,6 +306,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     if (isSupplyChain() && item != null) {
       item.setGuidePrice(null);
       item.setGuidePriceCoefficient(null);
+      item.setGuidePriceSource(null);
       item.setMarkupPrices(List.of());
     }
     return item;

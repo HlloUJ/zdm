@@ -6542,6 +6542,30 @@
           "after": "dimensionsWithRemovedSpecs(confirmedSpecDimensions.value, visibleRemovedSpecs.value, true)"
         },
         {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n",
+          "after": "import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { batchGuideFields, guideFields, guideRate } from '../shared/finishedStockGuidePrice';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "  return JSON.stringify([\n    normalize(row.guide), normalize(row.guideCoefficient), row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n",
+          "after": "  return JSON.stringify([\n    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "    guide: String(snapshot?.guide?.price ?? ''),\n    guideCoefficient: String(snapshot?.guide?.priceCoefficient ?? ''),\n    guidePriceSource: snapshot?.guide?.priceSource ?? 'manual',\n",
+          "after": "    guide: String(snapshot?.guide?.price ?? ''),\n    ...guideFields(snapshot?.guide?.priceCoefficient),\n    guidePriceSource: snapshot?.guide?.priceSource ?? 'manual',\n"
+        },
+        {
+          "task": "047",
+          "reason": "成品、配件指导价按大板规则计算并保留历史系数精度",
+          "before": "            cost: batchFillForm.cost || row.cost,\n            guidePriceSource: batchFillForm.guideCoefficient || batchFillForm.guide ? 'manual' : row.guidePriceSource,\n            guideCoefficient:\n              batchFillForm.guideCoefficient ||\n              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0\n                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)\n                : row.guideCoefficient),\n            guide:\n              batchFillForm.guide ||\n              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&\n              decimalNumber(batchFillForm.cost || row.cost) !== null &&\n              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null\n                ? (\n                    Number(batchFillForm.cost || row.cost) *\n                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)\n                  ).toFixed(2)\n                : row.guide),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n",
+          "after": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n"
+        },
+        {
           "task": "032",
           "reason": "保留删除前的规格顺序及确认价格完整的新规格",
           "before": "  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);",
@@ -16787,6 +16811,111 @@
         },
         {
           "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "                    :submitted=\"productPriceSubmitted\"\n                    @change=\"handleGuideRatioChange\"\n                  />\n                  <span v-if=\"productMode === 'view'\">{{\n",
+          "after": "                    :submitted=\"productPriceSubmitted\"\n                    @change=\"handleGuideRatioChange\"\n                    @commit=\"productForm.guidePriceSource = 'manual'\"\n                  />\n                  <span v-if=\"productMode === 'view'\">{{\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "                    :submitted=\"productPriceSubmitted\"\n                    @change=\"handleGuidePriceChange\"\n                  />\n                  <span />\n                </div>\n                <div v-for=\"item in partnerPriceRows\" :key=\"item.id\" class=\"price-editor__row\">\n",
+          "after": "                    :submitted=\"productPriceSubmitted\"\n                    @change=\"handleGuidePriceChange\"\n                    @commit=\"productForm.guidePriceSource = 'manual'\"\n                  />\n                  <PriceSourceToggle\n                    :source=\"productForm.guidePriceSource\"\n                    :available=\"guidePriceSettingCoefficient != null\"\n                    :readonly=\"productMode === 'view' || saving\"\n                    @toggle=\"toggleGuidePriceSource\"\n                  />\n                </div>\n                <div v-for=\"item in partnerPriceRows\" :key=\"item.id\" class=\"price-editor__row\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "              />\n              <PriceSourceToggle\n                v-if=\"row.configurationId != null\"\n                :source=\"row.priceSource\"\n                :available=\"hasActivePriceConfiguration(row.configurationId)\"\n                :readonly=\"priceDrawerReadonly || saving\"\n                @toggle=\"toggleDrawerPriceSource(row)\"\n",
+          "after": "              />\n              <PriceSourceToggle\n                v-if=\"index > 0\"\n                :source=\"row.priceSource\"\n                :available=\"row.configurationId == null ? guidePriceSettingCoefficient != null : hasActivePriceConfiguration(row.configurationId)\"\n                :readonly=\"priceDrawerReadonly || saving\"\n                @toggle=\"toggleDrawerPriceSource(row)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "import DecimalInput from '@/components/DecimalInput.vue';\nimport { numericError } from '@/utils/numericInput';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\nimport { canBatchDelete } from '@/services/productBatchPermissions';\n",
+          "after": "import DecimalInput from '@/components/DecimalInput.vue';\nimport { numericError } from '@/utils/numericInput';\nimport { guideAmount, guideCoefficient } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\nimport { canBatchDelete } from '@/services/productBatchPermissions';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "  const tiers = rows.find((row) => row.field === '价格层级')?.priceTiers ?? [];\n  return [\n    { label: '指导价', coefficient: value('指导价系数'), price: value('指导价') },\n    ...tiers.map((tier) => ({\n      label: tier.label,\n",
+          "after": "  const tiers = rows.find((row) => row.field === '价格层级')?.priceTiers ?? [];\n  return [\n    {\n      label: '指导价',\n      coefficient: value('指导价系数'),\n      price: value('指导价'),\n      priceSource: value('指导价来源') === '跟随配置' ? ('auto' as const)\n        : value('指导价来源') === '手工价格' ? ('manual' as const) : undefined,\n    },\n    ...tiers.map((tier) => ({\n      label: tier.label,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "      level3: '',\n    },\n    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.effectiveStatus ?? record.status),\n",
+          "after": "      level3: '',\n    },\n    guidePriceSource: record.guidePriceSource,\n    guidePriceCoefficient: record.guidePriceCoefficient,\n    status: normalizeStatus(record.effectiveStatus ?? record.status),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "};\nconst markDrawerPriceManual = (row: DrawerPriceRow) => {\n  if (row.configurationId == null) return;\n  row.priceSource = 'manual';\n  row.sourceConfigurationId = undefined;\n",
+          "after": "};\nconst markDrawerPriceManual = (row: DrawerPriceRow) => {\n  row.priceSource = 'manual';\n  row.sourceConfigurationId = undefined;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "  const ratio = toNumber(productForm.guideRatio);\n  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;\n  productForm.guidePrice = formatPrice(cost * ratio);\n  clearSalesFieldError('guidePrice');\n};\nconst calculateGuideRatio = () => {\n  const cost = toNumber(productForm.cost);\n",
+          "after": "  const ratio = toNumber(productForm.guideRatio);\n  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;\n  const configured = guidePriceSettingCoefficient.value;\n  const following = productForm.guidePriceSource === 'auto' && configured != null && formatRatio(configured) === formatRatio(ratio);\n  productForm.guidePrice = formatPrice(guideAmount(cost, following ? configured : ratio));\n  clearSalesFieldError('guidePrice');\n};\nconst toggleGuidePriceSource = () => {\n  if (productMode.value === 'view' || saving.value) return;\n  if (productForm.guidePriceSource === 'auto') {\n    productForm.guidePriceSource = 'manual';\n  } else if (guidePriceSettingCoefficient.value != null) {\n    productForm.guidePriceSource = 'auto';\n    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);\n    calculateGuidePrice();\n  }\n};\nconst calculateGuideRatio = () => {\n  const cost = toNumber(productForm.cost);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "  const ratio = toNumber(row.ratio ?? '');\n  if (!isValidSalesNumber(costValue, 0) || !isValidSalesNumber(row.ratio, 0)) return;\n  row.price = formatPrice(cost * ratio);\n};\nconst calculateBatchRatio = (row: DrawerPriceRow) => {\n",
+          "after": "  const ratio = toNumber(row.ratio ?? '');\n  if (!isValidSalesNumber(costValue, 0) || !isValidSalesNumber(row.ratio, 0)) return;\n  row.price = formatPrice(row.configurationId == null ? guideAmount(cost, ratio) : cost * ratio);\n};\nconst calculateBatchRatio = (row: DrawerPriceRow) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "};\nconst restoreBatchAutoPrice = (row: DrawerPriceRow) => {\n  if (row.configurationId == null) return;\n  const configuration = activeConfigurationForLevel(row.configurationId);\n  if (!configuration || configuration.priceCoefficient == null) return;\n  row.ratio = formatRatio(Number(configuration.priceCoefficient));\n  row.priceSource = 'auto';\n  row.sourceConfigurationId = configuration.id;\n  calculateBatchPrice(row);\n};\nconst clearPriceDrawerFieldError = (field: string) => {\n",
+          "after": "};\nconst restoreBatchAutoPrice = (row: DrawerPriceRow) => {\n  const configuration = row.configurationId == null ? undefined : activeConfigurationForLevel(row.configurationId);\n  const coefficient = row.configurationId == null ? guidePriceSettingCoefficient.value : configuration?.priceCoefficient;\n  if (coefficient == null) return;\n  row.ratio = formatRatio(Number(coefficient));\n  row.priceSource = 'auto';\n  row.sourceConfigurationId = configuration?.id;\n  if (row.configurationId == null) {\n    row.price = formatPrice(guideAmount(toNumber(batchPriceRows[0]?.price ?? ''), coefficient));\n  } else {\n    calculateBatchPrice(row);\n  }\n};\nconst clearPriceDrawerFieldError = (field: string) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "  resetProductForm();\n  if (mode === 'create' && guidePriceSettingCoefficient.value != null) {\n    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);\n  }\n",
+          "after": "  resetProductForm();\n  if (mode === 'create' && guidePriceSettingCoefficient.value != null) {\n    productForm.guidePriceSource = 'auto';\n    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);\n  }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "      costPrice: cost,\n      guidePrice: toNumber(productForm.guidePrice),\n      guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),\n      markupPrices: salesPriceRows.value.map((item) => ({\n        storeLevelId: item.id,\n",
+          "after": "      costPrice: cost,\n      guidePrice: toNumber(productForm.guidePrice),\n      guidePriceSource: productForm.guidePriceSource,\n      guidePriceCoefficient: guideCoefficient(productForm.guidePriceSource, productForm.guideRatio,\n        productForm.guidePrice, editingItem, guidePriceSettingCoefficient.value),\n      markupPrices: salesPriceRows.value.map((item) => ({\n        storeLevelId: item.id,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "    costPrice: toNumber(productForm.cost),\n    guidePrice: toNumber(productForm.guidePrice),\n    guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),\n    markupPrices: salesPriceRows.value.map((item) => ({\n",
+          "after": "    costPrice: toNumber(productForm.cost),\n    guidePrice: toNumber(productForm.guidePrice),\n    guidePriceSource: productForm.guidePriceSource,\n    guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),\n    markupPrices: salesPriceRows.value.map((item) => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "            variantKey: '',\n          }));\n        const guidePrice = batchPriceRows.find((item) => item.label === '指导价')?.price;\n        const guidePriceCoefficient = batchPriceRows.find((item) => item.label === '指导价')?.ratio;\n        const nextPrice = {\n          cost: String(costPrice),\n",
+          "after": "            variantKey: '',\n          }));\n        const guideRow = batchPriceRows[1];\n        const guidePrice = guideRow?.price;\n        const guidePriceCoefficient = guideRow?.ratio;\n        const nextPrice = {\n          cost: String(costPrice),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "047",
+          "reason": "大板指导价保留历史手工价，支持切换跟随配置与保存来源",
+          "before": "            toSlabPayload(row, {\n              price: nextPrice,\n              guidePriceCoefficient:\n                guidePriceCoefficient == null ? row.guidePriceCoefficient : toNumber(guidePriceCoefficient),\n              markupPrices: nextMarkupPrices,\n            }),\n",
+          "after": "            toSlabPayload(row, {\n              price: nextPrice,\n              guidePriceSource: guideRow?.priceSource,\n              guidePriceCoefficient:\n                guidePriceCoefficient == null ? row.guidePriceCoefficient\n                  : guideCoefficient(guideRow?.priceSource, guidePriceCoefficient, nextPrice.guide, row, guidePriceSettingCoefficient.value),\n              markupPrices: nextMarkupPrices,\n            }),\n"
+        },
+        {
+          "stage": "before-migrations",
           "task": "041",
           "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
           "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\nimport { slabBatchButtons, slabRowButtons, type SlabBatchAction, type SlabRowAction } from '../shared/slabPageActions';\n",
@@ -20979,6 +21108,20 @@
           "reason": "主动退出仅由顶栏提示成功，保留会话清理和正常过期提醒，覆盖退出及迟到的 401。",
           "before": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n",
           "after": "\nwindow.addEventListener('zdm-auth-session-cleared', () => {\n  // The logout button owns the success message and login redirect.\n  if (isLoggingOut()) return;\n  adminFeedback.warning(SESSION_EXPIRED_MESSAGE);\n  void router.replace('/login');\n"
+        },
+        {
+          "task": "047",
+          "reason": "指导价设置方案03。按既有门店级别管理功能目录选择迁移后表单，原路径、权限和迁移前入口保持不变。",
+          "stage": "before-migrations",
+          "before": "import { getLoginUser, isLoggingOut } from '@/services/auth';",
+          "after": "import { getLoginUser, isLoggingOut } from '@/services/auth';\nimport { storeLevelModule } from '@/services/functionCatalogStoreData';"
+        },
+        {
+          "task": "047",
+          "reason": "指导价设置方案03。按既有门店级别管理功能目录选择迁移后表单，原路径、权限和迁移前入口保持不变。",
+          "stage": "before-migrations",
+          "before": "      component: () => import('@/pages/product/markup-configuration/index.vue'),",
+          "after": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),"
         }
       ]
     },

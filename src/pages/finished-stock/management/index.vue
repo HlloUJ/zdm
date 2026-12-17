@@ -705,6 +705,7 @@ import { stateActivitySortIcon, stateActivityColumns } from '@/services/productS
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
 import { finishedStockFormIssues, isOperationsSpecPriceComplete } from '../shared/finishedStockFormValidation';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
+import { batchGuideFields, guideFields, guideRate } from '../shared/finishedStockGuidePrice';
 import { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';
 import { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';
 import { buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';
@@ -936,7 +937,7 @@ function specPriceDraft(row: SpecRow) {
     return trimmed && Number.isFinite(numeric) ? numeric : trimmed;
   };
   return JSON.stringify([
-    normalize(row.guide), normalize(row.guideCoefficient), row.guidePriceSource,
+    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,
     Object.entries(row.markupPrices).map(([id, price]) => [
       id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,
     ]),
@@ -1508,7 +1509,7 @@ function createArchivedPriceRow(task: CatalogSpecTask): SpecRow {
   return {
     ...createHistoricalSpecRow(task),
     guide: String(snapshot?.guide?.price ?? ''),
-    guideCoefficient: String(snapshot?.guide?.priceCoefficient ?? ''),
+    ...guideFields(snapshot?.guide?.priceCoefficient),
     guidePriceSource: snapshot?.guide?.priceSource ?? 'manual',
     markupPrices,
   };
@@ -1872,22 +1873,7 @@ const savePriceDrawer = () => {
               }),
             ),
             cost: batchFillForm.cost || row.cost,
-            guidePriceSource: batchFillForm.guideCoefficient || batchFillForm.guide ? 'manual' : row.guidePriceSource,
-            guideCoefficient:
-              batchFillForm.guideCoefficient ||
-              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0
-                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)
-                : row.guideCoefficient),
-            guide:
-              batchFillForm.guide ||
-              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&
-              decimalNumber(batchFillForm.cost || row.cost) !== null &&
-              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null
-                ? (
-                    Number(batchFillForm.cost || row.cost) *
-                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)
-                  ).toFixed(2)
-                : row.guide),
+            ...batchGuideFields(row, batchFillForm),
             level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,
             level1: batchFillForm.level1 || row.level1,
             level2Coefficient: batchFillForm.level2Coefficient || row.level2Coefficient,

@@ -6509,16 +6509,17 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               "$.data[?(@.id == " + slabId + ")].offShelfRecords[0].offShelvedByName", hasItem("超级管理员")))
           .andExpect(jsonPath(
               "$.data[?(@.id == " + slabId + ")].offShelfRecords[1].standardReason", hasItem("价格调整")))
+          .andExpect(jsonPath("$.data[?(@.id == " + slabId + ")].guidePriceSource", hasItem(org.hamcrest.Matchers.nullValue())))
           .andExpect(jsonPath("$.data[?(@.id == " + slabId + ")].guidePriceCoefficient", hasItem(org.hamcrest.Matchers.nullValue())))
           .andExpect(jsonPath("$.data[?(@.id == " + slabId + ")].markupPrices[0]").doesNotExist());
       assertThat(jdbcTemplate.queryForObject(
           """
-          SELECT CONCAT(guide_price_coefficient, ':', guide_price)
+          SELECT CONCAT(guide_price_source, ':', guide_price_coefficient, ':', guide_price)
           FROM slab_inventory
           WHERE id = ?
           """,
           String.class,
-          slabId)).isEqualTo("1.6000:160.00");
+          slabId)).isEqualTo("auto:1.6100:161.00");
 
       assertThat(jdbcTemplate.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?", String.class, slabId)).isEqualTo("warehouse");
       mockMvc.perform(put("/api/admin/slabs/{id}", slabId)
