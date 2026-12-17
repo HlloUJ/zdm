@@ -95,12 +95,6 @@ public class StoreLevelController {
   @GetMapping("/{id}/delete-preview")
   public ApiResponse<java.util.Map<String, StoreLevelPricing.Impact>> previewDelete(@PathVariable Long id) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".delete");
-    return ApiResponse.ok(service.preview(id, true));
-  }
-
-  @GetMapping("/{id}/price-impact")
-  public ApiResponse<java.util.Map<String, StoreLevelPricing.Impact>> priceImpact(@PathVariable Long id) {
-    permissionGuard.requireView(PERMISSION_PREFIX);
-    return ApiResponse.ok(service.preview(id, false));
+    return ApiResponse.ok(service.previewDelete(id));
   }
 }

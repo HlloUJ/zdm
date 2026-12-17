@@ -2312,7 +2312,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
                 .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].name", hasItem("4级")));
       }
-      mockMvc.perform(get("/api/admin/store-levels/{id}/price-impact",levelId)
+      mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview",levelId)
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isOk()).andExpect(jsonPath("$.data.finished.manual").isNumber());
 

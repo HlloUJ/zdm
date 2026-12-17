@@ -94,7 +94,13 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     levels.updateLevel(id, edit);
     assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=12.50 AND price_source='auto'", Long.class, id)).isEqualTo(9000);
     assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=37 AND price_source='manual'", Long.class, id)).isEqualTo(1000);
-    assertThat(levels.preview(id, false).get("slab").missing()).isZero();
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM slab_inventory i LEFT JOIN slab_prices p ON p.slab_id=i.id AND p.store_level_id=?
+        WHERE i.operations_deleted=FALSE AND i.cost_price IS NOT NULL AND p.id IS NULL
+        """, Long.class, id)).isZero();
+    var impact = levels.previewDelete(id).get("slab");
+    assertThat(impact.manual()).isEqualTo(1000);
+    assertThat(impact.automatic()).isGreaterThanOrEqualTo(9000);
     assertThat(levels.deleteLevel(id)).isTrue();
     assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch, Long.class, id)).isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_inventory WHERE id BETWEEN 810000 AND 819999 "

@@ -151,10 +151,10 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     return true;
   }
 
-  public Map<String, StoreLevelPricing.Impact> preview(Long id, boolean deleting) {
+  public Map<String, StoreLevelPricing.Impact> previewDelete(Long id) {
     if (getById(id) == null) throw new IllegalArgumentException("门店级别不存在");
-    if (deleting) requireUnreferenced(id);
-    return pricing.impact(id, deleting);
+    requireUnreferenced(id);
+    return pricing.deletionImpact(id);
   }
 
   public List<StoreLevel> managementLevels() {

@@ -49,4 +49,3 @@ export const reorderStoreLevels = (orderedIds: number[]) =>
   });
 export const previewStoreLevelDelete = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/delete-preview`);
 export const deleteStoreLevel = (id: number) => request<boolean>(`/admin/store-levels/${id}`, { method: 'DELETE' });
-export const getPriceImpact = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/price-impact`);

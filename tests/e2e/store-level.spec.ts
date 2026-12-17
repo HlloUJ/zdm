@@ -145,28 +145,35 @@ test('hides store level operations without their permissions', async ({ page }) 
   await expect(main.locator('.table-actions .t-link')).toHaveCount(0);
 });
 
-test('仅配件调价先预览，保留手动价格且只提交变更的系数', async ({page})=>{
-  const record = {id:11,name:'城市中心店',status:'disabled',storeCount:0,coefficients:{finished:1.1,accessory:1.2,slab:2}};
-  await page.route('**/api/admin/store-levels',route=>route.fulfill({json:{code:0,data:[record]}}));
-  await page.route('**/api/admin/store-levels/11/price-impact',route=>route.fulfill({json:{code:0,data:{accessory:{automatic:9,manual:3,total:12}}}}));
-  const writes:unknown[]=[];
-  await page.route('**/api/admin/store-levels/11',route=>{
-    writes.push(route.request().postDataJSON());
-    return route.fulfill({json:{code:0,data:record}});
+for (const all of [false, true]) {
+  test((all ? '三项同时调价' : '仅配件调价') + '只需一次确认保存，且仅提交变更系数', async ({ page }) => {
+    const coefficients = { finished: 1.1, accessory: 1.2, slab: 2 };
+    const record = { id: 11, name: '城市中心店', status: 'disabled', storeCount: 0, coefficients };
+    await page.route('**/api/admin/store-levels', route => route.fulfill({ json: { code: 0, data: [record] } }));
+    const requests: string[] = [];
+    const writes: unknown[] = [];
+    await page.route('**/api/admin/store-levels/11**', route => {
+      const request = route.request();
+      requests.push(request.method() + ' ' + new URL(request.url()).pathname);
+      if (request.method() === 'PUT') writes.push(request.postDataJSON());
+      return route.fulfill({ json: { code: 0, data: record } });
+    });
+    await page.goto('/store-level-management');
+    await page.getByRole('row').filter({ hasText: '城市中心店' }).getByText('编辑').click();
+    const dialog = page.locator('.t-dialog:visible').filter({ hasText: '编辑门店级别' });
+    await checkPriceLabels(dialog);
+    await expect(page.getByText('待核实', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await dialog.getByPlaceholder('请输入成品价格系数').fill(all ? '3' : '1.10');
+    await dialog.getByPlaceholder('请输入配件价格系数').fill(all ? '3' : '1.65');
+    if (all) await dialog.getByPlaceholder('请输入大板价格系数').fill('3');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toHaveCount(0);
+    expect(requests).toEqual(['PUT /api/admin/store-levels/11']);
+    expect(writes).toEqual([expect.objectContaining({
+      coefficients: all ? { finished: 3, accessory: 3, slab: 3 } : { accessory: 1.65 },
+      previousCoefficients: all ? coefficients : { accessory: 1.2 },
+    })]);
   });
-  await page.goto('/store-level-management');
-  await page.getByRole('row').filter({hasText:'城市中心店'}).getByText('编辑').click();
-  const dialog=page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别'});
-  await checkPriceLabels(dialog);
-  await expect(page.getByText('待核实', { exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
-  await dialog.getByPlaceholder('请输入成品价格系数').fill('1.10');
-  await dialog.getByPlaceholder('请输入配件价格系数').fill('1.65');
-  await dialog.locator('.t-dialog__footer .t-button--theme-primary').click();
-  const impact=page.locator('.zdm-admin-confirm-dialog:visible');
-  await expect(impact).toContainText('预计更新 9 条自动定价记录，保留 3 条手动定价记录');
-  expect(writes).toEqual([]);
-  await impact.locator('.t-dialog__footer .t-button--theme-primary').click();
-  await expect(dialog).toBeHidden();
-  expect(writes).toEqual([expect.objectContaining({coefficients:{accessory:1.65},previousCoefficients:{accessory:1.2}})]);
-});
+}

@@ -47,15 +47,6 @@ public class StoreLevelPricing {
     if (actor.tenantId() != null || actor.storeId() != null) throw new AccessDeniedException("仅运营管理平台可以维护加价配置");
   }
 
-  private static String priceSource(String type) {
-    return type.equals("slab")
-        ? "slab_inventory i LEFT JOIN slab_prices p ON p.slab_id=i.id AND p.store_level_id=? "
-            + "WHERE i.operations_deleted=FALSE AND i.cost_price IS NOT NULL"
-        : type + "_product_guide_prices g JOIN " + type + "_products i ON i.id=g." + type + "_product_id "
-            + "LEFT JOIN " + prices(type) + " p ON p." + type + "_product_id=i.id AND p.sku_id=g.sku_id AND p.store_level_id=? "
-            + "WHERE i.operations_deleted=FALSE AND g.cost_price>=0";
-  }
-
   public void describe(StoreLevel level) {
     level.storeCount = jdbc.queryForObject("SELECT COUNT(*) FROM stores WHERE store_level_id=?", Long.class, level.getId());
     for (String type : TYPES) {
@@ -67,25 +58,16 @@ public class StoreLevelPricing {
     }
   }
 
-  public Map<String, Impact> impact(Long id, boolean deleting) {
+  public Map<String, Impact> deletionImpact(Long id) {
     platform();
     Map<String, Impact> result = new LinkedHashMap<>();
     for (String type : TYPES) {
-      if (deleting) guard.requirePermission(PREFIX + type + ".delete");
-      else if (!guard.hasPermission(PREFIX + type + ".view")) continue;
+      guard.requirePermission(PREFIX + type + ".delete");
       var current = config(type, id);
-      if (current != null) {
-        if (deleting) DataScope.requireAccess(guard.identity(), current.creator());
-        else if (!DataScope.canAccess(guard.identity(), current.creator())) continue;
-      }
-      long missing = deleting ? 0L : jdbc.queryForObject("SELECT COUNT(*) FROM " + priceSource(type)
-          + " AND p.id IS NULL", Long.class, id);
-      String scope = deleting ? "" : type.equals("slab")
-          ? " JOIN slab_inventory i ON i.id=p.slab_id AND i.operations_deleted=FALSE"
-          : " JOIN " + type + "_products i ON i.id=p." + type + "_product_id AND i.operations_deleted=FALSE";
+      if (current != null) DataScope.requireAccess(guard.identity(), current.creator());
       result.put(type, jdbc.queryForObject("SELECT SUM(p.price_source='auto'),SUM(p.price_source='manual'),COUNT(*) FROM "
-          + prices(type) + " p" + scope + " WHERE p.store_level_id=?",
-          (rs, row) -> new Impact(rs.getLong(1), rs.getLong(2), rs.getLong(3), missing), id));
+          + prices(type) + " p WHERE p.store_level_id=?",
+          (rs, row) -> new Impact(rs.getLong(1), rs.getLong(2), rs.getLong(3), 0L), id));
     }
     return result;
   }
@@ -129,7 +111,7 @@ public class StoreLevelPricing {
   }
 
   public void remove(StoreLevel level) {
-    impact(level.getId(), true);
+    deletionImpact(level.getId());
     visibility.removing(level.getId(), level.getName());
     for (String type : TYPES) {
       jdbc.update("DELETE FROM " + prices(type) + " WHERE store_level_id=?", level.getId());

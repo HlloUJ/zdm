@@ -1469,11 +1469,10 @@
       }
     },
     "src/pages/store-level/management/index.vue": {
-      "script": "4195ecbf9a9c80f2b1625d90d82a4d82ca34d05cb841c5f16c4f981a64092f47",
+      "script": "3d07d5956a05897951e0d8e4da2aaad2fefe4c8c1f1e62fb36557a6200e815de",
       "actions": {
         "cancel → closeForm": "view",
         "cancel → confirmVisible = false": "view",
-        "cancel → impactVisible = false": "view",
         "click → handleReset": "query",
         "click → handleSearch": "query",
         "click → openConfirm(row, 'delete')": "single",
@@ -1482,8 +1481,6 @@
         "click → openEdit(row)": "form",
         "close → closeForm": "view",
         "close → confirmVisible = false": "view",
-        "close → impactVisible = false": "view",
-        "confirm → confirmPrices": "form",
         "confirm → submitConfirm": "single",
         "confirm → submitLevelOnce": "form",
         "drag-sort → handleDragSort": "single"
@@ -2040,7 +2037,7 @@
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",
     "backend/src/main/java/com/zdm/platform/store/StoreController.java": "8c26cd07e8bcf4dc1b783cad9d8501c87def0b3bdc795d737c2314c10ff672f3",
-    "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java": "85cd2853fcc9dacf5bd5bdc4cb290477220998d66309cfe2f6231e05c7e54ae4",
+    "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java": "76c1a9565cc79b2fbf6ef383883e7806ee7022eb01fee75f60f9ae0ab27c1b34",
     "backend/src/main/java/com/zdm/platform/store/StoreService.java": "d268b7e8bff0478b383c8273f59d3bc785a795281988745ccf55556291ee184c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierController.java": "7251cf378eab1deddffc33dceb6d5a11c8a22163ec2aca46762bfce44e40984c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierService.java": "c6bceb0448e95a9a1379559b694225355437fe6062a654b5e24606dc3bc88222",
@@ -9005,7 +9002,7 @@
     },
     "src/pages/store-level/management/index.vue": {
       "baseSha256": "b408a34878795a50a654e754fdce53f6dca7f7fc40c568b50288cc1dd1cb53eb",
-      "patchCount": 39,
+      "patchCount": 46,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9199,6 +9196,41 @@
           "stage": "before-migrations",
           "before": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n",
           "after": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"impactVisible\" function=\"submit\" action=\"保存价格\" title=\"是否修改门店级别？\" object-type=\"门店级别\"\n      :object-name=\"original?.name\" :loading=\"submitLevelPending\"\n      @confirm=\"confirmPrices\" @cancel=\"impactVisible = false\" @close=\"impactVisible = false\"\n    >\n      <p>是否修改门店级别“{{ original?.name }}”？</p>\n      <p v-for=\"line in impactLines\" :key=\"line\">{{ line }}</p>\n      <p>修改后，关联门店获取的对应商品价格将同步更新。</p>\n    </AdminConfirmDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n      :action=\"confirmType === 'delete' ? '删除' : confirmType === 'disable' ? '停用' : '启用'\"\n",
+          "after": "      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n      :action=\"confirmType === 'delete' ? '删除' : confirmType === 'disable' ? '停用' : '启用'\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  getPriceImpact,\n  type PriceImpact,\n  type Commodity,\n  createStoreLevel,\n",
+          "after": "import { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  type PriceImpact,\n  type Commodity,\n  createStoreLevel,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\n",
+          "after": "const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  formVisible.value = true;\n};\nconst closeForm = () => {\n  impactVisible.value = false;\n  reviewed.value = undefined;\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n",
+          "after": "  formVisible.value = true;\n};\nconst closeForm = () => {\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  () => formVisible.value, formRef,\n  () => ({ ...formData }),\n);\nconst reviewed = ref<StoreLevelPayload>();\nconst submitLevel = async (accepted?: StoreLevelPayload) => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n",
+          "after": "  () => formVisible.value, formRef,\n  () => ({ ...formData }),\n);\nconst submitLevel = async () => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (row && changes.length && JSON.stringify(accepted) !== JSON.stringify(payload)) {\n      const counts = await getPriceImpact(row.id);\n      if (!formVisible.value || row !== original.value) return;\n      impactLines.value = changes.map(({key,label}) =>\n        `${label}价格系数 ${row.coefficients?.[key] ?? '未配置'} → ${payload.coefficients[key]}，预计更新 ${counts[key].automatic} 条自动定价记录，保留 ${counts[key].manual} 条手动定价记录。${counts[key].missing ? \"预计补齐 \" + counts[key].missing + \" 条缺失价格。\" : \"\"}`);\n      reviewed.value = payload;\n      impactVisible.value = true;\n      return;\n    }\n    impactVisible.value = false;\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
+          "after": "  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);\nconst submitLevelOnce = () => submit();\nconst confirmPrices = () => submit(reviewed.value);\n</script>\n\n<style scoped>\n",
+          "after": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);\n</script>\n\n<style scoped>\n"
         }
       ]
     },

@@ -124,15 +124,6 @@
       </t-form>
     </AdminDialog>
     <AdminConfirmDialog
-      v-model:visible="impactVisible" function="submit" action="保存价格" title="是否修改门店级别？" object-type="门店级别"
-      :object-name="original?.name" :loading="submitLevelPending"
-      @confirm="confirmPrices" @cancel="impactVisible = false" @close="impactVisible = false"
-    >
-      <p>是否修改门店级别“{{ original?.name }}”？</p>
-      <p v-for="line in impactLines" :key="line">{{ line }}</p>
-      <p>修改后，关联门店获取的对应商品价格将同步更新。</p>
-    </AdminConfirmDialog>
-    <AdminConfirmDialog
       v-model:visible="confirmVisible"
       :function="buttonFunctionFor('status', confirmType)"
       :action="confirmType === 'delete' ? '删除' : confirmType === 'disable' ? '停用' : '启用'"
@@ -188,7 +179,6 @@ import { adminFeedback, AdminConfirmDialog, AdminDialog, AdminPagination } from 
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
 import {
-  getPriceImpact,
   type PriceImpact,
   type Commodity,
   createStoreLevel,
@@ -223,8 +213,6 @@ const original = ref<LevelItem | null>(null);
 const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||
   original.value.coefficients?.[key] !== undefined));
 const deletion = ref<PriceImpact>();
-const impactVisible = ref(false);
-const impactLines = ref<string[]>([]);
 const canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));
 const canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));
@@ -342,8 +330,6 @@ const openEdit = (row: LevelItem) => {
   formVisible.value = true;
 };
 const closeForm = () => {
-  impactVisible.value = false;
-  reviewed.value = undefined;
   formVisible.value = false;
   formRef.value?.clearValidate();
 };
@@ -372,8 +358,7 @@ const beginSubmitLevelFeedback = useServerFieldValidation(
   () => formVisible.value, formRef,
   () => ({ ...formData }),
 );
-const reviewed = ref<StoreLevelPayload>();
-const submitLevel = async (accepted?: StoreLevelPayload) => {
+const submitLevel = async () => {
   if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);
   const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };
   const row = original.value;
@@ -384,16 +369,6 @@ const submitLevel = async (accepted?: StoreLevelPayload) => {
   }
   const reportFieldError = beginSubmitLevelFeedback();
   try {
-    if (row && changes.length && JSON.stringify(accepted) !== JSON.stringify(payload)) {
-      const counts = await getPriceImpact(row.id);
-      if (!formVisible.value || row !== original.value) return;
-      impactLines.value = changes.map(({key,label}) =>
-        `${label}价格系数 ${row.coefficients?.[key] ?? '未配置'} → ${payload.coefficients[key]}，预计更新 ${counts[key].automatic} 条自动定价记录，保留 ${counts[key].manual} 条手动定价记录。${counts[key].missing ? "预计补齐 " + counts[key].missing + " 条缺失价格。" : ""}`);
-      reviewed.value = payload;
-      impactVisible.value = true;
-      return;
-    }
-    impactVisible.value = false;
     if (editingId.value) await updateStoreLevel(editingId.value, payload);
     else await createStoreLevel(payload);
     const target = payload.name;
@@ -456,9 +431,7 @@ operations.onInvalidate(() => {
 
 const contentLoading = listRequest.indicator;
 
-const { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);
-const submitLevelOnce = () => submit();
-const confirmPrices = () => submit(reviewed.value);
+const { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);
 </script>
 
 <style scoped>
