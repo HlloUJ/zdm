@@ -547,6 +547,25 @@ test('payment configuration starts empty and supports CRUD without rewriting his
 
 });
 
+test('cashier shows the branded default for a manual item without an upload', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  await installSalesOrdersMock(page, []);
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '收银台', exact: true }).click();
+  const cashier = page.locator('.cashier');
+  await cashier.getByRole('button', { name: '手动添加', exact: true }).click();
+  const form = page.getByRole('dialog', { name: '添加商品' });
+  await form.getByPlaceholder('请输入商品名称').fill('无图餐椅');
+  await form.getByPlaceholder('请输入规格').fill('原木');
+  await form.getByPlaceholder('请输入单价').fill('168');
+  await form.getByRole('button', { name: '确认新增' }).click();
+  await expect(form).toBeHidden();
+  const image = cashier.locator('.product-picture img');
+  await expect(image).toHaveAttribute('src', /store-services\/default-image\.png/);
+  await expect(image).toHaveJSProperty('naturalWidth', 1254);
+  await expect(image).toHaveJSProperty('naturalHeight', 1254);
+});
+
 test('order number copies in full and manual items use the cashier default image', async ({ page }) => {
   await setup(page);
   const order = salesOrderFixture(1);

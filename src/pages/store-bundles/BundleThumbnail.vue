@@ -1,5 +1,6 @@
 <template>
   <img v-if="url" :src="url" alt="" draggable="false" />
+  <img v-else-if="!product.image" src="@/pages/store-services/default-image.png" draggable="false" alt="" />
   <t-icon v-else :name="product.kind === '服务' ? 'tools' : 'component-grid'" aria-hidden="true" />
 </template>
 <script setup lang="ts">
@@ -33,7 +34,7 @@ watch(
         if (!request.signal.aborted) url.value = objectUrl = URL.createObjectURL(blob);
       }
     } catch {
-      /* A missing or inaccessible image falls back to its product icon. */
+      /* An inaccessible image falls back to its product icon. */
     }
   },
   { immediate: true },

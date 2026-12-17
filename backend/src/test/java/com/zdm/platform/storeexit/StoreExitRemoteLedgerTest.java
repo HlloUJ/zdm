@@ -37,10 +37,12 @@ class StoreExitRemoteLedgerTest {
       .withExposedPorts(8090).withCommand("node", "/app/server.mjs")
       .waitingFor(Wait.forListeningPort());
 
-  @Test void anOldLedgerCannotAuthorizeDeletionBeforeItCanPreserveNames() throws Exception {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"[]", "[\"actor-snapshots-v1\"]", "[\"tenant-exit-origin-v1\"]"})
+  void anOldLedgerCannotAuthorizeDeletionWithoutNamesAndOrigin(String capabilities) throws Exception {
     var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
     server.createContext("/health", exchange->{
-      byte[] body=("{\"ready\":true,\"namespace\":\""+DATABASE+"\"}").getBytes(StandardCharsets.UTF_8);
+      byte[] body=("{\"ready\":true,\"namespace\":\""+DATABASE+"\",\"capabilities\":"+capabilities+"}").getBytes(StandardCharsets.UTF_8);
       exchange.sendResponseHeaders(200,body.length);try(var output=exchange.getResponseBody()){output.write(body);}
     });
     server.start();
@@ -93,9 +95,10 @@ class StoreExitRemoteLedgerTest {
     receipt.put("store_name","测试门店");receipt.put("tenant_name","测试租户");receipt.put("store_created_by_account_id",1L);
     receipt.put("operator_account_id",1L);receipt.put("operator_name","测试运营");receipt.put("operator_identity","admin:1");
     receipt.put("rule_version","V1.3");receipt.put("plan_hash","b".repeat(64));receipt.put("created_at","2026-11-11 12:00:00");
-    receipt.put("result_json",json.writeValueAsString(Map.of("counts",Map.of(),"retained",java.util.List.of(),"verified",true,"mediaRelease",Map.of(),"accountIds",java.util.List.of("25"),"actorSnapshots",Map.of("25","必要历史姓名"))));
+    receipt.put("result_json",json.writeValueAsString(Map.of("counts",Map.of(),"retained",java.util.List.of(),"verified",true,"mediaRelease",Map.of(),"accountIds",java.util.List.of("25"),"actorSnapshots",Map.of("25","必要历史姓名"),"tenantExit",false)));
     journal.committed(receipt);
     var entry=journal.entries().stream().filter(e->e.operationId().equals(operation)).findFirst().orElseThrow();
+    assertEquals(json.getNodeFactory().booleanNode(false), json.readTree(String.valueOf(entry.receipt().get("result_json"))).get("tenantExit"));
     assertEquals("必要历史姓名",json.readTree(String.valueOf(entry.receipt().get("result_json"))).path("actorSnapshots").path("25").asText());
     receipt.put("operation_id",UUID.randomUUID().toString());
     receipt.put("result_json",json.writeValueAsString(Map.of("counts",Map.of(),"retained",java.util.List.of(),"verified",true,"mediaRelease",Map.of(),"accountIds",java.util.List.of("25"),"actorSnapshots",Map.of("26","不属于本次删除"))));

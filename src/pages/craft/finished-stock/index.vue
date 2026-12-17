@@ -83,7 +83,7 @@
             <template #image="{ row }">
               <button class="craft-image" type="button" aria-label="预览工艺图片" @click="openImagePreview(row)">
                 <img v-if="row.image?.[0]?.url" class="craft-image__thumb" :src="row.image[0].url" alt="工艺图片" />
-                <span v-else class="craft-image__empty">暂无图片</span>
+                <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="craft-image__thumb" alt="暂无图片" />
               </button>
             </template>
             <template #status="{ row }">
@@ -206,7 +206,7 @@
           :src="previewImageUrl"
           alt="工艺大图"
         />
-        <div v-else class="image-preview__empty">暂无图片</div>
+        <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="image-preview__img" alt="暂无图片" />
       </div>
     </AdminMediaPreviewDialog>
   </div>
@@ -727,10 +727,6 @@ const handleSubmitButton = useDialogLoading(() => formDialogVisible.value, () =>
   height: 100%;
   display: block;
   object-fit: cover;
-}
-
-.craft-image__empty {
-  font: var(--td-font-body-small);
 }
 
 .table-actions {
