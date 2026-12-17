@@ -61,7 +61,6 @@
               <t-tag theme="primary" variant="light">{{
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
-              <t-tag v-if="order.customItems" theme="primary" variant="dark">含定制商品</t-tag>
             </div>
             <t-button
               :theme="buttonTheme('view')"
@@ -140,7 +139,7 @@
                 <t-progress :percentage="orderProgress(order)" :label="false" size="small" />
               </div>
               <div v-if="order.customItems" class="order-metric order-metric--custom">
-                <div class="order-metric__label">定制商品</div>
+                <t-tag theme="primary" variant="dark">含定制商品</t-tag>
                 <div>{{ order.customItems }} 项（共 {{ order.customQuantity }} 件）</div>
               </div>
               <div class="order-metric">
@@ -476,11 +475,8 @@ const orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.ship
   font: var(--td-font-body-small);
   margin-bottom: var(--td-comp-margin-xs);
 }
-.order-metric--custom,
-.order-metric--custom .order-metric__label {
-  color: var(--td-brand-color);
-}
 .order-metric--custom {
+  color: var(--td-brand-color);
   font: var(--td-font-mark-medium);
 }
 .money {

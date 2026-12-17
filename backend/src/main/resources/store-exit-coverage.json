@@ -1217,15 +1217,15 @@
     },
     "store_sales_order_lines": {
       "columns": ["cancelled_quantity", "customized", "id", "image_id", "image_url", "line_amount", "manual_entry",
-        "order_id", "product_name", "quantity", "reserved_quantity", "shipped_quantity", "sku", "source_product_id",
+        "order_id", "product_name", "quantity", "reserved_quantity", "service_status", "shipped_quantity", "sku", "source_product_id",
         "source_sku_id", "source_type", "specification", "unit", "unit_price"],
       "disposition": "module",
       "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"
     },
     "store_sales_orders": {
-      "columns": ["cashier_request_id", "created_at", "created_by_account_id", "creator_name", "customer_name",
-        "customer_phone", "due_date", "id", "net_received_amount", "order_no", "order_note", "owner_account_id",
-        "owner_name", "status", "status_at", "store_id", "tenant_id", "total_amount", "updated_at"],
+      "columns": ["cashier_request_id", "created_at", "created_by_account_id", "creator_name", "customer_id", "customer_name",
+        "customer_phone", "delivery_detail", "delivery_region", "delivery_region_code", "due_date", "id", "net_received_amount", "order_no", "order_note", "owner_account_id",
+        "owner_name", "recipient_name", "recipient_phone", "status", "status_at", "store_id", "tenant_id", "total_amount", "updated_at"],
       "disposition": "module",
       "basis": "V1.3第三章；门店销售订单属于对应门店私有业务数据"
     },
@@ -1466,6 +1466,7 @@
     "store_price_rules/role_id/roles/id/CASCADE",
     "store_price_rules/store_id/stores/id/CASCADE",
     "store_sales_order_lines/order_id/store_sales_orders/id/NO ACTION",
+    "store_sales_orders/customer_id/store_customers/id/SET NULL",
     "store_selection_batch_items/batch_id/store_selection_batches/id/NO ACTION",
     "store_services/store_id/stores/id/NO ACTION",
     "stores/store_level_id/store_levels/id/NO ACTION",
