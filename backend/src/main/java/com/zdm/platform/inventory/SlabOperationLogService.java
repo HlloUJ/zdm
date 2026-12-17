@@ -107,6 +107,9 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       {"状态","status"},{"发布类型","publisher_type"},{"大板ID","id"},{"创建人","created_by_name"},{"创建时间","created_at"}
     };
     for (String[] field : fields) { values.put(field[0], row.get(field[1])); }
+    if (row.get("guide_price") != null) {
+      values.put("指导价来源", "auto".equals(row.get("guide_price_source")) ? "跟随配置" : "手工价格");
+    }
     for (int i=1;i<=4;i++) {
       values.put("扣角"+i+"长",row.get("corner"+i+"_length_mm"));
       values.put("扣角"+i+"宽",row.get("corner"+i+"_width_mm"));

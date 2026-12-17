@@ -157,6 +157,7 @@ export interface SpecRow extends TableRowData {
   guideCoefficient: string;
   guide: string;
   guidePriceSource?: 'auto' | 'manual';
+  exactGuideCoefficient?: number;
   level1Coefficient: string;
   level1: string;
   level2Coefficient: string;

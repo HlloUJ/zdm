@@ -88,8 +88,22 @@ export interface StoreExitResult {
   retained: string[];
 }
 
-export function getStorePurgeResult(id: number) {
-  return request<StoreExitResult>(`/admin/stores/${id}/purge-result`);
+export type StoreExitNotice = Pick<StoreExitResult, 'operationId' | 'storeId' | 'cleanupStatus'> & { storeName: string };
+
+export function listStorePurgeFollowUps(signal: AbortSignal) {
+  return request<StoreExitNotice[]>('/admin/stores/purge-follow-ups', { signal, cache: 'no-store' });
+}
+
+export function markStorePurgeSeen(notice: StoreExitNotice) {
+  const operation = encodeURIComponent(notice.operationId);
+  return request<boolean>(`/admin/stores/${notice.storeId}/purge-result/seen?operationId=${operation}`, {
+    method: 'POST',
+    keepalive: true,
+  });
+}
+
+export function getStorePurgeResult(id: number, signal?: AbortSignal) {
+  return request<StoreExitResult>(`/admin/stores/${id}/purge-result`, { signal, cache: 'no-store' });
 }
 
 export function deleteStore(id: number, planHash: string) {

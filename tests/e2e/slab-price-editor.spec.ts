@@ -338,6 +338,38 @@ test('停用门店级别不展示历史价格且保存不提交停用级别', as
   expect(state.saves[0].markupPrices).toEqual([]);
 });
 
+test('历史大板指导价保留手工价，确认恢复跟随后重新计算并保存，再改系数转为手工', async ({ page }) => {
+  const state = await setup(page, 'enabled', [], false);
+  Object.assign(state.product, { costPrice: 450, guidePriceCoefficient: 6, guidePrice: 2700, guidePriceSource: 'manual' });
+  await page.route('**/api/admin/slab-guide-price-setting', route =>
+    route.fulfill({ json: { code: 0, data: { priceCoefficient: 2 } } }),
+  );
+  await page.reload();
+  const { editor } = await openEditor(page);
+  const guide = editor.locator('.price-editor__row').filter({ hasText: '指导价' });
+  const ratio = guide.getByPlaceholder('请输入系数');
+  const price = guide.getByPlaceholder('请输入价格');
+  await expect(ratio).toHaveValue('6.00');
+  await expect(price).toHaveValue('2700.00');
+  await guide.getByRole('button', { name: '手工价格，点击切换跟随配置' }).click();
+  await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
+  await expect(ratio).toHaveValue('2.00');
+  await expect(price).toHaveValue('900.00');
+  const save = editor.getByRole('button', { name: '确认保存' });
+  await save.click();
+  await expect(editor).not.toBeVisible();
+  expect(state.saves[0]).toMatchObject({ guidePriceSource: 'auto', guidePriceCoefficient: 2, guidePrice: 900 });
+  Object.assign(state.product, state.saves[0]);
+  await openEditor(page);
+  await expect(guide.getByRole('button')).toHaveText('跟');
+  await ratio.fill('3');
+  await ratio.blur();
+  await expect(guide.getByRole('button')).toHaveText('手');
+  await save.click();
+  await expect(editor).not.toBeVisible();
+  expect(state.saves[1]).toMatchObject({ guidePriceSource: 'manual', guidePriceCoefficient: 3, guidePrice: 1350 });
+});
+
 test('大板价格与系数删除末位后可继续输入小数', async ({ page }) => {
   await setup(page, 'enabled');
   const { editor, level } = await openEditor(page);
@@ -419,7 +451,7 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
   await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect.poll(() => state.saves.length).toBe(1);
   expect(Object.keys(state.saves[0]).sort()).toEqual(
-    ['name', 'serialNo', 'status', 'costPrice', 'guidePrice', 'guidePriceCoefficient', 'markupPrices'].sort(),
+    ['name', 'serialNo', 'status', 'costPrice', 'guidePrice', 'guidePriceCoefficient', 'guidePriceSource', 'markupPrices'].sort(),
   );
   expect(state.saves[0]).toMatchObject({
     serialNo: 'READONLY-SLAB',

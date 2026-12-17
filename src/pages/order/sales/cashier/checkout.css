@@ -1,0 +1,97 @@
+/* 取自收银台核对订单设计稿 22。样式仅作用于核对页。 */
+.cashier-checkout .sheet, .cashier-checkout .checkout-foot {box-sizing:border-box}
+.cashier-checkout .sheet {background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);border-radius:var(--td-radius-extraLarge);padding:28px 32px;min-width:0}
+.cashier-checkout .section-title, .cashier-checkout .section-title h3, .cashier-checkout .buttons, .cashier-checkout .checkout-foot, .cashier-checkout .amount, .cashier-checkout .identity, .cashier-checkout .line {display:flex;align-items:center}
+.cashier-checkout .section-title {gap:14px;margin-bottom:20px;min-height:26px}
+.cashier-checkout .section-title h3 {font:var(--td-font-title-medium);color:var(--td-text-color-primary);gap:8px;margin:0}
+.cashier-checkout .section-title h3 svg {color:var(--td-brand-color);font-size:20px}
+.cashier-checkout .section-title>span, .cashier-checkout .goods p, .cashier-checkout .amount span {color:var(--td-text-color-secondary)}
+.cashier-checkout .pair, .cashier-checkout .fields {display:grid;grid-template-columns:1fr 1fr;gap:24px 32px}
+.cashier-checkout .fields {grid-template-columns:1fr;margin-top:24px}
+.cashier-checkout .line {justify-content:space-between;gap:10px;padding:16px 0;border-bottom:1px solid var(--td-component-stroke)}
+.cashier-checkout .goods .section-title {margin-bottom:4px}
+.cashier-checkout .goods .section-title span {margin-left:auto}
+.cashier-checkout .identity {gap:16px}
+.cashier-checkout .identity .product-picture img {object-fit:cover;border-radius:var(--td-radius-large)}
+.cashier-checkout .goods p {font:var(--td-font-body-small);margin:4px 0 0}
+.cashier-checkout .line b {font:var(--td-font-mark-medium);white-space:nowrap}
+.cashier-checkout .line>b {align-self:flex-start}
+.cashier-checkout .checkout-foot, .cashier-checkout .buttons, .cashier-checkout .amount {gap:16px}
+.cashier-checkout .checkout-foot {justify-content:space-between;color:var(--td-text-color-primary)}
+.cashier-checkout .buttons {justify-content:flex-end}
+.cashier-checkout .buttons .confirm {min-width:148px}
+.cashier-checkout .amount strong {font:var(--td-font-headline-small);color:var(--td-brand-color)}
+.cashier-checkout {font:var(--td-font-body-medium);font-variant-numeric:tabular-nums;display:grid;max-width:1400px;margin:0 auto;gap:20px}
+.cashier-checkout .checkout-foot {grid-column:1/-1;padding-block:16px}
+.cashier-checkout .checkout-foot {position:sticky;bottom:0;z-index:1}
+@media(max-width:1200px){
+  .cashier-checkout .sheet {padding:20px}
+  .cashier-checkout .section-title {flex-wrap:wrap}
+}
+.cashier-checkout {grid-template-columns:1fr 1.28fr;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:624px}
+.cashier-checkout .summary {grid-column:1;grid-row:1;min-height:0;padding-bottom:16px}
+.cashier-checkout .entry {grid-column:2;grid-row:1}
+.cashier-checkout .goods {display:grid;height:100%;grid-template-rows:auto minmax(0,1fr)}
+.cashier-checkout .scrollable {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.cashier-checkout .scrollable::-webkit-scrollbar {display:none}
+.cashier-checkout .line {padding-block:10px}
+.cashier-checkout .line:last-child {border-bottom:none}
+.cashier-checkout .identity .product-picture {
+  width:calc(var(--td-line-height-mark-medium) + 2 * var(--td-line-height-body-small) + 8px);
+  height:auto;aspect-ratio:1;flex:none
+}
+.cashier-checkout .identity .t-tag {margin-left:8px;vertical-align:middle}
+@media(max-width:1200px) and (min-width:901px){
+  .cashier-checkout {grid-template-columns:minmax(394px,1fr) minmax(460px,1.24fr)}
+  .cashier-checkout .pair {column-gap:18px}
+}
+@media(max-width:900px){
+  .cashier-checkout {height:auto;grid-template-columns:1fr;grid-template-rows:480px auto auto}
+  .cashier-checkout .entry {grid-column:1;grid-row:2}
+}
+.cashier-checkout .goods {grid-template-columns:minmax(0,1fr)}
+.cashier-checkout .goods .section-title>span {font:var(--td-font-body-small)}
+.cashier-checkout .identity {flex:1;min-width:0}
+.cashier-checkout .item-copy {min-width:0;flex:1}
+.cashier-checkout .item-name {font:var(--td-font-mark-medium)}
+.cashier-checkout .calculation {display:flex;align-items:center;flex-wrap:wrap}
+.cashier-checkout .calculation>span {white-space:nowrap}
+.cashier-checkout .contact .t-form__item {min-width:0;margin:0}
+.cashier-checkout .entry {min-height:0;overflow-y:auto}
+.cashier-checkout .contact .section-title h3 {font:var(--td-font-title-large);font-weight:400}
+.cashier-checkout .pair, .cashier-checkout .fields {align-items:start}
+.cashier-checkout .contact .section-title {min-height:26px;margin-bottom:20px}
+.cashier-checkout .entry {padding:0;background:transparent;border:0;border-radius:0}
+.cashier-checkout .contact {display:flex;min-height:100%;flex-direction:column}
+.cashier-checkout .contact>section {box-sizing:border-box;background:var(--td-bg-color-container);border:1px solid var(--td-component-stroke);padding:24px 32px;margin:0}
+.cashier-checkout .contact :is(.checkout-owner,.shipping) {border-radius:var(--td-radius-extraLarge) var(--td-radius-extraLarge) 0 0;border-bottom:0}
+.cashier-checkout .contact :is(.buyer,.checkout-remark) {border-radius:0 0 var(--td-radius-extraLarge) var(--td-radius-extraLarge);border-top:0;padding-top:0}
+.cashier-checkout .contact .shipping {margin-top:20px}
+.cashier-checkout .contact .checkout-remark {flex:1}
+.cashier-checkout .shipping .same {margin-left:auto}
+@media(max-height:895px){
+  .cashier-checkout .contact .section-title {margin-bottom:12px}
+}
+@media(max-height:855px){
+  .cashier-checkout .contact .shipping {margin-top:16px}
+  .cashier-checkout .contact>section {padding-bottom:16px}
+  .cashier-checkout .contact :is(.checkout-owner,.shipping) {padding-top:16px;padding-bottom:24px}
+}
+@media(max-width:1100px){
+  .cashier-checkout .contact>section {padding-inline:20px}
+}
+.cashier-checkout .staff-field .t-form__controls {width:100%}
+.cashier-checkout .contact .fields {grid-template-columns:minmax(0,1fr)}
+.cashier-checkout .address-input {width:100%;min-width:0}
+.cashier-checkout .address-input {container-type:inline-size}
+.cashier-checkout .address-region {display:flex;align-items:center;max-width:clamp(140px,100cqi - 204px,70cqi);gap:var(--td-comp-margin-m)}
+.cashier-checkout .address-region::after {
+  content:"";flex:none;height:calc(var(--td-comp-size-m) - var(--td-comp-paddingLR-s) * 2);
+  border-left:1px solid var(--td-component-border)
+}
+.cashier-checkout .address-region .t-cascader {width:auto;min-width:0;overflow:hidden}
+.cashier-checkout .address-region .t-input__wrap {max-width:100%}
+.cashier-checkout .address-region .address-region-control {
+  border:0;box-shadow:none;padding-inline:0;background:transparent;max-width:100%
+}
+.cashier-checkout .address-region .t-input.address-region-control:hover {background-color:transparent}

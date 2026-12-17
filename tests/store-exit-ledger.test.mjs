@@ -102,3 +102,45 @@ test('independent ledger authenticates, isolates, preserves immutable receipts a
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('committed store and tenant deletions preserve the optional origin across restart and reject invalid fields', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'zdm-committed-ledger-'));
+  const token = randomBytes(32).toString('hex');
+  const namespace = 'isolated_test';
+  const headers = { Authorization: `Bearer ${token}`, 'x-zdm-ledger-scope': namespace, 'content-type': 'application/json' };
+  let server = await start(directory, token, namespace);
+  const entry = (extra) => {
+    const operationId = randomUUID();
+    return {
+      operationId, storeId: '28', tenantId: '1', stage: 'COMMITTED', ruleVersion: 'V1.3',
+      receipt: {
+        operation_id: operationId, store_id: '28', tenant_id: '1', store_name: '门店', tenant_name: '租户',
+        operator_account_id: '1', operator_identity: 'admin:1', operator_name: '运营', store_created_by_account_id: null,
+        rule_version: 'V1.3', plan_hash: 'a'.repeat(64), created_at: '2026-12-17 11:01:02',
+        result_json: JSON.stringify({ counts: { stores: 1 }, retained: [], verified: true, mediaRelease: {},
+          accountIds: ['2'], actorSnapshots: { 2: '员工' }, ...extra }),
+      },
+    };
+  };
+  const put = async (body) => (await fetch(`${server.address}/entries/${body.operationId}-COMMITTED.json`, {
+    method: 'PUT', headers, body: JSON.stringify(body),
+  })).status;
+  try {
+    const records = [{}, { tenantExit: false }, { tenantExit: true }].map(entry);
+    for (const record of records) {
+      assert.equal(await put(record), 201);
+      assert.equal(await put(record), 200);
+    }
+    for (const extra of [{ tenantExit: 'false' }, { tenantExit: null }, { tenantExit: 0 }, { unknown: true }]) {
+      assert.equal(await put(entry(extra)), 503);
+    }
+    await server.stop();
+    server = await start(directory, token, namespace);
+    const saved = await (await fetch(`${server.address}/entries`, { headers })).json();
+    assert.equal(saved.length, records.length);
+    for (const record of records) assert.deepEqual(saved.find(row => row.operationId === record.operationId), record);
+  } finally {
+    await server.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

@@ -179,7 +179,7 @@
                         @click="openImagePreview(row)"
                       >
                         <img v-if="row.image" :src="row.image" :alt="row.name" />
-                        <t-icon v-else name="image-off" />
+                        <img v-else :src="defaultImage" alt="暂无商品图片" />
                       </button>
                     </template>
                     <template #product="{ row }">
@@ -1155,6 +1155,7 @@ import DecimalInput from '@/components/DecimalInput.vue';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
 import { batchRequestError } from '@/services/productBatchFeedback';
+import defaultImage from '@/pages/store-services/default-image.png';
 import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';
 import { shelfProductsFromAll } from '@/services/productAllBatchShelf';
 import type { BatchShelfResult } from '@/services/operationsBatchShelf';
@@ -3246,7 +3247,7 @@ const openProductMediaPreview = (media: Pick<AdminMediaValue, 'url'> | undefined
 };
 const openImagePreview = (row: StockItem) => {
   productPreviewType.value = 'image';
-  imagePreviewSrc.value = row.image;
+  imagePreviewSrc.value = row.image || defaultImage;
   imagePreviewTitle.value = `${row.name} · 商品主图`;
   imagePreviewVisible.value = true;
 };

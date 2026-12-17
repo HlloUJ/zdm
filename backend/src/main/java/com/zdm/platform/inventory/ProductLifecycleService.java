@@ -273,12 +273,14 @@ public class ProductLifecycleService {
       }
     }
     BigDecimal cost=variants.isEmpty() ? null : (BigDecimal)variants.getFirst().get("cost_price");
-    BigDecimal guidePrice=guide==null || cost==null ? null : amount(cost,guide);
     if (kind == Kind.FINISHED) {
       var savedGuide = jdbc.queryForList("SELECT g.price FROM finished_product_guide_prices g JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? ORDER BY v.sku_order,v.id LIMIT 1", BigDecimal.class, id);
-      guidePrice = savedGuide.isEmpty() ? null : savedGuide.getFirst();
+      jdbc.update("UPDATE finished_products SET guide_price=? WHERE id=?", savedGuide.isEmpty() ? null : savedGuide.getFirst(), id);
+    } else {
+      BigDecimal coefficient = guide != null ? guide : (BigDecimal) row.get("guide_price_coefficient");
+      jdbc.update("UPDATE slab_inventory SET guide_price=?, guide_price_coefficient=?, guide_price_source=? WHERE id=?",
+          coefficient == null ? null : amount(cost, coefficient), coefficient, guide != null ? "auto" : "manual", id);
     }
-    jdbc.update("UPDATE "+kind.table+" SET guide_price=?"+(kind==Kind.SLAB?",guide_price_coefficient=?":"")+" WHERE id=?",kind==Kind.SLAB?new Object[]{guidePrice,guide,id}:new Object[]{guidePrice,id});
     sqlSession.clearCache();
   }
   private BigDecimal amount(BigDecimal cost,BigDecimal coefficient) { return cost.multiply(coefficient).setScale(2,RoundingMode.HALF_UP); }

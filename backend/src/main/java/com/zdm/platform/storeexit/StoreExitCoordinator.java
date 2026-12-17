@@ -190,7 +190,7 @@ public class StoreExitCoordinator {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON))
         """, operation, storeId, scope.tenantId(), preview.storeName(), tenantName, store.get("created_by_account_id"), actor.accountId(), actor.displayName(),
         actor.clientCode() + ":" + actor.identityId(), RULE_VERSION, confirmedHash, "DB_COMMITTED",
-        encode(Map.of("counts", preview.counts(), "retained", preview.retained(), "verified", true,
+        encode(Map.of("counts", preview.counts(), "retained", preview.retained(), "verified", true, "tenantExit", tenantExit,
             "mediaRelease", media.releaseCheckpoints(mediaIds), "accountIds", accountIds.stream().map(String::valueOf).toList())));
     return accountIds;
   }
@@ -395,6 +395,11 @@ public class StoreExitCoordinator {
   }
 
   private boolean foreignReferences(StoreExitScope scope) {
+    // A customer purge must never detach an order belonging to another store.
+    if (Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM store_sales_orders o JOIN store_customers c ON c.id=o.customer_id
+          WHERE (o.store_id=? OR c.store_id=?) AND (o.store_id<>c.store_id OR o.tenant_id<>c.tenant_id))
+        """, Boolean.class, scope.storeId(), scope.storeId()))) return true;
     for (String table : registry.tables()) {
       Long columns = java.util.Objects.requireNonNull(jdbc.queryForObject("""
           SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()

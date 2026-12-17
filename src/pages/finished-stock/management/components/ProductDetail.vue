@@ -23,8 +23,8 @@
             <video :src="product.videoUrl" preload="metadata" muted playsinline />
             <span>点击查看视频</span>
           </button>
+          <img v-if="!images.length && !product.videoUrl" src="@/pages/store-services/default-image.png" draggable="false" alt="暂无图片或视频" />
         </div>
-        <t-empty v-if="!images.length && !product.videoUrl" description="暂无图片或视频" />
         <component
           :is="drawerLayout ? TypographyTitle : 'h4'"
           :level="drawerLayout ? 'h5' : undefined"

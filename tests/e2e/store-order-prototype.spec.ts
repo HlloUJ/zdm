@@ -249,43 +249,84 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
   await addTable();
-  const owner = cashier.locator('.owner-trigger');
-  await expect(owner).toHaveText('订单负责人：原型导购');
-  await cashier.getByRole('button', { name: '下单', exact: true }).click();
-  const review = page.getByRole('dialog', { name: '核对订单' });
-  await expect(review.getByText('订单负责人：原型导购', { exact: true })).toBeVisible();
-  await expect(review.locator('.cashier-footer-note')).toHaveCount(0);
+  const checks: string[] = [];
+  await page.route('**/api/store/sales-orders/cashier/customer', route => {
+    const data = route.request().postDataJSON();
+    expect(data.context).toBe('1:2:7');
+    expect(data.ownerAccountId).toBe('13');
+    checks.push(data.phone);
+    return route.fulfill({ json: { code: 0, data: data.phone === '123'
+      ? { found: true, name: '', purchases: 0 }
+      : { found: true, name: '王女士', purchases: 3 } } });
+  });
+  await expect(cashier.getByText('订单备注')).toHaveCount(0);
+  await expect(cashier.getByText('订单负责人')).toHaveCount(0);
+  const review = cashier.locator('.cashier-checkout');
+  const orderButton = cashier.getByRole('button', { name: '下单', exact: true });
+  await orderButton.click();
+  const owner = review.locator('.checkout-owner .t-input__inner');
+  await expect(owner).toHaveValue('原型导购');
+  await expect(review.getByRole('checkbox')).not.toBeChecked();
   await page.keyboard.press('Escape');
   await expect(review).toBeHidden();
+  await cashier.getByRole('button', { name: '定制', exact: true }).click();
+  await orderButton.click();
+  await expect(review.locator('.goods')).toContainText('定制');
   await owner.click();
   const options = page.locator('.t-select-option:visible');
   await expect(options).toHaveText(['原型导购', '同店员工']);
   await page.keyboard.press('Escape');
-  await expect(owner).toHaveText('订单负责人：原型导购');
+  await expect(owner).toHaveValue('原型导购');
   await owner.click();
   await options.filter({ hasText: '同店员工' }).click();
   await expect(options).toHaveCount(0);
-  await expect(owner).toHaveText('订单负责人：同店员工');
-  await cashier.getByRole('button', { name: '定制', exact: true }).click();
-  await cashier.getByRole('button', { name: '订单备注', exact: true }).click();
-  await page.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
-  await page.getByRole('button', { name: '确认保存', exact: true }).click();
-  await cashier.getByRole('button', { name: '下单', exact: true }).click();
-  const receipt = page.getByRole('dialog', { name: '核对订单' });
-  await expect(receipt.locator('.owner-readout')).toHaveText('订单负责人：同店员工');
-  await expect(receipt.getByText('备注：请提前联系', { exact: true })).toBeVisible();
-  const confirm = receipt.getByRole('button', { name: '确认', exact: true });
+  await expect(owner).toHaveValue('同店员工');
+  const phone = review.locator('.buyer').getByPlaceholder('请输入联系电话');
+  const detect = review.getByRole('button', { name: '检测客户及购买次数' });
+  await phone.fill('123');
+  await detect.click();
+  await expect(review.getByText('新客')).toBeVisible();
+  await expect(review.getByPlaceholder('未在客户管理模块维护姓名')).toBeVisible();
+  await phone.fill('13800008888');
+  await expect(review.getByText('新客')).toBeHidden();
+  const buyer = review.locator('.buyer').getByPlaceholder('请输入姓名');
+  await expect(buyer).toHaveValue('');
+  expect(checks).toEqual(['123']);
+  await detect.click();
+  await expect(buyer).toHaveValue('王女士');
+  await expect(review.getByText('已购买3次')).toBeVisible();
+  await review.getByText('同下单人').click();
+  await expect(review.locator('.receiver').getByPlaceholder('请输入姓名')).toHaveValue('王女士');
+  await expect(review.locator('.receiver').getByPlaceholder('请输入联系电话')).toHaveValue('13800008888');
+  const confirm = review.getByRole('button', { name: '确认下单', exact: true });
   await confirm.click();
-  await expect(receipt).toBeVisible();
+  await expect(review.getByText('请选择收货地址', { exact: true })).toBeVisible();
+  const picker = review.locator('.address-region input');
+  await picker.click();
+  for (const [i, label] of ['广东省', '佛山市', '顺德区'].entries()) {
+    await page.locator('.t-cascader__menu:visible').nth(i).getByText(label, { exact: true }).click();
+  }
+  await expect(review.getByPlaceholder('请输入街道、小区和门牌号')).toBeFocused();
+  await review.getByPlaceholder('请输入街道、小区和门牌号').fill('北滘镇8号');
+  await review.getByPlaceholder('请输入备注', { exact: true }).fill('请提前联系');
+  await review.getByText('返回选品').click();
+  await expect(review).toBeHidden();
+  await orderButton.click();
+  await expect(review.getByPlaceholder('请输入备注')).toHaveValue('请提前联系');
+  expect(submitted).toHaveLength(0);
+  await confirm.click();
+  await expect(review).toBeVisible();
   await expect(page.getByText(/订单暂时未能保存/)).toBeVisible();
   await confirm.click();
-  await expect(receipt).toBeHidden();
+  await expect(review).toBeHidden();
   await expect(page.getByText('订单创建成功', { exact: true })).toBeVisible();
   await expect(query).toHaveValue('');
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
-  await expect(owner).toHaveText('订单负责人：原型导购');
+  await expect(review).toHaveCount(0);
   expect(submitted[0]).toMatchObject({
     context: '1:2:7', ownerAccountId: '13', note: '请提前联系',
+    contact: { name: '王女士', phone: '13800008888', recipientName: '王女士', recipientPhone: '13800008888',
+      regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号' },
     lines: [{ product: 'finished:812003', spec: 'finished:812003:911', cents: 198000, quantity: 1, customized: true }],
   });
   expect(submitted).toHaveLength(2);
@@ -547,6 +588,25 @@ test('payment configuration starts empty and supports CRUD without rewriting his
 
 });
 
+test('cashier shows the branded default for a manual item without an upload', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  await installSalesOrdersMock(page, []);
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '收银台', exact: true }).click();
+  const cashier = page.locator('.cashier');
+  await cashier.getByRole('button', { name: '手动添加', exact: true }).click();
+  const form = page.getByRole('dialog', { name: '添加商品' });
+  await form.getByPlaceholder('请输入商品名称').fill('无图餐椅');
+  await form.getByPlaceholder('请输入规格').fill('原木');
+  await form.getByPlaceholder('请输入单价').fill('168');
+  await form.getByRole('button', { name: '确认新增' }).click();
+  await expect(form).toBeHidden();
+  const image = cashier.locator('.product-picture img');
+  await expect(image).toHaveAttribute('src', /store-services\/default-image\.png/);
+  await expect(image).toHaveJSProperty('naturalWidth', 1254);
+  await expect(image).toHaveJSProperty('naturalHeight', 1254);
+});
+
 test('order number copies in full and manual items use the cashier default image', async ({ page }) => {
   await setup(page);
   const order = salesOrderFixture(1);
@@ -585,7 +645,7 @@ test('customized lines keep their source tags and summarize only active quantiti
   const item = order.lines[0]!;
   order.lines = [
     { ...item, customized: true, quantity: 4, cancelled: 1, pending: 3 },
-    { ...item, id: '1-2', manualEntry: true, customized: true, sku: '', quantity: 2, pending: 2 },
+    { ...item, id: '1-2', sourceType: null, manualEntry: true, customized: true, sku: '', quantity: 2, pending: 2 },
     { ...item, id: '1-3', customized: true, cancelled: 1, pending: 0 },
     { ...item, id: '1-4' },
   ];
@@ -593,8 +653,10 @@ test('customized lines keep their source tags and summarize only active quantiti
   await page.goto(salesPage);
   const card = page.locator('[data-order-id="1"]');
   const summary = card.locator('.order-metric').filter({ hasText: '定制商品' });
-  const reminder = card.locator('.order-card__identity').getByText('含定制商品', { exact: true });
-  await expect(reminder).toBeVisible();
+  const reminder = summary.locator('.t-tag--primary');
+  await expect(reminder).toHaveText('含定制商品');
+  await expect(card.locator('.order-card__identity').getByText('含定制商品')).toHaveCount(0);
+  await expect(summary.getByText('定制商品', { exact: true })).toHaveCount(0);
   await expect(summary).toContainText('2 项（共 5 件）');
   await expect(page.locator('[data-order-id="2"]').getByText('定制商品')).toHaveCount(0);
   await card.locator('.order-toggle').click();
@@ -602,9 +664,49 @@ test('customized lines keep their source tags and summarize only active quantiti
   await expect(reminder).toBeVisible();
   const details = card.locator('.order-product__details');
   await expect(details.nth(0).locator('.order-product__sku + .t-tag')).toHaveText('定制');
-  await expect(details.nth(1).locator('.t-tag')).toHaveText(['手动添加', '定制']);
-  await expect(details.nth(1).locator('.order-product__sku')).toHaveCount(0);
-  await expect(details.nth(3)).toHaveText('SKU-ORDER');
+  await expect(details.nth(3).locator('.t-tag')).toHaveText(['手动添加', '定制']);
+  await expect(details.nth(3).locator('.order-product__sku')).toHaveCount(0);
+  await expect(details.nth(2)).toHaveText('SKU-ORDER');
+});
+
+test('sales lines group stably and show read-only service milestones instead of shipment counts', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1, { quantity: 8, shipped: 3, pending: 5 });
+  const item = order.lines[0]!;
+  const services = (['not_started', 'accepted', 'in_progress', 'completed'] as const).map((serviceStatus, i) => ({
+    ...item, id: 's' + i, name: '服务' + i, sourceType: 'service' as const, serviceStatus,
+    shipped: i ? 1 : 0, pending: i ? 0 : 1,
+  }));
+  order.lines = [
+    services[0]!, { ...item, id: 'm', sourceType: null, manualEntry: true, name: '补录' },
+    { ...item, id: 'a', sourceType: 'accessory', name: '配件甲' }, services[1]!,
+    { ...item, id: 'f2', name: '成品乙', customized: true }, services[2]!,
+    { ...item, id: 'f1', name: '成品甲' }, services[3]!,
+  ];
+  await installSalesOrdersMock(page, [order]);
+  await page.goto(salesPage);
+  const card = page.locator('[data-order-id="1"]');
+  await expect(card.locator('.shipping-value')).toContainText('已发 3 / 共 8');
+  await card.locator('.order-toggle').click();
+  const goods = card.locator('.order-goods');
+  await expect(goods.locator('.order-product__name')).toHaveText([
+    '成品乙', '成品甲', '配件甲', '补录', '服务0', '服务1', '服务2', '服务3',
+  ]);
+  await expect(goods.getByText('已发 0 / 待发 1', { exact: true })).toHaveCount(4);
+  await expect(goods.locator('tbody td:last-child')).toHaveText([
+    '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1',
+    '未开始', '已接单', '进行中', '已完成',
+  ]);
+  const tracks = goods.locator('.service-progress__track');
+  for (const [i, filled] of [0, 2, 3, 4].entries()) {
+    await expect(tracks.nth(i).locator('span')).toHaveCount(4);
+    await expect(tracks.nth(i).locator('.filled')).toHaveCount(filled);
+  }
+  const tags = goods.locator('.service-progress .t-tag');
+  expect(await tags.evaluateAll((nodes) => new Set(nodes.map((tag) => getComputedStyle(tag).color)).size)).toBe(4);
+  for (const selector of ['th', 'td', '.order-product__name']) {
+    await expect(goods.locator(selector).first()).toHaveCSS('font-size', '12px');
+  }
 });
 
 test('partitioned order cards retain summaries and independently toggle product details', async ({ page }) => {

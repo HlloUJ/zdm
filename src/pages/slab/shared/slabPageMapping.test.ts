@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from './slabPriceRows';
 import { makeProductForm, type SlabItem } from './slabPageModel';
+import { guideAmount, guideCoefficient } from './slabGuidePrice';
 import { fillSlabProductForm, toSlabPayload } from './slabPageMapping';
 
 const item = {
@@ -58,6 +59,27 @@ describe('shared slab page mapping', () => {
       { priceSource: 'manual', priceCoefficient: 1.2 },
       { priceSource: 'auto', priceCoefficient: undefined },
     ]);
+  });
+
+  it('编辑、详情和价格抽屉保留指导价来源，旧记录默认手工', () => {
+    for (const source of ['auto', 'manual', undefined] as const) {
+      const row = { ...item, guidePriceSource: source };
+      const form = makeProductForm();
+      fillSlabProductForm(row, form, vi.fn());
+      expect(form.guidePriceSource).toBe(source ?? 'manual');
+      for (const mode of ['edit', 'detail'] as const) {
+        const guide = buildSlabPriceRows(row, mode, [], [])[1]!;
+        expect(guide.priceSource).toBe(source ?? 'manual');
+        expect(toSlabPayload(row, { guidePriceSource: guide.priceSource }).guidePriceSource).toBe(source ?? 'manual');
+      }
+    }
+  });
+
+  it('保留未编辑的四位系数，恢复跟随按原始配置四舍五入到分', () => {
+    const row = { ...item, guidePriceCoefficient: 1.5001, price: { ...item.price, guide: '1500.10' } };
+    expect(guideCoefficient('manual', '1.50', '1500.10', row, 2)).toBe(1.5001);
+    expect(guideCoefficient('auto', '1.50', '1500.30', row, 1.5003)).toBe(1.5003);
+    expect(guideAmount(10.25, 2.5)).toBe(25.63);
   });
 
   it('keeps warehouse omission and numeric price conversion in payloads', () => {

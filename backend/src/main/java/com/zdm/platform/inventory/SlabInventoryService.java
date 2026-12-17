@@ -113,6 +113,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setOperationsDeleted(true);
     inventory.setGuidePrice(null);
     inventory.setGuidePriceCoefficient(null);
+    inventory.setGuidePriceSource("manual");
     if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
     if (inventory.getStock() == null) { inventory.setStock(initiallySoldOut ? 0 : 1); }
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
@@ -163,6 +164,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setOperationsDeleted(existing.getOperationsDeleted());
     inventory.setGuidePrice(existing.getGuidePrice());
     inventory.setGuidePriceCoefficient(existing.getGuidePriceCoefficient());
+    inventory.setGuidePriceSource(existing.getGuidePriceSource());
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
     if (inventory.getStock() == null) { inventory.setStock(existing.getStock()); }
     List<SlabPrice> existingPrices = priceService.listPrices(id);
@@ -261,6 +263,18 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     updated.setGuidePrice(requested.getGuidePrice());
     updated.setGuidePriceCoefficient(requested.getGuidePriceCoefficient());
     validateGuidePrice(updated);
+    String source = requested.getGuidePriceSource() == null ? existing.getGuidePriceSource() : requested.getGuidePriceSource();
+    if (!"manual".equals(source) && !"auto".equals(source)) {
+      throw new IllegalArgumentException("指导价来源不正确");
+    }
+    if ("auto".equals(source)) {
+      var coefficients = jdbc.queryForList(
+          "SELECT price_coefficient FROM slab_guide_price_settings WHERE id=1 FOR SHARE", BigDecimal.class);
+      if (coefficients.isEmpty() || coefficients.getFirst().compareTo(updated.getGuidePriceCoefficient()) != 0) {
+        throw new FieldValidationException("guidePriceCoefficient", "跟随配置指导价必须使用当前有效系数");
+      }
+    }
+    updated.setGuidePriceSource(source);
     var before=priceService.listPrices(existing.getId());
     updateById(updated);
     priceService.replacePrices(existing.getId(),requested.getMarkupPrices());

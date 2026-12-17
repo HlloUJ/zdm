@@ -93,11 +93,7 @@
         </div>
       </div>
       <footer class="cashier-members-actions">
-        <slot name="owner" />
-        <div class="owner-tools">
-          <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('note')">订单备注</t-button>
-          <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('manual-add')">手动添加</t-button>
-        </div>
+        <t-button theme="default" variant="text" size="small" aria-haspopup="dialog" @click="$emit('manual-add')">手动添加</t-button>
       </footer>
     </section>
 
@@ -110,7 +106,6 @@
         <output class="number" data-order-total aria-label="订单总价">{{ lines.length ? money(total) : '-' }}</output>
       </div>
       <div class="cashier-order-actions">
-        <OrderNoteSummary v-if="orderNote.trim()" :note="orderNote" @remove="$emit('remove-note')" />
         <t-button class="cashier-order-actions__submit" size="large" :disabled="!lines.length" @click="$emit('review')">
           <template #icon><FileAddIcon aria-hidden="true" /></template>
           下单
@@ -123,14 +118,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { CheckIcon, DragMoveIcon, FileAddIcon } from 'tdesign-icons-vue-next';
-import OrderNoteSummary from './OrderNoteSummary.vue';
 import ProductPicture from './ProductPicture.vue';
 import { money, type OrderLine } from './model';
 
 const props = defineProps<{
   lines: OrderLine[];
   total: number;
-  orderNote: string;
   dropActive: boolean;
   incoming: boolean;
 }>();
@@ -139,8 +132,6 @@ const emit = defineEmits<{
   quantity: [id: string, value: string | number];
   customize: [id: string, customized: boolean];
   'manual-add': [];
-  note: [];
-  'remove-note': [];
   review: [];
   'drag-start': [event: DragEvent, line: OrderLine];
   'drag-end': [];

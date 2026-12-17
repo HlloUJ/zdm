@@ -161,7 +161,7 @@
                         @click="openTableImage(row)"
                         @keydown.enter="openTableImage(row)"
                       />
-                      <span v-else class="slab-image-placeholder">暂无主图</span>
+                      <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="slab-image-placeholder" alt="暂无主图" />
                     </div>
                   </template>
                   <template #slab="{ row }">
@@ -583,6 +583,7 @@
                     placeholder="请输入系数"
                     :submitted="productPriceSubmitted"
                     @change="handleGuideRatioChange"
+                    @commit="productForm.guidePriceSource = 'manual'"
                   />
                   <span v-if="productMode === 'view'">{{
                     productForm.guidePrice ? formatRatio(toNumber(productForm.guidePrice)) : '-'
@@ -595,8 +596,14 @@
                     placeholder="请输入价格"
                     :submitted="productPriceSubmitted"
                     @change="handleGuidePriceChange"
+                    @commit="productForm.guidePriceSource = 'manual'"
                   />
-                  <span />
+                  <PriceSourceToggle
+                    :source="productForm.guidePriceSource"
+                    :available="guidePriceSettingCoefficient != null"
+                    :readonly="productMode === 'view' || saving"
+                    @toggle="toggleGuidePriceSource"
+                  />
                 </div>
                 <div v-for="item in partnerPriceRows" :key="item.id" class="price-editor__row">
                   <span>{{ item.label }}</span>
@@ -668,6 +675,7 @@
               <img v-if="media.url && media.type === 'image'" :src="media.url" :alt="media.label" />
               <img v-else-if="media.url && media.coverUrl" :src="media.coverUrl" :alt="`${media.label}封面`" />
               <span v-else-if="media.url" class="slab-detail-media-placeholder">点击查看{{ media.label }}</span>
+              <img v-else-if="media.type === 'image'" src="@/pages/store-services/default-image.png" draggable="false" :alt="'暂无' + media.label" />
               <span v-else class="slab-detail-media-placeholder">暂无{{ media.label }}</span>
               <span class="slab-detail-media-label">{{ media.label }}</span>
             </button>
@@ -1027,9 +1035,9 @@
                 @commit="markDrawerPriceManual(row)"
               />
               <PriceSourceToggle
-                v-if="row.configurationId != null"
+                v-if="index > 0"
                 :source="row.priceSource"
-                :available="hasActivePriceConfiguration(row.configurationId)"
+                :available="row.configurationId == null ? guidePriceSettingCoefficient != null : hasActivePriceConfiguration(row.configurationId)"
                 :readonly="priceDrawerReadonly || saving"
                 @toggle="toggleDrawerPriceSource(row)"
               />
@@ -1169,6 +1177,7 @@ import { useOperationPreflight, requireCondition } from '@/composables/useOperat
 import { useListBatchSelection } from '@/components/foundation';
 import DecimalInput from '@/components/DecimalInput.vue';
 import { numericError } from '@/utils/numericInput';
+import { guideAmount, guideCoefficient } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
 import { batchRequestError } from '@/services/productBatchFeedback';
@@ -1466,7 +1475,13 @@ const creationLogPrices = computed(() => {
   const value = (field: string) => rows.find((row) => row.field === field)?.after ?? '未填写';
   const tiers = rows.find((row) => row.field === '价格层级')?.priceTiers ?? [];
   return [
-    { label: '指导价', coefficient: value('指导价系数'), price: value('指导价') },
+    {
+      label: '指导价',
+      coefficient: value('指导价系数'),
+      price: value('指导价'),
+      priceSource: value('指导价来源') === '跟随配置' ? ('auto' as const)
+        : value('指导价来源') === '手工价格' ? ('manual' as const) : undefined,
+    },
     ...tiers.map((tier) => ({
       label: tier.label,
       coefficient: tier.afterCoefficient,
@@ -1663,6 +1678,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
       level2: '',
       level3: '',
     },
+    guidePriceSource: record.guidePriceSource,
     guidePriceCoefficient: record.guidePriceCoefficient,
     status: normalizeStatus(record.effectiveStatus ?? record.status),
     variety: record.varietyName || variety?.label || (record.varietyId ? `品种 #${record.varietyId}` : '-'),
@@ -1958,7 +1974,6 @@ const markProductPriceManual = (levelId: number) => {
   editor.sourceConfigurationId = undefined;
 };
 const markDrawerPriceManual = (row: DrawerPriceRow) => {
-  if (row.configurationId == null) return;
   row.priceSource = 'manual';
   row.sourceConfigurationId = undefined;
 };
@@ -1991,8 +2006,20 @@ const calculateGuidePrice = () => {
   const cost = toNumber(productForm.cost);
   const ratio = toNumber(productForm.guideRatio);
   if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;
-  productForm.guidePrice = formatPrice(cost * ratio);
+  const configured = guidePriceSettingCoefficient.value;
+  const following = productForm.guidePriceSource === 'auto' && configured != null && formatRatio(configured) === formatRatio(ratio);
+  productForm.guidePrice = formatPrice(guideAmount(cost, following ? configured : ratio));
   clearSalesFieldError('guidePrice');
+};
+const toggleGuidePriceSource = () => {
+  if (productMode.value === 'view' || saving.value) return;
+  if (productForm.guidePriceSource === 'auto') {
+    productForm.guidePriceSource = 'manual';
+  } else if (guidePriceSettingCoefficient.value != null) {
+    productForm.guidePriceSource = 'auto';
+    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);
+    calculateGuidePrice();
+  }
 };
 const calculateGuideRatio = () => {
   const cost = toNumber(productForm.cost);
@@ -2042,7 +2069,7 @@ const calculateBatchPrice = (row: DrawerPriceRow) => {
   const cost = toNumber(costValue);
   const ratio = toNumber(row.ratio ?? '');
   if (!isValidSalesNumber(costValue, 0) || !isValidSalesNumber(row.ratio, 0)) return;
-  row.price = formatPrice(cost * ratio);
+  row.price = formatPrice(row.configurationId == null ? guideAmount(cost, ratio) : cost * ratio);
 };
 const calculateBatchRatio = (row: DrawerPriceRow) => {
   const costValue = batchPriceRows[0]?.price ?? '';
@@ -2052,13 +2079,17 @@ const calculateBatchRatio = (row: DrawerPriceRow) => {
   row.ratio = (price / cost).toFixed(2);
 };
 const restoreBatchAutoPrice = (row: DrawerPriceRow) => {
-  if (row.configurationId == null) return;
-  const configuration = activeConfigurationForLevel(row.configurationId);
-  if (!configuration || configuration.priceCoefficient == null) return;
-  row.ratio = formatRatio(Number(configuration.priceCoefficient));
+  const configuration = row.configurationId == null ? undefined : activeConfigurationForLevel(row.configurationId);
+  const coefficient = row.configurationId == null ? guidePriceSettingCoefficient.value : configuration?.priceCoefficient;
+  if (coefficient == null) return;
+  row.ratio = formatRatio(Number(coefficient));
   row.priceSource = 'auto';
-  row.sourceConfigurationId = configuration.id;
-  calculateBatchPrice(row);
+  row.sourceConfigurationId = configuration?.id;
+  if (row.configurationId == null) {
+    row.price = formatPrice(guideAmount(toNumber(batchPriceRows[0]?.price ?? ''), coefficient));
+  } else {
+    calculateBatchPrice(row);
+  }
 };
 const clearPriceDrawerFieldError = (field: string) => {
   priceDrawerFormRef.value?.clearValidate([field]);
@@ -2208,6 +2239,7 @@ const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
   editingRowId.value = row?.id ?? null;
   resetProductForm();
   if (mode === 'create' && guidePriceSettingCoefficient.value != null) {
+    productForm.guidePriceSource = 'auto';
     productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);
   }
   Object.keys(uploadPreviews).forEach((key) => {
@@ -2399,7 +2431,9 @@ const handleProductSubmit = async () => {
       status: editingItem.status,
       costPrice: cost,
       guidePrice: toNumber(productForm.guidePrice),
-      guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),
+      guidePriceSource: productForm.guidePriceSource,
+      guidePriceCoefficient: guideCoefficient(productForm.guidePriceSource, productForm.guideRatio,
+        productForm.guidePrice, editingItem, guidePriceSettingCoefficient.value),
       markupPrices: salesPriceRows.value.map((item) => ({
         storeLevelId: item.id,
         priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),
@@ -2512,6 +2546,7 @@ const handleProductSubmit = async () => {
     areaSquareMeter: productAreaSquareMeter.value,
     costPrice: toNumber(productForm.cost),
     guidePrice: toNumber(productForm.guidePrice),
+    guidePriceSource: productForm.guidePriceSource,
     guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),
     markupPrices: salesPriceRows.value.map((item) => ({
       storeLevelId: item.id,
@@ -2813,8 +2848,9 @@ const handleConfirmSubmit = async () => {
             sourceConfigurationId: item.sourceConfigurationId,
             variantKey: '',
           }));
-        const guidePrice = batchPriceRows.find((item) => item.label === '指导价')?.price;
-        const guidePriceCoefficient = batchPriceRows.find((item) => item.label === '指导价')?.ratio;
+        const guideRow = batchPriceRows[1];
+        const guidePrice = guideRow?.price;
+        const guidePriceCoefficient = guideRow?.ratio;
         const nextPrice = {
           cost: String(costPrice),
           guide: guidePrice == null ? row.price.guide : String(toNumber(guidePrice)),
@@ -2827,8 +2863,10 @@ const handleConfirmSubmit = async () => {
             row.id,
             toSlabPayload(row, {
               price: nextPrice,
+              guidePriceSource: guideRow?.priceSource,
               guidePriceCoefficient:
-                guidePriceCoefficient == null ? row.guidePriceCoefficient : toNumber(guidePriceCoefficient),
+                guidePriceCoefficient == null ? row.guidePriceCoefficient
+                  : guideCoefficient(guideRow?.priceSource, guidePriceCoefficient, nextPrice.guide, row, guidePriceSettingCoefficient.value),
               markupPrices: nextMarkupPrices,
             }),
           ),

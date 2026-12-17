@@ -618,6 +618,7 @@ export async function installAdminApiMocks(page: Page) {
     });
   });
   await mockCollection(page, '**/api/admin/stores', stores);
+  await page.route('**/api/admin/stores/purge-follow-ups', route => fulfillJson(route, []));
   await page.route('**/api/admin/stores/*/purge-preview', async (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-2));
     await fulfillJson(route, {
