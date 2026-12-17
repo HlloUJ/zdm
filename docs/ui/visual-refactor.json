@@ -1917,6 +1917,27 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增' : '编辑'\"\n      width=\"480px\"\n",
           "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"dialogMode === 'create' ? '新增成品工艺' : '编辑成品工艺'\"\n      width=\"480px\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                <img v-if=\"row.image?.[0]?.url\" class=\"craft-image__thumb\" :src=\"row.image[0].url\" alt=\"工艺图片\" />\n                <span v-else class=\"craft-image__empty\">暂无图片</span>\n              </button>\n",
+          "after": "                <img v-if=\"row.image?.[0]?.url\" class=\"craft-image__thumb\" :src=\"row.image[0].url\" alt=\"工艺图片\" />\n                <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"craft-image__thumb\" alt=\"暂无图片\" />\n              </button>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "        />\n        <div v-else class=\"image-preview__empty\">暂无图片</div>\n      </div>\n",
+          "after": "        />\n        <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"image-preview__img\" alt=\"暂无图片\" />\n      </div>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "\n.craft-image__empty {\n  font: var(--td-font-body-small);\n}\n\n.table-actions {\n",
+          "after": "\n.table-actions {\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ]
     },
@@ -4142,6 +4163,13 @@
           "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
           "before": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">SKU ID：{{ row.skuId }}</div>\n                </div>\n              </template>\n              <template v-for=\"key in operations ? ['cost', 'guide', 'partner'] : []\" :key=\"key\" #[key]=\"{ row }\">\n                <span class=\"product-detail__price\">{{ row[key] }}</span>",
           "after": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">\n                    SKU ID：{{ row.skuId }}<ProductIdCopy v-if=\"!poolMode\" kind=\"规格\" :value=\"row.skuId\" />\n                  </div>\n                </div>\n              </template>\n              <template v-if=\"!operations && !poolMode\" #skuId=\"{ row }\">\n                {{ row.skuId }}<ProductIdCopy kind=\"规格\" :value=\"row.skuId\" />\n              </template>\n              <template v-for=\"key in operations ? ['cost', 'guide', 'partner'] : []\" :key=\"key\" #[key]=\"{ row }\">\n                <span class=\"product-detail__price\">{{ row[key] }}</span>"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "          </button>\n        </div>\n        <t-empty v-if=\"!images.length && !product.videoUrl\" description=\"暂无图片或视频\" />\n        <component\n",
+          "after": "          </button>\n          <img v-if=\"!images.length && !product.videoUrl\" src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无图片或视频\" />\n        </div>\n        <component\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         },
         {
           "stage": "before-migrations",
@@ -6518,6 +6546,27 @@
           "reason": "保留删除前的规格顺序及确认价格完整的新规格",
           "before": "  const rows = mergeRemovedSpecRows<SpecRow>(specRows.value, historical, (row) => row.skuId);",
           "after": "  const rows = mergeRemovedSpecRows<SpecRow>(\n    specRows.value, historical, (row) => row.skuId, (row) => row.removedSpec?.snapshot,\n  );"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <t-icon v-else name=\"image-off\" />\n                      </button>\n",
+          "after": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <img v-else :src=\"defaultImage\" alt=\"暂无商品图片\" />\n                      </button>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n",
+          "after": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport defaultImage from '@/pages/store-services/default-image.png';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n",
+          "after": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image || defaultImage;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         },
         {
           "task": "032",
@@ -9742,6 +9791,13 @@
           "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
           "before": "operations.onInvalidate(() => { confirm.value = null; });\n\n",
           "after": "operations.onInvalidate(() => { confirm.value = null; });\nwatch(storeContext, () => {\n  closeProductDetail();\n  current.value = null;\n  rows.value = [];\n  pendingOffShelf.value = null;\n  offShelfVisible.value = false;\n  categoryDialog.value = false;\n  allBatchResultVisible.value = false;\n  if (editingId.value) void closeEdit();\n  void load();\n}, { flush: 'sync' });\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                  <img v-if=\"row.imageUrl\" :src=\"row.imageUrl\" :alt=\"row.name\" />\n                  <t-icon v-else name=\"image-off\" />\n                </button>\n",
+          "after": "                  <img v-if=\"row.imageUrl\" :src=\"row.imageUrl\" :alt=\"row.name\" />\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无商品图片\" />\n                </button>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ]
     },
@@ -12965,6 +13021,27 @@
           "reason": "033 验收修复：在锁定的销售规格单元格显示原有校验提示",
           "before": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n",
           "after": "});\nconst hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n  const errors = new Map<number, Record<string, string>>();\n  if (!specSubmitted.value || isOperationsEdit.value) return errors;\n  const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));\n  const activeIds = new Set(specRows.value.map(({ id }) => id));\n  const rows = salesSpecRows.value;\n  rows.forEach((row, rowIndex) => {\n    const rowErrors: Record<string, string> = {};\n    for (const field of fields) {\n      const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey: field.key } }) ?? {};\n      // A merged cell must show the error even if it comes from a row below the visible cell.\n      for (const member of rows.slice(rowIndex, rowIndex + rowspan)) {\n        if (!activeIds.has(member.id)) continue;\n        const message = attributeMessage(field, member[field.key], member);\n        if (message) {\n          rowErrors[field.key] = message;\n          break;\n        }\n      }\n    }\n    errors.set(row.id, rowErrors);\n  });\n  return errors;\n});\nconst layeredSpecError = (rowId: number, field: string) => layeredSpecErrors.value.get(rowId)?.[field] ?? '';\nconst styledSpecColumns = computed(() =>\n  withSpecEditorCellStyles(baseSpecColumns.value, salesSpecRows.value, specRowspanAndColspan.value),\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <t-icon v-else name=\"image-off\" />\n                      </button>\n",
+          "after": "                        <img v-if=\"row.image\" :src=\"row.image\" :alt=\"row.name\" />\n                        <img v-else :src=\"defaultImage\" alt=\"暂无商品图片\" />\n                      </button>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n",
+          "after": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport defaultImage from '@/pages/store-services/default-image.png';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n",
+          "after": "  productPreviewType.value = 'image';\n  imagePreviewSrc.value = row.image || defaultImage;\n  imagePreviewTitle.value = `${row.name} · 商品主图`;\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ]
     },
@@ -16724,6 +16801,20 @@
         },
         {
           "stage": "before-migrations",
+          "before": "                      />\n                      <span v-else class=\"slab-image-placeholder\">暂无主图</span>\n                    </div>\n",
+          "after": "                      />\n                      <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"slab-image-placeholder\" alt=\"暂无主图\" />\n                    </div>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n",
+          "after": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <img v-else-if=\"media.type === 'image'\" src=\"@/pages/store-services/default-image.png\" draggable=\"false\" :alt=\"'暂无' + media.label\" />\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
           "task": "041",
           "reason": "041 运营商品日志按层级名称展示新增与移除，移除列保留历史价格及空值并标记删除",
           "before": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n",
@@ -18539,6 +18630,20 @@
           "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
           "before": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';",
           "after": "import { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                      />\n                      <span v-else class=\"slab-image-placeholder\">暂无主图</span>\n                    </div>\n",
+          "after": "                      />\n                      <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"slab-image-placeholder\" alt=\"暂无主图\" />\n                    </div>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n",
+          "after": "              <span v-else-if=\"media.url\" class=\"slab-detail-media-placeholder\">点击查看{{ media.label }}</span>\n              <img v-else-if=\"media.type === 'image'\" src=\"@/pages/store-services/default-image.png\" draggable=\"false\" :alt=\"'暂无' + media.label\" />\n              <span v-else class=\"slab-detail-media-placeholder\">暂无{{ media.label }}</span>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -20617,6 +20722,181 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"deleteResultVisible\"\n      header=\"删除结果\"\n      confirm-function=\"close\"\n",
           "after": "      v-model:visible=\"deleteResultVisible\"\n      header=\"门店彻底删除结果\"\n      confirm-function=\"close\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      :action=\"confirmAction\"\n      object-type=\"门店\"",
+          "after": "      :action=\"confirmAction\"\n      :title=\"confirmState.type === 'delete' ? deleteTitle : undefined\"\n      :width=\"confirmState.type === 'delete' ? deleteDialogWidth : undefined\"\n      object-type=\"门店\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      {{ confirmState.content }}",
+          "after": "      <StoreDeleteNotice\n        v-if=\"confirmState.type === 'delete' && deletePreview\"\n        :accounts-to-delete=\"deletePreview.counts.accounts_delete\"\n        :retained-accounts=\"deletePreview.counts.accounts_retained\"\n      />\n      <template v-else>{{ confirmState.content }}</template>"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      header=\"门店彻底删除结果\"",
+          "after": "      :header=\"`门店“${deletedStoreName}”已删除`\"\n      :width=\"deleteDialogWidth\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "      <t-descriptions\n        v-if=\"deleteResult\"\n        :column=\"1\"\n        :items=\"[\n          { label: '经营数据', content: '已清理' },\n          {\n            label: '后续处理',\n            content:\n              deleteResult.cleanupStatus === 'COMPLETE'\n                ? '已完成'\n                : deleteResult.cleanupStatus === 'ATTENTION'\n                  ? '有收尾事项需人工核验，经营数据清理结果不回退'\n                  : `仍有${deleteResult.pendingTasks}项收尾任务，系统将按规则处理`,\n          },\n          { label: '保留范围', content: deleteResult.retained.join('；') },\n        ]\"\n      />\n",
+          "after": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  type StoreExitResult,",
+          "after": "  type StoreExitPreview,\n  type StoreExitResult,"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "import { sortByCreatedAtDesc } from '@/services/recordSorting';",
+          "after": "import { sortByCreatedAtDesc } from '@/services/recordSorting';\nimport StoreDeleteNotice from './StoreDeleteNotice.vue';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "const deleteResult = ref<StoreExitResult | null>(null);",
+          "after": "const deleteDialogWidth = 'min(508px, 94vw)';\nconst deletePreview = ref<StoreExitPreview | null>(null);\nconst deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);\nconst deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  const businessCount = Object.entries(preview.counts)\n    .filter(\n      ([name]) =>\n        !['media_lifecycle_candidates', 'accounts_delete', 'accounts_retained', 'phones_released'].includes(name),\n    )\n    .reduce((sum, [, count]) => sum + count, 0);\n  confirmState.content = `将清理门店“${preview.storeName}”的独占业务数据，预检涉及${businessCount}条业务数据，${preview.counts.media_lifecycle_candidates ?? 0}项媒体候选；删除独立账号${preview.counts.accounts_delete ?? 0}个，保留仍有业务关联或受保护账号${preview.counts.accounts_retained ?? 0}个。${preview.retained.join('；')}。删除后无法通过产品恢复。`;\n",
+          "after": "  confirmState.content = '';\n  deletePreview.value = preview;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deleteResult.value = result;",
+          "after": "        const storeName = deletePreview.value?.storeName ?? target.shopName;\n        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        deletedStoreName.value = storeName;\n        deleteResult.value = result;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  confirmState.row = null;\n};",
+          "after": "  confirmState.row = null;\n  deletePreview.value = null;\n};"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
+          "before": "  deletePlanHash.value = '';\n});",
+          "after": "  deletePlanHash.value = '';\n  deletePreview.value = null;\n});"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "      :header=\"`门店“${deletedStoreName}”已删除`\"",
+          "after": "      :header=\"`门店“${deleteResult?.storeName ?? ''}”已删除`\"\n      @closed=\"resultClosed\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />",
+          "after": "      <StoreDeleteNotice\n        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"\n      />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "  type StoreExitPreview,\n  type StoreExitResult,\n  listStores,",
+          "after": "  type StoreExitPreview,\n  listStores,"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "import StoreDeleteNotice from './StoreDeleteNotice.vue';",
+          "after": "import StoreDeleteNotice from './StoreDeleteNotice.vue';\nimport { useStoreDeleteResults } from './useStoreDeleteResults';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "const deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);\nconst deleteResultVisible = ref(false);",
+          "after": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(\n  canDelete,\n  () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,\n);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "        deletedStoreName.value = storeName;\n        deleteResult.value = result;\n        deleteResultVisible.value = true;",
+          "after": "        showDeleteResult(storeName, result);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "    <AdminDialog\n      v-model:visible=\"deleteResultVisible\"",
+          "after": "    <AdminDialog\n      v-if=\"progressVisible\"\n      v-model:visible=\"progressVisible\"\n      :header=\"`正在删除门店“${submittingStore ?? deleteResult?.storeName ?? ''}”`\"\n      :width=\"deleteDialogWidth\"\n      confirm-function=\"close\"\n      :confirmation=\"{ kind: 'none' }\"\n      :footer=\"false\"\n      :close-on-overlay-click=\"false\"\n    >\n      <div class=\"delete-progress\">\n        <progress aria-label=\"门店删除进度\" />\n        <div role=\"status\">\n          <p v-if=\"refreshFailed\">暂时无法更新进度，系统会自动重新查询。</p>\n          <p v-else-if=\"submittingStore\">正在清理这家门店的经营数据，请稍候。</p>\n          <p v-else>经营数据已清理，正在核对删除结果。</p>\n        </div>\n        <p>关闭窗口后，系统会继续处理。如需人工核查，下次进入门店管理时会提醒你。</p>\n      </div>\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"deleteResultVisible\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"",
+          "after": "        v-if=\"deleteResult && deleteResult.cleanupStatus !== 'PENDING'\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(",
+          "after": "const {\n  deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed, submittingStore, progressVisible,\n} = useStoreDeleteResults("
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        showDeleteResult(storeName, result);",
+          "after": "        const planHash = deletePlanHash.value;\n        submittingStore.value = storeName;\n        closeConfirmDialog();\n        const result = await deleteStore(target.id, planHash);\n        if (!current()) return;\n        if (result.storeId !== target.id || !result.operationId || result.databaseStatus !== 'CLEARED' ||\n            !['COMPLETE', 'PENDING', 'ATTENTION'].includes(result.cleanupStatus)) {\n          throw new Error('暂时无法确认门店删除结果，请刷新列表核对。');\n        }\n        if (submittingStore.value !== undefined && canDelete.value) showDeleteResult(storeName, result);\n        submittingStore.value = undefined;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "      closeConfirmDialog();\n      if (action === '彻底删除') {\n        adminFeedback.deleted(target.shopName);\n      } else {\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }",
+          "after": "      if (operationType !== 'delete') {\n        closeConfirmDialog();\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "      if (!current()) return;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });",
+          "after": "      if (!current()) return;\n      if (operationType === 'delete') submittingStore.value = undefined;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "  deletePlanHash.value = '';\n  deletePreview.value = null;",
+          "after": "  submittingStore.value = undefined;\n  deletePlanHash.value = '';\n  deletePreview.value = null;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "<style scoped>\n.store-list-layout {",
+          "after": "<style scoped>\n.delete-progress {\n  display: grid;\n  gap: var(--td-comp-margin-s);\n}\n\n.delete-progress progress {\n  width: 100%;\n  accent-color: var(--td-brand-color);\n}\n\n.delete-progress > p {\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-medium);\n}\n\n.store-list-layout {"
         }
       ]
     },
@@ -23014,6 +23294,13 @@
           "reason": "选品详情按运营生效规格和接口返回顺序展示",
           "before": "  white-space: nowrap;\n}\n\n.selection-sales-table :deep(.selection-removed-spec > td) {\n  position: relative;\n  color: var(--td-text-color-secondary);\n  text-decoration: line-through;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n",
           "after": "  white-space: nowrap;\n}\n\n.detail-category-path {\n  max-width: 100%;\n  overflow-x: auto;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "            <img v-else-if=\"images[index]\" :src=\"images[index]\" :alt=\"detail.product.name\" />\n            <t-empty v-else description=\"暂无商品媒体\" />\n          </div>\n",
+          "after": "            <img v-else-if=\"images[index]\" :src=\"images[index]\" :alt=\"detail.product.name\" />\n            <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无商品媒体\" />\n          </div>\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ]
     },
@@ -23267,6 +23554,20 @@
           "reason": "关闭已展示的选品清单入仓结果弹窗。",
           "before": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      ><t-alert theme=\"warning\"",
           "after": "      :confirmation=\"{ kind: 'close', text: '我知道了' }\"\n      :cancel-btn=\"null\"\n      @confirm=\"resultVisible = false\"\n      ><t-alert theme=\"warning\""
+        },
+        {
+          "stage": "before-migrations",
+          "before": "              <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n              <img :src=\"p.imageUrl || undefined\" :alt=\"p.name\" />\n              <div class=\"image-tags\">\n",
+          "after": "              <t-loading v-if=\"detailIndicator(keyOf(p))\" class=\"detail-read-indicator\" size=\"small\" role=\"status\" aria-label=\"正在读取商品详情\" />\n              <img v-if=\"p.imageUrl\" :src=\"p.imageUrl\" :alt=\"p.name\" />\n              <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" :alt=\"p.name\" />\n              <div class=\"image-tags\">\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n",
+          "after": "                  </t-image>\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"basket-thumbnail\" alt=\"暂无商品图片\" />\n                  <div class=\"basket-product-info\">\n",
+          "task": "046",
+          "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
         }
       ]
     },

@@ -196,7 +196,7 @@ public class StoreExitCoordinator {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS JSON))
         """, operation, storeId, scope.tenantId(), preview.storeName(), tenantName, store.get("created_by_account_id"), actor.accountId(), actor.displayName(),
         actor.clientCode() + ":" + actor.identityId(), RULE_VERSION, confirmedHash, "DB_COMMITTED",
-        encode(Map.of("counts", preview.counts(), "retained", preview.retained(), "verified", true,
+        encode(Map.of("counts", preview.counts(), "retained", preview.retained(), "verified", true, "tenantExit", tenantExit,
             "mediaRelease", media.releaseCheckpoints(mediaIds), "accountIds", accountIds.stream().map(String::valueOf).toList())));
     return accountIds;
   }

@@ -255,10 +255,8 @@
   cursor: zoom-in;
 }
 
-.slab-image-placeholder {
-  margin: auto;
-  color: var(--td-text-color-placeholder);
-  font: var(--td-font-body-small);
+.slab-image .slab-image-placeholder {
+  cursor: default;
 }
 
 .store-text {

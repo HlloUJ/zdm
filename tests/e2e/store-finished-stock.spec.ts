@@ -1,3 +1,4 @@
+import { waitForOpenedDialog } from './dialog-confirmation';
 import { registerStoreSpecChangeCase } from './store-spec-change-cases';
 import { registerStoreBatchSalePriceTests } from './store-batch-sale-price-cases';
 import { registerStoreCategoryAdjustmentTests } from './store-category-adjustment-cases';
@@ -1059,10 +1060,13 @@ for (const scenario of [
     }
     await button.click();
     const dialog = page.locator('.t-dialog:visible');
+    await waitForOpenedDialog(dialog);
     await expect(dialog.getByText(scenario.description, { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     expect(writes).toBe(0);
     await button.click();
+    await waitForOpenedDialog(dialog);
     await dialog
       .getByRole('button', {
         name: `确认${scenario.button}`,

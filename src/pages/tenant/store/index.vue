@@ -237,6 +237,8 @@
       v-model:visible="confirmDialogVisible"
       :function="buttonFunctionFor('status', confirmState.type)"
       :action="confirmAction"
+      :title="confirmState.type === 'delete' ? deleteTitle : undefined"
+      :width="confirmState.type === 'delete' ? deleteDialogWidth : undefined"
       object-type="门店"
       :object-name="confirmState.row?.shopName"
       :loading="operations.pending(`${confirmState.type}:${confirmState.row?.id}`)"
@@ -244,31 +246,46 @@
       @cancel="closeConfirmDialog"
       @close="closeConfirmDialog"
     >
-      {{ confirmState.content }}
+      <StoreDeleteNotice
+        v-if="confirmState.type === 'delete' && deletePreview"
+        :accounts-to-delete="deletePreview.counts.accounts_delete"
+        :retained-accounts="deletePreview.counts.accounts_retained"
+      />
+      <template v-else>{{ confirmState.content }}</template>
     </AdminConfirmDialog>
     <AdminDialog
+      v-if="progressVisible"
+      v-model:visible="progressVisible"
+      :header="`正在删除门店“${submittingStore ?? deleteResult?.storeName ?? ''}”`"
+      :width="deleteDialogWidth"
+      confirm-function="close"
+      :confirmation="{ kind: 'none' }"
+      :footer="false"
+      :close-on-overlay-click="false"
+    >
+      <div class="delete-progress">
+        <progress aria-label="门店删除进度" />
+        <div role="status">
+          <p v-if="refreshFailed">暂时无法更新进度，系统会自动重新查询。</p>
+          <p v-else-if="submittingStore">正在清理这家门店的经营数据，请稍候。</p>
+          <p v-else>经营数据已清理，正在核对删除结果。</p>
+        </div>
+        <p>关闭窗口后，系统会继续处理。如需人工核查，下次进入门店管理时会提醒你。</p>
+      </div>
+    </AdminDialog>
+    <AdminDialog
       v-model:visible="deleteResultVisible"
-      header="门店彻底删除结果"
+      :header="`门店“${deleteResult?.storeName ?? ''}”已删除`"
+      @closed="resultClosed"
+      :width="deleteDialogWidth"
       confirm-function="close"
       :confirmation="{ kind: 'none' }"
       :footer="false"
     >
-      <t-descriptions
-        v-if="deleteResult"
-        :column="1"
-        :items="[
-          { label: '经营数据', content: '已清理' },
-          {
-            label: '后续处理',
-            content:
-              deleteResult.cleanupStatus === 'COMPLETE'
-                ? '已完成'
-                : deleteResult.cleanupStatus === 'ATTENTION'
-                  ? '有收尾事项需人工核验，经营数据清理结果不回退'
-                  : `仍有${deleteResult.pendingTasks}项收尾任务，系统将按规则处理`,
-          },
-          { label: '保留范围', content: deleteResult.retained.join('；') },
-        ]"
+      <StoreDeleteNotice
+        v-if="deleteResult && deleteResult.cleanupStatus !== 'PENDING'"
+        :key="deleteResult.operationId"
+        :cleanup-status="deleteResult.cleanupStatus"
       />
     </AdminDialog>
   </div>
@@ -305,7 +322,7 @@ import {
   createStore,
   deleteStore,
   getStorePurgePreview,
-  type StoreExitResult,
+  type StoreExitPreview,
   listStores,
   restoreStore,
   updateStore,
@@ -314,6 +331,8 @@ import {
   type StoreRecord,
 } from '@/services/stores';
 import { sortByCreatedAtDesc } from '@/services/recordSorting';
+import StoreDeleteNotice from './StoreDeleteNotice.vue';
+import { useStoreDeleteResults } from './useStoreDeleteResults';
 import { listTenants, type TenantRecord } from '@/services/tenants';
 import { listStoreLevelOptions, type StoreLevelRecord } from '@/services/storeLevels';
 import {
@@ -747,8 +766,15 @@ const openRestoreConfirm = (row: StoreItem) => operations.check(`restore:${row.i
   confirmDialogVisible.value = true;
 });
 
-const deleteResult = ref<StoreExitResult | null>(null);
-const deleteResultVisible = ref(false);
+const deleteDialogWidth = 'min(508px, 94vw)';
+const deletePreview = ref<StoreExitPreview | null>(null);
+const deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);
+const {
+  deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed, submittingStore, progressVisible,
+} = useStoreDeleteResults(
+  canDelete,
+  () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,
+);
 const deletePlanHash = ref('');
 const openDeleteConfirm = (row: StoreItem) => operations.check(`delete:${row.id}`, async () => {
   const preview = await getStorePurgePreview(row.id);
@@ -764,19 +790,15 @@ const openDeleteConfirm = (row: StoreItem) => operations.check(`delete:${row.id}
   deletePlanHash.value = preview.planHash;
   confirmState.type = 'delete';
   confirmState.row = row;
-  const businessCount = Object.entries(preview.counts)
-    .filter(
-      ([name]) =>
-        !['media_lifecycle_candidates', 'accounts_delete', 'accounts_retained', 'phones_released'].includes(name),
-    )
-    .reduce((sum, [, count]) => sum + count, 0);
-  confirmState.content = `将清理门店“${preview.storeName}”的独占业务数据，预检涉及${businessCount}条业务数据，${preview.counts.media_lifecycle_candidates ?? 0}项媒体候选；删除独立账号${preview.counts.accounts_delete ?? 0}个，保留仍有业务关联或受保护账号${preview.counts.accounts_retained ?? 0}个。${preview.retained.join('；')}。删除后无法通过产品恢复。`;
+  confirmState.content = '';
+  deletePreview.value = preview;
   confirmDialogVisible.value = true;
 });
 
 const closeConfirmDialog = () => {
   confirmDialogVisible.value = false;
   confirmState.row = null;
+  deletePreview.value = null;
 };
 
 const handleConfirm = async () => {
@@ -788,10 +810,18 @@ const handleConfirm = async () => {
   await operations.execute(`${operationType}:${target.id}`, async (current) => {
     try {
       if (operationType === 'delete') {
-        const result = await deleteStore(target.id, deletePlanHash.value);
+        const storeName = deletePreview.value?.storeName ?? target.shopName;
+        const planHash = deletePlanHash.value;
+        submittingStore.value = storeName;
+        closeConfirmDialog();
+        const result = await deleteStore(target.id, planHash);
         if (!current()) return;
-        deleteResult.value = result;
-        deleteResultVisible.value = true;
+        if (result.storeId !== target.id || !result.operationId || result.databaseStatus !== 'CLEARED' ||
+            !['COMPLETE', 'PENDING', 'ATTENTION'].includes(result.cleanupStatus)) {
+          throw new Error('暂时无法确认门店删除结果，请刷新列表核对。');
+        }
+        if (submittingStore.value !== undefined && canDelete.value) showDeleteResult(storeName, result);
+        submittingStore.value = undefined;
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
       } else if (operationType === 'archive') {
         await archiveStore(target.id);
@@ -803,15 +833,14 @@ const handleConfirm = async () => {
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
       }
 
-      closeConfirmDialog();
-      if (action === '彻底删除') {
-        adminFeedback.deleted(target.shopName);
-      } else {
+      if (operationType !== 'delete') {
+        closeConfirmDialog();
         adminFeedback.actionSuccess({ action, target: target.shopName });
       }
       ensureCurrentPage();
     } catch (error) {
       if (!current()) return;
+      if (operationType === 'delete') submittingStore.value = undefined;
       adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });
     }
   });
@@ -825,7 +854,9 @@ watch(activeTab, () => {
 onMounted(loadStorePage);
 operations.onInvalidate(() => {
   confirmDialogVisible.value = false;
+  submittingStore.value = undefined;
   deletePlanHash.value = '';
+  deletePreview.value = null;
 });
 
 const contentLoading = listRequest.indicator;
@@ -835,6 +866,21 @@ const { pending: handleLevelSubmitPending, run: handleLevelSubmitOnce } = usePen
 </script>
 
 <style scoped>
+.delete-progress {
+  display: grid;
+  gap: var(--td-comp-margin-s);
+}
+
+.delete-progress progress {
+  width: 100%;
+  accent-color: var(--td-brand-color);
+}
+
+.delete-progress > p {
+  color: var(--td-text-color-secondary);
+  font: var(--td-font-body-medium);
+}
+
 .store-list-layout {
   min-width: 0;
 }

@@ -152,7 +152,7 @@
                   @click="previewRowImage(row)"
                 >
                   <img v-if="row.imageUrl" :src="row.imageUrl" :alt="row.name" />
-                  <t-icon v-else name="image-off" />
+                  <img v-else src="@/pages/store-services/default-image.png" draggable="false" alt="暂无商品图片" />
                 </button>
               </template>
               <template #storeCategory="{ row }">

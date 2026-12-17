@@ -85,7 +85,8 @@ function validate(entry, filename) {
       if (typeof r[key] !== 'string' || r[key].length > 200) throw new Error('Invalid receipt snapshot');
     const result = JSON.parse(r.result_json);
     if (
-      !onlyKeys(result, ['counts', 'retained', 'verified', 'mediaRelease', 'accountIds', 'actorSnapshots']) ||
+      !onlyKeys(result, ['counts', 'retained', 'verified', 'mediaRelease', 'accountIds', 'actorSnapshots', 'tenantExit']) ||
+      (result.tenantExit !== undefined && typeof result.tenantExit !== 'boolean') ||
       result.verified !== true ||
       !result.counts ||
       !Object.values(result.counts).every((n) => Number.isSafeInteger(n) && n >= 0) ||
@@ -164,7 +165,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && request.url === '/health') {
       await fs.access(directory, constants.R_OK | constants.W_OK);
       await entries();
-      return respond(response, 200, { ready: true, namespace, capabilities: ['actor-snapshots-v1'] });
+      return respond(response, 200, { ready: true, namespace, capabilities: ['actor-snapshots-v1', 'tenant-exit-origin-v1'] });
     }
     if (request.method === 'GET' && request.url === '/entries') return respond(response, 200, await entries());
     const match = /^\/entries\/([0-9a-f-]{36}-(?:INTENT|COMMITTED|ROLLED_BACK)\.json)$/.exec(request.url ?? '');

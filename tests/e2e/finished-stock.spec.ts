@@ -1,3 +1,4 @@
+import { waitForOpenedDialog } from './dialog-confirmation';
 import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { fileURLToPath } from 'node:url';
@@ -1689,6 +1690,7 @@ test('shows initial warehouse prices without comparison and stacks later prices 
   await page.getByRole('main').getByText('操作日志', { exact: true }).click();
   await page.getByRole('row').filter({ hasText: '首次入仓商品' }).getByText('详情', { exact: true }).click();
   const dialog = page.locator('.t-dialog:visible').filter({ hasText: '操作详情' });
+  await waitForOpenedDialog(dialog);
   await expect(dialog).toContainText('— → 仓库中');
   for (const text of ['修改前', '修改后', '来源状态', '商家编码', 'variant_key'])
     await expect(dialog).not.toContainText(text);
@@ -1703,6 +1705,7 @@ test('shows initial warehouse prices without comparison and stacks later prices 
   await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
   await dialog.getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('row').filter({ hasText: '价格联动商品' }).getByText('详情', { exact: true }).click();
+  await waitForOpenedDialog(dialog);
   await expect(dialog.locator('.change-side-title')).toHaveText(['修改前', '修改后']);
   const before = await dialog.locator('.change-side--before').boundingBox();
   const after = await dialog.locator('.change-side--after').boundingBox();
