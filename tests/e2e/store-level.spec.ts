@@ -7,6 +7,7 @@ async function checkPriceLabels(dialog: Locator) {
   await expect(labels).toHaveCount(3);
   for (const label of await labels.all()) {
     const gap = await label.evaluate((column) => {
+      if (!(column instanceof HTMLElement)) throw new Error('价格系数标签应为 HTML 元素');
       const end = column.querySelector('label')!.getBoundingClientRect().right;
       const input = column.parentElement!.querySelector('.t-input')!.getBoundingClientRect().left;
       // The opening transition scales both client rectangles, but not the CSS padding.
