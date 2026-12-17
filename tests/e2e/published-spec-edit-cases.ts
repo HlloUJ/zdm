@@ -1,3 +1,4 @@
+import { waitForOpenedDialog } from './dialog-confirmation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectRemovedSpecRowStyle } from './price-table-feedback';
 
@@ -51,6 +52,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
   for (const depth of [1, 2, 3] as const) {
     test(`published ${depth}-layer drag sorting preserves saved SKUs and locked values`, async ({ page }) => {
       const dialog = depth === 1 ? await openEditor(page, 'single') : await openEditor(page, 'layered', depth);
+      await waitForOpenedDialog(dialog);
       const layerOrder = depth === 2 ? ['尺寸', '颜色'] : ['说明', '颜色', '尺寸'];
       const values = depth === 1
         ? dialog.locator('.single-spec-row')

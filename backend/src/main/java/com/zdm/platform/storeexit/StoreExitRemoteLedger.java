@@ -42,8 +42,12 @@ public final class StoreExitRemoteLedger {
   public void requireReady() {
     JsonNode result = request("GET", "/health", null);
     boolean snapshots = false;
-    for (JsonNode capability : result.path("capabilities")) { snapshots |= "actor-snapshots-v1".equals(capability.asText()); }
-    if (!result.path("ready").asBoolean() || !namespace.equals(result.path("namespace").asText()) || !snapshots) {
+    boolean origin = false;
+    for (JsonNode capability : result.path("capabilities")) {
+      snapshots |= "actor-snapshots-v1".equals(capability.asText());
+      origin |= "tenant-exit-origin-v1".equals(capability.asText());
+    }
+    if (!result.path("ready").asBoolean() || !namespace.equals(result.path("namespace").asText()) || !snapshots || !origin) {
       throw new IllegalStateException("独立退出记录服务作用域或持久性未确认");
     }
   }

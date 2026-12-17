@@ -1247,8 +1247,9 @@ test('archives an operating store and warns before permanently deleting an archi
   await expect(archivedRow.getByText('1级', { exact: true })).toBeVisible();
   await expect(archivedRow.getByText('恢复运营', { exact: true })).toBeVisible();
   await archivedRow.getByText('彻底删除', { exact: true }).click();
-  await expect(page.getByText(/将清理门店“已归档门店”的独占业务数据/)).toBeVisible();
-  await expect(page.getByText(/删除后无法通过产品恢复/)).toBeVisible();
+  await expect(page.getByText('是否彻底删除门店“已归档门店”？', { exact: true })).toBeVisible();
+  await expect(page.getByText('将删除门店和本店的经营数据', { exact: true })).toBeVisible();
+  await expect(page.getByText('删除后，无法在系统中恢复这家门店。')).toBeVisible();
 });
 
 test('shows the duplicate store name error on the edit form', async ({ page }) => {

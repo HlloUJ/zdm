@@ -1,3 +1,4 @@
+import { waitForOpenedDialog } from './dialog-confirmation';
 import { registerStoreSpecChangeCase } from './store-spec-change-cases';
 import { registerStoreBatchSalePriceTests } from './store-batch-sale-price-cases';
 import { registerStoreCategoryAdjustmentTests } from './store-category-adjustment-cases';
@@ -840,6 +841,7 @@ test('store batch off shelf uses operations reason dialog and failure feedback',
   await expect(button).toBeEnabled();
   await button.click();
   const dialog = page.locator('.t-dialog:visible');
+  await waitForOpenedDialog(dialog);
   await expect(dialog.locator('.t-dialog__header')).toHaveText('批量下架商品');
   await expect(dialog).toHaveCSS('width', '520px');
   await dialog
@@ -873,6 +875,7 @@ test('store batch off shelf uses operations reason dialog and failure feedback',
   await expect(main.locator('tbody .t-checkbox.t-is-checked')).toHaveCount(1);
   fail = false;
   await button.click();
+  await waitForOpenedDialog(dialog);
   await dialog.locator('.t-select').click();
   await page.getByText('商品暂停售卖', { exact: true }).click();
   await dialog

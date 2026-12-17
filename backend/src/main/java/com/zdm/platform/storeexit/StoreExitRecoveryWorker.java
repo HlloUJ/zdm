@@ -12,12 +12,14 @@ import org.springframework.stereotype.Component;
 public class StoreExitRecoveryWorker {
   private static final Logger LOG = LoggerFactory.getLogger(StoreExitRecoveryWorker.class);
   private final StoreExitJournal journal;
+  private final StoreExitTaskWorker tasks;
   private final StoreExitCoordinator coordinator;
   private final StoreExitRecoveryState state;
   private final JdbcTemplate jdbc;
 
   public StoreExitRecoveryWorker(StoreExitJournal journal, StoreExitCoordinator coordinator,
-      StoreExitRecoveryState state, JdbcTemplate jdbc) {
+      StoreExitRecoveryState state, JdbcTemplate jdbc, StoreExitTaskWorker tasks) {
+    this.tasks = tasks;
     this.journal = journal; this.coordinator = coordinator; this.state = state; this.jdbc = jdbc;
   }
 
@@ -36,7 +38,12 @@ public class StoreExitRecoveryWorker {
         if ("INTENT".equals(entry.stage())) {
           var receipts = jdbc.queryForList("SELECT * FROM store_exit_operations WHERE operation_id=? AND store_id=? AND tenant_id=?",
               entry.operationId(), entry.storeId(), entry.tenantId());
-          if (!receipts.isEmpty()) { journal.committed(receipts.getFirst()); }
+          if (!receipts.isEmpty()) {
+            journal.committed(receipts.getFirst());
+            if ("DB_COMMITTED".equals(receipts.getFirst().get("status"))) {
+              tasks.receiptPersisted(entry.operationId(), entry.storeId());
+            }
+          }
         }
       }
       for (var entry : journal.entries()) {
