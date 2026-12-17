@@ -1342,10 +1342,12 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       jdbc.update("INSERT INTO media_cleanup_tasks(media_id,trigger_type,reason,status,retry_count) VALUES (?,'scheduled','另一个已处理候选','success',0)",asset);
       var failed=stores.deleteResult(target);
       assertEquals("ATTENTION",failed.cleanupStatus());assertEquals(1,failed.pendingTasks());
+      assertTrue(storeController.followUps().data().stream().anyMatch(n -> n.storeId() == target && "ATTENTION".equals(n.cleanupStatus())));
       assertEquals("COMPLETE",jdbc.queryForObject("SELECT status FROM store_exit_operations WHERE operation_id=?",String.class,result.operationId()));
       Files.createDirectories(MEDIA.resolve("media"));Files.write(MEDIA.resolve(fixtureKey),new byte[]{1,2,3});
       jdbc.update("UPDATE media_cleanup_tasks SET next_retry_at=NOW() WHERE id=?",later);
       assertTrue(cleanupWorker.process(later).deleted());
+      assertTrue(storeController.followUps().data().stream().noneMatch(n -> n.storeId() == target));
       assertEquals("COMPLETE",stores.deleteResult(target).cleanupStatus());
     } finally {
       jdbc.update("UPDATE media_lifecycle_control SET deletion_enabled=?,migration_completed=? WHERE id=1",flags.get("deletion_enabled"),flags.get("migration_completed"));
@@ -1509,6 +1511,65 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(12L,jdbc.queryForObject("SELECT COUNT(*) FROM store_selection_batch_items i JOIN store_selection_batches b ON b.id=i.batch_id WHERE b.store_id=?",Long.class,other));
     assertEquals(7,jdbc.queryForObject("SELECT total_stock FROM finished_products WHERE id=?",Integer.class,product));
     assertEquals(1,count("stores","id",other));
+  }
+
+  @Autowired private com.zdm.platform.store.StoreController storeController;
+
+  @Test void unreadStoreExitStaysWithDeletingIdentityAndAcknowledgementCannotChangeCleanup() {
+    long id = store();
+    var result = stores.deleteStore(id, stores.previewDelete(id).planHash());
+    String op = result.operationId();
+    var pending = storeController.followUps().data().stream().filter(n -> op.equals(n.operationId())).findFirst().orElseThrow();
+    assertEquals("PENDING", pending.cleanupStatus());
+    assertEquals("退出测试" + id, pending.storeName());
+    assertFalse(storeController.seen(id, op).data());
+    jdbc.update("UPDATE store_exit_tasks SET status='blocked' WHERE operation_id=?", op);
+    assertTrue(storeController.followUps().data().stream().anyMatch(n -> op.equals(n.operationId()) && "ATTENTION".equals(n.cleanupStatus())));
+    assertFalse(storeController.seen(id, "other-operation").data());
+
+    for (var stranger : List.of(
+        new CurrentIdentity(null, 2L, 1L, null, "admin", null, null, "其他账号", "all", List.of(), List.of("all")),
+        new CurrentIdentity(null, 1L, 2L, null, "admin", null, null, "其他身份", "all", List.of(), List.of("all")))) {
+      SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(stranger, null, List.of()));
+      assertTrue(storeController.followUps().data().stream().noneMatch(n -> op.equals(n.operationId())));
+      assertFalse(storeController.seen(id, op).data());
+    }
+    for (var denied : List.of(
+        new CurrentIdentity(null, 1L, 1L, null, "admin", null, null, "只读用户", "all", List.of(), List.of()),
+        new CurrentIdentity(null, 1L, 1L, null, "admin", 1L, 1L, "门店身份", "all", List.of(), List.of("all")))) {
+      SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(denied, null, List.of()));
+      assertThrows(org.springframework.security.access.AccessDeniedException.class, storeController::followUps);
+      assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> storeController.seen(id, op));
+    }
+
+    identity();
+    assertTrue(storeController.seen(id, op).data());
+    assertTrue(storeController.seen(id, op).data());
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_exit_events WHERE operation_id=? AND reason_code='ATTENTION_SEEN'", Integer.class, op));
+    assertEquals("ATTENTION", stores.deleteResult(id).cleanupStatus());
+    assertTrue(storeController.followUps().data().stream().noneMatch(n -> op.equals(n.operationId())));
+    stores.retryDelete(id);
+    assertTrue(storeController.followUps().data().stream().anyMatch(n -> op.equals(n.operationId())));
+    worker.run();
+    assertEquals("COMPLETE", stores.deleteResult(id).cleanupStatus());
+    assertTrue(storeController.followUps().data().stream().noneMatch(n -> op.equals(n.operationId())));
+  }
+
+  @Test void followUpsRespectTheOriginalCreatorWhenTheOperatorScopeNarrows() {
+    long id = store();
+    long creator = IDS.incrementAndGet();
+    jdbc.update("INSERT INTO accounts(id,display_name) VALUES (?,'其他创建人')", creator);
+    jdbc.update("UPDATE stores SET created_by_account_id=? WHERE id=?", creator, id);
+    String op = stores.deleteStore(id, stores.previewDelete(id).planHash()).operationId();
+    jdbc.update("UPDATE store_exit_tasks SET status='blocked' WHERE operation_id=?", op);
+    var limited = new CurrentIdentity(null, 1L, 1L, null, "admin", null, null, "本人", "self", List.of(), List.of("all"));
+    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(limited, null, List.of()));
+    assertTrue(storeController.followUps().data().stream().noneMatch(n -> op.equals(n.operationId())));
+    assertFalse(storeController.seen(id, op).data());
+    identity();
+    assertTrue(storeController.followUps().data().stream().anyMatch(n -> op.equals(n.operationId())));
+    stores.retryDelete(id);
+    worker.run();
   }
 
   private long store() {

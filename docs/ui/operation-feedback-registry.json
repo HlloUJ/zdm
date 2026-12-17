@@ -1566,7 +1566,7 @@
       }
     },
     "src/pages/tenant/store/index.vue": {
-      "script": "f8f173f471839f83c4374326587dc109e6b31bb5238cc43ebeb4991a26eae049",
+      "script": "39db8194dcc19b43521b5c548db292f4e0f997a7d41e5059a5728f524d0d5f95",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeFormDialog": "view",
@@ -1586,7 +1586,8 @@
         "confirm → handleConfirm": "single",
         "confirm → handleLevelSubmitOnce": "form",
         "confirm → handleSubmitOnce": "form",
-        "popup-visible-change → handleShopTypePopupVisibleChange": "view"
+        "popup-visible-change → handleShopTypePopupVisibleChange": "view",
+        "closed → resultClosed": "view"
       }
     },
     "src/pages/finished-stock/store/StoreBatchCategoryDialog.vue": {
@@ -2006,7 +2007,7 @@
       "actions": {}
     },
     "src/pages/tenant/store/StoreDeleteNotice.vue": {
-      "script": "64062f74dc934056f869cf3e48db06f5bf60cb36fddcec63fcc1e153f7043ab8",
+      "script": "0f454a8b6193d5ac10abef1f9d6a1a89158b92f9045cc950f86920b22090d535",
       "actions": {}
     }
   },
@@ -2057,7 +2058,7 @@
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",
-    "backend/src/main/java/com/zdm/platform/store/StoreController.java": "8c26cd07e8bcf4dc1b783cad9d8501c87def0b3bdc795d737c2314c10ff672f3",
+    "backend/src/main/java/com/zdm/platform/store/StoreController.java": "b923b78edc621734d9b53cadf7a6a6e3780cb336bdcc433810d6e7731561f79f",
     "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java": "54cf63e6fa20a16cccfe9f88c90a0f63cccc6be542bb289f42817be87ea49c60",
     "backend/src/main/java/com/zdm/platform/store/StoreService.java": "d268b7e8bff0478b383c8273f59d3bc785a795281988745ccf55556291ee184c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierController.java": "7251cf378eab1deddffc33dceb6d5a11c8a22163ec2aca46762bfce44e40984c",
@@ -2089,7 +2090,7 @@
     "src/services/storeFinishedStock.ts": "2ff4e0eb28ddd1a1aaae43ea0aa48e54e76c880ad884d902b3d9f3c2f255219f",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
     "src/services/storeSelectionCenter.ts": "50c54c319bca47267cf5925e8d0964e4a2ddd7a2df30071ea68eabdc0e73666b",
-    "src/services/stores.ts": "42280b785248b1a77de0dba817561493424e9735ce366a3ee2022a50adead3f2",
+    "src/services/stores.ts": "9231cfd625a63020be31ec618800b3054cead18a936bdf2cf7a1b48f57ebd8a5",
     "src/services/suppliers.ts": "f5579765b4b38f877224844aebae45b01fb96f416025ebf2c8f46561fc032d1b",
     "src/services/templateVersions.ts": "42e913c2dbedd6d4d02f03496d3506a1b90026d5765489690684d3c0baf53114",
     "src/utils/submitValidation.ts": "9c992f808de42cf274883ec1df1c857d3594fc912056070c335b03f783182d81",
@@ -9469,7 +9470,7 @@
     },
     "src/pages/tenant/store/index.vue": {
       "baseSha256": "ce460c541cca46dd8c013e1fef94ef5f1679f1cd7b8dd61e59e40494eccec00f",
-      "patchCount": 38,
+      "patchCount": 44,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9643,6 +9644,30 @@
         {
           "before": "  deletePlanHash.value = '';\n});",
           "after": "  deletePlanHash.value = '';\n  deletePreview.value = null;\n});"
+        },
+        {
+          "before": "      :header=\"`门店“${deletedStoreName}”已删除`\"",
+          "after": "      :header=\"`门店“${deleteResult?.storeName ?? ''}”已删除`\"\n      @closed=\"resultClosed\""
+        },
+        {
+          "before": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />",
+          "after": "      <StoreDeleteNotice\n        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"\n      />"
+        },
+        {
+          "before": "  type StoreExitPreview,\n  type StoreExitResult,\n  listStores,",
+          "after": "  type StoreExitPreview,\n  listStores,"
+        },
+        {
+          "before": "import StoreDeleteNotice from './StoreDeleteNotice.vue';",
+          "after": "import StoreDeleteNotice from './StoreDeleteNotice.vue';\nimport { useStoreDeleteResults } from './useStoreDeleteResults';"
+        },
+        {
+          "before": "const deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);\nconst deleteResultVisible = ref(false);",
+          "after": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(\n  canDelete,\n  () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,\n);"
+        },
+        {
+          "before": "        deletedStoreName.value = storeName;\n        deleteResult.value = result;\n        deleteResultVisible.value = true;",
+          "after": "        showDeleteResult(storeName, result);"
         }
       ]
     },

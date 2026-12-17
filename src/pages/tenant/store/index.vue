@@ -255,13 +255,19 @@
     </AdminConfirmDialog>
     <AdminDialog
       v-model:visible="deleteResultVisible"
-      :header="`门店“${deletedStoreName}”已删除`"
+      :header="`门店“${deleteResult?.storeName ?? ''}”已删除`"
+      @closed="resultClosed"
       :width="deleteDialogWidth"
       confirm-function="close"
       :confirmation="{ kind: 'none' }"
       :footer="false"
     >
-      <StoreDeleteNotice v-if="deleteResult" :key="deleteResult.operationId" :cleanup-status="deleteResult.cleanupStatus" />
+      <StoreDeleteNotice
+        v-if="deleteResult"
+        :key="deleteResult.operationId"
+        :cleanup-status="deleteResult.cleanupStatus"
+        :refresh-failed="refreshFailed"
+      />
     </AdminDialog>
   </div>
 </template>
@@ -298,7 +304,6 @@ import {
   deleteStore,
   getStorePurgePreview,
   type StoreExitPreview,
-  type StoreExitResult,
   listStores,
   restoreStore,
   updateStore,
@@ -308,6 +313,7 @@ import {
 } from '@/services/stores';
 import { sortByCreatedAtDesc } from '@/services/recordSorting';
 import StoreDeleteNotice from './StoreDeleteNotice.vue';
+import { useStoreDeleteResults } from './useStoreDeleteResults';
 import { listTenants, type TenantRecord } from '@/services/tenants';
 import { listStoreLevelOptions, type StoreLevelRecord } from '@/services/storeLevels';
 import {
@@ -744,9 +750,10 @@ const openRestoreConfirm = (row: StoreItem) => operations.check(`restore:${row.i
 const deleteDialogWidth = 'min(508px, 94vw)';
 const deletePreview = ref<StoreExitPreview | null>(null);
 const deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);
-const deletedStoreName = ref('');
-const deleteResult = ref<StoreExitResult | null>(null);
-const deleteResultVisible = ref(false);
+const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(
+  canDelete,
+  () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,
+);
 const deletePlanHash = ref('');
 const openDeleteConfirm = (row: StoreItem) => operations.check(`delete:${row.id}`, async () => {
   const preview = await getStorePurgePreview(row.id);
@@ -785,9 +792,7 @@ const handleConfirm = async () => {
         const storeName = deletePreview.value?.storeName ?? target.shopName;
         const result = await deleteStore(target.id, deletePlanHash.value);
         if (!current()) return;
-        deletedStoreName.value = storeName;
-        deleteResult.value = result;
-        deleteResultVisible.value = true;
+        showDeleteResult(storeName, result);
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
       } else if (operationType === 'archive') {
         await archiveStore(target.id);

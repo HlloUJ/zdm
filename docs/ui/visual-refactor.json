@@ -20799,6 +20799,48 @@
           "reason": "门店彻底删除提示采用已选 02 图标分组稿，展示本次预检及处理结果，保留原权限、校验和请求。",
           "before": "  deletePlanHash.value = '';\n});",
           "after": "  deletePlanHash.value = '';\n  deletePreview.value = null;\n});"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "      :header=\"`门店“${deletedStoreName}”已删除`\"",
+          "after": "      :header=\"`门店“${deleteResult?.storeName ?? ''}”已删除`\"\n      @closed=\"resultClosed\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "      <StoreDeleteNotice v-if=\"deleteResult\" :key=\"deleteResult.operationId\" :cleanup-status=\"deleteResult.cleanupStatus\" />",
+          "after": "      <StoreDeleteNotice\n        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"\n      />"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "  type StoreExitPreview,\n  type StoreExitResult,\n  listStores,",
+          "after": "  type StoreExitPreview,\n  listStores,"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "import StoreDeleteNotice from './StoreDeleteNotice.vue';",
+          "after": "import StoreDeleteNotice from './StoreDeleteNotice.vue';\nimport { useStoreDeleteResults } from './useStoreDeleteResults';"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "const deletedStoreName = ref('');\nconst deleteResult = ref<StoreExitResult | null>(null);\nconst deleteResultVisible = ref(false);",
+          "after": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(\n  canDelete,\n  () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,\n);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
+          "before": "        deletedStoreName.value = storeName;\n        deleteResult.value = result;\n        deleteResultVisible.value = true;",
+          "after": "        showDeleteResult(storeName, result);"
         }
       ]
     },
