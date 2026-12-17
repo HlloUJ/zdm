@@ -2926,14 +2926,18 @@ for (const submittedBeforeCreation of [false, true]) {
     const submit = page
       .locator('.form-shell .form-submit-bar')
       .getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true });
-    if (submittedBeforeCreation) await submit.click();
+    if (submittedBeforeCreation) {
+      await submit.click();
+      await expect(page.getByPlaceholder('请输入商品名称', { exact: true }).locator('..')).toHaveClass(/t-is-error/);
+    }
     await page.getByRole('button', { name: '创建规格', exact: true }).click();
-    await page.getByPlaceholder('请输入商品规格').fill('新规格');
-    await page
-      .locator('.t-dialog:visible')
-      .getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true })
-      .click();
+    const dialog = page.locator('.t-dialog:visible').filter({ hasText: '创建商品规格' });
+    await waitForOpenedDialog(dialog);
+    await dialog.getByPlaceholder('请输入商品规格').fill('新规格');
+    await dialog.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+    await expect(dialog).toBeHidden();
     const table = page.locator('.spec-table-block');
+    await expect(table.getByText('新规格', { exact: true })).toBeVisible();
     const cost = table.getByPlaceholder('请输入价格', { exact: true });
     const quantity = table.locator('.quantity-editor input');
     await cost.focus();
