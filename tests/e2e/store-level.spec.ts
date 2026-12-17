@@ -1,6 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { installAdminApiMocks } from './admin-api-mocks';
+
+async function checkPriceLabels(dialog: Locator) {
+  const labels = dialog.locator('.t-form__label').filter({ hasText: '价格系数' });
+  await expect(labels).toHaveCount(3);
+  for (const label of await labels.all()) {
+    const gap = await label.evaluate((column) => {
+      const end = column.querySelector('label')!.getBoundingClientRect().right;
+      const input = column.parentElement!.querySelector('.t-input')!.getBoundingClientRect().left;
+      // The opening transition scales both client rectangles, but not the CSS padding.
+      const scale = column.getBoundingClientRect().width / column.offsetWidth;
+      return (input - end) / scale - parseFloat(getComputedStyle(column).paddingRight);
+    });
+    expect(gap).toBeGreaterThanOrEqual(-1);
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -36,6 +51,7 @@ test('manages store levels under tenant store base data', async ({ page }) => {
   await expect(dialog.getByText('级别编码', { exact: true })).toHaveCount(0);
   await expect(dialog.locator('.t-input-number')).toHaveCount(0);
   await expect(dialog.locator('.t-form__label--required')).toHaveCount(4);
+  await checkPriceLabels(dialog);
   await dialog.getByPlaceholder('请输入级别名称').fill('4级');
   await dialog.getByRole('button', { name: '确认新增' }).click();
   for (const type of ['成品', '配件', '大板']) {
@@ -129,7 +145,7 @@ test('hides store level operations without their permissions', async ({ page }) 
 });
 
 test('仅配件调价先预览，保留手动价格且只提交变更的系数', async ({page})=>{
-  const record = {id:11,name:'城市中心店',status:'disabled',storeCount:0,pendingPrices:['finished','slab'],coefficients:{finished:1.1,accessory:1.2}};
+  const record = {id:11,name:'城市中心店',status:'disabled',storeCount:0,coefficients:{finished:1.1,accessory:1.2,slab:2}};
   await page.route('**/api/admin/store-levels',route=>route.fulfill({json:{code:0,data:[record]}}));
   await page.route('**/api/admin/store-levels/11/price-impact',route=>route.fulfill({json:{code:0,data:{accessory:{automatic:9,manual:3,total:12}}}}));
   const writes:unknown[]=[];
@@ -140,6 +156,10 @@ test('仅配件调价先预览，保留手动价格且只提交变更的系数',
   await page.goto('/store-level-management');
   await page.getByRole('row').filter({hasText:'城市中心店'}).getByText('编辑').click();
   const dialog=page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别'});
+  await checkPriceLabels(dialog);
+  await expect(page.getByText('待核实', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByPlaceholder('请输入成品价格系数').fill('1.10');
   await dialog.getByPlaceholder('请输入配件价格系数').fill('1.65');
   await dialog.locator('.t-dialog__footer .t-button--theme-primary').click();
   const impact=page.locator('.zdm-admin-confirm-dialog:visible');

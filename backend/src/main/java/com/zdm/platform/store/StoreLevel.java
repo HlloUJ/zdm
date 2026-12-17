@@ -24,8 +24,6 @@ public class StoreLevel extends BaseEntity implements com.zdm.platform.security.
   @TableField(exist = false)
   public java.util.Map<String, java.math.BigDecimal> previousCoefficients = new java.util.LinkedHashMap<>();
   @TableField(exist = false)
-  public java.util.List<String> pendingPrices = new java.util.ArrayList<>();
-  @TableField(exist = false)
   public long storeCount;
 
   public String getName() {

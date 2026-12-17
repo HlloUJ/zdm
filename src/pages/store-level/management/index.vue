@@ -62,7 +62,6 @@
             </template>
             <template v-for="item in visiblePrices" :key="item.key" #[item.key]="{ row }">
               {{ row.coefficients?.[item.key] ?? '—' }}
-              <t-tag v-if="row.pendingPrices?.includes(item.key)" theme="warning" variant="light">待核实</t-tag>
             </template>
             <template #operation="{ row }">
               <div class="table-actions">
@@ -110,7 +109,7 @@
       @cancel="closeForm"
       @close="closeForm"
     >
-      <t-form ref="formRef" :data="formData" :rules="formRules" label-width="100px" colon>
+      <t-form ref="formRef" :data="formData" :rules="formRules" label-width="128px" colon>
         <t-form-item label="级别名称" name="name"
           ><t-input v-model="formData.name" :disabled="!!editingId && !canEdit" clearable placeholder="请输入级别名称"
         /></t-form-item>
@@ -118,12 +117,6 @@
           <DecimalInput v-model="formData[item.key]" plain :decimal-places="2"
             :disabled="!!editingId && !editablePrices(original).includes(item)"
             :placeholder="'请输入' + item.label + '价格系数'" />
-          <template v-if="original?.pendingPrices?.includes(item.key)" #help>
-            <t-checkbox v-if="editablePrices(original).includes(item)" v-model="verifiedPrices[item.key]">
-              核实并按此系数补齐{{ item.label }}价格
-            </t-checkbox>
-            <span v-else>历史配置或自动价待核实</span>
-          </template>
         </t-form-item>
         <t-form-item label="备注" name="remark"
           ><t-textarea v-model="formData.remark" :disabled="!!editingId && !canEdit" placeholder="请输入备注" :maxlength="100" :autosize="{}"
@@ -225,10 +218,10 @@ const allowed = (key: Commodity, action: string) =>
   hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);
 const visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));
 const editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>
-  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.pendingPrices?.includes(key) && allowed(key, 'create'));
+  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.coefficients?.[key] === null && allowed(key, 'create'));
 const original = ref<LevelItem | null>(null);
 const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||
-  original.value.coefficients?.[key] != null || original.value.pendingPrices?.includes(key)));
+  original.value.coefficients?.[key] !== undefined));
 const deletion = ref<PriceImpact>();
 const impactVisible = ref(false);
 const impactLines = ref<string[]>([]);
@@ -316,7 +309,6 @@ const handleReset = () => {
 const formRef = ref<FormInstanceFunctions>();
 const formVisible = ref(false);
 const editingId = ref<number | null>(null);
-const verifiedPrices = ref<Partial<Record<Commodity, boolean>>>({});
 const formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });
 const formRules: Record<string, FormRule[]> = {
   name: [{ required: true, message: '请输入级别名称', type: 'error' }],
@@ -325,7 +317,6 @@ const formRules: Record<string, FormRule[]> = {
 const priceChanged = (key: Commodity) => {
   const row = original.value;
   if (!row) return true;
-  if (row.pendingPrices?.includes(key) && verifiedPrices.value[key]) return true;
   const value = formData[key];
   const before = row.coefficients?.[key];
   return value == null || value === '' ? before != null : before == null || Number(value) !== before;
@@ -337,7 +328,6 @@ for (const { key, label } of prices) {
   ];
 }
 const openCreate = () => {
-  verifiedPrices.value = {};
   original.value = null;
   for (const {key} of prices) formData[key] = undefined;
   editingId.value = null;
@@ -345,9 +335,8 @@ const openCreate = () => {
   formVisible.value = true;
 };
 const openEdit = (row: LevelItem) => {
-  verifiedPrices.value = {};
   original.value = row;
-  for (const {key} of prices) formData[key] = row.coefficients?.[key];
+  for (const {key} of prices) formData[key] = row.coefficients?.[key] ?? undefined;
   editingId.value = row.id;
   Object.assign(formData, { name: row.name, remark: row.remark ?? '' });
   formVisible.value = true;
@@ -391,7 +380,7 @@ const submitLevel = async (accepted?: StoreLevelPayload) => {
   const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;
   for (const {key} of changes) {
     payload.coefficients[key] = Number(formData[key]);
-    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];
+    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;
   }
   const reportFieldError = beginSubmitLevelFeedback();
   try {

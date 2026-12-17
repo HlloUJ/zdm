@@ -19852,6 +19852,69 @@
           "stage": "before-migrations",
           "before": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>\n        <p v-for=\"item in prices\" :key=\"item.key\">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>\n        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n",
           "after": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后，将同步移除商品中，对应的门店级别价格（包含手动定价）。但商品信息、库存、其他门店级别价格、及历史成交记录不受影响。</p>\n        <p>受影响商品范围：</p>\n        <t-table\n          row-key=\"key\"\n          size=\"small\"\n          bordered\n          :data=\"prices.map(({ key, label }) => ({\n            key, label: key === 'finished' ? '成品现货' : label, count: deletion?.[key]?.total,\n          }))\"\n          :columns=\"[{ colKey: 'label', title: '商品类型' }, { colKey: 'count', title: '受影响数量', align: 'right' }]\"\n        >\n          <template #count=\"{ row }\">{{ row.count == null ? '—' : row.count + ' 条' }}</template>\n        </t-table>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        <p>是否停用门店级别“{{ confirmRow?.name }}”？</p>\n        <p>停用后，新增门店无法选择该级别，但已关联该门店级别的商家、及商品，仍可正常运营。</p>\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n              <t-tag v-if=\"row.pendingPrices?.includes(item.key)\" theme=\"warning\" variant=\"light\">待核实</t-tag>\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n",
+          "after": "            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"100px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n",
+          "after": "      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"128px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n            <t-checkbox v-if=\"editablePrices(original).includes(item)\" v-model=\"verifiedPrices[item.key]\">\n              核实并按此系数补齐{{ item.label }}价格\n            </t-checkbox>\n            <span v-else>历史配置或自动价待核实</span>\n          </template>\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n",
+          "after": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.pendingPrices?.includes(key) && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] != null || original.value.pendingPrices?.includes(key)));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\n",
+          "after": "  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.coefficients?.[key] === null && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst verifiedPrices = ref<Partial<Record<Commodity, boolean>>>({});\nconst formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n",
+          "after": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "const priceChanged = (key: Commodity) => {\n  const row = original.value;\n  if (!row) return true;\n  if (row.pendingPrices?.includes(key) && verifiedPrices.value[key]) return true;\n  const value = formData[key];\n  const before = row.coefficients?.[key];\n  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n",
+          "after": "const priceChanged = (key: Commodity) => {\n  const row = original.value;\n  if (!row) return true;\n  const value = formData[key];\n  const before = row.coefficients?.[key];\n  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "  ];\n}\nconst openCreate = () => {\n  verifiedPrices.value = {};\n  original.value = null;\n  for (const {key} of prices) formData[key] = undefined;\n  editingId.value = null;\n",
+          "after": "  ];\n}\nconst openCreate = () => {\n  original.value = null;\n  for (const {key} of prices) formData[key] = undefined;\n  editingId.value = null;\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  verifiedPrices.value = {};\n  original.value = row;\n  for (const {key} of prices) formData[key] = row.coefficients?.[key];\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n",
+          "after": "  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  original.value = row;\n  for (const {key} of prices) formData[key] = row.coefficients?.[key] ?? undefined;\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n"
+        },
+        {
+          "task": "044",
+          "reason": "044 撤回门店级别人工核实，按反馈为带必填星号的价格系数标签留出原生间距",
+          "stage": "before-migrations",
+          "before": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n",
+          "after": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n"
         }
       ]
     },

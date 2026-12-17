@@ -433,11 +433,16 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
   @ParameterizedTest
   @ValueSource(strings = {"warehouse", "selling", "offShelf"})
   @org.springframework.transaction.annotation.Transactional
-  void dormantMigrationPersistsMissingPricesAndPreservesManualPricesAndProductStatus(String productStatus) throws Exception {
+  void onlyChangedCoefficientUpdatesPricesAndPreservesManualPricesAndProductStatus(String productStatus) throws Exception {
     long id = 99610L;
     prepareLevelPriceFixture(id, "enabled", productStatus);
-    confirmBackfill(id, 200);
-    confirmBackfill(id, 200);
+    saveLevelCoefficient(id, "1.80", 200);
+    assertThat(jdbc.queryForList("SELECT price FROM finished_product_prices WHERE finished_product_id=? ORDER BY sku_id",BigDecimal.class,id))
+        .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
+        .containsExactly(new BigDecimal("1600"),new BigDecimal("2200"));
+    saveLevelCoefficient(id, "2", 200);
+    saveLevelCoefficient(id, "1.8", 200);
+    saveLevelCoefficient(id, "1.8", 200);
     assertThat(jdbc.queryForObject("SELECT status FROM store_levels WHERE id=?",String.class,id)).isEqualTo("disabled");
     assertThat(jdbc.queryForList("SELECT price FROM finished_product_prices WHERE finished_product_id=? ORDER BY sku_id",BigDecimal.class,id))
         .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
@@ -473,11 +478,10 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void dormantMigrationSupportsZeroCoefficientWithoutOverwritingManualPrice() throws Exception {
+  void changingToZeroCoefficientPreservesManualPrice() throws Exception {
     long id = 99610L;
     prepareLevelPriceFixture(id,"enabled","warehouse");
-    jdbc.update("UPDATE finished_markup_configurations SET price_coefficient=0 WHERE id=?",id);
-    confirmBackfill(id, 200);
+    saveLevelCoefficient(id, "0", 200);
     enableStoreLevel(id);
     assertThat(jdbc.queryForList("SELECT price FROM finished_product_prices WHERE finished_product_id=? ORDER BY sku_id",BigDecimal.class,id))
         .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
@@ -485,12 +489,14 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
   }
 
   @Test
-  void failedDormantMigrationRollsBackAllPriceUpdates() throws Exception {
+  void failedCoefficientChangeRollsBackAllPriceUpdates() throws Exception {
     long id = 99620L;
     prepareLevelPriceFixture(id,"enabled","selling");
     try {
       jdbc.update("UPDATE finished_product_guide_prices SET cost_price=9999999999.99 WHERE sku_id=?",id+3);
-      confirmBackfill(id, 500);
+      saveLevelCoefficient(id, "2", 500);
+      assertThat(jdbc.queryForObject("SELECT price_coefficient FROM finished_markup_configurations WHERE id=?",BigDecimal.class,id))
+          .isEqualByComparingTo("1.8");
       assertThat(jdbc.queryForObject("SELECT status FROM store_levels WHERE id=?",String.class,id)).isEqualTo("disabled");
       assertThat(jdbc.queryForList("SELECT price FROM finished_product_prices WHERE finished_product_id=? ORDER BY sku_id",BigDecimal.class,id))
           .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class).containsExactly(new BigDecimal("1600"),new BigDecimal("2200"));
@@ -504,10 +510,10 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     }
   }
 
-  private void confirmBackfill(long id, int expectedStatus) throws Exception {
+  private void saveLevelCoefficient(long id, String value, int expectedStatus) throws Exception {
     BigDecimal coefficient = jdbc.queryForObject("SELECT price_coefficient FROM finished_markup_configurations WHERE id=?", BigDecimal.class, id);
     mvc.perform(put("/api/admin/store-levels/{id}",id).header("Authorization",token)
-        .contentType("application/json").content("{\"name\":\"重新启用价格级别"+id+"\",\"coefficients\":{\"finished\":"+coefficient+
+        .contentType("application/json").content("{\"name\":\"重新启用价格级别"+id+"\",\"coefficients\":{\"finished\":"+value+
             "},\"previousCoefficients\":{\"finished\":"+coefficient+"}}"))
         .andExpect(status().is(expectedStatus));
   }

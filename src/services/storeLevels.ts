@@ -5,8 +5,7 @@ export type Coefficients = Partial<Record<Commodity, number>>;
 export type PriceImpact = Record<Commodity, { automatic: number; manual: number; total: number; missing: number }>;
 
 export interface StoreLevelRecord {
-  coefficients?: Coefficients;
-  pendingPrices?: Commodity[];
+  coefficients?: Partial<Record<Commodity, number | null>>;
   storeCount?: number;
   id: number;
   name: string;

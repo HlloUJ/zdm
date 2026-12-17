@@ -85,8 +85,12 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
         + "WHERE slab_id BETWEEN 810000 AND 819999 AND MOD(slab_id,10)=0 AND store_level_id=?", id);
     var edit = new StoreLevel();
     edit.setName(level.getName());
-    edit.coefficients = java.util.Map.of("slab", new BigDecimal("1.25"));
+    jdbc.update("DELETE FROM slab_prices WHERE slab_id=810001 AND store_level_id=?", id);
     edit.previousCoefficients = java.util.Map.of("slab", BigDecimal.ONE);
+    edit.coefficients = java.util.Map.of("slab", new BigDecimal("1.00"));
+    levels.updateLevel(id, edit);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch, Long.class, id)).isEqualTo(9999);
+    edit.coefficients = java.util.Map.of("slab", new BigDecimal("1.25"));
     levels.updateLevel(id, edit);
     assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=12.50 AND price_source='auto'", Long.class, id)).isEqualTo(9000);
     assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=37 AND price_source='manual'", Long.class, id)).isEqualTo(1000);

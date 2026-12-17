@@ -29,14 +29,13 @@ public class StoreLevelPricing {
     this.visibility = visibility;
   }
 
-  private record Config(Long creator, BigDecimal coefficient, boolean ready) {}
+  private record Config(Long creator, BigDecimal coefficient) {}
   public record Impact(long automatic, long manual, long total, long missing) {}
 
   private Config config(String type, Long id) {
-    return jdbc.query("SELECT created_by_account_id,price_coefficient,status,legacy_seeded FROM "
+    return jdbc.query("SELECT created_by_account_id,price_coefficient FROM "
         + type + "_markup_configurations WHERE store_level_id=?", (rs, row) ->
-        new Config(rs.getObject(1, Long.class), rs.getBigDecimal(2),
-            "enabled".equals(rs.getString(3)) && !rs.getBoolean(4)), id).stream().findFirst().orElse(null);
+        new Config(rs.getObject(1, Long.class), rs.getBigDecimal(2)), id).stream().findFirst().orElse(null);
   }
 
   private static String prices(String type) {
@@ -57,25 +56,14 @@ public class StoreLevelPricing {
             + "WHERE i.operations_deleted=FALSE AND g.cost_price>=0";
   }
 
-  // Read-only diagnosis. Only an explicit edit of this commodity can refresh it.
-  private boolean needsRefresh(String type, Long id) {
-    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM " + priceSource(type)
-        + " AND (p.id IS NULL OR (p.price_source='auto' AND EXISTS(SELECT 1 FROM " + type
-        + "_markup_configurations c WHERE c.id=p.source_configuration_id AND c.store_level_id=p.store_level_id "
-        + "AND (p.price_coefficient<>c.price_coefficient OR p.price<>ROUND("
-        + (type.equals("slab") ? "i" : "p") + ".cost_price*c.price_coefficient,2))))))", Boolean.class, id));
-  }
-
   public void describe(StoreLevel level) {
     level.storeCount = jdbc.queryForObject("SELECT COUNT(*) FROM stores WHERE store_level_id=?", Long.class, level.getId());
     for (String type : TYPES) {
       if (!guard.hasPermission(PREFIX + type + ".view")) continue;
       var config = config(type, level.getId());
-      if (config != null) {
-        if (!DataScope.canAccess(guard.identity(), config.creator())) continue;
-        level.coefficients.put(type, config.coefficient());
-      }
-      if (config == null || !config.ready() || needsRefresh(type, level.getId())) level.pendingPrices.add(type);
+      if (config != null && !DataScope.canAccess(guard.identity(), config.creator())) continue;
+      // A visible, unconfigured type has a null value. Out-of-scope types stay absent.
+      level.coefficients.put(type, config == null ? null : config.coefficient());
     }
   }
 
@@ -107,7 +95,7 @@ public class StoreLevelPricing {
     var input = level.coefficients;
     if (input == null || !TYPES.containsAll(input.keySet())) throw new IllegalArgumentException("价格系数不正确");
     if (creating) guard.requirePermission(LEVEL + "create");
-    // Historic gaps are resolved explicitly. A metadata-only change must never activate prices.
+    // A metadata-only edit must not write prices.
     if (!creating && input.isEmpty()) return;
     for (String type : TYPES) {
       Long id = level.getId();
@@ -131,7 +119,7 @@ public class StoreLevelPricing {
         var previous = level.previousCoefficients == null ? null : level.previousCoefficients.get(type);
         if (previous == null || previous.compareTo(current.coefficient()) != 0)
           throw new OperationBlockedException("价格配置已变更，请刷新后重试");
-        if (current.ready() && value.compareTo(current.coefficient()) == 0 && !needsRefresh(type, id)) continue;
+        if (value.compareTo(current.coefficient()) == 0) continue;
         jdbc.update("UPDATE " + type + "_markup_configurations SET price_coefficient=?,status='enabled',legacy_seeded=FALSE "
             + "WHERE store_level_id=?", value, id);
       }
