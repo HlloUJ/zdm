@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/accessory-markup-configurations")
 public class AccessoryMarkupConfigurationController {
-  private static final String PREFIX = "admin.product-data-center.markup-configuration.accessory";
+  private static final String LEVEL_VIEW = "admin.tenant.store-level-management.view";
   private final AccessoryMarkupConfigurationService service;
   private final PermissionGuard permissionGuard;
 
@@ -22,18 +22,16 @@ public class AccessoryMarkupConfigurationController {
 
   @GetMapping
   public ApiResponse<List<AccessoryMarkupConfiguration>> list() {
-    permissionGuard.requirePermission(permission("view"));
+    permissionGuard.requirePermission(LEVEL_VIEW);
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(false)));
   }
 
   @GetMapping("/options")
   public ApiResponse<List<AccessoryMarkupConfiguration>> options() {
     if (!permissionGuard.hasView("admin.accessory-management")) {
-      permissionGuard.requireAnyPermission(permission("view"), "admin.accessory-management.create",
+      permissionGuard.requireAnyPermission(LEVEL_VIEW, "admin.accessory-management.create",
           "admin.accessory-management.edit");
     }
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(true)));
   }
-
-  private String permission(String action) { return PREFIX + "." + action; }
 }

@@ -177,8 +177,16 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L);
     assertThat(slabs.getById(99601L).getOperationsDeleted()).isFalse();
     assertThat(slabs.getById(99601L).getStatus()).isEqualTo("warehouse");
-    assertThat(prices.listPrices(99601L)).isEmpty();
-    assertThatThrownBy(() -> prices.requireCompletePrices(99601L)).hasMessageContaining("请完善全部大板价格");
+    if (disabledConfiguration) {
+      prices.requireCompletePrices(99601L);
+      assertThat(prices.listPrices(99601L)).singleElement().satisfies(row -> {
+        assertThat(row.getPriceSource()).isEqualTo("auto");
+        assertThat(row.getPrice()).isEqualByComparingTo("14");
+      });
+    } else {
+      assertThat(prices.listPrices(99601L)).isEmpty();
+      assertThatThrownBy(() -> prices.requireCompletePrices(99601L)).hasMessageContaining("请完善全部大板价格");
+    }
     identity("admin", "all", "all");
     var price = new SlabPrice();
     price.setStoreLevelId(99609L);
@@ -192,8 +200,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE slab_inventory SET cost_price=20 WHERE id=99601");
     sqlSession.clearCache();
     lifecycle.reprice(ProductLifecycleService.Kind.SLAB,99601L);
-    assertThat(prices.listPrices(99601L).getFirst().getPriceCoefficient()).isEqualByComparingTo("1.5");
-    assertThat(prices.listPrices(99601L).getFirst().getPrice()).isEqualByComparingTo("30");
+    assertThat(prices.listPrices(99601L).getFirst().getPriceCoefficient()).isEqualByComparingTo(disabledConfiguration ? "1.4" : "1.5");
+    assertThat(prices.listPrices(99601L).getFirst().getPrice()).isEqualByComparingTo(disabledConfiguration ? "28" : "30");
   }
 
   @ParameterizedTest
@@ -219,7 +227,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   }
 
   @ParameterizedTest
-  @CsvSource({"enabled,enabled,true", "disabled,enabled,true", "enabled,disabled,false", "disabled,disabled,false"})
+  @CsvSource({"enabled,enabled,true", "disabled,enabled,true", "enabled,disabled,true", "disabled,disabled,true"})
   void validatedConfigurationBackfillsBothEnabledAndDisabledStoreLevels(String levelStatus, String configurationStatus, boolean shouldBackfill) {
     fixture("warehouse", "selling", false, 1L);
     identity("admin", "all", "all");
@@ -243,7 +251,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   }
 
   @ParameterizedTest
-  @CsvSource({"enabled,false,10,true", "enabled,false,0,true", "disabled,false,10,false", "enabled,true,10,false", "missing,false,10,false"})
+  @CsvSource({"enabled,false,10,true", "enabled,false,0,true", "disabled,false,10,true", "enabled,true,10,false", "missing,false,10,false"})
   void levelStatusAloneDoesNotRepriceButExplicitSyncUsesOnlyVerifiedConfiguration(
       String configurationStatus, boolean legacySeeded, int cost, boolean shouldBackfill) {
     fixture("warehouse", "selling", false, 1L);

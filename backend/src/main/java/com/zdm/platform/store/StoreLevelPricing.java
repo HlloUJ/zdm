@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 /** Coefficients belong to the level. Keep existing configuration IDs and price provenance. */
 @Component
 public class StoreLevelPricing {
-  private static final String PREFIX = "admin.product-data-center.markup-configuration.";
   private static final String LEVEL = "admin.tenant.store-level-management.";
   private static final List<String> TYPES = List.of("finished", "accessory", "slab");
   private final JdbcTemplate jdbc;
@@ -50,7 +49,6 @@ public class StoreLevelPricing {
   public void describe(StoreLevel level) {
     level.storeCount = jdbc.queryForObject("SELECT COUNT(*) FROM stores WHERE store_level_id=?", Long.class, level.getId());
     for (String type : TYPES) {
-      if (!guard.hasPermission(PREFIX + type + ".view")) continue;
       var config = config(type, level.getId());
       if (config != null && !DataScope.canAccess(guard.identity(), config.creator())) continue;
       // A visible, unconfigured type has a null value. Out-of-scope types stay absent.
@@ -62,11 +60,13 @@ public class StoreLevelPricing {
     platform();
     Map<String, Impact> result = new LinkedHashMap<>();
     for (String type : TYPES) {
-      guard.requirePermission(PREFIX + type + ".delete");
+      String activeVariant = type.equals("slab") ? "" :
+          " JOIN " + type + "_product_variants v ON v.id=p.sku_id AND v." + type
+              + "_product_id=p." + type + "_product_id AND v.spec_deleted=FALSE";
       var current = config(type, id);
       if (current != null) DataScope.requireAccess(guard.identity(), current.creator());
       result.put(type, jdbc.queryForObject("SELECT SUM(p.price_source='auto'),SUM(p.price_source='manual'),COUNT(*) FROM "
-          + prices(type) + " p WHERE p.store_level_id=?",
+          + prices(type) + " p" + activeVariant + " WHERE p.store_level_id=?",
           (rs, row) -> new Impact(rs.getLong(1), rs.getLong(2), rs.getLong(3), 0L), id));
     }
     return result;
@@ -76,7 +76,7 @@ public class StoreLevelPricing {
     platform();
     var input = level.coefficients;
     if (input == null || !TYPES.containsAll(input.keySet())) throw new IllegalArgumentException("价格系数不正确");
-    if (creating) guard.requirePermission(LEVEL + "create");
+    guard.requirePermission(LEVEL + (creating ? "create" : "edit"));
     // A metadata-only edit must not write prices.
     if (!creating && input.isEmpty()) return;
     for (String type : TYPES) {
@@ -86,8 +86,6 @@ public class StoreLevelPricing {
         // An omitted historical configuration must never be enabled by a different commodity edit.
         continue;
       }
-      guard.requirePermission(PREFIX + type + ".view");
-      guard.requirePermission(PREFIX + type + (current == null ? ".create" : ".edit"));
       BigDecimal value = input.get(type);
       if (value == null || value.signum() < 0 || value.stripTrailingZeros().scale() > 2 || value.compareTo(BigDecimal.valueOf(1000)) >= 0) {
         throw new FieldValidationException(type, "请输入正确的价格系数");
@@ -102,7 +100,7 @@ public class StoreLevelPricing {
         if (previous == null || previous.compareTo(current.coefficient()) != 0)
           throw new OperationBlockedException("价格配置已变更，请刷新后重试");
         if (value.compareTo(current.coefficient()) == 0) continue;
-        jdbc.update("UPDATE " + type + "_markup_configurations SET price_coefficient=?,status='enabled',legacy_seeded=FALSE "
+        jdbc.update("UPDATE " + type + "_markup_configurations SET price_coefficient=?,legacy_seeded=FALSE "
             + "WHERE store_level_id=?", value, id);
       }
       if (!creating) visibility.refresh(id, type);

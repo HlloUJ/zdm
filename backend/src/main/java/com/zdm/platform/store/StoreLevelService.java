@@ -70,11 +70,6 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     payload.setSortOrder(existing.getSortOrder());
     payload.setCreatedByAccountId(existing.getCreatedByAccountId());
     normalizeAndValidate(payload, id);
-    if (payload.coefficients == null || payload.coefficients.isEmpty()
-        || !existing.getName().equals(payload.getName())
-        || !java.util.Objects.equals(java.util.Objects.toString(existing.getRemark(), ""), java.util.Objects.toString(payload.getRemark(), ""))) {
-      guard.requirePermission("admin.tenant.store-level-management.edit");
-    }
     updateById(payload);
     pricing.save(payload, false);
     if (!existing.getName().equals(payload.getName())) {
@@ -226,15 +221,7 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
 
   private boolean isPriceConfigured(String table, Long levelId) {
     Integer count = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM " + table + " WHERE store_level_id = ?",
-        Integer.class,
-        levelId);
-    return count != null && count > 0;
-  }
-
-  private boolean isPriceConfigurationEnabled(String table, Long levelId) {
-    Integer count = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM " + table + " WHERE store_level_id = ? AND status = 'enabled'",
+        "SELECT COUNT(*) FROM " + table + " WHERE store_level_id = ? AND legacy_seeded=FALSE AND price_coefficient >= 0",
         Integer.class,
         levelId);
     return count != null && count > 0;
@@ -247,9 +234,7 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
       level.setFinishedPriceConfigured(finished);
       level.setSlabPriceConfigured(slab);
       level.setPriceComplete(
-          isPriceConfigurationEnabled("accessory_markup_configurations", level.getId())
-              && isPriceConfigurationEnabled("finished_markup_configurations", level.getId())
-              && isPriceConfigurationEnabled("slab_markup_configurations", level.getId()));
+          finished && slab && isPriceConfigured("accessory_markup_configurations", level.getId()));
     });
     return levels;
   }

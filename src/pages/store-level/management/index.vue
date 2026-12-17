@@ -60,12 +60,12 @@
                 row.status === 'normal' ? '启用' : '停用'
               }}</t-tag>
             </template>
-            <template v-for="item in visiblePrices" :key="item.key" #[item.key]="{ row }">
+            <template v-for="item in prices" :key="item.key" #[item.key]="{ row }">
               {{ row.coefficients?.[item.key] ?? '—' }}
             </template>
             <template #operation="{ row }">
               <div class="table-actions">
-                <t-link v-if="canEdit || editablePrices(row).length" :theme="buttonTheme('edit')" hover="color" @click="openEdit(row)">编辑</t-link>
+                <t-link v-if="canEdit" :theme="buttonTheme('edit')" hover="color" @click="openEdit(row)">编辑</t-link>
                 <t-link
                   v-if="canToggle"
                   :theme="buttonTheme(row.status === 'normal' ? 'disable' : 'enable')"
@@ -115,7 +115,7 @@
         /></t-form-item>
         <t-form-item v-for="item in formPrices" :key="item.key" :label="item.label + '价格系数'" :name="item.key" required-mark>
           <DecimalInput v-model="formData[item.key]" plain :decimal-places="2"
-            :disabled="!!editingId && !editablePrices(original).includes(item)"
+            :disabled="!!editingId && !canEdit"
             :placeholder="'请输入' + item.label + '价格系数'" />
         </t-form-item>
         <t-form-item label="备注" name="remark"
@@ -204,20 +204,15 @@ const prices = [
   { key: 'accessory', label: '配件' },
   { key: 'slab', label: '大板' },
 ] as const;
-const allowed = (key: Commodity, action: string) =>
-  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);
-const visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));
-const editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>
-  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.coefficients?.[key] === null && allowed(key, 'create'));
 const original = ref<LevelItem | null>(null);
-const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||
+const formPrices = computed(() => prices.filter(({key}) => !original.value ||
   original.value.coefficients?.[key] !== undefined));
 const deletion = ref<PriceImpact>();
-const canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));
+const canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));
 const canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));
 const canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));
-const canDelete = computed(() => prices.every(({key}) => allowed(key, 'delete')) && hasPermission(loginUser.value, `${permissionPrefix}.delete`));
+const canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));
 const listRequest = useContentRequest();
 const loading = listRequest.pending;
 const tableData = ref<LevelItem[]>([]);
@@ -228,7 +223,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),
   { colKey: 'index', title: '序号', width: 88, align: 'left' },
   { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },
-  ...visiblePrices.value.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),
+  ...prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),
   { colKey: 'storeCount', title: '关联门店数量', width: 130 },
   { colKey: 'status', title: '状态', width: 120 },
   { colKey: 'createdByName', title: '创建人', width: 120 },
@@ -311,7 +306,7 @@ const priceChanged = (key: Commodity) => {
 };
 for (const { key, label } of prices) {
   formRules[key] = [
-    { validator: (v) => !priceChanged(key) || (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },
+    { validator: (v) => (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },
     { validator: (v) => !priceChanged(key) || /^\d{1,3}(\.\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },
   ];
 }
@@ -362,7 +357,7 @@ const submitLevel = async () => {
   if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);
   const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };
   const row = original.value;
-  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;
+  const changes = row ? formPrices.value.filter(({ key }) => priceChanged(key)) : prices;
   for (const {key} of changes) {
     payload.coefficients[key] = Number(formData[key]);
     if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;

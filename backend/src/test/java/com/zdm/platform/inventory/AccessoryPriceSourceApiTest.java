@@ -64,22 +64,22 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
       "enabled,missing,disabled,false",
       "enabled,enabled,missing,false",
       "enabled,enabled,enabled,true",
-      "enabled,enabled,disabled,false",
+      "enabled,enabled,disabled,true",
       "enabled,disabled,missing,false",
-      "enabled,disabled,enabled,false",
-      "enabled,disabled,disabled,false",
+      "enabled,disabled,enabled,true",
+      "enabled,disabled,disabled,true",
       "disabled,missing,missing,false",
       "disabled,missing,enabled,false",
       "disabled,missing,disabled,false",
       "disabled,enabled,missing,false",
-      "disabled,enabled,enabled,false",
-      "disabled,enabled,disabled,false",
+      "disabled,enabled,enabled,true",
+      "disabled,enabled,disabled,true",
       "disabled,disabled,missing,false",
-      "disabled,disabled,enabled,false",
-      "disabled,disabled,disabled,false"
+      "disabled,disabled,enabled,true",
+      "disabled,disabled,disabled,true"
   })
   @org.springframework.transaction.annotation.Transactional
-  void storeLevelPriceCompletenessRequiresAllThreeEnabledConfigurations(
+  void storeLevelPriceCompletenessRequiresAllThreeCoefficients(
       String accessory, String finished, String slab, boolean complete) throws Exception {
     jdbc.update("INSERT INTO store_levels (id,name,status,sort_order,created_by_account_id) VALUES (99409,'价格完整性测试','enabled',1,1)");
     List<String> tables = List.of(
@@ -406,12 +406,15 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT status FROM accessory_products WHERE id=99401",String.class)).isEqualTo("warehouse");
     assertThat(jdbc.queryForObject("SELECT operations_deleted FROM accessory_products WHERE id=99401",Boolean.class)).isFalse();
     var generated = prices.listPrices(99401L);
-    assertThat(generated).hasSize(2).allSatisfy(price -> {
-      assertThat(price.getStoreLevelId()).isEqualTo(99401L);
-      assertThat(price.getPriceSource()).isEqualTo("auto");
-    });
-    assertThat(generated.stream().filter(price -> price.getSkuId().equals(99411L)).findFirst().orElseThrow().getPrice()).isEqualByComparingTo("20");
-    assertThat(generated.stream().filter(price -> price.getSkuId().equals(99412L)).findFirst().orElseThrow().getPrice()).isEqualByComparingTo("40");
+    assertThat(generated).hasSize(4).allSatisfy(price -> assertThat(price.getPriceSource()).isEqualTo("auto"));
+    for (long level : List.of(99401L, 99403L)) {
+      var rows = generated.stream().filter(price -> price.getStoreLevelId().equals(level)).toList();
+      assertThat(rows).hasSize(2);
+      assertThat(rows.stream().filter(price -> price.getSkuId().equals(99411L)).findFirst().orElseThrow().getPrice())
+          .isEqualByComparingTo(level == 99401L ? "20" : "40");
+      assertThat(rows.stream().filter(price -> price.getSkuId().equals(99412L)).findFirst().orElseThrow().getPrice())
+          .isEqualByComparingTo(level == 99401L ? "40" : "80");
+    }
     assertThat(jdbc.queryForList("SELECT price FROM accessory_product_guide_prices WHERE accessory_product_id=99401 ORDER BY sku_id",BigDecimal.class))
         .containsExactly(new BigDecimal("30.00"),new BigDecimal("60.00"));
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM accessory_operation_logs WHERE product_id=99401 AND business_client_code='admin' AND operation_type='SOURCE_SHELF'",Long.class)).isEqualTo(1);
@@ -531,6 +534,21 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT status FROM store_levels WHERE id=?",String.class,id)).isEqualTo("enabled");
     assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY sku_id",BigDecimal.class,id))
         .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class).containsExactly(new BigDecimal("1600"),new BigDecimal("2200"));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void deletedSkuIsNotUpdatedBackfilledOrCounted() throws Exception {
+    long id = 99610L;
+    prepareLevelPriceFixture(id, "disabled", "warehouse");
+    jdbc.update("UPDATE accessory_product_variants SET spec_deleted=TRUE WHERE id IN (?,?)",id+2,id+3);
+    saveLevelCoefficient(id, "2", 200);
+    assertThat(jdbc.queryForList("SELECT price FROM accessory_product_prices WHERE accessory_product_id=? ORDER BY sku_id",BigDecimal.class,id))
+        .usingComparatorForType(BigDecimal::compareTo,BigDecimal.class)
+        .containsExactly(new BigDecimal("1600"),new BigDecimal("2200"),BigDecimal.ZERO);
+    mvc.perform(get("/api/admin/store-levels/{id}/delete-preview",id).header("Authorization",token))
+        .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.accessory.total").value(2));
   }
 
   @Test

@@ -10,8 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-markup-configurations")
 public class SlabMarkupConfigurationController {
-  private static final String PREFIX = "admin.product-data-center.markup-configuration";
-
+  private static final String LEVEL_VIEW = "admin.tenant.store-level-management.view";
   private final SlabMarkupConfigurationService service;
   private final PermissionGuard permissionGuard;
 
@@ -24,19 +23,15 @@ public class SlabMarkupConfigurationController {
 
   @GetMapping
   public ApiResponse<List<SlabMarkupConfiguration>> list() {
-    permissionGuard.requirePermission(permission("view"));
+    permissionGuard.requirePermission(LEVEL_VIEW);
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(false)));
   }
 
   @GetMapping("/options")
   public ApiResponse<List<SlabMarkupConfiguration>> options() {
-    if (!permissionGuard.hasPermission(permission("view"))) {
+    if (!permissionGuard.hasPermission(LEVEL_VIEW)) {
       permissionGuard.requireView("admin.slab-management");
     }
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(true)));
-  }
-
-  private String permission(String action) {
-    return PREFIX + ".slab." + action;
   }
 }

@@ -239,39 +239,8 @@ export const verifiedFunctionCatalog: FunctionModule[] = [
             label: '指导价设置页',
             value: 'admin.product-data-center.markup-configuration',
             audiences: ['admin'],
-            actions: [],
-            tabs: [
-              {
-                label: '成品指导价',
-                value: 'admin.product-data-center.markup-configuration.finished',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.finished.guide-price.edit',
-                  },
-                ],
-              },
-              {
-                label: '配件指导价',
-                value: 'admin.product-data-center.markup-configuration.accessory',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.accessory.guide-price.edit',
-                  },
-                ],
-              },
-              {
-                label: '大板指导价',
-                value: 'admin.product-data-center.markup-configuration.slab',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.slab.guide-price.edit',
-                  },
-                ],
-              },
-            ],
+            actions: [{ label: '保存', value: 'admin.product-data-center.markup-configuration.save' }],
+            tabs: [],
           },
         ],
       },

@@ -45,7 +45,7 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
         FROM finished_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         WHERE level.id = ?
-          AND configuration.status = 'enabled' AND configuration.legacy_seeded = FALSE
+          AND configuration.legacy_seeded = FALSE
           AND configuration.price_coefficient >= 0
         FOR UPDATE
         """, (result, row) -> {
@@ -71,7 +71,6 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
 
   @Transactional
   public void refreshAutoPrices(FinishedMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) return;
     logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> writePrices(configuration));
   }
 
@@ -79,6 +78,8 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
     jdbc.update("""
         UPDATE finished_product_prices price
         INNER JOIN finished_products inventory ON inventory.id = price.finished_product_id
+        INNER JOIN finished_product_variants v ON v.finished_product_id = inventory.id
+          AND v.id = price.sku_id AND v.spec_deleted = FALSE
         INNER JOIN store_levels level ON level.id = price.store_level_id
         SET price.price_coefficient = ?, price.price = ROUND(price.cost_price * ?, 2)
         WHERE price.source_configuration_id = ? AND price.price_source = 'auto'
@@ -90,7 +91,6 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
 
   @Transactional
   public void backfillMissingPrices(FinishedMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) return;
     logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> insertMissing(configuration));
   }
 
@@ -105,13 +105,14 @@ public class FinishedPriceConfigurationSyncService implements StoreLevelPriceSyn
                'auto', configuration.id
         FROM finished_product_guide_prices guide
         INNER JOIN finished_products inventory ON inventory.id = guide.finished_product_id
+        INNER JOIN finished_product_variants v ON v.finished_product_id = inventory.id
+          AND v.id = guide.sku_id AND v.spec_deleted = FALSE
         INNER JOIN finished_markup_configurations configuration ON configuration.id = ?
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         LEFT JOIN finished_product_prices price ON price.finished_product_id = guide.finished_product_id
           AND price.sku_id = guide.sku_id AND price.store_level_id = configuration.store_level_id
         WHERE price.id IS NULL AND guide.cost_price >= 0
           AND inventory.operations_deleted = FALSE
-          AND configuration.status = 'enabled'
           AND configuration.legacy_seeded = FALSE
         """, configuration.getId());
   }

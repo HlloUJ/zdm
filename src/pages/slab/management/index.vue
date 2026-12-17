@@ -1949,7 +1949,7 @@ const toggleCurrentPage = (checked: boolean) => {
   selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));
 };
 const activeConfigurationForLevel = (storeLevelId: number) =>
-  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId && item.status === 'enabled');
+  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId);
 const hasActivePriceConfiguration = (levelId: number) => activeConfigurationForLevel(levelId)?.priceCoefficient != null;
 const markProductPriceManual = (levelId: number) => {
   const editor = productForm.markupPrices[levelId];

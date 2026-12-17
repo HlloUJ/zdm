@@ -300,12 +300,14 @@ test('配件价格配置随级别统一增删、停用和排序，指导价独�
   await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除门店级别“区域合作店”？');
 });
 
-test('只有一个 Tab 权限时隐藏 Tab 栏', async ({ page }) => {
-  await seedLogin(page, ['admin.product-data-center.markup-configuration.accessory.view']);
+test('指导价只读权限覆盖三类商品', async ({ page }) => {
+  await seedLogin(page, ['admin.product-data-center.markup-configuration.view']);
   await mockMarkupConfigurations(page);
   await page.goto(productWarehouseUrl('/markup-configuration'));
 
-  await expect(page.locator('.t-tabs')).toHaveCount(0);
+  for (const tab of ['成品指导价', '配件指导价', '大板指导价']) {
+    await expect(page.getByText(tab, { exact: true })).toBeVisible();
+  }
   await expect(page.getByRole('main').getByText('指导价设置', { exact: true })).toBeVisible();
   await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();
   await expect(page.getByRole('button', { name: '确认保存' })).toHaveCount(0);
@@ -315,13 +317,9 @@ test('价格配置无排序和停启权限时隐藏对应操作', async ({ page 
   await seedLogin(
     page,
     [
-      'admin.product-data-center.markup-configuration.accessory.view',
-      'admin.product-data-center.markup-configuration.accessory.edit',
       'admin.tenant.store-level-management.view',
+      'admin.tenant.store-level-management.edit',
       'admin.tenant.store-level-management.delete',
-      'admin.product-data-center.markup-configuration.finished.delete',
-      'admin.product-data-center.markup-configuration.accessory.delete',
-      'admin.product-data-center.markup-configuration.slab.delete',
     ],
     ['MARKUP_OPERATOR'],
   );

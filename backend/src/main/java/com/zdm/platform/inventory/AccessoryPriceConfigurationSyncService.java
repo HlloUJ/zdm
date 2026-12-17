@@ -45,7 +45,7 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
         FROM accessory_markup_configurations configuration
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         WHERE level.id = ?
-          AND configuration.status = 'enabled' AND configuration.legacy_seeded = FALSE
+          AND configuration.legacy_seeded = FALSE
           AND configuration.price_coefficient >= 0
         FOR UPDATE
         """, (result, row) -> {
@@ -71,7 +71,6 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
 
   @Transactional
   public void refreshAutoPrices(AccessoryMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) return;
     logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> writePrices(configuration));
   }
 
@@ -79,6 +78,8 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
     jdbc.update("""
         UPDATE accessory_product_prices price
         INNER JOIN accessory_products inventory ON inventory.id = price.accessory_product_id
+        INNER JOIN accessory_product_variants v ON v.accessory_product_id = inventory.id
+          AND v.id = price.sku_id AND v.spec_deleted = FALSE
         INNER JOIN store_levels level ON level.id = price.store_level_id
         SET price.price_coefficient = ?, price.price = ROUND(price.cost_price * ?, 2)
         WHERE price.source_configuration_id = ? AND price.price_source = 'auto'
@@ -90,7 +91,6 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
 
   @Transactional
   public void backfillMissingPrices(AccessoryMarkupConfiguration configuration) {
-    if (!"enabled".equals(configuration.getStatus())) return;
     logs.sync(KIND, configuration.getStoreLevelId(), configuration.getName(), () -> insertMissing(configuration));
   }
 
@@ -105,13 +105,14 @@ public class AccessoryPriceConfigurationSyncService implements StoreLevelPriceSy
                'auto', configuration.id
         FROM accessory_product_guide_prices guide
         INNER JOIN accessory_products inventory ON inventory.id = guide.accessory_product_id
+        INNER JOIN accessory_product_variants v ON v.accessory_product_id = inventory.id
+          AND v.id = guide.sku_id AND v.spec_deleted = FALSE
         INNER JOIN accessory_markup_configurations configuration ON configuration.id = ?
         INNER JOIN store_levels level ON level.id = configuration.store_level_id
         LEFT JOIN accessory_product_prices price ON price.accessory_product_id = guide.accessory_product_id
           AND price.sku_id = guide.sku_id AND price.store_level_id = configuration.store_level_id
         WHERE price.id IS NULL AND guide.cost_price >= 0
           AND inventory.operations_deleted = FALSE
-          AND configuration.status = 'enabled'
           AND configuration.legacy_seeded = FALSE
         """, configuration.getId());
   }

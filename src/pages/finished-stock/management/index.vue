@@ -982,7 +982,7 @@ const productPriceLevels = computed(() => {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
     .map((level) => {
       const configuration = markupConfigurations.value.find(
-        (item) => item.storeLevelId === level.id && item.status === 'enabled',
+        (item) => item.storeLevelId === level.id,
       );
       return {
         id: level.id,

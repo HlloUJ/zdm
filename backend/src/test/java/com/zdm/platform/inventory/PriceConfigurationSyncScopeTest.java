@@ -416,8 +416,11 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     status(kind, configurationId, "disabled");
     product(kind, 99786, "warehouse", false);
     update(kind, configurationId, "5");
-    amount(kind, 99781, "40");
-    missing(kind, 99786);
+    amount(kind, 99781, "50");
+    amount(kind, 99786, "50");
+    amount(kind, 99784, "20");
+    amount(kind, 99785, "20");
+    missing(kind, 99783);
     status(kind, configurationId, "enabled");
     amount(kind, 99781, "50");
     amount(kind, 99782, "50");

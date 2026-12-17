@@ -496,13 +496,34 @@ export const getRowViewPermissionValue = (row: FunctionCatalogRow) =>
     ? undefined
     : row.actions.find((action) => isViewPermission(action.value))?.value;
 
+// Mirrors FunctionPermissionNormalizer for role records still containing per-commodity grants.
+const normalizePricing = (permissions: string[]) => {
+  const guide = 'admin.product-data-center.markup-configuration.';
+  const level = 'admin.tenant.store-level-management.';
+  const types = ['finished.', 'accessory.', 'slab.'];
+  const legacy = (value: string) => types.some((type) => value.startsWith(guide + type));
+  if (!permissions.some(legacy)) return permissions;
+  const all = (action: string) => types.every((type) => permissions.includes(guide + type + action));
+  const result = permissions.filter((value) => {
+    if (legacy(value)) return false;
+    if (!value.startsWith(level)) return true;
+    const action = value.slice(level.length);
+    return all('view') && (!['create', 'edit', 'delete'].includes(action) || all(action));
+  });
+  if (all('view')) {
+    result.push(guide + 'view');
+    if (all('guide-price.edit')) result.push(guide + 'save');
+  }
+  return result;
+};
+
 export const normalizeFunctionCatalogPermissions = (modules: FunctionModule[], permissions: string[]) => {
   if (permissions.includes('all')) return ['all'];
 
   const catalogValues = getFunctionCatalogPermissionValues(modules);
   const allowedValues = new Set(catalogValues);
   const selectedValues = new Set(
-    permissions
+    normalizePricing(permissions)
       .flatMap(expandLegacyScopedPermission)
       .map(toCanonicalPermission)
       .filter((permission) => permission && allowedValues.has(permission)),
@@ -513,12 +534,7 @@ export const normalizeFunctionCatalogPermissions = (modules: FunctionModule[], p
     if (
       viewPermission &&
       !(viewPermission.endsWith('.all.view') && productAllViewPages.has(viewPermission.slice(0, -9))) &&
-      row.actions.some((action) =>
-        !isViewPermission(action.value) && selectedValues.has(action.value) &&
-        // Moving a price action must not grant access to the store level page on role save.
-        !(viewPermission === 'admin.tenant.store-level-management.view' &&
-          action.value.startsWith('admin.product-data-center.markup-configuration.')),
-      )
+      row.actions.some((action) => !isViewPermission(action.value) && selectedValues.has(action.value))
     ) {
       selectedValues.add(viewPermission);
     }

@@ -10,7 +10,7 @@ export const buildSlabPriceRows = (
   markupConfigurations: SlabMarkupConfigurationRecord[],
 ): DrawerPriceRow[] => {
   const activeConfigurationForLevel = (storeLevelId: number) =>
-    markupConfigurations.find((item) => item.storeLevelId === storeLevelId && item.status === 'enabled');
+    markupConfigurations.find((item) => item.storeLevelId === storeLevelId);
   const sortRowsByStoreLevel = (rows: DrawerPriceRow[]) => {
     const orderById = new Map(storeLevels.map((level, index) => [level.id, index]));
     return [...rows].sort(
@@ -99,7 +99,7 @@ export function buildSlabSalesPriceRows(
   storeLevels.forEach((level) => {
     if (savedIds.has(level.id)) return;
     const configuration = markupConfigurations.find(
-      (item) => item.storeLevelId === level.id && item.status === 'enabled',
+      (item) => item.storeLevelId === level.id,
     );
     rows.push({
       id: level.id,

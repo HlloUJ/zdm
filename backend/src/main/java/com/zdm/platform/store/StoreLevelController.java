@@ -35,13 +35,7 @@ public class StoreLevelController {
 
   @GetMapping("/pricing-options")
   public ApiResponse<List<StoreLevel>> pricingOptions() {
-    permissionGuard.requireAnyPermission(
-        "admin.product-data-center.markup-configuration.finished.view",
-        "admin.product-data-center.markup-configuration.finished.create",
-        "admin.product-data-center.markup-configuration.accessory.view",
-        "admin.product-data-center.markup-configuration.accessory.create",
-        "admin.product-data-center.markup-configuration.slab.view",
-        "admin.product-data-center.markup-configuration.slab.create");
+    permissionGuard.requireView(PERMISSION_PREFIX);
     return ApiResponse.ok(permissionGuard.filterData(service.listOperationalPricing()));
   }
 
@@ -54,7 +48,7 @@ public class StoreLevelController {
   @PutMapping("/{id}")
   public ApiResponse<StoreLevel> update(
       @PathVariable Long id, @Valid @RequestBody StoreLevel payload) {
-    permissionGuard.requireView(PERMISSION_PREFIX);
+    permissionGuard.requirePermission(PERMISSION_PREFIX + ".edit");
     StoreLevel updated = service.updateLevel(id, payload);
     if (updated == null) {
       throw new IllegalArgumentException("门店级别不存在");

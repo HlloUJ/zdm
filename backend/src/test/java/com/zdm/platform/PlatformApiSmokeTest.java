@@ -2463,6 +2463,19 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("{\"name\":\"越权级别\",\"status\":\"enabled\"}"))
           .andExpect(status().isForbidden());
 
+      jdbcTemplate.update("UPDATE roles SET function_permissions=? WHERE id=?",
+          "admin.product-data-center.markup-configuration.view", roleId);
+      mockMvc.perform(get("/api/admin/store-levels").header("Authorization", "Bearer " + token))
+          .andExpect(status().isForbidden());
+      for (String type : List.of("finished","accessory","slab")) {
+        String endpoint = "/api/admin/" + type + "-guide-price-setting";
+        mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mockMvc.perform(put(endpoint).header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"priceCoefficient\":2}")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/" + type + "-markup-configurations").header("Authorization", "Bearer " + token))
+            .andExpect(status().isForbidden());
+      }
+
       jdbcTemplate.update(
           "UPDATE roles SET function_permissions = ? WHERE id = ?",
           "admin.tenant.store-level-management.view,"
@@ -2471,13 +2484,10 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               + "admin.tenant.store-level-management.toggle-status,"
               + "admin.tenant.store-level-management.delete",
           roleId);
-      mockMvc.perform(post("/api/admin/store-levels").header("Authorization", "Bearer " + token)
-              .contentType("application/json").content("{\"name\":\"无价格权限\",\"coefficients\":{\"finished\":1,\"accessory\":1,\"slab\":1}}"))
-          .andExpect(status().isForbidden());
-      String pricingGrants = java.util.stream.Stream.of("finished","accessory","slab").flatMap(type ->
-          java.util.stream.Stream.of("view","create","delete").map(action ->
-              "admin.product-data-center.markup-configuration." + type + "." + action)).collect(java.util.stream.Collectors.joining(","));
-      jdbcTemplate.update("UPDATE roles SET function_permissions=CONCAT(function_permissions,',',?) WHERE id=?", pricingGrants, roleId);
+      for (String type : List.of("finished","accessory","slab")) {
+        mockMvc.perform(get("/api/admin/" + type + "-guide-price-setting").header("Authorization", "Bearer " + token))
+            .andExpect(status().isForbidden());
+      }
       MvcResult createdResult = mockMvc.perform(post("/api/admin/store-levels")
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
@@ -2491,7 +2501,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       mockMvc.perform(put("/api/admin/store-levels/{id}", createdLevelId)
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
-              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\"}"))
+              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\",\"coefficients\":{\"finished\":0},\"previousCoefficients\":{\"finished\":1.2}}"))
           .andExpect(status().isOk());
       jdbcTemplate.update(
           "UPDATE store_levels SET created_by_account_id = 1 WHERE id = ?",

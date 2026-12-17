@@ -35,6 +35,8 @@ public class FinishedProductPriceService {
   private List<FinishedProductPrice> orderedPrices(List<Long> productIds) {
     return mapper.selectList(Wrappers.<FinishedProductPrice>query()
         .in("finished_product_id", productIds)
+        .exists("SELECT 1 FROM finished_product_variants v WHERE v.id=finished_product_prices.sku_id "
+            + "AND v.finished_product_id=finished_product_prices.finished_product_id AND v.spec_deleted=FALSE")
         .orderByAsc("finished_product_id", "(SELECT v.sku_order FROM finished_product_variants v WHERE v.id=finished_product_prices.sku_id)", "sku_id", "id"));
   }
 
@@ -164,11 +166,8 @@ public class FinishedProductPriceService {
   private void applySource(FinishedProductPrice result, FinishedProductPrice requested,
       FinishedProductPrice existing, FinishedMarkupConfiguration configuration) {
     String source = requested.getPriceSource();
-    boolean matches = configuration != null
-        && result.getPriceCoefficient().compareTo(configuration.getPriceCoefficient()) == 0
-        && ("enabled".equals(configuration.getStatus()) || (existing != null
-            && "auto".equals(existing.getPriceSource())
-            && configuration.getId().equals(existing.getSourceConfigurationId())));
+    boolean matches = configuration != null && !Boolean.TRUE.equals(configuration.getLegacySeeded())
+        && result.getPriceCoefficient().compareTo(configuration.getPriceCoefficient()) == 0;
     if (source != null && !List.of("auto", "manual").contains(source)) {
       throw new IllegalArgumentException("成品价格来源不正确");
     }
