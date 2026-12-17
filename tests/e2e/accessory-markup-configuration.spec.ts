@@ -306,7 +306,12 @@ test('指导价只读权限覆盖三类商品', async ({ page }) => {
   await page.goto(productWarehouseUrl('/markup-configuration'));
 
   for (const tab of ['成品指导价', '配件指导价', '大板指导价']) {
-    await expect(page.getByText(tab, { exact: true })).toBeVisible();
+    const choice = page.getByRole('group', { name: '指导价类型' }).getByText(tab, { exact: true });
+    await expect(choice).toBeVisible();
+    await choice.click();
+    await expect(page.getByRole('heading', { name: tab, exact: true })).toBeVisible();
+    await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();
+    await expect(page.getByRole('button', { name: '确认保存' })).toHaveCount(0);
   }
   await expect(page.getByRole('main').getByText('指导价设置', { exact: true })).toBeVisible();
   await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();

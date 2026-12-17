@@ -21514,6 +21514,20 @@
           "stage": "before-migrations",
           "before": "      component: () => import('@/pages/product/markup-configuration/index.vue'),",
           "after": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),"
+        },
+        {
+          "task": "044",
+          "stage": "before-migrations",
+          "reason": "直接使用已选定的 03 号指导价设置页面，移除迁移期路由判断",
+          "before": "import { getLoginUser, isLoggingOut } from '@/services/auth';\nimport { storeLevelModule } from '@/services/functionCatalogStoreData';",
+          "after": "import { getLoginUser, isLoggingOut } from '@/services/auth';"
+        },
+        {
+          "task": "044",
+          "stage": "before-migrations",
+          "reason": "直接使用已选定的 03 号指导价设置页面，移除迁移期路由判断",
+          "before": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),\n",
+          "after": "      component: () => import('@/pages/product/markup-configuration/GuidePriceSettings.vue'),\n"
         }
       ]
     },
@@ -24592,6 +24606,10 @@
     {
       "file": "src/pages/finished-stock/shared/StoreFinishedStockPoolDetailAdapter.vue",
       "reason": "Confirmed selection-center PRD replaces legacy pool dialog; no remaining adapter consumers."
+    },
+    {
+      "file": "src/pages/product/markup-configuration/index.vue",
+      "reason": "044 指导价设置只保留 03 号方案，移除旧版页面和迁移期切换逻辑。"
     }
   ]
 }

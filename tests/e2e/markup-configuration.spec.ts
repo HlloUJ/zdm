@@ -173,6 +173,9 @@ const mockMarkupConfigurations = async (page: import('@playwright/test').Page, l
       body: JSON.stringify({ code: 0, message: 'ok', data: slabs }),
     });
   });
+  await page.route('**/api/admin/accessory-guide-price-setting', (route) =>
+    route.fulfill({ json: { code: 0, data: { id: 3, priceCoefficient: 2.5 } } }),
+  );
   await page.route('**/api/admin/finished-guide-price-setting', async (route) => {
     const coefficient = route.request().method() === 'PUT' ? route.request().postDataJSON().priceCoefficient : 1.5;
     await route.fulfill({
@@ -295,6 +298,39 @@ test('成品价格配置随级别统一增删、停用和排序，指导价独�
   await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toContainText('是否删除门店级别“区域合作店”？');
 });
 
+test('指导价设置直接进入 03 号方案，统一保存权限分别保存三类指导价', async ({ page }) => {
+  const prefix = 'admin.product-data-center.markup-configuration';
+  await seedLogin(page, [prefix + '.view', prefix + '.save']);
+  const writes: [string, number][] = [];
+  const kinds = ['finished', 'accessory', 'slab'];
+  const labels = ['成品指导价', '配件指导价', '大板指导价'];
+  for (const type of kinds) {
+    await page.route('**/api/admin/' + type + '-guide-price-setting', async route => {
+      const request = route.request();
+      const priceCoefficient = request.method() === 'PUT' ? request.postDataJSON().priceCoefficient : 2;
+      if (request.method() === 'PUT') writes.push([type, priceCoefficient]);
+      await route.fulfill({ json: { code: 0, data: { priceCoefficient } } });
+    });
+  }
+  await page.goto(productWarehouseUrl('/markup-configuration'));
+  const choices = page.getByRole('group', { name: '指导价类型' }).getByRole('button');
+  await expect(choices).toHaveCount(3);
+  for (const [i, label] of labels.entries()) {
+    const choice = choices.nth(i);
+    await expect(choice).toContainText(label);
+    await choice.click();
+    await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
+    const coefficient = page.locator('.guide-coefficient-input input');
+    await expect(coefficient).toHaveValue('2.00');
+    await coefficient.fill(String(i + 3));
+    await coefficient.blur();
+    await expect(page.locator('.inline-example b')).toHaveText('¥' + (i + 3) + '00.00');
+    await page.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(choice.locator('.saved')).toHaveText((i + 3).toFixed(2));
+  }
+  expect(writes).toEqual([['finished', 3], ['accessory', 4], ['slab', 5]]);
+});
+
 test('指导价查看权限覆盖全部页签，级别序号随实际记录跨页连续', async ({ page }) => {
   await seedLogin(page, ['admin.product-data-center.markup-configuration.view','admin.tenant.store-level-management.view']);
   await mockMarkupConfigurations(page);
@@ -312,7 +348,12 @@ test('指导价查看权限覆盖全部页签，级别序号随实际记录跨�
   await page.goto(productWarehouseUrl('/markup-configuration'));
 
   for (const tab of ['成品指导价', '配件指导价', '大板指导价']) {
-    await expect(page.getByText(tab, { exact: true })).toBeVisible();
+    const choice = page.getByRole('group', { name: '指导价类型' }).getByText(tab, { exact: true });
+    await expect(choice).toBeVisible();
+    await choice.click();
+    await expect(page.getByRole('heading', { name: tab, exact: true })).toBeVisible();
+    await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();
+    await expect(page.getByRole('button', { name: '确认保存' })).toHaveCount(0);
   }
   await expect(page.getByRole('main').getByText('指导价设置', { exact: true })).toBeVisible();
   await expect(page.locator('.guide-coefficient-input input')).toBeDisabled();
