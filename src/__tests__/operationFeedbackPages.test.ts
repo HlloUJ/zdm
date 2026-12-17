@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
 import { setLoginUser, getLoginUser } from '@/services/auth';
 
-const components = import.meta.glob(['../pages/**/index.vue', '../pages/finished-stock/store/{StoreFinishedEditor,price-configuration}.vue', '../components/AdminTopNav.vue']);
+const components = import.meta.glob(['../pages/**/index.vue', '../pages/product/markup-configuration/GuidePriceSettings.vue', '../pages/finished-stock/store/{StoreFinishedEditor,price-configuration}.vue', '../components/AdminTopNav.vue']);
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()!();
@@ -75,7 +75,7 @@ const entries: Entry[] = [
   ['store-category/management', 'openDeleteDialog', 'handleDeleteConfirm', 'store-categories'],
   ['product/attribute', 'openDeleteConfirm', 'handleConfirm', 'product-attributes'],
   ['product/attribute-value', 'openDeleteConfirm', 'handleConfirm', 'product-attribute-values'],
-  ['product/markup-configuration', '', 'saveGuidePriceSetting', 'finished-guide-price-setting'],
+  ['product/markup-configuration/GuidePriceSettings.vue', '', 'saveGuidePriceSetting', 'finished-guide-price-setting'],
   ['craft/finished-stock', 'openDeleteConfirm', 'handleConfirm', 'crafts'],
   ['slab/variety', 'openDeleteConfirm', 'handleConfirm', 'slab-varieties'],
   ['slab/origin', 'openDeleteConfirm', 'handleConfirm', 'slab-origins'],
