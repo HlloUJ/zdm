@@ -439,6 +439,12 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
       mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, delivery)))
           .andExpect(status().isOk());
       assertEquals("service", jdbc.queryForObject("SELECT source_type FROM store_sales_order_lines", String.class));
+      identity(STORE, "admin", "self", PENDING);
+      mvc.perform(get(BASE)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].shipped").value(0))
+          .andExpect(jsonPath("$.data.items[0].pending").value(1))
+          .andExpect(jsonPath("$.data.items[0].lines[0].sourceType").value("service"))
+          .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").value("not_started"));
       assertEquals(960011L, jdbc.queryForObject("SELECT source_product_id FROM store_sales_order_lines", Long.class));
     } finally {
       jdbc.update("DELETE FROM store_services WHERE id BETWEEN 960011 AND 960013");
@@ -595,6 +601,38 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     mvc.perform(get(BASE).param("warning", "unknown")).andExpect(status().isBadRequest());
     mvc.perform(get(BASE).param("start", "2026-10-11").param("end", "2026-10-10"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test void acceptedServicesCountOnceThroughCompletionAndCancelledServicesDoNotCount() throws Exception {
+    order(1, STORE, ACTOR, "XS-SERVICE", "shipped", "2026-10-11 00:00:00", 100);
+    line(1, 2, 0); // two active physical units, both shipped, legacy source_type is null
+    jdbc.update("""
+        INSERT INTO store_sales_order_lines
+          (order_id,sku,product_name,unit_price,line_amount,quantity,cancelled_quantity,source_type,service_status)
+        VALUES (960001,'S1','安装',0,0,1,0,'service',NULL),
+               (960001,'S2','配送',0,0,1,1,'service','accepted')
+        """);
+    identity(STORE, "admin", "all", SHIPPED);
+    mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].quantity").value(3))
+        .andExpect(jsonPath("$.data.items[0].shipped").value(2))
+        .andExpect(jsonPath("$.data.items[0].pending").value(1))
+        .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").doesNotExist())
+        .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("not_started"))
+        .andExpect(jsonPath("$.data.items[0].lines[2].shipped").value(0));
+    for (String state : List.of("accepted", "in_progress", "completed")) {
+      jdbc.update("UPDATE store_sales_order_lines SET service_status=? WHERE order_id=960001 AND sku='S1'", state);
+      mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].shipped").value(3))
+          .andExpect(jsonPath("$.data.items[0].pending").value(0))
+          .andExpect(jsonPath("$.data.items[0].warnings").isEmpty())
+          .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value(state))
+          .andExpect(jsonPath("$.data.items[0].lines[1].shipped").value(1));
+      mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.total").value(0));
+    }
+    assertEquals(0, jdbc.queryForObject(
+        "SELECT shipped_quantity FROM store_sales_order_lines WHERE order_id=960001 AND sku='S1'", Integer.class));
   }
 
   @Test void unauthorizedIdentityCannotReadSalesData() throws Exception {

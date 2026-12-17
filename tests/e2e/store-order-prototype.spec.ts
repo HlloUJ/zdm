@@ -626,7 +626,7 @@ test('customized lines keep their source tags and summarize only active quantiti
   const item = order.lines[0]!;
   order.lines = [
     { ...item, customized: true, quantity: 4, cancelled: 1, pending: 3 },
-    { ...item, id: '1-2', manualEntry: true, customized: true, sku: '', quantity: 2, pending: 2 },
+    { ...item, id: '1-2', sourceType: null, manualEntry: true, customized: true, sku: '', quantity: 2, pending: 2 },
     { ...item, id: '1-3', customized: true, cancelled: 1, pending: 0 },
     { ...item, id: '1-4' },
   ];
@@ -634,8 +634,10 @@ test('customized lines keep their source tags and summarize only active quantiti
   await page.goto(salesPage);
   const card = page.locator('[data-order-id="1"]');
   const summary = card.locator('.order-metric').filter({ hasText: '定制商品' });
-  const reminder = card.locator('.order-card__identity').getByText('含定制商品', { exact: true });
-  await expect(reminder).toBeVisible();
+  const reminder = summary.locator('.t-tag--primary');
+  await expect(reminder).toHaveText('含定制商品');
+  await expect(card.locator('.order-card__identity').getByText('含定制商品')).toHaveCount(0);
+  await expect(summary.getByText('定制商品', { exact: true })).toHaveCount(0);
   await expect(summary).toContainText('2 项（共 5 件）');
   await expect(page.locator('[data-order-id="2"]').getByText('定制商品')).toHaveCount(0);
   await card.locator('.order-toggle').click();
@@ -643,9 +645,49 @@ test('customized lines keep their source tags and summarize only active quantiti
   await expect(reminder).toBeVisible();
   const details = card.locator('.order-product__details');
   await expect(details.nth(0).locator('.order-product__sku + .t-tag')).toHaveText('定制');
-  await expect(details.nth(1).locator('.t-tag')).toHaveText(['手动添加', '定制']);
-  await expect(details.nth(1).locator('.order-product__sku')).toHaveCount(0);
-  await expect(details.nth(3)).toHaveText('SKU-ORDER');
+  await expect(details.nth(3).locator('.t-tag')).toHaveText(['手动添加', '定制']);
+  await expect(details.nth(3).locator('.order-product__sku')).toHaveCount(0);
+  await expect(details.nth(2)).toHaveText('SKU-ORDER');
+});
+
+test('sales lines group stably and show read-only service milestones instead of shipment counts', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1, { quantity: 8, shipped: 3, pending: 5 });
+  const item = order.lines[0]!;
+  const services = (['not_started', 'accepted', 'in_progress', 'completed'] as const).map((serviceStatus, i) => ({
+    ...item, id: 's' + i, name: '服务' + i, sourceType: 'service' as const, serviceStatus,
+    shipped: i ? 1 : 0, pending: i ? 0 : 1,
+  }));
+  order.lines = [
+    services[0]!, { ...item, id: 'm', sourceType: null, manualEntry: true, name: '补录' },
+    { ...item, id: 'a', sourceType: 'accessory', name: '配件甲' }, services[1]!,
+    { ...item, id: 'f2', name: '成品乙', customized: true }, services[2]!,
+    { ...item, id: 'f1', name: '成品甲' }, services[3]!,
+  ];
+  await installSalesOrdersMock(page, [order]);
+  await page.goto(salesPage);
+  const card = page.locator('[data-order-id="1"]');
+  await expect(card.locator('.shipping-value')).toContainText('已发 3 / 共 8');
+  await card.locator('.order-toggle').click();
+  const goods = card.locator('.order-goods');
+  await expect(goods.locator('.order-product__name')).toHaveText([
+    '成品乙', '成品甲', '配件甲', '补录', '服务0', '服务1', '服务2', '服务3',
+  ]);
+  await expect(goods.getByText('已发 0 / 待发 1', { exact: true })).toHaveCount(4);
+  await expect(goods.locator('tbody td:last-child')).toHaveText([
+    '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1',
+    '未开始', '已接单', '进行中', '已完成',
+  ]);
+  const tracks = goods.locator('.service-progress__track');
+  for (const [i, filled] of [0, 2, 3, 4].entries()) {
+    await expect(tracks.nth(i).locator('span')).toHaveCount(4);
+    await expect(tracks.nth(i).locator('.filled')).toHaveCount(filled);
+  }
+  const tags = goods.locator('.service-progress .t-tag');
+  expect(await tags.evaluateAll((nodes) => new Set(nodes.map((tag) => getComputedStyle(tag).color)).size)).toBe(4);
+  for (const selector of ['th', 'td', '.order-product__name']) {
+    await expect(goods.locator(selector).first()).toHaveCSS('font-size', '12px');
+  }
 });
 
 test('partitioned order cards retain summaries and independently toggle product details', async ({ page }) => {

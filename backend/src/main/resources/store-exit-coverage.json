@@ -1216,7 +1216,7 @@
     },
     "store_sales_order_lines": {
       "columns": ["cancelled_quantity", "customized", "id", "image_id", "image_url", "line_amount", "manual_entry",
-        "order_id", "product_name", "quantity", "reserved_quantity", "shipped_quantity", "sku", "source_product_id",
+        "order_id", "product_name", "quantity", "reserved_quantity", "service_status", "shipped_quantity", "sku", "source_product_id",
         "source_sku_id", "source_type", "specification", "unit", "unit_price"],
       "disposition": "module",
       "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"

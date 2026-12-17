@@ -1861,7 +1861,7 @@
       }
     },
     "src/pages/order/sales/SalesOrderGoods.vue": {
-      "script": "846ae079cb261adc175cad01ddc546e926c902ac14b13230528b1677e12d36a5",
+      "script": "7a5872588f62f46370a1bc760b1b374c6ce6ed7cae87aa3be2bd0416bad50a17",
       "actions": {
         "click → previewProduct(row)": "view",
         "close → previewVisible = false": "view",

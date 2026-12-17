@@ -22659,6 +22659,27 @@
           "reason": "收银台订单列表兼容暂缺客户资料、手动条目和受门店权限保护的图片",
           "before": "const previewUrl = ref('');\n",
           "after": "const previewUrl = ref('');\nconst resolvedPreview = useSalesOrderImage(() => previewVisible.value ? previewUrl.value : '');\n"
+        },
+        {
+          "task": "045",
+          "stage": "before-migrations",
+          "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
+          "before": "              }}</t-tag>\n              <t-tag v-if=\"order.customItems\" theme=\"primary\" variant=\"dark\">含定制商品</t-tag>\n            </div>\n",
+          "after": "              }}</t-tag>\n            </div>\n"
+        },
+        {
+          "task": "045",
+          "stage": "before-migrations",
+          "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
+          "before": "              <div v-if=\"order.customItems\" class=\"order-metric order-metric--custom\">\n                <div class=\"order-metric__label\">定制商品</div>\n                <div>{{ order.customItems }} 项（共 {{ order.customQuantity }} 件）</div>\n",
+          "after": "              <div v-if=\"order.customItems\" class=\"order-metric order-metric--custom\">\n                <t-tag theme=\"primary\" variant=\"dark\">含定制商品</t-tag>\n                <div>{{ order.customItems }} 项（共 {{ order.customQuantity }} 件）</div>\n"
+        },
+        {
+          "task": "045",
+          "stage": "before-migrations",
+          "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
+          "before": "}\n.order-metric--custom,\n.order-metric--custom .order-metric__label {\n  color: var(--td-brand-color);\n}\n.order-metric--custom {\n  font: var(--td-font-mark-medium);\n",
+          "after": "}\n.order-metric--custom {\n  color: var(--td-brand-color);\n  font: var(--td-font-mark-medium);\n"
         }
       ]
     },

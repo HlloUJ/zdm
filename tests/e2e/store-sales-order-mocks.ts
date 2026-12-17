@@ -26,6 +26,8 @@ export function salesOrderFixture(index: number, values: Partial<SalesOrder> = {
     lines: [{
       id: `${index}-1`,
       sku: 'SKU-ORDER',
+      sourceType: 'finished',
+      serviceStatus: null,
       manualEntry: false,
       customized: false,
       name: '订单商品快照',

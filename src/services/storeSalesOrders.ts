@@ -3,7 +3,11 @@ import { request } from './http';
 
 export type SalesOrderWarning = 'restock' | 'late' | 'refund' | 'shipment' | 'payment';
 
+export type ServiceStatus = 'not_started' | 'accepted' | 'in_progress' | 'completed';
+
 export interface SalesOrderLine {
+  sourceType: 'finished' | 'accessory' | 'service' | null;
+  serviceStatus: ServiceStatus | null;
   id: string;
   sku: string;
   name: string;
