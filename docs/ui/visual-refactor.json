@@ -679,6 +679,13 @@
           "before": "}\n\n.brand-context-select :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
           "after": "}\n\n.identity-control :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
           "stage": "before-migrations"
+        },
+        {
+          "task": "050",
+          "reason": "按钮加载时保留原有图标占位，动画居中显示。",
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -10039,6 +10046,13 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      width=\"320px\"\n      header=\"批量设置\"\n      :confirm-btn=\"{ loading: saving }\"\n",
           "after": "      width=\"320px\"\n      header=\"批量设置价格系数\"\n      :confirm-btn=\"{ loading: saving }\"\n"
+        },
+        {
+          "task": "050",
+          "reason": "按钮加载时保留原有图标占位，动画居中显示。",
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
+          "stage": "before-migrations"
         }
       ],
       "approvedVisualPatches": [
@@ -13414,6 +13428,13 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置权限\"\n      width=\"560px\"\n",
           "after": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置员工权限\"\n      width=\"560px\"\n"
+        },
+        {
+          "task": "050",
+          "reason": "按钮加载时保留原有图标占位，动画居中显示。",
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -23711,6 +23732,13 @@
           "after": "                  </t-image>\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"basket-thumbnail\" alt=\"暂无商品图片\" />\n                  <div class=\"basket-product-info\">\n",
           "task": "046",
           "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "task": "050",
+          "reason": "按钮加载时保留原有图标占位，动画居中显示。",
+          "before": "<t-icon v-else name=\"delete\" aria-hidden=\"true\" />",
+          "after": "<t-icon name=\"delete\" aria-hidden=\"true\" />",
+          "stage": "before-migrations"
         }
       ]
     },

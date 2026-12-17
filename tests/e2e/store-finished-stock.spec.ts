@@ -1,3 +1,4 @@
+import { checkLoadingOnClick } from './button-loading';
 import { waitForOpenedDialog } from './dialog-confirmation';
 import { registerStoreSpecChangeCase } from './store-spec-change-cases';
 import { registerStoreBatchSalePriceTests } from './store-batch-sale-price-cases';
@@ -482,7 +483,8 @@ test('store uses a direct menu, selects an operations product, and edits only it
   await priceInput.fill('140');
   await priceInput.blur();
   await expect(main.getByRole('button', { name: '手工价格，点击切换跟随配置' })).toBeVisible();
-  await main.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+  const save = main.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true });
+  await checkLoadingOnClick(page, save, '**/api/admin/store-finished-products/91');
   await expect.poll(() => saleWrites).toBe(1);
   await expect(page).toHaveURL('/store/finished-stock-management');
   await expect(main.getByText('门店测试商品', { exact: true })).toBeVisible();
