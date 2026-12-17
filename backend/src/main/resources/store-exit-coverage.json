@@ -821,6 +821,7 @@
         "grade_id",
         "guide_price",
         "guide_price_coefficient",
+        "guide_price_source",
         "id",
         "length_mm",
         "main_image_media_id",

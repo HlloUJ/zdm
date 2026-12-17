@@ -178,7 +178,7 @@ export const useSlabOperationLogPresentation = (
   const creationLogImages = computed(() => operationLogChangeRows.value.filter((row) => row.mediaType));
   const creationLogSalesFields = new Set(['库存', '供应商', '大板编号', '仓库', '发布类型', '状态']);
   const creationLogMetadataFields = new Set(['来源状态', '大板ID', '创建人', '创建账号ID', '创建时间']);
-  const creationLogPriceFields = new Set(['成本价', '指导价', '指导价系数', '价格层级']);
+  const creationLogPriceFields = new Set(['成本价', '指导价', '指导价系数', '指导价来源', '价格层级']);
   const creationLogBaseFieldOrder = [
     '品种',
     '产地',

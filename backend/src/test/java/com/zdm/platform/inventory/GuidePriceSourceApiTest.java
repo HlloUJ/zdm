@@ -43,6 +43,69 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
   @Autowired AccessoryProductGuidePriceService accessory;
   @Autowired ProductLifecycleService lifecycle;
   @Autowired AccessoryLifecycleService accessoryLifecycle;
+  @Autowired SlabGuidePriceSettingService slabSettings;
+  @Autowired SlabInventoryService slabs;
+  @Autowired com.zdm.platform.common.StoreLevelPricingDirectory levels;
+
+  @org.junit.jupiter.api.Test
+  @org.springframework.transaction.annotation.Transactional
+  void slabGuideFollowsOnlyAfterOptInAndKeepsTierPrices() {
+    authenticate("admin");
+    jdbc.update("""
+        INSERT INTO slab_inventory(id,name,serial_no,status,source_status,operations_deleted,stock,cost_price,
+                                   guide_price_coefficient,guide_price,guide_price_source) VALUES
+        (998901,'历史','old-07','warehouse','selling',FALSE,1,450,6,2700,'manual'),
+        (998902,'缺失','missing-07','warehouse','selling',FALSE,1,10.25,NULL,NULL,'manual'),
+        (998903,'删除','deleted-07','warehouse','selling',TRUE,1,10,6,60,'auto')
+        """);
+    slabSettings.saveSetting(new BigDecimal("2"));
+    var stored = slabs.getById(998901L);
+    var slab = new SlabInventory();
+    // The HTTP request is independent of the entity cached in the transaction.
+    org.springframework.beans.BeanUtils.copyProperties(stored, slab);
+    assertThat(slab.getGuidePriceSource()).isEqualTo("manual");
+    assertThat(slab.getGuidePriceCoefficient()).isEqualByComparingTo("6");
+    assertThat(slab.getGuidePrice()).isEqualByComparingTo("2700");
+    assertThat(slabs.getById(998902L).getGuidePriceSource()).isEqualTo("auto");
+    assertThat(slabs.getById(998902L).getGuidePrice()).isEqualByComparingTo("20.50");
+    assertThat(slabs.getById(998903L).getGuidePrice()).isEqualByComparingTo("60");
+    slab.setMarkupPrices(levels.listOperationalPricingLevels().stream().map(level -> {
+      var price = new SlabPrice();
+      price.setStoreLevelId(level.id());
+      price.setPriceSource("manual");
+      price.setPriceCoefficient(new BigDecimal("1.5"));
+      price.setCostPrice(slab.getCostPrice());
+      price.setPrice(new BigDecimal("675"));
+      return price;
+    }).toList());
+    slab.setGuidePriceSource("auto");
+    assertThatThrownBy(() -> slabs.updateWithPrices(998901L, slab))
+        .hasMessageContaining("跟随配置指导价必须使用当前有效系数");
+    assertThat(slabs.getById(998901L).getGuidePriceSource()).isEqualTo("manual");
+    assertThat(jdbc.queryForObject(
+        "SELECT CONCAT(guide_price_source, ':', guide_price_coefficient, ':', guide_price) FROM slab_inventory WHERE id=998901",
+        String.class)).isEqualTo("manual:6.0000:2700.00");
+    slab.setGuidePriceCoefficient(new BigDecimal("2"));
+    slab.setGuidePrice(new BigDecimal("900"));
+    assertThat(slabs.updateWithPrices(998901L, slab).getGuidePriceSource()).isEqualTo("auto");
+    var tiers = jdbc.queryForList("SELECT * FROM slab_prices WHERE slab_id=998901 ORDER BY id");
+    slabSettings.saveSetting(new BigDecimal("2.50"));
+    assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("1125");
+    assertThat(slabs.getById(998902L).getGuidePrice()).isEqualByComparingTo("25.63");
+    assertThat(jdbc.queryForList("SELECT * FROM slab_prices WHERE slab_id=998901 ORDER BY id")).isEqualTo(tiers);
+    slab.setGuidePriceSource("manual");
+    slabs.updateWithPrices(998901L, slab);
+    slabSettings.saveSetting(new BigDecimal("3"));
+    assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("900");
+    authenticate("supply-chain");
+    slabs.updateSourceCost(998901L, new BigDecimal("400"));
+    assertThat(slabs.getById(998901L).getGuidePriceSource()).isEqualTo("auto");
+    assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("1200");
+    jdbc.update("DELETE FROM slab_guide_price_settings WHERE id=1");
+    slabs.updateSourceCost(998901L, new BigDecimal("300"));
+    assertThat(slabs.getById(998901L).getGuidePriceSource()).isEqualTo("manual");
+    assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("900");
+  }
 
   private void seed(String prefix) {
     jdbc.update("INSERT INTO " + prefix + "_products(id,name,sku,source_status,status,operations_deleted) VALUES(998901,'指导价模式测试','guide-source-998901','selling','warehouse',FALSE)");
