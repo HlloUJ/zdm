@@ -254,6 +254,26 @@
       <template v-else>{{ confirmState.content }}</template>
     </AdminConfirmDialog>
     <AdminDialog
+      v-if="progressVisible"
+      v-model:visible="progressVisible"
+      :header="`正在删除门店“${submittingStore ?? deleteResult?.storeName ?? ''}”`"
+      :width="deleteDialogWidth"
+      confirm-function="close"
+      :confirmation="{ kind: 'none' }"
+      :footer="false"
+      :close-on-overlay-click="false"
+    >
+      <div class="delete-progress">
+        <progress aria-label="门店删除进度" />
+        <div role="status">
+          <p v-if="refreshFailed">暂时无法更新进度，系统会自动重新查询。</p>
+          <p v-else-if="submittingStore">正在清理这家门店的经营数据，请稍候。</p>
+          <p v-else>经营数据已清理，正在核对删除结果。</p>
+        </div>
+        <p>关闭窗口后，系统会继续处理。如需人工核查，下次进入门店管理时会提醒你。</p>
+      </div>
+    </AdminDialog>
+    <AdminDialog
       v-model:visible="deleteResultVisible"
       :header="`门店“${deleteResult?.storeName ?? ''}”已删除`"
       @closed="resultClosed"
@@ -263,10 +283,9 @@
       :footer="false"
     >
       <StoreDeleteNotice
-        v-if="deleteResult"
+        v-if="deleteResult && deleteResult.cleanupStatus !== 'PENDING'"
         :key="deleteResult.operationId"
         :cleanup-status="deleteResult.cleanupStatus"
-        :refresh-failed="refreshFailed"
       />
     </AdminDialog>
   </div>
@@ -750,7 +769,9 @@ const openRestoreConfirm = (row: StoreItem) => operations.check(`restore:${row.i
 const deleteDialogWidth = 'min(508px, 94vw)';
 const deletePreview = ref<StoreExitPreview | null>(null);
 const deleteTitle = computed(() => deletePreview.value ? `是否彻底删除门店“${deletePreview.value.storeName}”？` : undefined);
-const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(
+const {
+  deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed, submittingStore, progressVisible,
+} = useStoreDeleteResults(
   canDelete,
   () => formDialogVisible.value || levelDialogVisible.value || confirmDialogVisible.value,
 );
@@ -790,9 +811,17 @@ const handleConfirm = async () => {
     try {
       if (operationType === 'delete') {
         const storeName = deletePreview.value?.storeName ?? target.shopName;
-        const result = await deleteStore(target.id, deletePlanHash.value);
+        const planHash = deletePlanHash.value;
+        submittingStore.value = storeName;
+        closeConfirmDialog();
+        const result = await deleteStore(target.id, planHash);
         if (!current()) return;
-        showDeleteResult(storeName, result);
+        if (result.storeId !== target.id || !result.operationId || result.databaseStatus !== 'CLEARED' ||
+            !['COMPLETE', 'PENDING', 'ATTENTION'].includes(result.cleanupStatus)) {
+          throw new Error('暂时无法确认门店删除结果，请刷新列表核对。');
+        }
+        if (submittingStore.value !== undefined && canDelete.value) showDeleteResult(storeName, result);
+        submittingStore.value = undefined;
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
       } else if (operationType === 'archive') {
         await archiveStore(target.id);
@@ -804,15 +833,14 @@ const handleConfirm = async () => {
         tableData.value = tableData.value.filter((item) => item.id !== target.id);
       }
 
-      closeConfirmDialog();
-      if (action === '彻底删除') {
-        adminFeedback.deleted(target.shopName);
-      } else {
+      if (operationType !== 'delete') {
+        closeConfirmDialog();
         adminFeedback.actionSuccess({ action, target: target.shopName });
       }
       ensureCurrentPage();
     } catch (error) {
       if (!current()) return;
+      if (operationType === 'delete') submittingStore.value = undefined;
       adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });
     }
   });
@@ -826,6 +854,7 @@ watch(activeTab, () => {
 onMounted(loadStorePage);
 operations.onInvalidate(() => {
   confirmDialogVisible.value = false;
+  submittingStore.value = undefined;
   deletePlanHash.value = '';
   deletePreview.value = null;
 });
@@ -837,6 +866,21 @@ const { pending: handleLevelSubmitPending, run: handleLevelSubmitOnce } = usePen
 </script>
 
 <style scoped>
+.delete-progress {
+  display: grid;
+  gap: var(--td-comp-margin-s);
+}
+
+.delete-progress progress {
+  width: 100%;
+  accent-color: var(--td-brand-color);
+}
+
+.delete-progress > p {
+  color: var(--td-text-color-secondary);
+  font: var(--td-font-body-medium);
+}
+
 .store-list-layout {
   min-width: 0;
 }

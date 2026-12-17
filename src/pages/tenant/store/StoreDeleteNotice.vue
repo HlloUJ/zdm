@@ -24,8 +24,7 @@
       <TimeIcon size="22px" :class="cleanupStatus === 'ATTENTION' ? 'attention' : 'success'" aria-hidden="true" />
       <div role="status">
         <strong>{{ progress[cleanupStatus].title }}</strong>
-        <p v-if="refreshFailed">暂时无法更新进度，系统会自动重新查询。</p>
-        <p v-else>{{ progress[cleanupStatus].description }}</p>
+        <p>{{ progress[cleanupStatus].description }}</p>
       </div>
     </div>
     <details>
@@ -46,12 +45,10 @@ import type { StoreExitResult } from '@/services/stores';
 defineProps<{
   accountsToDelete?: number;
   retainedAccounts?: number;
-  cleanupStatus?: StoreExitResult['cleanupStatus'];
-  refreshFailed?: boolean;
+  cleanupStatus?: Exclude<StoreExitResult['cleanupStatus'], 'PENDING'>;
 }>();
 
 const progress = {
-  PENDING: { title: '正在处理', description: '你可以关闭此窗口。如需人工核查，下次进入门店管理时会提醒你。' },
   COMPLETE: { title: '清理已完成', description: '你可以关闭此窗口，无需其他操作。' },
   ATTENTION: { title: '还有事项需要人工核查', description: '请联系管理员核对，无需再次删除。' },
 };

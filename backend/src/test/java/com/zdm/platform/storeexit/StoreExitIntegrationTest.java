@@ -1063,7 +1063,7 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       }
       journal.committed(receipt); return null;
     }).when(failingJournal).committed(org.mockito.ArgumentMatchers.anyMap());
-    var failing = new StoreExitTaskWorker(jdbc, mediaCleanup, failingJournal, mediaFollowup, transactionManager, 5);
+    var failing = new StoreExitTaskWorker(jdbc, mediaCleanup, failingJournal, mediaFollowup, transactionManager, cleanupWorker, 5);
     for (int attempt=0; attempt<5; attempt++) {
       jdbc.update("UPDATE store_exit_tasks SET next_attempt_at=CURRENT_TIMESTAMP(6) WHERE operation_id IN (SELECT operation_id FROM store_exit_operations WHERE store_id=?)", target);
       failing.run();
@@ -1514,6 +1514,52 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
   }
 
   @Autowired private StoreExitFollowupController followupController;
+  @Autowired private com.zdm.platform.store.StoreController deletionController;
+
+  @Test void deletionEndpointFinishesOnlyItsOwnCommittedReceiptBeforeResponding() {
+    long prior = store();
+    var previous = stores.deleteStore(prior, stores.previewDelete(prior).planHash());
+    long target = store();
+    String hash = stores.previewDelete(target).planHash();
+    var result = deletionController.delete(target, hash).data();
+    assertEquals("COMPLETE", result.cleanupStatus());
+    assertEquals(0L, result.pendingTasks());
+    assertEquals("PENDING", stores.deleteResult(prior).cleanupStatus());
+    assertEquals(result.operationId(), deletionController.delete(target, hash).data().operationId());
+    assertEquals(1, count("store_exit_operations", "store_id", target));
+    assertEquals(1L, journal.entries().stream().filter(e -> e.operationId().equals(result.operationId())
+        && "COMMITTED".equals(e.stage())).count());
+    worker.finishReceipt(previous);
+  }
+
+  @Test void deletionEndpointDispatchesMediaImmediatelyWithoutShorteningRetention() {
+    long target = store(), asset = media(target);
+    var result = deletionController.delete(target, stores.previewDelete(target).planHash()).data();
+    assertTrue(java.util.Set.of("PENDING", "COMPLETE").contains(result.cleanupStatus()));
+    // Both periodic workers have a one-hour delay in this fixture.
+    org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+      assertEquals("COMPLETE", jdbc.queryForObject(
+          "SELECT status FROM store_exit_operations WHERE operation_id=?", String.class, result.operationId()));
+      assertEquals(1, jdbc.queryForObject(
+          "SELECT COUNT(*) FROM media_cleanup_tasks WHERE media_id=? AND status='success'", Integer.class, asset));
+    });
+    assertEquals("COMPLETE", stores.deleteResult(target).cleanupStatus());
+    assertEquals(1, jdbc.queryForObject(
+        "SELECT COUNT(*) FROM media_assets WHERE id=? AND status<>'deleted'", Integer.class, asset));
+  }
+
+  @Test void successfulLedgerRecoveryReconcilesOnlyTheFailedReceiptWithoutDeletingAgain() {
+    long target = store();
+    var result = stores.deleteStore(target, stores.previewDelete(target).planHash());
+    jdbc.update("UPDATE store_exit_tasks SET status='blocked',attempts=5,last_error_code='EXIT_HANDOFF_FAILED' WHERE operation_id=?", result.operationId());
+    assertEquals("ATTENTION", stores.deleteResult(target).cleanupStatus());
+    worker.finishReceipt(result);
+    assertEquals("ATTENTION", stores.deleteResult(target).cleanupStatus());
+    recoveryWorker.run();
+    assertEquals("COMPLETE", stores.deleteResult(target).cleanupStatus());
+    assertEquals(1, count("store_exit_operations", "store_id", target));
+    assertEquals(5, jdbc.queryForObject("SELECT attempts FROM store_exit_tasks WHERE operation_id=?", Integer.class, result.operationId()));
+  }
 
   @Test void unreadStoreExitStaysWithDeletingIdentityAndAcknowledgementCannotChangeCleanup() {
     long id = store();

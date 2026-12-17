@@ -47,10 +47,14 @@ it('recovers after network errors, ignores mismatched results and stops at compl
   results.showDeleteResult('甲店', { ...base, retained: [] });
   await vi.advanceTimersByTimeAsync(5000);
   expect(results.refreshFailed.value).toBe(true);
+  expect(results.deleteResultVisible.value).toBe(false);
+  expect(results.progressVisible.value).toBe(true);
   await vi.advanceTimersByTimeAsync(15000);
   expect(results.deleteResult.value?.cleanupStatus).toBe('PENDING');
   await vi.advanceTimersByTimeAsync(15000);
   expect(results.deleteResult.value?.cleanupStatus).toBe('COMPLETE');
+  expect(results.deleteResultVisible.value).toBe(true);
+  expect(results.progressVisible.value).toBe(false);
   expect(results.refreshFailed.value).toBe(false);
   await vi.advanceTimersByTimeAsync(30000);
   expect(getStorePurgeResult).toHaveBeenCalledTimes(3);
@@ -67,7 +71,9 @@ it('does not overlap requests or replace the next result when the old response a
   results.showDeleteResult('甲店', { ...base, retained: [] });
   await vi.advanceTimersByTimeAsync(11000);
   expect(getStorePurgeResult).toHaveBeenCalledTimes(1);
-  results.deleteResultVisible.value = false;
+  expect(results.deleteResultVisible.value).toBe(false);
+  expect(results.progressVisible.value).toBe(true);
+  results.progressVisible.value = false;
   expect(vi.mocked(getStorePurgeResult).mock.calls[0][1]?.aborted).toBe(true);
   results.resultClosed();
   results.showDeleteResult('乙店', { ...base, ...second, retained: [], cleanupStatus: 'COMPLETE' });
@@ -128,6 +134,7 @@ it('shows a late warning in the open dialog and records it only after dismissal'
   results.showDeleteResult('甲店', { ...base, retained: [] });
   await vi.advanceTimersByTimeAsync(5000);
   expect(results.deleteResultVisible.value).toBe(true);
+  expect(results.progressVisible.value).toBe(false);
   expect(results.deleteResult.value).toEqual({ ...first, cleanupStatus: 'ATTENTION' });
   await vi.advanceTimersByTimeAsync(15000);
   expect(getStorePurgeResult).toHaveBeenCalledOnce();

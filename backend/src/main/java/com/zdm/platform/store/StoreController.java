@@ -2,6 +2,7 @@ package com.zdm.platform.store;
 
 import com.zdm.platform.common.ApiResponse;
 import com.zdm.platform.security.PermissionGuard;
+import com.zdm.platform.storeexit.StoreExitTaskWorker;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,14 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class StoreController {
   private static final String PERMISSION_PREFIX = "admin.tenant.tenant-store-management";
 
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(StoreController.class);
+  private final StoreExitTaskWorker exitTasks;
   private final StoreService storeService;
   private final StoreLevelService storeLevelService;
   private final PermissionGuard permissionGuard;
 
   public StoreController(
-      StoreService storeService,
+      StoreService storeService, StoreExitTaskWorker exitTasks,
       StoreLevelService storeLevelService,
       PermissionGuard permissionGuard) {
+    this.exitTasks = exitTasks;
     this.storeService = storeService;
     this.storeLevelService = storeLevelService;
     this.permissionGuard = permissionGuard;
@@ -110,6 +114,19 @@ public class StoreController {
   @DeleteMapping("/{id}")
   public ApiResponse<com.zdm.platform.storeexit.StoreExitResult> delete(@PathVariable Long id, @RequestParam String planHash) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".archived.delete");
-    return ApiResponse.ok(storeService.deleteStore(id, planHash));
+    var result = storeService.deleteStore(id, planHash);
+    if (!"PENDING".equals(result.cleanupStatus())) return ApiResponse.ok(result);
+    // The service transaction has committed. Do not report an already committed
+    // deletion as a failed write if the follow-up service is temporarily unavailable.
+    try {
+      exitTasks.finishReceipt(result);
+      if (result.pendingTasks() > 1) exitTasks.finishMedia(result);
+      return ApiResponse.ok(storeService.deleteResult(id));
+    } catch (org.springframework.security.access.AccessDeniedException denied) {
+      throw denied;
+    } catch (RuntimeException failure) {
+      LOG.warn("Store deletion committed, follow-up pending: {}", result.operationId(), failure);
+      return ApiResponse.ok(result);
+    }
   }
 }

@@ -49,6 +49,20 @@ function poll(
 export function useStoreDeleteResults(canDelete: Ref<boolean>, busy: () => boolean) {
   const deleteResult = ref<StoreExitNotice>();
   const visible = ref(false);
+  const submittingStore = ref<string>();
+  const processing = computed(() => deleteResult.value?.cleanupStatus === 'PENDING');
+  const progressVisible = computed({
+    get: () => submittingStore.value !== undefined || (visible.value && processing.value),
+    set(open: boolean) {
+      if (open) return;
+      // Closing progress never acknowledges a warning or cancels a submitted deletion.
+      submittingStore.value = undefined;
+      if (processing.value) {
+        visible.value = false;
+        deleteResult.value = undefined;
+      }
+    },
+  });
   const closing = ref(false);
   const refreshFailed = ref(false);
   const queued = ref<StoreExitNotice[]>([]);
@@ -62,9 +76,9 @@ export function useStoreDeleteResults(canDelete: Ref<boolean>, busy: () => boole
   }
 
   const deleteResultVisible = computed({
-    get: () => visible.value,
+    get: () => visible.value && !processing.value,
     set(open: boolean) {
-      if (open || !visible.value) return;
+      if (open || !visible.value || processing.value) return;
       closing.value = true;
       visible.value = false;
       const notice = deleteResult.value;
@@ -82,6 +96,7 @@ export function useStoreDeleteResults(canDelete: Ref<boolean>, busy: () => boole
 
   watch([getLoginUser, canDelete], ([, allowed], _, onCleanup) => {
     session = getAuthToken();
+    submittingStore.value = undefined;
     visible.value = false;
     closing.value = false;
     deleteResult.value = undefined;
@@ -103,8 +118,8 @@ export function useStoreDeleteResults(canDelete: Ref<boolean>, busy: () => boole
     }, denied => { if (denied) queued.value = []; }, true));
   }, { immediate: true, flush: 'sync' });
 
-  watch([queued, visible, closing, busy], () => {
-    if (!canDelete.value || busy() || visible.value || closing.value || session !== getAuthToken()) return;
+  watch([queued, visible, submittingStore, closing, busy], () => {
+    if (!canDelete.value || busy() || submittingStore.value !== undefined || visible.value || closing.value || session !== getAuthToken()) return;
     const next = queued.value.find(row => !handled.has(row.operationId));
     if (!next) return;
     handled.add(next.operationId);
@@ -132,5 +147,6 @@ export function useStoreDeleteResults(canDelete: Ref<boolean>, busy: () => boole
     }));
   }, { flush: 'sync' });
 
-  return { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed };
+  return { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed,
+    submittingStore, progressVisible };
 }

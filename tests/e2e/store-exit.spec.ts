@@ -25,6 +25,9 @@ test.beforeEach(async ({ page }) => {
 test('store exit confirms the server plan and reports pending cleanup separately from database deletion', async ({
   page,
 }) => {
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
   let deleted = false;
   let polls = 0;
   await page.route('**/api/admin/stores/2/purge-result', route => {
@@ -43,6 +46,8 @@ test('store exit confirms the server plan and reports pending cleanup separately
   await page.route('**/api/admin/stores/2?planHash=*', async (route) => {
     expect(route.request().method()).toBe('DELETE');
     expect(new URL(route.request().url()).searchParams.get('planHash')).toBe('reviewed-store-plan');
+    writes++;
+    await delayed;
     deleted = true;
     await route.fulfill({
       json: {
@@ -65,11 +70,24 @@ test('store exit confirms the server plan and reports pending cleanup separately
   await expect(page.getByText('将删除门店和本店的经营数据', { exact: true })).toBeVisible();
   expect(deleted).toBe(false);
   await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认彻底删除');
-  await expect(page.getByText('门店“已归档门店”已删除', { exact: true })).toBeVisible();
-  await expect(page.getByText('正在处理', { exact: true })).toBeVisible();
-  await expect(page.getByText('你可以关闭此窗口。如需人工核查，下次进入门店管理时会提醒你。', { exact: true })).toBeVisible();
-  await expect(page.getByText('已清理本店的经营数据', { exact: true })).toBeVisible();
+  const progress = page.getByRole('progressbar', { name: '门店删除进度' });
+  const finalTitle = page.getByText('门店“已归档门店”已删除', { exact: true });
+  await expect(progress).toBeVisible();
+  await expect(progress).not.toHaveAttribute('value');
+  await expect(page.getByText('正在清理这家门店的经营数据，请稍候。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '确认彻底删除', exact: true })).toBeHidden();
+  await expect(finalTitle).toBeHidden();
+  await expect.poll(() => writes).toBe(1);
+  release();
+  await expect(page.getByText('经营数据已清理，正在核对删除结果。')).toBeVisible();
+  await expect(progress).toBeVisible();
+  await expect(finalTitle).toBeHidden();
+  await expect(page.getByText('已清理本店的经营数据', { exact: true })).toBeHidden();
   await expect(page.getByText('清理已完成', { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(finalTitle).toBeVisible();
+  await expect(progress).toBeHidden();
+  await expect(page.getByText('已清理本店的经营数据', { exact: true })).toBeVisible();
+  expect(writes).toBe(1);
   expect(polls).toBe(1);
   expect(deleted).toBe(true);
   await expect(page.locator('tbody tr').filter({ hasText: '已归档门店' })).toHaveCount(0);
@@ -138,12 +156,14 @@ for (const state of ['COMPLETE', 'ATTENTION'] as const) {
     await expect(prompt.getByText(/本次删除不清理备份/)).toBeHidden();
     await prompt.getByText('查看其他保留说明').click();
     await expect(prompt.getByText(/本次删除不清理备份/)).toBeVisible();
-    await prompt.getByRole('button', { name: '确认彻底删除' }).click();
+    await clickOpenedDialogConfirmation(prompt, '确认彻底删除');
     const result = page.locator('.t-dialog:visible').filter({ hasText: '门店“12312”已删除' });
     await expect(result).toContainText('已清理本店的经营数据');
     await expect(result).toContainText(state === 'COMPLETE' ? '清理已完成' : '还有事项需要人工核查');
     await expect(result).toContainText(state === 'COMPLETE' ? '无需其他操作' : '请联系管理员核对，无需再次删除');
     await expect(result).not.toContainText('剩下的由系统自动处理');
+    await expect(result).not.toContainText('正在处理');
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(result.getByText(/本次删除不清理备份/)).toBeHidden();
     await result.getByText('查看其他保留说明').click();
     await expect(result.getByText(/平台保留必要的安全记录/)).toBeVisible();
@@ -181,10 +201,13 @@ test('closing while processing leaves the warning unread and re-entry shows each
   await page.locator('tbody tr').filter({ hasText: '已归档门店' }).getByText('彻底删除', { exact: true }).click();
   await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认彻底删除');
   const dialog = page.locator('.t-dialog:visible').filter({ hasText: '已清理本店的经营数据' });
-  await waitForOpenedDialog(dialog);
-  await expect(dialog.getByText('正在处理', { exact: true })).toBeVisible();
-  await dialog.locator('.t-dialog__close').click();
+  const progressDialog = page.locator('.t-dialog:visible').filter({ hasText: '正在删除门店“已归档门店”' });
+  await waitForOpenedDialog(progressDialog);
+  await expect(progressDialog.getByText('经营数据已清理，正在核对删除结果。')).toBeVisible();
+  await expect(progressDialog.getByText(/下次进入门店管理时会提醒你/)).toBeVisible();
   await expect(dialog).toHaveCount(0);
+  await progressDialog.locator('.t-dialog__close').click();
+  await expect(progressDialog).toHaveCount(0);
   expect(seen).toEqual([]);
 
   failed = true;
@@ -204,4 +227,52 @@ test('closing while processing leaves the warning unread and re-entry shows each
   await expect(page.getByRole('main').getByText('已归档', { exact: true })).toBeVisible();
   await expect(dialog).toHaveCount(0);
   expect(writes).toBe(1);
+});
+
+test('a failed delete closes progress, keeps the store and never opens a success dialog', async ({ page }) => {
+  await page.route('**/api/admin/stores/2?planHash=*', route =>
+    route.fulfill({ status: 400, json: { code: 400, message: '门店资料已变更，请重新核对' } }),
+  );
+  await page.goto(productWarehouseUrl('/tenant-store-management'));
+  await page.getByRole('main').getByText('已归档', { exact: true }).click();
+  const row = page.locator('tbody tr').filter({ hasText: '已归档门店' });
+  await row.getByText('彻底删除', { exact: true }).click();
+  await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认彻底删除');
+  await expect(page.getByText(/门店资料已变更，请重新核对/)).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByText('已清理本店的经营数据')).toBeHidden();
+  await expect(row).toBeVisible();
+});
+
+test('dismissing a slow submission neither resends the delete nor consumes its late warning', async ({ page }) => {
+  let release!: () => void;
+  const response = new Promise<void>(resolve => { release = resolve; });
+  let writes = 0;
+  let reads = 0;
+  await page.route('**/api/admin/stores/*/purge-result/seen?*', route => {
+    reads++;
+    return route.fulfill({ json: { code: 0, data: true } });
+  });
+  await page.route('**/api/admin/stores/2?planHash=*', async route => {
+    writes++;
+    await response;
+    return route.fulfill({ json: { code: 0, data: {
+      operationId: 'late', storeId: 2, databaseStatus: 'CLEARED', cleanupStatus: 'ATTENTION',
+      pendingTasks: 1, retained: [],
+    } } });
+  });
+  await page.goto(productWarehouseUrl('/tenant-store-management'));
+  await page.getByRole('main').getByText('已归档', { exact: true }).click();
+  const row = page.locator('tbody tr').filter({ hasText: '已归档门店' });
+  await row.getByText('彻底删除', { exact: true }).click();
+  await clickOpenedDialogConfirmation(page.locator('.zdm-admin-confirm-dialog:visible'), '确认彻底删除');
+  const progress = page.locator('.t-dialog:visible').filter({ has: page.getByRole('progressbar') });
+  await waitForOpenedDialog(progress);
+  await progress.locator('.t-dialog__close').click();
+  await expect(progress).toHaveCount(0);
+  await expect(row.getByText('彻底删除', { exact: true })).toHaveClass(/t-is-disabled/);
+  release();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('还有事项需要人工核查')).toBeHidden();
+  expect([writes, reads]).toEqual([1, 0]);
 });

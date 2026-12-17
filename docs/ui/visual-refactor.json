@@ -20841,6 +20841,62 @@
           "reason": "门店删除后查询进度，并在原操作人重新进入时显示未读异常，沿用现有弹窗和删除权限。",
           "before": "        deletedStoreName.value = storeName;\n        deleteResult.value = result;\n        deleteResultVisible.value = true;",
           "after": "        showDeleteResult(storeName, result);"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "    <AdminDialog\n      v-model:visible=\"deleteResultVisible\"",
+          "after": "    <AdminDialog\n      v-if=\"progressVisible\"\n      v-model:visible=\"progressVisible\"\n      :header=\"`正在删除门店“${submittingStore ?? deleteResult?.storeName ?? ''}”`\"\n      :width=\"deleteDialogWidth\"\n      confirm-function=\"close\"\n      :confirmation=\"{ kind: 'none' }\"\n      :footer=\"false\"\n      :close-on-overlay-click=\"false\"\n    >\n      <div class=\"delete-progress\">\n        <progress aria-label=\"门店删除进度\" />\n        <div role=\"status\">\n          <p v-if=\"refreshFailed\">暂时无法更新进度，系统会自动重新查询。</p>\n          <p v-else-if=\"submittingStore\">正在清理这家门店的经营数据，请稍候。</p>\n          <p v-else>经营数据已清理，正在核对删除结果。</p>\n        </div>\n        <p>关闭窗口后，系统会继续处理。如需人工核查，下次进入门店管理时会提醒你。</p>\n      </div>\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"deleteResultVisible\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"",
+          "after": "        v-if=\"deleteResult && deleteResult.cleanupStatus !== 'PENDING'\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\""
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(",
+          "after": "const {\n  deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed, submittingStore, progressVisible,\n} = useStoreDeleteResults("
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        showDeleteResult(storeName, result);",
+          "after": "        const planHash = deletePlanHash.value;\n        submittingStore.value = storeName;\n        closeConfirmDialog();\n        const result = await deleteStore(target.id, planHash);\n        if (!current()) return;\n        if (result.storeId !== target.id || !result.operationId || result.databaseStatus !== 'CLEARED' ||\n            !['COMPLETE', 'PENDING', 'ATTENTION'].includes(result.cleanupStatus)) {\n          throw new Error('暂时无法确认门店删除结果，请刷新列表核对。');\n        }\n        if (submittingStore.value !== undefined && canDelete.value) showDeleteResult(storeName, result);\n        submittingStore.value = undefined;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "      closeConfirmDialog();\n      if (action === '彻底删除') {\n        adminFeedback.deleted(target.shopName);\n      } else {\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }",
+          "after": "      if (operationType !== 'delete') {\n        closeConfirmDialog();\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "      if (!current()) return;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });",
+          "after": "      if (!current()) return;\n      if (operationType === 'delete') submittingStore.value = undefined;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "  deletePlanHash.value = '';\n  deletePreview.value = null;",
+          "after": "  submittingStore.value = undefined;\n  deletePlanHash.value = '';\n  deletePreview.value = null;"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "048",
+          "reason": "确认后单独展示不定进度，仅在收到最终结果时展示删除结果，保留本人未读提醒。",
+          "before": "<style scoped>\n.store-list-layout {",
+          "after": "<style scoped>\n.delete-progress {\n  display: grid;\n  gap: var(--td-comp-margin-s);\n}\n\n.delete-progress progress {\n  width: 100%;\n  accent-color: var(--td-brand-color);\n}\n\n.delete-progress > p {\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-medium);\n}\n\n.store-list-layout {"
         }
       ]
     },

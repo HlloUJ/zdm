@@ -1566,7 +1566,7 @@
       }
     },
     "src/pages/tenant/store/index.vue": {
-      "script": "39db8194dcc19b43521b5c548db292f4e0f997a7d41e5059a5728f524d0d5f95",
+      "script": "3b6258c60d63a1a06b07d7d3c1ac04132d90ecfca304ea7bc240f170f5551c4f",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeFormDialog": "view",
@@ -2007,7 +2007,7 @@
       "actions": {}
     },
     "src/pages/tenant/store/StoreDeleteNotice.vue": {
-      "script": "0f454a8b6193d5ac10abef1f9d6a1a89158b92f9045cc950f86920b22090d535",
+      "script": "8b81be7d5193832cbfd6c1d35f5f47f024a152ac7640e628babe1678139a03d5",
       "actions": {}
     }
   },
@@ -9472,7 +9472,7 @@
     },
     "src/pages/tenant/store/index.vue": {
       "baseSha256": "ce460c541cca46dd8c013e1fef94ef5f1679f1cd7b8dd61e59e40494eccec00f",
-      "patchCount": 44,
+      "patchCount": 52,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9670,6 +9670,38 @@
         {
           "before": "        deletedStoreName.value = storeName;\n        deleteResult.value = result;\n        deleteResultVisible.value = true;",
           "after": "        showDeleteResult(storeName, result);"
+        },
+        {
+          "before": "    <AdminDialog\n      v-model:visible=\"deleteResultVisible\"",
+          "after": "    <AdminDialog\n      v-if=\"progressVisible\"\n      v-model:visible=\"progressVisible\"\n      :header=\"`正在删除门店“${submittingStore ?? deleteResult?.storeName ?? ''}”`\"\n      :width=\"deleteDialogWidth\"\n      confirm-function=\"close\"\n      :confirmation=\"{ kind: 'none' }\"\n      :footer=\"false\"\n      :close-on-overlay-click=\"false\"\n    >\n      <div class=\"delete-progress\">\n        <progress aria-label=\"门店删除进度\" />\n        <div role=\"status\">\n          <p v-if=\"refreshFailed\">暂时无法更新进度，系统会自动重新查询。</p>\n          <p v-else-if=\"submittingStore\">正在清理这家门店的经营数据，请稍候。</p>\n          <p v-else>经营数据已清理，正在核对删除结果。</p>\n        </div>\n        <p>关闭窗口后，系统会继续处理。如需人工核查，下次进入门店管理时会提醒你。</p>\n      </div>\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"deleteResultVisible\""
+        },
+        {
+          "before": "        v-if=\"deleteResult\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\"\n        :refresh-failed=\"refreshFailed\"",
+          "after": "        v-if=\"deleteResult && deleteResult.cleanupStatus !== 'PENDING'\"\n        :key=\"deleteResult.operationId\"\n        :cleanup-status=\"deleteResult.cleanupStatus\""
+        },
+        {
+          "before": "const { deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed } = useStoreDeleteResults(",
+          "after": "const {\n  deleteResult, deleteResultVisible, showDeleteResult, resultClosed, refreshFailed, submittingStore, progressVisible,\n} = useStoreDeleteResults("
+        },
+        {
+          "before": "        const result = await deleteStore(target.id, deletePlanHash.value);\n        if (!current()) return;\n        showDeleteResult(storeName, result);",
+          "after": "        const planHash = deletePlanHash.value;\n        submittingStore.value = storeName;\n        closeConfirmDialog();\n        const result = await deleteStore(target.id, planHash);\n        if (!current()) return;\n        if (result.storeId !== target.id || !result.operationId || result.databaseStatus !== 'CLEARED' ||\n            !['COMPLETE', 'PENDING', 'ATTENTION'].includes(result.cleanupStatus)) {\n          throw new Error('暂时无法确认门店删除结果，请刷新列表核对。');\n        }\n        if (submittingStore.value !== undefined && canDelete.value) showDeleteResult(storeName, result);\n        submittingStore.value = undefined;"
+        },
+        {
+          "before": "      closeConfirmDialog();\n      if (action === '彻底删除') {\n        adminFeedback.deleted(target.shopName);\n      } else {\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }",
+          "after": "      if (operationType !== 'delete') {\n        closeConfirmDialog();\n        adminFeedback.actionSuccess({ action, target: target.shopName });\n      }"
+        },
+        {
+          "before": "      if (!current()) return;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });",
+          "after": "      if (!current()) return;\n      if (operationType === 'delete') submittingStore.value = undefined;\n      adminFeedback.actionError({ action, target: target.shopName, error, fallback: '请稍后重试' });"
+        },
+        {
+          "before": "  deletePlanHash.value = '';\n  deletePreview.value = null;",
+          "after": "  submittingStore.value = undefined;\n  deletePlanHash.value = '';\n  deletePreview.value = null;"
+        },
+        {
+          "before": "<style scoped>\n.store-list-layout {",
+          "after": "<style scoped>\n.delete-progress {\n  display: grid;\n  gap: var(--td-comp-margin-s);\n}\n\n.delete-progress progress {\n  width: 100%;\n  accent-color: var(--td-brand-color);\n}\n\n.delete-progress > p {\n  color: var(--td-text-color-secondary);\n  font: var(--td-font-body-medium);\n}\n\n.store-list-layout {"
         }
       ]
     },
@@ -11599,6 +11631,12 @@
       "beforeChanges": {
         "src/pages/slab/management/index.vue": "e32ab4565416eb744a90b28e412f437cffecef57ce24ccbd09f240089e175cba"
       }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/store/StoreController.java",
+      "sha256": "2c8665d40887abd00feff78580780a793f558c757d19cf30cbeeaeb015a4a32d",
+      "pages": {},
+      "beforeChanges": {}
     }
   ]
 }
