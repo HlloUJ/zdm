@@ -130,7 +130,7 @@ const goodsColumns = [
 }
 .service-progress__track {
   display: flex;
-  width: 100%;
+  width: 4em;
   gap: var(--td-comp-margin-xxs);
 }
 .service-progress__track span {
