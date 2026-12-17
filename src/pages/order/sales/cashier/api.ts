@@ -30,11 +30,33 @@ export function listCashierOwners(context: string, signal: AbortSignal) {
   return request<CashierOwner[]>(orderPath + '/cashier/owners?' + new URLSearchParams({ context }), { signal });
 }
 
-export function createSalesOrder(context: string, requestId: string, note: string, lines: OrderLine[], ownerAccountId: string) {
+export interface Checkout {
+  ownerAccountId: string;
+  note: string;
+  contact: {
+    name: string;
+    phone: string;
+    recipientName: string;
+    recipientPhone: string;
+    regionCode: string;
+    region: string;
+    detail: string;
+  };
+}
+
+export interface CustomerCheck { found: boolean; name: string | null; purchases: number }
+
+export function checkCustomer(context: string, ownerAccountId: string, phone: string, signal: AbortSignal) {
+  return request<CustomerCheck>(orderPath + '/cashier/customer', {
+    method: 'POST', signal, body: JSON.stringify({ context, ownerAccountId, phone }),
+  });
+}
+
+export function createSalesOrder(context: string, requestId: string, checkout: Checkout, lines: OrderLine[]) {
   return request<{ id: string; number: string }>(orderPath, {
     method: 'POST',
     body: JSON.stringify({
-      context, requestId, ownerAccountId, note,
+      context, requestId, ...checkout,
       lines: lines.map(({ productId, specId, name, specification, imageId, cents, quantity, customized }) => ({
         product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
         ...(specId ? {} : { name, specification, imageId }),

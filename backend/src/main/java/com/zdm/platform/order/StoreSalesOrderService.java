@@ -30,16 +30,23 @@ public class StoreSalesOrderService {
   private static final String OUTSTANDING = "GREATEST(" + DUE + "-o.net_received_amount,0)";
   private static final String REFUND = "GREATEST(o.net_received_amount-" + DUE + ",0)";
   private static final String SCOPED = "o.tenant_id=:tenant AND o.store_id=:store AND o.status IN (:statuses)";
+  // A service is a single unit. Acceptance counts once, independently of physical shipments.
+  private static final String PROGRESS_SHIPPED = """
+      CASE WHEN l.source_type='service' THEN
+        CASE WHEN l.cancelled_quantity < l.quantity AND l.service_status IN ('accepted','in_progress','completed')
+          THEN 1 ELSE 0 END
+        ELSE l.shipped_quantity END
+      """;
   private static final String ORDER_LINES = """
       FROM store_sales_orders o
       JOIN LATERAL (
         SELECT COALESCE(SUM(l.quantity-l.cancelled_quantity),0) AS quantity,
-          COALESCE(SUM(l.shipped_quantity),0) AS shipped,
-          COALESCE(SUM(GREATEST(l.quantity-l.cancelled_quantity-l.shipped_quantity,0)),0) AS pending,
-          COALESCE(MAX(l.quantity-l.cancelled_quantity-l.shipped_quantity>l.reserved_quantity),0) AS shortage
+          COALESCE(SUM(%1$s),0) AS shipped,
+          COALESCE(SUM(GREATEST(l.quantity-l.cancelled_quantity-(%1$s),0)),0) AS pending,
+          COALESCE(MAX(l.quantity-l.cancelled_quantity-(%1$s)>l.reserved_quantity),0) AS shortage
         FROM store_sales_order_lines l WHERE l.order_id=o.id
       ) q ON TRUE
-      """;
+      """.formatted(PROGRESS_SHIPPED);
   private static final Map<String, String> PAYMENT_FILTERS = Map.of(
       "unpaid", OUTSTANDING + ">0 AND o.net_received_amount<=0",
       "partial", OUTSTANDING + ">0 AND o.net_received_amount>0",
@@ -65,7 +72,7 @@ public class StoreSalesOrderService {
   public record Owner(String id, String name) {}
   public record Line(String id, String sku, String name, String specification, String unit, String imageUrl,
       boolean manualEntry, boolean customized, BigDecimal price, BigDecimal amount, int quantity, int cancelled,
-      int shipped, int pending) {}
+      int shipped, int pending, String sourceType, String serviceStatus) {}
   public record Order(String id, String number, String status, String customerName, String phone, String ownerName,
       String creator, LocalDateTime createdAt, BigDecimal total, BigDecimal received, BigDecimal outstanding,
       BigDecimal refund, long quantity, long shipped, long pending, List<String> warnings, List<Line> lines) {}
@@ -214,15 +221,17 @@ public class StoreSalesOrderService {
     var result = new LinkedHashMap<String, List<Line>>();
     jdbc.query("""
         SELECT id,order_id,sku,product_name,specification,unit,image_url,manual_entry,customized,unit_price,line_amount,
-          quantity,cancelled_quantity,shipped_quantity,
-          GREATEST(quantity-cancelled_quantity-shipped_quantity,0) AS pending
-        FROM store_sales_order_lines WHERE order_id IN (:ids) ORDER BY order_id,id
-        """, new MapSqlParameterSource("ids", ids), (row) -> {
+          quantity,cancelled_quantity,source_type,
+          CASE WHEN source_type='service' THEN COALESCE(service_status,'not_started') END AS service_status,
+          %1$s AS shipped, GREATEST(quantity-cancelled_quantity-(%1$s),0) AS pending
+        FROM store_sales_order_lines l WHERE order_id IN (:ids) ORDER BY order_id,id
+        """.formatted(PROGRESS_SHIPPED), new MapSqlParameterSource("ids", ids), (row) -> {
       var line = new Line(row.getString("id"), row.getString("sku"), row.getString("product_name"),
           row.getString("specification"), row.getString("unit"), row.getString("image_url"),
           row.getBoolean("manual_entry"), row.getBoolean("customized"),
           row.getBigDecimal("unit_price"), row.getBigDecimal("line_amount"), row.getInt("quantity"),
-          row.getInt("cancelled_quantity"), row.getInt("shipped_quantity"), row.getInt("pending"));
+          row.getInt("cancelled_quantity"), row.getInt("shipped"), row.getInt("pending"),
+          row.getString("source_type"), row.getString("service_status"));
       result.computeIfAbsent(row.getString("order_id"), key -> new ArrayList<>()).add(line);
     });
     return result;

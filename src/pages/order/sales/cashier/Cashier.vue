@@ -20,7 +20,9 @@
       </header>
 
       <div class="cashier__body">
-        <div class="ds-workspace cashier__bundle-workspace">
+        <CheckoutPage v-if="started" v-show="reviewOpen" :context="context" :lines="order" :total="total"
+          :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
+        <div v-show="!reviewOpen" class="ds-workspace cashier__bundle-workspace">
           <section
             class="ds-pane ds-catalog-pane"
             :class="{ 'ds-drop-active': overZone === 'catalog' }"
@@ -76,26 +78,19 @@
           <BundleOrderPanel
             :lines="order"
             :total="total"
-            :order-note="orderNote"
             :drop-active="overZone === 'selected'"
             :incoming="dragging?.from === 'catalog'"
             @quantity="setOrderQuantity"
             @customize="setCustomization"
             @remove="remove"
-            @review="reviewOpen = true"
+            @review="startReview"
             @manual-add="openManualDialog"
-            @note="openOrderNote"
-            @remove-note="orderNote = ''"
             @drag-start="startOrderDrag"
             @drag-end="clearDrag"
             @drag-over="allowDrop($event, 'selected')"
             @drag-leave="leaveDropZone($event, 'selected')"
             @drop-spec="dropSpec($event, 'selected')"
-          >
-            <template #owner>
-              <OwnerField ref="ownerField" v-model="owner" :context="context" />
-            </template>
-          </BundleOrderPanel>
+          />
         </div>
       </div>
 
@@ -105,64 +100,22 @@
         :context="context"
         @add="addManualEntry"
       />
-
-      <AdminFormDialog
-        v-model:visible="noteOpen"
-        header="订单备注"
-        role="dialog"
-        aria-label="订单备注"
-        aria-modal="true"
-        :data="noteDraft"
-        :label-width="0"
-        :confirmation="formConfirmation('edit')"
-        confirm-function="save"
-        @confirm="saveOrderNote"
-      >
-        <t-form-item name="text">
-          <t-textarea v-model="noteDraft.text" placeholder="请输入备注" :maxlength="200" :autosize="{ minRows: 4 }" />
-        </t-form-item>
-      </AdminFormDialog>
-
-      <t-dialog
-        v-model:visible="reviewOpen"
-        header="核对订单"
-        role="dialog"
-        aria-label="核对订单"
-        aria-modal="true"
-        width="min(480px, 92vw)"
-        placement="center"
-        dialog-class-name="cashier-receipt-dialog"
-        :cancel-btn="null"
-        :close-on-esc-keydown="!saving"
-        :close-on-overlay-click="false"
-        :close-btn="!saving"
-        :confirm-btn="{ content: '确认', loading: saving }"
-        @confirm="confirmOrder"
-      >
-        <OrderReceipt :lines="order" :total="total" :note="orderNote">
-          <template #beforeNote>
-            <div class="owner-readout cashier-footer-note__text">订单负责人：{{ owner.name }}</div>
-          </template>
-        </OrderReceipt>
-      </t-dialog>
     </main>
   </t-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { SearchIcon } from 'tdesign-icons-vue-next';
-import { AdminFormDialog, adminFeedback } from '@/components/foundation';
-import { formConfirmation } from '@/components/foundation/actions/confirmation';
+import { adminFeedback } from '@/components/foundation';
 import defaultProductImage from '@/pages/store-services/default-image.png';
 import CashierBrand from '../CashierBrand.vue';
 import BundleOrderPanel from './BundleOrderPanel.vue';
 import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
 import ManualEntryDialog from './ManualEntryDialog.vue';
-import OrderReceipt from './OrderReceipt.vue';
-import OwnerField from './OwnerField.vue';
-import { getLoginUser } from '@/services/auth';
+import CheckoutPage from './CheckoutPage.vue';
+import type { Checkout } from './api';
 import { createSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
   catalogOrderLine, defaultQuery, maxQuantity, specName,
@@ -181,15 +134,7 @@ const emit = defineEmits<{ exit: []; 'order-created': [] }>();
 const query = ref(defaultQuery());
 const order = ref<OrderLine[]>([]);
 const manualOpen = ref(false);
-const noteOpen = ref(false);
-const orderNote = ref('');
-const ownerField = ref<InstanceType<typeof OwnerField>>();
-function loginOwner() {
-  const { id, name } = getLoginUser();
-  return { id: String(id), name };
-}
-const owner = ref(loginOwner());
-const noteDraft = reactive({ text: '' });
+const started = ref(false);
 const reviewOpen = ref(false);
 const saving = ref(false);
 const readingCatalog = ref(false);
@@ -226,8 +171,14 @@ onBeforeUnmount(() => {
 
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat) return;
-  if (props.closing || manualOpen.value || noteOpen.value || reviewOpen.value || dragging.value || saving.value) return;
-  if (ownerField.value?.closePicker() || catalogQuery.value?.closeSuggestions()) return;
+  if (props.closing || manualOpen.value || dragging.value || saving.value) return;
+  if (reviewOpen.value) {
+    if (document.querySelector('.cashier-checkout [data-open="true"]')) return;
+    event.preventDefault();
+    reviewOpen.value = false;
+    return;
+  }
+  if (catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
   emit('exit');
 }
@@ -244,34 +195,27 @@ function openManualDialog() {
   catalogQuery.value?.closeSuggestions();
   manualOpen.value = true;
 }
-function openOrderNote() {
+function startReview() {
   catalogQuery.value?.closeSuggestions();
-  noteDraft.text = orderNote.value;
-  noteOpen.value = true;
+  started.value = true;
+  reviewOpen.value = true;
 }
-function saveOrderNote() {
-  orderNote.value = noteDraft.text;
-  noteOpen.value = false;
-  adminFeedback.actionSuccess({ action: '保存', target: '订单备注' });
-}
-async function confirmOrder() {
+async function confirmOrder(checkout: Checkout) {
   if (!reviewOpen.value || !order.value.length || saving.value || props.closing) return;
   if (!Number.isSafeInteger(total.value)) {
     adminFeedback.error('订单总价超出可保存范围');
     return;
   }
-  const draft = JSON.stringify([owner.value.id, orderNote.value, order.value]);
+  const draft = JSON.stringify([checkout, order.value]);
   if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
   saving.value = true;
   try {
-    await createSalesOrder(props.context, submission.id, orderNote.value, order.value, owner.value.id);
+    await createSalesOrder(props.context, submission.id, checkout, order.value);
     if (!active) return;
     reviewOpen.value = false;
     order.value.forEach(revokeImage);
     order.value = [];
-    orderNote.value = '';
-    owner.value = loginOwner();
-    noteDraft.text = '';
+    started.value = false;
     submission = undefined;
     clearDrag();
     void applySearch(defaultQuery());

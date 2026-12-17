@@ -179,13 +179,30 @@ class CustomerApiTest extends SpringContainerTestSupport {
     identity(90001,90001L,"self","archived.view","archived.restore");
     action(id,"archived","restore",null).andExpect(status().isForbidden());
   }
-  @Test void duplicateNamesAndPhonesAndMissingPhoneAreAccepted() throws Exception {
+  @Test void namesAndBlankPhonesMayRepeatButNumbersAreUniquePerOwnerIncludingArchives() throws Exception {
     long a=create(); long b=create(); assertThat(a).isNotEqualTo(b);
     String p="{\"name\":\"王先生\",\"phone\":\"123\",\"phoneRegion\":\"CN\",\"ownerAccountId\":90001}";
     data(mvc.perform(put(BASE+"/"+a).contentType(MediaType.APPLICATION_JSON).content(p)));
-    data(mvc.perform(put(BASE+"/"+b).contentType(MediaType.APPLICATION_JSON).content(p)));
+    data(mvc.perform(put(BASE+"/"+a).contentType(MediaType.APPLICATION_JSON).content(p)));
+    mvc.perform(put(BASE+"/"+b).contentType(MediaType.APPLICATION_JSON).content(p)).andExpect(status().isBadRequest());
+    mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(p)).andExpect(status().isBadRequest());
+    data(mvc.perform(put(BASE+"/"+b).contentType(MediaType.APPLICATION_JSON).content(p.replace("90001","90002"))));
     assertThat(data(mvc.perform(get(BASE).param("status","daily").param("phone","123"))).size()).isEqualTo(2);
+    action(a,"daily","archive",null).andExpect(status().isOk());
+    mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(p)).andExpect(status().isBadRequest());
+    action(b,"daily","assign",90001L).andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT owner_account_id FROM store_customers WHERE id=?",Long.class,b)).isEqualTo(90002L);
   }
+  @Test void assignConflictLeavesWholeBatchUnchanged() throws Exception {
+    long first=create(), second=create();
+    jdbc.update("UPDATE store_customers SET phone='000123' WHERE id=?",first);
+    jdbc.update("UPDATE store_customers SET phone='000123',owner_account_id=90002 WHERE id=?",second);
+    var body = java.util.Map.of("ids",List.of(first,second),"status","daily","action","assign","ownerAccountId",90002);
+    mvc.perform(post(BASE+"/batch").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+        .andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT owner_account_id FROM store_customers WHERE id=?",Long.class,first)).isEqualTo(90001L);
+  }
+
   @Test void scopeUsesCurrentOwnerAndAllScopeDoesNotNeedManagerRole() throws Exception {
     long a=create(); long b=create(); action(b,"daily","assign",90002L).andExpect(status().isOk());
     identity(90001,90001L,"self","daily.view","daily.detail");

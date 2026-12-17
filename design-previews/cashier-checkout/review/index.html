@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>收银台 · 右侧录入区对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4f6;color:#1d232c;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+header,main{margin:auto;max-width:1890px;padding:0 2.4vw}
+header,section,aside{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding-block:22px 14px}
+h1,h2,p{margin:0}
+h1{font-size:21px}
+h2{font-size:17px}
+h2 span{padding-right:10px;font-variant-numeric:tabular-nums;color:#0052d9}
+a{color:#0052d9;text-decoration:none}
+a:hover{text-decoration:underline}
+aside{font-size:14px}
+p{font-size:14px;color:#525d6d;margin:4px 0 12px}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 2vw;padding-block:10px 32px}
+figure{margin:0;position:relative}
+.frame{display:block;position:relative;overflow:hidden;aspect-ratio:770/709;border-radius:10px}
+.frame img{display:block;position:absolute;width:calc(100% * 1440 / 770);left:calc(-100% * 646 / 770);top:calc(-100% * 73 / 709)}
+.frame:is(:focus-visible,:hover){outline:2px solid #0052d9;outline-offset:2px}
+[hidden]{display:none}
+#view{margin:0 auto;max-width:1490px;padding-inline:2vw}
+#view img{max-width:100%;height:auto}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding-block:4px 10px}
+nav a{padding:3px 8px}
+nav a[aria-current]{background:#dce8ff;border-radius:5px}
+@media(max-width:1250px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){main{grid-template-columns:1fr}header,section{flex-wrap:wrap;gap:8px}header{padding:16px 4vw}main{padding-inline:4vw}}
+</style>
+<header><h1>收银台 · 右侧录入区对比</h1><aside><a href="preview.html?plan=22">试用 22</a><a href="#21">对比 21</a><a href="#20">对比 20</a><a href="#19">对比 19</a><a href="#18">对比 18</a><a href="#compare">五版对比</a><a href="#11">原版 11</a><a href="#01">全部方案</a></aside></header>
+<main id="grid" aria-label="五个新方案及原版参照"></main>
+<div id="view" hidden><nav></nav>
+<section><p id="desc"></p><a id="try">试用此方案 →</a></section>
+<a id="original"><img src="13.png" width="1440" alt="核对订单效果图"></a>
+<p>← → 切换方案　·　点击图片查看原图　·　试用仅含模拟数据</p></div>
+<script>
+const options=[
+['双栏核对','左侧看商品，右侧填地址。适合日常开单，商品多时要滚动查看。'],
+['粘贴录入','左侧粘贴整段收货信息，右侧对照商品。适合微信接单，录入区占用空间较多。'],
+['历史地址','直接点选本店老客户的常用地址。新地址需点「新增地址」。'],
+['三栏同屏','搜索、商品清单和客户信息同时可见。适合宽屏电脑，规格显示空间较小。'],
+['横向整单','上方分开核对下单人与收货人，下方逐行核价。适合代收和多规格订单，商品多时页面较长。'],
+['全屏核对','沿用 01 的信息和 02 的全屏布局。左侧填写，右侧核单，粘贴识别按需展开。'],
+['商品与客户','左侧滚动核单，右侧输入手机号。试用 13800008888（有姓名）、13800006666（未维护姓名）、13800007777（其他负责人）。'],
+['明细核对','悬停商品名或备注查看全文。第 4 款商品同时显示「手动添加」和「定制」。'],
+['地址与购买次数','点击手机号码右侧的检测图标。13800008888 已购买 3 次，13800006666 为新客。收货地址可按省、市、区选择。'],
+['收货人回填','点击手机号右侧的检测图标，再勾选「同下单人」，查看姓名和电话回填。'],
+['原版参照','保留四组图标、分隔线和原有双栏表单。'],
+['单列填写','所有输入框沿同一条线排列，按下单人和收货信息分组。点击手机号旁的检测图标可体验回填。'],
+['轻量双栏','沿用 11 的填写顺序，只留两处标题图标。'],
+['左右对照','下单人和收货人分列，电话、姓名逐行对照。'],
+['标题侧排','左侧看分组和勾选项，右侧集中录入。'],
+['上下分区','上方核对客户，下方填写配送与备注。'],
+['横排标签','标签和输入框同行，长备注能多显示两行。'],
+['16 调整稿','负责人下拉框与姓名对齐，选择省市区后可直接输入详细地址。'],
+['单框地址','点击收货地址选择省市区，接着输入街道和门牌号。可全选复制完整地址。'],
+['分区地址','同一框内，左侧选省市区，右侧填详细地址。改选地区保留门牌信息。'],
+['自适应地址','左侧可输入地名筛选或级联选择。短竖线跟随地区名称移动，右侧独立填写详细地址。'],
+['悬停无底色','移到地区名称上仍显示清除图标，地址框内部保持相同底色。']
+];
+const numberFor=n=>String(n).padStart(2,'0');
+const nav=document.querySelector('nav');
+for(const [i,[name]] of options.entries()){
+ const a=document.createElement('a');a.href='#'+numberFor(i+1);a.textContent=numberFor(i+1)+'  '+name;nav.append(a)
+}
+
+const grid=document.querySelector('#grid');
+const view=document.querySelector('#view');
+for (const i of [13,14,15,16,17,11]){
+  const [name,description]=options[i-1];
+  const fig=document.createElement('figure');
+  fig.innerHTML='<section><h2><span>'+i+'</span>'+name+'</h2><aside><a href="#'+i+'">全图</a><a href="preview.html?plan='+i+'">试用 →</a></aside></section><p>'+description+'</p><a class="frame" href="preview.html?plan='+i+'"><img src="'+i+'.png" alt="试用'+i+'版'+name+'"></a>';
+  grid.append(fig);
+}
+let n=1;
+function show(){
+ const requested=Number(location.hash.slice(1));
+ n=options[requested-1]?requested:0;
+ grid.hidden=!!n;
+ view.hidden=!n;
+ if(!n)return;
+ [...nav.children].forEach((a,i)=>a.toggleAttribute('aria-current',i===n-1));
+ document.getElementById('desc').textContent=options[n-1][1];
+ document.getElementById('try').href='preview.html?plan='+n;
+ document.getElementById('original').href=view.querySelector('img').src=numberFor(n)+'.png';
+}
+window.addEventListener('hashchange',show);
+window.addEventListener('keydown',e=>{
+ if(n && ['ArrowLeft','ArrowRight'].includes(e.key))location.hash=numberFor((n+(e.key==='ArrowRight'?0:options.length-2))%options.length+1)
+});
+show()
+</script></html>

@@ -2,7 +2,7 @@
   <div class="goods-scroll" tabindex="0" aria-label="商品明细，可横向滚动">
     <t-table
       row-key="id"
-      :data="lines"
+      :data="sortedLines"
       :columns="goodsColumns"
       :pagination="undefined"
       table-layout="fixed"
@@ -40,7 +40,15 @@
         ></template
       >
       <template #amount="{ row }">{{ currency(row.amount) }}</template>
-      <template #shipment="{ row }">已发 {{ row.shipped }} / 待发 {{ row.pending }}</template>
+      <template #shipment="{ row }">
+        <div v-if="row.sourceType === 'service'" class="service-progress">
+          <t-tag size="small" variant="light" :theme="progress(row).theme">{{ progress(row).label }}</t-tag>
+          <div class="service-progress__track" :class="progress(row).theme" aria-hidden="true">
+            <span v-for="step in 4" :key="step" :class="{ filled: step <= progress(row).filled }" />
+          </div>
+        </div>
+        <template v-else>已发 {{ row.shipped }} / 待发 {{ row.pending }}</template>
+      </template>
     </t-table>
     <div class="scroll-hint">横向滚动查看全部商品字段</div>
   </div>
@@ -54,14 +62,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { AdminMediaPreviewDialog } from '@/components/foundation';
 import { useSalesOrderImage } from '@/composables/useSalesOrderImage';
 import defaultProductImage from '@/pages/store-services/default-image.png';
-import type { SalesOrderLine } from '@/services/storeSalesOrders';
+import type { SalesOrderLine, ServiceStatus } from '@/services/storeSalesOrders';
 import OrderLinePhoto from './OrderLinePhoto.vue';
 
 const props = defineProps<{ lines: SalesOrderLine[] }>();
+function group(line: SalesOrderLine) {
+  if (line.manualEntry) return 2;
+  if (line.sourceType === 'service') return 3;
+  return line.sourceType === 'accessory' ? 1 : 0;
+}
+const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - group(b)));
+const stages = {
+  not_started: { label: '未开始', theme: 'default', filled: 0 },
+  accepted: { label: '已接单', theme: 'primary', filled: 2 },
+  in_progress: { label: '进行中', theme: 'warning', filled: 3 },
+  completed: { label: '已完成', theme: 'success', filled: 4 },
+} as const satisfies Record<ServiceStatus, { label: string; theme: string; filled: number }>;
+const progress = (line: SalesOrderLine) => stages[line.serviceStatus ?? 'not_started'];
 const decimal = (value: number) =>
   value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const currency = (value: number) => `¥ ${decimal(value)}`;
@@ -100,7 +121,28 @@ const goodsColumns = [
 }
 .goods-scroll :deep(.t-table) {
   min-width: 980px;
+  font: var(--td-font-body-small);
 }
+.service-progress {
+  display: grid;
+  justify-items: start;
+  gap: var(--td-comp-margin-xs);
+}
+.service-progress__track {
+  display: flex;
+  width: 4em;
+  gap: var(--td-comp-margin-xxs);
+}
+.service-progress__track span {
+  flex: 1;
+  height: var(--td-size-1);
+  border-radius: var(--td-radius-round);
+  background: var(--td-component-stroke);
+}
+.service-progress__track.primary { color: var(--td-brand-color); }
+.service-progress__track.warning { color: var(--td-warning-color); }
+.service-progress__track.success { color: var(--td-success-color); }
+.service-progress__track .filled { background: currentColor; }
 .order-product {
   display: flex;
   align-items: center;
@@ -126,7 +168,7 @@ const goodsColumns = [
   color: var(--td-text-color-secondary);
 }
 .order-product__name {
-  font: var(--td-font-mark-medium);
+  font: var(--td-font-mark-small);
 }
 .order-product__image {
   width: 88px;

@@ -1,7 +1,6 @@
 package com.zdm.platform.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -71,6 +70,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         (96003,1,'销售订单供应商门店','slabSupplier')
         """);
     jdbc.update("UPDATE stores SET status='enabled' WHERE id BETWEEN 96001 AND 96003");
+    jdbc.update("INSERT INTO accounts(id,phone,display_name,status) VALUES (96001,'13996000001','导购','enabled')");
     identity(STORE, "admin", "all", "all");
   }
 
@@ -84,6 +84,8 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     jdbc.update("DELETE FROM store_sales_orders WHERE cashier_request_id IS NOT NULL");
     jdbc.update("DELETE FROM store_sales_order_lines WHERE order_id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_sales_orders WHERE id BETWEEN 960001 AND 960005");
+    jdbc.update("DELETE FROM store_customers WHERE store_id IN (96001,96002) AND owner_account_id=96001");
+    jdbc.update("DELETE FROM accounts WHERE id=96001");
   }
 
   private void identity(Long store, String client, String dataScope, String... permissions) {
@@ -139,7 +141,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     identity(STORE, "admin", "self", CREATE, PENDING);
     String input = cashierOrder(context, """
         {"name":"样品","specification":"白色","cents":500,"quantity":1}
-        """).replaceFirst("\\{", "{\"ownerAccountId\":\"96002\",");
+        """).replace("\"ownerAccountId\":96001", "\"ownerAccountId\":96002");
     jdbc.update("""
         INSERT INTO accounts(id,phone,display_name,status) VALUES
         (96002,'13996000002','同店导购','enabled'),(96003,'13996000003','外店导购','enabled'),
@@ -193,6 +195,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.data.items[0].ownerName").value("同店导购"))
           .andExpect(jsonPath("$.data.items[0].creator").value("导购"));
     } finally {
+      jdbc.update("DELETE FROM store_customers WHERE store_id=96001 AND owner_account_id=96002");
       jdbc.update("DELETE FROM employees WHERE id BETWEEN 96002 AND 96005");
       jdbc.update("DELETE FROM accounts WHERE id BETWEEN 96002 AND 96005");
     }
@@ -220,7 +223,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     assertEquals("导购", order.get("creator_name"));
     assertEquals("导购", order.get("owner_name"));
     assertEquals(order.get("created_at"), order.get("updated_at"));
-    assertNull(order.get("customer_name"));
+    assertEquals("王女士", order.get("customer_name"));
     assertEquals("待电话确认送货", order.get("order_note"));
     assertEquals("pending", order.get("status"));
     assertEquals("24.68", order.get("total_amount").toString());
@@ -436,15 +439,104 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
       mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, delivery)))
           .andExpect(status().isOk());
       assertEquals("service", jdbc.queryForObject("SELECT source_type FROM store_sales_order_lines", String.class));
+      identity(STORE, "admin", "self", PENDING);
+      mvc.perform(get(BASE)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].shipped").value(0))
+          .andExpect(jsonPath("$.data.items[0].pending").value(1))
+          .andExpect(jsonPath("$.data.items[0].lines[0].sourceType").value("service"))
+          .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").value("not_started"));
       assertEquals(960011L, jdbc.queryForObject("SELECT source_product_id FROM store_sales_order_lines", Long.class));
     } finally {
       jdbc.update("DELETE FROM store_services WHERE id BETWEEN 960011 AND 960013");
     }
   }
 
+  private static final String CHECK = """
+      {"context":"1:96001:96001","ownerAccountId":96001,"phone":"13800008888"}
+      """;
+  private static final String SAMPLE = """
+      {"name":"样品","specification":"白色","cents":500,"quantity":1}
+      """;
+
+  @Test void checkoutLinksBuyerNotRecipientAndKeepsCustomerAndOrderSnapshotsIndependent() throws Exception {
+    String input = cashierOrder("1:96001:96001", SAMPLE);
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.found").value(false));
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+    for (String invalid : List.of(input.replace("王女士"," "),input.replace("李先生",""),input.replace("北滘镇8号",""),
+        input.replace("13800001111",""),input.replace("13800008888",""),input.replace("440606",""),
+        input.replace("\"ownerAccountId\":96001","\"ownerAccountId\":null"))) {
+      mvc.perform(post(BASE).contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+    }
+    mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+    var saved = jdbc.queryForMap("""
+        SELECT o.customer_id,o.recipient_name,o.recipient_phone,o.delivery_region_code,o.delivery_detail,c.name,c.phone
+        FROM store_sales_orders o JOIN store_customers c ON c.id=o.customer_id
+        WHERE c.store_id=96001 AND c.owner_account_id=96001
+        """);
+    assertEquals("王女士", saved.get("name"));
+    assertEquals("13800008888", saved.get("phone"));
+    assertEquals("李先生", saved.get("recipient_name"));
+    assertEquals("13800001111", saved.get("recipient_phone"));
+    assertEquals("440606", saved.get("delivery_region_code"));
+    assertEquals("北滘镇8号", saved.get("delivery_detail"));
+    jdbc.update("UPDATE store_customers SET status='archived',remark='原备注' WHERE id=?",saved.get("customer_id"));
+    String second = input.replace("0bea3683","0bea3684").replace("王女士","不同姓名");
+    mvc.perform(post(BASE).contentType("application/json").content(second)).andExpect(status().isOk());
+    mvc.perform(post(BASE).contentType("application/json").content(second)).andExpect(status().isOk());
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id=?",Integer.class,saved.get("customer_id")));
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_name='不同姓名'",Integer.class));
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE id=? AND status='archived' AND remark='原备注' AND name='王女士'",Integer.class,saved.get("customer_id")));
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("王女士"))
+        .andExpect(jsonPath("$.data.purchases").value(2));
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK.replace("1:96001","1:96002")))
+        .andExpect(status().isForbidden());
+    identity(OTHER_STORE, "admin", "all", CREATE);
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK.replace("1:96001","1:96002")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.found").value(false));
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK)).andExpect(status().isForbidden());
+  }
+
+  @Test void ambiguousHistoricalPhonesCannotBeSilentlyLinked() throws Exception {
+    jdbc.update("""
+        INSERT INTO store_customers(tenant_id,store_id,owner_account_id,phone,name,remark,requirement)
+        VALUES (1,96001,96001,'13800008888','甲','',''),(1,96001,96001,'13800008888','乙','','')
+        """);
+    mvc.perform(post(BASE+"/cashier/customer").contentType("application/json").content(CHECK))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder("1:96001:96001", SAMPLE)))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders",Integer.class));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001",Integer.class));
+  }
+
+  @Test void concurrentCheckoutCreatesOnlyOneCustomer() throws Exception {
+    try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var start = new java.util.concurrent.CyclicBarrier(2);
+      java.util.concurrent.Callable<Void> place = () -> {
+        identity(STORE, "admin", "all", CREATE);
+        try {
+          int index = start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+          String input = cashierOrder("1:96001:96001", SAMPLE).replace("0bea3683","0bea368"+index);
+          mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+          return null;
+        } finally {
+          SecurityContextHolder.clearContext();
+        }
+      };
+      for (var result : executor.invokeAll(List.of(place,place))) result.get();
+    }
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001",Integer.class));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id IS NOT NULL",Integer.class));
+  }
+
   private static String cashierOrder(String context, String lines) {
     return """
-        {"context":"%s","requestId":"0bea3683-a7e2-45c8-ba3c-934fe9526348","note":"待电话确认送货","lines":[%s]}
+        {"context":"%s","requestId":"0bea3683-a7e2-45c8-ba3c-934fe9526348","note":"待电话确认送货","lines":[%s],
+         "ownerAccountId":96001,"contact":{"name":"王女士","phone":"13800008888","recipientName":"李先生",
+         "recipientPhone":"13800001111","regionCode":"440606","region":"广东省佛山市顺德区","detail":"北滘镇8号"}}
         """.formatted(context, lines);
   }
 
@@ -509,6 +601,38 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     mvc.perform(get(BASE).param("warning", "unknown")).andExpect(status().isBadRequest());
     mvc.perform(get(BASE).param("start", "2026-10-11").param("end", "2026-10-10"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test void acceptedServicesCountOnceThroughCompletionAndCancelledServicesDoNotCount() throws Exception {
+    order(1, STORE, ACTOR, "XS-SERVICE", "shipped", "2026-10-11 00:00:00", 100);
+    line(1, 2, 0); // two active physical units, both shipped, legacy source_type is null
+    jdbc.update("""
+        INSERT INTO store_sales_order_lines
+          (order_id,sku,product_name,unit_price,line_amount,quantity,cancelled_quantity,source_type,service_status)
+        VALUES (960001,'S1','安装',0,0,1,0,'service',NULL),
+               (960001,'S2','配送',0,0,1,1,'service','accepted')
+        """);
+    identity(STORE, "admin", "all", SHIPPED);
+    mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].quantity").value(3))
+        .andExpect(jsonPath("$.data.items[0].shipped").value(2))
+        .andExpect(jsonPath("$.data.items[0].pending").value(1))
+        .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").doesNotExist())
+        .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("not_started"))
+        .andExpect(jsonPath("$.data.items[0].lines[2].shipped").value(0));
+    for (String state : List.of("accepted", "in_progress", "completed")) {
+      jdbc.update("UPDATE store_sales_order_lines SET service_status=? WHERE order_id=960001 AND sku='S1'", state);
+      mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.items[0].shipped").value(3))
+          .andExpect(jsonPath("$.data.items[0].pending").value(0))
+          .andExpect(jsonPath("$.data.items[0].warnings").isEmpty())
+          .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value(state))
+          .andExpect(jsonPath("$.data.items[0].lines[1].shipped").value(1));
+      mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.total").value(0));
+    }
+    assertEquals(0, jdbc.queryForObject(
+        "SELECT shipped_quantity FROM store_sales_order_lines WHERE order_id=960001 AND sku='S1'", Integer.class));
   }
 
   @Test void unauthorizedIdentityCannotReadSalesData() throws Exception {
