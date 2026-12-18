@@ -7,7 +7,7 @@ const menu=ref(false), input=ref<HTMLInputElement>(), failed=ref(false);
 const above=ref(false);
 function showMenu(event:Event) {
   const slot=event.currentTarget as HTMLElement;
-  const bottom=slot.closest('.rows')?.getBoundingClientRect().bottom ?? window.innerHeight;
+  const bottom=window.innerHeight;
   above.value=bottom-slot.getBoundingClientRect().bottom < 100;
   menu.value=!!props.src;
 }
@@ -38,7 +38,7 @@ async function fileSelected(event:Event) {
     <input type="file" ref="input" hidden accept="image/*" @change="fileSelected"/>
     <button type="button" class="photo" :class="{filled:src,active:menu}" :aria-label="(src?'预览':'上传')+label+'规格图片'"
       @click="src ? (menu=false,emit('preview')) : choose()">
-      <img v-if="src" :src="src" :alt="label"/><ImageIcon v-else size="23px"/>
+      <img draggable="false" v-if="src" :src="src" :alt="label"/><ImageIcon v-else size="17px"/>
     </button>
     <div v-if="menu && src" class="actions" :class="{above}">
       <div>
@@ -50,9 +50,9 @@ async function fileSelected(event:Event) {
   </div>
 </template>
 <style scoped>
-.picture{position:relative;width:52px;justify-self:center}
+.picture{position:relative;width:var(--td-comp-size-m);justify-self:center}
 button{font:inherit;color:inherit;padding:0;border:0;cursor:pointer;background:transparent}
-.photo{width:52px;height:52px;display:grid;place-items:center;border:1px dashed var(--td-component-border);border-radius:var(--td-radius-medium);color:var(--td-text-color-placeholder);background:var(--td-bg-color-container);overflow:hidden}
+.photo{width:var(--td-comp-size-m);height:var(--td-comp-size-m);display:grid;place-items:center;border:1px dashed var(--td-component-border);border-radius:var(--td-radius-medium);color:var(--td-text-color-placeholder);background:var(--td-bg-color-container);overflow:hidden}
 .photo.filled{border-style:solid;border-color:var(--td-component-stroke)}
 .photo:hover,.photo.active,.photo:focus-visible{color:var(--td-brand-color);border-color:currentColor;background:var(--td-brand-color-light)}
 .photo img{width:100%;height:100%;object-fit:cover;min-height:0;min-width:0}
