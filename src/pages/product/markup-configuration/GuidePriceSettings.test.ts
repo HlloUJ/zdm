@@ -34,23 +34,38 @@ async function render(permissions: string[], fetcher: typeof fetch) {
 }
 
 describe('指导价设置 03', () => {
-  it('只获取获准的价格，单类型只读时隐藏选择栏和保存操作', async () => {
+  it('没有查看权限时不读取指导价，也不显示表单', async () => {
     const fetcher = vi.fn(async () => response(2.5));
-    const page = await render(['accessory.view'], fetcher);
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]).toContain('/api/admin/accessory-guide-price-setting');
-    expect(page.get('h2').text()).toBe('配件指导价');
+    const page = await render([], fetcher);
+    expect(fetcher).not.toHaveBeenCalled();
     expect(page.find('.choices').exists()).toBe(false);
-    expect(page.get('input').element.disabled).toBe(true);
+    expect(page.find('input').exists()).toBe(false);
     expect(page.find('.save').exists()).toBe(false);
-    expect(page.get('.inline-example b').text()).toBe('¥250.00');
+  });
+
+  it('仅查看时三类指导价均可切换和试算，但无法编辑或保存', async () => {
+    const fetcher = vi.fn(async () => response(2.5));
+    const page = await render(['view'], fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    for (const type of ['finished', 'accessory', 'slab']) {
+      expect(fetcher).toHaveBeenCalledWith('/api/admin/' + type + '-guide-price-setting', expect.anything());
+    }
+    const choices = page.findAll('.choices button');
+    expect(choices).toHaveLength(3);
+    for (const choice of choices) {
+      await choice.trigger('click');
+      expect(page.get('h2').text()).toBe(choice.get('.kind').text());
+      expect(page.get('input').element.disabled).toBe(true);
+      expect(page.find('.save').exists()).toBe(false);
+      expect(page.get('.inline-example b').text()).toBe('¥250.00');
+    }
   });
 
   it('试算不改变已保存值，跨类型返回的保存结果只更新原分类', async () => {
     let finish!: (value: Response) => void;
     const pending = new Promise<Response>(resolve => { finish = resolve; });
     const writes: unknown[] = [];
-    const page = await render(['finished.view', 'finished.guide-price.edit', 'slab.view'], async (url, init) => {
+    const page = await render(['view', 'save'], async (url, init) => {
       if (init?.method === 'PUT') {
         writes.push([url, JSON.parse(String(init.body))]);
         return pending;
@@ -58,27 +73,29 @@ describe('指导价设置 03', () => {
       return response(String(url).includes('slab') ? 3 : 5);
     });
     const choices = page.findAll('.choices button');
-    expect(choices.map(c => c.get('.kind').text())).toEqual(['成品指导价', '大板指导价']);
-    expect(page.findAll('.choices svg')).toHaveLength(2);
+    expect(choices.map(c => c.get('.kind').text())).toEqual(['成品指导价', '配件指导价', '大板指导价']);
+    expect(page.findAll('.choices svg')).toHaveLength(3);
     await page.get('input').setValue('4.25');
     expect(page.get('.inline-example b').text()).toBe('¥425.00');
     expect(choices[0].get('.saved').text()).toBe('5.00');
     await page.get('.save').trigger('click');
     await vi.waitFor(() => expect(writes).toEqual([['/api/admin/finished-guide-price-setting', { priceCoefficient: 4.25 }]]));
-    await choices[1].trigger('click');
+    await choices[2].trigger('click');
     finish(response(4.25));
     await flushPromises();
     expect(adminFeedback.actionSuccess).toHaveBeenCalledWith({ action: '修改', target: '成品指导价设置' });
     expect(page.get('input').element.value).toBe('3.00');
-    expect(page.find('.save').exists()).toBe(false);
+    expect(page.get('.save').text()).toBe('确认保存');
     expect(choices[0].get('.saved').text()).toBe('4.25');
     await choices[0].trigger('click');
     expect(page.get('input').element.value).toBe('4.25');
   });
 
   it('读取失败不误用其他系数，重新加载后可以初始化空值', async () => {
-    const fetcher = vi.fn().mockRejectedValueOnce(new Error('读取失败')).mockResolvedValueOnce(Response.json({code:0,data:null}));
-    const page = await render(['slab.view', 'slab.guide-price.edit'], fetcher);
+    const fetcher = vi.fn().mockResolvedValueOnce(response(2)).mockResolvedValueOnce(response(3))
+      .mockRejectedValueOnce(new Error('读取失败')).mockResolvedValueOnce(Response.json({code:0,data:null}));
+    const page = await render(['view', 'save'], fetcher);
+    await page.findAll('.choices button')[2].trigger('click');
     expect(page.get('input').element.disabled).toBe(true);
     expect(page.get('.save').text()).toBe('重新加载');
     await page.get('.save').trigger('click');

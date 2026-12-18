@@ -50,6 +50,19 @@ export async function checkPriceTierLogs(page: Page, api: string) {
       { ...records[2], id: 5, changeDetails: JSON.stringify({ ...details, 层级价格: removal.层级价格 }) },
     );
   }
+  const addition = record(records.length + 1, true, true);
+  const data = JSON.parse(addition.changeDetails);
+  const savedTiers = (slab ? data.价格层级 : data.层级价格).after.flatMap((row: typeof empty) => [
+    { ...row, storeLevelId: 4, storeLevelName: '当时的华东店', priceCoefficient: 1.5, price: 150 },
+    row,
+    { ...row, storeLevelId: 6, storeLevelName: '当时的华中店', priceCoefficient: 2, price: 200 },
+  ]);
+  data.新增级别价格快照 = { after: { tiers: savedTiers, costPrice: 100, guidePrice: 300, guidePriceCoefficient: 3 } };
+  if (!slab) {
+    const guides = variants.map(({ skuId }) => ({ skuId, priceCoefficient: 3, price: 300 }));
+    data.指导价 = { before: guides, after: guides };
+  }
+  records.push({ ...addition, changeDetails: JSON.stringify(data) });
   await page.route('**/api/admin/' + api + '/operation-logs**', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
     const data = id ? records[id - 1] : { records, total: records.length };
@@ -91,6 +104,30 @@ export async function checkPriceTierLogs(page: Page, api: string) {
     await dialog.getByRole('button', { name: '关闭', exact: true }).last().click();
     await expect(dialog).not.toBeVisible();
   }
+  await drawer.locator('tbody tr').last().getByText('详情', { exact: true }).click();
+  const snapshot = dialog.locator(slab ? '.operation-log-detail__prices' : '.sales-log-table');
+  await expect(snapshot).toHaveCount(1);
+  await expect(dialog).not.toContainText('修改前');
+  await expect(dialog).not.toContainText('修改后');
+  await expect(snapshot).toContainText('当时的华东店');
+  await expect(snapshot).toContainText('当时的华中店');
+  await expect(snapshot).toContainText('300.00');
+  await expect(snapshot).toContainText('150.00');
+  await expect(snapshot).toContainText('200.00');
+  await expect(snapshot.locator('.t-tag')).toHaveText('华南中心店（新增）');
+  if (slab) {
+    const added = snapshot.locator('tbody tr').filter({ hasText: '华南中心店（新增）' });
+    await expect(added).toContainText('0.00');
+    await expect(added.locator('.price-source-badge')).toHaveText('手');
+  } else {
+    await expect(snapshot.locator('tbody tr')).toHaveCount(2);
+    await expect(snapshot.locator('.sales-value-added')).toHaveCount(2);
+    await expect(snapshot.locator('.sales-value-added').first()).toContainText('价格：0.00');
+    await expect(snapshot.locator('.sales-value-added').last()).toContainText('价格：-');
+    await expect(snapshot.locator('.sales-value-changed, .sales-tier-deleted')).toHaveCount(0);
+  }
+  await dialog.getByRole('button', { name: '关闭', exact: true }).last().click();
+  await expect(dialog).not.toBeVisible();
   if (slab) return;
   for (const index of [3, 4]) {
     await drawer.locator('tbody tr').nth(index).getByText('详情', { exact: true }).click();

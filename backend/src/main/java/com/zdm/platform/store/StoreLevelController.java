@@ -30,18 +30,12 @@ public class StoreLevelController {
   @GetMapping
   public ApiResponse<List<StoreLevel>> list() {
     permissionGuard.requireView(PERMISSION_PREFIX);
-    return ApiResponse.ok(permissionGuard.filterData(service.listLevels()));
+    return ApiResponse.ok(permissionGuard.filterData(service.managementLevels()));
   }
 
   @GetMapping("/pricing-options")
   public ApiResponse<List<StoreLevel>> pricingOptions() {
-    permissionGuard.requireAnyPermission(
-        "admin.product-data-center.markup-configuration.finished.view",
-        "admin.product-data-center.markup-configuration.finished.create",
-        "admin.product-data-center.markup-configuration.accessory.view",
-        "admin.product-data-center.markup-configuration.accessory.create",
-        "admin.product-data-center.markup-configuration.slab.view",
-        "admin.product-data-center.markup-configuration.slab.create");
+    permissionGuard.requireView(PERMISSION_PREFIX);
     return ApiResponse.ok(permissionGuard.filterData(service.listOperationalPricing()));
   }
 
@@ -93,7 +87,7 @@ public class StoreLevelController {
   }
 
   @GetMapping("/{id}/delete-preview")
-  public ApiResponse<Boolean> previewDelete(@PathVariable Long id) {
+  public ApiResponse<java.util.Map<String, StoreLevelPricing.Impact>> previewDelete(@PathVariable Long id) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".delete");
     return ApiResponse.ok(service.previewDelete(id));
   }

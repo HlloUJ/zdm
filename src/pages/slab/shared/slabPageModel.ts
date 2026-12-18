@@ -39,9 +39,6 @@ export interface OperationLogMediaValue {
 export interface PriceGroup {
   cost: string;
   guide: string;
-  level1: string;
-  level2: string;
-  level3: string;
 }
 export interface DrawerPriceRow {
   configurationId?: number;
@@ -144,12 +141,6 @@ export interface ProductForm {
   guidePriceSource: 'auto' | 'manual';
   guideRatio: string;
   guidePrice: string;
-  level1Ratio: string;
-  level1Price: string;
-  level2Ratio: string;
-  level2Price: string;
-  level3Ratio: string;
-  level3Price: string;
   markupPrices: Record<
     number,
     {
@@ -217,11 +208,5 @@ export const makeProductForm = (): ProductForm => ({
   guidePriceSource: 'manual',
   guideRatio: '',
   guidePrice: '',
-  level1Ratio: '1.45',
-  level1Price: '',
-  level2Ratio: '1.30',
-  level2Price: '',
-  level3Ratio: '1.18',
-  level3Price: '',
   markupPrices: {},
 });

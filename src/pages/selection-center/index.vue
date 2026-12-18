@@ -835,7 +835,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
                   </div>
                 </div>
                 <div class="basket-price">{{ p.priceMin == null || p.priceMax == null ? '—' : `¥ ${centerPrice(p)}` }}</div>
-                <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /><t-icon v-else name="delete" aria-hidden="true" /></template>移除</t-link>
+                <t-link hover="color" :theme="buttonTheme('remove')" :disabled="operations.pending(`remove:${context?.key}:${p.selectionId}`)" @click.stop="remove(p.selectionId)"><template #prefix-icon><t-loading v-if="operations.indicator(`remove:${context?.key}:${p.selectionId}`)" size="small" /><t-icon name="delete" aria-hidden="true" /></template>移除</t-link>
               </div>
 
               <t-empty v-if="!activeBasketItems.length" description="尚未选择该类型商品" />

@@ -62,16 +62,28 @@
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
             </div>
-            <t-button
-              :theme="buttonTheme('view')"
-              class="order-toggle"
-              variant="text"
-              :aria-expanded="isExpanded(order.id)"
-              @click="toggleExpansion(order.id)"
-            >
-              {{ isExpanded(order.id) ? '收起' : '展开'
-              }}<template #suffix><t-icon :name="isExpanded(order.id) ? 'chevron-up' : 'chevron-down'" /></template>
-            </t-button>
+            <div v-if="order.showDetail || order.showPlan || order.actions.length" class="order-card__actions">
+              <t-button
+                v-if="order.showDetail"
+                :theme="buttonTheme('view')"
+                variant="outline"
+                @click="emit('detail', order.id)"
+              >详情</t-button>
+              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
+              <t-dropdown
+                v-if="order.actions.length"
+                :options="order.actions"
+                @click="onAction($event, order)"
+                :min-column-width="240"
+                :max-column-width="360"
+                placement="bottom-right"
+                trigger="click"
+              >
+                <t-button :theme="buttonTheme('reset')" variant="outline">
+                  操作<template #suffix><t-icon name="chevron-down" /></template>
+                </t-button>
+              </t-dropdown>
+            </div>
           </header>
           <div class="business-intro">
             <div class="order-meta">
@@ -89,27 +101,16 @@
                 <span class="meta-label">创建时间</span><span>{{ dateTime(order.createdAt) }}</span>
               </div>
             </div>
-            <div v-if="order.showDetail || order.showPlan || order.actions.length" class="order-card__actions">
-              <t-button
-                v-if="order.showDetail"
-                :theme="buttonTheme('view')"
-                variant="outline"
-                @click="emit('detail', order.id)"
-              >详情</t-button>
-              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
-              <t-dropdown
-                v-if="order.actions.length"
-                :options="order.actions"
-                :min-column-width="240"
-                :max-column-width="360"
-                placement="bottom-right"
-                trigger="click"
-              >
-                <t-button :theme="buttonTheme('reset')" variant="outline">
-                  操作<template #suffix><t-icon name="chevron-down" /></template>
-                </t-button>
-              </t-dropdown>
-            </div>
+            <t-button
+              :theme="buttonTheme('view')"
+              class="order-toggle"
+              variant="text"
+              :aria-expanded="isExpanded(order.id)"
+              @click="toggleExpansion(order.id)"
+            >
+              {{ isExpanded(order.id) ? '收起' : '展开'
+              }}<template #suffix><t-icon :name="isExpanded(order.id) ? 'chevron-up' : 'chevron-down'" /></template>
+            </t-button>
           </div>
           <div class="metric-band">
             <div class="order-summary__business" :class="{ 'has-custom-items': order.customItems }">
@@ -211,8 +212,14 @@ const emit = defineEmits<{
   pageChange: [info: PageInfo];
   expandChange: [id: string];
   detail: [id: string];
+  edit: [id: string];
   back: [];
 }>();
+function onAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {
+    emit('edit', order.id);
+  }
+}
 const actionLabels = new Map(salesActions);
 function menuActions(order: SalesOrder, canDispatch: boolean) {
   const ids: SalesAction[] = [];

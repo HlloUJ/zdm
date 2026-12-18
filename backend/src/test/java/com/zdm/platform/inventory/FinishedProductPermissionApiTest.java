@@ -153,7 +153,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id,created_by_account_id) VALUES (99001,'测试供应商','platform',0,1)");
     jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id,supply_type_id) VALUES (99001,2)");
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99550,'运营测试级别',1,'enabled')");
     jdbc.update("INSERT INTO finished_markup_configurations (id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES (99550,'运营测试级别',99550,1.5,'enabled',false,1)");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
@@ -882,7 +882,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id,created_by_account_id) VALUES (99010,'跨端测试供应商','platform',0,1)");
     jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id,supply_type_id) VALUES (99010,2)");
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     if (missingTier) {
       jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99552,'日志缺价级别',1)");
     }

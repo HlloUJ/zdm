@@ -32,6 +32,7 @@ const props = defineProps<{
   snapshot: Record<string, unknown>;
   other: Record<string, unknown>;
   highlightChanges?: boolean;
+  addedTierId?: number;
   priceOnly?: boolean;
   storeMode?: boolean;
   supplyEdit?: boolean;
@@ -327,7 +328,9 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   },
   ...levels.value.map(([id, name]) => ({
     colKey: `level_${id}`,
-    title: deletedTier.value != null && id === deletedTier.value
+    title: props.addedTierId != null && id === props.addedTierId
+      ? () => h(Tag, { theme: 'primary', variant: 'light' }, () => name + '（新增）')
+      : deletedTier.value != null && id === deletedTier.value
       ? () => h('span', { class: 'sales-value-deleted' }, name)
       : props.storeMode ? `${name}价` : name,
     cell: (_h: unknown, { row }: { row: TableRowData }) =>
@@ -439,7 +442,8 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() =>
           {
             class: {
               'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),
-              'sales-value-added': !shared && state === 'added',
+              'sales-value-added': (!shared && state === 'added') ||
+                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),
               'sales-value-deleted': !shared && state === 'deleted',
               'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,
             },

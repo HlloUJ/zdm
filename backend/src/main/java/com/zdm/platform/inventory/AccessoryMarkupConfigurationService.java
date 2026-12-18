@@ -42,7 +42,7 @@ public class AccessoryMarkupConfigurationService {
     query.ne(AccessoryMarkupConfiguration::getName, "指导价")
         .eq(AccessoryMarkupConfiguration::getLegacySeeded, false);
     if (enabledOnly) {
-      query.eq(AccessoryMarkupConfiguration::getStatus, "enabled");
+      query.ge(AccessoryMarkupConfiguration::getPriceCoefficient, java.math.BigDecimal.ZERO);
     }
     List<AccessoryMarkupConfiguration> result = mapper.selectList(query
         .orderByAsc(AccessoryMarkupConfiguration::getSortOrder)

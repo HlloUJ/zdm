@@ -123,13 +123,13 @@ public class SlabPriceService {
       SlabMarkupConfiguration configuration,
       Map<Long, String> levelNames) {
     if (price.getStoreLevelId() == null || !levelNames.containsKey(price.getStoreLevelId())) {
-      throw new IllegalArgumentException("大板价格层级不存在或已停用");
+      throw new IllegalArgumentException("大板价格层级不存在");
     }
     BigDecimal coefficient = price.getPriceCoefficient();
     BigDecimal cost = price.getCostPrice();
     BigDecimal value = price.getPrice();
     String tier = "markupPrices." + price.getStoreLevelId() + ".";
-    if (coefficient == null || coefficient.signum() <= 0) {
+    if (coefficient == null || coefficient.signum() < 0) {
       throw FieldValidationException.withHint(tier + "priceCoefficient", "价格系数必须大于0，成本价和价格不能为空且不能小于0", "价格系数必须大于0");
     }
     if (cost == null || cost.signum() < 0) {
@@ -151,6 +151,9 @@ public class SlabPriceService {
     normalized.setCostPrice(cost.setScale(2, RoundingMode.HALF_UP));
     normalized.setPrice(expected);
     applyPriceSource(normalized, price, existing, configuration);
+    if (coefficient.signum() == 0 && !"auto".equals(normalized.getPriceSource())) {
+      throw FieldValidationException.withHint(tier + "priceCoefficient", "价格系数必须大于0，成本价和价格不能为空且不能小于0", "价格系数必须大于0");
+    }
     return normalized;
   }
 
@@ -162,11 +165,7 @@ public class SlabPriceService {
     String requestedSource = requested.getPriceSource();
     boolean matchesConfiguration = configuration != null
         && normalized.getPriceCoefficient().compareTo(
-            configuration.getPriceCoefficient().setScale(4, RoundingMode.HALF_UP)) == 0
-        && ("enabled".equals(configuration.getStatus())
-            || (existing != null
-                && "auto".equals(existing.getPriceSource())
-                && configuration.getId().equals(existing.getSourceConfigurationId())));
+            configuration.getPriceCoefficient().setScale(4, RoundingMode.HALF_UP)) == 0;
     boolean auto;
     if (requestedSource != null) {
       if (!List.of("auto", "manual").contains(requestedSource)) {

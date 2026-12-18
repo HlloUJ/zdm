@@ -5,7 +5,6 @@ import { materializeLayeredSpec, rebuildLayeredSpecs, specIdentity } from '../ma
 import { orderLayeredRows } from '../management/layeredSpecs';
 import type {
   LayeredSpecField,
-  PriceRow,
   SingleSpecItem,
   SpecGroup,
   SpecMode,
@@ -32,9 +31,7 @@ interface SpecDialogContext {
   confirmedLayeredFields: Ref<LayeredSpecField[]>;
   confirmedSpecDimensions: Ref<FinishedSpecDimension[]>;
   confirmedImageField: Ref<LayeredSpecField | null>;
-  priceRows: Ref<PriceRow[]>;
   salesAttributeFields: Readonly<Ref<SalesField[]>>;
-  refreshPriceConfigurations: () => Promise<void>;
   createSingleSpecItem: (text?: string, imageUploaded?: boolean) => SingleSpecItem;
   createSpecValue: (value?: string, imageUploaded?: boolean) => SpecValue;
   createBaseSpecRow: (partial: Partial<SpecRow>) => SpecRow;
@@ -58,24 +55,16 @@ export function useFinishedStockSpecDialog({
   confirmedLayeredFields,
   confirmedSpecDimensions,
   confirmedImageField,
-  priceRows,
   salesAttributeFields,
-  refreshPriceConfigurations,
   createSingleSpecItem,
   createSpecValue,
   createBaseSpecRow,
   salesAttributeByKey,
 }: SpecDialogContext) {
   const specFormMode = ref<'create' | 'edit'>('create');
-  const openSpecDialog = async (preserveCurrent = false) => {
+  const openSpecDialog = (preserveCurrent = false) => {
     specFormMode.value = preserveCurrent === true ? 'edit' : 'create';
     validatedSpecDraftIds.value = new Set();
-    try {
-      await refreshPriceConfigurations();
-    } catch {
-      adminFeedback.error('价格配置加载失败，请重试');
-      return;
-    }
     clearSpecDraft();
     if (preserveCurrent && specRows.value.length) hydrateSpecDialogFromRows();
     if (specMode.value === 'single') {
@@ -459,7 +448,6 @@ export function useFinishedStockSpecDialog({
     confirmedLayeredFields.value = specMode.value === 'layered' ? fields : [];
     confirmedImageField.value = specMode.value === 'layered' ? selectedImageGroup.value?.field || null : null;
     specRows.value = specMode.value === 'layered' ? orderLayeredRows(rows, confirmedSpecDimensions.value) : rows;
-    priceRows.value = specRows.value.map(specToPriceRow);
     closeSpecDialog();
     adminFeedback.success('规格表格已生成');
   };
@@ -505,27 +493,6 @@ export function useFinishedStockSpecDialog({
     return rebuilt.filter((row) => existingIds.has(row.id) ||
       Object.values(row._specValueIds ?? {}).some((id) => id != null && additions.has(id)));
   };
-  const specToPriceRow = (row: SpecRow): PriceRow => ({
-    ...Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, row[field.key]])),
-    id: row.id,
-    mode: row.mode,
-    specText: row.specText,
-    material: row.material,
-    length: row.length,
-    color: row.color,
-    size: row.size,
-    stock: row.quantity ?? 0,
-    costCoefficient: row.costCoefficient,
-    cost: row.cost,
-    guideCoefficient: row.guideCoefficient,
-    guide: row.guide,
-    level1Coefficient: row.level1Coefficient,
-    level1: row.level1,
-    level2Coefficient: row.level2Coefficient,
-    level2: row.level2,
-    level3Coefficient: row.level3Coefficient,
-    level3: row.level3,
-  });
   return {
     specFormMode,
     specModeChanged,
@@ -560,6 +527,5 @@ export function useFinishedStockSpecDialog({
     specStructureLocked,
     lockedLayeredValueIds,
     confirmCreateSpec,
-    specToPriceRow,
   };
 }

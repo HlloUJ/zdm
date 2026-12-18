@@ -551,6 +551,12 @@ for (const route of [
     await page.setViewportSize({ width: 1393, height: 868 });
     await setMockBusinessClient(page, route === '/supplier-management' ? 'supply-chain' : 'admin');
     await page.goto(productWarehouseUrl(route));
+    if (route === '/markup-configuration') {
+      await expect(page.getByRole('main').locator('.guide-setting-form')).toBeVisible();
+      await expect(page.getByRole('main').locator('.zdm-admin-filter-form')).toHaveCount(0);
+      await expect(page.getByRole('main').locator('.t-table')).toHaveCount(0);
+      return;
+    }
     const fields = page
       .locator('.zdm-admin-filter-form .filter-fields, .zdm-admin-filter-form .supply-type-filter-fields')
       .first();

@@ -99,7 +99,7 @@
           <path d="M9 33Q9 28 16 22C20 17 26 17 30 22Q37 28 37 33Q36 40 29 38Q23 36 17 38Q10 40 9 33"/>
         </svg>
       </div>
-      <t-button data-loading-button variant="text" :theme="buttonTheme('logout')" :disabled="loggingOut" :loading="logoutIndicator" @click="handleLogout">
+      <t-button data-loading-button="icon" variant="text" :theme="buttonTheme('logout')" :disabled="loggingOut" :loading="logoutIndicator" @click="handleLogout">
         <template #icon><t-icon name="logout" /></template>
         退出登录
       </t-button>

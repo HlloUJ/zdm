@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
 import { getLoginUser, isLoggingOut } from '@/services/auth';
-import { storeLevelModule } from '@/services/functionCatalogStoreData';
 import { requireCurrentStoreScope } from '@/services/storeScopeValidity';
 import { getAuthToken, SESSION_EXPIRED_MESSAGE } from '@/services/http';
 import { adminFeedback } from '@/components/foundation/feedback/adminFeedback';
@@ -236,13 +235,7 @@ const router = createRouter({
     {
       path: '/markup-configuration',
       name: 'markupConfiguration',
-      // Keep the combined editor available until level pricing moves into store-level management.
-      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>
-        page.value === 'admin.tenant.store-level-management' &&
-        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),
-      ))
-        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')
-        : import('@/pages/product/markup-configuration/index.vue'),
+      component: () => import('@/pages/product/markup-configuration/GuidePriceSettings.vue'),
     },
     { path: '/finished-stock-category', redirect: '/product-category' },
     { path: '/accessory-category', redirect: '/category-attribute-template' },

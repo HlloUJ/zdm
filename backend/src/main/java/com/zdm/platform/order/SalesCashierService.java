@@ -48,7 +48,27 @@ public class SalesCashierService {
   record CustomerCheck(boolean found, String name, long purchases) {}
   private record Customer(long id, String name) {}
   record LineInput(String product, String spec, Long cents, Integer quantity, boolean customized,
-                   String name, String specification, Long imageId) {}
+                   String name, String specification, Long imageId, Long lineId) {}
+  record EditInput(String context, String version, Long ownerAccountId, String note, List<LineInput> lines,
+                   Contact contact) {}
+  record EditOrder(String id, String number, String version, String ownerAccountId, String ownerName, String note,
+                   Contact contact, List<EditLine> lines) {}
+  record EditLine(String lineId, String product, String spec, String name, String specification, String imageUrl,
+                  long cents, int quantity, boolean customized, boolean manualEntry) {}
+  private record Header(String number, LocalDateTime version, long owner, String ownerName, Long customer,
+                        String note, Contact contact) {}
+  private record SavedLine(long id, Line line, boolean manual, boolean fulfilled) {
+    String spec() {
+      if (line.product() == null) return null;
+      return line.product().value() + (line.sku() == null ? "" : ":" + line.sku());
+    }
+
+    EditLine forEdit() {
+      return new EditLine(Long.toString(id), line.product() == null ? null : line.product().value(), spec(),
+          line.name(), line.specification(), line.imageUrl(), line.cents(), line.quantity(), line.customized(), manual);
+    }
+  }
+
   record Created(String id, String number) {}
   private record Line(ProductKey product, Long sku, String code, String name, String specification,
                       String imageUrl, Long imageId, long cents, int quantity, boolean customized) {
@@ -89,7 +109,7 @@ public class SalesCashierService {
 
   private CurrentIdentity cashierStore(String context) {
     CurrentIdentity store = storeIdentity();
-    permissions.requirePermission(PERMISSION + "pending.create");
+    permissions.requireAnyPermission(PERMISSION + "pending.create", PERMISSION + "pending.edit");
     String expected = store.tenantId() + ":" + store.storeId() + ":" + store.accountId();
     if (!expected.equals(context)) throw new AccessDeniedException("门店身份已变化，请重新打开收银台");
     return store;
@@ -115,6 +135,10 @@ public class SalesCashierService {
   @Transactional(readOnly = true)
   public List<Owner> owners(String context) {
     CurrentIdentity store = cashierStore(context);
+    if (!permissions.hasPermission(PERMISSION + "pending.create")) {
+      permissions.requirePermission(PERMISSION + "pending.view");
+      permissions.requirePermission(PERMISSION + "pending.terms");
+    }
     return jdbc.query(OWNER_QUERY + " ORDER BY a.display_name, a.id",
         (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
         store.clientCode(), store.tenantId(), store.storeId());
@@ -209,6 +233,7 @@ public class SalesCashierService {
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public Created create(Input input) {
     if (input == null) throw new IllegalArgumentException("请输入订单信息");
+    permissions.requirePermission(PERMISSION + "pending.create");
     CurrentIdentity store = lockCashierStore(input.context());
     String request = input.requestId();
     if (request == null || !request.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
@@ -222,16 +247,125 @@ public class SalesCashierService {
     if (!existing.isEmpty()) return existing.getFirst();
     String note = Objects.toString(input.note(), "");
     if (note.codePointCount(0, note.length()) > 200) throw new IllegalArgumentException("订单备注最多可输入200个字符");
-    List<Line> lines = resolveLines(store, input.lines());
+    List<Line> lines = resolveLines(store, input.lines(), Map.of());
     BigDecimal total = total(lines);
     Owner owner = resolveOwner(store, input.ownerAccountId());
     Contact contact = validateContact(input.contact());
     long customerId = linkCustomer(store, input.ownerAccountId(), contact);
     Created created = insertOrder(store, owner, request, note, total, customerId, contact);
     long orderId = Long.parseLong(created.id());
+    saveLines(orderId, input.lines(), lines, Map.of());
+    return created;
+  }
+
+  private Header header(CurrentIdentity store, long orderId, boolean lock) {
+    permissions.requirePermission(PERMISSION + "pending.view");
+    permissions.requirePermission(PERMISSION + "pending.edit");
+    Header order = jdbc.query("""
+        SELECT order_no,updated_at,owner_account_id,owner_name,customer_id,order_note,
+               customer_name,customer_phone,recipient_name,recipient_phone,delivery_region_code,delivery_region,delivery_detail
+        FROM store_sales_orders WHERE id=? AND tenant_id=? AND store_id=? AND status='pending'
+        """ + (lock ? " FOR UPDATE" : ""), (row, index) -> new Header(row.getString("order_no"),
+            row.getObject("updated_at", LocalDateTime.class), row.getLong("owner_account_id"),
+            row.getString("owner_name"), row.getObject("customer_id", Long.class), row.getString("order_note"),
+            new Contact(row.getString("customer_name"), row.getString("customer_phone"), row.getString("recipient_name"),
+                row.getString("recipient_phone"), row.getString("delivery_region_code"), row.getString("delivery_region"),
+                row.getString("delivery_detail"))), orderId, store.tenantId(), store.storeId())
+        .stream().findFirst().orElseThrow(() -> new IllegalArgumentException("订单不存在或已不在待确认状态"));
+    DataScope.requireAccess(store, order.owner());
+    return order;
+  }
+
+  private Map<Long, SavedLine> savedLines(long orderId, boolean lock) {
+    Map<Long, SavedLine> lines = new LinkedHashMap<>();
+    jdbc.query("""
+        SELECT id,source_type,source_product_id,source_sku_id,sku,product_name,specification,image_url,image_id,
+               unit_price,quantity,customized,manual_entry,
+               (cancelled_quantity+reserved_quantity+shipped_quantity>0
+                 OR COALESCE(service_status,'not_started')<>'not_started') AS fulfilled
+        FROM store_sales_order_lines WHERE order_id=? ORDER BY id
+        """ + (lock ? " FOR UPDATE" : ""), row -> {
+          long id = row.getLong("id");
+          ProductKey key = row.getObject("source_product_id") == null ? null
+              : new ProductKey(row.getString("source_type"), row.getLong("source_product_id"));
+          Line line = new Line(key, row.getObject("source_sku_id", Long.class), row.getString("sku"),
+              row.getString("product_name"), row.getString("specification"), row.getString("image_url"),
+              row.getObject("image_id", Long.class), row.getBigDecimal("unit_price").movePointRight(2).longValueExact(),
+              row.getInt("quantity"), row.getBoolean("customized"));
+          lines.put(id, new SavedLine(id, line, row.getBoolean("manual_entry"), row.getBoolean("fulfilled")));
+        }, orderId);
+    return lines;
+  }
+
+  @Transactional(readOnly = true)
+  public EditOrder edit(String context, long orderId) {
+    Header order = header(cashierStore(context), orderId, false);
+    return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
+        Long.toString(order.owner()), order.ownerName(), order.note(), order.contact(),
+        savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
+  }
+
+  private long customerForOrderEdit(CurrentIdentity store, Header order, long owner, Contact contact) {
+    // Compare with the order snapshot. The customer profile may have been corrected independently.
+    if (order.customer() == null || owner != order.owner() || !contact.phone().equals(order.contact().phone())) {
+      return linkCustomer(store, owner, contact);
+    }
+    if (jdbc.queryForList("""
+        SELECT id FROM store_customers WHERE id=? AND tenant_id=? AND store_id=? AND owner_account_id=? FOR UPDATE
+        """, Long.class, order.customer(), store.tenantId(), store.storeId(), order.owner()).isEmpty()) {
+      throw new IllegalArgumentException("关联客户的负责人已变化，请核对客户资料");
+    }
+    return order.customer();
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Created update(long orderId, EditInput input) {
+    if (input == null) throw new IllegalArgumentException("请输入订单信息");
+    CurrentIdentity store = lockCashierStore(input.context());
+    Header order = header(store, orderId, true);
+    if (!order.version().toString().equals(input.version())) {
+      throw new IllegalArgumentException("订单已变化，请重新打开订单");
+    }
+    if (input.ownerAccountId() == null) throw new IllegalArgumentException("请选择订单负责人");
+    long owner = input.ownerAccountId();
+    String ownerName = order.ownerName();
+    if (owner != order.owner()) {
+      permissions.requirePermission(PERMISSION + "pending.terms");
+      ownerName = resolveOwner(store, owner).name();
+    }
+    String note = Objects.toString(input.note(), "");
+    if (note.codePointCount(0, note.length()) > 200) throw new IllegalArgumentException("订单备注最多可输入200个字符");
+    Contact contact = validateContact(input.contact());
+    Map<Long, SavedLine> saved = savedLines(orderId, true);
+    List<Line> lines = resolveLines(store, input.lines(), saved);
+    BigDecimal total = total(lines);
+    long customerId = customerForOrderEdit(store, order, owner, contact);
+    jdbc.update("""
+        UPDATE store_sales_orders SET owner_account_id=?,owner_name=?,total_amount=?,order_note=?,
+          customer_id=?,customer_name=?,customer_phone=?,
+          recipient_name=?,recipient_phone=?,delivery_region_code=?,delivery_region=?,delivery_detail=?,
+          updated_at=GREATEST(CURRENT_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND,1000,updated_at))
+        WHERE id=? AND tenant_id=? AND store_id=? AND status='pending'
+        """, owner, ownerName, total, note, customerId, contact.name(), contact.phone(), contact.recipientName(), contact.recipientPhone(),
+        contact.regionCode(), contact.region(), contact.detail(), orderId, store.tenantId(), store.storeId());
+    saveLines(orderId, input.lines(), lines, saved);
+    return new Created(Long.toString(orderId), order.number());
+  }
+
+  private void saveLines(long orderId, List<LineInput> inputs, List<Line> lines, Map<Long, SavedLine> saved) {
+    Set<Long> retained = new LinkedHashSet<>();
     Map<String, Long> images = new LinkedHashMap<>();
     for (int position = 0; position < lines.size(); position++) {
       Line line = lines.get(position);
+      Long lineId = inputs.get(position).lineId();
+      if (lineId != null) {
+        retained.add(lineId);
+        if (line.imageId() != null) images.put("line-" + position, line.imageId());
+        jdbc.update("""
+            UPDATE store_sales_order_lines SET quantity=?,line_amount=?,customized=? WHERE id=? AND order_id=?
+            """, line.quantity(), BigDecimal.valueOf(line.amount(), 2), line.customized(), lineId, orderId);
+        continue;
+      }
       ProductKey product = line.product();
       String image = line.imageUrl();
       if (line.imageId() != null) {
@@ -247,21 +381,34 @@ public class SalesCashierService {
           BigDecimal.valueOf(line.amount(), 2), line.quantity(), product == null ? null : product.type(),
           product == null ? null : product.id(), line.sku(), line.imageId(), product == null, line.customized());
     }
-    if (!images.isEmpty()) references.replace(IMAGE_DOMAIN, orderId, images);
-    return created;
+    for (SavedLine old : saved.values()) {
+      if (retained.contains(old.id())) continue;
+      if (old.fulfilled()) throw new IllegalArgumentException("已有履约记录的商品不能移除");
+      jdbc.update("DELETE FROM store_sales_order_lines WHERE order_id=? AND id=?", orderId, old.id());
+    }
+    if (!images.isEmpty() || saved.values().stream().anyMatch(item -> item.line().imageId() != null)) {
+      references.replace(IMAGE_DOMAIN, orderId, images);
+    }
   }
 
-  private List<Line> resolveLines(CurrentIdentity store, List<LineInput> inputs) {
+  private List<Line> resolveLines(CurrentIdentity store, List<LineInput> inputs, Map<Long, SavedLine> saved) {
     if (inputs == null || inputs.isEmpty()) throw new IllegalArgumentException("请选择商品后再下单");
     var keys = new LinkedHashSet<ProductKey>();
     for (LineInput input : inputs) {
       if (input == null) throw new IllegalArgumentException("订单商品无效");
-      if (input.product() != null) keys.add(ProductKey.parse(input.product()));
+      if (input.lineId() != null && !saved.containsKey(input.lineId())) {
+        throw new IllegalArgumentException("订单商品不存在，请重新打开订单");
+      }
+      if (input.product() != null && (input.lineId() == null || input.quantity() != null
+          && input.quantity() > saved.get(input.lineId()).line().quantity())) {
+        keys.add(ProductKey.parse(input.product()));
+      }
     }
     var available = catalog.orderableProducts(store, keys);
     List<Line> resolved = new ArrayList<>();
     Set<String> specs = new LinkedHashSet<>();
     Set<String> names = new LinkedHashSet<>();
+    Set<Long> retained = new LinkedHashSet<>();
     Set<Long> manualImages = new LinkedHashSet<>();
     for (LineInput input : inputs) {
       Integer quantity = input.quantity();
@@ -271,7 +418,28 @@ public class SalesCashierService {
         throw new IllegalArgumentException("请输入有效的商品单价");
       }
       Line line;
-      if (input.product() == null) {
+      if (input.lineId() != null) {
+        SavedLine original = saved.get(input.lineId());
+        Line old = original.line();
+        if (!retained.add(original.id()) || !Objects.equals(input.spec(), original.spec())
+            || !Objects.equals(input.product(), old.product() == null ? null : old.product().value())
+            || cents != old.cents() || (original.spec() != null && !specs.add(original.spec()))) {
+          throw new IllegalArgumentException("原订单商品或价格不一致，请重新打开订单");
+        }
+        if (quantity != old.quantity() && (original.fulfilled() || (!original.manual() && old.sku() == null))) {
+          throw new IllegalArgumentException("该订单商品不能修改数量");
+        }
+        // Existing quantities keep the original sale snapshot, even after a catalog change.
+        if (quantity > old.quantity() && old.product() != null) {
+          var product = available.get(input.product());
+          if (product == null || product.specs().stream().noneMatch(spec -> spec.id().equals(input.spec())
+              && spec.stock() != null && spec.stock() >= quantity)) {
+            throw new IllegalArgumentException(old.name() + " 的数量超过当前可售数量");
+          }
+        }
+        line = new Line(old.product(), old.sku(), old.code(), old.name(), old.specification(),
+            old.imageUrl(), old.imageId(), old.cents(), quantity, input.customized());
+      } else if (input.product() == null) {
         String name = requiredText(input.name(), 200, "商品名称");
         String specification = requiredText(input.specification(), 500, "规格");
         if (names.contains(name)) throw new IllegalArgumentException("已选商品中已存在同名商品");
@@ -388,7 +556,7 @@ public class SalesCashierService {
 
   public MediaAsset catalogImage(long serviceId, long imageId) {
     CurrentIdentity store = storeIdentity();
-    permissions.requirePermission(PERMISSION + "pending.create");
+    permissions.requireAnyPermission(PERMISSION + "pending.create", PERMISSION + "pending.edit");
     if (!Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT EXISTS(SELECT 1 FROM store_services WHERE id=? AND tenant_id=? AND store_id=?
           AND enabled AND deleted_at IS NULL AND image_id=?)

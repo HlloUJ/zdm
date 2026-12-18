@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/accessory-guide-price-setting")
 public class AccessoryGuidePriceSettingController {
-  private static final String PREFIX = "admin.product-data-center.markup-configuration.accessory";
+  private static final String PREFIX = "admin.product-data-center.markup-configuration";
   private final AccessoryGuidePriceSettingService service;
   private final PermissionGuard permissionGuard;
 
@@ -34,7 +34,7 @@ public class AccessoryGuidePriceSettingController {
   @PutMapping
   public ApiResponse<AccessoryGuidePriceSetting> update(
       @Valid @RequestBody GuidePriceCoefficientRequest request) {
-    permissionGuard.requirePermission(PREFIX + ".guide-price.edit");
+    permissionGuard.requirePermission(PREFIX + ".save");
     return ApiResponse.ok(service.saveSetting(request.priceCoefficient()));
   }
 }

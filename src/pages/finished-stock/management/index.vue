@@ -392,54 +392,6 @@
                           />
                         </div>
                       </template>
-                      <template #level1="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level1Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level1Coefficient', 'level1', $event)"
-                            @blur="formatDecimalValue(row, 'level1Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level1"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level1', 'level1Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level1')"
-                          />
-                        </div>
-                      </template>
-                      <template #level2="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level2Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level2Coefficient', 'level2', $event)"
-                            @blur="formatDecimalValue(row, 'level2Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level2"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level2', 'level2Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level2')"
-                          />
-                        </div>
-                      </template>
-                      <template #level3="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level3Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level3Coefficient', 'level3', $event)"
-                            @blur="formatDecimalValue(row, 'level3Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level3"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level3', 'level3Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level3')"
-                          />
-                        </div>
-                      </template>
                       <template #quantity="{ row }">
                         <span>{{ row.quantity ?? '-' }}</span>
                       </template>
@@ -624,7 +576,7 @@
         :product="detailProduct"
         :attribute-names="detailAttributeNames"
         :operations="true"
-        :enabled-level-ids="enabledPriceLevels.map((level) => level.id)"
+        :price-levels="productPriceLevels"
         drawer-layout
         @preview="openProductMediaPreview"
       />
@@ -984,7 +936,7 @@ const productPriceLevels = computed(() => {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
     .map((level) => {
       const configuration = markupConfigurations.value.find(
-        (item) => item.storeLevelId === level.id && item.status === 'enabled',
+        (item) => item.storeLevelId === level.id,
       );
       return {
         id: level.id,
@@ -1100,12 +1052,6 @@ const createEmptyBatchFillForm = (): BatchFillForm => ({
   cost: '',
   guideCoefficient: '',
   guide: '',
-  level1Coefficient: '',
-  level1: '',
-  level2Coefficient: '',
-  level2: '',
-  level3Coefficient: '',
-  level3: '',
   quantity: null,
 });
 const batchFillForm = reactive<BatchFillForm>(createEmptyBatchFillForm());
@@ -1771,9 +1717,7 @@ const closeFormPage = () => {
 };
 
 const {
-  formatDecimalValue,
   decimalNumber,
-
   handleSpecCoefficientChange,
   handleSpecPriceChange,
   toggleGuidePriceSource,
@@ -1874,12 +1818,6 @@ const savePriceDrawer = () => {
             ),
             cost: batchFillForm.cost || row.cost,
             ...batchGuideFields(row, batchFillForm),
-            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,
-            level1: batchFillForm.level1 || row.level1,
-            level2Coefficient: batchFillForm.level2Coefficient || row.level2Coefficient,
-            level2: batchFillForm.level2 || row.level2,
-            level3Coefficient: batchFillForm.level3Coefficient || row.level3Coefficient,
-            level3: batchFillForm.level3 || row.level3,
             quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;

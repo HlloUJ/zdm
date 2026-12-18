@@ -233,6 +233,7 @@ const props = withDefaults(
     editorLayout?: boolean;
     drawerLayout?: boolean;
     enabledLevelIds?: number[];
+    priceLevels?: { id: number; name: string }[];
   }>(),
   { storeLevelName: undefined, enabledLevelIds: undefined, showSales: true },
 );
@@ -271,7 +272,9 @@ const extraFields = computed(() =>
     (key) => !dimensions.value.some((dimension) => dimension.key === key),
   ),
 );
-const levels = computed(() => [
+const levels = computed(() => props.operations && props.priceLevels
+  ? props.priceLevels.map(({ id, name }): [number, string] => [id, name])
+  : [
   ...new Map(
     (props.product.markupPrices ?? [])
       .filter((price) => !props.operations || props.enabledLevelIds?.includes(price.storeLevelId))
@@ -381,7 +384,7 @@ const rows = computed(() => {
             `price_${id}`,
             price
               ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`
-              : '—',
+              : props.operations && props.priceLevels ? '待补价' : '—',
           ];
         }),
       ),
