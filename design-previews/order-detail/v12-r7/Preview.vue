@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,nextTick} from 'vue'
+import {computed,ref,nextTick,watch} from 'vue'
 import {Icon} from 'tdesign-icons-vue-next'
 import { AdminMediaPreviewDialog } from '@/components/foundation'
 import ClippedText from '../v12-r3/ClippedText.vue'
@@ -34,9 +34,16 @@ const preview=ref(false),dialog=ref(''),viewing=ref<RecordRow[]>([])
 const selected=ref(goods.value[0].id)
 const item=computed(()=>goods.value.find(p=>p.id===selected.value)!)
 const related=computed(()=>events.value.filter(e=>e.items[selected.value] && e.tab!=='物流记录'))
-const otherEvents=computed(()=>related.value.filter(e=>e.tab!=='发货记录'))
+const customRecords = computed(() => related.value
+ .filter(e => e.tab === '定制记录')
+ .sort((a,b) => b.time.localeCompare(a.time)))
+const otherEvents = computed(() => related.value.filter(e => !['发货记录','售后记录','定制记录'].includes(e.tab)))
 const summaries = computed(() => Object.fromEntries(goods.value.map(p => [p.id, summarize(events.value, p.id)])))
 const current = computed(() => summaries.value[selected.value])
+const detailTab = ref('after-sales')
+watch(item, () => {
+ detailTab.value = current.value.cases.length ? 'after-sales' : 'custom'
+}, { immediate: true })
 const hasCases = computed(() => goods.value.some(p => summaries.value[p.id].cases.length))
 const hasReturns = computed(() => goods.value.some(p => summaries.value[p.id].returned))
 const sent=(p:Line)=>shipped(p,events.value)
@@ -142,7 +149,7 @@ async function jump(id:number){
      <div><span>金额</span><strong>{{money(item.price*item.qty)}}</strong></div>
     </div>
    </div>
-   <template v-for="r in otherEvents.filter(e=>e.tab!=='售后记录')" :key="r.id">
+   <template v-for="r in otherEvents" :key="r.id">
     <section class="block">
       <div class="row"><h3>{{r.tab.replace('记录','信息')}}</h3><span :class="r.tone">{{r.state}}</span>
        <t-button class="push" theme="primary" variant="text" size="small" @click="act(r.tab,[r])">查看记录<Icon name="chevron-right"/></t-button>
@@ -150,12 +157,12 @@ async function jump(id:number){
       <div class="note">{{r.info}}</div>
     </section>
    </template>
-   <section v-if="current.cases.length" class="case-history" aria-label="售后信息">
-    <t-tabs default-value="after-sales" :key="item.id">
-     <template v-if="current.active" #action>
+   <section v-if="current.cases.length || item.custom" class="case-history" aria-label="商品业务记录">
+    <t-tabs v-model="detailTab" :key="item.id">
+     <template v-if="detailTab==='after-sales' && current.active" #action>
       <div class="case-meta"><span class="wait">{{current.active}} 次处理中</span></div>
      </template>
-     <t-tab-panel value="after-sales">
+     <t-tab-panel v-if="current.cases.length" value="after-sales" destroy-on-hide>
       <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>
       <div class="case-line labels"><span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span><span>操作</span></div>
       <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
@@ -169,6 +176,18 @@ async function jump(id:number){
        <span>2026-{{r.time}}</span><span :class="r.tone==='active'?'wait':'done'">{{r.state}}</span>
        <span><t-button theme="primary" variant="text" size="small" @click="act('售后详情',[r])">详情</t-button></span>
       </div>
+     </t-tab-panel>
+     <t-tab-panel v-if="item.custom" value="custom" destroy-on-hide>
+      <template #label><span class="case-label">定制</span></template>
+      <div v-for="r in customRecords" :key="r.id" class="custom-record">
+       <div class="row">
+        <span class="custom-status" :class="r.tone">{{r.state}}</span>
+        <span class="sub">更新于 2026-{{r.time}}</span>
+        <t-button class="push" theme="primary" variant="text" size="small" @click="act(r.tab,[r])">查看记录<Icon name="chevron-right"/></t-button>
+       </div>
+       <div class="custom-note">{{r.info}}</div>
+      </div>
+      <div v-if="!customRecords.length" class="custom-record sub">暂无定制记录</div>
      </t-tab-panel>
     </t-tabs>
    </section>

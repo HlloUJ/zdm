@@ -62,3 +62,9 @@
   border-top: 1px dashed var(--td-component-border);
 }
 .case-kind { display: flex; align-items: center; }
+
+.case-history .custom-record { padding-block: 14px 6px; font-size: var(--td-font-size-body-small); }
+.custom-record + .custom-record { border-top: 1px dashed var(--td-component-border); }
+.custom-status { font-weight: 600; }
+.custom-record .row { flex-wrap: wrap; }
+.custom-note { margin-top: 6px; line-height: 20px; }
