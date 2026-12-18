@@ -3,6 +3,7 @@ import {computed,ref,nextTick} from 'vue'
 import {Icon} from 'tdesign-icons-vue-next'
 import { AdminMediaPreviewDialog } from '@/components/foundation'
 import ClippedText from '../v12-r3/ClippedText.vue'
+import ProductTags from './ProductTags.vue'
 import Shell from '../Shell.vue'
 import Summary from '../v2/Summary.vue'
 import {money,type RecordRow,type Line} from '../v2/sample'
@@ -11,8 +12,9 @@ import {tickets, summarize} from './after-sales'
 import {salesActions} from '@/pages/order/prototype/resources'
 
 // Exercise both truncation targets on the first custom item without changing the shared fixtures.
-const sampleLines = complexLines.map(p => p.id === 1 ? {
- ...p, name: '白灰纹大理石双盆浴室柜（双抽悬挂款）', spec: '白灰纹 / 1500 mm / 双镜柜 / 哑光岩板台面'
+type PreviewLine = Line & { manualEntry?: boolean }
+const sampleLines: PreviewLine[] = complexLines.map(p => p.id === 1 ? {
+ ...p, manualEntry: true, name: '白灰纹大理石双盆浴室柜（双抽悬挂款）', spec: '白灰纹 / 1500 mm / 双镜柜 / 哑光岩板台面'
 } : p)
 // Start with the item that has two exchanges and one return.
 const reviewLines = [...sampleLines.slice(-1), ...sampleLines.slice(0, -1)]
@@ -22,7 +24,7 @@ const orders=[
  {number:'XS1797471183343',customer:'刘先生',lines:reviewLines,events:reviewEvents,sample:true}
 ]
 const order=ref(orders[new URLSearchParams(location.search).get('order')==='1' ? 0 : 1])
-const goods=computed(()=>order.value.lines)
+const goods=computed<PreviewLine[]>(()=>order.value.lines)
 const events=computed(()=>order.value.events)
 const number=computed(()=>order.value.number)
 const total=computed(()=>goods.value.reduce((sum,p)=>sum+p.qty*p.price,0))
@@ -42,7 +44,6 @@ const hasCases = computed(() => goods.value.some(p => summaries.value[p.id].case
 const hasReturns = computed(() => goods.value.some(p => summaries.value[p.id].returned))
 const sent=(p:Line)=>shipped(p,events.value)
 const service=(p:Line)=>events.value.find(e=>e.tab==='安装记录'&&e.items[p.id])
-const warning=(p:Line)=>events.value.some(e=>e.items[p.id]&&e.tone==='error'&&e.tab!=='物流记录')
 const extra=salesActions.filter(([id])=>['copy','refund','cancel','terms','supply'].includes(id)).map(([value,content])=>({value,content}))
 const recordTypes=computed(()=>[...new Set(events.value.map(e=>e.tab))].map(value=>({value,content:value})))
 function act(label:string,rows:RecordRow[]=[]){viewing.value=rows;dialog.value=label}
@@ -130,7 +131,7 @@ function showHistory(tab:string){
      <t-button size="small" class="push" variant="text" theme="default"><Icon name="time"/> 订单记录 <Icon name="chevron-down"/></t-button>
     </t-dropdown>
    </div>
-   <div class="line labels"><span>商品信息</span><span>发货进度</span><span v-if="hasCases">售后</span><span v-if="hasReturns">已退数量</span></div>
+   <div class="line labels"><span>商品信息</span><span>发货进度</span><span v-if="hasCases">售后</span><span v-if="hasReturns">已退数</span></div>
    <div role="listbox" aria-label="商品清单" aria-controls="product-detail">
     <div v-for="(p,i) in goods" :key="p.id" :id="'line-'+p.id" class="line product" role="option" :aria-selected="p.id===selected"
       :tabindex="p.id===selected?0:-1" @click="select(p.id)" @keydown.enter.prevent="select(p.id)" @keydown.space.prevent="select(p.id)"
@@ -138,10 +139,8 @@ function showHistory(tab:string){
      <div class="intro">
       <img :src="p.img" alt=""/>
       <div class="identity">
-       <div class="name"><ClippedText :text="p.name"/>
-        <Icon v-if="warning(p)" name="error-circle-filled" aria-label="存在异常" title="存在异常" class="error"/>
-       </div>
-       <div class="sub spec"><t-tag v-if="p.custom" size="small" theme="primary" variant="light">定制</t-tag><ClippedText :text="p.spec"/></div>
+       <div class="name"><ClippedText :text="p.name"/></div>
+       <div class="sub spec"><ProductTags :product="p"/><ClippedText :text="p.spec"/></div>
       </div>
      </div>
      <span v-if="service(p)" class="progress">{{service(p)?.state}}</span>
@@ -157,7 +156,7 @@ function showHistory(tab:string){
          </div>
         </div>
        </template>
-       <span class="case-summary">{{summaries[p.id].cases.length}} 次<em v-if="summaries[p.id].active">{{summaries[p.id].active>1 ? summaries[p.id].active+' 单处理中' : '处理中'}}</em></span>
+       <span class="case-summary">{{summaries[p.id].cases.length}} 次</span>
       </t-tooltip>
       <span v-else class="empty-count">—</span>
      </div>
@@ -171,7 +170,7 @@ function showHistory(tab:string){
    <div class="hero">
     <button class="photo" :aria-label="'查看'+item.name+'大图'" @click="preview=true"><img :src="item.img" alt=""/></button>
     <div class="description">
-     <div class="row"><h3>{{item.name}}</h3><t-tag v-if="item.custom" size="small" theme="primary" variant="light">定制</t-tag></div>
+     <div class="row"><h3>{{item.name}}</h3><ProductTags :product="item"/></div>
      <div><span>商品编号</span>{{item.sku}}</div><div><span>规格</span>{{item.spec}}</div>
     </div>
     <div class="totals">

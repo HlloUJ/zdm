@@ -25,7 +25,7 @@ try{
     text: el.textContent, sent: count.textContent,
     sentBackground: getComputedStyle(count).backgroundColor,
     sentWeight: getComputedStyle(count).fontWeight, totalWeight: getComputedStyle(el).fontWeight,
-    sentHeight: count.getBoundingClientRect().height,
+    sentPadding: getComputedStyle(count).paddingInline,
     sentColor: getComputedStyle(count).color, totalColor: getComputedStyle(el).color,
     rowColor: getComputedStyle(el.closest('.product')).color
    }
@@ -34,11 +34,11 @@ try{
    assert.equal(progress.sent,progress.text.split(' / ')[0])
    assert.equal(progress.totalColor,progress.rowColor)
    assert.notEqual(progress.sentColor,progress.rowColor)
-   assert.equal(progress.sentColor,'rgb(255, 255, 255)')
-   assert.equal(progress.sentBackground,'rgb(0, 136, 88)')
+   assert.equal(progress.sentColor,'rgb(0, 82, 217)')
+   assert.equal(progress.sentBackground,'rgba(0, 0, 0, 0)')
    assert.equal(progress.totalWeight,'400')
    assert.ok(Number(progress.sentWeight) > Number(progress.totalWeight))
-   assert.equal(progress.sentHeight,18)
+   assert.equal(progress.sentPadding,'0px')
   }
   assert.equal(await get('.product[aria-selected=true]').count(),1)
   assert.equal(await get('.product').nth(i).getAttribute('aria-selected'),'true')
@@ -69,7 +69,7 @@ try{
       const x = cell.getBoundingClientRect().left
       const style = getComputedStyle(cell)
       if (style.textAlign !== 'left' || Math.abs(x - labels[i].getBoundingClientRect().left) > 0.5 ||
-          cell.scrollWidth > cell.clientWidth + 1 || (i > 0 && cell.clientHeight > (cell.matches('.case-count') && window.innerWidth<=1350 ? 43 : 24))) {
+          cell.scrollWidth > cell.clientWidth + 1 || (i > 0 && cell.clientHeight > 24)) {
        issues.push([cell.innerText,x,style.textAlign,cell.clientWidth,cell.scrollWidth,cell.clientHeight])
       }
      })
@@ -83,6 +83,10 @@ try{
     (el.innerText !== el.getAttribute('aria-label') && !el.innerText.endsWith('...'))
   ).map(el=>[el.innerText,el.clientWidth,el.scrollWidth,el.clientHeight]))
   assert.deepEqual(failures,[])
+  const outside = await get('.catalog .product-tags').evaluateAll(tags => tags.filter(el =>
+    el.getBoundingClientRect().right > el.closest('.identity').getBoundingClientRect().right+1
+  ).map(el=>el.innerText))
+  assert.deepEqual(outside,[])
   assert.equal(data[3],'rgba(0, 0, 0, 0)')
  }
 
@@ -112,7 +116,7 @@ try{
  assert.equal(await get('.totals div:nth-child(2) b').innerText(),'2')
  const tones=await get('.progress .sent-count, .progress.unsent').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color))
  assert.notEqual(tones[0],tones[1])
- assert.doesNotMatch(await get('.catalog').innerText(), /¥|单价|金额|已退数量|售后/)
+ assert.doesNotMatch(await get('.catalog').innerText(), /¥|单价|金额|已退数|售后/)
  assert.match(await get('.totals').innerText(), /单价/)
  await shot('12-order')
  for (const field of ['name','spec']) {
@@ -138,10 +142,14 @@ try{
  await get('.orders button').nth(1).click()
  await selected(0)
  assert.deepEqual(await get('.product .progress').allTextContents(),['1 / 1','未发','6 / 6','1 / 1','1 / 1','已预约','未发','2 / 2'])
- assert.deepEqual(await get('.catalog .labels span').allTextContents(),['商品信息','发货进度','售后','已退数量'])
+ assert.deepEqual(await get('.catalog .labels span').allTextContents(),['商品信息','发货进度','售后','已退数'])
  assert.equal(await get('#line-8 .case-summary').innerText(),'3 次')
  assert.equal(await get('#line-8 .returned').innerText(),'1')
- assert.equal(await get('#line-8 .case-summary em').count(),0)
+ assert.equal(await get('.catalog .case-summary em, .catalog .name .error').count(),0)
+ assert.doesNotMatch(await get('.catalog').innerText(),/处理中/)
+ assert.deepEqual(await get('#line-1 .product-tags .t-tag').allTextContents(),['手动添加','定制'])
+ assert.deepEqual(await get('#line-3 .product-tags .t-tag').allTextContents(),['定制'])
+ assert.equal(await get('#line-8 .product-tags').count(),0)
  assert.deepEqual(await get('.case-row span:nth-child(2)').allTextContents(),['退货','换货','换货'])
  assert.equal(await get('#line-1 .case-count').innerText(),'—')
  await layout(1745)
@@ -162,6 +170,8 @@ try{
  await click('#line-1')
  await selected(1)
  assert.equal(await get('.case-history').count(),0)
+ assert.deepEqual(await get('.description .product-tags .t-tag').allTextContents(),['手动添加','定制'])
+ assert.match(await get('.detail').innerText(), /定制延期/)
  await shot('12-custom')
  await layout(1745)
  await verifyTip('name')
@@ -169,15 +179,19 @@ try{
  console.log('last item bottom',await get('.product').last().evaluate(e=>e.getBoundingClientRect().bottom))
  await click('#line-2')
  await selected(2)
- assert.equal(await get('#line-2 .case-summary em').innerText(),'2 单处理中')
+ assert.equal(await get('#line-2 .case-summary').innerText(),'3 次')
+ assert.match(await get('.case-history').innerText(), /2 次处理中/)
  assert.equal(await get('#line-2 .returned').innerText(),'—')
  assert.deepEqual(await get('.case-row span:nth-child(5)').allTextContents(),['处理中','处理中','已完成'])
  await layout(1745)
  assert.equal(await get('.batch').count(),2)
  assert.deepEqual(await get('.batch span:last-child').allTextContents(),['2 件','4 件'])
+ assert.deepEqual(await get('.batch span:first-child').allTextContents(),['FH26121803','FH26121602'])
+ assert.equal(await get('#line-2 .progress').textContent(),'6 / 6')
  await shot('12-batches')
  await click('.overview button')
  assert.equal(await get('.package').count(),3)
+ assert.deepEqual(await get('.package .sub').evaluateAll(rows => rows.map(el=>el.innerText.match(/奶油色弧背餐椅 × (\d+)/)?.[1]).filter(Boolean)),['2','4'])
  await shot('12-logistics')
  await click('.overview button')
  await click('.catalog .title button')
@@ -188,7 +202,8 @@ try{
  await click('.shipment-log button')
  await click('#line-3')
  await selected(3)
- assert.equal(await get('#line-3 .case-summary em').innerText(),'处理中')
+ assert.equal(await get('#line-3 .case-summary').innerText(),'1 次')
+ assert.match(await get('.case-history').innerText(), /1 次处理中/)
  assert.match(await get('.detail').innerText(),/售后信息/)
  await shot('12-service')
  await click('#line-5')
