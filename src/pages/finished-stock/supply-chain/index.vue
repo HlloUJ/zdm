@@ -443,6 +443,7 @@
                     >
                       <template #specText="{ row }">
                         <div class="spec-name-cell">
+                          <SpecThumbnail :image="row.specPhoto" field="specText" :label="row.specText" />
                           <t-input
                             v-if="row.reactivatedFromSkuId != null"
                             v-model="row.specText"
@@ -457,6 +458,7 @@
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <template v-if="displayLayeredFields.includes(field.key)">
+                          <SpecThumbnail :image="row.specPhoto" :field="field.key" :label="row[field.key]" />
                           <t-form-item
                             v-if="layeredSpecError(row.id, field.key)"
                             label-width="0"
@@ -493,6 +495,7 @@
                         />
                       </template>
                       <template v-for="field in archivedSalesFields" :key="field.key" #[field.key]="{ row }">
+                        <SpecThumbnail :image="row.specPhoto" :field="field.key" :label="row[field.key]" />
                         <span>{{ row[field.key] || '-' }}</span>
                         <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
@@ -683,6 +686,12 @@
               >
                 <t-icon name="move" />
               </span>
+              <SpecPicture
+                :label="item.text" :src="item.photo?.url || ''"
+                :upload="(file) => uploadSpecImage(item, 'specText', file)"
+                @remove="removeSpecImage(item)"
+                @preview="previewSpecImage(item.photo?.url, item.text)"
+              />
               <t-input
                 v-model="item.text"
                 :disabled="isSavedSingleSpec(item)"
@@ -754,8 +763,14 @@
                 <span v-if="salesAttributeByKey(group.field)?.required" style="color: var(--td-error-color)">* </span
                 >{{ group.name }}
               </div>
+              <t-checkbox
+                :checked="group.withImage"
+                :disabled="!!selectedImageGroup && selectedImageGroup !== group"
+                :title="selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'"
+                @change="group.withImage = !!$event"
+              >添加图片</t-checkbox>
             </div>
-            <div class="layered-values">
+            <div class="layered-values" :class="{ 'with-images': group.withImage }">
               <div
                 v-for="(value, index) in group.values"
                 :key="value.id"
@@ -773,6 +788,13 @@
                 >
                   <t-icon name="move" />
                 </span>
+                <SpecPicture
+                  v-if="group.withImage"
+                  :label="value.value" :src="value.photo?.url || ''"
+                  :upload="(file) => uploadSpecImage(value, group.field, file)"
+                  @remove="removeSpecImage(value)"
+                  @preview="previewSpecImage(value.photo?.url, value.value)"
+                />
                 <t-select
                   v-if="salesAttributeByKey(group.field)?.type === 'select'"
                   :value="value.value"
@@ -1059,6 +1081,8 @@
 </template>
 
 <script setup lang="ts">
+import SpecPicture from './SpecPicture.vue';
+import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -2515,6 +2539,7 @@ const {
   draggedSpecField,
   startSpecGroupDrag,
   dropSpecGroup,
+  selectedImageGroup,
   selectedSpecGroups,
   addSingleSpec,
   removeSingleSpec,
@@ -2554,7 +2579,36 @@ const {
   createBaseSpecRow,
   salesAttributeByKey,
 });
+const specImageUploading = ref(0);
+const uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {
+  specImageUploading.value += 1;
+  try {
+    const media = await uploadProductMedia(file, 'image');
+    const active = 'text' in item
+      ? singleSpecs.value.includes(item)
+      : specGroups.some((group) => group.field === field && group.values.includes(item));
+    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);
+    item.photo = { field, mediaId: media.mediaId, url: media.url };
+    item.imageUploaded = true;
+  } catch (error) {
+    adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));
+  } finally {
+    specImageUploading.value -= 1;
+  }
+};
+const removeSpecImage = (item: SingleSpecItem | SpecValue) => {
+  item.photo = undefined;
+  item.imageUploaded = false;
+};
+const previewSpecImage = (url: string | undefined, label: string) => {
+  if (!url) return;
+  productPreviewType.value = 'image';
+  imagePreviewSrc.value = url;
+  imagePreviewTitle.value = label || '规格图片';
+  imagePreviewVisible.value = true;
+};
 const confirmCreateSpec = () => {
+  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
   const firstCreation = specRows.value.length === 0 || specModeChanged.value;
   const result = confirmSpecDraft();
   if (firstCreation && !specDialogVisible.value) newSpecsAwaitingSubmit.value = true;
@@ -3110,6 +3164,14 @@ const submitReasonButton = useDialogLoading(() => reasonDialogVisible.value, () 
 
 <style scoped src="../shared/index.css"></style>
 <style scoped>
+.spec-group-head {
+  justify-content: flex-start;
+  gap: var(--td-comp-margin-xl);
+}
+.single-spec-row, .with-images .layered-value-row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
 .spec-row-action .spec-row-cancel {
   color: var(--td-text-color-secondary);
   font-size: var(--td-font-size-link-medium);

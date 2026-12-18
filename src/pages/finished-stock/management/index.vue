@@ -302,6 +302,7 @@
                     >
                       <template #specText="{ row }">
                         <div class="spec-name-cell">
+                          <SpecThumbnail :image="row.specPhoto" field="specText" :label="row.specText" />
                           <span>{{ row.specText || '-' }}</span>
                         </div>
                         <div class="spec-removed-label" v-if="row.removedSpec?.handled">
@@ -310,6 +311,7 @@
                         <t-tag v-else-if="pendingPrices.has(row.skuId)" theme="primary" variant="light" size="small">供应链新增</t-tag>
                       </template>
                       <template v-for="field in displaySalesFields" :key="field.key" #[field.key]="{ row }">
+                        <SpecThumbnail :image="row.specPhoto" :field="field.key" :label="row[field.key]" />
                         <span class="readonly-spec-value">{{ row[field.key] || '-' }}</span>
                         <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
@@ -622,6 +624,7 @@
 </template>
 
 <script setup lang="ts">
+import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
 import { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';

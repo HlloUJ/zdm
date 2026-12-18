@@ -130,11 +130,22 @@
             >
               <template v-if="operations" #label="{ row }">
                 <div class="product-meta">
-                  <div>{{ row.label }}</div>
+                  <div>
+                    <SpecThumbnail v-if="!poolMode" :image="row.specImage" field="specText" :label="row.label" />
+                    {{ row.label }}
+                  </div>
                   <div class="product-code">
                     SKU ID：{{ row.skuId }}<ProductIdCopy v-if="!poolMode" kind="规格" :value="row.skuId" />
                   </div>
                 </div>
+              </template>
+              <template v-else-if="!poolMode" #label="{ row }">
+                <SpecThumbnail :image="row.specImage" field="specText" :label="row.label" />
+                {{ row.label }}
+              </template>
+              <template v-for="dimension in poolMode ? [] : dimensions" :key="dimension.key" #[dimension.key]="{ row }">
+                <SpecThumbnail :image="row.specImage" :field="dimension.key" :label="row[dimension.key]" />
+                {{ row[dimension.key] }}
               </template>
               <template v-if="!operations && !poolMode" #skuId="{ row }">
                 {{ row.skuId }}<ProductIdCopy kind="规格" :value="row.skuId" />
@@ -178,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import SpecThumbnail from '../../shared/SpecThumbnail.vue';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { computed, type VNode } from 'vue';
 import { AdminSectionCard } from '@/components/foundation';
@@ -362,6 +374,7 @@ const rows = computed(() => {
       specGroupIds: props.editorLayout ? variant.specGroupIds : undefined,
       skuId: variant.id ?? '—',
       label: variant.variantLabel,
+      specImage: variant.specImage,
       stock: variant.stock,
       salePrice: props.product.salePrices?.find((price) => price.skuId === variant.id)?.price,
       priceMode: props.product.salePrices?.find((price) => price.skuId === variant.id)?.mode ?? 'manual',

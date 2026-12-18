@@ -80,6 +80,7 @@ export const useFinishedStockSpecRows = (
           quantity: variant.stock,
           skuId: variant.id,
           specGroupIds: variant.specGroupIds,
+          specPhoto: variant.specImage ?? undefined,
           markupPrices: createMarkupEditors(markupPrices),
         });
       });

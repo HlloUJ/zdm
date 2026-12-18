@@ -52,6 +52,7 @@ export interface FinishedSpecDimension {
 }
 
 export interface FinishedProductVariant {
+  specImage?: import('./finishedProducts').SpecImage | null;
   reactivatedFromSkuId?: number;
   costPrice?: number;
   id?: number;

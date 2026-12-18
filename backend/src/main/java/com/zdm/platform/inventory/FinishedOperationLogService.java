@@ -146,7 +146,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
       result.forEach(row -> {
         if (row instanceof ObjectNode object) {
           if (object.has("stock") && object.has("id")) { object.set("skuId", object.get("id")); }
-          object.remove(List.of("id", "finishedProductId", "createdAt", "updatedAt"));
+          object.remove(List.of("id", "finishedProductId", "createdAt", "updatedAt", "specImage"));
         }
       });
     }

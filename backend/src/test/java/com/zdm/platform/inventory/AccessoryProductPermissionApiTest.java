@@ -900,6 +900,54 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     payload.put("publisherType",publisher).put("status",status);
     return (ObjectNode)data(mvc.perform(post("/api/admin/accessory-products").contentType("application/json").content(json.writeValueAsBytes(com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload,templateFields)))));
   }
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void supplierSpecImagesRoundTripAndValidate(boolean layered) throws Exception {
+    jdbc.update("""
+        INSERT INTO product_attributes (id,name,scope,value_type,attribute_role,created_by_account_id)
+        VALUES (99022,'颜色','accessory','text','sales',1),(99023,'尺寸','accessory','text','sales',1)
+        """);
+    var draft = sourceFixture("平台发布", "warehouse", true, false, List.of(99022L,99023L));
+    long id = draft.path("id").asLong();
+    long image = upload("image/png", "spec.png");
+    String field = layered ? "attribute_99022" : "specText";
+    String path = "/api/admin/accessory-products/{id}/edit";
+    var first = (ObjectNode) draft.withArray("variants").get(0);
+    first.putObject("specImage").put("field",field).put("mediaId",image);
+    if (layered) {
+      draft.set("specDimensions", json.readTree("""
+          [{"key":"attribute_99022","name":"颜色","values":["白"]},
+           {"key":"attribute_99023","name":"尺寸","values":["大","小"]}]
+          """));
+      first.put("displayMode","layered").putObject("salesAttributes").put("attribute_99022","白").put("attribute_99023","大");
+      var second = first.deepCopy();
+      second.remove("id");
+      second.put("variantLabel","白 小");
+      ((ObjectNode)second.get("salesAttributes")).put("attribute_99023","小");
+      draft.withArray("variants").add(second);
+    }
+    draft.put("expectedSpecRevision",draft.path("specRevision").asLong());
+    var saved = data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(draft))));
+    var read = sourceRecord(id);
+    assertThat(read.path("variants")).hasSize(layered ? 2 : 1);
+    for (var row : read.path("variants")) {
+      assertThat(row.path("specImage").path("field").asText()).isEqualTo(field);
+      assertThat(row.path("specImage").path("mediaId").asLong()).isEqualTo(image);
+      assertThat(row.path("specImage").path("url").asText()).startsWith("/api/open/media/");
+    }
+    assertThat(saved.at("/variants/0/specImage")).isEqualTo(read.at("/variants/0/specImage"));
+    read.put("expectedSpecRevision",read.path("specRevision").asLong());
+    var invalid = read.deepCopy();
+    if (layered) ((ObjectNode)invalid.at("/variants/1/specImage")).put("field","attribute_99023");
+    else ((ObjectNode)invalid.at("/variants/0/specImage")).put("mediaId",read.path("videoMediaId").asLong());
+    mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(invalid)))
+        .andExpect(status().isBadRequest());
+    assertThat(sourceRecord(id).at("/variants/0/specImage")).isEqualTo(saved.at("/variants/0/specImage"));
+    for (var row : read.path("variants")) ((ObjectNode)row).putNull("specImage");
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(read))));
+    assertThat(sourceRecord(id).at("/variants/0").has("specImage")).isFalse();
+  }
+
   private ObjectNode sourceRecord(long id) throws Exception {
     fullIdentity("supply-chain");
     for(JsonNode row:data(mvc.perform(get("/api/admin/accessory-products")))) if(row.path("id").asLong()==id) return (ObjectNode)row;

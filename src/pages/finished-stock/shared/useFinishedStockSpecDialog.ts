@@ -330,7 +330,9 @@ export function useFinishedStockSpecDialog({
   const hydrateSpecDialogFromRows = () => {
     specMode.value = confirmedSpecMode.value;
     if (confirmedSpecMode.value === 'single') {
-      singleSpecs.value = specRows.value.map((row) => createSingleSpecItem(row.specText, row.specImage));
+      singleSpecs.value = specRows.value.map((row) => ({
+        ...createSingleSpecItem(row.specText, Boolean(row.specPhoto)), photo: row.specPhoto,
+      }));
       if (!singleSpecs.value.length) singleSpecs.value = [createSingleSpecItem()];
       return;
     }
@@ -342,9 +344,8 @@ export function useFinishedStockSpecDialog({
     });
     let hasHydratedImageGroup = false;
     specGroups.forEach((group) => {
-      const imageKey = `${group.field}Image` as 'materialImage' | 'lengthImage' | 'colorImage' | 'sizeImage';
       group.selected = confirmedLayeredFields.value.includes(group.field);
-      const rowHasImage = specRows.value.some((row) => Boolean(row[imageKey]));
+      const rowHasImage = specRows.value.some((row) => row.specPhoto?.field === group.field);
       group.withImage = rowHasImage && !hasHydratedImageGroup;
       if (group.withImage) hasHydratedImageGroup = true;
       const values = new Map<string, SpecValue>();
@@ -355,7 +356,8 @@ export function useFinishedStockSpecDialog({
         if (!value || values.has(identity)) continue;
         const displayValue = group.field === 'length' ? value.replace('mm', '') : value;
         values.set(identity, {
-          ...createSpecValue(displayValue, group.withImage && Boolean(row[imageKey])),
+          ...createSpecValue(displayValue, group.withImage && row.specPhoto?.field === group.field),
+          photo: group.withImage ? row.specPhoto : undefined,
           groupId,
           originalValue: normalizeLayeredValue(group.field, value),
         });
@@ -411,7 +413,8 @@ export function useFinishedStockSpecDialog({
               ...cloneSpecDraft(item.sourceRow || {}),
               mode: 'single',
               specText: item.text.trim(),
-              specImage: item.imageUploaded,
+              specImage: !!item.photo,
+              specPhoto: item.photo,
             }),
           )
         : buildLayeredSpecRows();
@@ -446,6 +449,14 @@ export function useFinishedStockSpecDialog({
         : [];
     confirmedSpecMode.value = specMode.value;
     confirmedLayeredFields.value = specMode.value === 'layered' ? fields : [];
+    if (specMode.value === 'layered') {
+      const group = selectedImageGroup.value;
+      const photos = new Map(group?.values.map(value => [value.id, value.photo]));
+      for (const row of rows) {
+        const id = group && row._specValueIds?.[group.field];
+        row.specPhoto = id == null ? undefined : photos.get(id);
+      }
+    }
     confirmedImageField.value = specMode.value === 'layered' ? selectedImageGroup.value?.field || null : null;
     specRows.value = specMode.value === 'layered' ? orderLayeredRows(rows, confirmedSpecDimensions.value) : rows;
     closeSpecDialog();
@@ -511,6 +522,7 @@ export function useFinishedStockSpecDialog({
     startSpecGroupDrag,
     dropSpecGroup,
     selectedSpecGroups,
+    selectedImageGroup,
     addSingleSpec,
     removeSingleSpec,
     isSavedSingleSpec,

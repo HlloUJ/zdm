@@ -201,7 +201,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     var groups = replaceDetails(product);
     var deletedDrafts = specChanges.archiveDrafts(SPEC_KIND, product.getId(), product.getDeletedSpecDrafts(),
         product.getVariants(), product.getAttributeTemplateSnapshot(), groups);
-    syncMediaReferences(product);
+    syncMediaReferences(product, List.of());
     if(publishNow) { lifecycle.shelfDuringCreation(AccessoryLifecycleService.Kind.ACCESSORY,product.getId()); }
     AccessoryProduct created = attachDetails(getById(product.getId()));
     var after = operationLogs.snapshot(created);
@@ -298,7 +298,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       changedCosts.addAll(added);
       lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,id,changedCosts);
     }
-    syncMediaReferences(product);
+    syncMediaReferences(product, existing.getVariants());
     AccessoryProduct updated = attachDetails(getById(id));
     if (!editForm) {
       var after = operationLogs.snapshot(updated);
@@ -619,7 +619,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     return groups;
   }
 
-  private void syncMediaReferences(AccessoryProduct product) {
+  private void syncMediaReferences(AccessoryProduct product, List<AccessoryProductVariant> previous) {
     Map<String, Long> media = new LinkedHashMap<>();
     media.put("mainImage", product.getMainImageMediaId());
     for (int index = 1; index < product.getMainImageMediaIds().size(); index++) {
@@ -627,6 +627,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     }
     media.put("video", product.getVideoMediaId());
     media.putAll(detailContent.references(product.getDetail()));
+    CatalogSpecImage.collect(product.getVariants(), previous, media, mediaAssetService);
     mediaReferenceService.replace(MEDIA_DOMAIN, product.getId(), media);
   }
 
@@ -644,6 +645,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(AccessoryProductVariant.class)
         .eq(AccessoryProductVariant::getAccessoryProductId, product.getId())
         .orderByAsc(AccessoryProductVariant::getSkuOrder, AccessoryProductVariant::getId)));
+    CatalogSpecImage.attach(jdbcTemplate, MEDIA_DOMAIN, Map.of(product.getId(), product.getVariants()));
     return product;
   }
 

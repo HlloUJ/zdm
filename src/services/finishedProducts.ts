@@ -52,7 +52,14 @@ export interface FinishedSpecDimension {
   values: string[];
 }
 
+export interface SpecImage {
+  field: string;
+  mediaId: number;
+  url?: string;
+}
+
 export interface FinishedProductVariant {
+  specImage?: SpecImage | null;
   reactivatedFromSkuId?: number;
   removalPeerSkuIds?: number[];
   costPrice?: number;

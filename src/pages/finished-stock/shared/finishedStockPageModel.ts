@@ -9,6 +9,7 @@ import type {
   FinishedProductGuidePrice,
   FinishedProductPrice,
   FinishedProductVariant,
+  SpecImage,
   FinishedSpecDimension,
 } from '@/services/finishedProducts';
 
@@ -135,6 +136,7 @@ export interface SpecRow extends TableRowData {
   mode: SpecMode;
   specText: string;
   specImage: boolean;
+  specPhoto?: SpecImage;
   material: string;
   materialImage: boolean;
   length: string;
@@ -170,6 +172,7 @@ export interface SingleSpecItem {
   id: number;
   text: string;
   imageUploaded: boolean;
+  photo?: SpecImage;
 }
 export interface LayeredSpecDraft extends TableRowData {
   id: number;
@@ -182,6 +185,7 @@ export interface SpecValue {
   originalValue?: string;
   value: string;
   imageUploaded: boolean;
+  photo?: SpecImage;
 }
 export interface SpecGroup {
   field: LayeredSpecField;

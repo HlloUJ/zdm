@@ -49,6 +49,48 @@ async function expectOperationColumnFits(table: Locator) {
 }
 
 export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: SpecMode, groupedDepth?: 2 | 3, archivedFirst?: boolean, sharedLeaf?: boolean, retiredLeaf?: boolean, retiredGroup?: boolean) => Promise<Locator>) {
+  for (const mode of ['single', 'layered'] as const) {
+    test(`supplier spec image follows the selected value and opens its preview (${mode})`, async ({ page }) => {
+      const layered = mode === 'layered';
+      const dialog = await openEditor(page, mode, layered ? 2 : undefined);
+      await waitForOpenedDialog(dialog);
+      const url = '/api/open/media/spec-image-test';
+      await page.route('**/api/admin/*-products/media**', (route) =>
+        route.fulfill({ json: { code: 0, data: { id: 501, url, mediaType: 'image', mimeType: 'image/png' } } }),
+      );
+      await page.route('**' + url, (route) => route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
+      if (layered) {
+        const groups = dialog.locator('.spec-group');
+        await expect(dialog.locator('.picture')).toHaveCount(0);
+        await groups.first().getByText('添加图片').click();
+        await expect(groups.last().getByRole('checkbox')).toBeDisabled();
+        await expect(groups.last().locator('.picture')).toHaveCount(0);
+      }
+      const picture = dialog.locator('.picture').first();
+      await picture.locator('input[type=file]').setInputFiles('src/pages/store-services/default-image.png');
+      await expect(picture.locator('img')).toHaveAttribute('src', url);
+      await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+      const table = page.locator('.spec-table-block .t-table');
+      const thumb = table.locator('.spec-thumbnail');
+      await expect(thumb).toHaveCount(1);
+      await expect(thumb).toHaveAccessibleName(layered ? '查看白色大图' : '查看标准款大图');
+      await thumb.click();
+      const preview = page.locator('.zdm-media-preview:visible');
+      await expect(preview.locator('img')).toHaveAttribute('src', url);
+      await preview.locator('.t-dialog__close').click();
+      const saving = page.waitForRequest((req) => req.method() === 'PUT' && req.url().endsWith('products/95/edit'));
+      await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+      const { variants } = (await saving).postDataJSON();
+      for (const row of variants) {
+        if (layered ? row.salesAttributes.attribute_2 === '白色' : row.id === 951) {
+          expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: 501 });
+        } else {
+          expect(row.specImage).toBeUndefined();
+        }
+      }
+    });
+  }
+
   for (const depth of [1, 2, 3] as const) {
     test(`published ${depth}-layer drag sorting preserves saved SKUs and locked values`, async ({ page }) => {
       const dialog = depth === 1 ? await openEditor(page, 'single') : await openEditor(page, 'layered', depth);
@@ -65,7 +107,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         await source.dragTo(groups.first().locator('.spec-group-head'), { steps: 8 });
         await expect(dialog.locator('.spec-group-title')).toHaveText(layerOrder);
       }
-      await expect(values.first().locator('input')).toBeDisabled();
+      await expect(values.first().getByRole('textbox')).toBeDisabled();
       const remove = values.first().getByRole('button', { name: depth === 1 ? '删除规格项' : '删除属性值', exact: true });
       if (depth === 1) await expect(remove).toBeDisabled();
       else await expect(remove).toBeEnabled();
@@ -74,7 +116,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await source.locator('.spec-value-drag-handle').dragTo(destination, { targetPosition: { x: 10, y: 10 } });
       const expectedValues = depth === 1 ? ['加长款', '标准款'] : depth === 2 ? ['小号', '中号', '大号'] : ['乙', '甲'];
       for (const [index, value] of expectedValues.entries()) {
-        await expect(values.nth(index).locator('input')).toHaveValue(value);
+        await expect(values.nth(index).getByRole('textbox')).toHaveValue(value);
       }
       await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
       const saving = page.waitForRequest((request) =>

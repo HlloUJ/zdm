@@ -26,7 +26,7 @@ class FinishedProductMediaTest {
   void savesFiveImagesAndUsesFirstAsCover() {
     FinishedProduct product = product(List.of(11L, 12L, 13L, 14L, 15L));
     validator.validateMedia(product);
-    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product);
+    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product, List.of());
     assertThat(product.getMainImageMediaId()).isEqualTo(11L);
     verify(references).replace("FINISHED_PRODUCT", 1L,
         Map.of("mainImage", 11L, "mainImage2", 12L, "mainImage3", 13L,
@@ -58,9 +58,30 @@ class FinishedProductMediaTest {
   void replacementSendsOnlyRemainingImagesToReferenceLifecycle() {
     FinishedProduct product = product(List.of(15L, 12L));
     validator.validateMedia(product);
-    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product);
+    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product, List.of());
     verify(references).replace("FINISHED_PRODUCT", 1L,
         Map.of("mainImage", 15L, "mainImage2", 12L, "video", 20L));
+  }
+
+  @Test
+  void missingImageFieldRetainsTheSameSkuReferenceAndExplicitNullClearsIt() {
+    var previous = new FinishedProductVariant();
+    previous.setId(42L);
+    previous.setDisplayMode("single");
+    previous.setSpecImage(new CatalogSpecImage("specText", 13L, "/api/open/media/example"));
+    var row = new FinishedProductVariant();
+    row.setId(42L);
+    row.setDisplayMode("single");
+    var product = product(List.of(11L));
+    product.setVariants(List.of(row));
+    validator.validateMedia(product);
+    assets.requireAvailable(13L).setAccessLevel("public");
+    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product, List.of(previous));
+    verify(references).replace("FINISHED_PRODUCT", 1L,
+        Map.of("mainImage", 11L, "video", 20L, "specSku:42", 13L));
+    row.setSpecImage(null);
+    ReflectionTestUtils.invokeMethod(service, "syncMediaReferences", product, List.of(previous));
+    verify(references).replace("FINISHED_PRODUCT", 1L, Map.of("mainImage", 11L, "video", 20L));
   }
 
   private FinishedProduct product(List<Long> imageIds) {
@@ -74,6 +95,7 @@ class FinishedProductMediaTest {
     when(assets.requireAvailable(20L)).thenReturn(video);
     FinishedProduct product = new FinishedProduct();
     product.setId(1L);
+    product.setVariants(List.of());
     product.setMainImageMediaIds(imageIds);
     product.setVideoMediaId(20L);
     return product;
