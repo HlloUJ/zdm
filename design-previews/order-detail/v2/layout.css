@@ -1,0 +1,12 @@
+/* Navigation uses the admin shell and TDesign menu. */
+.row {display:flex;align-items:center;gap:10px}
+.push {margin-left:auto}
+.store {margin-left:20px;padding-left:24px;border-left:1px solid var(--td-component-stroke);gap:16px}
+.store>.t-icon,.line-icon {color:var(--td-brand-color);background:var(--td-brand-color-1);padding:5px;box-sizing:content-box;border-radius:var(--td-radius-medium)}
+.staff {margin:0 20px;background:var(--td-brand-color-1);padding:6px 16px;border-radius:24px;color:var(--td-brand-color-9)}
+.staff img {width:24px;height:24px;object-fit:contain}
+.staff span {font:var(--td-font-body-small);padding-left:10px;border-left:1px solid var(--td-brand-color-3)}
+.minor {font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+.admin-shell>.side-nav {display:flex;flex-direction:column}
+.tools {position:sticky;bottom:0;background:var(--td-bg-color-container);margin-top:auto;padding:16px;display:grid;gap:12px;border-top:1px solid var(--td-component-stroke);justify-content:center}
+.tools .row {gap:6px;justify-content:space-between}
