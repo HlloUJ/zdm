@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
-import { clickOpenedDialogConfirmation } from './dialog-confirmation';
+import { clickOpenedDialogConfirmation, waitForOpenedDialog } from './dialog-confirmation';
 import { expectOfficialLayout } from './filter-layout-assertions';
 const prefix = 'store.customer-management';
 const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
@@ -270,8 +270,11 @@ test('archive assignment is independent of role and returns the customer to dail
   await page.getByRole('button', { name: '批量调整归属', exact: true }).click();
   const dialog = page.locator('.t-dialog:visible').filter({ hasText: '批量调整客户归属' });
   await expect(dialog.getByText('调整归属后，客户将自动恢复为日常客户。')).toBeVisible();
-  await dialog.locator('.t-select').click();
-  await page.locator('.t-select-option').filter({ hasText: '导购B' }).click();
+  await waitForOpenedDialog(dialog);
+  const owner = dialog.getByPlaceholder('请选择新归属人');
+  await owner.click();
+  await page.locator('.t-select-option:visible').getByText('导购B', { exact: true }).click();
+  await expect(owner).toHaveValue('导购B');
   await dialog
     .getByRole('button', {
       name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/,
