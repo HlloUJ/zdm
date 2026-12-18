@@ -516,23 +516,75 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """,Integer.class));
   }
 
-  @Test void missingCustomerDoesNotCreateOneOrTakeAnotherOwnersCustomer() throws Exception {
+  @Test void legacyOrderLinksOrCreatesOnlyWithinTheSelectedOwnersCustomers() throws Exception {
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, SAMPLE))).andExpect(status().isOk());
     long id = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    long original = jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class);
+    jdbc.update("UPDATE store_sales_orders SET customer_id=NULL");
+    jdbc.update("UPDATE store_customers SET name='客户档案',status='archived' WHERE id=?", original);
+    identity(STORE, "admin", "self", PENDING, EDIT);
+    mvc.perform(put(BASE+"/"+id).contentType("application/json").content(editDraft(id).toString()))
+        .andExpect(status().isOk());
+    assertEquals(original, jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class));
+    assertEquals("客户档案", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?", String.class, original));
+
     jdbc.update("UPDATE store_sales_orders SET customer_id=NULL");
     jdbc.update("INSERT INTO accounts(id,phone,display_name,status) VALUES (96002,'13996000002','同事','enabled')");
     try {
-      jdbc.update("UPDATE store_customers SET owner_account_id=96002 WHERE store_id=96001");
+      jdbc.update("UPDATE store_customers SET owner_account_id=96002 WHERE id=?", original);
       var draft = editDraft(id);
-      mvc.perform(put(BASE+"/"+id).contentType("application/json").content(draft.toString()))
-          .andExpect(status().isBadRequest());
-      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001",Integer.class));
-      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id IS NULL",Integer.class));
-      jdbc.update("UPDATE store_customers SET owner_account_id=96001 WHERE store_id=96001");
       mvc.perform(put(BASE+"/"+id).contentType("application/json").content(draft.toString())).andExpect(status().isOk());
-      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id IS NOT NULL",Integer.class));
+      mvc.perform(put(BASE+"/"+id).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+      assertEquals(1, jdbc.queryForObject("""
+          SELECT COUNT(*) FROM store_sales_orders o JOIN store_customers c ON o.customer_id=c.id
+          WHERE o.id=? AND c.owner_account_id=96001 AND c.phone='13800008888' AND c.name='王女士' AND c.id<>?
+          """, Integer.class, id, original));
     } finally {
       jdbc.update("DELETE FROM store_customers WHERE store_id=96001 AND owner_account_id=96002");
+      jdbc.update("DELETE FROM accounts WHERE id=96002");
+    }
+  }
+
+  @Test void changingOwnerKeepsTheSourceCustomerAndLinksOrCreatesInDestination() throws Exception {
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, SAMPLE))).andExpect(status().isOk());
+    long id = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    long source = jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class);
+    String path = BASE + "/" + id;
+    String terms = "store.order-management.sales.pending.terms";
+    jdbc.update("INSERT INTO accounts(id,phone,display_name,status) VALUES (96002,'13996000002','小李','enabled')");
+    try {
+      jdbc.update("""
+          INSERT INTO employees(id,account_id,tenant_id,store_id,client_code,status,data_permission,created_by_account_id)
+          VALUES (96002,96002,1,96002,'admin','enabled','self',1)
+          """);
+      var draft = editDraft(id).put("ownerAccountId", COWORKER);
+      ((com.fasterxml.jackson.databind.node.ObjectNode) draft.get("contact")).put("name","新下单人");
+      identity(STORE, "admin", "all", PENDING, EDIT);
+      mvc.perform(put(path).contentType("application/json").content(draft.toString())).andExpect(status().isForbidden());
+      identity(STORE, "admin", "all", PENDING, EDIT, terms);
+      mvc.perform(put(path).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      jdbc.update("UPDATE employees SET store_id=96001 WHERE id=96002");
+      mvc.perform(get(BASE+"/cashier/owners").param("context", CONTEXT)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data[0].name").value("小李"));
+      mvc.perform(put(path).contentType("application/json").content(draft.toString())).andExpect(status().isOk());
+      assertEquals(1, jdbc.queryForObject("""
+          SELECT COUNT(*) FROM store_sales_orders o JOIN store_customers c ON c.id=o.customer_id
+          WHERE o.id=? AND o.owner_account_id=96002 AND o.owner_name='小李' AND o.created_by_account_id=96001
+            AND c.owner_account_id=96002 AND c.name='新下单人' AND c.phone='13800008888'
+          """, Integer.class, id));
+      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE id=? AND owner_account_id=96001 AND name='王女士'", Integer.class, source));
+      identity(STORE, "admin", "self", PENDING, EDIT, terms);
+      mvc.perform(get(path+"/edit").param("context", CONTEXT)).andExpect(status().isForbidden());
+      identity(STORE, "admin", "all", PENDING, EDIT, terms);
+      var back = editDraft(id).put("ownerAccountId", ACTOR);
+      mvc.perform(put(path).contentType("application/json").content(back.toString())).andExpect(status().isOk());
+      assertEquals(source, jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class));
+      assertEquals("王女士", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?", String.class, source));
+      assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+    } finally {
+      jdbc.update("DELETE FROM store_customers WHERE store_id=96001 AND owner_account_id=96002");
+      jdbc.update("DELETE FROM employees WHERE id=96002");
       jdbc.update("DELETE FROM accounts WHERE id=96002");
     }
   }
@@ -557,6 +609,12 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     assertEquals("13800008888",jdbc.queryForObject("SELECT phone FROM store_customers WHERE store_id=96001",String.class));
     assertEquals("样品",jdbc.queryForObject("SELECT product_name FROM store_sales_order_lines",String.class));
     assertEquals("13800008888",jdbc.queryForObject("SELECT customer_phone FROM store_sales_orders",String.class));
+    jdbc.update("UPDATE store_sales_orders SET customer_id=NULL");
+    var unlinked = editDraft(id);
+    unlinked.set("lines", replacement);
+    ((com.fasterxml.jackson.databind.node.ObjectNode) unlinked.get("contact")).put("phone", "13900004444");
+    mvc.perform(put(path).contentType("application/json").content(unlinked.toString())).andExpect(status().isBadRequest());
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
     jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002");
     mvc.perform(get(path+"/edit").param("context",CONTEXT)).andExpect(status().isForbidden());
     jdbc.update("UPDATE store_sales_orders SET owner_account_id=96001,status='confirmed'");

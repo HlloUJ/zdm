@@ -134,8 +134,11 @@ public class SalesCashierService {
 
   @Transactional(readOnly = true)
   public List<Owner> owners(String context) {
-    permissions.requirePermission(PERMISSION + "pending.create");
     CurrentIdentity store = cashierStore(context);
+    if (!permissions.hasPermission(PERMISSION + "pending.create")) {
+      permissions.requirePermission(PERMISSION + "pending.view");
+      permissions.requirePermission(PERMISSION + "pending.terms");
+    }
     return jdbc.query(OWNER_QUERY + " ORDER BY a.display_name, a.id",
         (row, index) -> new Owner(row.getString("id"), row.getString("display_name")),
         store.clientCode(), store.tenantId(), store.storeId());
@@ -302,13 +305,17 @@ public class SalesCashierService {
         savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
   }
 
-  private long editCustomer(CurrentIdentity store, Header order, Contact contact) {
+  private long editCustomer(CurrentIdentity store, Header order, long owner, Contact contact) {
+    // Resolve within the destination roster. Never move or rewrite a previous owner's customer.
+    if (owner != order.owner() || order.customer() == null) {
+      return linkCustomer(store, owner, contact);
+    }
     Customer match = findCustomer(store, order.owner(), contact.phone(), true);
     if (match != null && !Objects.equals(order.customer(), match.id())) return match.id();
-    if (order.customer() == null || jdbc.queryForList("""
+    if (jdbc.queryForList("""
         SELECT id FROM store_customers WHERE id=? AND tenant_id=? AND store_id=? AND owner_account_id=? FOR UPDATE
         """, Long.class, order.customer(), store.tenantId(), store.storeId(), order.owner()).isEmpty()) {
-      throw new IllegalArgumentException("原订单没有可更新的关联客户，请填写该负责人名下已有客户的联系电话");
+      throw new IllegalArgumentException("关联客户的负责人已变化，请核对客户资料");
     }
     jdbc.update("""
         UPDATE store_customers SET name=?,phone=? WHERE id=? AND tenant_id=? AND store_id=? AND owner_account_id=?
@@ -321,8 +328,15 @@ public class SalesCashierService {
     if (input == null) throw new IllegalArgumentException("请输入订单信息");
     CurrentIdentity store = lockCashierStore(input.context());
     Header order = header(store, orderId, true);
-    if (!order.version().toString().equals(input.version()) || !Objects.equals(input.ownerAccountId(), order.owner())) {
+    if (!order.version().toString().equals(input.version())) {
       throw new IllegalArgumentException("订单已变化，请重新打开订单");
+    }
+    if (input.ownerAccountId() == null) throw new IllegalArgumentException("请选择订单负责人");
+    long owner = input.ownerAccountId();
+    String ownerName = order.ownerName();
+    if (owner != order.owner()) {
+      permissions.requirePermission(PERMISSION + "pending.terms");
+      ownerName = resolveOwner(store, owner).name();
     }
     String note = Objects.toString(input.note(), "");
     if (note.codePointCount(0, note.length()) > 200) throw new IllegalArgumentException("订单备注最多可输入200个字符");
@@ -330,13 +344,14 @@ public class SalesCashierService {
     Map<Long, SavedLine> saved = savedLines(orderId, true);
     List<Line> lines = resolveLines(store, input.lines(), saved);
     BigDecimal total = total(lines);
-    long customerId = editCustomer(store, order, contact);
+    long customerId = editCustomer(store, order, owner, contact);
     jdbc.update("""
-        UPDATE store_sales_orders SET total_amount=?,order_note=?,customer_id=?,customer_name=?,customer_phone=?,
+        UPDATE store_sales_orders SET owner_account_id=?,owner_name=?,total_amount=?,order_note=?,
+          customer_id=?,customer_name=?,customer_phone=?,
           recipient_name=?,recipient_phone=?,delivery_region_code=?,delivery_region=?,delivery_detail=?,
           updated_at=GREATEST(CURRENT_TIMESTAMP(3), TIMESTAMPADD(MICROSECOND,1000,updated_at))
         WHERE id=? AND tenant_id=? AND store_id=? AND status='pending'
-        """, total, note, customerId, contact.name(), contact.phone(), contact.recipientName(), contact.recipientPhone(),
+        """, owner, ownerName, total, note, customerId, contact.name(), contact.phone(), contact.recipientName(), contact.recipientPhone(),
         contact.regionCode(), contact.region(), contact.detail(), orderId, store.tenantId(), store.storeId());
     saveLines(orderId, input.lines(), lines, saved);
     return new Created(Long.toString(orderId), order.number());

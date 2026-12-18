@@ -5,6 +5,8 @@ import type { FormInstanceFunctions } from 'tdesign-vue-next';
 import { adminFeedback } from '@/components/foundation';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import { getChinaRegionLabel } from '@/utils/chinaRegions';
+import { hasPermission } from '@/services/adminPermissions';
+import { orderLineGroup } from '../lineOrder';
 import { getLoginUser } from '@/services/auth';
 import { listCashierOwners, checkCustomer, type EditOrder, type CashierOwner, type Checkout, type CustomerCheck } from './api';
 import { money, type OrderLine } from './model';
@@ -16,7 +18,12 @@ import './checkout.css';
 const props = defineProps<{ context: string; edit?: EditOrder; lines: OrderLine[]; total: number; saving: boolean }>();
 const emit = defineEmits<{ back: []; confirm: [checkout: Checkout] }>();
 const count = computed(() => props.lines.reduce((sum, item) => sum + item.quantity, 0));
+function group(line: OrderLine) {
+  return orderLineGroup(line.productId?.split(':', 1)[0], line.manualEntry ?? !line.specId);
+}
+const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - group(b)));
 const login = getLoginUser();
+const canChooseOwner = !props.edit || hasPermission(login, 'store.order-management.sales.pending.terms');
 const current = { id: String(login.id), name: login.name };
 const initialOwner = props.edit ? { id: props.edit.ownerAccountId, name: props.edit.ownerName } : current;
 const responsible = ref(initialOwner.id);
@@ -27,11 +34,13 @@ const loading = ref(false);
 const roster = new AbortController();
 
 async function loadOwners() {
-  if (props.edit || loading.value) return;
+  if (!canChooseOwner || loading.value) return;
   loading.value = true;
   try {
     const list = await listCashierOwners(props.context, roster.signal);
-    if (!roster.signal.aborted) owners.value = list.some(item => item.id === current.id) ? list : [current, ...list];
+    if (roster.signal.aborted) return;
+    const available = list.some(item => item.id === current.id) ? list : [current, ...list];
+    owners.value = available.some(item => item.id === initialOwner.id) ? available : [initialOwner, ...available];
   } catch (error) {
     if (!roster.signal.aborted) adminFeedback.actionError({ action: '加载', target: '门店员工', error });
   } finally {
@@ -72,9 +81,10 @@ function cancelLookup() {
   lookup?.abort();
   checking.value = false;
 }
-watch([responsible, () => customer.phone], () => {
+watch([responsible, () => customer.phone], ([owner], [previousOwner]) => {
   cancelLookup();
-  if (match.value?.name && customer.name === match.value.name) customer.name = '';
+  const changingOwner = props.edit && owner !== previousOwner;
+  if (!changingOwner && match.value?.name && customer.name === match.value.name) customer.name = '';
   match.value = undefined;
 }, { flush: 'sync' });
 onBeforeUnmount(() => {
@@ -143,7 +153,7 @@ async function confirmCheckout() {
         <section class="checkout-owner" :data-open="pickerOpen">
           <t-form-item class="staff-field pair" name="responsible" label="订单负责人"
             label-align="left" label-width="auto" required-mark>
-            <t-select v-model="responsible" :disabled="!!edit" clearable :options="staffOptions" aria-label="订单负责人"
+            <t-select v-model="responsible" :disabled="!canChooseOwner" clearable :options="staffOptions" aria-label="订单负责人"
               placeholder="请选择订单负责人" :loading="loading" @popup-visible-change="pickerOpen = $event"
               @focus="loadOwners" />
           </t-form-item>
@@ -202,7 +212,7 @@ async function confirmCheckout() {
       <section class="goods">
         <div class="section-title"><h3>商品明细</h3><span>{{ lines.length }} 款 · {{ count }} 件</span></div>
         <div class="scrollable" tabindex="0" role="region" aria-label="商品列表">
-          <div v-for="item in lines" :key="item.id" class="line">
+          <div v-for="item in sortedLines" :key="item.id" class="line">
             <div class="identity">
               <ProductPicture :picture="item.picture" />
               <div class="item-copy">
