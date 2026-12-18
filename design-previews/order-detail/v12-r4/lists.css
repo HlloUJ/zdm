@@ -11,7 +11,7 @@
   font-variant-numeric: tabular-nums;
 }
 .catalog .shipped, .catalog .unsent { font-weight: 600; }
-.catalog .shipped { color: var(--td-success-color-7); }
+.catalog .sent-count { color: var(--td-success-color-7); }
 .catalog .unsent { color: var(--td-warning-color-7); }
 
 @media (max-width: 1610px) {

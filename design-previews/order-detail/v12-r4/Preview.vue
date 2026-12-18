@@ -140,7 +140,7 @@ function showHistory(tab:string){
      <span class="unit">{{money(p.price)}}</span>
      <span class="amount">{{money(p.price*p.qty)}}</span>
      <span v-if="service(p)" class="progress">{{service(p)?.state}}</span>
-     <span v-else-if="sent(p)" class="progress shipped" :aria-label="'已发 '+sent(p)+' 件，共 '+p.qty+' 件'">{{sent(p)}} / {{p.qty}}</span>
+     <span v-else-if="sent(p)" class="progress shipped" :aria-label="'已发 '+sent(p)+' 件，共 '+p.qty+' 件'"><span class="sent-count">{{sent(p)}}</span> / {{p.qty}}</span>
      <span v-else class="progress unsent" :aria-label="'未发，共 '+p.qty+' 件'">未发</span>
     </div>
    </div>

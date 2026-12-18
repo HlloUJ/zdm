@@ -19,6 +19,19 @@ try{
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',base)),animations:'disabled',fullPage:true})
  }
  const selected=async i=>{
+  const shipped = await get('.product .shipped').evaluateAll(nodes => nodes.map(el => {
+   const count = el.querySelector('.sent-count')
+   return {
+    text: el.textContent, sent: count.textContent,
+    sentColor: getComputedStyle(count).color, totalColor: getComputedStyle(el).color,
+    rowColor: getComputedStyle(el.closest('.product')).color
+   }
+  }))
+  for (const progress of shipped) {
+   assert.equal(progress.sent,progress.text.split(' / ')[0])
+   assert.equal(progress.totalColor,progress.rowColor)
+   assert.notEqual(progress.sentColor,progress.rowColor)
+  }
   assert.equal(await get('.product[aria-selected=true]').count(),1)
   assert.equal(await get('.product').nth(i).getAttribute('aria-selected'),'true')
   assert.equal(await get('.product').nth(i).locator('.name .clipped').getAttribute('aria-label'), await get('.description h3').innerText())
@@ -89,7 +102,7 @@ try{
  assert.deepEqual(await get('.catalog .labels span').allTextContents(),['商品信息','单价','金额','发货进度'])
  assert.deepEqual(await get('.product .progress').allTextContents(),['2 / 2','未发'])
  assert.equal(await get('.totals div:nth-child(2) b').innerText(),'2')
- const tones=await get('.progress').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color))
+ const tones=await get('.progress .sent-count, .progress.unsent').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color))
  assert.notEqual(tones[0],tones[1])
  await shot('12-order')
  for (const field of ['name','spec']) {
