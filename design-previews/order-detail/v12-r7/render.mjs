@@ -95,11 +95,19 @@ try{
    const meta=await get('.case-meta span').first().boundingBox()
    assert.ok(Math.abs(label.y+label.height/2-meta.y-meta.height/2)<=1,JSON.stringify({label,meta}))
   }
-  const tagLayout=await get('.spec .product-tags').evaluateAll(groups=>groups.map(group=>{
-   const spec=group.previousElementSibling.getBoundingClientRect()
-   return group.getBoundingClientRect().left-spec.right
+  const misaligned = await get('.catalog .intro').evaluateAll(rows => rows.flatMap(row=>{
+   const box = selector => row.querySelector(selector)?.getBoundingClientRect()
+   const pic = box('img'), name = box('.name'), spec = box('.spec'), tags = box('.product-tags')
+   const close = (a,b) => Math.abs(a-b) <= 0.5
+   const aligned = pic.width > 40 && close(pic.width,pic.height) &&
+     getComputedStyle(row.querySelector('img')).objectFit==='cover' &&
+     name.bottom <= spec.top && close(name.left,spec.left) &&
+     (tags ? spec.bottom <= tags.top && close(tags.left,spec.left) &&
+       close(pic.top,name.top) && close(pic.bottom,tags.bottom)
+       : close(pic.top+pic.bottom,name.top+spec.bottom))
+   return aligned ? [] : [[row.innerText,pic.height,name.top-pic.top,(tags||spec).bottom-pic.bottom]]
   }))
-  assert.ok(tagLayout.every(gap=>gap>=0&&gap<=8),JSON.stringify(tagLayout))
+  assert.deepEqual(misaligned,[])
   for (const selector of ['.catalog .line', '.case-history .case-line']) {
    const errors = await get(selector).evaluateAll(rows => {
     const issues = []

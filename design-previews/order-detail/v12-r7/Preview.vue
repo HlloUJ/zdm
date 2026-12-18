@@ -102,10 +102,8 @@ async function jump(id:number){
       <img :src="p.img" alt=""/>
       <div class="identity">
        <div class="name"><ClippedText :text="p.name"/></div>
-       <div class="sub spec">
-        <span class="spec-text" :data-full="p.spec"><ClippedText :text="p.spec"/></span>
-        <ProductTags :product="p"/>
-       </div>
+       <div class="sub spec"><ClippedText :text="p.spec"/></div>
+       <ProductTags :product="p"/>
       </div>
      </div>
      <span v-if="service(p)" class="progress">{{service(p)?.state}}</span>
