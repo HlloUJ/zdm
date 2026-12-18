@@ -91,7 +91,8 @@ try{
     rows.every(row=>getComputedStyle(row).borderTopStyle==='dashed' && getComputedStyle(row).boxShadow==='none'))
   assert.ok(separators)
   assert.ok(await get('.labels').evaluateAll(rows=>rows.every(row=>getComputedStyle(row).borderBottomStyle==='solid')))
-  if(await get('.case-history').count()){
+  assert.equal(await get('.case-history').count(),1)
+  {
    assert.doesNotMatch(await get('.case-history').innerText(),/已退/)
    const tabs=await get('.case-history .t-tabs__nav').evaluate(nav=>{
     const track=nav.querySelector('.t-tabs__nav-container')
@@ -100,12 +101,21 @@ try{
      rule:getComputedStyle(track,'::after').content,
      indicator:!!nav.querySelector('.t-tabs__bar')?.getClientRects().length,
      borders:[...nav.querySelectorAll('.t-tabs__operations')].some(el=>getComputedStyle(el).borderBottomWidth!=='0px'),
-     emphasis:active.color==='rgb(0, 82, 217)' && Number(active.fontWeight)>=600
+     activeBlue:active.color==='rgb(0, 82, 217)',
+     normal:[...nav.querySelectorAll('.case-label')].every(el=>getComputedStyle(el).fontWeight==='400' && getComputedStyle(el).textShadow==='none')
     }
    })
-   assert.deepEqual(tabs,{rule:'none',indicator:false,borders:false,emphasis:true})
+   assert.deepEqual(tabs,{rule:'none',indicator:false,borders:false,activeBlue:true,normal:true})
    const content = get('.case-history .case-line.labels:visible, .case-history .custom-record:visible').first()
-   assert.equal(await content.evaluate(el=>getComputedStyle(el).paddingTop),'4px')
+   const x = (await get('.case-label').first().boundingBox()).x
+   assert.ok(Math.abs(x - (await get('.photo img').boundingBox()).x)<0.5)
+   if(await content.count()){
+    assert.equal(await content.evaluate(el=>getComputedStyle(el).paddingTop),'4px')
+    assert.ok(Math.abs(x - (await content.boundingBox()).x)<0.5)
+    assert.equal(await get('.case-history .t-empty:visible').count(),0)
+   } else {
+    assert.equal(await get('.case-history .t-empty__image:visible').count(),1)
+   }
   }
   if (await get('.case-meta span').count()) {
    const label=await get('.case-label').first().boundingBox()
@@ -159,6 +169,13 @@ try{
   assert.equal(data[3],'rgba(0, 0, 0, 0)')
  }
 
+ const emptyTab=async kind=>{
+  const empty=get('.case-history .t-empty:visible')
+  await empty.waitFor()
+  assert.equal(await empty.locator('.t-empty__title').innerText(),'暂无'+kind+'记录')
+  assert.equal(await empty.locator('.t-empty__image svg').count(),1)
+  assert.equal(await get('.case-line:visible,.custom-record:visible,.case-meta:visible').count(),0)
+ }
  const tooltip = get('.t-tooltip:visible')
  const verifyTip = async (field, selector = '#line-1 .' + field + ' .clipped') => {
   const trigger = get(selector)
@@ -179,7 +196,8 @@ try{
  await get('.product').first().waitFor()
  await selected(0)
  await layout(1505)
- assert.equal(await get('.case-history').count(),0)
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)'])
+ await emptyTab('售后')
  assert.deepEqual(await get('.catalog .labels span').allTextContents(),['商品信息','发货进度'])
  assert.deepEqual(await get('.product .progress').allTextContents(),['2 / 2','未发'])
  assert.equal(await get('.totals div:nth-child(2) b').innerText(),'2')
@@ -207,7 +225,8 @@ try{
  await shot('12-hover',true)
  await click('#line-3')
  await selected(1)
- assert.equal(await get('.case-history').count(),0)
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)'])
+ await emptyTab('售后')
  await click('#line-3')
  await selected(1)
  await page.keyboard.press('ArrowUp')
@@ -256,12 +275,18 @@ try{
  await get('.popup:visible').waitFor({state:'hidden'})
  await click('#line-1')
  await selected(1)
- assert.deepEqual(await get('.case-label').allTextContents(),['定制'])
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)','定制'])
  assert.equal(await get('.case-row').count(),0)
  assert.match(await get('.custom-record').innerText(),/定制延期 2 天/)
  assert.deepEqual(await get('.description .product-tags .t-tag').allTextContents(),['手动添加','定制'])
  assert.match(await get('.detail').innerText(), /定制延期/)
  await shot('12-custom')
+ await get('.case-label').first().click()
+ await emptyTab('售后')
+ await layout(1505)
+ await shot('12-empty-after-sales')
+ await get('.case-label').last().click()
+ await get('.custom-record').waitFor()
  await layout(1505)
  // Exercise both catalog tooltips at the narrowest tested width.
  await page.setViewportSize({width:1100,height:860})
@@ -317,7 +342,7 @@ try{
  await customTab.click()
  await click('#line-6')
  await selected(6)
- assert.deepEqual(await get('.case-label').allTextContents(),['定制'])
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)','定制'])
  assert.match(await get('.custom-record').innerText(),/生产中/)
  assert.doesNotMatch(await get('.custom-record').innerText(),/直径 800 mm/)
  await click('#line-3')
@@ -326,7 +351,8 @@ try{
  await click('#line-5')
  await selected(5)
  assert.match(await get('.detail').innerText(),/安装信息/)
- assert.equal(await get('.case-history').count(),0)
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)'])
+ await emptyTab('售后')
  assert.equal(await get('.sends').count(),0)
 
  for(const width of [1745,1611,1481,1440,1351,1280,1191,1100,1505]){
@@ -397,6 +423,14 @@ try{
  await selected(1)
  await layout(1745)
  await verifyTip('detail-name',detailName)
+ await page.goto(new URL('preview.html?emptyCustom=1',base).href)
+ await click('#line-4')
+ assert.deepEqual(await get('.case-label').allTextContents(),['售后 (0)','定制'])
+ await emptyTab('售后')
+ await get('.case-label').last().click()
+ await emptyTab('定制')
+ await layout(1745)
+ await shot('12-empty-custom')
  // Exercise list-style feedback without touching the system clipboard.
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
    async writeText(value) {window.copied=value}

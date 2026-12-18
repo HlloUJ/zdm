@@ -24,6 +24,7 @@ const sampleLines: PreviewLine[] = complexLines.map(p => p.id === 1 ? {
 // Start with the item that has two exchanges and one return.
 const reviewLines = [...sampleLines.slice(-1), ...sampleLines.slice(0, -1)]
 const reviewEvents = [...ledger(true).filter(r => r.tab !== '售后记录'), ...tickets]
+ .filter(r => !(params.get('emptyCustom') === '1' && r.tab === '定制记录' && r.items[4]))
 const orders=[
  {number:'XS1797557615206',customer:'林女士',lines:simpleLines,events:ledger(false),sample:false},
  {number:'XS1797471183343',customer:'刘先生',lines:reviewLines,events:reviewEvents,sample:true}
@@ -52,7 +53,7 @@ const summaries = computed(() => Object.fromEntries(goods.value.map(p => [p.id, 
 const current = computed(() => summaries.value[selected.value])
 const detailTab = ref('after-sales')
 watch(item, () => {
- detailTab.value = current.value.cases.length ? 'after-sales' : 'custom'
+ detailTab.value = item.value.custom && !current.value.cases.length && customRecords.value.length ? 'custom' : 'after-sales'
 }, { immediate: true })
 const hasCases = computed(() => goods.value.some(p => summaries.value[p.id].cases.length))
 const hasReturns = computed(() => goods.value.some(p => summaries.value[p.id].returned))
@@ -177,14 +178,15 @@ async function jump(id:number){
       <div class="note">{{r.info}}</div>
     </section>
    </template>
-   <section v-if="current.cases.length || item.custom" class="case-history" aria-label="商品业务记录">
+   <section class="case-history" aria-label="商品业务记录">
     <t-tabs v-model="detailTab" :key="item.id">
      <template v-if="detailTab==='after-sales' && current.active" #action>
       <div class="case-meta"><span class="wait">{{current.active}} 次处理中</span></div>
      </template>
-     <t-tab-panel v-if="current.cases.length" value="after-sales" destroy-on-hide>
+     <t-tab-panel value="after-sales" destroy-on-hide>
       <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>
-      <div class="case-line labels"><span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span><span>操作</span></div>
+      <t-empty v-if="!current.cases.length" size="small" title="暂无售后记录"/>
+      <div v-else class="case-line labels"><span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span><span>操作</span></div>
       <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
        <span>{{r.id}}</span>
        <span class="case-kind">
@@ -205,7 +207,7 @@ async function jump(id:number){
        </div>
        <div class="custom-note">{{r.info}}</div>
       </div>
-      <div v-if="!customRecords.length" class="custom-record sub">暂无定制记录</div>
+      <t-empty v-if="!customRecords.length" size="small" title="暂无定制记录"/>
      </t-tab-panel>
     </t-tabs>
    </section>

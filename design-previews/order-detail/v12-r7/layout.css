@@ -43,7 +43,8 @@
 .case-history .t-tabs__nav-container.t-is-top::after { content: none; }
 .case-history .t-tabs__bar { display: none; }
 .case-history .t-tabs__operations { border-bottom: 0; inset-block: 0; }
-.case-history .t-is-active .case-label { font-weight: 600; text-shadow: none; }
+.case-history .case-label { font-weight: 400; text-shadow: none; }
+.case-history .t-empty { padding-block: 18px 12px; }
 .case-history .case-line.labels { padding-top: 4px; }
 .case-meta {
   display: flex;
@@ -52,10 +53,8 @@
   color: var(--td-text-color-secondary);
 }
 .case-history .case-line { font-size: var(--td-font-size-body-small); }
-.case-history .t-tabs__nav-item-wrapper { padding-inline: 6px; margin-inline: 5px; }
-@media (max-width: 1190px) {
-  .case-history .t-tabs__nav-item-wrapper { padding-inline: 3px; margin-inline: 2px; }
-}
+.case-history .t-tabs__nav-item-wrapper { padding-inline: 0; margin-inline: 0; }
+.case-history .t-tabs__nav-item + .t-tabs__nav-item { margin-inline-start: 22px; }
 
 .catalog .product + .product { box-shadow: none; }
 .catalog .product + .product,
