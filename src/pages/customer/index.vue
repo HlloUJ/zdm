@@ -118,7 +118,7 @@
       </t-form-item>
       <t-form-item
         label="号码归属地"
-        :required-mark="Boolean(profile.phone) && !unchangedLegacyPhone"
+        class="customer-phone-region"
         v-bind="profileFeedback.field('phoneRegion', profile.phoneRegion)"
       >
         <t-select
@@ -697,15 +697,9 @@ async function submitProfile() {
     profileFeedback.reject('ownerAccountId', profile.value.ownerAccountId, '请选择归属人');
     invalid = true;
   }
-  if (profile.value.phone && !unchangedLegacyPhone.value) {
-    if (!/^[0-9]+$/.test(profile.value.phone)) {
-      profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');
-      invalid = true;
-    }
-    if (!profile.value.phoneRegion) {
-      profileFeedback.reject('phoneRegion', profile.value.phoneRegion, '请选择号码归属地');
-      invalid = true;
-    }
+  if (profile.value.phone && !unchangedLegacyPhone.value && !/^[0-9]+$/.test(profile.value.phone)) {
+    profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');
+    invalid = true;
   }
   if (invalid) return rejectFormSubmission(profileDialog.value);
   submitting.value = true;
@@ -1020,6 +1014,12 @@ const { pending: confirmOperationPending, run: confirmOperationOnce } = usePendi
 </script>
 
 <style>
+/* Keep the five-character label and native colon aligned even when they exceed the label content width. */
+.customer-phone-region .t-form__label {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* Behavior only: preserve the native links and their occupied space.
    Touch devices keep the actions available; keyboard focus reveals the row. */
 @media (hover: hover) and (pointer: fine) {

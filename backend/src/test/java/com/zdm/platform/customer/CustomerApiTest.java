@@ -127,8 +127,24 @@ class CustomerApiTest extends SpringContainerTestSupport {
         .content(json.writeValueAsString(java.util.Map.of("name","国际客户","ownerAccountId",90001,"nationality","US","phoneRegion","FR","phone","0001")))));
     assertThat(updated.path("phone").asText()).isEqualTo("0001");assertThat(updated.path("callingCode").asText()).isEqualTo("+33");
   }
-  @Test void changedPhoneRequiresDigitsAndRegionButPhoneRemainsOptional() throws Exception {
-    for (var bad:List.of(java.util.Map.of("phone","123","phoneRegion",""),java.util.Map.of("phone","12-3","phoneRegion","CN"),
+  @Test void phoneCanBeSavedWithoutRegionAndClearingRegionRemovesOnlyCallingCode() throws Exception {
+    var body=new java.util.HashMap<String,Object>(java.util.Map.of("name","测试","ownerAccountId",90001,"phone","000123","phoneRegion",""));
+    var saved=data(mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
+    assertThat(saved.path("phone").asText()).isEqualTo("000123");
+    assertThat(saved.path("phoneRegion").asText()).isEmpty();
+    assertThat(saved.path("callingCode").asText()).isEmpty();
+    String url=BASE+"/"+saved.path("id").asLong();
+    body.put("phoneRegion","CN");
+    var selected=data(mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
+    assertThat(selected.path("callingCode").asText()).isEqualTo("+86");
+    body.put("phoneRegion","");
+    var cleared=data(mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
+    assertThat(cleared.path("phone").asText()).isEqualTo("000123");
+    assertThat(cleared.path("phoneRegion").asText()).isEmpty();
+    assertThat(cleared.path("callingCode").asText()).isEmpty();
+  }
+  @Test void optionalPhoneRequiresDigitsAndProvidedRegionsMustBeValid() throws Exception {
+    for (var bad:List.of(java.util.Map.of("phone","12-3","phoneRegion",""),java.util.Map.of("phone","12-3","phoneRegion","CN"),
         java.util.Map.of("phone","123","phoneRegion","ZZ"),java.util.Map.of("phone"," 123 ","phoneRegion","CN"),java.util.Map.of("nationality","ZZ"))) {
       var body=new java.util.HashMap<String,Object>(bad);body.put("name","测试");body.put("ownerAccountId",90001);
       mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
@@ -142,8 +158,11 @@ class CustomerApiTest extends SpringContainerTestSupport {
     var body=new java.util.HashMap<String,Object>(java.util.Map.of("name","只改姓名","ownerAccountId",90001,"phone",old));
     var saved=data(mvc.perform(put(BASE+"/"+id).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
     assertThat(saved.path("phone").asText()).isEqualTo(old);assertThat(saved.path("phoneRegion").asText()).isEmpty();
-    body.put("phone","00123");
+    body.put("phone","12-3");
     mvc.perform(put(BASE+"/"+id).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
+    body.put("phone","00123");
+    saved=data(mvc.perform(put(BASE+"/"+id).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
+    assertThat(saved.path("phone").asText()).isEqualTo("00123");assertThat(saved.path("callingCode").asText()).isEmpty();
     body.put("phoneRegion","US");
     saved=data(mvc.perform(put(BASE+"/"+id).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))));
     assertThat(saved.path("phone").asText()).isEqualTo("00123");assertThat(saved.path("callingCode").asText()).isEqualTo("+1");

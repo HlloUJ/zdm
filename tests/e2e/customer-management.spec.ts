@@ -1029,10 +1029,21 @@ async function selectContact(page: Page, label: string, option: string) {
   await profileField(page, label).locator('.t-select').click();
   await page.locator('.t-select-option:visible').getByText(option, { exact: true }).click();
 }
+async function expectOptionalRegionAligned(page: Page) {
+  const region = profileField(page, '号码归属地');
+  await expect(region.locator('.t-form__label')).not.toHaveClass(/t-form__label--required/);
+  const gap = (field: string) =>
+    profileField(page, field).evaluate((item) =>
+      item.querySelector('.t-select')!.getBoundingClientRect().left -
+      item.querySelector('label')!.getBoundingClientRect().right,
+    );
+  expect(await gap('号码归属地')).toBeCloseTo(await gap('客户国籍'), 0);
+}
 test('nationality and phone region are independent and native calling code is read only', async ({ page }) => {
   const requests = await setup(page, daily);
   await page.goto('/store/customer-management');
   await page.getByRole('button', { name: '新增', exact: true }).click();
+  await expectOptionalRegionAligned(page);
   await selectContact(page, '客户国籍', '法国');
   await expect(page.locator('.zdm-admin-phone-input input').first()).toHaveValue('');
   await expect(page.locator('.zdm-admin-phone-input input').first()).toBeDisabled();
@@ -1050,6 +1061,7 @@ test('nationality and phone region are independent and native calling code is re
   await phone.fill('000123');
   await phone.pressSequentially('Ab-+中');
   await expect(phone).toHaveValue('000123');
+  await expectOptionalRegionAligned(page);
   await profileField(page, '客户姓名').locator('input').fill('国际客户');
   const sizes = await page.locator('.zdm-admin-phone-input').evaluate((el) => ({
     group: el.getBoundingClientRect().width,
@@ -1068,6 +1080,7 @@ test('nationality and phone region are independent and native calling code is re
   await expect(profileField(page, '客户国籍').locator('input')).toHaveValue('美国');
   await expect(profileField(page, '号码归属地').locator('input')).toHaveValue('中国 +86');
   await expect(phone).toHaveValue('000123');
+  await expectOptionalRegionAligned(page);
   await profileField(page, '号码归属地').hover();
   await profileField(page, '号码归属地').locator('.t-input__clear').click();
   await expect(phone).toBeDisabled();
@@ -1076,6 +1089,14 @@ test('nationality and phone region are independent and native calling code is re
   await expect(page.locator('.zdm-admin-phone-input input').first()).toHaveValue('');
   await expect(page.locator('.zdm-admin-phone-input input').first()).toHaveAttribute('readonly', '');
   await expect(page.locator('.zdm-admin-phone-input input').first()).toBeDisabled();
+  await expectOptionalRegionAligned(page);
+  await page.getByRole('button', { name: '确认保存', exact: true }).click();
+  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+  expect(requests.at(-1)).toMatchObject({ phone: '000123' });
+  expect(requests.at(-1)?.phoneRegion || '').toBe('');
+  await expect(row).toContainText('000123');
+  await expect(row).not.toContainText('+86');
+  await row.getByText('编辑', { exact: true }).click();
   await selectContact(page, '号码归属地', '法国 +33');
   await expect(phone).toBeEnabled();
   await expect(phone).toHaveValue('000123');

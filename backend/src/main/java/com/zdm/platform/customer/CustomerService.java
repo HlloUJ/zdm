@@ -197,9 +197,8 @@ public class CustomerService {
     String phone=phoneText(p.phone());
     boolean unchangedLegacy=previous!=null && text(previous.phoneRegion()).isEmpty()
         && region.isEmpty() && Objects.equals(phone,previous.phone());
-    if (!phone.isEmpty() && !unchangedLegacy) {
-      if (!phone.matches("[0-9]+")) { throw new FieldValidationException("phone", "联系电话仅允许输入数字"); }
-      if (region.isEmpty()) { throw new FieldValidationException("phoneRegion", "请选择号码归属地"); }
+    if (!phone.isEmpty() && !unchangedLegacy && !phone.matches("[0-9]+")) {
+      throw new FieldValidationException("phone", "联系电话仅允许输入数字");
     }
     return callingCode;
   }
