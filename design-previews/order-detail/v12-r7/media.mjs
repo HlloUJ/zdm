@@ -32,7 +32,7 @@ try {
  async function open(){
   await img.waitFor()
   await fit()
-  const title=await page.locator('.description h3').innerText()
+  const title=await page.locator('.description h3 .clipped').getAttribute('aria-label')
   assert.equal(await img.getAttribute('alt'),title)
   assert.ok((await dialog.locator('.t-dialog__header').innerText()).includes(title))
   assert.equal(await img.getAttribute('src')===await button.locator('img').getAttribute('src'),true)

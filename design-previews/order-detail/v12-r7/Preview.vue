@@ -14,8 +14,11 @@ import {salesActions} from '@/pages/order/prototype/resources'
 
 // Exercise both truncation targets on the first custom item without changing the shared fixtures.
 type PreviewLine = Line & { manualEntry?: boolean }
+const params = new URLSearchParams(location.search)
+const sampleName = '白灰纹大理石双盆浴室柜（双抽悬挂款）'
 const sampleLines: PreviewLine[] = complexLines.map(p => p.id === 1 ? {
- ...p, manualEntry: true, name: '白灰纹大理石双盆浴室柜（双抽悬挂款）', spec: '白灰纹 / 1500 mm / 双镜柜 / 哑光岩板台面'
+ ...p, manualEntry: true, name: params.get('long') === '1' ? sampleName + '搭配双镜柜与哑光岩板台面（1500 mm 白灰纹悬挂式双盆组合套装）' : sampleName,
+ spec: '白灰纹 / 1500 mm / 双镜柜 / 哑光岩板台面'
 } : p)
 // Start with the item that has two exchanges and one return.
 const reviewLines = [...sampleLines.slice(-1), ...sampleLines.slice(0, -1)]
@@ -24,7 +27,7 @@ const orders=[
  {number:'XS1797557615206',customer:'林女士',lines:simpleLines,events:ledger(false),sample:false},
  {number:'XS1797471183343',customer:'刘先生',lines:reviewLines,events:reviewEvents,sample:true}
 ]
-const order=ref(orders[new URLSearchParams(location.search).get('order')==='1' ? 0 : 1])
+const order=ref(orders[params.get('order')==='1' ? 0 : 1])
 const goods=computed<PreviewLine[]>(()=>order.value.lines)
 const events=computed(()=>order.value.events)
 const number=computed(()=>order.value.number)
@@ -146,8 +149,10 @@ async function jump(id:number){
    <div class="hero">
     <button class="photo" :aria-label="'查看'+item.name+'大图'" @click="preview=true"><img :src="item.img" alt=""/></button>
     <div class="description">
-     <div class="row"><h3>{{item.name}}</h3><ProductTags :product="item"/></div>
-     <div><span>商品编号</span>{{item.sku}}</div><div><span>规格</span>{{item.spec}}</div>
+     <h3><ClippedText :text="item.name"/></h3>
+     <div><span>商品编号</span>{{item.sku}}</div>
+     <div class="detail-spec"><span>规格</span>{{item.spec}}</div>
+     <ProductTags :product="item"/>
     </div>
     <div class="totals">
      <div><span>单价</span><b>{{money(item.price)}}</b></div>

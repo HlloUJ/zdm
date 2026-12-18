@@ -42,7 +42,7 @@ try{
   }
   assert.equal(await get('.product[aria-selected=true]').count(),1)
   assert.equal(await get('.product').nth(i).getAttribute('aria-selected'),'true')
-  assert.equal(await get('.product').nth(i).locator('.name .clipped').getAttribute('aria-label'), await get('.description h3').innerText())
+  assert.equal(await get('.product').nth(i).locator('.name .clipped').getAttribute('aria-label'), await get('.description h3 .clipped').getAttribute('aria-label'))
   assert.doesNotMatch(await get('.detail').innerText(),/物流|运输中|已签收|顺丰|京东|商品进展|查看进展/)
   assert.equal(await get('.sends,.batch,.dispatch').count(),0)
   assert.doesNotMatch(await get('.detail').innerText(),/发货信息|发货单号|发货时间|发货记录/)
@@ -55,7 +55,22 @@ try{
    return [box('.catalog').width,box('.detail').width,overflow,getComputedStyle(document.querySelector('.line.labels')).backgroundColor]
   })
   console.log(width,...data)
-  assert.ok(Math.abs(data[0]-data[1])<1)
+  assert.ok(Math.abs(data[0] - data[1] * 2/3) < 1)
+  const header = get('.catalog .line.labels')
+  if (await header.locator('span').count() === 4) {
+   const compact = await header.evaluate(el => {
+    const css = getComputedStyle(el)
+    const widths = css.gridTemplateColumns.split(' ').map(parseFloat)
+    return parseFloat(css.columnGap) < 14 && widths[3] <= 40 && widths[0] > el.clientWidth * .45
+   })
+   assert.ok(compact)
+  }
+  const productTags = get('.description .product-tags')
+  if (await productTags.count()) {
+   const detailTags = await productTags.boundingBox()
+   const spec = await get('.detail-spec').boundingBox()
+   assert.ok(detailTags.y >= spec.y + spec.height && Math.abs(detailTags.x - spec.x) < 1)
+  }
   assert.deepEqual(data[2],[])
   assert.equal(await get('.shipping,.shipment-log,.collapse,.facts button,.catalog .title button').count(),0)
   assert.doesNotMatch(await get('.order').innerText(),/物流信息|查看物流|登记收款|安排发货|收起基本信息|订单记录/)
@@ -73,22 +88,19 @@ try{
   assert.ok(await get('.labels').evaluateAll(rows=>rows.every(row=>getComputedStyle(row).borderBottomStyle==='solid')))
   if(await get('.case-history').count()){
    assert.doesNotMatch(await get('.case-history').innerText(),/已退/)
-   const line=await get('.case-history .t-tabs__nav').evaluate(nav=>{
+   const tabs=await get('.case-history .t-tabs__nav').evaluate(nav=>{
     const track=nav.querySelector('.t-tabs__nav-container')
-    const rule=getComputedStyle(track,'::after')
-    const action=nav.querySelector('.t-tabs__operations--right')
-    const bounds=nav.getBoundingClientRect()
-    const rect=track.getBoundingClientRect()
-    const right=action?.getBoundingClientRect()
+    const active=getComputedStyle(nav.querySelector('.t-is-active .case-label'))
     return {
-     full: Math.abs(rect.left-bounds.left)<1 && Math.abs(rect.bottom-bounds.bottom)<1 &&
-       Math.abs(parseFloat(rule.width)-rect.width)<1 && rule.height==='1px' && rule.bottom==='0px',
-     joined: right?.width ? Math.abs(right.right-bounds.right)<1 && Math.abs(right.bottom-bounds.bottom)<1 &&
-       right.left<=rect.right+1 && getComputedStyle(action).borderBottomColor===rule.backgroundColor &&
-       getComputedStyle(action).borderBottomWidth==='1px' : Math.abs(rect.right-bounds.right)<1
+     rule:getComputedStyle(track,'::after').content,
+     indicator:!!nav.querySelector('.t-tabs__bar')?.getClientRects().length,
+     borders:[...nav.querySelectorAll('.t-tabs__operations')].some(el=>getComputedStyle(el).borderBottomWidth!=='0px'),
+     emphasis:active.color==='rgb(0, 82, 217)' && Number(active.fontWeight)>=600
     }
    })
-   assert.deepEqual(line,{full:true,joined:true})
+   assert.deepEqual(tabs,{rule:'none',indicator:false,borders:false,emphasis:true})
+   const content = get('.case-history .case-line.labels:visible, .case-history .custom-record:visible').first()
+   assert.equal(await content.evaluate(el=>getComputedStyle(el).paddingTop),'4px')
   }
   if (await get('.case-meta span').count()) {
    const label=await get('.case-label').first().boundingBox()
@@ -143,8 +155,8 @@ try{
  }
 
  const tooltip = get('.t-tooltip:visible')
- const verifyTip = async field => {
-  const trigger = get('#line-1 .' + field + ' .clipped')
+ const verifyTip = async (field, selector = '#line-1 .' + field + ' .clipped') => {
+  const trigger = get(selector)
   const full = await trigger.getAttribute('aria-label')
   const shown = await trigger.innerText()
   assert.ok(shown.endsWith('...') && full.startsWith(shown.slice(0,-3)), shown)
@@ -241,7 +253,7 @@ try{
  assert.match(await get('.detail').innerText(), /定制延期/)
  await shot('12-custom')
  await layout(1505)
- // At full width the text now fits. Exercise truncation at the narrowest tested width.
+ // Exercise both catalog tooltips at the narrowest tested width.
  await page.setViewportSize({width:1100,height:860})
  await stable()
  await verifyTip('name')
@@ -321,6 +333,15 @@ try{
  assert.equal(await get('.case-row').count(),3)
  await layout(1745)
  await shot('12-desktop')
+ const detailName = '.description h3 .clipped'
+ await get(detailName).hover()
+ await page.waitForTimeout(360)
+ assert.equal(await tooltip.count(),0)
+ await page.goto(new URL('preview.html?long=1',base).href)
+ await click('#line-1')
+ await selected(1)
+ await layout(1745)
+ await verifyTip('detail-name',detailName)
  assert.deepEqual(errors,[])
  console.log(browser.version(),'OK')
 }finally{await browser.close()}
