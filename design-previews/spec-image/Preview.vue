@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import AdminDialog from '@/components/foundation/AdminDialog.vue';
 import AdminMediaPreviewDialog from '@/components/foundation/AdminMediaPreviewDialog.vue';
 import { formConfirmationText, operationConfirmation } from '@/components/foundation/actions/confirmation';
@@ -58,13 +58,22 @@ function specAttributeFeedback(group:SpecGroup, value:SpecValue) {
   return fieldFeedback(duplicate || !!missing, duplicate ? '属性值重复' : controlPlaceholder(group.name,'input'));
 }
 function normalizeSpecAttribute(_group:SpecGroup,value:SpecValue){ value.value=value.value.trim() }
+const imageGroup = computed(() => selectedSpecGroups.value.find(group => group.withImage));
+function toggleImages(group: SpecGroup, checked: boolean) {
+  if (checked && imageGroup.value && imageGroup.value !== group) return;
+  group.withImage = checked;
+}
+
 function showExample() {
   openSpecDialog();
   images.value={};
   if (location.hash==='#layered') {
     requestSpecModeChange('layered');
-    const [style,height]=specGroups;
-    style.selected=height.selected=true;
+    const [style,height,material] = salesAttributeFields.value.map(field =>
+      specGroups.find(group => group.field === field.key)!);
+    style.selected = height.selected = material.selected = true;
+    style.withImage = true;
+    material.values = [createSpecValue('不锈钢')];
     style.values=['哑黑梯形','香槟金 U 形','枪灰 X 形'].map(s=>createSpecValue(s));
     height.values=['700 mm','750 mm'].map(s=>createSpecValue(s));
     images.value[style.values[0].id]=steel;
@@ -190,8 +199,14 @@ showExample();
                 <span v-if="salesAttributeByKey(group.field)?.required" style="color: var(--td-error-color)">* </span
                 >{{ group.name }}
               </div>
+              <t-checkbox
+                :checked="group.withImage"
+                :disabled="!!imageGroup && imageGroup !== group"
+                :title="imageGroup && imageGroup !== group ? '请先取消「' + imageGroup.name + '」的添加图片' : '添加图片'"
+                @change="toggleImages(group, $event)"
+              >添加图片</t-checkbox>
             </div>
-            <div class="layered-values">
+            <div class="layered-values" :class="{ 'with-images': group.withImage }">
               <div
                 v-for="(value, index) in group.values"
                 :key="value.id"
@@ -210,6 +225,7 @@ showExample();
                   <t-icon name="move" />
                 </span>
                 <Picture
+                  v-if="group.withImage"
                   :label="value.value" :src="images[value.id] || ''"
                   @change="images[value.id]=$event"
                   @preview="zoom={name:value.value, src:images[value.id]}"
@@ -296,7 +312,11 @@ showExample();
 <style scoped src="../../src/pages/finished-stock/shared/index.css"></style>
 <style scoped>
 main{height:100%;display:grid;place-items:center}
-.single-spec-row, .layered-value-row {
+.spec-group-head {
+  justify-content: flex-start;
+  gap: var(--td-comp-margin-xl);
+}
+.single-spec-row, .with-images .layered-value-row {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
 }
 </style>
