@@ -39,11 +39,18 @@ const list=ref(false)
 const preview=ref(false),dialog=ref(''),viewing=ref<RecordRow[]>([])
 const selected=ref(goods.value[0].id)
 const item=computed(()=>goods.value.find(p=>p.id===selected.value)!)
-const related=computed(()=>events.value.filter(e=>e.items[selected.value] && e.tab!=='物流记录'))
+const related=computed(()=>events.value.filter(e=>e.items[selected.value]))
+const shipments = computed(() => related.value
+ .filter(e => e.tab === '物流记录')
+ .sort((a,b) => b.time.localeCompare(a.time))
+ .map(e => {
+  const [carrier, update] = e.info.split(' · ')
+  return { ...e, carrier: update ? carrier : '', update: update || e.info }
+ }))
 const customRecords = computed(() => related.value
  .filter(e => e.tab === '定制记录')
  .sort((a,b) => b.time.localeCompare(a.time)))
-const otherEvents = computed(() => related.value.filter(e => !['发货记录','售后记录','定制记录'].includes(e.tab)))
+const otherEvents = computed(() => related.value.filter(e => !['发货记录','物流记录','售后记录','定制记录'].includes(e.tab)))
 const caseTags = {
  '退货': { theme: 'warning' },
  '换货': { theme: 'primary' },
@@ -178,11 +185,24 @@ async function jump(id:number){
       <div class="note">{{r.info}}</div>
     </section>
    </template>
-   <section class="case-history" aria-label="商品业务记录">
+   <section v-if="!service(item)" class="case-history" aria-label="商品业务记录">
     <t-tabs v-model="detailTab" :key="item.id">
      <template v-if="detailTab==='after-sales' && current.active" #action>
       <div class="case-meta"><span class="wait">{{current.active}} 次处理中</span></div>
      </template>
+     <t-tab-panel value="logistics" destroy-on-hide>
+      <template #label><span class="case-label">物流</span></template>
+      <t-empty v-if="!shipments.length" size="small" title="暂无物流信息"/>
+      <div v-else class="case-line logistics-line labels">
+       <span>物流单号</span><span>商品数量</span><span>物流状态</span><span>最新动态</span>
+      </div>
+      <div v-for="row in shipments" :key="row.id" class="case-line logistics-line logistics-row">
+       <div>{{row.id}}<div v-if="row.carrier" class="sub">{{row.carrier}}</div></div>
+       <span>{{row.items[item.id]}} 件</span>
+       <span :class="row.tone">{{row.state}}</span>
+       <div class="logistics-update">{{row.update}}<div class="sub">2026-{{row.time}}</div></div>
+      </div>
+     </t-tab-panel>
      <t-tab-panel value="after-sales" destroy-on-hide>
       <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>
       <t-empty v-if="!current.cases.length" size="small" title="暂无售后记录"/>
