@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,nextTick,watch} from 'vue'
+import type { TagProps } from 'tdesign-vue-next'
 import {Icon} from 'tdesign-icons-vue-next'
 import { AdminMediaPreviewDialog } from '@/components/foundation'
 import ClippedText from '../v12-r3/ClippedText.vue'
@@ -38,6 +39,11 @@ const customRecords = computed(() => related.value
  .filter(e => e.tab === '定制记录')
  .sort((a,b) => b.time.localeCompare(a.time)))
 const otherEvents = computed(() => related.value.filter(e => !['发货记录','售后记录','定制记录'].includes(e.tab)))
+const caseTags = {
+ '退货': { theme: 'warning' },
+ '换货': { theme: 'primary' },
+ '维修': { color: '#6941b8' }
+} satisfies Record<(typeof tickets)[number]['kind'], Pick<TagProps, 'theme' | 'color'>>
 const summaries = computed(() => Object.fromEntries(goods.value.map(p => [p.id, summarize(events.value, p.id)])))
 const current = computed(() => summaries.value[selected.value])
 const detailTab = ref('after-sales')
@@ -168,9 +174,7 @@ async function jump(id:number){
       <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
        <span>{{r.id}}</span>
        <span class="case-kind">
-        <t-tag v-if="r.kind==='退货' || r.kind==='换货'" size="small" variant="light"
-          :theme="r.kind==='退货' ? 'warning' : 'primary'">{{r.kind}}</t-tag>
-        <template v-else>{{r.kind}}</template>
+        <t-tag size="small" variant="light" v-bind="caseTags[r.kind]">{{r.kind}}</t-tag>
        </span>
        <span>{{r.items[item.id]}} 件</span>
        <span>2026-{{r.time}}</span><span :class="r.tone==='active'?'wait':'done'">{{r.state}}</span>
