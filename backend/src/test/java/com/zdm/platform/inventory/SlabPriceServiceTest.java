@@ -59,7 +59,7 @@ class SlabPriceServiceTest {
   }
 
   @Test
-  void rejectsZeroCoefficient() {
+  void rejectsUnconfiguredManualZeroCoefficient() {
     SlabPriceMapper mapper = Mockito.mock(SlabPriceMapper.class);
     StoreLevelPricingDirectory levelDirectory = Mockito.mock(StoreLevelPricingDirectory.class);
     when(mapper.selectList(any())).thenReturn(List.of());
@@ -72,8 +72,9 @@ class SlabPriceServiceTest {
         .hasMessage("价格系数必须大于0，成本价和价格不能为空且不能小于0");
   }
 
-  @Test
-  void matchingActiveConfigurationCreatesAutoPrice() {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({"enabled,1.20,120.00","disabled,0.00,0.00"})
+  void matchingConfigurationCreatesAutoPrice(String status, String coefficient, String amount) {
     SlabPriceMapper mapper = Mockito.mock(SlabPriceMapper.class);
     StoreLevelPricingDirectory levelDirectory = Mockito.mock(StoreLevelPricingDirectory.class);
     when(mapper.selectList(any())).thenReturn(List.of());
@@ -82,12 +83,12 @@ class SlabPriceServiceTest {
     SlabMarkupConfiguration configuration = new SlabMarkupConfiguration();
     configuration.setId(8L);
     configuration.setStoreLevelId(7L);
-    configuration.setStatus("enabled");
+    configuration.setStatus(status);
     configuration.setLegacySeeded(false);
-    configuration.setPriceCoefficient(new BigDecimal("1.2000"));
+    configuration.setPriceCoefficient(new BigDecimal(coefficient));
 
     createService(mapper, levelDirectory, List.of(configuration))
-        .replacePrices(10L, List.of(price(7L, "1.20", "100.00", "120.00")));
+        .replacePrices(10L, List.of(price(7L, coefficient, "100.00", amount)));
 
     ArgumentCaptor<SlabPrice> captor = ArgumentCaptor.forClass(SlabPrice.class);
     verify(mapper).insert(captor.capture());

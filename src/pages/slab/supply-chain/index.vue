@@ -783,38 +783,6 @@
       </template>
     </ProductOperationLogTemplate>
 
-    <t-drawer
-      v-model:visible="priceDrawerVisible"
-      :header="priceDrawerReadonly ? '查看大板价格' : '编辑大板价格'"
-      placement="right"
-      :footer="!priceDrawerReadonly"
-      @close="closePriceDrawer"
-    >
-      <div ref="priceDrawerRoot">
-        <div class="source-cost-editor">
-          <span><span class="price-required-star">*</span>成本价</span>
-          <SpecPriceInput
-            v-if="batchPriceRows[0]"
-            v-model="batchPriceRows[0].price"
-            form-layout
-            label="成本价"
-            placeholder="请输入成本价"
-            :submitted="drawerPriceSubmitted"
-            :disabled="priceDrawerReadonly"
-          />
-        </div>
-      </div>
-      <template #footer>
-        <t-space size="small">
-          <t-button :theme="buttonTheme('save')" @click="saveBatchPrice">
-            <template #icon><t-icon name="save" /></template>
-            {{ formConfirmationText('edit') }}
-          </t-button>
-          <t-button :theme="buttonTheme('cancel')" @click="closePriceDrawer">取消</t-button>
-        </t-space>
-      </template>
-    </t-drawer>
-
     <AdminMediaPreviewDialog
       v-model:visible="uploadPreviewDialogVisible"
       :header="uploadPreviewTitle"
@@ -949,7 +917,6 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
-import { formConfirmationText } from '@/components/foundation/actions/confirmation';
 import { operationConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';
 import { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';
 import { rejectFormSubmission } from '@/utils/submitValidation';
@@ -1018,7 +985,6 @@ import {
   releaseTemporarySlabMedia,
   uploadSlabImage,
   updateSlab,
-  updateSlabSourceCost,
   updateSlabStatuses,
   checkSlabAction,
   type SlabPayload,
@@ -1041,7 +1007,6 @@ type ConfirmType =
   | 'shelf'
   | 'delete'
   | 'restore'
-  | 'savePrice'
   | 'batchDelete'
   | 'batchShelf'
   | 'batchRestore'
@@ -1090,9 +1055,7 @@ const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const productDialogVisible = ref(false);
 const productPriceSubmitted = ref(false);
-const drawerPriceSubmitted = ref(false);
 const productPriceSession = ref(0);
-const drawerPriceSession = ref(0);
 const productMode = ref<ProductMode>('create');
 const readonlyProductFields = computed(() => productMode.value === 'view');
 const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');
@@ -1103,12 +1066,8 @@ const editingRowId = ref<number | null>(null);
 const canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));
 const productFormRef = ref<FormInstanceFunctions>();
 const salesFormRef = ref<FormInstanceFunctions>();
-const priceDrawerRoot = ref<HTMLElement>();
-const priceDrawerFormRef = ref<FormInstanceFunctions>();
 const reasonFormRef = ref<FormInstanceFunctions>();
 const productForm = reactive<ProductForm>(makeProductForm());
-const priceDrawerVisible = ref(false);
-const priceDrawerRowId = ref<number | null>(null);
 const detailDrawerVisible = ref(false);
 const detailDrawerRow = ref<SlabItem | null>(null);
 const {
@@ -1367,9 +1326,6 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     price: {
       cost: record.costPrice == null ? '' : String(record.costPrice),
       guide: record.guidePrice == null ? '' : String(record.guidePrice),
-      level1: '',
-      level2: '',
-      level3: '',
     },
     guidePriceCoefficient: record.guidePriceCoefficient,
     status: normalizeStatus(record.effectiveStatus ?? record.status),
@@ -1441,7 +1397,6 @@ const confirmAction = computed(() => {
     shelf: '上架',
     delete: '删除',
     restore: '放回',
-    savePrice: '保存价格',
     batchDelete: '批量删除',
     batchShelf: '批量上架',
     batchRestore: '批量放回',
@@ -1478,7 +1433,6 @@ const reasonFormRules = computed<Record<string, FormRule[]>>(() => ({
   ],
   detail: [],
 }));
-const batchPriceRows = reactive<DrawerPriceRow[]>([]);
 const uploadItems: {
   key: UploadItemKey;
   title: string;
@@ -1563,9 +1517,6 @@ const pageAllSelected = computed(
 );
 const pagePartiallySelected = computed(
   () => currentPageIds.value.some((id) => selectedKeySet.value.has(id)) && !pageAllSelected.value,
-);
-const priceDrawerReadonly = computed(
-  () => activeTab.value === 'soldOut' || activeTab.value === 'recycle' || activeTab.value === 'warehouse',
 );
 const productDialogTitle = computed(() => {
   if (productMode.value === 'create') return '发布商品';
@@ -1694,11 +1645,8 @@ const initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {
     }),
   );
 };
-const buildPriceRows = (row: SlabItem, mode: 'detail' | 'edit' = 'detail'): DrawerPriceRow[] =>
-  buildSlabPriceRows(row, mode, publishOptions.storeLevels, markupConfigurations.value);
-const fillPriceRows = (row: SlabItem) => {
-  batchPriceRows.splice(0, batchPriceRows.length, ...buildPriceRows(row, 'edit'));
-};
+const buildPriceRows = (row: SlabItem): DrawerPriceRow[] =>
+  buildSlabPriceRows(row, 'detail', publishOptions.storeLevels, markupConfigurations.value);
 const openTableImage = (row: SlabItem) => {
   if (!row.image) return;
   uploadPreviewTitle.value = `${row.name} - 商品主图`;
@@ -1760,18 +1708,6 @@ const closeDetailDrawer = () => {
   detailDrawerVisible.value = false;
   detailDrawerRow.value = null;
   detailPriceRows.value = [];
-};
-const openPriceDrawer = (row: SlabItem) => {
-  drawerPriceSubmitted.value = false;
-  drawerPriceSession.value += 1;
-  priceDrawerRowId.value = row.id;
-  priceDrawerVisible.value = true;
-  try {
-    fillPriceRows(row);
-  } catch (error) {
-    adminFeedback.actionError({ action: '加载价格数据', error, fallback: '请稍后重试', target: row.name });
-  }
-  nextTick(() => priceDrawerFormRef.value?.clearValidate());
 };
 const resetProductForm = () => {
   Object.assign(productForm, makeProductForm());
@@ -2227,7 +2163,6 @@ const handleRowAction = async (action: RowAction, row: SlabItem) => {
       return;
   }
   if (action === 'detail') void openDetailDrawer(row);
-  if (action === 'price') openPriceDrawer(row);
   if (action === 'edit') void openProductEditor(row);
   if (action === 'shelf' && canStartShelf([row])) openConfirm('shelf', row, `是否上架大板“${row.name}”？`);
   if (action === 'delete') {
@@ -2261,13 +2196,6 @@ const handleConfirmSubmit = async () => {
       await removeSlab(row.id);
     }
     if (type === 'restore' && row) await updateSlabStatus(row.id, 'warehouse');
-    if (type === 'savePrice' && row) {
-      const costPrice = toNumber(batchPriceRows[0]?.price ?? '');
-      {
-        upsertSlabItem(await updateSlabSourceCost(row.id, costPrice));
-        closePriceDrawer();
-      }
-    }
     if (type === 'batchRestore') {
       await updateSelectedSlabStatuses('warehouse');
     }
@@ -2303,15 +2231,12 @@ const handleConfirmSubmit = async () => {
       await clearRecycleSlabs();
       tableData.value = tableData.value.filter((item) => item.status !== 'recycle');
     }
-    if (type !== 'savePrice') {
-      selectedKeys.value = [];
-      ensureCurrentPage();
-    }
+    selectedKeys.value = [];
+    ensureCurrentPage();
     closeConfirmDialog();
     if (type === 'delete' && row) adminFeedback.deleted(row.name);
     else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });
     else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });
-    else if (type === 'savePrice' && row) adminFeedback.actionSuccess({ action: '修改' });
     else if (type === 'batchRestore') {
       adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });
     } else if (type === 'purge' && row) {
@@ -2439,24 +2364,6 @@ const handleReasonSubmit = async () => {
     } finally {
       saving.value = false;
     }
-  }
-};
-const closePriceDrawer = () => {
-  priceDrawerVisible.value = false;
-  priceDrawerRowId.value = null;
-  priceDrawerFormRef.value?.clearValidate();
-};
-const saveBatchPrice = async () => {
-  if (priceDrawerReadonly.value || saving.value) return;
-  drawerPriceSubmitted.value = true;
-  const hasInvalidPrice = !isValidSalesNumber(batchPriceRows[0]?.price ?? '', 0);
-  if (hasInvalidPrice) {
-    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });
-    return rejectFormSubmission(priceDrawerRoot.value);
-  }
-  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);
-  if (target) {
-    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);
   }
 };
 operations.onInvalidate(closeConfirmDialog);

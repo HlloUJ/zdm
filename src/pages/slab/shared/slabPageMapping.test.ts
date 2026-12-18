@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from './slabPriceRows';
 import { makeProductForm, type SlabItem } from './slabPageModel';
-import { guideAmount, guideCoefficient } from './slabGuidePrice';
-import { fillSlabProductForm, toSlabPayload } from './slabPageMapping';
+import { buildSlabPriceUpdate, guideAmount, guideCoefficient } from './slabGuidePrice';
+import { fillSlabProductForm } from './slabPageMapping';
 
 const item = {
   id: 7,
@@ -24,11 +24,22 @@ const item = {
   supplierId: 2,
   status: 'warehouse',
   stock: 3,
-  price: { cost: '1,000', guide: '1500', level1: '', level2: '', level3: '' },
+  price: { cost: '1,000', guide: '1500' },
   offShelfRecords: [],
 } satisfies SlabItem;
 
 describe('shared slab page mapping', () => {
+  it('停用级别和旧配置的零值仍可参与跟随定价', () => {
+    const levels = [{ id: 1, label: '原级别', status: 'disabled' as const }];
+    const configs = [{ id: 8, storeLevelId: 1, name: '原级别', status: 'disabled' as const, priceCoefficient: 0, sortOrder: 1 }];
+    expect(buildSlabSalesPriceRows(null, [], levels, configs)).toMatchObject([
+      { priceCoefficient: 0, priceSource: 'auto', sourceConfigurationId: 8 },
+    ]);
+    expect(buildSlabPriceRows(item, 'edit', levels, configs)[2]).toMatchObject({
+      ratio: '0.00', priceSource: 'auto', sourceConfigurationId: 8,
+    });
+  });
+
   it('未定价级别默认跟随并留空，已有手工价格不变', () => {
     const levels = [
       { id: 1, label: '已有', status: 'enabled' as const },
@@ -50,7 +61,7 @@ describe('shared slab page mapping', () => {
     ]);
   });
 
-  it('编辑、详情和价格抽屉保留指导价来源，旧记录默认手工', () => {
+  it('编辑和详情保留指导价来源，旧记录默认手工', () => {
     for (const source of ['auto', 'manual', undefined] as const) {
       const row = { ...item, guidePriceSource: source };
       const form = makeProductForm();
@@ -59,7 +70,7 @@ describe('shared slab page mapping', () => {
       for (const mode of ['edit', 'detail'] as const) {
         const guide = buildSlabPriceRows(row, mode, [], [])[1]!;
         expect(guide.priceSource).toBe(source ?? 'manual');
-        expect(toSlabPayload(row, { guidePriceSource: guide.priceSource }).guidePriceSource).toBe(source ?? 'manual');
+        expect(buildSlabPriceUpdate(row, form, []).guidePriceSource).toBe(source ?? 'manual');
       }
     }
   });
@@ -71,16 +82,23 @@ describe('shared slab page mapping', () => {
     expect(guideAmount(10.25, 2.5)).toBe(25.63);
   });
 
-  it('keeps warehouse omission and numeric price conversion in payloads', () => {
-    expect(toSlabPayload(item)).toMatchObject({
-      name: '测试大板',
-      serialNo: 'SLAB-7',
-      warehouse: undefined,
-      costPrice: 1000,
-      guidePrice: 1500,
-      status: 'warehouse',
-    });
-    expect(toSlabPayload(item, { store: '成品仓' }).warehouse).toBe('成品仓');
+  it('运营仅提交编辑的价格，不覆盖仓库、库存和供应链商品字段', () => {
+    const form = makeProductForm();
+    fillSlabProductForm(item, form, vi.fn());
+    form.markupPrices = {
+      9: { ratio: '1.2345', price: '1234.50', priceSource: 'auto', sourceConfigurationId: 5 },
+      42: { ratio: '0', price: '0', priceSource: 'manual' },
+    };
+    for (const store of ['-', '成品仓']) {
+      expect(buildSlabPriceUpdate({ ...item, store }, form, [{ id: 42 }, { id: 9 }])).toStrictEqual({
+        name: '测试大板', serialNo: 'SLAB-7', status: 'warehouse',
+        costPrice: 1000, guidePrice: 1500, guidePriceCoefficient: 1.5, guidePriceSource: 'manual',
+        markupPrices: [
+          { storeLevelId: 42, priceCoefficient: 0, costPrice: 1000, price: 0, priceSource: 'manual', sourceConfigurationId: undefined },
+          { storeLevelId: 9, priceCoefficient: 1.2345, costPrice: 1000, price: 1234.5, priceSource: 'auto', sourceConfigurationId: 5 },
+        ],
+      });
+    }
   });
 
   it('fills the edit form and passes saved prices to the editor initializer', () => {

@@ -7,6 +7,25 @@ import org.junit.jupiter.api.Test;
 
 class FunctionPermissionNormalizerTest {
   @Test
+  void pageWidePricesRequireAllLegacyCommodityGrantsAndStaySeparateFromLevelActions() {
+    String level = "admin.tenant.store-level-management.";
+    String guide = "admin.product-data-center.markup-configuration.";
+    var grants = new java.util.ArrayList<>(List.of(level + "edit", level + "sort"));
+    for (String type : List.of("finished", "slab", "accessory")) {
+      grants.add(guide + type + ".view");
+      grants.add(guide + type + ".guide-price.edit");
+      grants.add(guide + type + ".edit");
+      if (!type.equals("accessory")) assertThat(FunctionPermissionNormalizer.normalize(grants)).isEmpty();
+    }
+    assertThat(FunctionPermissionNormalizer.normalize(grants)).containsExactlyInAnyOrder(
+        level + "view", level + "edit", level + "sort", guide + "view", guide + "save");
+    assertThat(FunctionPermissionNormalizer.normalize(List.of(level + "toggle-status")))
+        .containsExactly(level + "view", level + "toggle-status");
+    assertThat(FunctionPermissionNormalizer.normalize(List.of(guide + "save")))
+        .containsExactly(guide + "view", guide + "save");
+  }
+
+  @Test
   void productGlobalEntriesNeverImplyViewsLogsOrShelf() {
     for (String module : List.of("finished-stock-management", "accessory-management", "slab-management")) {
       String prefix = "supply-chain." + module;

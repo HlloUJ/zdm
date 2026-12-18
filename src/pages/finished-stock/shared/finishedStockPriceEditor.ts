@@ -1,9 +1,8 @@
 import { guideAmount } from '@/utils/guidePrice';
 import { guideFields, guideRate } from './finishedStockGuidePrice';
-import { normalizeNumeric } from '@/utils/numericInput';
 import type { Ref } from 'vue';
 import { isValidSpecPriceNumber } from '../management/priceValidation';
-import type { BatchFillForm, DecimalField, PriceRow, SpecRow } from './finishedStockPageModel';
+import type { BatchFillForm, DecimalField, SpecRow } from './finishedStockPageModel';
 
 interface PriceLevel {
   id: number;
@@ -22,14 +21,6 @@ export const useFinishedStockPriceEditor = (
   batchMarkupPrices: Ref<Record<number, BatchMarkupPrice>>,
   getGuideCoefficient: () => number | null | undefined = () => undefined,
 ) => {
-  const formatDecimalValue = (row: SpecRow | PriceRow | BatchFillForm, field: DecimalField) => {
-    const rawValue = String(row[field] ?? '').trim();
-    if (!rawValue) {
-      row[field] = '';
-      return;
-    }
-    row[field] = normalizeNumeric(rawValue);
-  };
   const decimalNumber = (value: string) => {
     if (!isValidSpecPriceNumber(value)) return null;
     const numberValue = Number(value);
@@ -48,16 +39,7 @@ export const useFinishedStockPriceEditor = (
     row[coefficientField] = (price / cost).toFixed(2);
   };
   const syncAllSpecPricesByCost = (row: SpecRow) => {
-    (
-      [
-        ['guideCoefficient', 'guide'],
-        ['level1Coefficient', 'level1'],
-        ['level2Coefficient', 'level2'],
-        ['level3Coefficient', 'level3'],
-      ] as [DecimalField, DecimalField][]
-    ).forEach(([coefficientField, priceField]) => {
-      syncSpecPriceByCoefficient(row, coefficientField, priceField);
-    });
+    syncSpecPriceByCoefficient(row, 'guideCoefficient', 'guide');
     getPriceLevels().forEach((configuration) => {
       const editor = row.markupPrices[configuration.id];
       const cost = decimalNumber(row.cost);
@@ -166,18 +148,6 @@ export const useFinishedStockPriceEditor = (
     if (cost === null || cost === 0 || price === null) return;
     batchFillForm[coefficientField] = (price / cost).toFixed(2);
   };
-  const syncAllBatchPricesByCost = () => {
-    (
-      [
-        ['guideCoefficient', 'guide'],
-        ['level1Coefficient', 'level1'],
-        ['level2Coefficient', 'level2'],
-        ['level3Coefficient', 'level3'],
-      ] as [DecimalField, DecimalField][]
-    ).forEach(([coefficientField, priceField]) => {
-      syncBatchPriceByCoefficient(coefficientField, priceField);
-    });
-  };
   const handleBatchMarkupChange = (id: number, field: 'coefficient' | 'price', value: unknown) => {
     const editor = batchMarkupPrices.value[id];
     editor[field] = String(value ?? '');
@@ -191,7 +161,7 @@ export const useFinishedStockPriceEditor = (
   const handleBatchCostChange = (value: unknown) => {
     batchFillForm.cost = String(value ?? '');
     if (!isValidSpecPriceNumber(batchFillForm.cost)) return;
-    syncAllBatchPricesByCost();
+    syncBatchPriceByCoefficient('guideCoefficient', 'guide');
     for (const [id, editor] of Object.entries(batchMarkupPrices.value)) {
       handleBatchMarkupChange(Number(id), 'coefficient', editor.coefficient);
     }
@@ -205,7 +175,6 @@ export const useFinishedStockPriceEditor = (
     syncBatchCoefficientByPrice(priceField, coefficientField);
   };
   return {
-    formatDecimalValue,
     decimalNumber,
     handleSpecCostChange,
     handleSpecCoefficientChange,

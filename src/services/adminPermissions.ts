@@ -150,7 +150,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
             permissionPrefix: 'admin.product-data-center.category-attribute-template',
           },
           {
-            label: '价格配置',
+            label: '指导价设置',
             path: '/markup-configuration',
             permissionPrefix: 'admin.product-data-center.markup-configuration',
           },

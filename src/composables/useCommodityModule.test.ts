@@ -61,12 +61,7 @@ describe('commodity module isolation', () => {
       .flatMap((m) => m.menus)
       .flatMap((m) => m.pages)
       .find((p) => p.value === 'admin.product-data-center.markup-configuration')!;
-    const accessory = pricePage.tabs.find((t) => t.value.endsWith('.accessory'))!;
-    const finished = pricePage.tabs.find((t) => t.value.endsWith('.finished'))!;
-    expect(accessory).toEqual(
-      JSON.parse(
-        JSON.stringify(finished).replaceAll('.finished', '.accessory').replaceAll('成品价格配置', '配件价格配置'),
-      ),
-    );
+    expect(pricePage.tabs).toEqual([]);
+    expect(pricePage.actions.map((action) => action.label)).toEqual(['查看', '保存']);
   });
 });

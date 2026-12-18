@@ -229,7 +229,7 @@ public class AccessoryLifecycleService {
     var before=priceSnapshot(kind,id);
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
-    var levels=jdbc.queryForList("SELECT l.id,l.name,c.id AS configuration_id,c.price_coefficient,c.status AS configuration_status FROM store_levels l LEFT JOIN "+kind.config+"_markup_configurations c ON c.store_level_id=l.id WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id) ORDER BY l.id");
+    var levels=jdbc.queryForList("SELECT l.id,l.name,c.id AS configuration_id,c.price_coefficient FROM store_levels l LEFT JOIN "+kind.config+"_markup_configurations c ON c.store_level_id=l.id AND c.legacy_seeded=FALSE AND c.price_coefficient>=0 ORDER BY l.sort_order,l.id");
     var variants=kind==Kind.ACCESSORY ? jdbc.queryForList("SELECT id AS sku_id,variant_label,cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE ORDER BY sku_order,id",id):List.of(row);
     if (changedSkus != null) {
       variants = variants.stream().filter(v -> changedSkus.contains((Long)v.get("sku_id"))).toList();
@@ -240,7 +240,7 @@ public class AccessoryLifecycleService {
       var args = kind == Kind.ACCESSORY ? new Object[]{id, variant.get("sku_id")} : new Object[]{id};
       String skuFilter = kind == Kind.ACCESSORY ? " AND sku_id=?" : "";
       jdbc.update("DELETE FROM "+kind.prices+" WHERE "+kind.priceKey+"=?" + skuFilter
-          + " AND store_level_id IN (SELECT l.id FROM store_levels l WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id))",args);
+          + " AND store_level_id IN (SELECT l.id FROM store_levels l)",args);
       if (kind == Kind.ACCESSORY) {
         jdbc.update("DELETE FROM accessory_product_guide_prices WHERE accessory_product_id=? AND sku_id=?",args);
       }
@@ -255,7 +255,7 @@ public class AccessoryLifecycleService {
         }
       }
       for(var level:levels) {
-        boolean configured = level.get("price_coefficient") != null && "enabled".equals(level.get("configuration_status"));
+        boolean configured = level.get("price_coefficient") != null;
         var previous = before.stream()
             .filter(value -> java.util.Objects.equals(value.get("store_level_id"), level.get("id")))
             .filter(value -> kind != Kind.ACCESSORY || java.util.Objects.equals(value.get("sku_id"), variant.get("sku_id")))

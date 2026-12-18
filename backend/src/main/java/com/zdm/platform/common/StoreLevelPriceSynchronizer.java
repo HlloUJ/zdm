@@ -3,6 +3,8 @@ package com.zdm.platform.common;
 import java.util.List;
 
 public interface StoreLevelPriceSynchronizer {
+  String commodity();
+
   void syncEnabledStoreLevel(Long levelId);
 
   default void pricingLevelAdded(Long levelId, String name, boolean restored) {

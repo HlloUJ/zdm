@@ -20,7 +20,7 @@ public class SlabPrice {
   private String storeLevelName;
 
   @NotNull
-  @DecimalMin(value = "0.0000", inclusive = false)
+  @DecimalMin("0.0000")
   @Digits(integer = 3, fraction = 4)
   private BigDecimal priceCoefficient;
 

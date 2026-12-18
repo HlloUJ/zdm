@@ -1,6 +1,6 @@
 import type { SlabStatus } from '@/services/slabs';
 
-export type SlabRowAction = 'detail' | 'price' | 'shelf' | 'edit' | 'delete' | 'offShelf' | 'restore' | 'purge';
+export type SlabRowAction = 'detail' | 'shelf' | 'edit' | 'delete' | 'offShelf' | 'restore' | 'purge';
 export type SlabBatchAction =
   'publish' | 'batchDelete' | 'batchShelf' | 'batchOffShelf' | 'batchRestore' | 'batchPurge' | 'clearRecycle';
 
@@ -50,7 +50,6 @@ export function slabBatchButtons(status: SlabStatus, hasAction: PermissionCheck)
 export function slabRowButtons(status: SlabStatus, hasAction: PermissionCheck): RowButton[] {
   const permissions: Record<SlabRowAction, string> = {
     detail: 'detail',
-    price: 'price',
     shelf: 'shelf',
     edit: 'edit',
     delete: 'delete',

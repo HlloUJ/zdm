@@ -15,9 +15,7 @@ final class ArrivalLogPriceTiers {
     if (!List.of("finished", "accessory", "slab").contains(kind)) {
       throw new IllegalArgumentException("未知商品类型");
     }
-    var levels = jdbc.queryForList("SELECT l.id,l.name,c.status AS configuration_status FROM store_levels l "
-        + "LEFT JOIN " + kind + "_markup_configurations c ON c.store_level_id=l.id "
-        + "WHERE l.status='enabled' OR EXISTS (SELECT 1 FROM stores s WHERE s.store_level_id=l.id) ORDER BY l.id");
+    var levels = jdbc.queryForList("SELECT id,name FROM store_levels ORDER BY sort_order,id");
     List<Map<String, Object>> result = new ArrayList<>(prices);
     // Slabs have no SKU dimension. Keep actual saved rows and names unchanged.
     List<Long> slots = skuIds.isEmpty() ? java.util.Collections.singletonList(null) : skuIds;
@@ -32,8 +30,7 @@ final class ArrivalLogPriceTiers {
         if (skuId != null) { missing.put("skuId", skuId); }
         missing.put("priceCoefficient", null);
         missing.put("price", null);
-        missing.put("missingReason", "disabled".equals(level.get("configuration_status"))
-            ? "价格配置已停用，未生成价格" : "未配置价格系数，未生成价格");
+        missing.put("missingReason", "未配置价格系数，未生成价格");
         result.add(missing);
       }
     }
