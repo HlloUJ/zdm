@@ -883,7 +883,7 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "cd00b7eabf94e60b990b44b2961ef273bc84f41d76b5b35df4fac0c5476a5468",
+      "script": "63f1f251ea84f50b54ea1b6c6dd12bb522d96380aacf713b2bc1796045e9d585",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
@@ -1799,12 +1799,13 @@
       }
     },
     "src/pages/order/sales/index.vue": {
-      "script": "184cf589939a1b24bae5e29e74068a69f82ecb7c73e21d5f2c2613424a0f5f41",
+      "script": "a1b4718eb67db9b7b64f45ae9a1f7885c8edad75908dfd178f03d7750098b443",
       "actions": {
         "after-leave → finishCashierClose": "view",
         "back → detailId = undefined": "view",
         "click → retryScope": "query",
         "detail → openDetail": "query",
+        "copy → openCashier($event, 'copy')": "query",
         "edit → openCashier": "query",
         "exit → cashierClosing = true": "view",
         "expand-change → updateExpansion": "view",
@@ -1854,7 +1855,7 @@
       }
     },
     "src/pages/order/sales/cashier/Cashier.vue": {
-      "script": "7ba79fdd7729f3e0a477c40ef6d816befdcb8ce747fa41333f33778e45fd6893",
+      "script": "50f76dd76ce0e6768d6976d97b256f25892a60d8cfb925ab7f78b72a7012f9ea",
       "actions": {
         "add → addManualEntry": "form",
         "add → addSpec": "view",
@@ -1901,7 +1902,7 @@
       }
     },
     "src/pages/order/sales/cashier/CheckoutPage.vue": {
-      "script": "0c9735cef3ad5865e9878aa3d28db88a04ffd07827c939b65760743326d0078b",
+      "script": "773ea9253017fed942c1ead8e9c86f04e33065df6049ef324f9d3c0f8c6d55dc",
       "actions": {
         "click → confirmCheckout": "form",
         "click → detect": "query",

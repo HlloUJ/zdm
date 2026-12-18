@@ -394,6 +394,13 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           SELECT media_id FROM media_references WHERE business_domain='STORE_SALES_ORDER_IMAGE' AND business_id=?
           """, Long.class, order));
       String imagePath = BASE + "/" + order + "/images/" + image;
+      var copy = copyDraft(order);
+      mvc.perform(post(BASE).contentType("application/json").content(copy.toString())).andExpect(status().isOk());
+      long second = jdbc.queryForObject("SELECT id FROM store_sales_orders WHERE id<>?", Long.class, order);
+      assertEquals(2, jdbc.queryForObject("""
+          SELECT COUNT(*) FROM media_references WHERE business_domain='STORE_SALES_ORDER_IMAGE' AND media_id=?
+          """, Integer.class, image));
+      mvc.perform(get(BASE + "/" + second + "/images/" + image)).andExpect(status().isOk());
       identity(STORE, "admin", "self", PENDING);
       mvc.perform(get(imagePath)).andExpect(status().isOk());
       identity(STORE, "admin", "self", CREATE);
@@ -468,6 +475,83 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andReturn().getResponse().getContentAsByteArray();
     var data = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("data");
     return ((com.fasterxml.jackson.databind.node.ObjectNode) data).put("context", CONTEXT);
+  }
+
+  private com.fasterxml.jackson.databind.node.ObjectNode copyDraft(long id) throws Exception {
+    byte[] response = mvc.perform(get(BASE + "/" + id + "/copy").param("context", CONTEXT))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.note").value(""))
+        .andExpect(jsonPath("$.data.contact.phone").value("13800008888"))
+        .andReturn().getResponse().getContentAsByteArray();
+    var data = (com.fasterxml.jackson.databind.node.ObjectNode)
+        new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("data");
+    data.remove(List.of("id", "number", "version", "ownerName"));
+    for (var item : data.get("lines")) {
+      var line = (com.fasterxml.jackson.databind.node.ObjectNode) item;
+      var lineId = line.remove("lineId");
+      if (line.path("manualEntry").asBoolean()) line.set("copiedLineId", lineId);
+      line.remove(List.of("imageUrl", "manualEntry"));
+    }
+    return data.put("context", CONTEXT).put("copyFrom", id).put("requestId", java.util.UUID.randomUUID().toString());
+  }
+
+  @Test void copyUsesSourceStatusPermissionsAndCreatesOneIndependentUnpaidOrder() throws Exception {
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, SAMPLE)))
+        .andExpect(status().isOk());
+    long id = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    String path = BASE + "/" + id + "/copy";
+    for (String state : List.of("pending", "confirmed", "shipped", "completed", "cancelled")) {
+      jdbc.update("UPDATE store_sales_orders SET status=?,net_received_amount=2", state);
+      String prefix = "store.order-management.sales." + state;
+      identity(STORE, "admin", "self", CREATE, prefix + ".view", prefix + ".copy");
+      copyDraft(id);
+    }
+    var source = jdbc.queryForMap("SELECT * FROM store_sales_orders WHERE id=?", id);
+    var draft = copyDraft(id);
+    String view = "store.order-management.sales.cancelled.view";
+    String copy = "store.order-management.sales.cancelled.copy";
+    for (String[] rights : List.of(new String[]{CREATE, view}, new String[]{CREATE, copy}, new String[]{view, copy})) {
+      identity(STORE, "admin", "self", rights);
+      mvc.perform(get(path).param("context", CONTEXT)).andExpect(status().isForbidden());
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isForbidden());
+    }
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("context", "1:96002:96001")).andExpect(status().isBadRequest());
+    identity(STORE, "admin", "self", CREATE, view, copy);
+    var item = (com.fasterxml.jackson.databind.node.ObjectNode) draft.at("/lines/0");
+    long line = item.get("copiedLineId").asLong();
+    item.put("copiedLineId", line + 1);
+    mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+    item.put("copiedLineId", line).put("quantity", 3).put("customized", true);
+    for (int i = 0; i < 2; i++) {
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isOk());
+    }
+    assertEquals(source, jdbc.queryForMap("SELECT * FROM store_sales_orders WHERE id=?", id));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(DISTINCT order_no) FROM store_sales_orders", Integer.class));
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders o JOIN store_sales_order_lines l ON l.order_id=o.id
+        WHERE o.id<>? AND o.status='pending' AND o.order_note='' AND o.net_received_amount=0
+          AND o.total_amount=15 AND l.quantity=3 AND l.customized AND l.shipped_quantity=0 AND l.cancelled_quantity=0
+        """, Integer.class, id));
+  }
+
+  @Test void copyCannotReuseCatalogPriceOrDisabledService() throws Exception {
+    jdbc.update("""
+        INSERT INTO store_services(id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name)
+        VALUES (960017,1,96001,'复制配送',80,TRUE,1,'导购')
+        """);
+    try {
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, """
+          {"product":"service:960017","spec":"service:960017","cents":8000,"quantity":1}
+          """))).andExpect(status().isOk());
+      var draft = copyDraft(jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class));
+      jdbc.update("UPDATE store_services SET price=81 WHERE id=960017");
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      jdbc.update("UPDATE store_services SET price=80,enabled=FALSE WHERE id=960017");
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Integer.class));
+    } finally {
+      jdbc.update("DELETE FROM store_services WHERE id=960017");
+    }
   }
 
   @Test void updateKeepsOriginalOrderAndLinksNewOrExistingCustomersWithoutChangingProfiles() throws Exception {

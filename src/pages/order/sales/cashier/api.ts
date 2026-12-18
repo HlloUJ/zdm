@@ -73,9 +73,9 @@ export interface EditOrder extends Checkout {
   lines: OrderLine[];
 }
 
-export async function loadSalesOrder(context: string, id: string, signal: AbortSignal): Promise<EditOrder> {
+export async function loadSalesOrder(context: string, id: string, signal: AbortSignal, action: 'edit' | 'copy'): Promise<EditOrder> {
   const data = await request<Omit<EditOrder, 'lines'> & { lines: SavedLine[] }>(
-    orderPath + '/' + id + '/edit?' + new URLSearchParams({ context }), { signal },
+    orderPath + '/' + id + '/' + action + '?' + new URLSearchParams({ context }), { signal },
   );
   if (data.id !== id || !data.version) throw new Error('订单已变化，请刷新列表');
   return {
@@ -84,7 +84,10 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
       const kind = product?.startsWith('service:') ? '服务' : product?.startsWith('finished:') ? '成品现货'
         : product?.startsWith('accessory:') ? '配件' : undefined;
       return {
-        ...line, id: 'saved-' + lineId, lineId, productId: product ?? undefined, specId: spec ?? undefined, kind,
+        ...line, id: 'saved-' + lineId,
+        lineId: action === 'edit' ? lineId : undefined,
+        copiedLineId: action === 'copy' && !product ? lineId : undefined,
+        productId: product ?? undefined, specId: spec ?? undefined, kind,
         picture: imageUrl ? { url: imageUrl } : kind === '服务' ? { icon: 'install' } : { url: defaultProductImage },
         fixedQuantity: kind === '服务' || (!product && !line.manualEntry),
         quantityLimit: 2_147_483_647,
@@ -94,15 +97,15 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
 }
 
 function orderLines(lines: OrderLine[]) {
-  return lines.map(({ lineId, productId, specId, name, specification, imageId, cents, quantity, customized }) => ({
-    lineId, product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
+  return lines.map(({ lineId, copiedLineId, productId, specId, name, specification, imageId, cents, quantity, customized }) => ({
+    lineId, copiedLineId, product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
     ...(specId || lineId ? {} : { name, specification, imageId }),
   }));
 }
 
-export function createSalesOrder(context: string, requestId: string, checkout: Checkout, lines: OrderLine[]) {
+export function createSalesOrder(context: string, requestId: string, checkout: Checkout, lines: OrderLine[], copyFrom?: string) {
   return request<{ id: string; number: string }>(orderPath, {
-    method: 'POST', body: JSON.stringify({ context, requestId, ...checkout, lines: orderLines(lines) }),
+    method: 'POST', body: JSON.stringify({ context, requestId, copyFrom, ...checkout, lines: orderLines(lines) }),
   });
 }
 

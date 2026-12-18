@@ -16,13 +16,14 @@
         <h1 class="cashier-header__brand"><CashierBrand /></h1>
         <div class="cashier-header__actions">
           <span v-if="edit">编辑订单 {{ edit.number }}</span>
+          <span v-else-if="copySource">复制开单</span>
           <t-button theme="default" variant="text" size="large" :disabled="saving" @click="emit('exit')">退出（或按ESC键）</t-button>
         </div>
       </header>
 
       <div class="cashier__body">
         <CheckoutPage v-if="started" v-show="reviewOpen" :context="context" :lines="order" :total="total"
-          :edit="edit" :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
+          :edit="edit" :copy="copySource" :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
         <div v-show="!reviewOpen" class="ds-workspace cashier__bundle-workspace">
           <section
             class="ds-pane ds-catalog-pane"
@@ -130,11 +131,12 @@ import './cashier.css';
 type DropZone = 'catalog' | 'selected';
 type DragSource = { from: 'catalog'; spec: Spec } | { from: 'selected'; lineId: string };
 
-const props = defineProps<{ context: string; edit?: EditOrder; attach: () => HTMLElement; closing: boolean }>();
+const props = defineProps<{ context: string; edit?: EditOrder; copy?: EditOrder; attach: () => HTMLElement; closing: boolean }>();
 const emit = defineEmits<{ exit: []; 'order-created': []; 'order-updated': [] }>();
 
 const query = ref(defaultQuery());
-const order = ref<OrderLine[]>(props.edit?.lines.map(line => ({ ...line })) ?? []);
+const copySource = ref(props.copy);
+const order = ref<OrderLine[]>((props.edit ?? copySource.value)?.lines.map(line => ({ ...line })) ?? []);
 const manualOpen = ref(false);
 const started = ref(false);
 const reviewOpen = ref(false);
@@ -222,12 +224,13 @@ async function confirmOrder(checkout: Checkout) {
     }
     const draft = JSON.stringify([checkout, order.value]);
     if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
-    await createSalesOrder(props.context, submission.id, checkout, order.value);
+    await createSalesOrder(props.context, submission.id, checkout, order.value, copySource.value?.id);
     if (!active) return;
     reviewOpen.value = false;
     order.value.forEach(revokeImage);
     order.value = [];
     started.value = false;
+    copySource.value = undefined;
     submission = undefined;
     clearDrag();
     void applySearch(defaultQuery());

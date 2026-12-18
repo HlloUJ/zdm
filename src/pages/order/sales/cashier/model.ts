@@ -29,6 +29,7 @@ export interface ManualEntry {
 export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   id: string;
   lineId?: string;
+  copiedLineId?: string;
   manualEntry?: boolean;
   productId?: string;
   specId?: string;

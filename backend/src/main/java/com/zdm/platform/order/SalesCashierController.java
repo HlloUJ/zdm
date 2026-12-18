@@ -49,6 +49,11 @@ public class SalesCashierController {
     return ApiResponse.ok(cashier.edit(context, orderId));
   }
 
+  @GetMapping("/{orderId}/copy")
+  public ApiResponse<SalesCashierService.EditOrder> copy(@PathVariable long orderId, @RequestParam String context) {
+    return ApiResponse.ok(cashier.copy(context, orderId));
+  }
+
   @PutMapping("/{orderId}")
   public ApiResponse<SalesCashierService.Created> update(@PathVariable long orderId,
       @RequestBody SalesCashierService.EditInput input) {

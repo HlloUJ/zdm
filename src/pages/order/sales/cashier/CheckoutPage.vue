@@ -15,7 +15,7 @@ import SingleLine from './SingleLine.vue';
 import ProductPicture from './ProductPicture.vue';
 import './checkout.css';
 
-const props = defineProps<{ context: string; edit?: EditOrder; lines: OrderLine[]; total: number; saving: boolean }>();
+const props = defineProps<{ context: string; edit?: EditOrder; copy?: EditOrder; lines: OrderLine[]; total: number; saving: boolean }>();
 const emit = defineEmits<{ back: []; confirm: [checkout: Checkout] }>();
 const count = computed(() => props.lines.reduce((sum, item) => sum + item.quantity, 0));
 function group(line: OrderLine) {
@@ -25,7 +25,8 @@ const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - gr
 const login = getLoginUser();
 const canChooseOwner = !props.edit || hasPermission(login, 'store.order-management.sales.pending.terms');
 const current = { id: String(login.id), name: login.name };
-const initialOwner = props.edit ? { id: props.edit.ownerAccountId, name: props.edit.ownerName } : current;
+const source = props.edit ?? props.copy;
+const initialOwner = source ? { id: source.ownerAccountId, name: source.ownerName } : current;
 const responsible = ref(initialOwner.id);
 const owners = ref<CashierOwner[]>([initialOwner]);
 const staffOptions = computed(() => owners.value.map(item => ({ value: item.id, label: item.name })));
@@ -49,7 +50,7 @@ async function loadOwners() {
 }
 onMounted(loadOwners);
 
-const saved = props.edit?.contact;
+const saved = source?.contact;
 const customer = reactive({ name: saved?.name ?? '', phone: saved?.phone ?? '' });
 const other = reactive({ name: saved?.recipientName ?? '', phone: saved?.recipientPhone ?? '' });
 const same = ref(false);
