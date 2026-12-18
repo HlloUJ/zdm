@@ -3062,6 +3062,27 @@
           "reason": "列表行序号展示",
           "before": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n",
           "after": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  listRowNumberColumn(),\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n"
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "客户新增和编辑的号码归属地始终选填，使用本字段对齐布局",
+          "before": "        :required-mark=\"Boolean(profile.phone) && !unchangedLegacyPhone\"",
+          "after": "        class=\"customer-phone-region\""
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "允许保留联系电话清空号码归属地，保留数字校验与原样保存历史号码",
+          "before": "  if (profile.value.phone && !unchangedLegacyPhone.value) {\n    if (!/^[0-9]+$/.test(profile.value.phone)) {\n      profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');\n      invalid = true;\n    }\n    if (!profile.value.phoneRegion) {\n      profileFeedback.reject('phoneRegion', profile.value.phoneRegion, '请选择号码归属地');\n      invalid = true;\n    }\n  }\n",
+          "after": "  if (profile.value.phone && !unchangedLegacyPhone.value && !/^[0-9]+$/.test(profile.value.phone)) {\n    profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');\n    invalid = true;\n  }\n"
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "在公共标签列中保持号码归属地与相邻标签的冒号及控件间距一致",
+          "before": "<style>\n",
+          "after": "<style>\n/* Keep the five-character label and native colon aligned even when they exceed the label content width. */\n.customer-phone-region .t-form__label {\n  display: flex;\n  justify-content: flex-end;\n}\n\n"
         }
       ]
     },
