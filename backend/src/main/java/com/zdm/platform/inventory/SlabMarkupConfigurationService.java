@@ -43,7 +43,7 @@ public class SlabMarkupConfigurationService {
     query.ne(SlabMarkupConfiguration::getName, "指导价")
         .eq(SlabMarkupConfiguration::getLegacySeeded, false);
     if (enabledOnly) {
-      query.eq(SlabMarkupConfiguration::getStatus, "enabled");
+      query.ge(SlabMarkupConfiguration::getPriceCoefficient, java.math.BigDecimal.ZERO);
     }
     List<SlabMarkupConfiguration> configurations = mapper.selectList(query
         .orderByAsc(SlabMarkupConfiguration::getSortOrder)
@@ -110,9 +110,7 @@ public class SlabMarkupConfigurationService {
     existing.setStatus(status);
     mapper.updateById(existing);
     SlabMarkupConfiguration updated = requireConfiguration(id);
-    if ("enabled".equals(status)) {
-      priceSyncService.syncPrices(updated);
-    }
+    priceSyncService.syncPrices(updated);
     enrichUsage(updated);
     return updated;
   }

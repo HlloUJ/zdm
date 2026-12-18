@@ -35,6 +35,8 @@ public class AccessoryProductPriceService {
   private List<AccessoryProductPrice> orderedPrices(List<Long> productIds) {
     return mapper.selectList(Wrappers.<AccessoryProductPrice>query()
         .in("accessory_product_id", productIds)
+        .exists("SELECT 1 FROM accessory_product_variants v WHERE v.id=accessory_product_prices.sku_id "
+            + "AND v.accessory_product_id=accessory_product_prices.accessory_product_id AND v.spec_deleted=FALSE")
         .orderByAsc("accessory_product_id", "(SELECT v.sku_order FROM accessory_product_variants v WHERE v.id=accessory_product_prices.sku_id)", "sku_id", "id"));
   }
 
@@ -105,7 +107,7 @@ public class AccessoryProductPriceService {
       Set<Long> actualIds = prices.stream().map(AccessoryProductPrice::getStoreLevelId)
           .collect(Collectors.toSet());
       if (!actualIds.equals(expectedIds) || actualIds.size() != prices.size()) {
-        throw new IllegalArgumentException("每个配件规格都必须填写全部启用的价格层级");
+        throw new IllegalArgumentException("每个配件规格都必须填写全部门店级别的价格");
       }
       prices.forEach(price -> {
         AccessoryProductPrice result = normalize(productId, skuId, price, levelNames);
@@ -130,7 +132,7 @@ public class AccessoryProductPriceService {
   private AccessoryProductPrice normalize(Long productId, Long skuId, AccessoryProductPrice price,
       Map<Long, String> levelNames) {
     if (price.getStoreLevelId() == null || !levelNames.containsKey(price.getStoreLevelId())) {
-      throw new IllegalArgumentException("配件价格层级不存在或已停用");
+      throw new IllegalArgumentException("配件价格层级不存在");
     }
     BigDecimal coefficient = price.getPriceCoefficient();
     BigDecimal cost = price.getCostPrice();
@@ -164,11 +166,8 @@ public class AccessoryProductPriceService {
   private void applySource(AccessoryProductPrice result, AccessoryProductPrice requested,
       AccessoryProductPrice existing, AccessoryMarkupConfiguration configuration) {
     String source = requested.getPriceSource();
-    boolean matches = configuration != null
-        && result.getPriceCoefficient().compareTo(configuration.getPriceCoefficient()) == 0
-        && ("enabled".equals(configuration.getStatus()) || (existing != null
-            && "auto".equals(existing.getPriceSource())
-            && configuration.getId().equals(existing.getSourceConfigurationId())));
+    boolean matches = configuration != null && !Boolean.TRUE.equals(configuration.getLegacySeeded())
+        && result.getPriceCoefficient().compareTo(configuration.getPriceCoefficient()) == 0;
     if (source != null && !List.of("auto", "manual").contains(source)) {
       throw new IllegalArgumentException("配件价格来源不正确");
     }

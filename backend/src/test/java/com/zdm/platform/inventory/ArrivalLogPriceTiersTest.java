@@ -39,7 +39,7 @@ class ArrivalLogPriceTiersTest {
       assertThat(result.get(1)).containsEntry("skuId", 11L);
       assertThat(result.get(2)).containsEntry("skuId", 12L);
       assertThat(result.get(3)).containsEntry("skuId", 12L)
-          .containsEntry("missingReason", "价格配置已停用，未生成价格");
+          .containsEntry("missingReason", "未配置价格系数，未生成价格");
     }
     verify(jdbc).queryForList(anyString());
     verifyNoMoreInteractions(jdbc);

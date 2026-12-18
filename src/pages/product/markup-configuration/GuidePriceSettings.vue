@@ -94,10 +94,9 @@ const activeType = ref<PriceConfigurationTab>('finished');
 const { visibleTabs, showTabRail } = usePermissionTabs({
   tabs,
   activeTab: activeType,
-  canAccess: (tab) => hasPermission(loginUser.value, `${prefix}.${tab.value}.view`),
+  canAccess: () => hasPermission(loginUser.value, `${prefix}.view`),
 });
-const activePrefix = computed(() => `${prefix}.${activeType.value}`);
-const canEditGuide = computed(() => hasPermission(loginUser.value, `${activePrefix.value}.guide-price.edit`));
+const canEditGuide = computed(() => hasPermission(loginUser.value, `${prefix}.save`));
 
 const guideSaving = ref(false);
 type PriceCoefficientValue = string | number | undefined;

@@ -231,71 +231,16 @@ export const verifiedFunctionCatalog: FunctionModule[] = [
         ],
       },
       {
-        label: '价格配置',
+        label: '指导价设置',
         value: 'admin.product-data-center.markup-configuration.menu',
         direct: false,
         pages: [
           {
-            label: '价格配置页',
+            label: '指导价设置页',
             value: 'admin.product-data-center.markup-configuration',
             audiences: ['admin'],
-            actions: [],
-            tabs: [
-              {
-                label: '成品价格配置',
-                value: 'admin.product-data-center.markup-configuration.finished',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.finished.guide-price.edit',
-                  },
-                  { label: '新增', value: 'admin.product-data-center.markup-configuration.finished.create' },
-                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.finished.edit' },
-                  {
-                    label: '停用/启用',
-                    value: 'admin.product-data-center.markup-configuration.finished.toggle-status',
-                  },
-                  { label: '排序', value: 'admin.product-data-center.markup-configuration.finished.sort' },
-                  { label: '删除', value: 'admin.product-data-center.markup-configuration.finished.delete' },
-                ],
-              },
-              {
-                label: '配件价格配置',
-                value: 'admin.product-data-center.markup-configuration.accessory',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.accessory.guide-price.edit',
-                  },
-                  { label: '新增', value: 'admin.product-data-center.markup-configuration.accessory.create' },
-                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.accessory.edit' },
-                  {
-                    label: '停用/启用',
-                    value: 'admin.product-data-center.markup-configuration.accessory.toggle-status',
-                  },
-                  { label: '排序', value: 'admin.product-data-center.markup-configuration.accessory.sort' },
-                  { label: '删除', value: 'admin.product-data-center.markup-configuration.accessory.delete' },
-                ],
-              },
-              {
-                label: '大板价格配置',
-                value: 'admin.product-data-center.markup-configuration.slab',
-                actions: [
-                  {
-                    label: '保存指导价',
-                    value: 'admin.product-data-center.markup-configuration.slab.guide-price.edit',
-                  },
-                  { label: '新增', value: 'admin.product-data-center.markup-configuration.slab.create' },
-                  { label: '编辑', value: 'admin.product-data-center.markup-configuration.slab.edit' },
-                  {
-                    label: '停用/启用',
-                    value: 'admin.product-data-center.markup-configuration.slab.toggle-status',
-                  },
-                  { label: '排序', value: 'admin.product-data-center.markup-configuration.slab.sort' },
-                  { label: '删除', value: 'admin.product-data-center.markup-configuration.slab.delete' },
-                ],
-              },
-            ],
+            actions: [{ label: '保存', value: 'admin.product-data-center.markup-configuration.save' }],
+            tabs: [],
           },
         ],
       },

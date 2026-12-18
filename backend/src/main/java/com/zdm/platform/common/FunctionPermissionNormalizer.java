@@ -63,7 +63,7 @@ public final class FunctionPermissionNormalizer {
     }
 
     LinkedHashSet<String> normalizedValues = new LinkedHashSet<>();
-    List<String> compatibleValues = expandedValues.stream()
+    List<String> compatibleValues = normalizePricing(expandedValues).stream()
         .flatMap(FunctionPermissionNormalizer::expandLegacyScopedPermission)
         .toList();
     for (String permission : compatibleValues) {
@@ -83,6 +83,28 @@ public final class FunctionPermissionNormalizer {
       normalizedValues.add(permission);
     }
     return new ArrayList<>(normalizedValues);
+  }
+
+  // Old grants were per commodity. Only complete grants can represent a page-wide action.
+  private static List<String> normalizePricing(List<String> values) {
+    String guide = "admin.product-data-center.markup-configuration.";
+    String level = "admin.tenant.store-level-management.";
+    List<String> types = List.of("finished.", "accessory.", "slab.");
+    if (values.stream().noneMatch(v -> types.stream().anyMatch(t -> v.startsWith(guide + t)))) return values;
+    Set<String> old = new LinkedHashSet<>(values);
+    List<String> result = new ArrayList<>(values);
+    result.removeIf(v -> types.stream().anyMatch(t -> v.startsWith(guide + t)));
+    boolean allViews = types.stream().allMatch(t -> old.contains(guide + t + "view"));
+    if (allViews) result.add(guide + "view");
+    if (allViews && types.stream().allMatch(t -> old.contains(guide + t + "guide-price.edit"))) {
+      result.add(guide + "save");
+    }
+    // A level action implies view. Do not silently expose a previously hidden coefficient.
+    if (!allViews) result.removeIf(v -> v.startsWith(level));
+    for (String action : List.of("create", "edit", "delete")) {
+      if (!types.stream().allMatch(t -> old.contains(guide + t + action))) result.removeIf(v -> v.equals(level + action));
+    }
+    return result;
   }
 
   public static boolean isProductGlobalAction(String permission) {

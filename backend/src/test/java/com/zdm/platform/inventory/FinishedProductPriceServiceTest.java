@@ -78,7 +78,7 @@ class FinishedProductPriceServiceTest {
     assertThatThrownBy(() -> new FinishedProductPriceService(mapper, directory, Mockito.mock(FinishedMarkupConfigurationMapper.class))
         .replacePrices(10L, List.of(requested)))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("全部启用的价格层级");
+        .hasMessageContaining("全部门店级别的价格");
     verify(mapper, Mockito.never()).delete(any());
   }
 }

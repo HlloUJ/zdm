@@ -48,6 +48,25 @@ const catalogFixture: FunctionModule[] = [
 ];
 
 describe('full function catalog', () => {
+  it('uses six level actions and a single pair of guide permissions for all commodities', () => {
+    const level = 'admin.tenant.store-level-management';
+    const guide = 'admin.product-data-center.markup-configuration';
+    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog);
+    const normalize = (permissions: string[]) => normalizeFunctionCatalogPermissions(fullFunctionCatalog, permissions);
+    expect(values.filter((v) => v.startsWith(level + '.')).sort())
+      .toEqual(['create', 'delete', 'edit', 'sort', 'toggle-status', 'view'].map((key) => level + '.' + key));
+    expect(values.filter((v) => v.startsWith(guide + '.')).sort()).toEqual([guide + '.save', guide + '.view']);
+    for (const action of ['edit', 'sort', 'toggle-status']) {
+      expect(normalize([level + '.' + action]).sort()).toEqual([level + '.' + action, level + '.view']);
+    }
+    expect(normalize([guide + '.save']).sort()).toEqual([guide + '.save', guide + '.view']);
+    const old = (type: string) => ['view', 'edit', 'guide-price.edit'].map((action) => guide + '.' + type + '.' + action);
+    const partial = [level + '.edit', ...old('finished'), ...old('slab')];
+    expect(normalize(partial)).toEqual([]);
+    expect(normalize([...partial, ...old('accessory')]).sort())
+      .toEqual([guide + '.save', guide + '.view', level + '.edit', level + '.view']);
+  });
+
   it('registers the actual customer operations and retires only standalone assignment', () => {
     const prefix = 'store.customer-management';
     const module = terminalFunctionTrees.store.find((entry) => entry.value === prefix)!;
@@ -121,7 +140,7 @@ describe('full function catalog', () => {
     ]);
     const operations = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'));
     const source = getFunctionCatalogPermissionValues(terminalFunctionTrees['supply-chain']);
-    expect(operations).toContain('admin.product-data-center.markup-configuration.slab.guide-price.edit');
+    expect(operations).toContain('admin.product-data-center.markup-configuration.save');
     expect(operations).not.toContain('admin.supplier-management.view');
     expect(source).toContain('admin.supplier-management.create');
     expect(source).not.toContain('admin.supplier-supply-type-management.create');
@@ -336,20 +355,20 @@ describe('full function catalog', () => {
     expect(operationValues).toContain('admin.slab-management.recycle.detail');
     expect(operationValues).toContain('admin.tenant.tenant-management.unarchived.view');
     expect(operationValues).toContain('admin.tenant.store-level-management.view');
-    expect(operationValues).toContain('admin.product-data-center.markup-configuration.finished.view');
+    expect(operationValues).toContain('admin.product-data-center.markup-configuration.view');
     expect(operationValues).not.toContain('admin.tenant.store-category-management.finished.view');
 
     expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('store'))).not.toContain(
-      'admin.product-data-center.markup-configuration.finished.view',
+      'admin.product-data-center.markup-configuration.view',
     );
     expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('supplier'))).not.toContain(
-      'admin.product-data-center.markup-configuration.slab.view',
+      'admin.product-data-center.markup-configuration.view',
     );
     expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(
-      'admin.product-data-center.markup-configuration.finished.view',
+      'admin.product-data-center.markup-configuration.view',
     );
     expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.supplier)).not.toContain(
-      'admin.product-data-center.markup-configuration.slab.view',
+      'admin.product-data-center.markup-configuration.view',
     );
     expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(
       'admin.slab-management.warehouse.view',

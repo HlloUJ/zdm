@@ -576,7 +576,7 @@
         :product="detailProduct"
         :attribute-names="detailAttributeNames"
         :operations="true"
-        :enabled-level-ids="enabledPriceLevels.map((level) => level.id)"
+        :price-levels="productPriceLevels"
         drawer-layout
         @preview="openProductMediaPreview"
       />
@@ -936,7 +936,7 @@ const productPriceLevels = computed(() => {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
     .map((level) => {
       const configuration = markupConfigurations.value.find(
-        (item) => item.storeLevelId === level.id && item.status === 'enabled',
+        (item) => item.storeLevelId === level.id,
       );
       return {
         id: level.id,

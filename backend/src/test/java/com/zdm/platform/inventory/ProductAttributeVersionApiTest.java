@@ -57,7 +57,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99010,'版本供应商','platform',0,1)");
     jdbc.update("INSERT INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99010,?)","finished".equals(scope)?2:3);
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO product_attributes(id,scope,name,value_type,attribute_role) VALUES(53,'shared','历史数字','number','product'),(57,'shared','历史销售名称','select','sales')");
     jdbc.update("INSERT INTO category_template_versions(id,category_id,version_no,state,revision,content,created_by_account_id) VALUES(99011,99010,1,'published',2,?,1)","""
         [{"attributeId":53,"name":"历史数字","attributeRole":"product","valueType":"number","requiredFlag":true,"sortOrder":1,"options":[]},

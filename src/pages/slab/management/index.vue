@@ -509,7 +509,33 @@
       @open-detail="openOperationLogDetailById"
     >
       <template #detail>
-        <div v-if="operationLogDetail && !operationLogTierEvent?.added" class="operation-log-detail">
+        <AdminSectionCard v-if="addedPriceRows.length">
+          <h3 class="slab-creation-title">销售信息</h3>
+          <t-table
+            class="operation-log-detail__prices"
+            row-key="key"
+            :data="addedPriceRows"
+            :columns="creationLogPriceColumns"
+            bordered
+          >
+            <template #label="{ row }">
+              <t-tag v-if="row.added" theme="primary" variant="light">{{ row.label }}（新增）</t-tag>
+              <span v-else>{{ row.label }}</span>
+            </template>
+            <template #coefficient="{ row }">
+              <t-typography-text v-if="row.added" theme="primary">{{ row.coefficient }}</t-typography-text>
+              <span v-else>{{ row.coefficient }}</span>
+            </template>
+            <template #price="{ row }">
+              <t-space align="center" size="small">
+                <t-typography-text v-if="row.added" theme="primary">{{ row.price }}</t-typography-text>
+                <span v-else>{{ row.price }}</span>
+                <PriceSourceToggle v-if="row.priceSource" :source="row.priceSource" :available="false" readonly />
+              </t-space>
+            </template>
+          </t-table>
+        </AdminSectionCard>
+        <div v-else-if="operationLogDetail && !operationLogTierEvent?.added" class="operation-log-detail">
           <template v-if="operationLogIsCreate && operationLogChangeRows.length">
             <t-space direction="vertical" size="large" class="slab-creation-sections">
               <AdminSectionCard>
@@ -835,6 +861,7 @@ import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { fillSlabProductForm, formatPrice, formatRatio, toNumber } from '../shared/slabPageMapping';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';
+import { buildSlabPriceTierComparison } from '../shared/operationLogPriceTiers';
 import { priceTierEvent } from '@/components/product-logs/priceTierEvent';
 import { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';
 import { useSlabOperationLogs } from '../shared/useSlabOperationLogs';
@@ -1065,6 +1092,20 @@ const creationLogPriceColumns = computed(() => [
   { colKey: 'coefficient', title: '价格系数' },
   { colKey: 'price', title: '价格' },
 ]);
+const addedPriceRows = computed(() => {
+  const event = operationLogTierEvent.value;
+  const snapshot = event?.snapshot;
+  if (!snapshot) return [];
+  const amount = (value?: number | null) => value == null ? '未填写' : Number(value).toFixed(2);
+  return [
+    { key: 'cost', label: '成本价', coefficient: '—', price: amount(snapshot.costPrice) },
+    { key: 'guide', label: '指导价', coefficient: amount(snapshot.guidePriceCoefficient), price: amount(snapshot.guidePrice) },
+    ...buildSlabPriceTierComparison([], snapshot.tiers, []).map((tier) => ({
+      key: tier.key, label: tier.label, coefficient: tier.afterCoefficient, price: tier.afterPrice,
+      priceSource: tier.afterSource, added: tier.key === String(event.id),
+    })),
+  ];
+});
 const creationLogPrices = computed(() => {
   if (!operationLogIsCreate.value) return [];
   const rows = operationLogChangeRows.value;
@@ -1539,7 +1580,7 @@ const toggleCurrentPage = (checked: boolean) => {
   selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));
 };
 const activeConfigurationForLevel = (storeLevelId: number) =>
-  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId && item.status === 'enabled');
+  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId);
 const hasActivePriceConfiguration = (levelId: number) => activeConfigurationForLevel(levelId)?.priceCoefficient != null;
 const markProductPriceManual = (levelId: number) => {
   const editor = productForm.markupPrices[levelId];
@@ -1651,7 +1692,12 @@ const openDetailDrawer = async (row: SlabItem) => {
     const latest = toSlabItem(await getSlabDetail(row.id));
     if (!request.current()) return;
     detailDrawerRow.value = latest;
-    detailPriceRows.value = buildPriceRows(latest);
+    const savedLevels = new Set(latest.markupPrices?.map((price) => price.storeLevelId));
+    detailPriceRows.value = buildPriceRows(latest).map((row) =>
+      row.configurationId != null && !savedLevels.has(row.configurationId)
+        ? { ...row, price: '待补价', priceSource: undefined }
+        : row,
+    );
     detailDrawerVisible.value = true;
   } catch (error) {
     if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');
