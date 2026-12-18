@@ -1,0 +1,45 @@
+.order .bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: 12px;
+}
+.order .bar :is(.push, .t-button, .t-tag) {
+  display: inline-flex;
+  align-items: center;
+}
+.order .bar :is(h1, .t-button__text, .t-tag) { line-height: 20px; }
+.order .bar h1 { display: flex; align-items: center; height: 24px; }
+.order .bar .t-button__text { display: inline-flex; align-items: center; }
+
+/* Measure against the full specification so tags follow short values and stay visible on overflow. */
+.catalog .spec-text {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.catalog .spec-text::before {
+  content: attr(data-full);
+  visibility: hidden;
+  overflow: hidden;
+}
+.catalog .spec-text::before, .catalog .spec-text .clipped { grid-area: 1 / 1; }
+.catalog .spec .product-tags { align-items: center; }
+
+.detail .hero { padding-bottom: 10px; }
+.case-history { min-width: 0; }
+.case-label, .case-meta { font-size: var(--td-font-size-body-small); }
+.case-meta {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  color: var(--td-text-color-secondary);
+}
+.case-history .case-line { font-size: var(--td-font-size-body-small); }
+.case-history .t-tabs__nav-item-wrapper { padding-inline: 6px; margin-inline: 5px; }
+@media (max-width: 1190px) {
+  .case-history .t-tabs__nav-item-wrapper { padding-inline: 3px; margin-inline: 2px; }
+}
