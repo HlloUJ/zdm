@@ -72,3 +72,16 @@ export function listStoreSalesOrders(query: SalesOrderQuery, signal?: AbortSigna
   }
   return request<SalesOrderPage>(`/store/sales-orders?${parameters}`, { signal });
 }
+
+export interface SalesOrderDetail {
+  id: string;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  deliveryRegion: string | null;
+  deliveryDetail: string | null;
+  note: string | null;
+}
+
+export function getStoreSalesOrderDetail(id: string, status: Status, signal: AbortSignal) {
+  return request<SalesOrderDetail>(`/store/sales-orders/${encodeURIComponent(id)}/detail?status=${status}`, { signal });
+}

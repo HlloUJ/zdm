@@ -577,6 +577,47 @@ test('sales order permissions and remaining quantities restrict dispatch and men
   await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款']);
 });
 
+test('sales details keep item records independent and show only the selected shipment quantity', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1, { status: 'shipped', shipped: 7, quantity: 9, pending: 2 });
+  const base = order.lines[0]!;
+  order.lines = [
+    { ...base, name: '浴室柜', shipped: 1, pending: 0 },
+    { ...base, id: '2', name: '餐椅', quantity: 6, shipped: 6, pending: 0 },
+    { ...base, id: '3', name: '定制桌', customized: true, manualEntry: true },
+    { ...base, id: '4', name: '安装', sourceType: 'service', serviceStatus: 'not_started' },
+  ];
+  await installSalesOrdersMock(page, [order], ['shipped']);
+  const writes = trackSalesOrderWrites(page);
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '详情', exact: true }).click();
+  const view = page.locator('.sales-order-detail');
+  await expect(view).toContainText('137****0001');
+  await expect(view).toContainText('送货前联系');
+  const rows = view.getByRole('option');
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  const panel = view.locator('#product-detail');
+  await expect(panel.locator('.case-kind')).toHaveText(['退货', '换货', '换货']);
+  await rows.nth(1).click();
+  await expect(panel.locator('.case-kind')).toContainText(['退货', '换货', '维修']);
+  await panel.getByText('物流', { exact: true }).click();
+  await expect(panel.locator('.parcel-summary')).toHaveText(['4 件 · 已签收', '2 件 · 运输中']);
+  await expect(panel.locator('.parcel-info')).toContainText('SF1234567803');
+  await panel.getByRole('button', { name: /包裹 1/ }).click();
+  await expect(panel.locator('.parcel-info')).toContainText('JD1234567802');
+  await expect(panel.locator('.trace-state').first()).toHaveText('已签收');
+  await rows.nth(2).click();
+  await expect(panel.locator('.custom-status')).toBeVisible();
+  await panel.getByText('物流', { exact: true }).click();
+  await expect(panel).toContainText('暂无物流信息');
+  await panel.getByText('售后 (0)', { exact: true }).click();
+  await expect(panel).toContainText('暂无售后记录');
+  await rows.last().click();
+  await expect(panel).toContainText('未开始');
+  await expect(panel.locator('.case-history')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test('sales detail rechecks the active store before opening', async ({ page }) => {
   await setup(page);
   await installSalesOrdersMock(page, [salesOrderFixture(1)]);

@@ -112,6 +112,33 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """, orderId + 960000L, shipped, reserved);
   }
 
+  @Test void detailRequiresCurrentStatusViewDetailAndStoreOwnerScope() throws Exception {
+    order(1, STORE, ACTOR, "XS-OWN", "pending", "2026-10-11 08:00:00", 0);
+    order(2, STORE, COWORKER, "XS-OTHER", "pending", "2026-10-11 08:00:00", 0);
+    order(3, OTHER_STORE, ACTOR, "XS-STORE", "pending", "2026-10-11 08:00:00", 0);
+    jdbc.update("UPDATE store_sales_orders SET recipient_name='李四',recipient_phone='13812345678',"
+        + "delivery_region='杭州',delivery_detail='西湖路 1 号',order_note='先电话联系' WHERE id=960001");
+    String path = BASE + "/960001/detail";
+    String detail = "store.order-management.sales.pending.detail";
+    identity(STORE, "admin", "self", PENDING, detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.id").value("960001"))
+        .andExpect(jsonPath("$.data.recipientName").value("李四"))
+        .andExpect(jsonPath("$.data.recipientPhone").value("138****5678"))
+        .andExpect(jsonPath("$.data.deliveryRegion").value("杭州"))
+        .andExpect(jsonPath("$.data.deliveryDetail").value("西湖路 1 号"))
+        .andExpect(jsonPath("$.data.note").value("先电话联系"));
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("status", "confirmed")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960003/detail").param("status", "pending")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isOk());
+  }
+
   @Test void emptyDatabaseHasFiveZeroCountsAndRejectsOrdersWithoutProducts() throws Exception {
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Long.class));
     assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_lines", Long.class));
