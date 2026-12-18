@@ -1,3 +1,4 @@
+import { checkLoadingOnClick } from './button-loading';
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import type { CenterProduct, CenterCategory, CenterSku } from '../../src/services/storeSelectionCenter';
@@ -843,6 +844,17 @@ for (const fails of [false, true]) {
     expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0);
   });
 }
+test('basket removal centers loading without moving the icon link', async ({ page }) => {
+  await fixture(page, { basket: true, failMutation: 'remove' });
+  await page.goto('/store/selection-center?view=basket');
+  const remove = page.locator('.basket-row').first().getByText('移除', { exact: true });
+  await expect(remove.locator('.t-icon')).toBeVisible();
+  const before = await checkLoadingOnClick(page, remove, '**/api/admin/store-product-center/selection/*');
+  await expect(page.getByText('操作失败测试').first()).toBeVisible();
+  await expect(remove.locator('.t-icon')).toHaveCSS('opacity', '1');
+  expect(await remove.boundingBox()).toEqual(before);
+});
+
 for (const action of ['remove', 'join'] as const) {
   for (const fails of [false, true]) {
     test(`basket ${action} stays local and reports mutation failure=${fails}`, async ({ page }) => {

@@ -61,7 +61,7 @@
                 </div>
               </t-form>
               <AdminListToolbar :has-actions="canCreateEmployee"
-                ><t-button data-loading-button :theme="buttonTheme('create')" :disabled="inviteCreating" :loading="inviteIndicator" @click="openInviteDialog">
+                ><t-button data-loading-button="icon" :theme="buttonTheme('create')" :disabled="inviteCreating" :loading="inviteIndicator" @click="openInviteDialog">
                   <template #icon><t-icon name="add" /></template>
                   邀请员工
                 </t-button></AdminListToolbar

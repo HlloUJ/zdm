@@ -383,8 +383,46 @@ p {
 .t-link .t-link__prefix-icon:has(> .row-loading-slot):not(:has(.t-loading)) {
   display: none;
 }
+/* Keep the original label in flow and accessible while the spinner replaces it. */
+.t-button.t-is-loading > .t-button__text,
+.t-button.t-is-loading > .t-button__suffix,
+.t-link:has(.t-loading) > .t-link__prefix-icon > .t-icon,
+.t-link:has(.t-loading) > .t-link__suffix-icon {
+  opacity: 0;
+}
+.t-button.t-is-loading:not([data-loading-button="icon"], .form-submit-bar [data-loading-button]) > .t-loading + .t-button__text {
+  margin-left: 0;
+}
+
+/* TDesign replaces the icon slot with the spinner. Keep that slot's 1em and gap. */
+.t-button.t-is-loading:is([data-loading-button="icon"], .form-submit-bar [data-loading-button]) > .t-loading {
+  position: static;
+  width: 1em;
+  height: 1em;
+}
+.t-button.t-is-loading:is([data-loading-button="icon"], .form-submit-bar [data-loading-button]) > .t-loading > .t-loading__gradient {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.t-button.t-is-loading:not([data-loading-button="icon"], .form-submit-bar [data-loading-button], .t-button--icon-only) > .t-loading,
+.t-link > .t-loading,
+.t-link > .t-link__prefix-icon > .t-loading,
+.t-link > .t-link__prefix-icon:has(> .row-loading-slot) {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  pointer-events: none;
+}
 .row-loading-slot {
-  display: inline-flex;
+  display: flex;
+}
+/* TLink renders its label as a text node, without a wrapper. */
+.t-link:has(.t-loading) {
+  -webkit-text-fill-color: transparent;
+  transition-property: color;
 }
 
 /* Native disabled buttons still block activation during the quiet interval. */
