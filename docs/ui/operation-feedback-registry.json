@@ -883,7 +883,7 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "cb3338617a4f3f61eb9b4a62594c0a8ca1b6bbc896a342016d3bdaedac78ff37",
+      "script": "cd00b7eabf94e60b990b44b2961ef273bc84f41d76b5b35df4fac0c5476a5468",
       "actions": {
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
@@ -891,14 +891,7 @@
         "click → emit('back')": "view",
         "click → emit('detail', order.id)": "view",
         "click → emit('retry')": "query",
-        "click → onAction($event, order)": {
-          "type": "dispatch",
-          "branches": {
-            "edit": "query",
-            "confirm": "single",
-            "other": "view"
-          }
-        },
+        "click → onAction($event, order)": "query",
         "click → toggleExpansion(order.id)": "view",
         "keydown → toggleExpansion(order.id)": "view",
         "page-change → emit('pageChange', $event)": "query",
@@ -11042,6 +11035,76 @@
         "src/pages/selection-center/index.vue": "ae8804a7ddac0c076a928f8360d4f31bba72b8e47d79ae9f5cb4335464a2a576"
       },
       "source": "src/services/storeSelectionCenter.ts"
+    },
+    {
+      "revision": "4784e9e2771ad853a66f112246571f25e38e8ba4",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "8d4eda517e3b4b13fdd529a5f7d9e929b02a85c4c5c963aa09f8a355317c2e13",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "028b88ad357aa944b38c1fce826f4ca0d9556e6cef6de0f3875fa9c2eb8abef6",
+          "actions": {
+            "back → emit('back')": "view",
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "confirm": "single",
+                "other": "view"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "copy → copyNumber(detail.number)": "view",
+            "edit → onAction({ value: 'edit' }, detail)": "query",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "04dfe2080a8f201e34780934930596e79814b432",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "1c5834e7a310e2c6e98691be1affa25bdf9ff48ca12787736bda8dabddf3059a",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "cb3338617a4f3f61eb9b4a62594c0a8ca1b6bbc896a342016d3bdaedac78ff37",
+          "actions": {
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('back')": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "confirm": "single",
+                "other": "view"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
     },
     {
       "revision": "ff42c97237ecf909b3d8b0334fa7c0c5e76377f3",
