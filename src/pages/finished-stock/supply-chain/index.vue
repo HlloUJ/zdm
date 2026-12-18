@@ -264,17 +264,7 @@
                 </t-button>
               </div>
             </AdminSectionCard>
-            <ProductDetail
-              v-if="isOperationsEdit && editingProduct"
-              class="readonly-product-fields"
-              :product="editingProduct"
-              :attribute-names="detailAttributeNames"
-              :operations="true"
-              :show-sales="false"
-              @preview="openProductMediaPreview"
-            />
             <AdminSectionCard
-              v-if="!isOperationsEdit"
               id="finished-product-description"
               class="form-section"
               aria-label="图文描述"
@@ -327,7 +317,6 @@
             </AdminSectionCard>
 
             <AdminSectionCard
-              v-if="!isOperationsEdit"
               id="finished-product-base"
               class="form-section"
               aria-label="基础信息"
@@ -426,7 +415,6 @@
                   <t-space v-if="!salesSpecRows.length" align="center">
                     <span v-if="editingProduct?.firstShelved">暂无有效规格</span>
                     <t-button
-                      v-if="!isOperationsEdit"
                       :theme="buttonTheme('create')"
                       variant="outline"
                       @click="openSpecDialog"
@@ -476,12 +464,12 @@
                           >
                             {{ row[field.key] || '-' }}
                           </t-form-item>
-                          <span v-else :class="{ 'readonly-spec-value': isOperationsEdit }">{{ row[field.key] || '-' }}</span>
+                          <span v-else>{{ row[field.key] || '-' }}</span>
                           <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                             <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                           </div>
                         </template>
-                        <span v-else-if="row.removedSpec || isOperationsEdit" class="readonly-spec-value">{{
+                        <span v-else-if="row.removedSpec" class="readonly-spec-value">{{
                           row[field.key] || '-'
                         }}</span>
                         <t-select
@@ -511,7 +499,7 @@
                         </div>
                       </template>
                       <template #cost="{ row }">
-                        <span v-if="row.removedSpec || (isOperationsEdit && isSavedSpec(row))" class="spec-readonly-cell">{{
+                        <span v-if="row.removedSpec" class="spec-readonly-cell">{{
                           historicalSpecPrice(row.cost, row.removedSpec)
                         }}</span>
                         <SpecPriceInput
@@ -522,86 +510,15 @@
                           label="价格"
                           :submitted="specSubmitted && !isValidSourceSpecCost(row, editingProduct)"
                           :validation-deferred="newSpecsAwaitingSubmit"
-                          :disabled="isOperationsEdit"
                           @change="handleSpecCostChange(row, $event)"
                         />
                       </template>
-
-                      <template #guide="{ row }">
-                        <div class="price-pair">
-                          <SpecPriceInput
-                            v-model="row.guideCoefficient"
-                            placeholder="请输入系数"
-                            label="系数"
-                            :submitted="specSubmitted"
-                            :validation-deferred="newSpecsAwaitingSubmit"
-                            @change="handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)"
-                          />
-                          <SpecPriceInput
-                            v-model="row.guide"
-                            placeholder="请输入价格"
-                            label="价格"
-                            :submitted="specSubmitted"
-                            :validation-deferred="newSpecsAwaitingSubmit"
-                            @change="handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)"
-                          />
-                        </div>
-                      </template>
-                      <template #level1="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level1Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level1Coefficient', 'level1', $event)"
-                            @blur="formatDecimalValue(row, 'level1Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level1"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level1', 'level1Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level1')"
-                          />
-                        </div>
-                      </template>
-                      <template #level2="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level2Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level2Coefficient', 'level2', $event)"
-                            @blur="formatDecimalValue(row, 'level2Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level2"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level2', 'level2Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level2')"
-                          />
-                        </div>
-                      </template>
-                      <template #level3="{ row }">
-                        <div class="price-pair">
-                          <t-input
-                            v-model="row.level3Coefficient"
-                            placeholder="请输入系数"
-                            @change="handleSpecCoefficientChange(row, 'level3Coefficient', 'level3', $event)"
-                            @blur="formatDecimalValue(row, 'level3Coefficient')"
-                          />
-                          <t-input
-                            v-model="row.level3"
-                            placeholder="请输入价格"
-                            @change="handleSpecPriceChange(row, 'level3', 'level3Coefficient', $event)"
-                            @blur="formatDecimalValue(row, 'level3')"
-                          />
-                        </div>
-                      </template>
                       <template #quantity="{ row }">
-                        <span v-if="row.removedSpec || (isOperationsEdit && isSavedSpec(row))" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
+                        <span v-if="row.removedSpec" class="spec-readonly-cell">{{ row.quantity ?? '-' }}</span>
                         <div v-else class="quantity-editor">
                           <DecimalInput
                             v-model="row.quantity"
                             :decimal-places="0"
-                            :disabled="isOperationsEdit"
                             theme="normal"
                             :min="0"
                             :status="specSubmitted && !isValidSourceSpecQuantity(row, editingProduct) ? 'error' : undefined"
@@ -616,7 +533,7 @@
                           />
                         </div>
                       </template>
-                      <template v-if="!isOperationsEdit" #operation="{ row }">
+                      <template #operation="{ row }">
                         <div class="table-actions spec-row-action">
                           <template v-if="row.removedSpec">
                             <t-link v-if="row.skuId != null" theme="primary" hover="color" @click="reactivateSpec(row)">
@@ -652,7 +569,6 @@
                         批量填写
                       </t-button>
                       <t-button
-                        v-if="!isOperationsEdit"
                         :theme="buttonTheme('edit')"
                         variant="outline"
                         @click="openSpecDialog(true)"
@@ -983,7 +899,7 @@
             <t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text>
           </template>
           <div class="batch-field-grid">
-            <t-form-item v-if="!isOperationsEdit" label="成本价">
+            <t-form-item label="成本价">
               <SpecPriceInput
                 v-model="batchFillForm.cost"
                 form-layout
@@ -995,7 +911,7 @@
               />
             </t-form-item>
 
-            <t-form-item v-if="!isOperationsEdit" label="数量">
+            <t-form-item label="数量">
               <DecimalInput
                 v-model="batchFillForm.quantity"
                 :decimal-places="0"
@@ -1019,7 +935,7 @@
               />
             </t-form-item>
             <t-form-item
-              v-for="field in isOperationsEdit ? [] : batchEditableSalesFields"
+              v-for="field in batchEditableSalesFields"
               :key="field.key"
               :label="field.label"
             >
@@ -1098,7 +1014,6 @@
         :product="detailProduct"
         :attribute-names="detailAttributeNames"
         :operations="false"
-        :enabled-level-ids="enabledPriceLevels.map((level) => level.id)"
         drawer-layout
         @preview="openProductMediaPreview"
       />
@@ -1202,7 +1117,7 @@ import {
   withSpecEditorCellStyles,
 } from '../shared/inlineRemovedSpecs';
 import '../shared/inline-removed-spec.css';
-import { buildFinishedProductPayload, buildFinishedOperationsPricePayload } from '../shared/finishedStockPayload';
+import { buildFinishedProductPayload } from '../shared/finishedStockPayload';
 import type {
   FinishedStockToolbarAction,
   FinishedStockRowAction,
@@ -1223,7 +1138,6 @@ import type {
   StockItem,
   ProductForm,
   SpecRow,
-  PriceRow,
   BatchFillForm,
   SingleSpecItem,
   SpecValue,
@@ -1254,9 +1168,7 @@ import {
   getSafeErrorMessage,
   type AdminMediaValue,
 } from '@/components/foundation';
-import { type FinishedMarkupConfigurationRecord } from '@/services/finishedMarkupConfigurations';
 import {
-  type FinishedProductPriceLevelOption,
   type FinishedProductPayload,
   type FinishedSpecDimension,
   type FinishedProductRecord,
@@ -1350,7 +1262,6 @@ const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const formPageVisible = ref(false);
 const formPageMode = ref<ProductFormMode>('create');
-const isOperationsEdit = computed(() => false);
 const activeFormSection = ref<FormSectionKey>('description');
 const formAnchorNav = ref<HTMLElement>();
 const formAnchorSlot = ref<HTMLElement>();
@@ -1382,20 +1293,11 @@ watch(
   },
   { flush: 'post' },
 );
-const formSections = computed<
-  {
-    key: FormSectionKey;
-    label: string;
-  }[]
->(() =>
-  isOperationsEdit.value
-    ? [{ key: 'sales', label: '销售信息' }]
-    : [
-        { key: 'description', label: '图文描述' },
-        { key: 'base', label: '基础信息' },
-        { key: 'sales', label: '销售信息' },
-      ],
-);
+const formSections = computed<{ key: FormSectionKey; label: string }[]>(() => [
+  { key: 'description', label: '图文描述' },
+  { key: 'base', label: '基础信息' },
+  { key: 'sales', label: '销售信息' },
+]);
 const scrollToFormSection = (key: FormSectionKey) => {
   const section = document.getElementById(`finished-product-${key}`);
   if (!section) return;
@@ -1436,7 +1338,6 @@ const confirmedLayeredFields = ref<LayeredSpecField[]>([]);
 const confirmedSpecDimensions = ref<FinishedSpecDimension[]>([]);
 const confirmedImageField = ref<LayeredSpecField | null>(null);
 const singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUploaded: false }]);
-const priceRows = ref<PriceRow[]>([]);
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
 type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };
@@ -1496,7 +1397,7 @@ const refreshVisibleProductTemplate = () => {
   const category = selectedCategoryId.value;
   const capture = !editingProduct.value && category != null && capturedTemplateCategory !== category;
   const token = capture ? ++templateCapture : templateCapture;
-  void Promise.all([capture ? refreshCategoryAttributeBindings() : Promise.resolve(), refreshPriceConfigurations()])
+  void (capture ? refreshCategoryAttributeBindings() : Promise.resolve())
     .then(() => {
       if (
         capture &&
@@ -1515,53 +1416,6 @@ const refreshVisibleProductTemplate = () => {
 };
 watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });
 const productSuppliers = ref<SupplierRecord[]>([]);
-const markupConfigurations = ref<FinishedMarkupConfigurationRecord[]>([]);
-const enabledPriceLevels = ref<FinishedProductPriceLevelOption[]>([]);
-const productPriceLevels = computed(() => {
-  return [...enabledPriceLevels.value]
-    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)
-    .map((level) => {
-      const configuration = markupConfigurations.value.find(
-        (item) => item.storeLevelId === level.id && item.status === 'enabled',
-      );
-      return {
-        id: level.id,
-        name: level.name,
-        configurationId: configuration?.id,
-        priceCoefficient: configuration == null ? undefined : Number(configuration.priceCoefficient),
-      };
-    });
-});
-let priceConfigurationRefresh: Promise<void> | undefined;
-const refreshPriceConfigurations = () => {
-  if (!priceConfigurationRefresh)
-    priceConfigurationRefresh = Promise.all([Promise.resolve([]), Promise.resolve(undefined), Promise.resolve([])])
-      .then(([configurations, , levels]) => {
-        enabledPriceLevels.value = levels;
-        markupConfigurations.value = configurations;
-        guidePriceSettingCoefficient.value = undefined;
-        for (const level of productPriceLevels.value) {
-          batchMarkupPrices.value[level.id] ??= { coefficient: '', price: '' };
-        }
-        for (const row of specRows.value) {
-          const defaults = createMarkupEditors();
-          for (const [key, editor] of Object.entries(defaults)) {
-            const id = Number(key);
-            if (!row.markupPrices[id]) {
-              row.markupPrices[id] = editor;
-              const cost = decimalNumber(row.cost);
-              if (formPageMode.value === 'create' && cost !== null && editor.coefficient)
-                editor.price = (cost * Number(editor.coefficient)).toFixed(2);
-            }
-          }
-        }
-      })
-      .finally(() => {
-        priceConfigurationRefresh = undefined;
-      });
-  return priceConfigurationRefresh;
-};
-const guidePriceSettingCoefficient = ref<number>();
 const dataItems = ref<StockItem[]>([]);
 const shelfErrors = reactive<Record<number, string>>({});
 const categoryCascaderOptions = computed<CategoryCascaderOption[]>(() => {
@@ -1685,26 +1539,11 @@ const createEmptyBatchFillForm = (): BatchFillForm => ({
   cost: '',
   guideCoefficient: '',
   guide: '',
-  level1Coefficient: '',
-  level1: '',
-  level2Coefficient: '',
-  level2: '',
-  level3Coefficient: '',
-  level3: '',
   quantity: null,
 });
 const batchFillForm = reactive<BatchFillForm>(createEmptyBatchFillForm());
 const batchFillSubmitted = ref(false);
 const batchSalesAttributes = ref<Record<string, string>>({});
-const batchMarkupPrices = ref<
-  Record<
-    number,
-    {
-      coefficient: string;
-      price: string;
-    }
-  >
->({});
 const templateAttributeFields = computed(() =>
   buildFinishedStockTemplateFields(
     selectedCategoryId.value,
@@ -2019,11 +1858,9 @@ const loadInventoryData = async () => {
   if (!finishedTabs.value.length) return;
   const request = listRequest.start();
   try {
-    const [options, products, markupResult, , bindings] = await Promise.all([
+    const [options, products, bindings] = await Promise.all([
       listFinishedProductFormOptions(),
       listFinishedProducts(),
-      Promise.resolve([]),
-      Promise.resolve(undefined),
       listFinishedProductTemplateAttributes(),
     ]);
     if (!request.current()) return;
@@ -2031,8 +1868,6 @@ const loadInventoryData = async () => {
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
     productSuppliers.value = options.suppliers;
-    markupConfigurations.value = markupResult;
-    guidePriceSettingCoefficient.value = undefined;
     dataItems.value = products.map(toStockItem);
     selectedKeys.value = [];
   } catch (error) {
@@ -2207,12 +2042,6 @@ const requiredColumnTitle = (label: string) => () =>
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },
-    { colKey: 'guide', title: requiredColumnTitle('指导价'), minWidth: 148 },
-    ...productPriceLevels.value.map((item) => ({
-      colKey: `markup-${item.id}`,
-      title: requiredColumnTitle(item.name),
-      minWidth: 176,
-    })),
     { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
   ];
   const tailColumns: PrimaryTableCol<TableRowData>[] = [
@@ -2237,16 +2066,16 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
   return [
     ...orderedSpecColumns,
-    ...priceColumnsBase.filter((col) => !String(col.colKey).startsWith('markup-') && col.colKey !== 'guide'),
+    ...priceColumnsBase,
     ...remainingSalesColumns,
-    ...(!isOperationsEdit.value ? tailColumns : []),
+    ...tailColumns,
   ];
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
 const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
 const layeredSpecErrors = computed(() => {
   const errors = new Map<number, Record<string, string>>();
-  if (!specSubmitted.value || isOperationsEdit.value) return errors;
+  if (!specSubmitted.value) return errors;
   const fields = salesAttributeFields.value.filter(({ key }) => displayLayeredFields.value.includes(key));
   const activeIds = new Set(specRows.value.map(({ id }) => id));
   const rows = salesSpecRows.value;
@@ -2274,7 +2103,7 @@ const styledSpecColumns = computed(() =>
 );
 const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
-  if (!editingProduct.value || isOperationsEdit.value) return widths;
+  if (!editingProduct.value) return widths;
   if (hasReactivatedSpecs.value) widths.set('specText', 144);
   widths.set('cost', 120);
   widths.set('quantity', 120);
@@ -2496,11 +2325,11 @@ const createSpecValue = (value = '', imageUploaded = false): SpecValue => ({
   value,
   imageUploaded,
 });
-const { createMarkupEditors, createBaseSpecRow, createEditSpecRows, createHistoricalSpecRow } = useFinishedStockSpecRows(
+const { createBaseSpecRow, createEditSpecRows, createHistoricalSpecRow } = useFinishedStockSpecRows(
   createDraftId,
   () => confirmedSpecMode.value,
-  () => guidePriceSettingCoefficient.value,
-  () => productPriceLevels.value,
+  () => undefined,
+  () => [],
 );
 const archivedSpecs = computed(() => editingProduct.value?.specChanges?.filter((task) => task.state === 'removed') ?? []);
 const activeSpecDimensions = computed(() => {
@@ -2574,7 +2403,7 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   if (route.query.form !== mode) {
     router.replace({ path: productListPath.value, query: { form: mode } });
   }
-  activeFormSection.value = isOperationsEdit.value ? 'sales' : 'description';
+  activeFormSection.value = 'description';
   submitAttempted.value = false;
   newSpecsAwaitingSubmit.value = false;
   resetProductForm(productForm, createEmptyProductForm());
@@ -2582,7 +2411,6 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
   originalSpecRows.value = [];
   stagedRemovalPeers.value.clear();
   deletedSpecDrafts.value.clear();
-  priceRows.value = [];
   confirmedSpecMode.value = 'single';
   confirmedLayeredFields.value = [];
   confirmedSpecDimensions.value = [];
@@ -2618,7 +2446,6 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
     }
     confirmedImageField.value = null;
     originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));
-    priceRows.value = specRows.value.map(specToPriceRow);
     const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);
     mainImageSlots.value = Array.from({ length: 5 }, (_, index) =>
       imageIds[index]
@@ -2667,13 +2494,10 @@ const releasePendingProductMedia = (media: AdminMediaValue) => {
   void releaseTemporaryFinishedProductMedia(mediaId);
 };
 const {
-  formatDecimalValue,
   decimalNumber,
   handleSpecCostChange,
-  handleSpecCoefficientChange,
-  handleSpecPriceChange,
   handleBatchCostChange,
-} = useFinishedStockPriceEditor(() => productPriceLevels.value, batchFillForm, batchMarkupPrices);
+} = useFinishedStockPriceEditor(() => [], batchFillForm, ref({}));
 const {
   specFormMode,
   specModeChanged,
@@ -2708,7 +2532,6 @@ const {
   specStructureLocked,
   lockedLayeredValueIds,
   confirmCreateSpec: confirmSpecDraft,
-  specToPriceRow,
 } = useFinishedStockSpecDialog({
   onValidationFailed: () => rejectFormSubmission(specFormRoot.value),
   validateAttributeDrafts,
@@ -2725,9 +2548,7 @@ const {
   confirmedLayeredFields,
   confirmedSpecDimensions,
   confirmedImageField,
-  priceRows,
   salesAttributeFields,
-  refreshPriceConfigurations,
   createSingleSpecItem,
   createSpecValue,
   createBaseSpecRow,
@@ -2753,9 +2574,6 @@ const closePriceDrawer = () => {
 const resetBatchFillState = () => {
   batchFillSubmitted.value = false;
   batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));
-  batchMarkupPrices.value = Object.fromEntries(
-    productPriceLevels.value.map((level) => [level.id, { coefficient: '', price: '' }]),
-  );
   batchFilterFields.value.forEach((field) => {
     batchFillFilters[field] = [];
   });
@@ -2771,16 +2589,7 @@ const clearBatchFilterField = (field: BatchFilterField) => {
 const savePriceDrawer = () => {
   {
     batchFillSubmitted.value = true;
-    const priceInputs = [
-      batchFillForm.cost,
-      batchFillForm.guideCoefficient,
-      batchFillForm.guide,
-      ...productPriceLevels.value.flatMap((level) => {
-        const editor = batchMarkupPrices.value[level.id];
-        return [editor.coefficient, editor.price];
-      }),
-    ];
-    if (priceInputs.some((value) => String(value ?? '').trim() && !isValidSpecPriceNumber(value))) {
+    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {
       return rejectFormSubmission(priceFormRoot.value);
     }
     if (batchFillForm.quantity != null && !isPositiveIntegerQuantity(batchFillForm.quantity)) {
@@ -2807,27 +2616,6 @@ const savePriceDrawer = () => {
         ? {
             ...row,
             ...attributes,
-            markupPrices: Object.fromEntries(
-              productPriceLevels.value.map((level) => {
-                const original = row.markupPrices[level.id];
-                const input = batchMarkupPrices.value[level.id];
-                const cost = decimalNumber(batchFillForm.cost || row.cost);
-                const editor = { ...original };
-                if (input.coefficient || input.price) {
-                  editor.priceSource = 'manual';
-                  editor.sourceConfigurationId = undefined;
-                }
-                if (input.coefficient) editor.coefficient = input.coefficient;
-                if (input.price) {
-                  editor.price = input.price;
-                  if (!input.coefficient && cost !== null && cost > 0)
-                    editor.coefficient = (Number(input.price) / cost).toFixed(2);
-                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {
-                  editor.price = (cost * Number(editor.coefficient)).toFixed(2);
-                }
-                return [level.id, editor];
-              }),
-            ),
             cost: batchFillForm.cost || row.cost,
             guideCoefficient:
               batchFillForm.guideCoefficient ||
@@ -2844,17 +2632,10 @@ const savePriceDrawer = () => {
                     Number(batchFillForm.guideCoefficient || row.guideCoefficient)
                   ).toFixed(2)
                 : row.guide),
-            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,
-            level1: batchFillForm.level1 || row.level1,
-            level2Coefficient: batchFillForm.level2Coefficient || row.level2Coefficient,
-            level2: batchFillForm.level2 || row.level2,
-            level3Coefficient: batchFillForm.level3Coefficient || row.level3Coefficient,
-            level3: batchFillForm.level3 || row.level3,
             quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;
     });
-    priceRows.value = specRows.value.map(specToPriceRow);
     adminFeedback.success(`已批量填充 ${matchedIds.size} 条规格`);
   }
   closePriceDrawer();
@@ -2925,7 +2706,6 @@ const cancelSpecReactivation = (row: SpecRow) => {
 };
 const validateProductForm = () => {
   if (
-    !isOperationsEdit.value &&
     (editingProduct.value
       ? !editingProduct.value.attributeTemplateSnapshot
       : !newProductBindings.value[0]?.templateVersionId)
@@ -2941,12 +2721,12 @@ const validateProductForm = () => {
   const issues = finishedStockFormIssues({
     commodityLabel: commodity.shortLabel,
     client: 'supply-chain',
-    operationsEdit: isOperationsEdit.value,
+    operationsEdit: false,
     specMode: confirmedSpecMode.value,
     specDimensionsCount: confirmedSpecDimensions.value.length,
     layeredFields: confirmedLayeredFields.value,
     specRows: specRows.value,
-    priceLevelIds: productPriceLevels.value.map((level) => level.id),
+    priceLevelIds: [],
     form: productForm,
     attributeFields: attributeFields.value,
     salesAttributeFields: salesAttributeFields.value,
@@ -2955,7 +2735,6 @@ const validateProductForm = () => {
     categoryId: selectedCategoryId.value,
     editingProduct: editingProduct.value != null,
     previousProduct: editingProduct.value ?? undefined,
-    guidePriceSettingCoefficient: guidePriceSettingCoefficient.value,
   });
   for (const field of attributeFields.value) {
     const message = attributeMessage(field, productForm[field.key]);
@@ -3027,17 +2806,6 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     },
   }),
 });
-const buildOperationsPricePayload = (): Pick<
-  FinishedProductPayload,
-  'name' | 'status' | 'guidePrices' | 'markupPrices'
-> =>
-  buildFinishedOperationsPricePayload({
-    name: editingProduct.value!.name,
-    status: editingProduct.value!.status,
-    specRows: specRows.value,
-    priceLevels: productPriceLevels.value,
-    variantLabel: specVariantLabel,
-  });
 const upsertStockItem = (record: FinishedProductRecord) => {
   const nextItem = toStockItem(record);
   const index = dataItems.value.findIndex((item) => item.id === record.id);
@@ -3074,21 +2842,6 @@ const productFieldErrors = useBoundServerFields(formPageVisible, productFormRoot
 const submitProductForm = async () => {
   newSpecsAwaitingSubmit.value = false;
   submitAttempted.value = true;
-  if (isOperationsEdit.value && editingProduct.value) {
-    const issues = validateProductForm();
-    if (issues.length) return rejectProductForm(issues);
-    saving.value = true;
-    try {
-      upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));
-      formPageVisible.value = false;
-      adminFeedback.actionSuccess({ action: '修改' });
-    } catch (error) {
-      adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));
-    } finally {
-      saving.value = false;
-    }
-    return;
-  }
   if (detailMediaUploading.value) {
     adminFeedback.warning('请等待详情媒体上传完成');
     return;
@@ -3195,7 +2948,6 @@ const detailAttributeNames = computed(() => {
 const openProductEditor = async (row: StockItem) => {
   const request = preparation.start();
   try {
-    await refreshPriceConfigurations();
     const latest = (await listFinishedProducts()).find((product) => product.id === row.id);
     if (!request.current()) return;
     if (!latest) {
@@ -3215,16 +2967,12 @@ const detailIndicator = detailRequest.indicator;
 const openProductDetail = async (row: StockItem) => {
   const request = detailRequest.start();
   try {
-    const [latest, levels] = await Promise.all([
-      listFinishedProducts().then((products) => products.find((product) => product.id === row.id)),
-      Promise.resolve(null),
-    ]);
+    const latest = (await listFinishedProducts()).find((product) => product.id === row.id);
     if (!request.current()) return;
     if (!latest) {
       adminFeedback.error('商品不存在，请刷新列表');
       return;
     }
-    if (levels) enabledPriceLevels.value = levels;
     detailProduct.value = toStockItem(latest);
     detailDialogVisible.value = true;
   } catch {

@@ -36,16 +36,7 @@ export type FormSectionKey = 'description' | 'base' | 'sales';
 export type SpecMode = 'single' | 'layered';
 export type LayeredSpecField = 'material' | 'length' | 'color' | 'size' | `attribute_${number}`;
 export type BatchFilterField = 'specText' | LayeredSpecField;
-export type DecimalField =
-  | 'cost'
-  | 'guideCoefficient'
-  | 'guide'
-  | 'level1Coefficient'
-  | 'level1'
-  | 'level2Coefficient'
-  | 'level2'
-  | 'level3Coefficient'
-  | 'level3';
+export type DecimalField = 'cost' | 'guideCoefficient' | 'guide';
 export type ConfirmType =
   | 'shelf'
   | 'delete'
@@ -152,18 +143,11 @@ export interface SpecRow extends TableRowData {
   colorImage: boolean;
   size: string;
   sizeImage: boolean;
-  costCoefficient: string;
   cost: string;
   guideCoefficient: string;
   guide: string;
   guidePriceSource?: 'auto' | 'manual';
   exactGuideCoefficient?: number;
-  level1Coefficient: string;
-  level1: string;
-  level2Coefficient: string;
-  level2: string;
-  level3Coefficient: string;
-  level3: string;
   quantity: number | null;
   markupPrices: Record<
     number,
@@ -175,36 +159,10 @@ export interface SpecRow extends TableRowData {
     }
   >;
 }
-export interface PriceRow extends TableRowData {
-  id: number;
-  mode: SpecMode;
-  specText: string;
-  material: string;
-  length: string;
-  color: string;
-  size: string;
-  stock: number;
-  costCoefficient: string;
-  cost: string;
-  guideCoefficient: string;
-  guide: string;
-  level1Coefficient: string;
-  level1: string;
-  level2Coefficient: string;
-  level2: string;
-  level3Coefficient: string;
-  level3: string;
-}
 export interface BatchFillForm {
   cost: string;
   guideCoefficient: string;
   guide: string;
-  level1Coefficient: string;
-  level1: string;
-  level2Coefficient: string;
-  level2: string;
-  level3Coefficient: string;
-  level3: string;
   quantity: number | null;
 }
 export interface SingleSpecItem {
