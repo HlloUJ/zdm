@@ -67,13 +67,12 @@ import { AdminMediaPreviewDialog } from '@/components/foundation';
 import { useSalesOrderImage } from '@/composables/useSalesOrderImage';
 import defaultProductImage from '@/pages/store-services/default-image.png';
 import type { SalesOrderLine, ServiceStatus } from '@/services/storeSalesOrders';
+import { orderLineGroup } from './lineOrder';
 import OrderLinePhoto from './OrderLinePhoto.vue';
 
 const props = defineProps<{ lines: SalesOrderLine[] }>();
 function group(line: SalesOrderLine) {
-  if (line.manualEntry) return 2;
-  if (line.sourceType === 'service') return 3;
-  return line.sourceType === 'accessory' ? 1 : 0;
+  return orderLineGroup(line.sourceType, line.manualEntry);
 }
 const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - group(b)));
 const stages = {
