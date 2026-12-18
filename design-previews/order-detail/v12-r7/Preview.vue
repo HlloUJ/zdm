@@ -154,17 +154,20 @@ async function jump(id:number){
    </template>
    <section v-if="current.cases.length" class="case-history" aria-label="售后信息">
     <t-tabs default-value="after-sales" :key="item.id">
-     <template #action>
-      <div class="case-meta">
-       <span v-if="current.active" class="wait">{{current.active}} 次处理中</span>
-       <span v-if="current.returned">已退 {{current.returned}} 件</span>
-      </div>
+     <template v-if="current.active" #action>
+      <div class="case-meta"><span class="wait">{{current.active}} 次处理中</span></div>
      </template>
      <t-tab-panel value="after-sales">
       <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>
       <div class="case-line labels"><span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span><span>操作</span></div>
       <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
-       <span>{{r.id}}</span><span>{{r.kind}}</span><span>{{r.items[item.id]}} 件</span>
+       <span>{{r.id}}</span>
+       <span class="case-kind">
+        <t-tag v-if="r.kind==='退货' || r.kind==='换货'" size="small" variant="light"
+          :theme="r.kind==='退货' ? 'warning' : 'primary'">{{r.kind}}</t-tag>
+        <template v-else>{{r.kind}}</template>
+       </span>
+       <span>{{r.items[item.id]}} 件</span>
        <span>2026-{{r.time}}</span><span :class="r.tone==='active'?'wait':'done'">{{r.state}}</span>
        <span><t-button theme="primary" variant="text" size="small" @click="act('售后详情',[r])">详情</t-button></span>
       </div>

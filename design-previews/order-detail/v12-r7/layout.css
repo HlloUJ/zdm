@@ -30,11 +30,14 @@
 .detail .hero { padding-bottom: 10px; }
 .case-history { min-width: 0; }
 .case-label, .case-meta { font-size: var(--td-font-size-body-small); }
+.case-history .t-tabs__operations--right {
+  /* Include the native 1px baseline in the tab header's height. */
+  inset-block: 0;
+  box-sizing: border-box;
+}
 .case-meta {
-  height: 48px;
   display: flex;
   align-items: center;
-  gap: 12px;
   white-space: nowrap;
   color: var(--td-text-color-secondary);
 }
@@ -43,3 +46,10 @@
 @media (max-width: 1190px) {
   .case-history .t-tabs__nav-item-wrapper { padding-inline: 3px; margin-inline: 2px; }
 }
+
+.catalog .product + .product { box-shadow: none; }
+.catalog .product + .product,
+.case-history .case-row + .case-row {
+  border-top: 1px dashed var(--td-component-border);
+}
+.case-kind { display: flex; align-items: center; }

@@ -67,6 +67,29 @@ try{
    return [...bar.querySelectorAll('button,h1,.t-tag,.t-button__text,.t-icon')].map(el=>[el.textContent, center(el)-center(bar)])
   })
   assert.ok(offsets.every(([,dy])=>Math.abs(dy)<=1),JSON.stringify(offsets))
+  const separators=await get('.catalog .product + .product, .case-row + .case-row').evaluateAll(rows =>
+    rows.every(row=>getComputedStyle(row).borderTopStyle==='dashed' && getComputedStyle(row).boxShadow==='none'))
+  assert.ok(separators)
+  assert.ok(await get('.labels').evaluateAll(rows=>rows.every(row=>getComputedStyle(row).borderBottomStyle==='solid')))
+  if(await get('.case-history').count()){
+   assert.doesNotMatch(await get('.case-history').innerText(),/已退/)
+   const line=await get('.case-history .t-tabs__nav').evaluate(nav=>{
+    const track=nav.querySelector('.t-tabs__nav-container')
+    const rule=getComputedStyle(track,'::after')
+    const action=nav.querySelector('.t-tabs__operations--right')
+    const bounds=nav.getBoundingClientRect()
+    const rect=track.getBoundingClientRect()
+    const right=action?.getBoundingClientRect()
+    return {
+     full: Math.abs(rect.left-bounds.left)<1 && Math.abs(rect.bottom-bounds.bottom)<1 &&
+       Math.abs(parseFloat(rule.width)-rect.width)<1 && rule.height==='1px' && rule.bottom==='0px',
+     joined: right?.width ? Math.abs(right.right-bounds.right)<1 && Math.abs(right.bottom-bounds.bottom)<1 &&
+       right.left<=rect.right+1 && getComputedStyle(action).borderBottomColor===rule.backgroundColor &&
+       getComputedStyle(action).borderBottomWidth==='1px' : Math.abs(rect.right-bounds.right)<1
+    }
+   })
+   assert.deepEqual(line,{full:true,joined:true})
+  }
   if (await get('.case-meta span').count()) {
    const label=await get('.case-label').first().boundingBox()
    const meta=await get('.case-meta span').first().boundingBox()
@@ -171,8 +194,13 @@ try{
  assert.deepEqual(await get('#line-1 .product-tags .t-tag').allTextContents(),['手动添加','定制'])
  assert.deepEqual(await get('#line-3 .product-tags .t-tag').allTextContents(),['定制'])
  assert.equal(await get('#line-8 .product-tags').count(),0)
- assert.deepEqual(await get('.case-row span:nth-child(2)').allTextContents(),['退货','换货','换货'])
+ assert.deepEqual(await get('.case-row > .case-kind').allTextContents(),['退货','换货','换货'])
  assert.equal(await get('#line-1 .case-count').innerText(),'—')
+ assert.equal(await get('.case-meta').count(),0)
+ const tags = await get('.case-kind .t-tag').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor))
+ assert.equal(tags.length,3)
+ assert.notEqual(tags[0],tags[1])
+ assert.equal(tags[1],tags[2])
  await layout(1505)
  assert.deepEqual(await get('.case-label').allTextContents(),['售后 (3)'])
  await shot('12-returned')
