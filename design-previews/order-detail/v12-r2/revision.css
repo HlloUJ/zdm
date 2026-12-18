@@ -2,7 +2,7 @@
 .admin-layout .page .order,
 .admin-layout .page .order :is(h1, h2, h3, .funds b, .totals strong, .overview, .overview strong, .line, .name, .t-button__text),
 .t-popup .t-dropdown__item-content,
-.t-dialog .t-dialog__header-content,
+.t-dialog:not(.zdm-media-preview) .t-dialog__header-content,
 .t-dialog .popup,
 .t-dialog .popup .t-button__text {
   font-size: var(--td-font-size-body-small);
