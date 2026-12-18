@@ -24,3 +24,15 @@ export const filters = [
   {key:'keyword',label:'订单',searchScope:'订单号/客户姓名/联系电话'},
   ...['负责人','收款状态','异常'].map((label,i)=>({key:['owner','payment','warning'][i],label,kind:'select' as const,options:[]})),
 ];
+
+// 模拟当前门店“款项配置”可用选项，和服务层的 /options 结构一致。
+export const paymentNames = types.map((name,i)=>({id:String(i+1),name,version:1}));
+export function withMoreGoods(order:Order):Order {
+  const names=['亚麻桌旗','棉麻坐垫','陶瓷餐盘','玻璃花瓶','藤编收纳篮','实木托盘','隔热餐垫','竹制果盘','黄铜烛台','印花桌布','木纹杯垫','玻璃水壶'];
+  const lines=order.lines.map(line=>({...line}));
+  const amount=names.length*50;
+  lines[0].price-=amount;
+  lines[0].amount-=amount;
+  names.forEach((name,i)=>lines.push({...lines[0],name,id:String(i+2),sku:'DEMO'+i,specification:'标准款',price:50,amount:50}));
+  return {...order,lines,quantity:order.quantity+names.length,pending:order.pending+names.length};
+}

@@ -10,9 +10,12 @@ import {adminMenuEntries} from '@/services/adminPermissions';
 import {statuses} from '@/pages/order/status';
 import OrderSummary from './OrderSummary.vue';
 import Payment from './Payment.vue';
-import {filters,rows,money} from './data';
+import {filters,rows as samples,money,paymentNames,withMoreGoods} from './data';
+import ReceiptDialog from './ReceiptDialog.vue';
 
 const plan=Number(document.body.dataset.plan);
+const rows=plan===1?[samples[0],withMoreGoods(samples[1])]:samples;
+const demo=ref(true);
 const visible=ref(true);
 const order=ref(rows[0]);
 const confirmation=operationConfirmation('登记收款');
@@ -25,6 +28,7 @@ onMounted(()=>{
   if(plan===4) document.querySelector('.embedded')?.scrollIntoView({block:'nearest'});
 });
 function show(id:string) {
+  demo.value=false;
   order.value=rows.find(o=>o.id===id)!;
   form.value={...initial(),amount:'',method:'',nature:''};
   visible.value=true;
@@ -86,10 +90,11 @@ function submit(){
       </main>
     </div>
   </div>
-  <AdminFormDialog v-if="plan<=2" v-model:visible="visible" header="登记收款" :data="form" :width="plan===1?'min(870px,94vw)':'480px'"
-    :form-layout="plan===1?'custom':'single-column'" confirm-function="save" :confirmation="confirmation"
+  <ReceiptDialog v-if="plan===1 && visible" v-model:visible="visible" :order="order" :demo="demo" :names="paymentNames"/>
+  <AdminFormDialog v-if="plan===2" v-model:visible="visible" header="登记收款" :data="form" width="480px"
+    form-layout="single-column" confirm-function="save" :confirmation="confirmation"
     :confirm-btn="{disabled}" :close-on-overlay-click="false" destroy-on-close @confirm="submit">
-    <div :class="plan===1?'split':'stack'" class="zdm-admin-single-form">
+    <div class="stack zdm-admin-single-form">
       <OrderSummary :order="order" :plan="plan"/>
       <Payment v-model="form" :order="order" :plan="plan"/>
     </div>

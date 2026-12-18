@@ -1,20 +1,10 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>登记收款 · 五版对比</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#202633}
-nav{height:56px;display:flex;align-items:center;gap:18px;padding:0 24px;white-space:nowrap;overflow:auto;border-bottom:1px solid #ddd}
-a{color:#454b57;text-decoration:none;display:inline-flex;height:100%;align-items:center;border-bottom:3px solid transparent}
-a[aria-current],a:hover{color:#0052d9;border-color:currentColor}small{margin-left:auto;color:#616975}
-iframe{display:block;width:100%;height:calc(100vh - 56px);border:0}
-</style>
-<nav><b>登记收款</b><a href="#01">01 分栏弹框</a><a href="#02">02 单列弹框</a><a href="#03">03 右侧抽屉</a><a href="#04">04 单内展开</a><a href="#05">05 整页核对</a><small>仅模拟，不入账</small><a id="reset" href="#">重置演示</a></nav>
-<iframe title="收款方案"></iframe>
-<script>
-function show(){
-  const plan=/^#0[1-5]$/.test(location.hash)?location.hash:'#01';
-  document.querySelectorAll('a').forEach(a=>a.toggleAttribute('aria-current',a.hash===plan));
-  document.querySelector('iframe').src=plan.slice(1)+'.html';
-}
-onhashchange=show;document.getElementById('reset').onclick=e=>{e.preventDefault();show()};show();
-</script></html>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 · 登记收款 · 多笔收款预览（仅模拟）</title>
+  <link rel="stylesheet" href="receipt.css">
+</head>
+<body data-plan="1"><div id="app"></div><script src="receipt.js"></script></body>
+</html>

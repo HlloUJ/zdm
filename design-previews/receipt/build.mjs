@@ -28,11 +28,4 @@ await build({
   build:{outDir:review, emptyOutDir:false, reportCompressedSize:false, cssCodeSplit:false,
     lib:{entry:resolve(here,'main.ts'),formats:['iife'],name:'ReceiptPreview',fileName:()=>'receipt.js',cssFileName:'receipt'}}
 });
-for (let i=1;i<=5;i++) {
-  const no='0'+i;
-  await writeFile(resolve(review,no+'.html'), `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${no} · 登记收款 · 模拟预览</title><link rel="stylesheet" href="receipt.css"></head>
-<body data-plan="${i}"><div id="app"></div><script src="receipt.js"></script></body></html>`);
-}
-await copyFile(resolve(here,'index.html'),resolve(review,'index.html'));
+for(const name of ['index.html','01.html']) await copyFile(resolve(here,'index.html'),resolve(review,name));
