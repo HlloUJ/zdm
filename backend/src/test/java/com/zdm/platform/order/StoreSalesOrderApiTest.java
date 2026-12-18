@@ -470,7 +470,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     return ((com.fasterxml.jackson.databind.node.ObjectNode) data).put("context", CONTEXT);
   }
 
-  @Test void updateKeepsOriginalOrderAndReassignsOnlyToAnotherMatchingCustomer() throws Exception {
+  @Test void updateKeepsOriginalOrderAndLinksNewOrExistingCustomersWithoutChangingProfiles() throws Exception {
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, SAMPLE)))
         .andExpect(status().isOk());
     jdbc.update("UPDATE store_sales_orders SET net_received_amount=2");
@@ -491,8 +491,15 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     buyerInput.put("name","新姓名").put("phone","13900002222");
     mvc.perform(put(BASE+"/"+id).contentType("application/json").content(draft.toString()))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.number").value(original.get("order_no")));
-    assertEquals(buyer, jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class));
-    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE id=? AND name='新姓名' AND phone='13900002222'",Integer.class,buyer));
+    long linked = jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class);
+    assertTrue(linked != buyer);
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_customers WHERE id=? AND store_id=96001 AND owner_account_id=96001
+          AND name='新姓名' AND phone='13900002222'
+        """, Integer.class, linked));
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_customers WHERE id=? AND name='王女士' AND phone='13800008888'
+        """, Integer.class, buyer));
     assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_lines WHERE id=? AND quantity=3 AND customized AND line_amount=15",Integer.class,lineId));
     assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE total_amount=15 AND recipient_name='李先生'",Integer.class));
     mvc.perform(put(BASE+"/"+id).contentType("application/json").content(draft.toString()))
@@ -500,6 +507,9 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     var rename = editDraft(id);
     ((com.fasterxml.jackson.databind.node.ObjectNode) rename.get("contact")).put("name","更名");
     mvc.perform(put(BASE+"/"+id).contentType("application/json").content(rename.toString())).andExpect(status().isOk());
+    assertEquals(linked, jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class));
+    assertEquals("更名", jdbc.queryForObject("SELECT customer_name FROM store_sales_orders", String.class));
+    assertEquals("新姓名", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?", String.class, linked));
     jdbc.update("""
         INSERT INTO store_customers(tenant_id,store_id,owner_account_id,name,phone,remark,requirement,status)
         VALUES(1,96001,96001,'已有客户','13900003333','保留备注','','archived')
@@ -508,12 +518,50 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     ((com.fasterxml.jackson.databind.node.ObjectNode) transfer.get("contact")).put("phone","13900003333").put("name","下单快照");
     mvc.perform(put(BASE+"/"+id).contentType("application/json").content(transfer.toString())).andExpect(status().isOk());
     assertEquals(original, jdbc.queryForMap(protectedFields));
-    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001",Integer.class));
-    assertEquals("更名", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?",String.class,buyer));
+    assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+    assertEquals("王女士", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?", String.class, buyer));
+    assertEquals("新姓名", jdbc.queryForObject("SELECT name FROM store_customers WHERE id=?", String.class, linked));
     assertEquals(1, jdbc.queryForObject("""
         SELECT COUNT(*) FROM store_sales_orders o JOIN store_customers c ON c.id=o.customer_id
         WHERE c.name='已有客户' AND c.status='archived' AND c.remark='保留备注' AND o.customer_name='下单快照'
         """,Integer.class));
+  }
+
+  @Test void editingOneOrderPreservesTheSharedCustomerAndOtherOrdersAfterProfileCorrection() throws Exception {
+    String input = cashierOrder(CONTEXT, SAMPLE);
+    mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+    long id = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    long buyer = jdbc.queryForObject("SELECT customer_id FROM store_sales_orders", Long.class);
+    mvc.perform(post(BASE).contentType("application/json").content(input.replace("0bea3683", "0bea3684")))
+        .andExpect(status().isOk());
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id=?", Integer.class, buyer));
+    String otherOrder = "SELECT * FROM store_sales_orders WHERE id<>?";
+    var other = jdbc.queryForMap(otherOrder, id);
+    // A separate customer-management edit makes the order phone differ from the live customer phone.
+    jdbc.update("UPDATE store_customers SET name='客户档案',phone='13900007777',remark='保留备注' WHERE id=?", buyer);
+    String profile = "SELECT * FROM store_customers WHERE id=?";
+    var corrected = jdbc.queryForMap(profile, buyer);
+    identity(STORE, "admin", "self", PENDING, EDIT);
+    var shipping = editDraft(id);
+    ((com.fasterxml.jackson.databind.node.ObjectNode) shipping.get("contact")).put("recipientPhone", "13900009999");
+    mvc.perform(put(BASE+"/"+id).contentType("application/json").content(shipping.toString())).andExpect(status().isOk());
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders WHERE id=? AND customer_id=? AND customer_phone='13800008888'
+          AND customer_name='王女士' AND recipient_phone='13900009999'
+        """, Integer.class, id, buyer));
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+    assertEquals(corrected, jdbc.queryForMap(profile, buyer));
+
+    var changePhone = editDraft(id);
+    ((com.fasterxml.jackson.databind.node.ObjectNode) changePhone.get("contact")).put("phone", "13900009999");
+    mvc.perform(put(BASE+"/"+id).contentType("application/json").content(changePhone.toString())).andExpect(status().isOk());
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders o JOIN store_customers c ON c.id=o.customer_id
+        WHERE o.id=? AND c.id<>? AND c.phone='13900009999' AND o.customer_phone=c.phone AND c.name='王女士'
+        """, Integer.class, id, buyer));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_customers WHERE store_id=96001", Integer.class));
+    assertEquals(corrected, jdbc.queryForMap(profile, buyer));
+    assertEquals(other, jdbc.queryForMap(otherOrder, id));
   }
 
   @Test void legacyOrderLinksOrCreatesOnlyWithinTheSelectedOwnersCustomers() throws Exception {

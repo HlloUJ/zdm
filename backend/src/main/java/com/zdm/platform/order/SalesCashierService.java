@@ -305,21 +305,16 @@ public class SalesCashierService {
         savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
   }
 
-  private long editCustomer(CurrentIdentity store, Header order, long owner, Contact contact) {
-    // Resolve within the destination roster. Never move or rewrite a previous owner's customer.
-    if (owner != order.owner() || order.customer() == null) {
+  private long customerForOrderEdit(CurrentIdentity store, Header order, long owner, Contact contact) {
+    // Compare with the order snapshot. The customer profile may have been corrected independently.
+    if (order.customer() == null || owner != order.owner() || !contact.phone().equals(order.contact().phone())) {
       return linkCustomer(store, owner, contact);
     }
-    Customer match = findCustomer(store, order.owner(), contact.phone(), true);
-    if (match != null && !Objects.equals(order.customer(), match.id())) return match.id();
     if (jdbc.queryForList("""
         SELECT id FROM store_customers WHERE id=? AND tenant_id=? AND store_id=? AND owner_account_id=? FOR UPDATE
         """, Long.class, order.customer(), store.tenantId(), store.storeId(), order.owner()).isEmpty()) {
       throw new IllegalArgumentException("关联客户的负责人已变化，请核对客户资料");
     }
-    jdbc.update("""
-        UPDATE store_customers SET name=?,phone=? WHERE id=? AND tenant_id=? AND store_id=? AND owner_account_id=?
-        """, contact.name(), contact.phone(), order.customer(), store.tenantId(), store.storeId(), order.owner());
     return order.customer();
   }
 
@@ -344,7 +339,7 @@ public class SalesCashierService {
     Map<Long, SavedLine> saved = savedLines(orderId, true);
     List<Line> lines = resolveLines(store, input.lines(), saved);
     BigDecimal total = total(lines);
-    long customerId = editCustomer(store, order, owner, contact);
+    long customerId = customerForOrderEdit(store, order, owner, contact);
     jdbc.update("""
         UPDATE store_sales_orders SET owner_account_id=?,owner_name=?,total_amount=?,order_note=?,
           customer_id=?,customer_name=?,customer_phone=?,
