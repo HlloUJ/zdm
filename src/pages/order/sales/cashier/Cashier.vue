@@ -15,13 +15,14 @@
       <header class="cashier-header">
         <h1 class="cashier-header__brand"><CashierBrand /></h1>
         <div class="cashier-header__actions">
+          <span v-if="edit">编辑订单 {{ edit.number }}</span>
           <t-button theme="default" variant="text" size="large" :disabled="saving" @click="emit('exit')">退出（或按ESC键）</t-button>
         </div>
       </header>
 
       <div class="cashier__body">
         <CheckoutPage v-if="started" v-show="reviewOpen" :context="context" :lines="order" :total="total"
-          :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
+          :edit="edit" :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
         <div v-show="!reviewOpen" class="ds-workspace cashier__bundle-workspace">
           <section
             class="ds-pane ds-catalog-pane"
@@ -76,6 +77,7 @@
           </section>
 
           <BundleOrderPanel
+            :editing="!!edit"
             :lines="order"
             :total="total"
             :drop-active="overZone === 'selected'"
@@ -115,8 +117,8 @@ import CatalogQuery from './CatalogQuery.vue';
 import CatalogSearchResults from './CatalogSearchResults.vue';
 import ManualEntryDialog from './ManualEntryDialog.vue';
 import CheckoutPage from './CheckoutPage.vue';
-import type { Checkout } from './api';
-import { createSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
+import type { Checkout, EditOrder } from './api';
+import { createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
   catalogOrderLine, defaultQuery, maxQuantity, specName,
   type ManualEntry, type OrderLine, type Product, type Query, type Spec,
@@ -128,11 +130,11 @@ import './cashier.css';
 type DropZone = 'catalog' | 'selected';
 type DragSource = { from: 'catalog'; spec: Spec } | { from: 'selected'; lineId: string };
 
-const props = defineProps<{ context: string; attach: () => HTMLElement; closing: boolean }>();
-const emit = defineEmits<{ exit: []; 'order-created': [] }>();
+const props = defineProps<{ context: string; edit?: EditOrder; attach: () => HTMLElement; closing: boolean }>();
+const emit = defineEmits<{ exit: []; 'order-created': []; 'order-updated': [] }>();
 
 const query = ref(defaultQuery());
-const order = ref<OrderLine[]>([]);
+const order = ref<OrderLine[]>(props.edit?.lines.map(line => ({ ...line })) ?? []);
 const manualOpen = ref(false);
 const started = ref(false);
 const reviewOpen = ref(false);
@@ -206,10 +208,20 @@ async function confirmOrder(checkout: Checkout) {
     adminFeedback.error('订单总价超出可保存范围');
     return;
   }
-  const draft = JSON.stringify([checkout, order.value]);
-  if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
   saving.value = true;
   try {
+    if (props.edit) {
+      await updateSalesOrder(props.context, props.edit, checkout, order.value);
+      if (!active) return;
+      order.value.forEach(revokeImage);
+      order.value = [];
+      adminFeedback.success('订单修改成功');
+      emit('exit');
+      emit('order-updated');
+      return;
+    }
+    const draft = JSON.stringify([checkout, order.value]);
+    if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
     await createSalesOrder(props.context, submission.id, checkout, order.value);
     if (!active) return;
     reviewOpen.value = false;
@@ -224,7 +236,7 @@ async function confirmOrder(checkout: Checkout) {
     adminFeedback.success('订单创建成功');
     emit('order-created');
   } catch (error) {
-    if (active) adminFeedback.actionError({ action: '创建', target: '订单', error, fallback: '请稍后重试' });
+    if (active) adminFeedback.actionError({ action: props.edit ? '修改' : '创建', target: '订单', error, fallback: '请稍后重试' });
   } finally {
     saving.value = false;
   }

@@ -384,6 +384,113 @@ function trackSalesOrderWrites(page: Page) {
   return writes;
 }
 
+test('editing a pending order restores saved lines and checkout, exits without writing and saves only by PUT', async ({ page }) => {
+  await setup(page);
+  const original = salesOrderFixture(1);
+  await installSalesOrdersMock(page, [original]);
+  const contact = {
+    name: '张三', phone: '13800000001', recipientName: '李四', recipientPhone: '13800000002',
+    regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号',
+  };
+  const data = {
+    id: original.id, number: original.number, ownerAccountId: '8', ownerName: original.ownerName, version: 'v1',
+    contact, note: '预约配送', lines: [{
+      lineId: '91', product: 'finished:22', spec: 'finished:22:33', imageUrl: null, manualEntry: false,
+      name: '原单商品', specification: '白色', quantity: 2, cents: 5200, customized: true,
+    }],
+  };
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [{ id: '8', name: original.ownerName }] } }));
+  await page.route('**/api/store/sales-orders/1/edit?**', route => route.fulfill({ json: { code: 0, data } }));
+  const writes = trackSalesOrderWrites(page);
+  const updates: unknown[] = [];
+  await page.route('**/api/store/sales-orders/1', route => {
+    updates.push({ method: route.request().method(), body: route.request().postDataJSON() });
+    return route.fulfill({ json: { code: 0, data: { id: original.id, number: original.number } } });
+  });
+  await page.goto(salesPage);
+  const card = page.locator('.order-card');
+  await expect(card.locator('header').getByRole('button', { name: '详情' })).toBeVisible();
+  await expect(card.locator('.business-intro .order-toggle')).toHaveText('展开');
+  const cashier = page.locator('.cashier');
+  async function openEdit() {
+    await card.locator('header').getByRole('button', { name: '操作' }).click();
+    await page.locator('.t-dropdown__item:visible').filter({ hasText: '编辑订单' }).click();
+    await expect(cashier).toContainText(original.number);
+    await expect(cashier.locator('[data-order-total]')).toContainText('104.00');
+    await cashier.getByRole('button', { name: '核对订单' }).click();
+  }
+  await openEdit();
+  const review = cashier.locator('.cashier-checkout');
+  const phone = review.locator('.buyer input').first();
+  await expect(phone).toHaveValue(contact.phone);
+  await expect(review.locator('.receiver input').last()).toHaveValue(contact.recipientPhone);
+  await expect(review.locator('.checkout-owner .t-input__inner')).toHaveValue(original.ownerName);
+  await expect(review.locator('textarea').first()).toHaveValue(data.note);
+  await expect(review.locator('.goods')).toContainText('原单商品');
+  await expect(review.locator('.goods')).toContainText('定制');
+  await phone.fill('13900000000');
+  await cashier.getByRole('button', { name: '退出（或按ESC键）' }).click();
+  await expect(cashier).toHaveCount(0);
+  expect(writes).toEqual([]);
+  await openEdit();
+  await expect(phone).toHaveValue(contact.phone);
+  await phone.fill('13900000003');
+  await review.getByRole('button', { name: '保存修改' }).click();
+  await expect(cashier).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  expect(updates).toEqual([{ method: 'PUT', body: {
+    context: '1:2:7', version: data.version, ownerAccountId: '8', note: data.note,
+    contact: { ...contact, phone: '13900000003' },
+    lines: [{ lineId: '91', product: 'finished:22', spec: 'finished:22:33', quantity: 2, cents: 5200, customized: true }],
+  } }]);
+});
+
+test('editing changes the responsible staff and groups checkout lines without rewriting the order sequence', async ({ page }) => {
+  const pending = 'store.order-management.sales.pending.';
+  await setup(page, 'store', ['view', 'edit', 'terms'].map(action => pending + action));
+  const original = salesOrderFixture(1);
+  await installSalesOrdersMock(page, [original]);
+  const contact = {
+    name: '原下单人', phone: '13800000001', recipientName: '收货人', recipientPhone: '13800000002',
+    regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号',
+  };
+  const lines = [
+    ['服务甲', 'service:1'], ['手工商品', null], ['配件甲', 'accessory:2'],
+    ['成品甲', 'finished:3'], ['服务乙', 'service:4'],
+  ].map(([name, product], index) => ({
+    lineId: String(index + 1), product, name, specification: '样品', imageUrl: null, manualEntry: !product,
+    spec: product?.startsWith('service:') ? product : product ? product + ':11' : null,
+    cents: 500, quantity: 1, customized: false,
+  }));
+  await page.route('**/api/store/sales-orders/1/edit?**', route => route.fulfill({ json: { code: 0, data: {
+    id: original.id, number: original.number, ownerAccountId: '8', ownerName: original.ownerName, version: 'v1',
+    contact, note: '', lines,
+  } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [{ id: '13', name: '小李' }] } }));
+  await page.route('**/api/store/sales-orders/1', route =>
+    route.fulfill({ json: { code: 0, data: { id: original.id, number: original.number } } }));
+  await page.goto(salesPage);
+  await page.locator('.order-card').getByRole('button', { name: '操作' }).click();
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '编辑订单' }).click();
+  await page.locator('.cashier').getByRole('button', { name: '核对订单' }).click();
+  const review = page.locator('.cashier-checkout');
+  await expect(review.locator('.goods .one-line__value')).toHaveText(['成品甲', '配件甲', '手工商品', '服务甲', '服务乙']);
+  const owner = review.locator('.checkout-owner .t-input__inner');
+  await expect(owner).toHaveValue(original.ownerName);
+  await owner.click();
+  await page.locator('.t-select-option:visible').filter({ hasText: '小李' }).click();
+  await expect(owner).toHaveValue('小李');
+  const saved = page.waitForRequest(req => req.url().endsWith('/api/store/sales-orders/1') && req.method() === 'PUT');
+  await review.getByRole('button', { name: '保存修改' }).click();
+  const body = (await saved).postDataJSON();
+  expect(body.ownerAccountId).toBe('13');
+  expect(body.contact).toEqual(contact);
+  expect(body.lines.map((line: { lineId: string }) => line.lineId)).toEqual(['1', '2', '3', '4', '5']);
+  await expect(page.locator('.cashier')).toHaveCount(0);
+});
+
 test('sales list opens details, keeps expansion and closes static actions without writing orders', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);

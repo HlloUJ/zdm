@@ -18,6 +18,7 @@
             :can="canOrderAction"
             :detail-id="detailId"
             @detail="openDetail"
+            @edit="openCashier"
             @back="detailId = undefined"
             :loading="reading.pending.value"
             :error="loadError"
@@ -38,7 +39,7 @@
       ref="cashierDock"
       :inert="!!cashierSession"
       :get-top-boundary="getTopNavBottom"
-      @open="openCashier"
+      @open="openCashier()"
     />
     <Transition name="ds-editor" @after-leave="finishCashierClose">
       <div
@@ -51,6 +52,8 @@
         <Cashier
           :key="cashierSession.id"
           :context="cashierSession.context"
+          :edit="cashierSession.edit"
+          @order-updated="load"
           :attach="() => cashierLayer!"
           :closing="cashierClosing"
           @exit="cashierClosing = true"
@@ -66,7 +69,7 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch 
 import type { PageInfo } from 'tdesign-vue-next';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
-import type { FilterValues, ListFilter } from '@/components/foundation';
+import { adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { getLoginUser } from '@/services/auth';
 import { hasPermission } from '@/services/adminPermissions';
@@ -81,6 +84,7 @@ import { statuses, type Status } from '../status';
 import SalesOrderList from '../prototype/SalesOrderList.vue';
 import { prefix, type SalesAction } from '../prototype/resources';
 import CashierDock from './CashierDock.vue';
+import { loadSalesOrder, type EditOrder } from './cashier/api';
 import Cashier from './cashier/Cashier.vue';
 
 const warningOptions = [
@@ -103,10 +107,9 @@ const scopeVerified = computed(isCurrentStoreScopeVerified);
 const canCreateOrder = computed(() => hasPermission(user.value, 'store.order-management.sales.pending.create'));
 const cashierDock = ref<InstanceType<typeof CashierDock>>();
 const cashierLayer = ref<HTMLElement>();
-const cashierSession = shallowRef<{ id: number; context: string }>();
+const cashierSession = shallowRef<{ id: number; context: string; edit?: EditOrder }>();
 const cashierClosing = ref(false);
 let cashierSessionId = 0;
-let openingCashier = false;
 const scopeError = ref('');
 const loadError = ref('');
 const result = shallowRef<SalesOrderPage>();
@@ -123,20 +126,30 @@ const canOrderAction = (status: Status, action: SalesAction) =>
 let controller: AbortController | undefined;
 let stopScopeMonitor: (() => void) | undefined;
 
-async function openCashier() {
-  if (cashierSession.value || openingCashier || !canCreateOrder.value) return;
+let opening: AbortController | undefined;
+async function openCashier(orderId?: string) {
+  const allowed = () => orderId === undefined ? canCreateOrder.value
+    : canOrderAction('pending', 'edit') && rows.value.some(row => row.id === orderId && row.status === 'pending');
+  if (cashierSession.value || opening || !allowed()) return;
   const current = scope.value;
-  openingCashier = true;
+  const request = new AbortController();
+  opening = request;
+  const valid = () => !request.signal.aborted && current === scope.value && scopeVerified.value && allowed();
   try {
     await requireCurrentStoreScope();
-    if (current !== scope.value || !scopeVerified.value || !canCreateOrder.value) return;
+    if (!valid()) return;
     const { tenantId, storeId, id } = user.value;
+    const context = [tenantId, storeId, id].join(':');
+    const edit = orderId === undefined ? undefined : await loadSalesOrder(context, orderId, request.signal);
+    if (!valid()) return;
     cashierClosing.value = false;
-    cashierSession.value = { id: ++cashierSessionId, context: [tenantId, storeId, id].join(':') };
+    cashierSession.value = { id: ++cashierSessionId, context, edit };
   } catch (error) {
-    if (current === scope.value) onScopeError(error);
+    if (current !== scope.value || request.signal.aborted) return;
+    if (orderId && scopeVerified.value) adminFeedback.actionError({ action: '加载', target: '订单', error });
+    else onScopeError(error);
   } finally {
-    openingCashier = false;
+    if (opening === request) opening = undefined;
   }
 }
 
@@ -318,6 +331,7 @@ async function retryScope() {
 }
 
 watch(scope, () => {
+  opening?.abort();
   cashierSession.value = undefined;
   cashierClosing.value = false;
   clearResult();
@@ -332,6 +346,7 @@ watch(scopeVerified, (verified) => {
     scopeError.value = '';
     void load();
   } else {
+    opening?.abort();
     cashierSession.value = undefined;
     cashierClosing.value = false;
     clearResult();
@@ -340,6 +355,7 @@ watch(scopeVerified, (verified) => {
 
 onMounted(() => { stopScopeMonitor = startCurrentStoreScopeMonitor(onScopeError); });
 onBeforeUnmount(() => {
+  opening?.abort();
   stopScopeMonitor?.();
   controller?.abort();
 });
