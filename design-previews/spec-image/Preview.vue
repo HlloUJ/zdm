@@ -10,12 +10,20 @@ import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { useFinishedStockSpecDialog } from '@/pages/finished-stock/shared/useFinishedStockSpecDialog';
 import { useFinishedStockSpecRows } from '@/pages/finished-stock/shared/finishedStockSpecRows';
 import { buildFinishedStockTemplateFields } from '@/pages/finished-stock/shared/finishedStockTemplateFields';
-import type { SpecMode, SpecGroup, SpecValue, SingleSpecItem, LayeredSpecField } from '@/pages/finished-stock/shared/finishedStockPageModel';
+import type { SpecMode, SpecRow, SpecGroup, SpecValue, SingleSpecItem, LayeredSpecField } from '@/pages/finished-stock/shared/finishedStockPageModel';
 import table from '../selection-grid/assets/14.jpg';
 import round from '../selection-grid/assets/04.jpg';
 import steel from '../selection-grid/assets/05.jpg';
 import gold from '../selection-grid/assets/06.jpg';
 import Picture from './Picture.vue';
+import SalesSpecs from './SalesSpecs.vue';
+const specRows = ref<SpecRow[]>([]);
+const confirmedMode = ref<SpecMode>('single');
+const fields = ref<LayeredSpecField[]>([]);
+const photoField = ref<LayeredSpecField | null>(null);
+const thumbnails = ref<Record<number,string>>({});
+let originalImages:Record<number,string> = {};
+
 
 const specFormRoot = ref<HTMLElement>();
 const specDialogVisible = ref(false);
@@ -44,12 +52,12 @@ const {
   draggedSpecField, startSpecGroupDrag, dropSpecGroup, selectedSpecGroups, addSingleSpec, removeSingleSpec,
   isSavedSingleSpec, isDuplicateSingleSpec, isDuplicateSpecValue, isSpecOptionSelected, canAddSpecValue,
   addSpecValue, removeSpecValue, isSpecGroupDisabled, canDragSpecGroup, toggleSpecGroup, resetSpecDialog,
-  specStructureLocked, lockedLayeredValueIds, confirmCreateSpec,
+  specStructureLocked, lockedLayeredValueIds, confirmCreateSpec: generateRows,
 } = useFinishedStockSpecDialog({
   onValidationFailed:()=>specFormRoot.value?.querySelector<HTMLInputElement>('.t-is-error input')?.focus(),
-  stageRemovedSpecs:()=>{}, validatedSpecDraftIds, lockSavedSpecs:ref(false), specRows:ref([]),
-  specMode, singleSpecs, specGroups, specDialogVisible, confirmedSpecMode:ref('single'),
-  confirmedLayeredFields:ref([]), confirmedSpecDimensions:ref([]), confirmedImageField:ref(null),
+  stageRemovedSpecs:()=>{}, validatedSpecDraftIds, lockSavedSpecs:ref(false), specRows,
+  specMode, singleSpecs, specGroups, specDialogVisible, confirmedSpecMode:confirmedMode,
+  confirmedLayeredFields:fields, confirmedSpecDimensions:ref([]), confirmedImageField:photoField,
   salesAttributeFields, createSingleSpecItem, createSpecValue, createBaseSpecRow, salesAttributeByKey,
 });
 function specAttributeFeedback(group:SpecGroup, value:SpecValue) {
@@ -67,7 +75,7 @@ function toggleImages(group: SpecGroup, checked: boolean) {
 function showExample() {
   openSpecDialog();
   images.value={};
-  if (location.hash==='#layered') {
+  if (location.hash==='#layered' || location.hash==='#sales-layered') {
     requestSpecModeChange('layered');
     const [style,height,material] = salesAttributeFields.value.map(field =>
       specGroups.find(group => group.field === field.key)!);
@@ -84,10 +92,69 @@ function showExample() {
     images.value[singleSpecs.value[2].id]=round;
   }
 }
+// Keep image assignments independent of the currently open, cancellable draft.
+function confirmCreateSpec() {
+  for (const item of singleSpecs.value) item.imageUploaded=!!images.value[item.id];
+  for (const group of selectedSpecGroups.value) {
+    for (const value of group.values) value.imageUploaded=group.withImage && !!images.value[value.id];
+  }
+  generateRows();
+  if (specDialogVisible.value) return;
+  const field = photoField.value;
+  const byRow: Record<number,string> = {};
+  specRows.value.forEach((row,index) => {
+    const id = row.mode==='single' ? singleSpecs.value[index]?.id : field && row._specValueIds?.[field];
+    if (id != null && images.value[id]) byRow[row.id] = images.value[id];
+  });
+  thumbnails.value = byRow;
+}
+function editSpecs() {
+  openSpecDialog(true);
+  const draft: Record<number,string> = {};
+  if (confirmedMode.value==='single') {
+    for (const item of singleSpecs.value) {
+      if (item.sourceRow) draft[item.id] = thumbnails.value[item.sourceRow.id] || '';
+    }
+  } else {
+    for (const group of selectedSpecGroups.value) {
+      group.withImage = group.field===photoField.value;
+      if (!group.withImage) continue;
+      for (const value of group.values) {
+        const row = specRows.value.find(r => r.specGroupIds?.[group.field]===value.groupId);
+        if (row) draft[value.id] = thumbnails.value[row.id] || '';
+      }
+    }
+  }
+  originalImages = draft;
+  images.value = {...draft};
+}
+function resetDraft(){
+  resetSpecDialog();
+  images.value={...originalImages};
+}
 showExample();
+// Only direct list examples contain sample form values. The creation dialog still starts blank.
+if (location.hash.startsWith('#sales-')) {
+  confirmCreateSpec();
+  const colors = ['哑黑色','香槟金','枪灰色'];
+  specRows.value.forEach((row, i) => {
+    const single = row.mode === 'single';
+    row.cost = (single ? [1680,1880,1580,1760][i] : [320,340,460,480,360,380][i]).toFixed(2);
+    row.quantity = [12,8,15,10,6,18][i];
+    row.attribute_4 = single ? (i < 2 ? '米色' : '奶油白') : colors[Math.floor(i/2)];
+    if (single) {
+      row.attribute_1 = i < 2 ? '长桌' : '圆桌';
+      row.attribute_2 = '750 mm';
+    }
+  });
+}
 </script>
 <template>
-  <main v-if="!specDialogVisible"><t-button @click="showExample">创建规格</t-button></main>
+  <SalesSpecs v-if="specRows.length && !specDialogVisible"
+    :rows="specRows" :fields="fields" :attributes="salesAttributeFields"
+    :image-column="confirmedMode==='single' ? 'specText' : photoField"
+    :thumbnails="thumbnails" @preview="zoom=$event" @edit="editSpecs"/>
+  <main v-else-if="!specDialogVisible"><t-button @click="showExample">创建规格</t-button></main>
     <AdminDialog
       v-model:visible="specDialogVisible"
       :confirmation="{ kind: 'none' }"
@@ -285,7 +352,7 @@ showExample();
         </div>
 
         <div class="spec-dialog-footer">
-          <t-button :theme="buttonTheme('reset')" variant="text" @click="resetSpecDialog">重置</t-button>
+          <t-button :theme="buttonTheme('reset')" variant="text" @click="resetDraft">重置</t-button>
           <t-button data-form-submit :theme="buttonTheme('create')" @click="confirmCreateSpec">{{
             formConfirmationText(specFormMode)
           }}</t-button>

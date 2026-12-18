@@ -103,7 +103,56 @@ assert.equal(await photos.count(),3);
 await page.setViewportSize({width:1280,height:720});
 assert.ok(await page.locator('.spec-dialog-footer').evaluate(el=>el.getBoundingClientRect().bottom<720));
 await page.getByText('确认新增',{exact:true}).click();
-await page.getByText('创建规格',{exact:true}).waitFor();
+const list=page.locator('.sales-preview');
+const thumbs=list.locator('.spec-thumbnail');
+await list.waitFor();
+await thumbs.first().waitFor();
+assert.equal(await thumbs.count(),4);
+assert.equal(await thumbs.first().evaluate(el=>el.closest('td').cellIndex),1);
+async function openSales(kind,width) {
+  await page.goto('about:blank');
+  await page.setViewportSize({width,height:940});
+  await page.goto(new URL('review/sales-'+kind+'.html',import.meta.url).href);
+  await thumbs.first().waitFor();
+  await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()))});
+  await page.locator('.t-message:visible').waitFor({state:'hidden',timeout:5000});
+  console.log(kind,await list.boundingBox(),await thumbs.count());
+  await list.screenshot({path:file('sales-'+kind+'.png'),animations:'disabled'});
+  assert.equal(await thumbs.count(),2);
+  const src=await thumbs.first().locator('img').getAttribute('src');
+  await thumbs.first().click();
+  const preview=page.locator('.zdm-media-preview:visible img');
+  await preview.waitFor();
+  assert.ok(await preview.getAttribute('src')===src);
+  if(kind==='layered'){
+    await page.waitForTimeout(350);
+    await page.screenshot({path:file('sales-preview.png'),animations:'disabled'});
+  }
+  await page.keyboard.press('Escape');
+  await preview.waitFor({state:'hidden'});
+}
+await openSales('layered',1280);
+assert.equal(await thumbs.first().evaluate(el=>el.closest('td').rowSpan),2);
+await page.getByText('编辑规格',{exact:true}).click();
+await photos.first().waitFor();
+assert.equal(await page.locator('.photo.filled').count(),2);
+await setImages(0,false);
+await setImages(1,true);
+await page.locator('.with-images input[type=file]').first().setInputFiles(file('../../selection-grid/assets/14.jpg'));
+await page.locator('.photo.filled').waitFor();
+await page.getByText('确认保存',{exact:true}).click();
+await list.waitFor();
+assert.equal(await thumbs.count(),3);
+assert.deepEqual(await thumbs.locator('img').evaluateAll(els=>els.map(i=>i.alt)),['700 mm','700 mm','700 mm']);
+await openSales('single',1800);
+await page.getByText('编辑规格',{exact:true}).click();
+await photos.first().waitFor();
+assert.equal(await page.locator('.photo.filled').count(),2);
+await photos.first().hover();
+await page.locator('.actions button').last().click();
+await page.getByText('确认保存',{exact:true}).click();
+await list.waitFor();
+assert.equal(await thumbs.count(),1);
 assert.deepEqual(errors,[]);
 console.log('OK',browser.version());
 }finally{await browser.close()}
