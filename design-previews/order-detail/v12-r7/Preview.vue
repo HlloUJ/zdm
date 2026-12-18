@@ -37,15 +37,6 @@ const related=computed(()=>events.value.filter(e=>e.items[selected.value] && e.t
 const otherEvents=computed(()=>related.value.filter(e=>e.tab!=='发货记录'))
 const summaries = computed(() => Object.fromEntries(goods.value.map(p => [p.id, summarize(events.value, p.id)])))
 const current = computed(() => summaries.value[selected.value])
-const caseTab = ref('all')
-const caseTabs = computed(() => {
- const {cases, groups} = current.value
- const tabs = [{value:'all', label:'全部售后', rows:cases}]
- if(groups.length > 1) {
-  for(const {kind} of groups) tabs.push({value:kind, label:kind, rows:cases.filter(r => r.kind === kind)})
- }
- return tabs
-})
 const hasCases = computed(() => goods.value.some(p => summaries.value[p.id].cases.length))
 const hasReturns = computed(() => goods.value.some(p => summaries.value[p.id].returned))
 const sent=(p:Line)=>shipped(p,events.value)
@@ -54,14 +45,12 @@ const extra=salesActions.filter(([id])=>['copy','refund','cancel','terms','suppl
 function act(label:string,rows:RecordRow[]=[]){viewing.value=rows;dialog.value=label}
 function copyNumber(){navigator.clipboard.writeText(number.value).then(()=>act('已复制订单号'),()=>act('复制订单号'))}
 function openOrder(row:typeof orders[number]){
- caseTab.value='all'
  order.value=row
  selected.value=row.lines[0].id
  list.value=false
  window.scrollTo(0,0)
 }
 function select(id:number){
- if(selected.value !== id) caseTab.value='all'
  selected.value=id
 }
 function move(index:number){
@@ -164,17 +153,17 @@ async function jump(id:number){
     </section>
    </template>
    <section v-if="current.cases.length" class="case-history" aria-label="售后信息">
-    <t-tabs v-model="caseTab" :key="item.id">
+    <t-tabs default-value="after-sales" :key="item.id">
      <template #action>
-      <div v-if="caseTab==='all'" class="case-meta">
+      <div class="case-meta">
        <span v-if="current.active" class="wait">{{current.active}} 次处理中</span>
        <span v-if="current.returned">已退 {{current.returned}} 件</span>
       </div>
      </template>
-     <t-tab-panel v-for="tab in caseTabs" :key="tab.value" :value="tab.value" destroy-on-hide>
-      <template #label><span class="case-label">{{tab.label}} ({{tab.rows.length}})</span></template>
+     <t-tab-panel value="after-sales">
+      <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>
       <div class="case-line labels"><span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span><span>操作</span></div>
-      <div v-for="r in tab.rows" :key="r.id" class="case-line case-row">
+      <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
        <span>{{r.id}}</span><span>{{r.kind}}</span><span>{{r.items[item.id]}} 件</span>
        <span>2026-{{r.time}}</span><span :class="r.tone==='active'?'wait':'done'">{{r.state}}</span>
        <span><t-button theme="primary" variant="text" size="small" @click="act('售后详情',[r])">详情</t-button></span>
