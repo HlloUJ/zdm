@@ -14,10 +14,11 @@
 .order .bar .t-button__text { display: inline-flex; align-items: center; }
 
 .catalog .product {
-  --text-line: 16px;
-  --line-gap: 1px;
+  --text-line: 18px;
+  --line-gap: 4px;
   --thumb-size: calc(2 * (var(--text-line) + var(--line-gap)) + var(--td-comp-size-xxs));
-  padding-block: 4px;
+  padding-block: 9px;
+  scroll-margin-block: 0;
 }
 .catalog .intro img {
   display: block;
@@ -105,3 +106,74 @@
 .detail .description h3 { display: flex; min-width: 0; line-height: 20px; }
 .detail .description > .product-tags { justify-self: start; }
 .detail .photo, .detail .totals { flex: none; }
+
+/* The shell reserves 64px for navigation. Let the summary size itself. */
+html:has(.page > .order) { overflow-y: auto; scrollbar-gutter: auto; }
+.page > .order {
+  height: calc(100dvh - 64px - 2 * var(--td-comp-paddingTB-xl));
+  grid-template-rows: max-content max-content minmax(0, 1fr);
+}
+.order .columns {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  container: workspace / size;
+}
+.columns > .panel {
+  max-height: 100%;
+  position: static;
+}
+.columns > .panel, .case-history, .case-history .t-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.columns .title, .catalog .labels, .detail .hero, .detail .block,
+.case-history .t-tabs__header { flex: none; }
+
+.catalog [role=listbox], .case-history .t-tabs__content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.catalog [role=listbox]::-webkit-scrollbar,
+.case-history .t-tabs__content::-webkit-scrollbar { display: none; }
+.case-history .case-line.labels {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.catalog .product:focus-visible { outline-offset: -2px; }
+
+/* When the photo and tabs no longer fit together, allow the photo to scroll away. */
+@container workspace (height < 320px) {
+  .columns .detail {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    scroll-padding-top: 128px;
+  }
+  .columns .detail::-webkit-scrollbar { display: none; }
+  .detail .title, .case-history .t-tabs__header {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: var(--surface);
+  }
+  .case-history, .case-history .t-tabs, .case-history .t-tabs__content {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+  .case-history .t-tabs__header { top: 48px; }
+  .case-history .case-line.labels { top: calc(48px + var(--td-comp-size-xxl)); }
+}
+
+/* In a very short pane keep the column headings visible ahead of the tabs. */
+@container workspace (height < 190px) {
+  .columns .title { min-height: 32px; }
+  .columns .detail { scroll-padding-top: 66px; padding-bottom: 6px; }
+  .case-history .t-tabs__header { position: static; }
+  .case-history .case-line.labels { top: 32px; }
+}

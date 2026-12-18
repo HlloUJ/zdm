@@ -55,6 +55,11 @@ try{
    return [box('.catalog').width,box('.detail').width,overflow,getComputedStyle(document.querySelector('.line.labels')).backgroundColor]
   })
   console.log(width,...data)
+  assert.ok(await page.evaluate(() => {
+   const panels = document.querySelectorAll('.columns > .panel')
+   return [...panels].every(el=>el.getBoundingClientRect().bottom<=innerHeight-23)
+     && document.documentElement.scrollHeight<=innerHeight
+  }))
   assert.ok(Math.abs(data[0] - data[1] * 2/3) < 1)
   const header = get('.catalog .line.labels')
   if (await header.locator('span').count() === 4) {
@@ -111,7 +116,7 @@ try{
    const box = selector => row.querySelector(selector)?.getBoundingClientRect()
    const pic = box('img'), name = box('.name'), spec = box('.spec'), tags = box('.product-tags')
    const close = (a,b) => Math.abs(a-b) <= 0.5
-   const aligned = pic.width > 40 && close(pic.width,pic.height) &&
+   const aligned = pic.width === 64 && row.parentElement.clientHeight >= 82 && spec.top - name.bottom >= 4 && close(pic.width,pic.height) &&
      getComputedStyle(row.querySelector('img')).objectFit==='cover' &&
      name.bottom <= spec.top && close(name.left,spec.left) &&
      (tags ? spec.bottom <= tags.top && close(tags.left,spec.left) &&
@@ -183,6 +188,11 @@ try{
  assert.doesNotMatch(await get('.catalog').innerText(), /¥|单价|金额|已退数|售后/)
  assert.match(await get('.totals').innerText(), /单价/)
  await shot('12-order')
+ assert.ok(await get('.columns > .panel').evaluateAll(els=>els.every(el=>el.clientHeight < 300)))
+ const copy = get('.bar .copy-icon-button')
+ assert.equal(await copy.getAttribute('title'),'复制订单号')
+ assert.equal(await copy.getAttribute('aria-label'),'复制订单号 XS1797557615206')
+ assert.equal((await copy.locator('svg').boundingBox()).width,10)
  for (const field of ['name','spec']) {
   const short=get('#line-2 .' + field + ' .clipped')
   assert.equal(await short.innerText(),await short.getAttribute('aria-label'))
@@ -260,7 +270,7 @@ try{
  await verifyTip('spec')
  await page.setViewportSize({width:1505,height:860})
  await stable()
- console.log('last item bottom',await get('.product').last().evaluate(e=>e.getBoundingClientRect().bottom))
+
  await click('#line-2')
  await selected(2)
  assert.equal(await get('#line-2 .case-summary').innerText(),'3 次')
@@ -333,6 +343,51 @@ try{
  assert.equal(await get('.case-row').count(),3)
  await layout(1745)
  await shot('12-desktop')
+ // Independently scroll both lists in a short viewport using the existing three records.
+ const list = get('.catalog [role=listbox]')
+ const history = get('.case-history .t-tabs__content')
+ const scroll = el=>el.evaluate(node=>node.scrollTop)
+ const pinned = () => get('.columns .title, .catalog .labels, .detail .hero, .t-tabs__header, .case-line.labels')
+   .evaluateAll(els=>els.map(el=>el.getBoundingClientRect().top))
+ await page.setViewportSize({width:1745,height:620})
+ await layout(1745)
+ const positions=await pinned()
+ for (const panel of [list,history]) {
+  assert.ok(await panel.evaluate(el=>el.scrollHeight>el.clientHeight && getComputedStyle(el).scrollbarWidth==='none'))
+ }
+ await list.hover()
+ await page.mouse.wheel(0,1000)
+ await page.waitForFunction(()=>document.querySelector('.catalog [role=listbox]').scrollTop>0)
+ assert.equal(await scroll(history),0)
+ const bottom=await scroll(list)
+ await history.hover()
+ await page.mouse.wheel(0,1000)
+ await page.waitForFunction(()=>document.querySelector('.case-history .t-tabs__content').scrollTop>0)
+ assert.equal(await scroll(list),bottom)
+ assert.deepEqual(await pinned(),positions)
+ assert.equal(await page.evaluate(()=>window.scrollY),0)
+ assert.ok(await get('.case-row').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight-24))
+ assert.ok(await get('.product').last().evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight-24))
+ await shot('12-scroll')
+ await click('#line-7')
+ await page.keyboard.press('Home')
+ await selected(0)
+ assert.equal(await scroll(list),0)
+ assert.equal(await scroll(history),0)
+ // Keep records reachable when even the product summary cannot fit above them.
+ await page.setViewportSize({width:1280,height:460})
+ await stable()
+ const detail = get('.detail')
+ const heading = await get('.detail .title').boundingBox()
+ await detail.evaluate(el=>{el.scrollTop=el.scrollHeight})
+ assert.deepEqual(await get('.detail .title').boundingBox(),heading)
+ const labelBox=await get('.case-line.labels').boundingBox()
+ const finalRow=await get('.case-row').last().boundingBox()
+ assert.ok(labelBox.y>=heading.y+heading.height && finalRow.y>=labelBox.y+labelBox.height &&
+   finalRow.y+finalRow.height<=460-24, JSON.stringify({heading,labelBox,finalRow}))
+ assert.equal(await page.evaluate(()=>window.scrollY),0)
+ await page.setViewportSize({width:1745,height:860})
+ await stable()
  const detailName = '.description h3 .clipped'
  await get(detailName).hover()
  await page.waitForTimeout(360)
@@ -342,6 +397,17 @@ try{
  await selected(1)
  await layout(1745)
  await verifyTip('detail-name',detailName)
+ // Exercise list-style feedback without touching the system clipboard.
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
+   async writeText(value) {window.copied=value}
+ }}))
+ await copy.click()
+ await page.getByText('订单号已复制',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>window.copied),'XS1797471183343')
+ await page.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}})
+ await copy.press('Enter')
+ await page.getByText('复制失败，请重试',{exact:true}).waitFor()
+ assert.equal(await get('.popup:visible').count(),0)
  assert.deepEqual(errors,[])
  console.log(browser.version(),'OK')
 }finally{await browser.close()}

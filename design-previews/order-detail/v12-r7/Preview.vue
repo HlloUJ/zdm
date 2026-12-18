@@ -2,7 +2,8 @@
 import {computed,ref,nextTick,watch} from 'vue'
 import type { TagProps } from 'tdesign-vue-next'
 import {Icon} from 'tdesign-icons-vue-next'
-import { AdminMediaPreviewDialog } from '@/components/foundation'
+import CopyIconButton from '@/components/CopyIconButton.vue'
+import { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation'
 import ClippedText from '../v12-r3/ClippedText.vue'
 import ProductTags from '../v12-r5/ProductTags.vue'
 import Shell from '../Shell.vue'
@@ -59,7 +60,14 @@ const sent=(p:Line)=>shipped(p,events.value)
 const service=(p:Line)=>events.value.find(e=>e.tab==='安装记录'&&e.items[p.id])
 const extra=salesActions.filter(([id])=>['copy','refund','cancel','terms','supply'].includes(id)).map(([value,content])=>({value,content}))
 function act(label:string,rows:RecordRow[]=[]){viewing.value=rows;dialog.value=label}
-function copyNumber(){navigator.clipboard.writeText(number.value).then(()=>act('已复制订单号'),()=>act('复制订单号'))}
+async function copyNumber(){
+ try {
+  await navigator.clipboard.writeText(number.value)
+  await adminFeedback.success('订单号已复制')
+ } catch {
+  await adminFeedback.error('复制失败，请重试')
+ }
+}
 function openOrder(row:typeof orders[number]){
  order.value=row
  selected.value=row.lines[0].id
@@ -93,8 +101,9 @@ async function jump(id:number){
  <div v-else class="order">
   <header class="bar panel row">
    <t-button theme="default" variant="text" @click="list=true"><template #icon><Icon name="arrow-left"/></template>返回列表</t-button>
-   <h1>{{number}}</h1>
-   <t-button theme="default" variant="text" size="small" shape="square" aria-label="复制订单号" @click="copyNumber"><Icon name="file-copy"/></t-button>
+   <h1>
+    <span>{{number}}</span><CopyIconButton :aria-label="'复制订单号 '+number" title="复制订单号" @click="copyNumber"/>
+   </h1>
    <t-tag theme="primary" variant="light">已确认</t-tag>
    <div class="push row">
     <t-dropdown :options="extra" trigger="click" :min-column-width="210" @click="item=>act(String(item.content))">
@@ -144,7 +153,7 @@ async function jump(id:number){
    </div>
   </section>
 
-  <section id="product-detail" class="panel detail" aria-live="polite">
+  <section :key="item.id" id="product-detail" class="panel detail" aria-live="polite">
    <div class="title row"><h2>商品明细</h2></div>
    <div class="hero">
     <button class="photo" :aria-label="'查看'+item.name+'大图'" @click="preview=true"><img :src="item.img" alt=""/></button>
