@@ -6,7 +6,7 @@
       <AdminSideMenu />
 
       <main class="page">
-        <AdminListLayout v-show="!isProductFormPage" class="slab-list-layout">
+        <AdminListLayout v-show="!productDialogVisible" class="slab-list-layout">
           <template #toolbar>
             <div class="list-controls">
               <t-tabs v-if="showSlabTabRail" v-model="activeTab" class="status-tabs" @change="handleTabChange">
@@ -102,7 +102,7 @@
                   :key="button.action"
                   :theme="buttonTheme(buttonFunctionFor('stock', button.action))"
                   :class="button.className"
-                  :disabled="saving || (!['publish', 'clearRecycle'].includes(button.action) && !selectedKeys.length)"
+                  :disabled="saving || (button.action !== 'clearRecycle' && !selectedKeys.length)"
                   @click="handleBatchAction(button.action)"
                 >
                   <template #icon>
@@ -245,8 +245,8 @@
           ref="productLayoutRef"
           v-model:visible="productDialogVisible"
           v-model:active-section="productTab"
-          :mode="productMode"
-          :title="productDialogTitle"
+          mode="edit"
+          title="编辑商品"
           :loading="saving"
           @confirm="handleProductSubmit"
           @close="closeProductDialog"
@@ -258,293 +258,59 @@
                 :key="item.key"
                 v-model="uploadPreviews[item.key]"
                 :title="item.title"
-                :label="isProductFormPage ? '点击上传' : item.label"
-                :required="item.required && !readonlyProductFields"
+                label="点击上传"
+                :required="false"
                 :accept="item.accept"
                 :media-type="item.key === 'video' ? 'video' : 'image'"
-                :disabled="readonlyProductFields"
-                :error-message="productErrors.field(mediaFields[item.key]).tips || (item.key === 'video' && productErrors.field('videoCoverMediaId').tips) || (uploadErrors[item.key] ? `请上传${item.title}` : '')"
-                :upload="(file) => uploadSlabMedia(item, file)"
-                @uploaded="uploadErrors[item.key] = false"
-                @removed="releasePendingUpload"
+                disabled
+                :upload="rejectReadonlyUpload"
                 @preview="openUploadPreview(item)"
               />
             </t-space>
           </template>
           <template #base>
-            <template v-if="readonlyProductFields">
-              <t-descriptions bordered :column="3">
-                <t-descriptions-item label="品种">{{ productForm.variety || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="产地">{{ productForm.origin || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="纹理">{{
-                  publishOptionLabel(publishOptions.textures, productForm.textureId)
-                }}</t-descriptions-item>
-                <t-descriptions-item label="色系">{{
-                  publishOptionLabel(colorOptions, productForm.colorId)
-                }}</t-descriptions-item>
-                <t-descriptions-item label="等级">{{ gradeLabelById(productForm.gradeId) }}</t-descriptions-item>
-              </t-descriptions>
-              <div class="section-title">尺寸（mm）</div>
-              <t-descriptions bordered :column="3">
-                <t-descriptions-item label="长">{{ productForm.length || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="宽">{{ productForm.width || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="高">{{ productForm.height || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="面积">{{
-                  productAreaSquareMeter == null ? '-' : `${productAreaSquareMeter.toFixed(2)} ㎡`
-                }}</t-descriptions-item>
-                <t-descriptions-item label="±误差">{{ productForm.tolerance || '-' }}</t-descriptions-item>
-              </t-descriptions>
-              <div class="section-title">扣角（mm）</div>
-              <t-descriptions bordered :column="3">
-                <t-descriptions-item v-for="item in cornerFields" :key="item.key" :label="item.label">{{
-                  productForm[item.key] || '-'
-                }}</t-descriptions-item>
-              </t-descriptions>
-            </template>
-            <t-form v-else ref="productFormRef" :data="productForm" :rules="productRules" label-width="100px" colon>
-              <div class="dialog-form-grid" :class="{ 'publish-base-grid': isProductFormPage }">
-                <t-form-item label="品种" name="variety">
-                  <span v-if="readonlyProductFields">{{ productForm.variety || '-' }}</span>
-                  <t-select
-                    v-else
-                    v-model="productForm.variety"
-                    filterable
-                    placeholder="请选择品种"
-                    @change="clearProductFieldError('variety')"
-                  >
-                    <t-option v-for="item in varietyOptions" :key="item" :label="item" :value="item" />
-                  </t-select>
-                </t-form-item>
-                <t-form-item label="产地" name="origin">
-                  <span v-if="readonlyProductFields">{{ productForm.origin || '-' }}</span>
-                  <t-select
-                    v-else
-                    v-model="productForm.origin"
-                    filterable
-                    placeholder="请选择产地"
-                    @change="clearProductFieldError('origin')"
-                  >
-                    <t-option v-for="item in originOptions" :key="item" :label="item" :value="item" />
-                  </t-select>
-                </t-form-item>
-                <t-form-item label="纹理" name="textureId">
-                  <span v-if="readonlyProductFields">{{
-                    publishOptionLabel(publishOptions.textures, productForm.textureId)
-                  }}</span>
-                  <t-select
-                    v-else
-                    v-model="productForm.textureId"
-                    filterable
-                    placeholder="请选择纹理"
-                    @change="clearProductFieldError('textureId')"
-                  >
-                    <t-option
-                      v-for="item in publishOptions.textures"
-                      :key="item.id"
-                      :label="item.label"
-                      :value="item.id"
-                      :disabled="item.status === 'disabled'"
-                    />
-                  </t-select>
-                </t-form-item>
-                <t-form-item label="色系" name="colorId">
-                  <span v-if="readonlyProductFields">{{ publishOptionLabel(colorOptions, productForm.colorId) }}</span>
-                  <t-cascader
-                    v-else
-                    v-model="productForm.colorId"
-                    :options="colorCascaderOptions"
-                    :show-all-levels="false"
-                    :check-strictly="false"
-                    filterable
-                    placeholder="请选择色系"
-                    trigger="hover"
-                    value-mode="onlyLeaf"
-                    value-type="single"
-                    @change="clearProductFieldError('colorId')"
-                  />
-                </t-form-item>
-                <t-form-item label="等级" name="gradeId">
-                  <span v-if="readonlyProductFields">{{ gradeLabelById(productForm.gradeId) }}</span>
-                  <t-select
-                    v-else
-                    v-model="productForm.gradeId"
-                    filterable
-                    placeholder="请选择等级"
-                    @change="clearProductFieldError('gradeId')"
-                  >
-                    <t-option
-                      v-for="item in publishOptions.grades"
-                      :key="item.id"
-                      :label="formatGradeOption(item)"
-                      :value="item.id"
-                      :disabled="item.status === 'disabled'"
-                    />
-                  </t-select>
-                </t-form-item>
-              </div>
-              <div class="section-title">尺寸（mm）</div>
-              <div class="dimension-grid">
-                <t-form-item
-                  label="长"
-                  name="length"
-                  required-mark
-                  :show-error-message="!numericError(productForm.length)"
-                >
-                  <span v-if="readonlyProductFields">{{ productForm.length || '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm.length"
-                    class="measurement-input"
-                    large-number
-                    :decimal-places="2"
-                    theme="normal"
-                    placeholder="请输入长"
-                    @blur="handleMeasurementBlur('length')"
-                    @change="handleMeasurementChange('length')"
-                  />
-                </t-form-item>
-                <t-form-item
-                  label="宽"
-                  name="width"
-                  required-mark
-                  :show-error-message="!numericError(productForm.width)"
-                >
-                  <span v-if="readonlyProductFields">{{ productForm.width || '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm.width"
-                    class="measurement-input"
-                    large-number
-                    :decimal-places="2"
-                    theme="normal"
-                    placeholder="请输入宽"
-                    @blur="handleMeasurementBlur('width')"
-                    @change="handleMeasurementChange('width')"
-                  />
-                </t-form-item>
-                <t-form-item
-                  label="高"
-                  name="height"
-                  required-mark
-                  :show-error-message="!numericError(productForm.height)"
-                >
-                  <span v-if="readonlyProductFields">{{ productForm.height || '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm.height"
-                    class="measurement-input"
-                    large-number
-                    :decimal-places="2"
-                    theme="normal"
-                    placeholder="请输入高"
-                    @blur="handleMeasurementBlur('height')"
-                    @change="handleMeasurementChange('height')"
-                  />
-                </t-form-item>
-                <t-form-item v-if="isProductFormPage" label="面积" name="area">
-                  <span>{{ productAreaSquareMeter == null ? '-' : `${productAreaSquareMeter.toFixed(2)} ㎡` }}</span>
-                </t-form-item>
-                <t-form-item
-                  :label="isProductFormPage ? '±误差' : '土误差'"
-                  name="tolerance"
-                  :show-error-message="!numericError(productForm.tolerance)"
-                >
-                  <span v-if="readonlyProductFields">{{ productForm.tolerance || '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm.tolerance"
-                    class="measurement-input"
-                    large-number
-                    :decimal-places="2"
-                    theme="normal"
-                    :placeholder="controlPlaceholder(isProductFormPage ? '±误差' : '土误差', 'input')"
-                    @blur="handleMeasurementBlur('tolerance')"
-                    @change="handleMeasurementChange('tolerance')"
-                  />
-                </t-form-item>
-              </div>
-              <div class="section-title">扣角（mm）</div>
-              <div class="corner-grid">
-                <t-form-item
-                  v-for="item in cornerFields"
-                  :key="item.key"
-                  :label="item.label"
-                  :name="item.key"
-                  :show-error-message="!numericError(productForm[item.key])"
-                >
-                  <span v-if="readonlyProductFields">{{ productForm[item.key] || '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm[item.key]"
-                    class="measurement-input"
-                    large-number
-                    :decimal-places="2"
-                    theme="normal"
-                    :placeholder="controlPlaceholder(item.label, 'input')"
-                    @blur="handleMeasurementBlur(item.key)"
-                    @change="handleMeasurementChange(item.key)"
-                  />
-                </t-form-item>
-              </div>
-            </t-form>
+            <t-descriptions bordered :column="3">
+              <t-descriptions-item label="品种">{{ productForm.variety || '-' }}</t-descriptions-item>
+              <t-descriptions-item label="产地">{{ productForm.origin || '-' }}</t-descriptions-item>
+              <t-descriptions-item label="纹理">{{
+                publishOptionLabel(publishOptions.textures, productForm.textureId)
+              }}</t-descriptions-item>
+              <t-descriptions-item label="色系">{{
+                publishOptionLabel(colorOptions, productForm.colorId)
+              }}</t-descriptions-item>
+              <t-descriptions-item label="等级">{{ gradeLabelById(productForm.gradeId) }}</t-descriptions-item>
+            </t-descriptions>
+            <div class="section-title">尺寸（mm）</div>
+            <t-descriptions bordered :column="3">
+              <t-descriptions-item label="长">{{ productForm.length || '-' }}</t-descriptions-item>
+              <t-descriptions-item label="宽">{{ productForm.width || '-' }}</t-descriptions-item>
+              <t-descriptions-item label="高">{{ productForm.height || '-' }}</t-descriptions-item>
+              <t-descriptions-item label="面积">{{
+                productAreaSquareMeter == null ? '-' : `${productAreaSquareMeter.toFixed(2)} ㎡`
+              }}</t-descriptions-item>
+              <t-descriptions-item label="±误差">{{ productForm.tolerance || '-' }}</t-descriptions-item>
+            </t-descriptions>
+            <div class="section-title">扣角（mm）</div>
+            <t-descriptions bordered :column="3">
+              <t-descriptions-item v-for="item in cornerFields" :key="item.key" :label="item.label">{{
+                productForm[item.key] || '-'
+              }}</t-descriptions-item>
+            </t-descriptions>
           </template>
           <template #sales>
             <t-form
               ref="salesFormRef"
-              :class="{ 'publish-sales-form': isProductFormPage }"
+              :class="{ 'publish-sales-form': productDialogVisible }"
               :data="productForm"
               :rules="salesRules"
               label-width="100px"
               colon
             >
-              <t-descriptions v-if="readonlyProductFields" bordered :column="3">
+              <t-descriptions bordered :column="3">
                 <t-descriptions-item label="供应商">{{ productForm.supplier || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="库存">{{ productForm.stock ?? '-' }}</t-descriptions-item>
                 <t-descriptions-item label="大板编号">{{ productForm.sku || '-' }}</t-descriptions-item>
               </t-descriptions>
-              <div v-else :class="isProductFormPage ? undefined : 'dialog-form-grid'">
-                <t-form-item label="供应商" name="supplier" required-mark>
-                  <span v-if="readonlyProductFields">{{ productForm.supplier || '-' }}</span>
-                  <t-select
-                    v-else
-                    v-model="productForm.supplier"
-                    filterable
-                    placeholder="请选择供应商"
-                    @change="clearSalesFieldError('supplier')"
-                  >
-                    <t-option
-                      v-for="item in publishSupplierOptions"
-                      :key="item.id"
-                      :label="item.label"
-                      :value="item.label"
-                    />
-                  </t-select>
-                </t-form-item>
-                <t-form-item label="库存" name="stock" required-mark>
-                  <span v-if="readonlyProductFields">{{ productForm.stock ?? '-' }}</span>
-                  <DecimalInput
-                    v-else
-                    v-model="productForm.stock"
-                    large-number
-                    :decimal-places="0"
-                    :input-props="stockInputProps"
-                    theme="normal"
-                    placeholder="请输入库存"
-                    @change="handleStockChange"
-                    @keydown="handleStockKeydown"
-                  />
-                </t-form-item>
-                <t-form-item label="大板编号" name="sku" v-bind="productErrors.field('serialNo')">
-                  <span v-if="readonlyProductFields">{{ productForm.sku || '-' }}</span>
-                  <t-input
-                    v-else
-                    v-model="productForm.sku"
-                    placeholder="请输入大板编号"
-                    @change="clearSalesFieldError('sku')"
-                  />
-                </t-form-item>
-              </div>
-
               <div class="section-title">价格设置</div>
               <div :key="productPriceSession" class="price-editor">
                 <div class="price-editor__head">
@@ -556,27 +322,14 @@
                 <div class="price-editor__row">
                   <span>成本价（基准）</span>
                   <span>—</span>
-                  <span v-if="readonlyProductFields">{{
+                  <span>{{
                     productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'
                   }}</span>
-                  <SpecPriceInput
-                    v-else
-                    v-model="productForm.cost"
-                    :server-error="productErrors.field('costPrice').tips"
-                    label="成本价"
-                    placeholder="请输入成本价"
-                    :submitted="productPriceSubmitted"
-                    @change="handleCostChange"
-                  />
                   <span />
                 </div>
                 <div class="price-editor__row">
                   <span>指导价</span>
-                  <span v-if="productMode === 'view'">{{
-                    productForm.guideRatio ? formatRatio(toNumber(productForm.guideRatio)) : '-'
-                  }}</span>
                   <SpecPriceInput
-                    v-else
                     v-model="productForm.guideRatio"
                     :server-error="productErrors.field('guidePriceCoefficient').tips"
                     label="系数"
@@ -585,11 +338,7 @@
                     @change="handleGuideRatioChange"
                     @commit="productForm.guidePriceSource = 'manual'"
                   />
-                  <span v-if="productMode === 'view'">{{
-                    productForm.guidePrice ? formatRatio(toNumber(productForm.guidePrice)) : '-'
-                  }}</span>
                   <SpecPriceInput
-                    v-else
                     v-model="productForm.guidePrice"
                     :server-error="productErrors.field('guidePrice').tips"
                     label="价格"
@@ -601,19 +350,13 @@
                   <PriceSourceToggle
                     :source="productForm.guidePriceSource"
                     :available="guidePriceSettingCoefficient != null"
-                    :readonly="productMode === 'view' || saving"
+                    :readonly="saving"
                     @toggle="toggleGuidePriceSource"
                   />
                 </div>
                 <div v-for="item in partnerPriceRows" :key="item.id" class="price-editor__row">
                   <span>{{ item.label }}</span>
-                  <span v-if="productMode === 'view'">{{
-                    productForm.markupPrices[item.id].ratio
-                      ? formatRatio(toNumber(productForm.markupPrices[item.id].ratio))
-                      : '-'
-                  }}</span>
                   <SpecPriceInput
-                    v-else
                     v-model="productForm.markupPrices[item.id].ratio"
                     :server-error="productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips"
                     label="系数"
@@ -622,13 +365,7 @@
                     @change="handlePartnerRatioChange(item.id)"
                     @commit="markProductPriceManual(item.id)"
                   />
-                  <span v-if="productMode === 'view'">{{
-                    productForm.markupPrices[item.id].price
-                      ? formatRatio(toNumber(productForm.markupPrices[item.id].price))
-                      : '-'
-                  }}</span>
                   <SpecPriceInput
-                    v-else
                     v-model="productForm.markupPrices[item.id].price"
                     :server-error="productErrors.field(`markupPrices.${item.id}.price`).tips"
                     label="价格"
@@ -640,7 +377,7 @@
                   <PriceSourceToggle
                     :source="productForm.markupPrices[item.id]?.priceSource"
                     :available="hasActivePriceConfiguration(item.id)"
-                    :readonly="productMode === 'view' || saving"
+                    :readonly="saving"
                     @toggle="toggleProductPriceSource(item.id)"
                   />
                 </div>
@@ -983,80 +720,6 @@
       </template>
     </ProductOperationLogTemplate>
 
-    <t-drawer
-      v-model:visible="priceDrawerVisible"
-      :header="priceDrawerReadonly ? '查看大板价格' : '编辑大板价格'"
-      placement="right"
-      :size="priceDrawerSize"
-      :footer="!priceDrawerReadonly"
-      @close="closePriceDrawer"
-    >
-      <div class="price-drawer-content">
-        <t-form ref="priceDrawerFormRef" :data="priceDrawerForm" class="price-drawer-form">
-          <div :key="drawerPriceSession" class="price-table">
-            <div class="price-table__head">
-              <span>价格层级</span>
-              <span><span class="price-required-star">*</span>价格系数</span>
-              <span><span class="price-required-star">*</span>价格</span>
-              <span />
-            </div>
-            <div
-              v-for="(row, index) in batchPriceRows"
-              :key="row.configurationId ?? row.label"
-              class="price-table__row"
-            >
-              <span>{{ row.label }}</span>
-              <span v-if="index === 0">—</span>
-              <span v-else-if="priceDrawerReadonly">{{ row.ratio ? formatRatio(toNumber(row.ratio)) : '-' }}</span>
-              <SpecPriceInput
-                v-else
-                :model-value="row.ratio ?? ''"
-                :server-error="drawerPrices.field(row.configurationId == null ? 'guidePriceCoefficient' : `markupPrices.${row.configurationId}.priceCoefficient`).tips"
-                label="系数"
-                placeholder="请输入系数"
-                :submitted="drawerPriceSubmitted"
-                :disabled="priceDrawerReadonly || index === 0"
-                @update:model-value="row.ratio = $event"
-                @change="handleBatchRatioChange(index)"
-                @commit="markDrawerPriceManual(row)"
-              />
-              <span v-if="priceDrawerReadonly || index === 0">{{
-                row.price ? formatRatio(toNumber(row.price)) : '-'
-              }}</span>
-              <SpecPriceInput
-                v-else
-                v-model="row.price"
-                :server-error="drawerPrices.field(row.configurationId == null ? 'guidePrice' : `markupPrices.${row.configurationId}.price`).tips"
-                label="价格"
-                placeholder="请输入价格"
-                :submitted="drawerPriceSubmitted"
-                :disabled="priceDrawerReadonly || index === 0"
-                @change="handleBatchPriceChange(index)"
-                @commit="markDrawerPriceManual(row)"
-              />
-              <PriceSourceToggle
-                v-if="index > 0"
-                :source="row.priceSource"
-                :available="row.configurationId == null ? guidePriceSettingCoefficient != null : hasActivePriceConfiguration(row.configurationId)"
-                :readonly="priceDrawerReadonly || saving"
-                @toggle="toggleDrawerPriceSource(row)"
-              />
-              <span v-else />
-            </div>
-          </div>
-        </t-form>
-      </div>
-      <template #footer>
-        <t-space size="small">
-          <t-button :theme="buttonTheme('save')" @click="saveBatchPrice">
-            <template #icon><t-icon name="save" /></template>
-            {{ formConfirmationText('edit') }}
-          </t-button>
-          <t-button :theme="buttonTheme('cancel')" @click="closePriceDrawer">取消</t-button>
-        </t-space>
-      </template>
-    </t-drawer>
-
     <AdminMediaPreviewDialog
       v-model:visible="uploadPreviewDialogVisible"
       :header="uploadPreviewTitle"
@@ -1175,9 +838,7 @@ import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { OperationBlockedError } from '@/services/http';
 import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';
 import { useListBatchSelection } from '@/components/foundation';
-import DecimalInput from '@/components/DecimalInput.vue';
-import { numericError } from '@/utils/numericInput';
-import { guideAmount, guideCoefficient } from '../shared/slabGuidePrice';
+import { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
 import { batchRequestError } from '@/services/productBatchFeedback';
@@ -1192,14 +853,13 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';
 import WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';
 import { useStateActivitySort } from '@/composables/useStateActivitySort';
-import { formConfirmationText } from '@/components/foundation/actions/confirmation';
 import { operationConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';
 import { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
-import { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';
+import { fillSlabProductForm, formatPrice, formatRatio, toNumber } from '../shared/slabPageMapping';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';
 import { buildSlabPriceTierComparison } from '../shared/operationLogPriceTiers';
 import { priceTierEvent } from '@/components/product-logs/priceTierEvent';
@@ -1257,28 +917,21 @@ import {
   listSlabMarkupConfigurationOptions,
   type SlabMarkupConfigurationRecord,
 } from '@/services/slabMarkupConfigurations';
-import { createVideoFirstFrame } from '@/services/media';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
 import {
   clearRecycleSlabs,
-  createSlab,
   deleteSlab,
   deleteSlabs,
   getSlabPublishOptions,
   listSlabs,
   getSlabDetail,
   removeSlab,
-  releaseTemporarySlabMedia,
-  resolveSlabPublishTargetStatus,
-  uploadSlabImage,
   updateSlab,
   updateSlabStatuses,
   checkSlabAction,
-  type SlabPayload,
   type SlabOperationLogRecord,
   type SlabOffShelfRecord,
-  type SlabPublishTargetStatus,
   type SlabPublisherType,
   type SlabPublishOptions,
   type SlabRecord,
@@ -1288,14 +941,12 @@ import {
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 type PublisherType = SlabPublisherType;
 type SlabTab = SlabStatus | 'all';
-type ProductMode = 'create' | 'edit' | 'view';
 type RowAction = SlabRowAction;
 type BatchAction = SlabBatchAction;
 type ConfirmType =
   | 'shelf'
   | 'delete'
   | 'restore'
-  | 'savePrice'
   | 'batchDelete'
   | 'batchShelf'
   | 'batchRestore'
@@ -1342,27 +993,13 @@ const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const productDialogVisible = ref(false);
 const productPriceSubmitted = ref(false);
-const drawerPriceSubmitted = ref(false);
 const productPriceSession = ref(0);
-const drawerPriceSession = ref(0);
-const productMode = ref<ProductMode>('create');
-const readonlyProductFields = computed(() => productMode.value === 'view' || productMode.value === 'edit');
-const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');
 const productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();
-const focusProductSection = (key: string) => {
-  productTab.value = key;
-  void productLayoutRef.value?.scrollToSection(key);
-};
-const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');
 const productTab = ref('images');
 const editingRowId = ref<number | null>(null);
-const productFormRef = ref<FormInstanceFunctions>();
 const salesFormRef = ref<FormInstanceFunctions>();
-const priceDrawerFormRef = ref<FormInstanceFunctions>();
 const reasonFormRef = ref<FormInstanceFunctions>();
 const productForm = reactive<ProductForm>(makeProductForm());
-const priceDrawerVisible = ref(false);
-const priceDrawerRowId = ref<number | null>(null);
 const detailDrawerVisible = ref(false);
 const detailDrawerRow = ref<SlabItem | null>(null);
 const {
@@ -1512,8 +1149,6 @@ const operationStatusLabels: Record<string, string> = {
 };
 const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');
 const uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});
-const pendingUploadedMediaIds = new Set<number>();
-const uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});
 const invalidMeasurementFields = reactive(new Set<MeasurementField>());
 const stockHasLeadingZero = ref(false);
 const uploadPreviewDialogVisible = ref(false);
@@ -1564,7 +1199,6 @@ const colorFilterCascaderOptions = computed(() =>
     })),
   })),
 );
-const publishSupplierOptions = computed(() => publishOptions.suppliers);
 const supplierFilterOptions = computed(() =>
   publishOptions.suppliers.map((item) => ({ id: item.id, name: item.label })),
 );
@@ -1613,9 +1247,6 @@ const gradeLabelById = (id?: number) => {
   const grade = publishOptions.grades.find((item) => item.id === id);
   return grade ? formatGradeOption(grade) : '-';
 };
-const varietyIdByName = (name: string) => publishOptions.varieties.find((item) => item.label === name)?.id;
-const originIdByName = (name: string) => publishOptions.origins.find((item) => item.label === name)?.id;
-const supplierIdByName = (name: string) => publishSupplierOptions.value.find((item) => item.label === name)?.id;
 const formatSize = (record: SlabRecord) => {
   const dimensions = [record.lengthMm, record.widthMm, record.thicknessMm];
   return dimensions.some((item) => item == null) ? '-' : `${dimensions.join(' x ')}mm`;
@@ -1674,9 +1305,6 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     price: {
       cost: record.costPrice == null ? '' : String(record.costPrice),
       guide: record.guidePrice == null ? '' : String(record.guidePrice),
-      level1: '',
-      level2: '',
-      level3: '',
     },
     guidePriceSource: record.guidePriceSource,
     guidePriceCoefficient: record.guidePriceCoefficient,
@@ -1749,7 +1377,6 @@ const confirmAction = computed(() => {
     shelf: '上架',
     delete: '删除',
     restore: '放回',
-    savePrice: '保存价格',
     batchDelete: '批量删除',
     batchShelf: '批量上架',
     batchRestore: '批量放回',
@@ -1786,23 +1413,17 @@ const reasonFormRules = computed<Record<string, FormRule[]>>(() => ({
   ],
   detail: [],
 }));
-const batchPriceRows = reactive<DrawerPriceRow[]>([]);
-const priceDrawerForm = reactive({ rows: batchPriceRows });
-const priceDrawerSize = computed(() => {
-  const longestLabelLength = batchPriceRows.reduce((length, row) => Math.max(length, row.label.length), 0);
-  return `min(${Math.max(620, longestLabelLength * 16 + 430)}px, 100%)`;
-});
+// AdminMediaUpload requires an upload callback even for disabled previews.
+const rejectReadonlyUpload = (): Promise<never> => Promise.reject();
 const uploadItems: {
   key: UploadItemKey;
   title: string;
-  label: string;
-  required: boolean;
   accept: string;
 }[] = [
-  { key: 'main', title: '1:1主图', label: '点击上传图片', required: true, accept: 'image/*' },
-  { key: 'scan', title: '扫描图', label: '点击上传图片', required: true, accept: 'image/*' },
-  { key: 'design', title: '设计图', label: '点击上传图片', required: true, accept: 'image/*' },
-  { key: 'video', title: '商品视频', label: '点击上传视频', required: false, accept: 'video/*' },
+  { key: 'main', title: '1:1主图', accept: 'image/*' },
+  { key: 'scan', title: '扫描图', accept: 'image/*' },
+  { key: 'design', title: '设计图', accept: 'image/*' },
+  { key: 'video', title: '商品视频', accept: 'video/*' },
 ];
 const cornerFields: {
   key: CornerFieldKey;
@@ -1823,7 +1444,7 @@ const salesPriceRows = computed(() =>
 const partnerPriceRows = computed(() => salesPriceRows.value);
 const guideRatioFieldName = computed(() => 'guideRatio');
 const guidePriceFieldName = computed(() => 'guidePrice');
-const { isValidMeasurement, isValidSalesNumber, salesRules, stockInputProps, productRules } = createSlabFormRules(
+const { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(
   invalidMeasurementFields,
   stockHasLeadingZero,
   cornerFields,
@@ -1879,12 +1500,6 @@ const pageAllSelected = computed(
 const pagePartiallySelected = computed(
   () => currentPageIds.value.some((id) => selectedKeySet.value.has(id)) && !pageAllSelected.value,
 );
-const priceDrawerReadonly = computed(() => activeTab.value === 'soldOut' || activeTab.value === 'recycle');
-const productDialogTitle = computed(() => {
-  if (productMode.value === 'create') return '发布商品';
-  if (productMode.value === 'edit') return '编辑商品';
-  return '查看商品';
-});
 const filteredData = computed(() =>
   filterSlabItems(
     activeTab.value === 'all' ? tableData.value.filter((row) => hasSlabAction(row.status, 'view')) : tableData.value,
@@ -1973,19 +1588,10 @@ const markProductPriceManual = (levelId: number) => {
   editor.priceSource = 'manual';
   editor.sourceConfigurationId = undefined;
 };
-const markDrawerPriceManual = (row: DrawerPriceRow) => {
-  row.priceSource = 'manual';
-  row.sourceConfigurationId = undefined;
-};
 const toggleProductPriceSource = (levelId: number) => {
-  if (productMode.value === 'view' || saving.value) return;
+  if (saving.value) return;
   if (productForm.markupPrices[levelId]?.priceSource === 'auto') markProductPriceManual(levelId);
   else restoreProductAutoPrice(levelId);
-};
-const toggleDrawerPriceSource = (row: DrawerPriceRow) => {
-  if (priceDrawerReadonly.value || saving.value) return;
-  if (row.priceSource === 'auto') markDrawerPriceManual(row);
-  else restoreBatchAutoPrice(row);
 };
 const calculateProductPrice = (configurationId: number) => {
   const cost = toNumber(productForm.cost);
@@ -2012,7 +1618,7 @@ const calculateGuidePrice = () => {
   clearSalesFieldError('guidePrice');
 };
 const toggleGuidePriceSource = () => {
-  if (productMode.value === 'view' || saving.value) return;
+  if (saving.value) return;
   if (productForm.guidePriceSource === 'auto') {
     productForm.guidePriceSource = 'manual';
   } else if (guidePriceSettingCoefficient.value != null) {
@@ -2028,13 +1634,8 @@ const calculateGuideRatio = () => {
   if (!cost) return;
   productForm.guideRatio = formatRatio(price / cost);
 };
-const recalculateProductPrices = () => {
-  calculateGuidePrice();
-  partnerPriceRows.value.forEach((item) => calculateProductPrice(item.id));
-};
 const initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {
   const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));
-  const cost = toNumber(productForm.cost);
   productForm.markupPrices = Object.fromEntries(
     salesPriceRows.value.map((item) => {
       const existing = existingById.get(item.id);
@@ -2043,11 +1644,7 @@ const initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {
         item.id,
         {
           ratio: ratio == null ? '' : formatRatio(ratio),
-          price: existing
-            ? String(existing.price)
-            : productMode.value === 'create' && cost && ratio != null
-              ? formatPrice(cost * ratio)
-              : '',
+          price: existing ? String(existing.price) : '',
           priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',
           sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,
         },
@@ -2064,80 +1661,8 @@ const restoreProductAutoPrice = (storeLevelId: number) => {
   editor.sourceConfigurationId = configuration.id;
   calculateProductPrice(storeLevelId);
 };
-const calculateBatchPrice = (row: DrawerPriceRow) => {
-  const costValue = batchPriceRows[0]?.price ?? '';
-  const cost = toNumber(costValue);
-  const ratio = toNumber(row.ratio ?? '');
-  if (!isValidSalesNumber(costValue, 0) || !isValidSalesNumber(row.ratio, 0)) return;
-  row.price = formatPrice(row.configurationId == null ? guideAmount(cost, ratio) : cost * ratio);
-};
-const calculateBatchRatio = (row: DrawerPriceRow) => {
-  const costValue = batchPriceRows[0]?.price ?? '';
-  const cost = toNumber(costValue);
-  const price = toNumber(row.price);
-  if (!isValidSalesNumber(costValue, 0) || !isValidSalesNumber(row.price, 0) || !cost) return;
-  row.ratio = (price / cost).toFixed(2);
-};
-const restoreBatchAutoPrice = (row: DrawerPriceRow) => {
-  const configuration = row.configurationId == null ? undefined : activeConfigurationForLevel(row.configurationId);
-  const coefficient = row.configurationId == null ? guidePriceSettingCoefficient.value : configuration?.priceCoefficient;
-  if (coefficient == null) return;
-  row.ratio = formatRatio(Number(coefficient));
-  row.priceSource = 'auto';
-  row.sourceConfigurationId = configuration?.id;
-  if (row.configurationId == null) {
-    row.price = formatPrice(guideAmount(toNumber(batchPriceRows[0]?.price ?? ''), coefficient));
-  } else {
-    calculateBatchPrice(row);
-  }
-};
-const clearPriceDrawerFieldError = (field: string) => {
-  priceDrawerFormRef.value?.clearValidate([field]);
-};
-const handleBatchCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  const costRow = batchPriceRows[0];
-  if (!costRow) return;
-  if (String(costRow.price ?? '').trim()) clearPriceDrawerFieldError('rows.0.price');
-  if (!String(costRow.price ?? '').trim()) {
-    batchPriceRows.slice(1).forEach((row, index) => {
-      row.price = '';
-      clearPriceDrawerFieldError(`rows.${index + 1}.price`);
-    });
-    return;
-  }
-  if (!isValidSalesNumber(costRow.price, 0)) return;
-  batchPriceRows.slice(1).forEach((row, index) => {
-    calculateBatchPrice(row);
-    clearPriceDrawerFieldError(`rows.${index + 1}.price`);
-  });
-};
-const handleBatchRatioChange = (index: number, _value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  const row = batchPriceRows[index];
-  if (!row) return;
-  const field = `rows.${index}.ratio`;
-  if (!String(row.ratio ?? '').trim() || isValidSalesNumber(row.ratio, 0)) clearPriceDrawerFieldError(field);
-  calculateBatchPrice(row);
-  if (String(row.price ?? '').trim()) clearPriceDrawerFieldError(`rows.${index}.price`);
-};
-const handleBatchPriceChange = (index: number, _value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  const row = batchPriceRows[index];
-  if (!row) return;
-  if (String(row.price ?? '').trim()) clearPriceDrawerFieldError(`rows.${index}.price`);
-  if (index === 0) {
-    handleBatchCostChange(_value, context);
-    return;
-  }
-  calculateBatchRatio(row);
-  if (String(row.ratio ?? '').trim()) clearPriceDrawerFieldError(`rows.${index}.ratio`);
-};
-const buildPriceRows = (row: SlabItem, mode: 'detail' | 'edit' = 'detail'): DrawerPriceRow[] =>
-  buildSlabPriceRows(row, mode, publishOptions.storeLevels, markupConfigurations.value);
-const fillPriceRows = (row: SlabItem) => {
-  batchPriceRows.splice(0, batchPriceRows.length, ...buildPriceRows(row, 'edit'));
-};
+const buildPriceRows = (row: SlabItem): DrawerPriceRow[] =>
+  buildSlabPriceRows(row, 'detail', publishOptions.storeLevels, markupConfigurations.value);
 const openTableImage = (row: SlabItem) => {
   if (!row.image) return;
   uploadPreviewTitle.value = `${row.name} - 商品主图`;
@@ -2191,7 +1716,7 @@ const openProductEditor = async (row: SlabItem) => {
     if (!request.current()) return;
     Object.assign(publishOptions, options);
     markupConfigurations.value = configurations;
-    openProductDialog('edit', toSlabItem(latest));
+    openProductDialog(toSlabItem(latest));
   } catch (error) {
     if (!request.current()) return;
     adminFeedback.error(error instanceof Error ? error.message : '大板资料加载失败，请重试');
@@ -2205,57 +1730,30 @@ const closeDetailDrawer = () => {
   detailDrawerRow.value = null;
   detailPriceRows.value = [];
 };
-const openPriceDrawer = (row: SlabItem) => {
-  drawerPriceSubmitted.value = false;
-  drawerPriceSession.value += 1;
-  priceDrawerRowId.value = row.id;
-  priceDrawerVisible.value = true;
-  try {
-    fillPriceRows(row);
-  } catch (error) {
-    adminFeedback.actionError({ action: '加载价格数据', error, fallback: '请稍后重试', target: row.name });
-  }
-  nextTick(() => priceDrawerFormRef.value?.clearValidate());
-};
 const resetProductForm = () => {
   Object.assign(productForm, makeProductForm());
   initializeProductMarkupPrices();
 };
 const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);
-const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
+const openProductDialog = (row: SlabItem) => {
   productPriceSubmitted.value = false;
   productPriceSession.value += 1;
-  if (pendingUploadedMediaIds.size) {
-    const staleMediaIds = [...pendingUploadedMediaIds];
-    pendingUploadedMediaIds.clear();
-    void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));
-  }
-  productMode.value = mode;
-  publishTargetStatus.value =
-    mode === 'create'
-      ? 'warehouse'
-      : resolveSlabPublishTargetStatus(row?.status || (activeTab.value === 'all' ? 'warehouse' : activeTab.value));
-  productTab.value = mode === 'view' ? 'sales' : 'images';
-  editingRowId.value = row?.id ?? null;
+  productTab.value = 'images';
+  editingRowId.value = row.id;
   resetProductForm();
-  if (mode === 'create' && guidePriceSettingCoefficient.value != null) {
-    productForm.guidePriceSource = 'auto';
-    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);
-  }
   Object.keys(uploadPreviews).forEach((key) => {
     const uploadKey = key as UploadItemKey;
     const videoUrl = uploadPreviews[uploadKey]?.videoUrl;
     if (videoUrl?.startsWith('blob:')) URL.revokeObjectURL(videoUrl);
     delete uploadPreviews[uploadKey];
   });
-  Object.keys(uploadErrors).forEach((key) => delete uploadErrors[key as UploadItemKey]);
   uploadPreviewDialogVisible.value = false;
   uploadPreviewTitle.value = '';
   uploadPreviewUrl.value = '';
   uploadPreviewType.value = 'image';
   invalidMeasurementFields.clear();
   stockHasLeadingZero.value = false;
-  if (row) fillProductForm(row);
+  fillProductForm(row);
   if (row?.image) {
     uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };
   }
@@ -2278,55 +1776,13 @@ const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
 };
 const closeProductDialog = () => {
   productDialogVisible.value = false;
-  productFormRef.value?.clearValidate();
   salesFormRef.value?.clearValidate();
-  const abandonedMediaIds = [...pendingUploadedMediaIds];
-  pendingUploadedMediaIds.clear();
-  if (abandonedMediaIds.length) {
-    void Promise.allSettled(abandonedMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));
-  }
-};
-const clearProductFieldError = (field: keyof ProductForm) => {
-  productFormRef.value?.clearValidate([field]);
 };
 const clearSalesFieldError = (field: string) => {
   salesFormRef.value?.clearValidate([field]);
 };
-const handleStockChange = (value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  const normalizedValue = String(value ?? '').trim();
-  stockHasLeadingZero.value = /^0\d+/.test(normalizedValue);
-  clearSalesFieldError('stock');
-};
-const handleStockKeydown = (
-  _value?: unknown,
-  context?: {
-    e?: KeyboardEvent;
-  },
-) => {
-  const event = context?.e;
-  if (!event || event.ctrlKey || event.metaKey || event.altKey) return;
-  const allowedKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
-  if (/^\d$/.test(event.key) || allowedKeys.includes(event.key)) return;
-  event.preventDefault();
-};
 const clearSalesNumberFieldError = (field: string, value: unknown, minimum: number) => {
   if (!String(value ?? '').trim() || isValidSalesNumber(value, minimum)) clearSalesFieldError(field);
-};
-const handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  if (String(productForm.cost ?? '').trim()) clearSalesFieldError('cost');
-  if (!String(productForm.cost ?? '').trim()) {
-    productForm.guidePrice = '';
-    clearSalesFieldError('guidePrice');
-    Object.entries(productForm.markupPrices).forEach(([configurationId, editor]) => {
-      editor.price = '';
-      clearSalesFieldError(`markupPrices.${configurationId}.price`);
-    });
-    return;
-  }
-  if (!isValidSalesNumber(productForm.cost, 0)) return;
-  recalculateProductPrices();
 };
 const handleGuideRatioChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
   if (context?.type === 'props') return;
@@ -2353,33 +1809,6 @@ const handlePartnerPriceChange = (configurationId: number, _value?: unknown, con
   if (String(productForm.markupPrices[configurationId]?.price ?? '').trim()) clearSalesFieldError(field);
   calculateProductRatio(configurationId);
 };
-const handleMeasurementChange = (field: MeasurementField) => {
-  const value = String(productForm[field] ?? '').trim();
-  if (!value || isValidMeasurement(value, true)) {
-    invalidMeasurementFields.delete(field);
-    clearProductFieldError(field);
-  }
-};
-const handleMeasurementBlur = async (field: MeasurementField) => {
-  const value = String(productForm[field] ?? '').trim();
-  if (!value) {
-    invalidMeasurementFields.delete(field);
-    if (field === 'length' || field === 'width' || field === 'height') {
-      await productFormRef.value?.validate({ fields: [field], trigger: 'blur', showErrorMessage: true });
-    } else {
-      clearProductFieldError(field);
-    }
-    return;
-  }
-  if (isValidMeasurement(value, true)) return;
-  invalidMeasurementFields.add(field);
-  await nextTick();
-  await productFormRef.value?.validate({
-    fields: [field],
-    trigger: 'blur',
-    showErrorMessage: true,
-  });
-};
 const productErrorLocation = {
   reveal: (field: HTMLElement) => {
       const key = field.closest('[id^="slab-product-"]')?.id.replace('slab-product-', '');
@@ -2388,234 +1817,39 @@ const productErrorLocation = {
 };
 const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);
 const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({
-  ...(!readonlyProductFields.value ? {
-    serialNo: productForm.sku,
-    mainImageMediaId: uploadPreviews.main?.mediaId,
-    scanImageMediaId: uploadPreviews.scan?.mediaId,
-    designImageMediaId: uploadPreviews.design?.mediaId,
-    videoMediaId: uploadPreviews.video?.mediaId,
-    videoCoverMediaId: uploadPreviews.video?.coverMediaId,
-    costPrice: productForm.cost,
-  } : {}),
   guidePrice: productForm.guidePrice,
   guidePriceCoefficient: productForm.guideRatio,
   ...Object.fromEntries(Object.entries(productForm.markupPrices).flatMap(([id, row]) => [
     [`markupPrices.${id}.priceCoefficient`, row.ratio], [`markupPrices.${id}.price`, row.price],
   ])),
  }), productErrorLocation);
-const mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };
 const handleProductSubmit = async () => {
   productPriceSubmitted.value = true;
-  if (productMode.value === 'view') {
-    closeProductDialog();
-    return;
-  }
-  if (productMode.value === 'edit') {
-    const editingItem = tableData.value.find((item) => item.id === editingRowId.value);
-    if (!editingItem) return;
-    const validPrices =
-      isValidSalesNumber(productForm.cost, 0) &&
-      isValidSalesNumber(productForm.guideRatio, 0) &&
-      isValidSalesNumber(productForm.guidePrice, 0) &&
-      salesPriceRows.value.every((item) => {
-        const price = productForm.markupPrices[item.id];
-        return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
-      });
-    if (!validPrices) {
-      return rejectProductForm();
-    }
-    const cost = toNumber(productForm.cost);
-    const payload: SlabPayload = {
-      name: editingItem.name,
-      serialNo: editingItem.code,
-      status: editingItem.status,
-      costPrice: cost,
-      guidePrice: toNumber(productForm.guidePrice),
-      guidePriceSource: productForm.guidePriceSource,
-      guidePriceCoefficient: guideCoefficient(productForm.guidePriceSource, productForm.guideRatio,
-        productForm.guidePrice, editingItem, guidePriceSettingCoefficient.value),
-      markupPrices: salesPriceRows.value.map((item) => ({
-        storeLevelId: item.id,
-        priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),
-        costPrice: cost,
-        price: toNumber(productForm.markupPrices[item.id].price),
-        priceSource: productForm.markupPrices[item.id].priceSource,
-        sourceConfigurationId: productForm.markupPrices[item.id].sourceConfigurationId,
-      })),
-    };
-    const reportFieldError = productErrors.begin();
-    saving.value = true;
-    try {
-      upsertSlabItem(await updateSlab(editingItem.id, payload));
-      closeProductDialog();
-      adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });
-    } catch (error) {
-      if (await reportFieldError(error)) return;
-      adminFeedback.actionError({ action: '保存', error, fallback: '请稍后重试', target: editingItem.name });
-    } finally {
-      saving.value = false;
-    }
-    return;
-  }
-  await Promise.all([
-    productFormRef.value?.validate({ trigger: 'all', showErrorMessage: true }),
-    salesFormRef.value?.validate({ trigger: 'all', showErrorMessage: true }),
-  ]);
-  const missingRequiredUploads = uploadItems.filter((item) => item.required && !uploadPreviews[item.key]);
-  uploadItems.forEach((item) => {
-    uploadErrors[item.key] = missingRequiredUploads.some((missingItem) => missingItem.key === item.key);
-  });
-  if (missingRequiredUploads.length > 0) {
+  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);
+  if (!editingItem) return;
+  const validPrices =
+    isValidSalesNumber(productForm.cost, 0) &&
+    isValidSalesNumber(productForm.guideRatio, 0) &&
+    isValidSalesNumber(productForm.guidePrice, 0) &&
+    salesPriceRows.value.every((item) => {
+      const price = productForm.markupPrices[item.id];
+      return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
+    });
+  if (!validPrices) {
     return rejectProductForm();
   }
-  const hasInvalidBaseInformation =
-    !productForm.variety ||
-    !productForm.origin ||
-    productForm.textureId == null ||
-    productForm.colorId == null ||
-    productForm.gradeId == null ||
-    !String(productForm.length ?? '').trim() ||
-    !String(productForm.width ?? '').trim() ||
-    !String(productForm.height ?? '').trim() ||
-    !isValidMeasurement(productForm.length, true) ||
-    !isValidMeasurement(productForm.width, true) ||
-    !isValidMeasurement(productForm.height, true) ||
-    !isValidMeasurement(productForm.tolerance, false) ||
-    cornerFields.some((item) => !isValidMeasurement(productForm[item.key], false)) ||
-    invalidMeasurementFields.size > 0;
-  if (hasInvalidBaseInformation) {
-    return rejectProductForm();
-  }
-  if (productMode.value === 'create' && guidePriceSettingCoefficient.value == null) {
-    focusProductSection('sales');
-    adminFeedback.warning('请先配置大板指导价默认价格系数');
-    return;
-  }
-  const normalizedStock = String(productForm.stock ?? '').trim();
-  const hasInvalidSalesPrice = salesPriceRows.value.some((item) => {
-    const editor = productForm.markupPrices[item.id];
-    return !editor || !isValidSalesNumber(editor.ratio, 0) || !isValidSalesNumber(editor.price, 0);
-  });
-  const hasInvalidGuidePrice =
-    !isValidSalesNumber(productForm.guideRatio, 0) || !isValidSalesNumber(productForm.guidePrice, 0);
-  const hasInvalidSalesInformation =
-    !String(productForm.supplier ?? '').trim() ||
-    !isValidSalesNumber(productForm.cost, 0) ||
-    stockHasLeadingZero.value ||
-    !/^[1-9]\d*$/.test(normalizedStock) ||
-    hasInvalidSalesPrice ||
-    hasInvalidGuidePrice;
-  if (hasInvalidSalesInformation) {
-    return rejectProductForm();
-  }
-  const targetName = `${productForm.variety}大板`;
-  const editingItem =
-    editingRowId.value == null ? undefined : tableData.value.find((item) => item.id === editingRowId.value);
-  const lengthMm = toNumber(productForm.length);
-  const widthMm = toNumber(productForm.width);
-  const thicknessMm = toNumber(productForm.height);
-  const payload: SlabPayload = {
-    stock: Number(normalizedStock),
-    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,
-    varietyId: varietyIdByName(productForm.variety),
-    originId: originIdByName(productForm.origin),
-    textureId: productForm.textureId,
-    colorId: productForm.colorId,
-    gradeId: productForm.gradeId,
-    name: targetName,
-    serialNo: productForm.sku.trim(),
-    warehouse: editingItem?.store && editingItem.store !== '-' ? editingItem.store : '平台仓',
-    publisherType: editingItem?.publisherType || '平台发布',
-    mainImageMediaId: uploadPreviews.main?.mediaId,
-    scanImageMediaId: uploadPreviews.scan?.mediaId,
-    designImageMediaId: uploadPreviews.design?.mediaId,
-    videoMediaId: uploadPreviews.video?.videoMediaId,
-    videoCoverMediaId: uploadPreviews.video?.coverMediaId,
-    lengthMm,
-    widthMm,
-    thicknessMm,
-    toleranceMm: productForm.tolerance ? toNumber(productForm.tolerance) : undefined,
-    corner1LengthMm: productForm.corner1Length ? toNumber(productForm.corner1Length) : undefined,
-    corner1WidthMm: productForm.corner1Width ? toNumber(productForm.corner1Width) : undefined,
-    corner2LengthMm: productForm.corner2Length ? toNumber(productForm.corner2Length) : undefined,
-    corner2WidthMm: productForm.corner2Width ? toNumber(productForm.corner2Width) : undefined,
-    corner3LengthMm: productForm.corner3Length ? toNumber(productForm.corner3Length) : undefined,
-    corner3WidthMm: productForm.corner3Width ? toNumber(productForm.corner3Width) : undefined,
-    corner4LengthMm: productForm.corner4Length ? toNumber(productForm.corner4Length) : undefined,
-    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,
-    areaSquareMeter: productAreaSquareMeter.value,
-    costPrice: toNumber(productForm.cost),
-    guidePrice: toNumber(productForm.guidePrice),
-    guidePriceSource: productForm.guidePriceSource,
-    guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),
-    markupPrices: salesPriceRows.value.map((item) => ({
-      storeLevelId: item.id,
-      priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),
-      costPrice: toNumber(productForm.cost),
-      price: toNumber(productForm.markupPrices[item.id].price),
-      priceSource: productForm.markupPrices[item.id].priceSource,
-      sourceConfigurationId: productForm.markupPrices[item.id].sourceConfigurationId,
-      variantKey: '',
-    })),
-    status: editingItem?.status || publishTargetStatus.value,
-  };
-  saving.value = true;
+  const payload = buildSlabPriceUpdate(editingItem, productForm, salesPriceRows.value, guidePriceSettingCoefficient.value);
   const reportFieldError = productErrors.begin();
+  saving.value = true;
   try {
-    if (editingItem) {
-      upsertSlabItem(await updateSlab(editingItem.id, payload));
-    } else {
-      upsertSlabItem(await createSlab(payload));
-      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;
-      paginations[publishTargetStatus.value].current = 1;
-    }
-    pendingUploadedMediaIds.clear();
+    upsertSlabItem(await updateSlab(editingItem.id, payload));
     closeProductDialog();
-    if (productMode.value === 'create') adminFeedback.created(targetName);
-    else adminFeedback.actionSuccess({ action: '修改', target: targetName });
+    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });
   } catch (error) {
     if (await reportFieldError(error)) return;
-    adminFeedback.actionError({
-      action: productMode.value === 'create' ? '新增' : '保存',
-      error,
-      fallback: '请稍后重试',
-      target: targetName,
-    });
+    adminFeedback.actionError({ action: '保存', error, fallback: '请稍后重试', target: editingItem.name });
   } finally {
     saving.value = false;
-  }
-};
-const uploadSlabMedia = async (_item: (typeof uploadItems)[number], file: File): Promise<AdminMediaValue> => {
-  let nextVideoUrl: string | undefined;
-  try {
-    if (file.type.startsWith('video/')) {
-      nextVideoUrl = URL.createObjectURL(file);
-      const cover = await createVideoFirstFrame(nextVideoUrl);
-      const uploadedVideo = await uploadSlabImage(file);
-      pendingUploadedMediaIds.add(uploadedVideo.id);
-      let uploadedCover;
-      try {
-        uploadedCover = await uploadSlabImage(new File([cover], `${file.name}-cover.jpg`, { type: 'image/jpeg' }));
-        pendingUploadedMediaIds.add(uploadedCover.id);
-      } catch (error) {
-        pendingUploadedMediaIds.delete(uploadedVideo.id);
-        void releaseTemporarySlabMedia(uploadedVideo.id);
-        throw error;
-      }
-      return {
-        name: file.name,
-        videoMediaId: uploadedVideo.id,
-        videoUrl: uploadedVideo.url,
-        coverMediaId: uploadedCover.id,
-        coverUrl: uploadedCover.url,
-      };
-    } else {
-      const uploaded = await uploadSlabImage(file);
-      pendingUploadedMediaIds.add(uploaded.id);
-      return { name: file.name, mediaId: uploaded.id, url: uploaded.url };
-    }
-  } finally {
-    if (nextVideoUrl) URL.revokeObjectURL(nextVideoUrl);
   }
 };
 const openUploadPreview = (item: (typeof uploadItems)[number]) => {
@@ -2626,22 +1860,6 @@ const openUploadPreview = (item: (typeof uploadItems)[number]) => {
   uploadPreviewUrl.value = previewUrl;
   uploadPreviewType.value = preview?.videoUrl ? 'video' : 'image';
   uploadPreviewDialogVisible.value = true;
-};
-const releasePendingUpload = (removed: AdminMediaValue) => {
-  const removedPendingMediaIds = [removed.mediaId, removed.videoMediaId, removed.coverMediaId].filter(
-    (mediaId): mediaId is number => Boolean(mediaId && pendingUploadedMediaIds.has(mediaId)),
-  );
-  removedPendingMediaIds.forEach((mediaId) => pendingUploadedMediaIds.delete(mediaId));
-  if (removedPendingMediaIds.length) {
-    void Promise.allSettled(removedPendingMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));
-  }
-  const removedUrl = removed.videoUrl || removed.url;
-  if (removedUrl && uploadPreviewUrl.value === removedUrl) {
-    uploadPreviewDialogVisible.value = false;
-    uploadPreviewTitle.value = '';
-    uploadPreviewUrl.value = '';
-    uploadPreviewType.value = 'image';
-  }
 };
 const rereadingItems = ref(0);
 const itemIndicator = useDelayedLoading(() => rereadingItems.value > 0);
@@ -2722,10 +1940,6 @@ const canStartAction = async (
 };
 const handleBatchAction = async (action: BatchAction) => {
   if (saving.value) return;
-  if (action === 'publish') {
-    openProductDialog('create');
-    return;
-  }
   if (action === 'batchDelete') {
     if (!selectedKeys.value.length) {
       adminFeedback.warning('请先选择大板');
@@ -2786,7 +2000,6 @@ const handleRowAction = async (action: RowAction, row: SlabItem) => {
     row = latest;
   }
   if (action === 'detail') void openDetailDrawer(row);
-  if (action === 'price') openPriceDrawer(row);
   if (action === 'edit') void openProductEditor(row);
   if (action === 'shelf' && canStartShelf([row])) openConfirm('shelf', row, `是否上架大板“${row.name}”？`);
   if (action === 'delete') {
@@ -2802,11 +2015,6 @@ const openConfirm = (type: ConfirmType, row: SlabItem | null, content: string) =
   confirmState.content = content;
   confirmDialogVisible.value = true;
 };
-const drawerPrices = useBoundServerFields(priceDrawerVisible, priceDrawerFormRef, () => Object.fromEntries(
-  batchPriceRows.slice(1).flatMap(row => row.configurationId == null
-    ? [['guidePriceCoefficient', row.ratio], ['guidePrice', row.price]]
-    : [[`markupPrices.${row.configurationId}.priceCoefficient`, row.ratio], [`markupPrices.${row.configurationId}.price`, row.price]]),
-));
 const closeConfirmDialog = () => {
   confirmDialogVisible.value = false;
   confirmState.row = null;
@@ -2818,7 +2026,6 @@ const handleConfirmSubmit = async () => {
   const selectedCount = selectedKeys.value.length;
   const recycleIds = tableData.value.filter((item) => item.status === 'recycle').map((item) => item.id);
   const selectedIdsBeforeWrite = [...selectedKeys.value];
-  const reportPriceError = type === 'savePrice' ? drawerPrices.begin() : undefined;
   let refreshList = false;
   saving.value = true;
   try {
@@ -2827,53 +2034,6 @@ const handleConfirmSubmit = async () => {
       await removeSlab(row.id);
     }
     if (type === 'restore' && row) await updateSlabStatus(row.id, 'warehouse');
-    if (type === 'savePrice' && row) {
-      const costPrice = toNumber(batchPriceRows[0]?.price ?? '');
-      {
-        const nextMarkupPrices: SlabPrice[] = batchPriceRows
-          .slice(1)
-          .filter(
-            (
-              item,
-            ): item is DrawerPriceRow & {
-              configurationId: number;
-            } => item.configurationId != null,
-          )
-          .map((item) => ({
-            storeLevelId: item.configurationId,
-            priceCoefficient: Number(toNumber(item.ratio ?? '').toFixed(4)),
-            costPrice,
-            price: toNumber(item.price),
-            priceSource: item.priceSource,
-            sourceConfigurationId: item.sourceConfigurationId,
-            variantKey: '',
-          }));
-        const guideRow = batchPriceRows[1];
-        const guidePrice = guideRow?.price;
-        const guidePriceCoefficient = guideRow?.ratio;
-        const nextPrice = {
-          cost: String(costPrice),
-          guide: guidePrice == null ? row.price.guide : String(toNumber(guidePrice)),
-          level1: row.price.level1,
-          level2: row.price.level2,
-          level3: row.price.level3,
-        };
-        upsertSlabItem(
-          await updateSlab(
-            row.id,
-            toSlabPayload(row, {
-              price: nextPrice,
-              guidePriceSource: guideRow?.priceSource,
-              guidePriceCoefficient:
-                guidePriceCoefficient == null ? row.guidePriceCoefficient
-                  : guideCoefficient(guideRow?.priceSource, guidePriceCoefficient, nextPrice.guide, row, guidePriceSettingCoefficient.value),
-              markupPrices: nextMarkupPrices,
-            }),
-          ),
-        );
-        closePriceDrawer();
-      }
-    }
     if (type === 'batchRestore') {
       await updateSelectedSlabStatuses('warehouse');
     }
@@ -2912,15 +2072,12 @@ const handleConfirmSubmit = async () => {
       tableData.value = tableData.value.filter((item) => item.status !== 'recycle');
       refreshList = true;
     }
-    if (type !== 'savePrice') {
-      selectedKeys.value = [];
-      ensureCurrentPage();
-    }
+    selectedKeys.value = [];
+    ensureCurrentPage();
     closeConfirmDialog();
     if (type === 'delete' && row) adminFeedback.deleted(row.name);
     else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });
     else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });
-    else if (type === 'savePrice' && row) adminFeedback.actionSuccess({ action: '修改' });
     else if (type === 'batchRestore') {
       adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });
     } else if (type === 'purge' && row) {
@@ -2935,10 +2092,6 @@ const handleConfirmSubmit = async () => {
     else if (type === 'batchRestore') await refreshSlabItems(selectedIdsBeforeWrite);
   } catch (error) {
     await loadSlabs();
-    if (reportPriceError && await reportPriceError(error)) {
-      closeConfirmDialog();
-      return;
-    }
     const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';
     adminFeedback.actionError({
       action: confirmAction.value,
@@ -3053,26 +2206,6 @@ const handleReasonSubmit = async () => {
     } finally {
       saving.value = false;
     }
-  }
-};
-const closePriceDrawer = () => {
-  priceDrawerVisible.value = false;
-  priceDrawerRowId.value = null;
-  priceDrawerFormRef.value?.clearValidate();
-};
-const saveBatchPrice = async () => {
-  if (priceDrawerReadonly.value || saving.value) return;
-  drawerPriceSubmitted.value = true;
-  const hasInvalidPrice = batchPriceRows.some(
-    (row, index) => !isValidSalesNumber(row.price, 0) || (index > 0 && !isValidSalesNumber(row.ratio, 0)),
-  );
-  if (hasInvalidPrice) {
-    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });
-    return rejectFormSubmission(priceDrawerFormRef.value);
-  }
-  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);
-  if (target) {
-    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);
   }
 };
 operations.onInvalidate(closeConfirmDialog);
