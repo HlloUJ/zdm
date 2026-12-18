@@ -23,6 +23,9 @@ try{
    const count = el.querySelector('.sent-count')
    return {
     text: el.textContent, sent: count.textContent,
+    sentBackground: getComputedStyle(count).backgroundColor,
+    sentWeight: getComputedStyle(count).fontWeight, totalWeight: getComputedStyle(el).fontWeight,
+    sentHeight: count.getBoundingClientRect().height,
     sentColor: getComputedStyle(count).color, totalColor: getComputedStyle(el).color,
     rowColor: getComputedStyle(el.closest('.product')).color
    }
@@ -31,6 +34,11 @@ try{
    assert.equal(progress.sent,progress.text.split(' / ')[0])
    assert.equal(progress.totalColor,progress.rowColor)
    assert.notEqual(progress.sentColor,progress.rowColor)
+   assert.equal(progress.sentColor,'rgb(255, 255, 255)')
+   assert.equal(progress.sentBackground,'rgb(0, 136, 88)')
+   assert.equal(progress.totalWeight,'400')
+   assert.ok(Number(progress.sentWeight) > Number(progress.totalWeight))
+   assert.equal(progress.sentHeight,18)
   }
   assert.equal(await get('.product[aria-selected=true]').count(),1)
   assert.equal(await get('.product').nth(i).getAttribute('aria-selected'),'true')

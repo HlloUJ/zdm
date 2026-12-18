@@ -10,9 +10,19 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.catalog .shipped, .catalog .unsent { font-weight: 600; }
-.catalog .sent-count { color: var(--td-success-color-7); }
-.catalog .unsent { color: var(--td-warning-color-7); }
+.catalog .sent-count {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding-inline: 3px;
+  line-height: 18px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--td-text-color-anti);
+  background-color: var(--td-success-color-6);
+  border-radius: var(--td-radius-default);
+}
+.catalog .unsent { color: var(--td-warning-color-7); font-weight: 600; }
 
 @media (max-width: 1610px) {
   .catalog .line { column-gap: 12px; }
