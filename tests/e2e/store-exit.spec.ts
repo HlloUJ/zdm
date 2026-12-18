@@ -1,3 +1,4 @@
+import { expectCenteredLoading } from './button-loading';
 import { clickOpenedDialogConfirmation, waitForOpenedDialog } from './dialog-confirmation';
 import { test, expect } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
@@ -91,6 +92,35 @@ test('store exit confirms the server plan and reports pending cleanup separately
   expect(polls).toBe(1);
   expect(deleted).toBe(true);
   await expect(page.locator('tbody tr').filter({ hasText: '已归档门店' })).toHaveCount(0);
+});
+
+test('store deletion preflight keeps the row and restore action in place', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/admin/stores/2/purge-preview', async route => {
+    await pending;
+    await route.fallback();
+  });
+  await page.goto(productWarehouseUrl('/tenant-store-management'));
+  await page.getByRole('main').getByText('已归档', { exact: true }).click();
+  const row = page.locator('tbody tr').filter({ hasText: '已归档门店' });
+  const remove = row.getByText('彻底删除', { exact: true });
+  const restore = row.getByText('恢复运营', { exact: true });
+  await expect(restore).toBeVisible();
+  const before = await remove.boundingBox();
+  const neighbor = await restore.boundingBox();
+  const rowBox = await row.boundingBox();
+  try {
+    await remove.click();
+    await expectCenteredLoading(remove, before);
+    expect(await restore.boundingBox()).toEqual(neighbor);
+    expect(await row.boundingBox()).toEqual(rowBox);
+  } finally {
+    release();
+  }
+  await expect(page.getByText('是否彻底删除门店“已归档门店”？', { exact: true })).toBeVisible();
+  await expect(remove.locator('.t-loading')).toHaveCount(0);
+  expect(await remove.boundingBox()).toEqual(before);
 });
 
 test('an ineligible preflight blocks deletion without opening its confirmation', async ({ page }) => {

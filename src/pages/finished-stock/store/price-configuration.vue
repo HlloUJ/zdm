@@ -66,7 +66,7 @@
                     @click="openBatch"
                     >批量设置</t-button
                   >
-                  <t-button data-loading-button
+                  <t-button data-loading-button="icon"
                     v-if="activeKind === 'price'"
                     :theme="buttonTheme('save')"
                     :loading="saveIndicator"

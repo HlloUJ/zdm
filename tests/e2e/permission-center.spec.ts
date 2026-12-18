@@ -1,3 +1,4 @@
+import { checkLoadingOnClick } from './button-loading';
 import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test } from '@playwright/test';
 
@@ -435,6 +436,15 @@ test('allows account 15900000002 with all data scope to view all suppliers', asy
   await expect(main.getByText('装点猫成品供应商', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: '新增' })).toHaveCount(0);
   await expect(main.locator('.table-actions .t-link')).toHaveCount(0);
+});
+
+test('employee invitation keeps its icon and label space while loading', async ({ page }) => {
+  await page.goto(productWarehouseUrl('/employee-management'));
+  const invite = page.getByRole('main').getByRole('button', { name: '邀请员工', exact: true });
+  await expect(invite.locator('.t-icon')).toBeVisible();
+  const before = await checkLoadingOnClick(page, invite, '**/api/admin/employee-invites?*');
+  await expect(invite.locator('.t-icon')).toBeVisible();
+  expect(await invite.boundingBox()).toEqual(before);
 });
 
 test('opens employee invitation and edit dialogs', async ({ page }) => {

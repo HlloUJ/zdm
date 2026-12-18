@@ -1,3 +1,5 @@
+import { expectCenteredLoading } from './button-loading';
+import { waitForOpenedDialog } from './dialog-confirmation';
 import { checkCategoryHelpFeedback } from './category-help-feedback';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
@@ -211,7 +213,7 @@ test('duplicate category names keep the original rejection and show its native f
   await expect(dialog).toBeHidden();
 });
 
-test('expands the confirm button for its spinner and moves feedback to the list after a status write', async ({ page }) => {
+test('keeps the confirm button stable during loading and moves feedback to the list after a status write', async ({ page }) => {
   await setup(page, [prefix + '.finished.view', prefix + '.finished.toggle-status']);
   await page.goto('/store-category-management');
   const row = page.getByRole('row').filter({ hasText: '成品另一级' });
@@ -239,7 +241,7 @@ test('expands the confirm button for its spinner and moves feedback to the list 
     await confirm.evaluate((button) => { const target = button as HTMLButtonElement; target.click(); target.click(); });
     await expect(confirm).toBeDisabled();
     await expect(confirm.locator('.t-loading')).toBeVisible();
-    expect(await confirm.evaluate((button) => (button as HTMLButtonElement).offsetWidth)).toBeGreaterThan(width);
+    expect(await confirm.evaluate((button) => (button as HTMLButtonElement).offsetWidth)).toBe(width);
     expect(writes).toBe(1);
     finishWrite();
     await expect(dialog).toBeHidden();
@@ -292,7 +294,7 @@ test('a fast category deletion never mounts a spinner in the closing button', as
   expect(await page.locator('body').getAttribute('data-delete-spinner')).toBeNull();
 });
 
-test('delete link and confirm button reclaim their icon space when idle', async ({ page }) => {
+test('delete link and confirm button keep their dimensions while loading and after failure', async ({ page }) => {
   await setup(page, [prefix + '.finished.view', prefix + '.finished.delete']);
   let finishCheck!: () => void;
   let finishDelete!: () => void;
@@ -317,20 +319,24 @@ test('delete link and confirm button reclaim their icon space when idle', async 
   try {
     await link.click();
     await expect(prefixIcon.locator('.t-loading')).toBeVisible();
-    expect(await link.evaluate(width)).toBeGreaterThan(idleLink);
+    expect(await link.evaluate(width)).toBe(idleLink);
     finishCheck();
     const button = page.getByRole('button', { name: '确认删除', exact: true });
     await expect(button).toBeVisible();
     await expect(prefixIcon).toBeHidden();
     expect(await link.evaluate(width)).toBe(idleLink);
+    await waitForOpenedDialog(page.locator('.t-dialog:visible').filter({ has: button }));
     const idleButton = await button.evaluate(width);
+    const before = await button.boundingBox();
     await button.click();
     await expect(button.locator('.t-loading')).toBeVisible();
-    expect(await button.evaluate(width)).toBeGreaterThan(idleButton);
+    expect(await button.evaluate(width)).toBe(idleButton);
+    await expectCenteredLoading(button, before);
     finishDelete();
     await expect(button).toBeEnabled();
     await expect(button.locator('.t-loading')).toHaveCount(0);
     expect(await button.evaluate(width)).toBe(idleButton);
+    await expect(button.locator('.t-button__text')).toHaveCSS('opacity', '1');
   } finally {
     finishCheck();
     finishDelete();

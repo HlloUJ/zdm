@@ -2222,7 +2222,7 @@
     },
     "src/components/AdminTopNav.vue": {
       "baseSha256": "9677f792262aaf73a7701fa412194f10bc5621bf49976bedb26ae57b6a17f70f",
-      "patchCount": 30,
+      "patchCount": 31,
       "patches": [
         {
           "stage": "before-migrations",
@@ -2361,6 +2361,11 @@
         {
           "before": "}\n\n.brand-context-select :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
           "after": "}\n\n.identity-control :deep(.identity-context-input.t-input--borderless) {\n  border-color: transparent;\n  background: transparent;\n",
+          "stage": "before-migrations"
+        },
+        {
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
           "stage": "before-migrations"
         }
       ]
@@ -4876,7 +4881,7 @@
     },
     "src/pages/finished-stock/store/price-configuration.vue": {
       "baseSha256": "9dd641cb880655b2268e4158e0c9ec5416d5b44442915e7bae2507cac0c3e44c",
-      "patchCount": 26,
+      "patchCount": 27,
       "patches": [
         {
           "stage": "before-migrations",
@@ -5014,6 +5019,11 @@
         {
           "before": "      width=\"320px\"\n      header=\"批量设置\"\n      :confirm-btn=\"{ loading: saving }\"\n",
           "after": "      width=\"320px\"\n      header=\"批量设置价格系数\"\n      :confirm-btn=\"{ loading: saving }\"\n"
+        },
+        {
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -6320,7 +6330,7 @@
     },
     "src/pages/permission/employee/index.vue": {
       "baseSha256": "46c56961a34772b9213ae0a8339912aefb65e92a5d333f39bb161addd37d85e0",
-      "patchCount": 22,
+      "patchCount": 23,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6427,6 +6437,11 @@
         {
           "before": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置权限\"\n      width=\"560px\"\n",
           "after": "      v-model:visible=\"permissionDialogVisible\"\n      header=\"配置员工权限\"\n      width=\"560px\"\n"
+        },
+        {
+          "before": "<t-button data-loading-button",
+          "after": "<t-button data-loading-button=\"icon\"",
+          "stage": "before-migrations"
         }
       ]
     },
@@ -7139,7 +7154,7 @@
     },
     "src/pages/selection-center/index.vue": {
       "baseSha256": "ce5f4d26dfd05df3ba12353a7c518e5b9c6189e61c1e1d41b638d2d2e1b824f1",
-      "patchCount": 48,
+      "patchCount": 49,
       "patches": [
         {
           "stage": "before-migrations",
@@ -7361,6 +7376,11 @@
           "stage": "before-migrations",
           "before": "                  </t-image>\n                  <span v-else class=\"basket-thumbnail\" role=\"img\" aria-label=\"暂无商品图片\"><t-icon name=\"image-off\" /></span>\n                  <div class=\"basket-product-info\">\n",
           "after": "                  </t-image>\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" class=\"basket-thumbnail\" alt=\"暂无商品图片\" />\n                  <div class=\"basket-product-info\">\n"
+        },
+        {
+          "before": "<t-icon v-else name=\"delete\" aria-hidden=\"true\" />",
+          "after": "<t-icon name=\"delete\" aria-hidden=\"true\" />",
+          "stage": "before-migrations"
         }
       ]
     },
