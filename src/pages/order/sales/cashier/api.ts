@@ -1,4 +1,5 @@
 import defaultProductImage from '@/pages/store-services/default-image.png';
+import type { ConfirmationIssue } from '@/services/storeSalesOrders';
 import { request } from '@/services/http';
 import type { OrderLine, Product } from './model';
 
@@ -66,6 +67,7 @@ interface SavedLine {
 }
 
 export interface EditOrder extends Checkout {
+  issues?: ConfirmationIssue[];
   id: string;
   number: string;
   version: string;

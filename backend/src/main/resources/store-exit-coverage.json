@@ -1223,7 +1223,8 @@
       "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"
     },
     "store_sales_orders": {
-      "columns": ["cashier_request_id", "created_at", "created_by_account_id", "creator_name", "customer_id", "customer_name",
+      "columns": ["cashier_request_id", "confirmation_log", "confirmed_amount", "confirmed_at", "confirmed_by_account_id",
+        "created_at", "created_by_account_id", "creator_name", "customer_id", "customer_name",
         "customer_phone", "delivery_detail", "delivery_region", "delivery_region_code", "due_date", "id", "net_received_amount", "order_no", "order_note", "owner_account_id",
         "owner_name", "recipient_name", "recipient_phone", "status", "status_at", "store_id", "tenant_id", "total_amount", "updated_at"],
       "disposition": "module",
@@ -1772,6 +1773,10 @@
     "store_sales_orders.owner_account_id": {
       "kind": "live",
       "basis": "V1.3：销售订单当前负责人账号决定本人数据范围，退出范围外的引用保留主体"
+    },
+    "store_sales_orders.confirmed_by_account_id": {
+      "kind": "history",
+      "basis": "订单首次确认操作人，仅作成交历史记录，随所属门店订单处理"
     },
     "store_sales_orders.created_by_account_id": {
       "kind": "history",

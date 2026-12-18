@@ -24384,6 +24384,27 @@
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
           "before": "}\n.order-metric--custom,\n.order-metric--custom .order-metric__label {\n  color: var(--td-brand-color);\n}\n.order-metric--custom {\n  font: var(--td-font-mark-medium);\n",
           "after": "}\n.order-metric--custom {\n  color: var(--td-brand-color);\n  font: var(--td-font-mark-medium);\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n",
+          "after": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :loading=\"checking?.(order.id)\" :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n",
+          "after": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  checking?: (id: string) => boolean;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n",
+          "after": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  confirm: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {\n    emit('confirm', order.id);\n  }\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n"
         }
       ]
     },

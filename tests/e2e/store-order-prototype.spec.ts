@@ -491,6 +491,73 @@ test('editing changes the responsible staff and groups checkout lines without re
   await expect(page.locator('.cashier')).toHaveCount(0);
 });
 
+test('confirmation blocks once and highlights missing fields on editing that order', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1);
+  await installSalesOrdersMock(page, [order]);
+  const issues = [
+    { section: 'buyer', field: 'buyerName' }, { section: 'shipping', field: 'recipientPhone' },
+    { section: 'goods', field: 'specification', lineId: '91' },
+  ];
+  await page.route('**/api/store/sales-orders/1/confirm/check', route =>
+    route.fulfill({ json: { code: 0, data: { version: 'v1', issues, confirmed: false } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [] } }));
+  await page.route('**/api/store/sales-orders/1/edit?**', route => route.fulfill({ json: { code: 0, data: {
+    id: order.id, number: order.number, ownerAccountId: '7', ownerName: '导购', version: 'v1',
+    contact: { name: '', phone: '13800000001', recipientName: '李四', recipientPhone: '',
+      regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号' },
+    lines: [{ lineId: '91', manualEntry: true, name: '样品', specification: '', quantity: 1, cents: 0 }],
+  } } }));
+  const writes = trackSalesOrderWrites(page);
+  await page.goto(salesPage);
+  const menu = page.locator('.order-card header').getByRole('button', { name: '操作' });
+  await menu.click();
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '确认订单' }).click();
+  await expect(page.locator('.t-message:visible')).toHaveText('订单信息不完整，请先编辑订单并完善相关信息');
+  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveCount(0);
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '编辑订单' }).click();
+  const review = page.locator('.cashier-checkout');
+  await expect(review.locator('.buyer')).toContainText('请输入姓名');
+  await expect(review.locator('.receiver')).toContainText('请输入联系电话');
+  await expect(review.locator('.goods')).toContainText('完善商品规格');
+  await review.locator('.buyer input').last().fill('张三');
+  await expect(review.locator('.buyer')).not.toContainText('请输入姓名');
+  await expect(review.locator('.receiver')).toContainText('请输入联系电话');
+  expect(writes.map(url => new URL(url).pathname)).toEqual(Array(2).fill('/api/store/sales-orders/1/confirm/check'));
+});
+
+test('confirmation cancel leaves order pending and submit refreshes pending list', async ({ page }) => {
+  await setup(page);
+  const order = salesOrderFixture(1);
+  let confirmations = 0;
+  await page.route(salesOrdersApi, route => route.fulfill({ json: { code: 0,
+    data: salesOrdersPage(confirmations ? [] : [order], new URL(route.request().url()).searchParams) } }));
+  await page.route('**/api/store/sales-orders/1/confirm/check', route =>
+    route.fulfill({ json: { code: 0, data: { version: 'v1', issues: [], confirmed: false } } }));
+  await page.route('**/api/store/sales-orders/1/confirm', route => {
+    expect(route.request().postDataJSON()).toEqual({ context: '1:2:7', version: 'v1' });
+    confirmations++;
+    return route.fulfill({ json: { code: 0, data: { issues: [], confirmed: true } } });
+  });
+  await page.goto(salesPage);
+  const dialog = page.locator('.t-dialog:visible');
+  for (const button of ['取消', '确认订单']) {
+    await page.locator('.order-card header').getByRole('button', { name: '操作' }).click();
+    await page.locator('.t-dropdown__item:visible').filter({ hasText: '确认订单' }).click();
+    await expect(dialog).toContainText('确认后将无法修改订单商品、规格、数量及价格');
+    expect(confirmations).toBe(0);
+    await dialog.getByRole('button', { name: button, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await expect(page.locator('.order-card')).toHaveCount(0);
+  await expect(page.locator('.t-message:visible')).toHaveText('订单确认成功');
+  expect(confirmations).toBe(1);
+});
+
 test('sales list opens details, keeps expansion and closes static actions without writing orders', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);
@@ -517,7 +584,7 @@ test('sales list opens details, keeps expansion and closes static actions withou
   ]);
   await expect(page.getByText('以下操作尚未接入，暂不可用', { exact: true })).toHaveCount(0);
   await expect(page.locator('.t-dropdown__item--disabled:visible')).toHaveCount(0);
-  await actions.filter({ hasText: '确认订单' }).click();
+  await actions.filter({ hasText: '复制开单' }).click();
   await expect(actions).toHaveCount(0);
   await expect(card.getByText('待确认', { exact: true })).toBeVisible();
   await expect(page.locator('.t-dialog:visible, .t-message:visible')).toHaveCount(0);

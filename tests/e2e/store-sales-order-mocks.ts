@@ -8,6 +8,7 @@ export const salesOrderStatuses = statuses.map(({ value }) => value);
 export function salesOrderFixture(index: number, values: Partial<SalesOrder> = {}): SalesOrder {
   return {
     id: String(index),
+    version: 'v1',
     number: `XS${String(index).padStart(13, '0')}`,
     status: 'pending',
     customerName: `接口客户 ${index}`,

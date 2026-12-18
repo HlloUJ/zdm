@@ -79,7 +79,7 @@
                 placement="bottom-right"
                 trigger="click"
               >
-                <t-button :theme="buttonTheme('reset')" variant="outline">
+                <t-button :loading="checking?.(order.id)" :theme="buttonTheme('reset')" variant="outline">
                   操作<template #suffix><t-icon name="chevron-down" /></template>
                 </t-button>
               </t-dropdown>
@@ -193,6 +193,7 @@ import { salesActions, type SalesAction } from './resources';
 const props = defineProps<{
   rows: SalesOrder[];
   detailId?: string;
+  checking?: (id: string) => boolean;
   can: (status: Status, action: SalesAction) => boolean;
   loading: boolean;
   error: string;
@@ -213,9 +214,13 @@ const emit = defineEmits<{
   expandChange: [id: string];
   detail: [id: string];
   edit: [id: string];
+  confirm: [id: string];
   back: [];
 }>();
 function onAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {
+    emit('confirm', order.id);
+  }
   if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {
     emit('edit', order.id);
   }
