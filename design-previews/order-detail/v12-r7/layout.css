@@ -58,18 +58,10 @@
 
 .catalog .product + .product { box-shadow: none; }
 .catalog .product + .product,
-.case-history .case-row + .case-row,
-.case-history .logistics-row + .logistics-row {
+.case-history .case-row + .case-row {
   border-top: 1px dashed var(--td-component-border);
 }
 .case-kind { display: flex; align-items: center; }
-.case-history .logistics-line {
-  grid-template-columns: minmax(104px, 1.25fr) minmax(56px, .7fr) minmax(56px, .8fr) minmax(0, 2.6fr);
-}
-.logistics-row { align-items: start; line-height: 20px; }
-.logistics-row .active { color: var(--blue); }
-.logistics-update { white-space: normal; overflow-wrap: anywhere; }
-
 .case-history .custom-record { padding-block: 4px 6px; font-size: var(--td-font-size-body-small); }
 .custom-record + .custom-record { border-top: 1px dashed var(--td-component-border); }
 .custom-status { font-weight: 600; }

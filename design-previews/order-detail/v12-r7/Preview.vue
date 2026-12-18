@@ -6,6 +6,7 @@ import CopyIconButton from '@/components/CopyIconButton.vue'
 import { AdminMediaPreviewDialog, adminFeedback } from '@/components/foundation'
 import ClippedText from '../v12-r3/ClippedText.vue'
 import ProductTags from '../v12-r5/ProductTags.vue'
+import LogisticsTrace from './LogisticsTrace.vue'
 import Shell from '../Shell.vue'
 import Summary from '../v12-r6/Summary.vue'
 import {money,type RecordRow,type Line} from '../v2/sample'
@@ -40,13 +41,18 @@ const preview=ref(false),dialog=ref(''),viewing=ref<RecordRow[]>([])
 const selected=ref(goods.value[0].id)
 const item=computed(()=>goods.value.find(p=>p.id===selected.value)!)
 const related=computed(()=>events.value.filter(e=>e.items[selected.value]))
-const shipments = computed(() => related.value
- .filter(e => e.tab === '物流记录')
- .sort((a,b) => b.time.localeCompare(a.time))
- .map(e => {
-  const [carrier, update] = e.info.split(' · ')
-  return { ...e, carrier: update ? carrier : '', update: update || e.info }
- }))
+// Preserve dispatch order when the carrier reports newer scans.
+const shipments = computed(() => {
+ const dispatches = related.value.filter(e => e.tab === '发货记录')
+ return related.value.filter(e => e.tab === '物流记录').map(row => {
+  const dispatch = dispatches.find(d => d.info.endsWith(row.id))
+  return {
+   id: row.id, time: row.time, state: row.state, info: row.info,
+   quantity: dispatch?.items[item.value.id] ?? row.items[item.value.id],
+   sentAt: dispatch?.time
+  }
+ }).sort((a,b) => (a.sentAt ?? a.time).localeCompare(b.sentAt ?? b.time))
+})
 const customRecords = computed(() => related.value
  .filter(e => e.tab === '定制记录')
  .sort((a,b) => b.time.localeCompare(a.time)))
@@ -193,15 +199,7 @@ async function jump(id:number){
      <t-tab-panel value="logistics" destroy-on-hide>
       <template #label><span class="case-label">物流</span></template>
       <t-empty v-if="!shipments.length" size="small" title="暂无物流信息"/>
-      <div v-else class="case-line logistics-line labels">
-       <span>物流单号</span><span>商品数量</span><span>物流状态</span><span>最新动态</span>
-      </div>
-      <div v-for="row in shipments" :key="row.id" class="case-line logistics-line logistics-row">
-       <div>{{row.id}}<div v-if="row.carrier" class="sub">{{row.carrier}}</div></div>
-       <span>{{row.items[item.id]}} 件</span>
-       <span :class="row.tone">{{row.state}}</span>
-       <div class="logistics-update">{{row.update}}<div class="sub">2026-{{row.time}}</div></div>
-      </div>
+      <LogisticsTrace v-else :shipments="shipments"/>
      </t-tab-panel>
      <t-tab-panel value="after-sales" destroy-on-hide>
       <template #label><span class="case-label">售后 ({{current.cases.length}})</span></template>

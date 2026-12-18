@@ -87,7 +87,7 @@ try{
    return [...bar.querySelectorAll('button,h1,.t-tag,.t-button__text,.t-icon')].map(el=>[el.textContent, center(el)-center(bar)])
   })
   assert.ok(offsets.every(([,dy])=>Math.abs(dy)<=1),JSON.stringify(offsets))
-  const separators=await get('.catalog .product + .product, .case-row + .case-row, .logistics-row + .logistics-row').evaluateAll(rows =>
+  const separators=await get('.catalog .product + .product, .case-row + .case-row').evaluateAll(rows =>
     rows.every(row=>getComputedStyle(row).borderTopStyle==='dashed' && getComputedStyle(row).boxShadow==='none'))
   assert.ok(separators)
   assert.ok(await get('.labels').evaluateAll(rows=>rows.every(row=>getComputedStyle(row).borderBottomStyle==='solid')))
@@ -107,7 +107,7 @@ try{
     }
    })
    assert.deepEqual(tabs,{rule:'none',indicator:false,borders:false,activeBlue:true,normal:true})
-   const content = get('.case-history .case-line.labels:visible, .case-history .custom-record:visible').first()
+   const content = get('.case-history .case-line.labels:visible, .case-history .custom-record:visible, .parcel-header:visible').first()
    const x = (await get('.case-label').first().boundingBox()).x
    assert.ok(Math.abs(x - (await get('.photo img').boundingBox()).x)<0.5)
    if(await content.count()){
@@ -117,6 +117,14 @@ try{
    } else {
     assert.equal(await get('.case-history .t-empty__image:visible').count(),1)
    }
+  }
+  if (await get('.parcel-trace').count()) {
+   const times=await get('.parcel-trace time').allTextContents()
+   assert.ok(times.length > 1)
+   assert.deepEqual(times,[...times].sort().reverse())
+   assert.equal(await get('.parcel-trace .t-timeline-item').count(),times.length)
+   assert.equal(await get('.parcel-trace .case-line').count(),0)
+   assert.ok(await get('.parcel-trace, .trace-event, .parcel-header').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)))
   }
   if (await get('.case-meta span').count()) {
    const label=await get('.case-label').first().boundingBox()
@@ -149,7 +157,7 @@ try{
       const x = cell.getBoundingClientRect().left
       const style = getComputedStyle(cell)
       if (style.textAlign !== 'left' || Math.abs(x - labels[i].getBoundingClientRect().left) > 0.5 ||
-          cell.scrollWidth > cell.clientWidth + 1 || (i > 0 && !cell.classList.contains('logistics-update') && cell.clientHeight > 24)) {
+          cell.scrollWidth > cell.clientWidth + 1 || (i > 0 && cell.clientHeight > 24)) {
        issues.push([cell.innerText,x,style.textAlign,cell.clientWidth,cell.scrollWidth,cell.clientHeight])
       }
      })
@@ -175,7 +183,7 @@ try{
   await empty.waitFor()
   assert.equal(await empty.locator('.t-empty__title').innerText(),kind==='物流' ? '暂无物流信息' : '暂无'+kind+'记录')
   assert.equal(await empty.locator('.t-empty__image svg').count(),1)
-  assert.equal(await get('.case-line:visible,.custom-record:visible,.case-meta:visible').count(),0)
+  assert.equal(await get('.case-line:visible,.custom-record:visible,.case-meta:visible,.parcel-trace:visible').count(),0)
  }
  const tooltip = get('.t-tooltip:visible')
  const verifyTip = async (field, selector = '#line-1 .' + field + ' .clipped') => {
@@ -208,9 +216,13 @@ try{
  assert.match(await get('.totals').innerText(), /单价/)
  await shot('12-order')
  await get('.case-label').first().click()
- await get('.logistics-row').waitFor()
- assert.match(await get('.logistics-row').innerText(),/SF1234567811/)
- assert.equal(await get('.logistics-row').count(),1)
+ await get('.parcel-trace').waitFor()
+ assert.match(await get('.parcel-info').innerText(),/SF1234567811/)
+ assert.equal(await get('.parcel-picker').count(),0)
+ assert.equal(await get('.parcel-quantity').innerText(),'发货 2 件')
+ assert.equal(await get('.trace-event').count(),3)
+ await layout(1505)
+ await shot('12-logistics-single')
  await get('.case-label').last().click()
  await emptyTab('售后')
  assert.ok(await get('.columns > .panel').evaluateAll(els=>els.every(el=>el.clientHeight < 300)))
@@ -319,15 +331,28 @@ try{
  await shot('12-active')
  const logisticsTab = get('.case-label').filter({hasText:'物流'})
  await logisticsTab.click()
- await get('.logistics-row').first().waitFor()
- assert.deepEqual(await get('.logistics-row > span:first-of-type').allTextContents(),['2 件','4 件'])
- assert.deepEqual(await get('.logistics-row > span:last-of-type').allTextContents(),['运输中','已签收'])
- assert.match(await get('.case-history').innerText(),/SF1234567803/)
- assert.match(await get('.case-history').innerText(),/JD1234567802/)
+ await get('.parcel-trace').waitFor()
+ const picker = get('.parcel-picker button')
+ assert.equal(await picker.count(),2)
+ assert.deepEqual(await get('.parcel-summary').allTextContents(),['4 件 · 已签收','2 件 · 运输中'])
+ assert.equal(await picker.last().getAttribute('aria-pressed'),'true')
+ assert.match(await get('.parcel-info').innerText(),/SF1234567803/)
+ assert.equal(await get('.sent-at').innerText(),'12-18 08:30 发货')
+ assert.doesNotMatch(await get('.parcel-trace').innerText(),/整包|同包|焦糖皮革餐椅/)
+ assert.deepEqual(await get('.trace-state').allTextContents(),['运输中','运输中','运输中','已揽收'])
  assert.doesNotMatch(await get('.case-history').innerText(),/SF1234567801|处理中/)
  assert.equal(await get('.case-row:visible,.case-meta:visible').count(),0)
  await layout(1505)
  await shot('12-logistics')
+ await picker.first().click()
+ assert.match(await get('.parcel-info').innerText(),/JD1234567802/)
+ assert.equal(await get('.sent-at').innerText(),'12-16 10:20 发货')
+ assert.doesNotMatch(await get('.parcel-trace').innerText(),/整包|同包|黑金砂圆形茶几|SF1234567803/)
+ assert.deepEqual(await get('.trace-state').allTextContents(),['已签收','派送中','运输中','运输中','已揽收'])
+ await shot('12-logistics-signed')
+ await picker.last().click()
+ assert.match(await get('.parcel-info').innerText(),/SF1234567803/)
+ assert.equal(await get('.trace-state').first().innerText(),'运输中')
  await get('.case-label').filter({hasText:'售后'}).click()
  await get('.case-row').first().waitFor()
  assert.equal(await get('.case-history .t-tabs__nav-item').count(),2)
@@ -402,6 +427,13 @@ try{
  assert.equal(await get('.case-row').count(),3)
  await layout(1745)
  await shot('12-desktop')
+ await logisticsTab.click()
+ await get('.parcel-info').waitFor()
+ assert.equal(await get('.parcel-quantity').innerText(),'发货 1 件')
+ assert.doesNotMatch(await get('.parcel-trace').innerText(),/米色洞石长餐桌|整包|同包/)
+ await shot('12-logistics-received')
+ await get('.case-label').filter({hasText:'售后'}).click()
+ await get('.case-row').first().waitFor()
  // Independently scroll both lists in a short viewport using the existing three records.
  const list = get('.catalog [role=listbox]')
  const history = get('.case-history .t-tabs__content')
