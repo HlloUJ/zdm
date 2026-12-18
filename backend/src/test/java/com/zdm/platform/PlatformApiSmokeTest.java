@@ -2259,16 +2259,16 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview", referencedLevelId)
             .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("该门店级别已被门店引用，不能删除"));
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("家门店关联")));
     mockMvc.perform(delete("/api/admin/store-levels/{id}", referencedLevelId)
             .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("该门店级别已被门店引用，不能删除"));
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("家门店关联")));
 
     MvcResult createdResult = mockMvc.perform(post("/api/admin/store-levels")
             .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
             .contentType("application/json")
-            .content("{\"name\":\"4级\",\"status\":\"enabled\",\"remark\":\"新增\"}"))
+            .content("{\"name\":\"4级\",\"status\":\"enabled\",\"remark\":\"新增\",\"coefficients\":{\"finished\":0.50,\"accessory\":1.3,\"slab\":1.20}}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.code").doesNotExist())
         .andExpect(jsonPath("$.data.name").value("4级"))
@@ -2305,58 +2305,16 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.storeLevelId").value(originalStoreLevelId));
 
-      mockMvc.perform(post("/api/admin/finished-markup-configurations")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
-              .contentType("application/json")
-              .content("{\"storeLevelId\":" + levelId + ",\"priceCoefficient\":0}"))
-          .andExpect(status().isBadRequest());
-      MvcResult finishedConfigurationResult = mockMvc.perform(post("/api/admin/finished-markup-configurations")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
-              .contentType("application/json")
-              .content("{\"storeLevelId\":" + levelId + ",\"priceCoefficient\":0.50}"))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.name").value("4级"))
-          .andExpect(jsonPath("$.data.priceCoefficient").value(0.50))
-          .andReturn();
-      finishedConfigurationId = ((Number) com.jayway.jsonpath.JsonPath.read(
-          finishedConfigurationResult.getResponse().getContentAsString(), "$.data.id")).longValue();
-      mockMvc.perform(patch("/api/admin/finished-markup-configurations/{id}/status", finishedConfigurationId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
-              .contentType("application/json")
-              .content("{\"status\":\"disabled\"}"))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.status").value("disabled"));
-      assertThat(jdbcTemplate.queryForObject(
-          "SELECT status FROM finished_markup_configurations WHERE id = ?",
-          String.class,
-          finishedConfigurationId)).isEqualTo("disabled");
-      mockMvc.perform(get("/api/admin/finished-markup-configurations/options")
+      finishedConfigurationId = jdbcTemplate.queryForObject("SELECT id FROM finished_markup_configurations WHERE store_level_id=?", Long.class, levelId);
+      slabConfigurationId = jdbcTemplate.queryForObject("SELECT id FROM slab_markup_configurations WHERE store_level_id=?", Long.class, levelId);
+      for (String type : List.of("finished", "accessory", "slab")) {
+        mockMvc.perform(get("/api/admin/" + type + "-markup-configurations/options")
+                .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].name", hasItem("4级")));
+      }
+      mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview",levelId)
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[*].id", not(hasItem(finishedConfigurationId.intValue()))));
-      mockMvc.perform(get("/api/admin/finished-markup-configurations")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[*].id", hasItem(finishedConfigurationId.intValue())));
-      mockMvc.perform(patch("/api/admin/finished-markup-configurations/{id}/status", finishedConfigurationId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
-              .contentType("application/json")
-              .content("{\"status\":\"enabled\"}"))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.status").value("enabled"));
-      mockMvc.perform(get("/api/admin/finished-markup-configurations/options")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data[*].id", hasItem(finishedConfigurationId.intValue())));
-      MvcResult slabConfigurationResult = mockMvc.perform(post("/api/admin/slab-markup-configurations")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
-              .contentType("application/json")
-              .content("{\"storeLevelId\":" + levelId + ",\"priceCoefficient\":1.20}"))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.name").value("4级"))
-          .andReturn();
-      slabConfigurationId = ((Number) com.jayway.jsonpath.JsonPath.read(
-          slabConfigurationResult.getResponse().getContentAsString(), "$.data.id")).longValue();
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.finished.manual").isNumber());
 
       mockMvc.perform(get("/api/admin/stores/level-options")
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
@@ -2406,7 +2364,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview", levelId)
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.message").value("该门店级别已被门店引用，不能删除"));
+          .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("家门店关联")));
       jdbcTemplate.update("DELETE FROM stores WHERE id = ?", archivedReferenceStoreId);
       archivedReferenceStoreId = null;
 
@@ -2436,13 +2394,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
       mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview", levelId)
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.message").value("该门店级别已被价格配置引用，不能删除"));
-
-      mockMvc.perform(delete("/api/admin/finished-markup-configurations/{id}", finishedConfigurationId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isOk());
-      finishedConfigurationId = null;
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.slab.total").isNumber());
 
       String snapshotSerialNo = "snapshot-detached-" + System.nanoTime();
       jdbcTemplate.update(
@@ -2454,30 +2406,15 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           "INSERT INTO slab_prices (slab_id, store_level_id, store_level_name, price_coefficient, cost_price, price) VALUES (?, ?, '四级门店', 1.2000, 100.00, 120.00)",
           slabSnapshotId,
           Long.valueOf(levelId));
-      mockMvc.perform(delete("/api/admin/slab-markup-configurations/{id}", slabConfigurationId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isOk());
-      slabConfigurationId = null;
-      assertThat(jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM slab_prices WHERE slab_id = ? AND store_level_id = ?",
-          Integer.class,
-          slabSnapshotId,
-          Long.valueOf(levelId))).isEqualTo(1);
-      mockMvc.perform(delete("/api/admin/store-levels/{id}", levelId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.message").value("该门店级别已被商品价格引用，不能删除"));
-      assertThat(jdbcTemplate.queryForObject(
-          "SELECT store_level_name FROM slab_prices WHERE slab_id = ? AND store_level_id = ?",
-          String.class,
-          slabSnapshotId,
-          Long.valueOf(levelId))).isEqualTo("四级门店");
-      jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", slabSnapshotId);
-      slabSnapshotId = null;
       mockMvc.perform(delete("/api/admin/store-levels/{id}", levelId)
               .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
+      for (String table : List.of("slab_prices","finished_product_prices","accessory_product_prices",
+          "finished_markup_configurations","accessory_markup_configurations","slab_markup_configurations")) {
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE store_level_id=?", Integer.class, levelId)).isZero();
+      }
+      assertThat(jdbcTemplate.queryForObject("SELECT serial_no FROM slab_inventory WHERE id=?", String.class, slabSnapshotId)).isEqualTo(snapshotSerialNo);
     } finally {
       if (finishedConfigurationId != null) {
         jdbcTemplate.update("DELETE FROM finished_markup_configurations WHERE id = ?", finishedConfigurationId);
@@ -2526,6 +2463,19 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("{\"name\":\"越权级别\",\"status\":\"enabled\"}"))
           .andExpect(status().isForbidden());
 
+      jdbcTemplate.update("UPDATE roles SET function_permissions=? WHERE id=?",
+          "admin.product-data-center.markup-configuration.view", roleId);
+      mockMvc.perform(get("/api/admin/store-levels").header("Authorization", "Bearer " + token))
+          .andExpect(status().isForbidden());
+      for (String type : List.of("finished","accessory","slab")) {
+        String endpoint = "/api/admin/" + type + "-guide-price-setting";
+        mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mockMvc.perform(put(endpoint).header("Authorization", "Bearer " + token)
+            .contentType("application/json").content("{\"priceCoefficient\":2}")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/" + type + "-markup-configurations").header("Authorization", "Bearer " + token))
+            .andExpect(status().isForbidden());
+      }
+
       jdbcTemplate.update(
           "UPDATE roles SET function_permissions = ? WHERE id = ?",
           "admin.tenant.store-level-management.view,"
@@ -2534,10 +2484,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               + "admin.tenant.store-level-management.toggle-status,"
               + "admin.tenant.store-level-management.delete",
           roleId);
+      for (String type : List.of("finished","accessory","slab")) {
+        mockMvc.perform(get("/api/admin/" + type + "-guide-price-setting").header("Authorization", "Bearer " + token))
+            .andExpect(status().isForbidden());
+      }
       MvcResult createdResult = mockMvc.perform(post("/api/admin/store-levels")
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
-              .content("{\"name\":\"本人创建的店铺级别\",\"status\":\"enabled\"}"))
+              .content("{\"name\":\"本人创建的店铺级别\",\"status\":\"enabled\",\"coefficients\":{\"finished\":1.20,\"accessory\":1.15,\"slab\":1.30}}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.createdByName").value("店铺级别只读操作员"))
           .andReturn();
@@ -2547,7 +2501,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       mockMvc.perform(put("/api/admin/store-levels/{id}", createdLevelId)
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
-              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\"}"))
+              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\",\"coefficients\":{\"finished\":0},\"previousCoefficients\":{\"finished\":1.2}}"))
           .andExpect(status().isOk());
       jdbcTemplate.update(
           "UPDATE store_levels SET created_by_account_id = 1 WHERE id = ?",

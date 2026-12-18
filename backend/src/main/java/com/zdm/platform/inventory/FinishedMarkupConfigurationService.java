@@ -42,7 +42,7 @@ public class FinishedMarkupConfigurationService {
     query.ne(FinishedMarkupConfiguration::getName, "指导价")
         .eq(FinishedMarkupConfiguration::getLegacySeeded, false);
     if (enabledOnly) {
-      query.eq(FinishedMarkupConfiguration::getStatus, "enabled");
+      query.ge(FinishedMarkupConfiguration::getPriceCoefficient, java.math.BigDecimal.ZERO);
     }
     List<FinishedMarkupConfiguration> result = mapper.selectList(query
         .orderByAsc(FinishedMarkupConfiguration::getSortOrder)

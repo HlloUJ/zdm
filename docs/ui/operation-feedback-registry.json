@@ -548,7 +548,7 @@
       "actions": {}
     },
     "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
-      "script": "ab1f33e399d6b49a3ac32a44004a55979e460de445021cc699920d8ee69c5468",
+      "script": "b67be5da88b72ed0c25534aa7a01b964c7c790e6841366fac55cd37fbdce5d02",
       "actions": {
         "cancel → preview = null": "view",
         "close → preview = null": "view",
@@ -568,7 +568,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "f9ff991dee93e270ae78260aacc892629643e0c98eb9877c3df73082bc16a539",
+      "script": "62dc92f2170c87d7a4d7cd48c981ec7a76a8daa80433986216a09e5c6281a455",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -586,7 +586,7 @@
       }
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
-      "script": "c77cfc468ae96d9e3a2280bfcba2057bb20a4bf6fd33989e1d96340ac12438f7",
+      "script": "6570e324dafebebdef02a0870884370d8fd3251cdd6fc93a14c278bf583022ef",
       "actions": {
         "click → emit('preview', { url }, 'image')": "view",
         "click → emit('preview', { url: product.videoUrl }, 'video')": "view",
@@ -612,7 +612,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "9538c553e99c65e53027e2d106f0ebc3ce86236b7510bf955b4e00ab6b3fb8e3",
+      "script": "4b268944e0645405f59638ef412cf02432671d15a6d20ff848fa50efb9752de5",
       "actions": {
         "blur → formatDecimalValue(row, 'level1')": "form",
         "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
@@ -1090,37 +1090,12 @@
       }
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
-      "script": "ca40c39410078e6f64c3f05da2ce2d1afb6af1f305e7675a26804378dccf2325",
+      "script": "499f4b7afe9d18f9385d60ccef65823993e0ac3cc6e24aef987b56cacf4f08de",
       "actions": {
         "change → handleGuideCoefficientChange": "view",
         "click → activeType = tab.value": "view",
         "click → load(activeType)": "query",
         "click → saveGuidePriceSetting": "form",
-        "keydown → handlePriceCoefficientKeydown": "view"
-      }
-    },
-    "src/pages/product/markup-configuration/index.vue": {
-      "script": "cd4a34874cb7d2f96d210db30897258c2950167b70991d9eafeeb8684d72a5b2",
-      "actions": {
-        "cancel → closeForm": "view",
-        "cancel → confirmVisible = false": "view",
-        "cancel → statusConfirmVisible = false": "view",
-        "change → handleFormCoefficientChange": "form",
-        "change → handleGuideCoefficientChange": "view",
-        "click → handleReset": "query",
-        "click → handleSearch": "query",
-        "click → openConfirm(row)": "single",
-        "click → openCreate": "form",
-        "click → openEdit(row)": "form",
-        "click → openStatusConfirm(row)": "single",
-        "click → saveGuidePriceSetting": "form",
-        "close → closeForm": "view",
-        "close → confirmVisible = false": "view",
-        "close → statusConfirmVisible = false": "view",
-        "confirm → submitConfirm": "single",
-        "confirm → submitFormOnce": "form",
-        "confirm → submitStatusConfirmOnce": "single",
-        "drag-sort → handleDragSort": "single",
         "keydown → handlePriceCoefficientKeydown": "view"
       }
     },
@@ -1275,7 +1250,7 @@
       }
     },
     "src/pages/slab/management/index.vue": {
-      "script": "dd77a5d3793cd5742f32b676fb6c81d594027f9f311eac67e870062d6ea5e386",
+      "script": "beb9b7f95e6381a50af98217df8e7504cc831f8b5cc6c1cd8b2e0d9d2d4777bf",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1496,7 +1471,7 @@
       }
     },
     "src/pages/store-level/management/index.vue": {
-      "script": "b944d58ba8e979a4f353024bd42e9b73b7e721706ab0c40ce83783de99f26b66",
+      "script": "f25cefd2f866eeacc6371b48605dfa2a398b2a827e716293deaa76b5ff293a3c",
       "actions": {
         "cancel → closeForm": "view",
         "cancel → confirmVisible = false": "view",
@@ -2036,18 +2011,18 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "da21b67f9c253ce7231bf769693c52c409813360c709cbf5025e1b896099c2d8",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "8a5fccaacb086d081ae2d02bc6316422c3f6a392921c790e081ad2ee086cfc68",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "fd6e4218ac8c3baabe35f3aa4ee03e8197b867a81305a6c172839a7f6abb6c18",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "c94adb11306de8f5532cf2f75836a490ff9519a0bbfda199fb5480973a0130ea",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "e62a8111fe16327ab0c059c28d7507cf082158f8df292748ec8f920d43446b4d",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "2275b2cd7c2f6f381666ae0b3a275fe2924b278dc6707fe43789a434070eb0d6",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "bb05595449e49f0c3abd551c407b288720676a75584c3d6e6a24e2efb06b7fe5",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "2117edff831147dc8bd32ab7127d33bf049e011216d23c2a13f746de33e441c4",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "35df76a90f1dd121c9b1b8726a670d9880902f673465d86b6e7bb78a355f7684",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "acf1a96e1820e6861ff28c0eae30539760e7511b45520519046752bcccf388dc",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "e81cd356c744191b598a4efb5f213e864e5d084b77e729e37aac3decd8d4a2b7",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "0449c42b137f5468cc037a956a206b94c4debb72af3e8796fd0f7d825ef32d63",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "15c7adf01f624289b55a07be369f1a0e63341d6d4529f5fe807d11affdc609b8",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "04b7c123a47f30f168f3ee76bdc445dd51ffb3f875562f59925d96391fa42fa4",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7fb668ab7de92b5ac4235550b539bbe83b481059fb11e5b95470eae187ded867",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "28e1d2cf6c842517a0c971ec2711cee659b1864f38f37c7bdcb0b2f6a7d785ef",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "6b92bd2fa6d8ae2b4b8f1b87e9af486bafa9b291c9f9a64a52ac430b9205e9bc",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "137afd7c3c4fa4d1746537a04622d3b634e307387fc43ed23c783ed58dab9af6",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -2058,7 +2033,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "2bcc3113698c0c348ac9c764ebd42590ce2db8ef1cbcb56c8d3a957752d8b74b",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginController.java": "7f002b7825ec4a8d0bf1d1a86dcb3a575ff7f6c3da1db97b7ef8dc55c9e17f51",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginService.java": "40533b0d192f4e3d3921bf5ac093e6e5fa95583e504b539afe3dd56d67f5f594",
-    "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "3146af045835f71450375d935429d74e4aeaa391238d29099ba3011aac4f7b2d",
+    "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "dbd409898812348d154e61c21872fd4d8e49cd63eb5b4ad7bbe0182c746b390e",
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureController.java": "1238c741b7511ff88ba1be41281a0fb0e79b5bf1e1d5bad8f593eeebea398e26",
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureMapper.java": "835ca5c3dee95d606101129ab3c56c29e0a83f7dc78ac95e646c5c00211010f6",
     "backend/src/main/java/com/zdm/platform/inventory/SlabTextureService.java": "36e34933b0a05355b2640d27c8db614f1890b70d221b1720cf641bba490d5890",
@@ -2076,7 +2051,7 @@
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryController.java": "9173414206b0b2b9162ee664943c9c77b3f7620e64e8cd7d38f9f3a89e7909aa",
     "backend/src/main/java/com/zdm/platform/store/StoreCategoryService.java": "a1b36c7a6d8890e2fad9a739754328b468955b48d9c7941a277284d351173dd4",
     "backend/src/main/java/com/zdm/platform/store/StoreController.java": "8c26cd07e8bcf4dc1b783cad9d8501c87def0b3bdc795d737c2314c10ff672f3",
-    "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java": "54cf63e6fa20a16cccfe9f88c90a0f63cccc6be542bb289f42817be87ea49c60",
+    "backend/src/main/java/com/zdm/platform/store/StoreLevelService.java": "3281fc57b657ee75f53140b91a742a2e657ea4f8b91e3810cb6d050f4eef316a",
     "backend/src/main/java/com/zdm/platform/store/StoreService.java": "d268b7e8bff0478b383c8273f59d3bc785a795281988745ccf55556291ee184c",
     "backend/src/main/java/com/zdm/platform/storeexit/StoreExitFollowupController.java": "afb13f15494d44dd86d7fce25744421c0dbf93cf50bb676e7f12d003cdf623d0",
     "backend/src/main/java/com/zdm/platform/storeexit/StoreExitFollowupService.java": "dc742280e1648717dec3e01ac66450a5c458299d3a50fd58898f73a35ecf9df6",
@@ -2089,7 +2064,7 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
-    "src/router/index.ts": "4d14351792155a22133d1cde377f357038ca4a91c31fa61c27213e3cf647b19a",
+    "src/router/index.ts": "6dffb8b2c61c737cc725b79feb6891ec66d399ea9348ce7ad3f6991840474c67",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
@@ -2839,7 +2814,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 151,
+      "patchCount": 153,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3597,6 +3572,16 @@
         {
           "before": "  const rows = [\n    ...(removals.length ? specRows.value.filter(changedPrice) : specRows.value),\n    ...editableArchivedRows.value.filter(changedPrice),\n  ];",
           "after": "  const priceLevelIds = productPriceLevels.value.map((level) => level.id);\n  const activeRows = removals.length\n    ? specRows.value.filter((row) => changedPrice(row) || (\n      row.skuId != null && pendingPrices.value.has(row.skuId) && isOperationsSpecPriceComplete(row, priceLevelIds)\n    ))\n    : specRows.value;\n  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "        :product=\"detailProduct\"\n        :attribute-names=\"detailAttributeNames\"\n        :operations=\"true\"\n        :enabled-level-ids=\"enabledPriceLevels.map((level) => level.id)\"\n        drawer-layout\n        @preview=\"openProductMediaPreview\"\n      />\n",
+          "after": "        :product=\"detailProduct\"\n        :attribute-names=\"detailAttributeNames\"\n        :operations=\"true\"\n        :price-levels=\"productPriceLevels\"\n        drawer-layout\n        @preview=\"openProductMediaPreview\"\n      />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)\n    .map((level) => {\n      const configuration = markupConfigurations.value.find(\n        (item) => item.storeLevelId === level.id && item.status === 'enabled',\n      );\n      return {\n        id: level.id,\n",
+          "after": "    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id)\n    .map((level) => {\n      const configuration = markupConfigurations.value.find(\n        (item) => item.storeLevelId === level.id,\n      );\n      return {\n        id: level.id,\n"
         }
       ]
     },
@@ -7050,142 +7035,6 @@
         }
       ]
     },
-    "src/pages/product/markup-configuration/index.vue": {
-      "baseSha256": "d69caf8ea2cc461065afd84d0232145b6ef6b919127078c5b2dad73b2b6f297e",
-      "patchCount": 28,
-      "patches": [
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "                  >\n                    {{ row.status === 'enabled' ? '停用' : '启用' }}\n                  </t-link>\n                  <t-link v-if=\"canDelete\" :theme=\"buttonTheme('delete')\" hover=\"color\" @click=\"openConfirm(row)\"\n                    >删除</t-link\n                  >\n                </div>\n",
-          "after": "                  >\n                    {{ row.status === 'enabled' ? '停用' : '启用' }}\n                  </t-link>\n                  <t-link v-if=\"canDelete\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openConfirm(row)\"\n                    >删除</t-link\n                  >\n                </div>\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "      action=\"删除\"\n      object-type=\"价格配置\"\n      :object-name=\"confirmRow?.name\"\n      @confirm=\"submitConfirm\"\n      @cancel=\"confirmVisible = false\"\n      @close=\"confirmVisible = false\"\n",
-          "after": "      action=\"删除\"\n      object-type=\"价格配置\"\n      :object-name=\"confirmRow?.name\"\n      :loading=\"operations.pending(`delete:${confirmRow?.id}`)\"\n      @confirm=\"submitConfirm\"\n      @cancel=\"confirmVisible = false\"\n      @close=\"confirmVisible = false\"\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "</template>\n\n<script setup lang=\"ts\">\nimport { formConfirmationText } from '@/components/foundation/actions/confirmation';\nimport { formConfirmation } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n",
-          "after": "</template>\n\n<script setup lang=\"ts\">\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { OperationBlockedError } from '@/services/http';\nimport { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { formConfirmationText } from '@/components/foundation/actions/confirmation';\nimport { formConfirmation } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "const prefix = 'admin.product-data-center.markup-configuration';\nconst loginUser = computed(() => getLoginUser());\nconst activeType = ref<PriceConfigurationTab>('finished');\nconst commodityPricing = computed(() => (activeType.value === 'accessory' ? accessoryPricing : finishedPricing));\nconst commodityLabel = computed(() =>\n  activeType.value === 'accessory' ? '配件' : activeType.value === 'finished' ? '成品' : '大板',\n",
-          "after": "const prefix = 'admin.product-data-center.markup-configuration';\nconst loginUser = computed(() => getLoginUser());\nconst activeType = ref<PriceConfigurationTab>('finished');\nconst operations = useOperationPreflight(() => activeType.value);\n\nconst commodityPricing = computed(() => (activeType.value === 'accessory' ? accessoryPricing : finishedPricing));\nconst commodityLabel = computed(() =>\n  activeType.value === 'accessory' ? '配件' : activeType.value === 'finished' ? '成品' : '大板',\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "\nconst confirmVisible = ref(false);\nconst confirmRow = ref<MarkupConfigurationRecord | null>(null);\nconst openConfirm = (row: MarkupConfigurationRecord) => {\n  if (activeType.value === 'slab') {\n    const referenceCount = (row as SlabMarkupConfigurationRecord).autoReferenceCount ?? 0;\n    if (referenceCount > 0) {\n      adminFeedback.warning(`该价格配置正在被${referenceCount}条大板价格使用，不能删除，请先停用`);\n      return;\n    }\n  }\n  confirmRow.value = row;\n  confirmVisible.value = true;\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  const row = confirmRow.value;\n  try {\n    if (activeType.value !== 'slab') await commodityPricing.value.deleteFinishedMarkupConfiguration(row.id);\n    else await deleteSlabMarkupConfiguration(row.id);\n    await loadData();\n    confirmVisible.value = false;\n    adminFeedback.deleted(row.name);\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nconst statusConfirmVisible = ref(false);\n",
-          "after": "\nconst confirmVisible = ref(false);\nconst confirmRow = ref<MarkupConfigurationRecord | null>(null);\nconst openConfirm = (row: MarkupConfigurationRecord) => operations.check(`delete:${row.id}`, async () => {\n  if (activeType.value === 'slab') {\n    const count = (row as SlabMarkupConfigurationRecord).autoReferenceCount ?? 0;\n    if (count > 0) throw new OperationBlockedError(`该价格配置正在被${count}条大板价格使用，不能删除，请先停用`);\n  } else {\n    requireCondition(await commodityPricing.value.checkFinishedMarkupConfigurationDelete(row.id));\n  }\n}, () => {\n  confirmRow.value = row;\n  confirmVisible.value = true;\n});\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  const row = confirmRow.value;\n  await operations.execute(`delete:${row.id}`, async (current) => {\n    try {\n      if (activeType.value !== 'slab') await commodityPricing.value.deleteFinishedMarkupConfiguration(row.id);\n      else await deleteSlabMarkupConfiguration(row.id);\n      if (!current()) return;\n      await loadData();\n      if (!current()) return;\n      confirmVisible.value = false;\n      adminFeedback.deleted(row.name);\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nconst statusConfirmVisible = ref(false);\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "  void loadData();\n});\nonMounted(loadData);\n</script>\n\n<style scoped>\n",
-          "after": "  void loadData();\n});\nonMounted(loadData);\noperations.onInvalidate(() => {\n  confirmVisible.value = false;\n  confirmRow.value = null;\n});\n</script>\n\n<style scoped>\n"
-        },
-        {
-          "before": "                      />\n                    </t-form-item>\n                    <t-button\n                      v-if=\"canEditGuide\"\n                      :theme=\"buttonTheme('save')\"\n                      :loading=\"guideSaving\"\n                      @click=\"saveGuidePriceSetting\"\n                    >\n",
-          "after": "                      />\n                    </t-form-item>\n                    <t-button data-loading-button\n                      v-if=\"canEditGuide\"\n                      :theme=\"buttonTheme('save')\"\n                      :disabled=\"guideSaving\" :loading=\"guideIndicator\"\n                      @click=\"saveGuidePriceSetting\"\n                    >\n"
-        },
-        {
-          "before": "              :data=\"pageData\"\n              :columns=\"columns\"\n              :loading=\"loading\"\n              :class=\"{ 'zdm-row-sort-table': canSort }\"\n              :drag-sort=\"canSort ? 'row' : undefined\"\n",
-          "after": "              :data=\"pageData\"\n              :columns=\"columns\"\n              :loading=\"contentLoading\"\n              :class=\"{ 'zdm-row-sort-table': canSort }\"\n              :drag-sort=\"canSort ? 'row' : undefined\"\n"
-        },
-        {
-          "before": "                  <t-link v-if=\"canDelete\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openConfirm(row)\"\n                    >删除</t-link\n                  >\n                </div>\n",
-          "after": "                  <t-link v-if=\"canDelete\" :theme=\"buttonTheme('delete')\" hover=\"color\" :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openConfirm(row)\"\n                    ><template #prefix-icon>\n                      <span class=\"row-loading-slot\">\n                        <t-loading v-if=\"operations.checkingIndicator(`delete:${row.id}`)\" size=\"small\" />\n                      </span>\n                    </template>删除</t-link\n                  >\n                </div>\n"
-        },
-        {
-          "before": "      :header=\"editingId ? '编辑' : '新增'\"\n      width=\"480px\"\n      @confirm=\"submitForm\"\n      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n",
-          "after": "      :header=\"editingId ? '编辑' : '新增'\"\n      width=\"480px\"\n      :confirm-btn=\"{ loading: submitFormPending }\"\n      @confirm=\"submitFormOnce\"\n      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n"
-        },
-        {
-          "before": "      :object-type=\"`${commodityLabel}价格配置`\"\n      :object-name=\"statusConfirmRow?.name\"\n      @confirm=\"submitStatusConfirm\"\n      @cancel=\"statusConfirmVisible = false\"\n      @close=\"statusConfirmVisible = false\"\n",
-          "after": "      :object-type=\"`${commodityLabel}价格配置`\"\n      :object-name=\"statusConfirmRow?.name\"\n      :loading=\"submitStatusConfirmPending\"\n      @confirm=\"submitStatusConfirmOnce\"\n      @cancel=\"statusConfirmVisible = false\"\n      @close=\"statusConfirmVisible = false\"\n"
-        },
-        {
-          "before": "\n<script setup lang=\"ts\">\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { OperationBlockedError } from '@/services/http';\n",
-          "after": "\n<script setup lang=\"ts\">\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\nimport { useDelayedLoading } from '@/composables/useDelayedLoading';\nimport { getSafeErrorMessage } from '@/components/foundation/feedback/adminFeedback';\nimport { OperationBlockedError } from '@/services/http';\n"
-        },
-        {
-          "before": "const canToggleStatus = computed(() => hasPermission(loginUser.value, `${activePrefix.value}.toggle-status`));\n\nconst loading = ref(false);\nconst guideSaving = ref(false);\ntype PriceCoefficientValue = string | number | undefined;\n",
-          "after": "const canToggleStatus = computed(() => hasPermission(loginUser.value, `${activePrefix.value}.toggle-status`));\n\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst guideSaving = ref(false);\ntype PriceCoefficientValue = string | number | undefined;\n"
-        },
-        {
-          "before": "const formatDateTime = (value?: string) => (value ? value.replace(/-/g, '/').replace('T', ' ').slice(0, 16) : '-');\nconst loadData = async () => {\n  loading.value = true;\n  try {\n    const [rows, guideSetting, levels] =\n",
-          "after": "const formatDateTime = (value?: string) => (value ? value.replace(/-/g, '/').replace('T', ' ').slice(0, 16) : '-');\nconst loadData = async () => {\n  const request = listRequest.start();\n  try {\n    const [rows, guideSetting, levels] =\n"
-        },
-        {
-          "before": "            listStoreLevelPricingOptions(),\n          ]);\n    tableData.value = rows.map((item) => ({\n      ...item,\n",
-          "after": "            listStoreLevelPricingOptions(),\n          ]);\n    if (!request.current()) return;\n    tableData.value = rows.map((item) => ({\n      ...item,\n"
-        },
-        {
-          "before": "    guideFormRef.value?.clearValidate();\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '加价配置加载失败');\n  } finally {\n    loading.value = false;\n  }\n};\n",
-          "after": "    guideFormRef.value?.clearValidate();\n  } catch (error) {\n    if (!request.current()) return;\n    adminFeedback.error(error instanceof Error ? error.message : '加价配置加载失败');\n  } finally {\n    request.finish();\n  }\n};\n"
-        },
-        {
-          "before": "    }\n    const wasEditing = Boolean(editingId.value);\n    await loadData();\n    closeForm();\n    if (wasEditing) adminFeedback.actionSuccess({ action: '修改', target: name });\n    else adminFeedback.created(name);\n",
-          "after": "    }\n    const wasEditing = Boolean(editingId.value);\n    closeForm();\n    await loadData();\n    if (wasEditing) adminFeedback.actionSuccess({ action: '修改', target: name });\n    else adminFeedback.created(name);\n"
-        },
-        {
-          "before": "      else await deleteSlabMarkupConfiguration(row.id);\n      if (!current()) return;\n      await loadData();\n      if (!current()) return;\n      confirmVisible.value = false;\n      adminFeedback.deleted(row.name);\n    } catch (error) {\n",
-          "after": "      else await deleteSlabMarkupConfiguration(row.id);\n      if (!current()) return;\n      confirmVisible.value = false;\n      await loadData();\n      if (!current()) return;\n      adminFeedback.deleted(row.name);\n    } catch (error) {\n"
-        },
-        {
-          "before": "      await commodityPricing.value.updateFinishedMarkupConfigurationStatus(row.id, status);\n    else await updateSlabMarkupConfigurationStatus(row.id, status);\n    await loadData();\n    statusConfirmVisible.value = false;\n    adminFeedback.actionSuccess({ action: status === 'enabled' ? '启用' : '停用', target: row.name });\n  } catch (error) {\n",
-          "after": "      await commodityPricing.value.updateFinishedMarkupConfigurationStatus(row.id, status);\n    else await updateSlabMarkupConfigurationStatus(row.id, status);\n    statusConfirmVisible.value = false;\n    await loadData();\n    adminFeedback.actionSuccess({ action: status === 'enabled' ? '启用' : '停用', target: row.name });\n  } catch (error) {\n"
-        },
-        {
-          "before": "  confirmRow.value = null;\n});\n</script>\n\n",
-          "after": "  confirmRow.value = null;\n});\n\nconst guideIndicator = useDelayedLoading(() => Boolean(guideSaving.value));\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitFormPending, run: submitFormOnce } = usePendingAction(submitForm);\nconst { pending: submitStatusConfirmPending, run: submitStatusConfirmOnce } = usePendingAction(submitStatusConfirm);\n</script>\n\n"
-        },
-        {
-          "before": "\n<script setup lang=\"ts\">\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\n",
-          "after": "\n<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { usePendingAction } from '@/composables/usePendingAction';\n"
-        },
-        {
-          "before": "  }\n};\nconst saveGuidePriceSetting = async () => {\n  if ((await guideFormRef.value?.validate()) !== true) return rejectFormSubmission(guideFormRef.value);\n  const coefficient = Number(guideForm.priceCoefficient);\n  guideSaving.value = true;\n  try {\n",
-          "after": "  }\n};\nconst beginGuideFeedback = useServerFieldValidation(\n  () => Boolean(guideFormRef.value), guideFormRef, () => ({ priceCoefficient: guideForm.priceCoefficient }),\n);\nconst saveGuidePriceSetting = async () => {\n  if ((await guideFormRef.value?.validate()) !== true) return rejectFormSubmission(guideFormRef.value);\n  const coefficient = Number(guideForm.priceCoefficient);\n  const reportFieldError = beginGuideFeedback();\n  const submittedType = activeType.value;\n  guideSaving.value = true;\n  try {\n"
-        },
-        {
-          "before": "    });\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '指导价设置保存失败');\n  } finally {\n",
-          "after": "    });\n  } catch (error) {\n    if (submittedType !== activeType.value || await reportFieldError(error)) return;\n    adminFeedback.error(error instanceof Error ? error.message : '指导价设置保存失败');\n  } finally {\n"
-        },
-        {
-          "before": "  }\n};\nconst submitForm = async () => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n",
-          "after": "  }\n};\nconst beginSubmitFormFeedback = useServerFieldValidation(\n  () => formVisible.value, formRef,\n  () => ({ storeLevelId: formData.storeLevelId, priceCoefficient: formData.priceCoefficient }),\n);\nconst submitForm = async () => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n"
-        },
-        {
-          "before": "  const name = storeLevels.value.find((level) => level.id === formData.storeLevelId)?.name ?? '门店级别';\n  const payload = { storeLevelId: formData.storeLevelId, priceCoefficient: Number(formData.priceCoefficient) };\n  try {\n    if (activeType.value !== 'slab') {\n",
-          "after": "  const name = storeLevels.value.find((level) => level.id === formData.storeLevelId)?.name ?? '门店级别';\n  const payload = { storeLevelId: formData.storeLevelId, priceCoefficient: Number(formData.priceCoefficient) };\n  const reportFieldError = beginSubmitFormFeedback();\n  try {\n    if (activeType.value !== 'slab') {\n"
-        },
-        {
-          "before": "    else adminFeedback.created(name);\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n",
-          "after": "    else adminFeedback.created(name);\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n"
-        },
-        {
-          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"editingId ? '编辑' : '新增'\"\n      width=\"480px\"\n",
-          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      :header=\"`${editingId ? '编辑' : '新增'}${commodityLabel}价格配置`\"\n      width=\"480px\"\n"
-        },
-        {
-          "before": "      action=\"删除\"\n      object-type=\"价格配置\"\n",
-          "after": "      action=\"删除\"\n      :title=\"`是否删除${commodityLabel}价格配置？`\"\n      object-type=\"价格配置\"\n"
-        }
-      ]
-    },
     "src/pages/role/management/index.vue": {
       "baseSha256": "bb11f2cdd5000139d47396ea04f251f783c80fb39dfe39a67d9c5325bba6d839",
       "patchCount": 24,
@@ -7780,7 +7629,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 95,
+      "patchCount": 100,
       "patches": [
         {
           "stage": "before-migrations",
@@ -8203,6 +8052,31 @@
         {
           "before": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n",
           "after": "  standardReason: row.standardReason,\n  detailReason: row.detailReason,\n});\nconst operationLogTierEvent = computed(() => operationLogDetail.value && priceTierEvent(operationLogDetail.value));\nconst operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));\nconst operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    const latest = toSlabItem(await getSlabDetail(row.id));\n    if (!request.current()) return;\n    detailDrawerRow.value = latest;\n    detailPriceRows.value = buildPriceRows(latest);\n    detailDrawerVisible.value = true;\n  } catch (error) {\n    if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');\n",
+          "after": "    const latest = toSlabItem(await getSlabDetail(row.id));\n    if (!request.current()) return;\n    detailDrawerRow.value = latest;\n    const savedLevels = new Set(latest.markupPrices?.map((price) => price.storeLevelId));\n    detailPriceRows.value = buildPriceRows(latest).map((row) =>\n      row.configurationId != null && !savedLevels.has(row.configurationId)\n        ? { ...row, price: '待补价', priceSource: undefined }\n        : row,\n    );\n    detailDrawerVisible.value = true;\n  } catch (error) {\n    if (request.current()) adminFeedback.error(error instanceof Error ? error.message : '大板详情加载失败，请重试');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <div v-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n",
+          "after": "      @open-detail=\"openOperationLogDetailById\"\n    >\n      <template #detail>\n        <AdminSectionCard v-if=\"addedPriceRows.length\">\n          <h3 class=\"slab-creation-title\">销售信息</h3>\n          <t-table\n            class=\"operation-log-detail__prices\"\n            row-key=\"key\"\n            :data=\"addedPriceRows\"\n            :columns=\"creationLogPriceColumns\"\n            bordered\n          >\n            <template #label=\"{ row }\">\n              <t-tag v-if=\"row.added\" theme=\"primary\" variant=\"light\">{{ row.label }}（新增）</t-tag>\n              <span v-else>{{ row.label }}</span>\n            </template>\n            <template #coefficient=\"{ row }\">\n              <t-typography-text v-if=\"row.added\" theme=\"primary\">{{ row.coefficient }}</t-typography-text>\n              <span v-else>{{ row.coefficient }}</span>\n            </template>\n            <template #price=\"{ row }\">\n              <t-space align=\"center\" size=\"small\">\n                <t-typography-text v-if=\"row.added\" theme=\"primary\">{{ row.price }}</t-typography-text>\n                <span v-else>{{ row.price }}</span>\n                <PriceSourceToggle v-if=\"row.priceSource\" :source=\"row.priceSource\" :available=\"false\" readonly />\n              </t-space>\n            </template>\n          </t-table>\n        </AdminSectionCard>\n        <div v-else-if=\"operationLogDetail && !operationLogTierEvent?.added\" class=\"operation-log-detail\">\n          <template v-if=\"operationLogIsCreate && operationLogChangeRows.length\">\n            <t-space direction=\"vertical\" size=\"large\" class=\"slab-creation-sections\">\n              <AdminSectionCard>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber, toSlabPayload } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { buildSlabPriceTierComparison } from '../shared/operationLogPriceTiers';\nimport { priceTierEvent } from '@/components/product-logs/priceTierEvent';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\nimport { useSlabOperationLogs } from '../shared/useSlabOperationLogs';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  { colKey: 'coefficient', title: '价格系数' },\n  { colKey: 'price', title: '价格' },\n]);\nconst creationLogPrices = computed(() => {\n  if (!operationLogIsCreate.value) return [];\n  const rows = operationLogChangeRows.value;\n",
+          "after": "  { colKey: 'coefficient', title: '价格系数' },\n  { colKey: 'price', title: '价格' },\n]);\nconst addedPriceRows = computed(() => {\n  const event = operationLogTierEvent.value;\n  const snapshot = event?.snapshot;\n  if (!snapshot) return [];\n  const amount = (value?: number | null) => value == null ? '未填写' : Number(value).toFixed(2);\n  return [\n    { key: 'cost', label: '成本价', coefficient: '—', price: amount(snapshot.costPrice) },\n    { key: 'guide', label: '指导价', coefficient: amount(snapshot.guidePriceCoefficient), price: amount(snapshot.guidePrice) },\n    ...buildSlabPriceTierComparison([], snapshot.tiers, []).map((tier) => ({\n      key: tier.key, label: tier.label, coefficient: tier.afterCoefficient, price: tier.afterPrice,\n      priceSource: tier.afterSource, added: tier.key === String(event.id),\n    })),\n  ];\n});\nconst creationLogPrices = computed(() => {\n  if (!operationLogIsCreate.value) return [];\n  const rows = operationLogChangeRows.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst activeConfigurationForLevel = (storeLevelId: number) =>\n  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId && item.status === 'enabled');\nconst hasActivePriceConfiguration = (levelId: number) => activeConfigurationForLevel(levelId)?.priceCoefficient != null;\nconst markProductPriceManual = (levelId: number) => {\n  const editor = productForm.markupPrices[levelId];\n",
+          "after": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst activeConfigurationForLevel = (storeLevelId: number) =>\n  markupConfigurations.value.find((item) => item.storeLevelId === storeLevelId);\nconst hasActivePriceConfiguration = (levelId: number) => activeConfigurationForLevel(levelId)?.priceCoefficient != null;\nconst markProductPriceManual = (levelId: number) => {\n  const editor = productForm.markupPrices[levelId];\n"
         }
       ]
     },
@@ -9068,7 +8942,7 @@
     },
     "src/pages/store-level/management/index.vue": {
       "baseSha256": "b408a34878795a50a654e754fdce53f6dca7f7fc40c568b50288cc1dd1cb53eb",
-      "patchCount": 17,
+      "patchCount": 52,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9152,6 +9026,181 @@
         {
           "before": "    else adminFeedback.created(target);\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n",
           "after": "    else adminFeedback.created(target);\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                row.status === 'normal' ? '启用' : '停用'\n              }}</t-tag>\n            </template>\n            <template #priceComplete=\"{ row }\">\n              <t-tag :theme=\"row.priceComplete ? 'success' : 'warning'\" variant=\"light\">\n                {{ row.priceComplete ? '配置完整' : '价格待完善' }}\n              </t-tag>\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n                <t-link v-if=\"canEdit\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openEdit(row)\">编辑</t-link>\n                <t-link\n                  v-if=\"canToggle\"\n                  :theme=\"buttonTheme(row.status === 'normal' ? 'disable' : 'enable')\"\n",
+          "after": "                row.status === 'normal' ? '启用' : '停用'\n              }}</t-tag>\n            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n              <t-tag v-if=\"row.pendingPrices?.includes(item.key)\" theme=\"warning\" variant=\"light\">待核实</t-tag>\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n                <t-link v-if=\"canEdit || editablePrices(row).length\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openEdit(row)\">编辑</t-link>\n                <t-link\n                  v-if=\"canToggle\"\n                  :theme=\"buttonTheme(row.status === 'normal' ? 'disable' : 'enable')\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                  :theme=\"buttonTheme('delete')\"\n                  hover=\"color\"\n                  :disabled=\"operations.pending(`delete:${row.id}`)\"\n                    @click=\"openConfirm(row, 'delete')\"\n                  ><template #prefix-icon>\n                    <span class=\"row-loading-slot\">\n                      <t-loading v-if=\"operations.checkingIndicator(`delete:${row.id}`)\" size=\"small\" />\n",
+          "after": "                  :theme=\"buttonTheme('delete')\"\n                  hover=\"color\"\n                  :disabled=\"operations.pending(`delete:${row.id}`)\"\n                  @click=\"openConfirm(row, 'delete')\"\n                  ><template #prefix-icon>\n                    <span class=\"row-loading-slot\">\n                      <t-loading v-if=\"operations.checkingIndicator(`delete:${row.id}`)\" size=\"small\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"100px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n        /></t-form-item>\n      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n",
+          "after": "    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"100px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\">\n          <DecimalInput v-model=\"formData[item.key]\" large-number :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n            <t-checkbox v-if=\"editablePrices(original).includes(item)\" v-model=\"verifiedPrices[item.key]\">\n              核实并按此系数补齐{{ item.label }}价格\n            </t-checkbox>\n            <span v-else>历史配置或自动价待核实</span>\n          </template>\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n        /></t-form-item>\n      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"impactVisible\" function=\"submit\" action=\"保存价格\" title=\"是否修改门店级别？\" object-type=\"门店级别\"\n      :object-name=\"original?.name\" :loading=\"submitLevelPending\"\n      @confirm=\"confirmPrices\" @cancel=\"impactVisible = false\" @close=\"impactVisible = false\"\n    >\n      <p>是否修改门店级别“{{ original?.name }}”？</p>\n      <p v-for=\"line in impactLines\" :key=\"line\">{{ line }}</p>\n      <p>修改后，关联门店获取的对应商品价格将同步更新。</p>\n    </AdminConfirmDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      @confirm=\"submitConfirm\"\n      @cancel=\"confirmVisible = false\"\n      @close=\"confirmVisible = false\"\n    />\n  </div>\n</template>\n\n",
+          "after": "      @confirm=\"submitConfirm\"\n      @cancel=\"confirmVisible = false\"\n      @close=\"confirmVisible = false\"\n    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>\n        <p v-for=\"item in prices\" :key=\"item.key\">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>\n        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n  </div>\n</template>\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport { computed, onMounted, reactive, ref } from 'vue';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport AdminTopNav from '@/components/AdminTopNav.vue';\nimport { adminFeedback, AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  createStoreLevel,\n  deleteStoreLevel,\n  listStoreLevels,\n",
+          "after": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport { computed, onMounted, reactive, ref } from 'vue';\nimport DecimalInput from '@/components/DecimalInput.vue';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport AdminTopNav from '@/components/AdminTopNav.vue';\nimport { adminFeedback, AdminConfirmDialog, AdminDialog, AdminPagination } from '@/components/foundation';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  getPriceImpact,\n  type PriceImpact,\n  type Commodity,\n  createStoreLevel,\n  deleteStoreLevel,\n  listStoreLevels,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const operations = useOperationPreflight();\nconst permissionPrefix = 'admin.tenant.store-level-management';\nconst loginUser = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst tableData = ref<LevelItem[]>([]);\n",
+          "after": "const operations = useOperationPreflight();\nconst permissionPrefix = 'admin.tenant.store-level-management';\nconst loginUser = computed(() => getLoginUser());\nconst prices = [\n  { key: 'finished', label: '成品' },\n  { key: 'accessory', label: '配件' },\n  { key: 'slab', label: '大板' },\n] as const;\nconst allowed = (key: Commodity, action: string) =>\n  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.pendingPrices?.includes(key) && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] != null || original.value.pendingPrices?.includes(key)));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => prices.every(({key}) => allowed(key, 'delete')) && hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst tableData = ref<LevelItem[]>([]);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),\n  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  { colKey: 'priceComplete', title: '价格状态', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n  { colKey: 'createdAt', title: '创建时间', width: 180 },\n",
+          "after": "  ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),\n  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  ...visiblePrices.value.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),\n  { colKey: 'storeCount', title: '关联门店数量', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n  { colKey: 'createdAt', title: '创建时间', width: 180 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst formData = reactive({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n  remark: [{ max: 100, message: '备注最多输入100个汉字', type: 'error' }],\n};\nconst openCreate = () => {\n  editingId.value = null;\n  Object.assign(formData, { name: '', remark: '' });\n  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n};\nconst closeForm = () => {\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n",
+          "after": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst verifiedPrices = ref<Partial<Record<Commodity, boolean>>>({});\nconst formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n  remark: [{ max: 100, message: '备注最多输入100个汉字', type: 'error' }],\n};\nconst priceChanged = (key: Commodity) => {\n  const row = original.value;\n  if (!row) return true;\n  if (row.pendingPrices?.includes(key) && verifiedPrices.value[key]) return true;\n  const value = formData[key];\n  const before = row.coefficients?.[key];\n  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n};\nfor (const { key, label } of prices) {\n  formRules[key] = [\n    { validator: (v) => !priceChanged(key) || (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },\n    { validator: (v) => !priceChanged(key) || /^\\d{1,3}(\\.\\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },\n  ];\n}\nconst openCreate = () => {\n  verifiedPrices.value = {};\n  original.value = null;\n  for (const {key} of prices) formData[key] = undefined;\n  editingId.value = null;\n  Object.assign(formData, { name: '', remark: '' });\n  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  verifiedPrices.value = {};\n  original.value = row;\n  for (const {key} of prices) formData[key] = row.coefficients?.[key];\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n};\nconst closeForm = () => {\n  impactVisible.value = false;\n  reviewed.value = undefined;\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "};\nconst beginSubmitLevelFeedback = useServerFieldValidation(\n  () => formVisible.value, formRef,\n  () => ({ name: formData.name, remark: formData.remark }),\n);\nconst submitLevel = async () => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim() };\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
+          "after": "};\nconst beginSubmitLevelFeedback = useServerFieldValidation(\n  () => formVisible.value, formRef,\n  () => ({ ...formData }),\n);\nconst reviewed = ref<StoreLevelPayload>();\nconst submitLevel = async (accepted?: StoreLevelPayload) => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (row && changes.length && JSON.stringify(accepted) !== JSON.stringify(payload)) {\n      const counts = await getPriceImpact(row.id);\n      if (!formVisible.value || row !== original.value) return;\n      impactLines.value = changes.map(({key,label}) =>\n        `${label}价格系数 ${row.coefficients?.[key] ?? '未配置'} → ${payload.coefficients[key]}，预计更新 ${counts[key].automatic} 条自动定价记录，保留 ${counts[key].manual} 条手动定价记录。${counts[key].missing ? \"预计补齐 \" + counts[key].missing + \" 条缺失价格。\" : \"\"}`);\n      reviewed.value = payload;\n      impactVisible.value = true;\n      return;\n    }\n    impactVisible.value = false;\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    confirmVisible.value = true;\n  };\n  if (type === 'enable') { operations.select(key); open(); return; }\n  return operations.check(key, () => (type === 'delete' ? previewStoreLevelDelete : previewStoreLevelDisable)(row.id).then(requireCondition), open);\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n",
+          "after": "    confirmVisible.value = true;\n  };\n  if (type === 'enable') { operations.select(key); open(); return; }\n  if (type === 'delete') return operations.check(key, () => previewStoreLevelDelete(row.id), (impact) => {\n    deletion.value = impact;\n    open();\n  });\n  return operations.check(key, () => previewStoreLevelDisable(row.id).then(requireCondition), open);\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);\n</script>\n\n<style scoped>\n",
+          "after": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);\nconst submitLevelOnce = () => submit();\nconst confirmPrices = () => submit(reviewed.value);\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\">\n          <DecimalInput v-model=\"formData[item.key]\" large-number :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n",
+          "after": "        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后将同步移除该级别的价格配置及商品级别价格。</p>\n        <p v-for=\"item in prices\" :key=\"item.key\">{{ item.label }}价格记录 {{ deletion?.[item.key]?.total }} 条</p>\n        <p>包含该级别下的手动定价记录。商品、库存、其他级别价格及历史成交记录不受影响。</p>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        是否停用门店级别“{{ confirmRow?.name }}”？停用后，新增门店及门店级别变更时将无法选择该级别。已关联门店及商品价格不受影响。\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n",
+          "after": "    >\n      <template v-if=\"confirmType === 'delete'\">\n        <p>是否删除门店级别“{{ confirmRow?.name }}”？</p>\n        <p>删除后，将同步移除商品中，对应的门店级别价格（包含手动定价）。但商品信息、库存、其他门店级别价格、及历史成交记录不受影响。</p>\n        <p>受影响商品范围：</p>\n        <t-table\n          row-key=\"key\"\n          size=\"small\"\n          bordered\n          :data=\"prices.map(({ key, label }) => ({\n            key, label: key === 'finished' ? '成品现货' : label, count: deletion?.[key]?.total,\n          }))\"\n          :columns=\"[{ colKey: 'label', title: '商品类型' }, { colKey: 'count', title: '受影响数量', align: 'right' }]\"\n        >\n          <template #count=\"{ row }\">{{ row.count == null ? '—' : row.count + ' 条' }}</template>\n        </t-table>\n        <p>删除后不可恢复，请谨慎操作。</p>\n      </template>\n      <template v-else-if=\"confirmType === 'disable'\">\n        <p>是否停用门店级别“{{ confirmRow?.name }}”？</p>\n        <p>停用后，新增门店无法选择该级别，但已关联该门店级别的商家、及商品，仍可正常运营。</p>\n      </template>\n      <template v-else>是否启用门店级别“{{ confirmRow?.name }}”？启用后，新增门店及门店级别变更时可以选择该级别。</template>\n    </AdminConfirmDialog>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n              <t-tag v-if=\"row.pendingPrices?.includes(item.key)\" theme=\"warning\" variant=\"light\">待核实</t-tag>\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n",
+          "after": "            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"100px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n",
+          "after": "      @cancel=\"closeForm\"\n      @close=\"closeForm\"\n    >\n      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"128px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n          <template v-if=\"original?.pendingPrices?.includes(item.key)\" #help>\n            <t-checkbox v-if=\"editablePrices(original).includes(item)\" v-model=\"verifiedPrices[item.key]\">\n              核实并按此系数补齐{{ item.label }}价格\n            </t-checkbox>\n            <span v-else>历史配置或自动价待核实</span>\n          </template>\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n",
+          "after": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.pendingPrices?.includes(key) && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] != null || original.value.pendingPrices?.includes(key)));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\n",
+          "after": "  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.coefficients?.[key] === null && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst verifiedPrices = ref<Partial<Record<Commodity, boolean>>>({});\nconst formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n",
+          "after": "const formRef = ref<FormInstanceFunctions>();\nconst formVisible = ref(false);\nconst editingId = ref<number | null>(null);\nconst formData = reactive<{name: string; remark: string} & Partial<Record<Commodity, number | string>>>({ name: '', remark: '' });\nconst formRules: Record<string, FormRule[]> = {\n  name: [{ required: true, message: '请输入级别名称', type: 'error' }],\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const priceChanged = (key: Commodity) => {\n  const row = original.value;\n  if (!row) return true;\n  if (row.pendingPrices?.includes(key) && verifiedPrices.value[key]) return true;\n  const value = formData[key];\n  const before = row.coefficients?.[key];\n  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n",
+          "after": "const priceChanged = (key: Commodity) => {\n  const row = original.value;\n  if (!row) return true;\n  const value = formData[key];\n  const before = row.coefficients?.[key];\n  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  ];\n}\nconst openCreate = () => {\n  verifiedPrices.value = {};\n  original.value = null;\n  for (const {key} of prices) formData[key] = undefined;\n  editingId.value = null;\n",
+          "after": "  ];\n}\nconst openCreate = () => {\n  original.value = null;\n  for (const {key} of prices) formData[key] = undefined;\n  editingId.value = null;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  verifiedPrices.value = {};\n  original.value = row;\n  for (const {key} of prices) formData[key] = row.coefficients?.[key];\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n",
+          "after": "  formVisible.value = true;\n};\nconst openEdit = (row: LevelItem) => {\n  original.value = row;\n  for (const {key} of prices) formData[key] = row.coefficients?.[key] ?? undefined;\n  editingId.value = row.id;\n  Object.assign(formData, { name: row.name, remark: row.remark ?? '' });\n  formVisible.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key];\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n",
+          "after": "  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"impactVisible\" function=\"submit\" action=\"保存价格\" title=\"是否修改门店级别？\" object-type=\"门店级别\"\n      :object-name=\"original?.name\" :loading=\"submitLevelPending\"\n      @confirm=\"confirmPrices\" @cancel=\"impactVisible = false\" @close=\"impactVisible = false\"\n    >\n      <p>是否修改门店级别“{{ original?.name }}”？</p>\n      <p v-for=\"line in impactLines\" :key=\"line\">{{ line }}</p>\n      <p>修改后，关联门店获取的对应商品价格将同步更新。</p>\n    </AdminConfirmDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n      :action=\"confirmType === 'delete' ? '删除' : confirmType === 'disable' ? '停用' : '启用'\"\n",
+          "after": "      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmVisible\"\n      :function=\"buttonFunctionFor('status', confirmType)\"\n      :action=\"confirmType === 'delete' ? '删除' : confirmType === 'disable' ? '停用' : '启用'\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "import { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  getPriceImpact,\n  type PriceImpact,\n  type Commodity,\n  createStoreLevel,\n",
+          "after": "import { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport {\n  type PriceImpact,\n  type Commodity,\n  createStoreLevel,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst impactVisible = ref(false);\nconst impactLines = ref<string[]>([]);\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\n",
+          "after": "const formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  formVisible.value = true;\n};\nconst closeForm = () => {\n  impactVisible.value = false;\n  reviewed.value = undefined;\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n",
+          "after": "  formVisible.value = true;\n};\nconst closeForm = () => {\n  formVisible.value = false;\n  formRef.value?.clearValidate();\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  () => formVisible.value, formRef,\n  () => ({ ...formData }),\n);\nconst reviewed = ref<StoreLevelPayload>();\nconst submitLevel = async (accepted?: StoreLevelPayload) => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n",
+          "after": "  () => formVisible.value, formRef,\n  () => ({ ...formData }),\n);\nconst submitLevel = async () => {\n  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (row && changes.length && JSON.stringify(accepted) !== JSON.stringify(payload)) {\n      const counts = await getPriceImpact(row.id);\n      if (!formVisible.value || row !== original.value) return;\n      impactLines.value = changes.map(({key,label}) =>\n        `${label}价格系数 ${row.coefficients?.[key] ?? '未配置'} → ${payload.coefficients[key]}，预计更新 ${counts[key].automatic} 条自动定价记录，保留 ${counts[key].manual} 条手动定价记录。${counts[key].missing ? \"预计补齐 \" + counts[key].missing + \" 条缺失价格。\" : \"\"}`);\n      reviewed.value = payload;\n      impactVisible.value = true;\n      return;\n    }\n    impactVisible.value = false;\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
+          "after": "  }\n  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submit } = usePendingAction(submitLevel);\nconst submitLevelOnce = () => submit();\nconst confirmPrices = () => submit(reviewed.value);\n</script>\n\n<style scoped>\n",
+          "after": "\nconst contentLoading = listRequest.indicator;\n\nconst { pending: submitLevelPending, run: submitLevelOnce } = usePendingAction(submitLevel);\n</script>\n\n<style scoped>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "                row.status === 'normal' ? '启用' : '停用'\n              }}</t-tag>\n            </template>\n            <template v-for=\"item in visiblePrices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n                <t-link v-if=\"canEdit || editablePrices(row).length\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openEdit(row)\">编辑</t-link>\n                <t-link\n                  v-if=\"canToggle\"\n                  :theme=\"buttonTheme(row.status === 'normal' ? 'disable' : 'enable')\"\n",
+          "after": "                row.status === 'normal' ? '启用' : '停用'\n              }}</t-tag>\n            </template>\n            <template v-for=\"item in prices\" :key=\"item.key\" #[item.key]=\"{ row }\">\n              {{ row.coefficients?.[item.key] ?? '—' }}\n            </template>\n            <template #operation=\"{ row }\">\n              <div class=\"table-actions\">\n                <t-link v-if=\"canEdit\" :theme=\"buttonTheme('edit')\" hover=\"color\" @click=\"openEdit(row)\">编辑</t-link>\n                <t-link\n                  v-if=\"canToggle\"\n                  :theme=\"buttonTheme(row.status === 'normal' ? 'disable' : 'enable')\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !editablePrices(original).includes(item)\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n",
+          "after": "        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !canEdit\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  { key: 'accessory', label: '配件' },\n  { key: 'slab', label: '大板' },\n] as const;\nconst allowed = (key: Commodity, action: string) =>\n  hasPermission(loginUser.value, `admin.product-data-center.markup-configuration.${key}.${action}`);\nconst visiblePrices = computed(() => prices.filter(({key}) => allowed(key, 'view')));\nconst editablePrices = (row: LevelItem | null) => visiblePrices.value.filter(({key}) =>\n  row?.coefficients?.[key] != null ? allowed(key, 'edit') : row?.coefficients?.[key] === null && allowed(key, 'create'));\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => visiblePrices.value.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => prices.every(({key}) => allowed(key, 'view') && allowed(key, 'create')) && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => prices.every(({key}) => allowed(key, 'delete')) && hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst tableData = ref<LevelItem[]>([]);\n",
+          "after": "  { key: 'accessory', label: '配件' },\n  { key: 'slab', label: '大板' },\n] as const;\nconst original = ref<LevelItem | null>(null);\nconst formPrices = computed(() => prices.filter(({key}) => !original.value ||\n  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst tableData = ref<LevelItem[]>([]);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),\n  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  ...visiblePrices.value.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),\n  { colKey: 'storeCount', title: '关联门店数量', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n",
+          "after": "  ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),\n  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  ...prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),\n  { colKey: 'storeCount', title: '关联门店数量', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n  { colKey: 'createdByName', title: '创建人', width: 120 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "};\nfor (const { key, label } of prices) {\n  formRules[key] = [\n    { validator: (v) => !priceChanged(key) || (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },\n    { validator: (v) => !priceChanged(key) || /^\\d{1,3}(\\.\\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },\n  ];\n}\n",
+          "after": "};\nfor (const { key, label } of prices) {\n  formRules[key] = [\n    { validator: (v) => (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },\n    { validator: (v) => !priceChanged(key) || /^\\d{1,3}(\\.\\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },\n  ];\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n",
+          "after": "  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? formPrices.value.filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n"
         }
       ]
     },
@@ -10229,7 +10278,7 @@
     },
     "src/pages/finished-stock/management/components/FinishedOperationLogs.vue": {
       "baseSha256": "32cbda39d5d7b3d27bac990da54428218be354d430baace6e555f6a5444f5f97",
-      "patchCount": 10,
+      "patchCount": 12,
       "patches": [
         {
           "before": "    getLoginUser().clientCode === 'admin' &&\n    detail.value?.operationType === 'SOURCE_SHELF' &&\n    !detail.value.beforeStatus &&\n    !changes.value['层级价格']?.complete,\n",
@@ -10270,12 +10319,22 @@
         {
           "before": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n",
           "after": "    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n    const prices = changes.value['层级价格'];\n    const before = prices.before as { storeLevelId: number }[];\n    const after = before.map((row) => row.storeLevelId === event.id ? { ...row, tierRemoved: true } : row);\n    return { ...changes.value, 层级价格: { ...prices, after } };\n  }\n  if (initialWarehousePrice.value)\n    return Object.fromEntries(\n      Object.entries(changes.value).filter(([field]) => !['来源状态', '入仓价格'].includes(field)),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "      <SalesLogFullscreen v-if=\"initialWarehousePrice\" title=\"入仓价格\">\n        <FinishedSalesLogTable :snapshot=\"priceLogSnapshot(changes['入仓价格'].after)\" :other=\"{}\" price-only />\n      </SalesLogFullscreen>\n      <FinishedCreationSnapshot\n        v-if=\"fullSnapshot\"\n        :snapshot=\"creationSnapshot\"\n        :category-hint=\"changes['商品分类']?.hint\"\n        :media=\"allMediaRows\"\n",
+          "after": "      <SalesLogFullscreen v-if=\"initialWarehousePrice\" title=\"入仓价格\">\n        <FinishedSalesLogTable :snapshot=\"priceLogSnapshot(changes['入仓价格'].after)\" :other=\"{}\" price-only />\n      </SalesLogFullscreen>\n      <SalesLogFullscreen v-if=\"addedTier?.snapshot\">\n        <h4>销售规格</h4>\n        <FinishedSalesLogTable\n          :snapshot=\"{ ...creationSnapshot, 层级价格: addedTier.snapshot.tiers }\"\n          :other=\"{}\"\n          :added-tier-id=\"addedTier.id\"\n        />\n      </SalesLogFullscreen>\n      <FinishedCreationSnapshot\n        v-else-if=\"fullSnapshot\"\n        :snapshot=\"creationSnapshot\"\n        :category-hint=\"changes['商品分类']?.hint\"\n        :media=\"allMediaRows\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n",
+          "after": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst detailTier = computed(() => detail.value && tierEvent(detail.value));\nconst addedTier = computed(() => detailTier.value?.added ? detailTier.value : undefined);\nconst displayChanges = computed(() => {\n  const event = detailTier.value;\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n"
         }
       ]
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
       "baseSha256": "8817da7b58934fa9cad73e59dd0f583b34c8c9fd84aad2dab6c27d614b4869b0",
-      "patchCount": 13,
+      "patchCount": 16,
       "patches": [
         {
           "before": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-alert v-if=\"operations && product.sourceUnavailable\" theme=\"warning\" :message=\"sourceMessage\" />\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n",
@@ -10340,6 +10399,21 @@
           "reason": "三模块现有商品或规格 ID 后增加独立复制按钮",
           "before": "\n<script setup lang=\"ts\">\nimport { computed, type VNode } from 'vue';\nimport { AdminSectionCard } from '@/components/foundation';",
           "after": "\n<script setup lang=\"ts\">\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\nimport { computed, type VNode } from 'vue';\nimport { AdminSectionCard } from '@/components/foundation';"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    editorLayout?: boolean;\n    drawerLayout?: boolean;\n    enabledLevelIds?: number[];\n  }>(),\n  { storeLevelName: undefined, enabledLevelIds: undefined, showSales: true },\n);\n",
+          "after": "    editorLayout?: boolean;\n    drawerLayout?: boolean;\n    enabledLevelIds?: number[];\n    priceLevels?: { id: number; name: string }[];\n  }>(),\n  { storeLevelName: undefined, enabledLevelIds: undefined, showSales: true },\n);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "    (key) => !dimensions.value.some((dimension) => dimension.key === key),\n  ),\n);\nconst levels = computed(() => [\n  ...new Map(\n    (props.product.markupPrices ?? [])\n      .filter((price) => !props.operations || props.enabledLevelIds?.includes(price.storeLevelId))\n",
+          "after": "    (key) => !dimensions.value.some((dimension) => dimension.key === key),\n  ),\n);\nconst levels = computed(() => props.operations && props.priceLevels\n  ? props.priceLevels.map(({ id, name }): [number, string] => [id, name])\n  : [\n  ...new Map(\n    (props.product.markupPrices ?? [])\n      .filter((price) => !props.operations || props.enabledLevelIds?.includes(price.storeLevelId))\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : '—',\n          ];\n        }),\n      ),\n",
+          "after": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : props.operations && props.priceLevels ? '待补价' : '—',\n          ];\n        }),\n      ),\n"
         }
       ]
     },
@@ -10433,6 +10507,38 @@
           "reason": "033 将组合套装各入口统一到本店商品视图，展示本店待处理规格",
           "before": "    saving.value = false;\n  }\n}\ndefineExpose({ add, selected });\n</script>\n",
           "after": "    saving.value = false;\n  }\n}\ndefineExpose({ add, refreshProduct, selected });\n</script>\n"
+        }
+      ]
+    },
+    "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
+      "baseSha256": "145076c3eb7b4e7cfcdb4e8d3ea3a3613887cdb9277a5ebb8e406740983a0b57",
+      "patches": [
+        {
+          "stage": "before-migrations",
+          "before": "  snapshot: Record<string, unknown>;\n  other: Record<string, unknown>;\n  highlightChanges?: boolean;\n  priceOnly?: boolean;\n  storeMode?: boolean;\n  supplyEdit?: boolean;\n",
+          "after": "  snapshot: Record<string, unknown>;\n  other: Record<string, unknown>;\n  highlightChanges?: boolean;\n  addedTierId?: number;\n  priceOnly?: boolean;\n  storeMode?: boolean;\n  supplyEdit?: boolean;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: deletedTier.value != null && id === deletedTier.value\n      ? () => h('span', { class: 'sales-value-deleted' }, name)\n      : props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n",
+          "after": "  },\n  ...levels.value.map(([id, name]) => ({\n    colKey: `level_${id}`,\n    title: props.addedTierId != null && id === props.addedTierId\n      ? () => h(Tag, { theme: 'primary', variant: 'light' }, () => name + '（新增）')\n      : deletedTier.value != null && id === deletedTier.value\n      ? () => h('span', { class: 'sales-value-deleted' }, name)\n      : props.storeMode ? `${name}价` : name,\n    cell: (_h: unknown, { row }: { row: TableRowData }) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
+          "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
+        }
+      ],
+      "patchCount": 3
+    },
+    "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
+      "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
+      "patchCount": 1,
+      "patches": [
+        {
+          "stage": "before-migrations",
+          "before": "  canAccess: (tab) => hasPermission(loginUser.value, `${prefix}.${tab.value}.view`),\n});\nconst activePrefix = computed(() => `${prefix}.${activeType.value}`);\nconst canEditGuide = computed(() => hasPermission(loginUser.value, `${activePrefix.value}.guide-price.edit`));",
+          "after": "  canAccess: () => hasPermission(loginUser.value, `${prefix}.view`),\n});\nconst canEditGuide = computed(() => hasPermission(loginUser.value, `${prefix}.save`));"
         }
       ]
     }
@@ -12334,6 +12440,168 @@
       "sha256": "2c8665d40887abd00feff78580780a793f558c757d19cf30cbeeaeb015a4a32d",
       "pages": {},
       "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "e6c0755ba3c9b446e074fb3405f7d8b2153f3738fbdde3b75fbad98e68b4754a",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "527044b2139cb3b073cd0c07fac3041cb5b5a4d15a60dbd338964a0fc4b7b2b5",
+          "actions": {
+            "blur → formatDecimalValue(row, 'level1')": "form",
+            "blur → formatDecimalValue(row, 'level1Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level2')": "form",
+            "blur → formatDecimalValue(row, 'level2Coefficient')": "form",
+            "blur → formatDecimalValue(row, 'level3')": "form",
+            "blur → formatDecimalValue(row, 'level3Coefficient')": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level1Coefficient', 'level1', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level2Coefficient', 'level2', $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'level3Coefficient', 'level3', $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level1', 'level1Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level2', 'level2Coefficient', $event)": "view",
+            "change → handleSpecPriceChange(row, 'level3', 'level3Coefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "change → updateManagementListFilter('supplier', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "remove → stageRemoval(row.skuId)": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "1b3dacff0bf8ea9ee5fc7a58287cfdf8a62a9d829096e46a3c34754ea544c158",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "b4859e8e1327c289d261877799cec3e6a90329c0b01933765f3f6437a6f2ee6d",
+          "actions": {
+            "blur → handleMeasurementBlur('height')": "form",
+            "blur → handleMeasurementBlur('length')": "form",
+            "blur → handleMeasurementBlur('tolerance')": "form",
+            "blur → handleMeasurementBlur('width')": "form",
+            "blur → handleMeasurementBlur(item.key)": "form",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearProductFieldError('colorId')": "view",
+            "change → clearProductFieldError('gradeId')": "view",
+            "change → clearProductFieldError('origin')": "view",
+            "change → clearProductFieldError('textureId')": "view",
+            "change → clearProductFieldError('variety')": "view",
+            "change → clearSalesFieldError('sku')": "view",
+            "change → clearSalesFieldError('supplier')": "view",
+            "change → handleBatchPriceChange(index)": "view",
+            "change → handleBatchRatioChange(index)": "view",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handleMeasurementChange('height')": "view",
+            "change → handleMeasurementChange('length')": "view",
+            "change → handleMeasurementChange('tolerance')": "view",
+            "change → handleMeasurementChange('width')": "view",
+            "change → handleMeasurementChange(item.key)": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleStockChange": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "click → saveBatchPrice": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markDrawerPriceManual(row)": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → handleStockKeydown": "view",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "removed → releasePendingUpload": "form",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleDrawerPriceSource(row)": "view",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "update:model-value → row.ratio = $event": "view",
+            "uploaded → uploadErrors[item.key] = false": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "toggle → toggleGuidePriceSource": "form"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
     }
   ]
 }

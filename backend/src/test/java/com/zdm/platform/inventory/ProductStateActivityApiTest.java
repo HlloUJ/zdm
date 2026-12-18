@@ -164,7 +164,7 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
   void reentryKeepsRealTriggerReasonAndHistoricalLogs(String kind) throws Exception {
     identity("admin"); product(kind, "selling");
     jdbc.update("UPDATE stores SET store_level_id=NULL");
-    jdbc.update("UPDATE store_levels SET status='disabled'");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("UPDATE " + table(kind) + " SET source_status='selling',operations_invalidated_at=UTC_TIMESTAMP(),operations_invalidated_reason='来源曾下架' WHERE id=99880");
     jdbc.update("INSERT INTO " + kind + "_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     if (!"slab".equals(kind)) {

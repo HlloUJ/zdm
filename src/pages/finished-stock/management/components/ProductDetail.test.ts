@@ -36,6 +36,18 @@ const wrapper = () =>
     },
   });
 describe('商品只读详情', () => {
+  it('运营详情按现有级别顺序显示级别名称，缺价明确标识', async () => {
+    const view = wrapper();
+    await view.setProps({
+      operations: true,
+      priceLevels: [{ id: 3, name: '合作店' }, { id: 1, name: '标准店' }],
+      product: { ...product, variants: [{ id: 21, variantLabel: '单件', stock: 1, costPrice: 10 }] },
+    });
+    const vm = view.vm as unknown as { levels: [number, string][]; rows: { price_3: string }[] };
+    expect(vm.levels).toEqual([[3, '合作店'], [1, '标准店']]);
+    expect(vm.rows[0].price_3).toBe('待补价');
+  });
+
   it('仅展示商品资料并清理图文中的可执行内容', () => {
     const view = wrapper();
     expect(view.text()).not.toContain('等待供应商确认');

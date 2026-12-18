@@ -66,6 +66,48 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
   }
 
   @Test
+  void tenThousandSlabsKeepManualPricesAndStockAcrossTierChanges() {
+    admin();
+    jdbc.update("""
+        INSERT INTO slab_inventory (id,name,serial_no,status,source_status,operations_deleted,cost_price)
+        WITH digits AS (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+          UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9),
+        ids AS (SELECT 810000+a.n+10*b.n+100*c.n+1000*d.n id FROM digits a,digits b,digits c,digits d)
+        SELECT id,CONCAT('大板',id),CONCAT('BULK-',id),'warehouse','selling',FALSE,10 FROM ids
+        """);
+    var level = new StoreLevel();
+    level.setName("万件价格验证");
+    level.coefficients = java.util.Map.of("finished", BigDecimal.ONE, "accessory", BigDecimal.ONE, "slab", BigDecimal.ONE);
+    var id = levels.createLevel(level).getId();
+    String batch = " FROM slab_prices WHERE slab_id BETWEEN 810000 AND 819999 AND store_level_id=?";
+    assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT slab_id)" + batch + " AND price=10", Long.class, id)).isEqualTo(10000);
+    jdbc.update("UPDATE slab_prices SET price_source='manual',source_configuration_id=NULL,price=37 "
+        + "WHERE slab_id BETWEEN 810000 AND 819999 AND MOD(slab_id,10)=0 AND store_level_id=?", id);
+    var edit = new StoreLevel();
+    edit.setName(level.getName());
+    jdbc.update("DELETE FROM slab_prices WHERE slab_id=810001 AND store_level_id=?", id);
+    edit.previousCoefficients = java.util.Map.of("slab", BigDecimal.ONE);
+    edit.coefficients = java.util.Map.of("slab", new BigDecimal("1.00"));
+    levels.updateLevel(id, edit);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch, Long.class, id)).isEqualTo(9999);
+    edit.coefficients = java.util.Map.of("slab", new BigDecimal("1.25"));
+    levels.updateLevel(id, edit);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=12.50 AND price_source='auto'", Long.class, id)).isEqualTo(9000);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch + " AND price=37 AND price_source='manual'", Long.class, id)).isEqualTo(1000);
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM slab_inventory i LEFT JOIN slab_prices p ON p.slab_id=i.id AND p.store_level_id=?
+        WHERE i.operations_deleted=FALSE AND i.cost_price IS NOT NULL AND p.id IS NULL
+        """, Long.class, id)).isZero();
+    var impact = levels.previewDelete(id).get("slab");
+    assertThat(impact.manual()).isEqualTo(1000);
+    assertThat(impact.automatic()).isGreaterThanOrEqualTo(9000);
+    assertThat(levels.deleteLevel(id)).isTrue();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*)" + batch, Long.class, id)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_inventory WHERE id BETWEEN 810000 AND 819999 "
+        + "AND status='warehouse' AND cost_price=10 AND operations_deleted=FALSE", Long.class)).isEqualTo(10000);
+  }
+
+  @Test
   void newTierFollowsThenLogsOnlyActualPricesAndVisibilityChanges() throws Exception {
     admin();
     product("slab", 99781, "warehouse", false);
@@ -73,32 +115,25 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     product("slab", 99783, "recycle", true);
     jdbc.update("UPDATE slab_inventory SET cost_price=450 WHERE id=99781");
     var level = new StoreLevel();
+    level.coefficients = java.util.Map.of("slab", new BigDecimal("1.8"), "finished", new BigDecimal("2"), "accessory", new BigDecimal("2"));
     level.setName("华中联动测试");
     Long id = levels.createLevel(level).getId();
     assertThat(logs(99781)).hasSize(1);
     var addition = json.readTree(logs(99781).getFirst()).path("价格层级");
     assertThat(addition.path("before").size()).isZero();
     assertThat(addition.at("/after/0/priceSource").asText()).isEqualTo("auto");
-    assertThat(addition.at("/after/0/price").isNull()).isTrue();
-    assertThat(jdbc.queryForList("SELECT id FROM slab_prices WHERE store_level_id=?", id)).isEmpty();
-
-    var configuration = new SlabMarkupConfiguration();
-    configuration.setStoreLevelId(id);
-    configuration.setPriceCoefficient(new BigDecimal("1.80"));
-    Long configId = slab.createConfiguration(configuration).getId();
+    assertThat(addition.at("/after/0/price").decimalValue()).isEqualByComparingTo("810");
+    Long configId = jdbc.queryForObject("SELECT id FROM slab_markup_configurations WHERE store_level_id=?", Long.class, id);
     assertThat(jdbc.queryForObject("""
         SELECT price FROM slab_prices WHERE slab_id=99781 AND store_level_id=?
           AND price_source='auto' AND source_configuration_id=?
         """, BigDecimal.class, id, configId)).isEqualByComparingTo("810.00");
     update("slab", configId, "2.0001");
     update("slab", configId, "2.0001");
-    assertThat(logs(99781)).hasSize(3);
-    assertThat(logs(99782)).hasSize(3);
+    assertThat(logs(99781)).hasSize(2);
+    assertThat(logs(99782)).hasSize(2);
     assertThat(logs(99783)).isEmpty();
-    var first = json.readTree(logs(99781).get(1)).path("价格层级");
-    assertThat(first.at("/before/0/priceCoefficient").isNull()).isTrue();
-    assertThat(first.at("/after/0/price").decimalValue()).isEqualByComparingTo("810");
-    var change = json.readTree(logs(99781).get(2)).path("价格层级");
+    var change = json.readTree(logs(99781).get(1)).path("价格层级");
     assertThat(change.at("/before/0/priceCoefficient").decimalValue()).isEqualByComparingTo("1.8");
     assertThat(change.at("/after/0/priceCoefficient").decimalValue()).isEqualByComparingTo("2.0001");
     assertThat(change.at("/after/0/price").decimalValue()).isEqualByComparingTo("900.05");
@@ -106,19 +141,21 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     levels.updateStatus(id, "disabled");
     levels.updateStatus(id, "disabled");
     update("slab", configId, "3");
+    assertThat(logs(99781)).hasSize(3);
+    assertThat(json.readTree(logs(99781).getLast()).at("/价格层级/after/0/price").decimalValue())
+        .isEqualByComparingTo("1350");
+    levels.updateStatus(id, "enabled");
+    assertThat(logs(99781)).hasSize(3);
+    assertThat(levels.deleteLevel(id)).isTrue();
     assertThat(logs(99781)).hasSize(4);
     var removal = json.readTree(logs(99781).getLast()).path("价格层级");
     assertThat(removal.at("/before/0/storeLevelName").asText()).isEqualTo("华中联动测试");
-    assertThat(removal.at("/before/0/price").decimalValue()).isEqualByComparingTo("900.05");
+    assertThat(removal.at("/before/0/price").decimalValue()).isEqualByComparingTo("1350");
     assertThat(removal.path("after").size()).isZero();
-    levels.updateStatus(id, "enabled");
-    assertThat(logs(99781)).hasSize(5);
-    assertThat(json.readTree(logs(99781).getLast()).at("/价格层级/after/0/price").decimalValue())
-        .isEqualByComparingTo("1350");
   }
 
   @Test
-  void disabledTierLeavesOnlyWhenTheLastStoreMovesAndDeletionDoesNotLogTwice() {
+  void disabledTierRemainsUntilDeletedEvenAfterLastStoreMoves() {
     admin();
     product("slab", 99781, "warehouse", false);
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99770,'旧级别',1,'enabled'),(99771,'新级别',2,'enabled')");
@@ -126,10 +163,11 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     levels.updateStatus(99770L, "disabled");
     assertThat(logs(99781)).isEmpty();
     stores.updateLevel(99790L, 99771L);
-    assertThat(logs(99781)).hasSize(1);
+    assertThat(logs(99781)).isEmpty();
     assertThat(levels.deleteLevel(99770L)).isTrue();
     assertThat(logs(99781)).hasSize(1);
     var level = new StoreLevel();
+    level.coefficients = java.util.Map.of("slab", new BigDecimal("1.8"), "finished", new BigDecimal("2"), "accessory", new BigDecimal("2"));
     level.setName("临时级别");
     assertThat(levels.deleteLevel(levels.createLevel(level).getId())).isTrue();
     assertThat(logs(99781)).hasSize(3);
@@ -147,6 +185,7 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO " + kind + "_product_guide_prices (" + key(kind)
         + ",sku_id,variant_label,price_coefficient,cost_price,price) VALUES (99781,99791,'规格二',3,12.34,37.02)");
     var level = new StoreLevel();
+    level.coefficients = java.util.Map.of("slab", new BigDecimal("1.8"), "finished", new BigDecimal("2"), "accessory", new BigDecimal("2"));
     level.setName("分规格联动测试");
     long id = levels.createLevel(level).getId();
     assertThat(variantLogs(kind, 99781)).hasSize(1);
@@ -154,20 +193,15 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     assertThat(added.path("before").size()).isZero();
     assertThat(added.path("after").size()).isEqualTo(2);
     assertThat(added.at("/after/0/priceSource").asText()).isEqualTo("auto");
-    assertThat(added.at("/after/0/price").isNull()).isTrue();
-    assertThat(jdbc.queryForList("SELECT id FROM " + prices(kind) + " WHERE store_level_id=?", id)).isEmpty();
-
-    long configuration = create(kind, id).getId();
-    var first = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
-    assertThat(first.path("after")).filteredOn(row -> row.path("storeLevelId").asLong() == id).hasSize(2);
-    assertThat(first.path("before")).filteredOn(row -> row.path("storeLevelId").asLong() == id)
-        .hasSize(2).allMatch(row -> row.path("priceCoefficient").isNull());
+    assertThat(added.at("/after/0/price").decimalValue()).isEqualByComparingTo("20");
+    assertThat(added.at("/after/1/price").decimalValue()).isEqualByComparingTo("24.68");
+    long configuration = jdbc.queryForObject("SELECT id FROM " + kind + "_markup_configurations WHERE store_level_id=?",Long.class,id);
     jdbc.update("UPDATE " + prices(kind) + " SET price_source='manual',source_configuration_id=NULL"
         + " WHERE sku_id=99781 AND store_level_id=?", id);
     update(kind, configuration, "1.8");
     update(kind, configuration, "1.8");
-    assertThat(variantLogs(kind, 99781)).hasSize(3);
-    assertThat(variantLogs(kind, 99782)).hasSize(3);
+    assertThat(variantLogs(kind, 99781)).hasSize(2);
+    assertThat(variantLogs(kind, 99782)).hasSize(2);
     assertThat(variantLogs(kind, 99783)).isEmpty();
     var changed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
     var oldPrices = changed.path("before");
@@ -188,6 +222,14 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
         .containsExactly(new BigDecimal("20.00"), new BigDecimal("22.21"));
 
     levels.updateStatus(id, "disabled");
+    update(kind, configuration, "2.5");
+    levels.updateStatus(id, "enabled");
+    assertThat(variantLogs(kind, 99781)).hasSize(3);
+    assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
+        + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
+        .containsExactly(new BigDecimal("20.00"), new BigDecimal("30.85"));
+    assertThat(levels.deleteLevel(id)).isTrue();
+    assertThat(variantLogs(kind, 99781)).hasSize(4);
     var removed = json.readTree(variantLogs(kind, 99781).getLast()).path("层级价格");
     var previous = java.util.stream.StreamSupport.stream(removed.path("before").spliterator(), false).toList();
     var remaining = java.util.stream.StreamSupport.stream(removed.path("after").spliterator(), false).toList();
@@ -196,22 +238,21 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     assertThat(removedPrices).extracting(row -> row.path("priceSource").asText()).containsExactly("manual", "auto");
     assertThat(remaining).containsExactlyElementsOf(previous.stream().filter(row -> !removedPrices.contains(row)).toList());
     assertThat(remaining).noneMatch(row -> row.path("storeLevelId").asLong() == id);
-    update(kind, configuration, "2.5");
-    levels.updateStatus(id, "enabled");
-    assertThat(variantLogs(kind, 99781)).hasSize(5);
-    assertThat(jdbc.queryForList("SELECT price FROM " + prices(kind) + " WHERE " + key(kind)
-        + "=99781 AND store_level_id=? ORDER BY sku_id", BigDecimal.class, id))
-        .containsExactly(new BigDecimal("20.00"), new BigDecimal("30.85"));
+
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory", "slab"})
-  void deletingAnEmptyTierRecordsItsOriginalPositionAndName(String kind) throws Exception {
+  void deletingAPricedTierRecordsItsOriginalPositionAndName(String kind) throws Exception {
     admin();
     product(kind, 99781, "warehouse", false);
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99770,'原有级别',500,'enabled')");
     price(kind, 99781, "manual");
     var level = new StoreLevel();
+    level.coefficients = java.util.Map.of("slab", new BigDecimal("1.8"), "finished", new BigDecimal("2"), "accessory", new BigDecimal("2"));
+    if ("slab".equals(kind)) {
+      jdbc.update("UPDATE slab_inventory SET guide_price=30,guide_price_coefficient=3 WHERE id=99781");
+    }
     level.setName("待移除级别");
     long id = levels.createLevel(level).getId();
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99772,'后一列',600,'enabled')");
@@ -221,15 +262,32 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
         + ("slab".equals(kind) ? "slab_id" : "product_id")
         + "=? AND operator_name='同步范围测试' ORDER BY id", String.class, 99781))
         .containsExactly("新增价格层级「待移除级别」", "移除价格层级「待移除级别」");
-    var log = json.readTree(("slab".equals(kind) ? logs(99781) : variantLogs(kind, 99781)).getLast());
+    var history = "slab".equals(kind) ? logs(99781) : variantLogs(kind, 99781);
+    var added = json.readTree(history.getFirst());
+    var snapshot = added.at("/新增级别价格快照/after");
+    var tiers = snapshot.path("tiers");
+    assertThat(tiers.findValuesAsText("storeLevelName")).endsWith("原有级别", "待移除级别").doesNotContain("后一列");
+    assertThat(tiers.get(tiers.size() - 2).get("priceSource").asText()).isEqualTo("manual");
+    assertThat(tiers.get(tiers.size() - 2).get("price").decimalValue()).isEqualByComparingTo("20");
+    assertThat(tiers.get(tiers.size() - 1).get("storeLevelId").asLong()).isEqualTo(id);
+    assertThat(tiers.get(tiers.size() - 1).get("price").decimalValue()).isEqualByComparingTo("slab".equals(kind) ? "18" : "20");
+    if ("slab".equals(kind)) {
+      assertThat(snapshot.path("guidePrice").decimalValue()).isEqualByComparingTo("30");
+      assertThat(snapshot.path("costPrice").decimalValue()).isEqualByComparingTo("10");
+    } else {
+      assertThat(added.at("/指导价/after/0/price").decimalValue()).isEqualByComparingTo("30");
+      assertThat(added.at("/销售规格/after/0/skuId").asLong()).isEqualTo(99781);
+    }
+    var log = json.readTree(history.getLast());
+    assertThat(log.has("新增级别价格快照")).isFalse();
     var change = log.path("slab".equals(kind) ? "价格层级" : "层级价格");
     var before = change.path("before");
     int index = 0;
     while (index < before.size() && before.get(index).path("storeLevelId").asLong() != id) index++;
     assertThat(index).isLessThan(before.size());
     assertThat(before.get(index).path("storeLevelName").asText()).isEqualTo("待移除级别");
-    assertThat(before.get(index).path("price").isNull()).isTrue();
-    assertThat(before.get(index).path("priceCoefficient").isNull()).isTrue();
+    assertThat(before.get(index).path("price").decimalValue()).isEqualByComparingTo("slab".equals(kind) ? "18" : "20");
+    assertThat(before.get(index).path("priceCoefficient").decimalValue()).isEqualByComparingTo("slab".equals(kind) ? "1.8" : "2");
     assertThat(before.get(index).path("priceSource").asText()).isEqualTo("auto");
     if (!"slab".equals(kind)) {
       assertThat(before.get(index - 1).path("storeLevelName").asText()).isEqualTo("原有级别");
@@ -270,6 +328,8 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     long configId = create(kind, 99771L).getId();
     update(kind, configId, "2.2");
     levels.updateStatus(99771L, "disabled");
+    assertThat(variantLogs(kind, 99781)).hasSize(2);
+    assertThat(levels.deleteLevel(99771L)).isTrue();
     var logs = variantLogs(kind, 99781);
     assertThat(logs).hasSize(3);
     for (int i = 0; i < logs.size(); i++) {
@@ -297,7 +357,7 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
       var after = log.at("/层级价格/after");
       int target = before.findValuesAsText("storeLevelName").indexOf("华南中心店");
       assertThat(target).isPositive();
-      assertThat(before.findValuesAsText("storeLevelName")).doesNotContain("不可见级别");
+      assertThat(before.findValuesAsText("storeLevelName")).contains("不可见级别");
       assertThat(before.get(target - 1).path("storeLevelName").asText()).isEqualTo("华东中心店");
       assertThat(before.get(target - 1).path("priceSource").asText()).isEqualTo("manual");
       assertThat(before.get(target - 1).path("price").decimalValue()).isEqualByComparingTo("20");
@@ -356,8 +416,11 @@ class PriceConfigurationSyncScopeTest extends SpringContainerTestSupport {
     status(kind, configurationId, "disabled");
     product(kind, 99786, "warehouse", false);
     update(kind, configurationId, "5");
-    amount(kind, 99781, "40");
-    missing(kind, 99786);
+    amount(kind, 99781, "50");
+    amount(kind, 99786, "50");
+    amount(kind, 99784, "20");
+    amount(kind, 99785, "20");
+    missing(kind, 99783);
     status(kind, configurationId, "enabled");
     amount(kind, 99781, "50");
     amount(kind, 99782, "50");

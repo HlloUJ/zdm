@@ -25,7 +25,7 @@ const adminProductThirdMenuLabels = [
   '—',
   '—',
   ...productThirdMenuLabels.slice(0, 4),
-  '价格配置',
+  '指导价设置',
   ...productThirdMenuLabels.slice(4),
 ];
 
@@ -1128,7 +1128,7 @@ test('opens role permission configuration dialog', async ({ page }) => {
     '删除',
   ]);
   await roleModuleList.getByText('商品管理', { exact: true }).click();
-  await expect(roleMatrix.locator('tbody tr')).toHaveCount(37);
+  await expect(roleMatrix.locator('tbody tr')).toHaveCount(35);
   const finishedRows = roleMatrix.locator('tbody tr');
   await expect(finishedRows.first()).toContainText('成品现货管理页');
   const expectedFinishedActions = [
@@ -1192,26 +1192,9 @@ test('opens role permission configuration dialog', async ({ page }) => {
   await expect(accessoryTemplatePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText(
     templateActionLabels,
   );
-  const markupActionLabels = ['查看', '保存指导价', '新增', '编辑', '停用/启用', '排序', '删除'];
-  const finishedMarkupPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '成品价格配置' });
-  const slabMarkupPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '大板价格配置' });
-  const accessoryMarkupPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '配件价格配置' });
-  await expect(accessoryMarkupPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText(
-    markupActionLabels,
-  );
-  await expect(finishedMarkupPermissionRow.getByText('价格配置', { exact: true })).toBeVisible();
-  await expect(finishedMarkupPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText(
-    markupActionLabels,
-  );
-  await expect(slabMarkupPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '保存指导价',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '排序',
-    '删除',
-  ]);
+  const guideRow = roleMatrix.locator('tbody tr').filter({ hasText: '指导价设置页' });
+  await expect(guideRow.getByText('指导价设置', { exact: true })).toBeVisible();
+  await expect(guideRow.locator('.permission-action-grid .t-checkbox')).toHaveText(['查看', '保存']);
   const slabVarietyPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '品种管理页' });
   await expect(slabVarietyPermissionRow.getByText('大板基础数据', { exact: true })).toBeVisible();
   await expect(slabVarietyPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([

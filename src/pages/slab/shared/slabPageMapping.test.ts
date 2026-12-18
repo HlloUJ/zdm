@@ -29,6 +29,17 @@ const item = {
 } satisfies SlabItem;
 
 describe('shared slab page mapping', () => {
+  it('停用级别和旧配置的零值仍可参与跟随定价', () => {
+    const levels = [{ id: 1, label: '原级别', status: 'disabled' as const }];
+    const configs = [{ id: 8, storeLevelId: 1, name: '原级别', status: 'disabled' as const, priceCoefficient: 0, sortOrder: 1 }];
+    expect(buildSlabSalesPriceRows(null, [], levels, configs)).toMatchObject([
+      { priceCoefficient: 0, priceSource: 'auto', sourceConfigurationId: 8 },
+    ]);
+    expect(buildSlabPriceRows(item, 'edit', levels, configs)[2]).toMatchObject({
+      ratio: '0.00', priceSource: 'auto', sourceConfigurationId: 8,
+    });
+  });
+
   it('未定价级别默认跟随并留空，已有手工价格不变', () => {
     const levels = [
       { id: 1, label: '已有', status: 'enabled' as const },
