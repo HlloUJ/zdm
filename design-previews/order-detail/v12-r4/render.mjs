@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {fileURLToPath} from 'node:url'
+const base=new URL('review/',import.meta.url)
+const browser=await chromium.launch()
+try{
+ const page=await browser.newPage({viewport:{width:1745,height:860},deviceScaleFactor:1,locale:'zh-CN'})
+ const errors=[]
+ page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+ page.setDefaultTimeout(3600)
+ const get=s=>page.locator(s)
+ const click=async s=>get(s).first().click()
+ const stable=async()=>{await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()))});await page.waitForTimeout(130)}
+ const shot=async(name,keep=false)=>{
+  if(!keep) await page.mouse.move(4,4)
+  await stable()
+  const issues=await page.locator('.order').evaluate(root=>[root,...root.querySelectorAll('*')].filter(el=>el.getClientRects().length && [...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()) && getComputedStyle(el).fontSize!=='12px').map(e=>[e.tagName,e.className,getComputedStyle(e).fontSize,e.innerText.slice(0,14)]))
+  assert.deepEqual(issues,[])
+  await page.screenshot({path:fileURLToPath(new URL(name+'.png',base)),animations:'disabled',fullPage:true})
+ }
+ const selected=async i=>{
+  assert.equal(await get('.product[aria-selected=true]').count(),1)
+  assert.equal(await get('.product').nth(i).getAttribute('aria-selected'),'true')
+  assert.equal(await get('.product').nth(i).locator('.name .clipped').getAttribute('aria-label'), await get('.description h3').innerText())
+  assert.doesNotMatch(await get('.detail').innerText(),/物流|运输中|已签收|顺丰|京东|商品进展|查看进展/)
+  assert.equal(await get('.sends button').count(),0)
+ }
+ const layout=async width=>{
+  await stable()
+  const data=await page.evaluate(()=>{
+   const box=s=>document.querySelector(s).getBoundingClientRect()
+   const overflow=[...document.querySelectorAll('.columns,.panel,.line,.hero,.totals,.funds,.title,.dispatch,.order,.overview')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.className)
+   return [box('.catalog').width,box('.detail').width,overflow,getComputedStyle(document.querySelector('.line.labels')).backgroundColor]
+  })
+  console.log(width,...data)
+  assert.ok(Math.abs(data[0]*65/35-data[1])<1)
+  assert.deepEqual(data[2],[])
+  for (const selector of ['.catalog .line', '.sends .dispatch']) {
+   const errors = await get(selector).evaluateAll(rows => {
+    const issues = []
+    const visible = row => Array.from(row.children).filter(cell => cell.getClientRects().length)
+    if (!rows.length) return issues
+    const labels = visible(rows[0])
+    for (const row of rows) {
+     const cells = visible(row)
+     if (cells.length !== labels.length) issues.push(row.innerText)
+     cells.forEach((cell, i) => {
+      const x = cell.getBoundingClientRect().left
+      const style = getComputedStyle(cell)
+      if (style.textAlign !== 'left' || Math.abs(x - labels[i].getBoundingClientRect().left) > 0.5 ||
+          cell.scrollWidth > cell.clientWidth + 1 || (i > 0 && cell.clientHeight > 24)) {
+       issues.push([cell.innerText,x,style.textAlign,cell.clientWidth,cell.scrollWidth,cell.clientHeight])
+      }
+     })
+    }
+    return issues
+   })
+   assert.deepEqual(errors,[],selector + ' at ' + width + ': ' + JSON.stringify(errors))
+  }
+  const failures = await get('.clipped').evaluateAll(els => els.filter(el =>
+    el.scrollWidth > el.clientWidth + 1 || el.clientHeight > 21 || el.clientWidth < 12 ||
+    (el.innerText !== el.getAttribute('aria-label') && !el.innerText.endsWith('...'))
+  ).map(el=>[el.innerText,el.clientWidth,el.scrollWidth,el.clientHeight]))
+  assert.deepEqual(failures,[])
+  assert.equal(data[3],'rgba(0, 0, 0, 0)')
+ }
+
+ const tooltip = get('.t-tooltip:visible')
+ const verifyTip = async field => {
+  const trigger = get('#line-1 .' + field + ' .clipped')
+  const full = await trigger.getAttribute('aria-label')
+  const shown = await trigger.innerText()
+  assert.ok(shown.endsWith('...') && full.startsWith(shown.slice(0,-3)), shown)
+  await trigger.hover()
+  await tooltip.waitFor()
+  await page.waitForTimeout(250)
+  assert.equal(await tooltip.innerText(), full)
+  const textBox = await trigger.boundingBox(), tipBox = await tooltip.boundingBox()
+  assert.ok(tipBox.y >= textBox.y + textBox.height - 1, JSON.stringify({textBox,tipBox}))
+  await shot('12-' + field, true)
+  await page.mouse.move(4,4)
+  await tooltip.waitFor({state:'hidden'})
+ }
+ await page.goto(new URL('preview.html',base).href)
+ await get('.product').first().waitFor()
+ await selected(0)
+ await layout(1745)
+ assert.equal(await get('.batch').count(),1)
+ assert.deepEqual(await get('.catalog .labels span').allTextContents(),['商品信息','单价','金额','发货进度'])
+ assert.deepEqual(await get('.product .progress').allTextContents(),['2 / 2','未发'])
+ assert.equal(await get('.totals div:nth-child(2) b').innerText(),'2')
+ const tones=await get('.progress').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).color))
+ assert.notEqual(tones[0],tones[1])
+ await shot('12-order')
+ for (const field of ['name','spec']) {
+  const short=get('#line-2 .' + field + ' .clipped')
+  assert.equal(await short.innerText(),await short.getAttribute('aria-label'))
+  await short.hover()
+  await page.waitForTimeout(360)
+  assert.equal(await tooltip.count(),0)
+ }
+ await get('.product').nth(1).hover()
+ const colors=await get('.product').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundColor))
+ console.log('selected and hover',colors)
+ assert.deepEqual(colors,['rgb(242, 243, 255)','rgb(243, 243, 243)'])
+ await shot('12-hover',true)
+ await click('#line-3')
+ await selected(1)
+ assert.equal(await get('.batch').count(),0)
+ await click('#line-3')
+ await selected(1)
+ await page.keyboard.press('ArrowUp')
+ await selected(0)
+ await click('.bar button')
+ await get('.orders button').nth(1).click()
+ await selected(0)
+ assert.deepEqual(await get('.product .progress').allTextContents(),['未发','6 / 6','1 / 1','1 / 1','已预约','未发','2 / 2','1 / 1'])
+ await shot('12-custom')
+ await layout(1745)
+ await verifyTip('name')
+ await verifyTip('spec')
+ console.log('last item bottom',await get('.product').last().evaluate(e=>e.getBoundingClientRect().bottom))
+ await click('#line-2')
+ await selected(1)
+ assert.equal(await get('.batch').count(),2)
+ assert.deepEqual(await get('.batch span:last-child').allTextContents(),['2 件','4 件'])
+ await shot('12-batches')
+ await click('.overview button')
+ assert.equal(await get('.package').count(),3)
+ await shot('12-logistics')
+ await click('.overview button')
+ await click('.catalog .title button')
+ await page.getByText('发货记录',{exact:true}).first().click()
+ await get('.shipment-log').waitFor()
+ assert.equal(await get('.package').count(),3)
+ assert.equal(await get('.popup:visible').count(),0)
+ await click('.shipment-log button')
+ await click('#line-3')
+ await selected(2)
+ assert.match(await get('.detail').innerText(),/售后信息/)
+ await shot('12-service')
+ await click('#line-5')
+ await selected(4)
+ assert.match(await get('.detail').innerText(),/安装信息/)
+ assert.equal(await get('.sends').count(),0)
+ await click('.collapse button')
+ await get('.folded').waitFor()
+ await click('.collapse button')
+ await get('.funds').waitFor()
+ for(const width of [1611,1481,1440,1280,1191,1100,1745]){
+  await page.setViewportSize({width,height:860})
+  await click('#line-1')
+  await layout(width)
+  await click('#line-2')
+  await layout(width)
+ }
+ assert.deepEqual(errors,[])
+ console.log(browser.version(),'OK')
+}finally{await browser.close()}

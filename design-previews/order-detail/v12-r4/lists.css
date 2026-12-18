@@ -1,0 +1,23 @@
+/* Keep header and body on the same left edges in both lists. */
+.catalog .line {
+  text-align: left;
+  grid-template-columns: minmax(0, 1fr) 72px 76px 52px;
+  column-gap: 18px;
+}
+.sends .dispatch > span { text-align: left; }
+
+.catalog .progress {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.catalog .shipped, .catalog .unsent { font-weight: 600; }
+.catalog .shipped { color: var(--td-success-color-7); }
+.catalog .unsent { color: var(--td-warning-color-7); }
+
+@media (max-width: 1610px) {
+  .catalog .line { column-gap: 12px; }
+}
+@media (max-width: 1480px) {
+  /* Unit price is already displayed below the specification at this width. */
+  .catalog .line { grid-template-columns: minmax(0, 1fr) 76px 52px; }
+}
