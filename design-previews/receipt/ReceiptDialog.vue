@@ -63,6 +63,14 @@ function nameError(row:ReturnType<typeof entry>){
   return attempted.value && !row.nature?'请选择款项名称':'';
 }
 type Entry=ReturnType<typeof entry>;
+function moveChannel(event:KeyboardEvent,row:Entry,index:number){
+  const step=({ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1} as Partial<Record<string,number>>)[event.key];
+  if(!step) return;
+  event.preventDefault();
+  const next=(index+step+channels.length)%channels.length;
+  row.method=channels[next];
+  (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+}
 function description(row:Entry){
   const nature=props.names.find(o=>o.id===row.nature)?.name;
   return [nature,row.method].filter(Boolean).join(' · ') || '待填写';
@@ -182,9 +190,14 @@ async function submit(){
                 </t-button>
               </header>
               <t-form-item label="收款渠道" required-mark label-width="96px" v-bind="requiredFieldFeedback(row.method,'收款渠道',attempted,true)">
-                <t-radio-group v-model="row.method" aria-label="收款渠道">
-                  <t-radio v-for="name in channels" :key="name" :value="name">{{name}}</t-radio>
-                </t-radio-group>
+                <div class="channel-tags" role="radiogroup" aria-label="收款渠道">
+                  <t-check-tag v-for="(name,index) in channels" :key="name" :value="name" size="large"
+                    role="radio" :checked="row.method===name" :aria-checked="row.method===name"
+                    :tabindex="(row.method || channels[0])===name ? 0 : -1"
+                    :checked-props="{theme:'primary',variant:'light-outline'}"
+                    :unchecked-props="{variant:'outline'}"
+                    @change="row.method=name" @keydown="moveChannel($event,row,index)">{{name}}</t-check-tag>
+                </div>
               </t-form-item>
               <t-form-item label="款项名称" required-mark label-width="96px" class="entry-name" v-bind="fieldFeedback(nameError(row),nameError(row))">
                 <t-select v-model="row.nature" placeholder="请选择款项名称" :filterable="names.length>6"
@@ -206,7 +219,6 @@ async function submit(){
           </div>
         </div>
         <div class="extras">
-          <div class="extra-label">备注</div>
           <t-textarea v-model="form.remark" aria-label="备注" placeholder="请输入本次登记的备注" :maxlength="200" :autosize="{minRows:2,maxRows:4}" show-limit-number/>
         </div>
       </section>
@@ -273,8 +285,8 @@ async function submit(){
 .entry header {margin-bottom:16px}
 .entry header b {font:var(--td-font-title-medium);font-weight:600}
 .pending {color:var(--td-text-color-placeholder);font-weight:400}
-.extras {display:grid;grid-template-columns:68px minmax(0,1fr)}
-.extra-label {line-height:32px}
+.channel-tags {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.extras {min-width:0}
 @media(max-height:800px){
   .order-check {gap:14px}
   .order-check dl {row-gap:9px}
