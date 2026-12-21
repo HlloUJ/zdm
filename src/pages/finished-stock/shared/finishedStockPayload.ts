@@ -43,6 +43,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     variantLabel: row.mode === 'single' ? row.specText.trim()
       : dimensionKeys.map((key) => String(row[key] ?? '').trim()).filter(Boolean).join(' / '),
     displayMode: row.mode,
+    ...(row.specPhoto ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } } : {}),
     ...(row.mode === 'layered' && row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
     salesAttributes: Object.fromEntries(context.salesAttributeFields.map((field) => [
       field.key,

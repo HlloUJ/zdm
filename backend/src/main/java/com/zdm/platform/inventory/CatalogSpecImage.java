@@ -25,9 +25,21 @@ public record CatalogSpecImage(String field, Long mediaId,
     throw new IllegalArgumentException("规格图片必须对应当前销售规格");
   }
 
+  static String selectedField(List<? extends CatalogSpecChanges.Dimension> dimensions) {
+    String dimension = null;
+    if (dimensions != null) {
+      for (var item : dimensions) {
+        if (!Boolean.TRUE.equals(item.withImage())) continue;
+        if (dimension != null) throw new IllegalArgumentException("只能为一层销售规格添加图片");
+        dimension = item.key();
+      }
+    }
+    return dimension;
+  }
+
   // Called after SKU and group IDs have been resolved by the supplier save transaction.
   static void collect(List<? extends CatalogSpecVariant> rows, List<? extends CatalogSpecVariant> previous,
-      Map<String, Long> media, MediaAssetService assets) {
+      List<? extends CatalogSpecChanges.Dimension> dimensions, Map<String, Long> media, MediaAssetService assets) {
     var old = new HashMap<String, CatalogSpecImage>();
     for (var row : previous) {
       var image = row.getSpecImage();
@@ -35,7 +47,7 @@ public record CatalogSpecImage(String field, Long mediaId,
     }
     var validated = new HashSet<Long>();
     var cleared = new HashSet<String>();
-    String dimension = null;
+    String dimension = selectedField(dimensions);
     for (var row : rows) {
       var image = row.getSpecImage();
       if (!row.specImageSpecified()) image = find(row, old);
@@ -56,14 +68,18 @@ public record CatalogSpecImage(String field, Long mediaId,
         throw new IllegalArgumentException("同一规格值只能设置一张图片");
       }
       if (validated.add(image.mediaId())) {
-        var asset = assets.requireAvailable(image.mediaId());
-        if (!"image".equals(asset.getMediaType()) || !"public".equals(asset.getAccessLevel())) {
-          throw new IllegalArgumentException("请选择有效的规格图片");
-        }
+        requireImage(assets, image.mediaId());
       }
     }
     if (cleared.stream().anyMatch(media::containsKey)) {
       throw new IllegalArgumentException("同一规格值的图片设置不一致");
+    }
+  }
+
+  static void requireImage(MediaAssetService assets, long id) {
+    var asset = assets.requireAvailable(id);
+    if (!"image".equals(asset.getMediaType()) || !"public".equals(asset.getAccessLevel())) {
+      throw new IllegalArgumentException("请选择有效的规格图片");
     }
   }
 

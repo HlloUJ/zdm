@@ -81,6 +81,39 @@ describe('销售规格图片', () => {
     }
   });
 
+  it('未上传或删除最后一张图片后，已确认的图片层保持勾选，取消勾选后清除', () => {
+    const d = editor();
+    d.specMode.value = 'layered';
+    const [style, height] = d.specGroups;
+    Object.assign(style!, { selected: true, values: [{ id: 101, value: '方形' }] });
+    Object.assign(height!, { selected: true, withImage: true, values: [{ id: 102, value: '80' }] });
+    d.confirmCreateSpec();
+    d.openSpecDialog(true);
+    expect(d.selectedImageGroup.value?.field).toBe('attribute_2');
+    height!.values[0]!.photo = { ...photo, field: 'attribute_2' };
+    d.confirmCreateSpec();
+    d.specRows.value[0]!.specPhoto = undefined;
+    d.openSpecDialog(true);
+    expect(d.selectedImageGroup.value?.field).toBe('attribute_2');
+    height!.withImage = false;
+    d.confirmCreateSpec();
+    d.openSpecDialog(true);
+    expect(d.selectedImageGroup.value).toBeUndefined();
+  });
+
+  it('已删除的规格保留禁用的空图片位置，启用后可操作', async () => {
+    const wrapper = mount(SpecPicture, {
+      props: { list: true, readonly: true, src: '', label: '圆形', upload: async () => {} },
+      global: { stubs: { 't-loading': true, 't-popup': true } },
+    });
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('input').exists()).toBe(false);
+    await wrapper.setProps({ readonly: false });
+    expect(wrapper.get('button').attributes('disabled')).toBeUndefined();
+    expect(wrapper.get('input').attributes('accept')).toBe('image/*');
+    wrapper.unmount();
+  });
+
   it('上传控件仅接收图片，已有图可预览、替换或删除', async () => {
     const files: File[] = [];
     const wrapper = mount(SpecPicture, {

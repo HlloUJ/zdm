@@ -2,7 +2,13 @@
 import { ref } from 'vue';
 import { DeleteIcon, ImageIcon, SwapIcon } from 'tdesign-icons-vue-next';
 
-const props = defineProps<{ src: string; label: string; upload: (file: File) => Promise<void> }>();
+const props = defineProps<{
+  src: string;
+  label: string;
+  upload: (file: File) => Promise<void>;
+  list?: boolean;
+  readonly?: boolean;
+}>();
 const emit = defineEmits<{ remove: []; preview: [] }>();
 const input = ref<HTMLInputElement>();
 const menu = ref(false);
@@ -10,18 +16,20 @@ const busy = ref(false);
 const above = ref(false);
 
 function showMenu(event: Event) {
+  if (props.list || props.readonly) return;
   const slot = event.currentTarget as HTMLElement;
   above.value = window.innerHeight - slot.getBoundingClientRect().bottom < 100;
   menu.value = !!props.src && !busy.value;
 }
 function choose() {
+  if (props.readonly || busy.value) return;
   menu.value = false;
   input.value?.click();
 }
 async function fileSelected(event: Event) {
   const el = event.target as HTMLInputElement;
   const file = el.files?.[0];
-  if (!file || busy.value) return;
+  if (!file || busy.value || props.readonly) return;
   el.value = '';
   busy.value = true;
   try {
@@ -31,24 +39,39 @@ async function fileSelected(event: Event) {
   }
 }
 function blur(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) menu.value = false;
+  if (!props.list && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) menu.value = false;
 }
 </script>
 
 <template>
   <div
     class="picture"
+    :class="{ 'list-picture': list }"
     @mouseenter="showMenu"
-    @mouseleave="menu = false"
+    @mouseleave="!list && (menu = false)"
     @focusin="showMenu"
     @focusout="blur"
     @keydown.esc.stop="menu = false"
   >
-    <input ref="input" type="file" hidden accept="image/*" @change="fileSelected" />
+    <input v-if="!readonly" ref="input" type="file" hidden accept="image/*" @change="fileSelected" />
+    <t-popup v-if="list && src" v-model:visible="menu" :disabled="readonly || busy" placement="bottom" trigger="hover">
+      <button type="button" class="photo filled spec-thumbnail" :aria-label="'查看' + label + '大图'"
+        :disabled="busy" @click.stop="menu = false; emit('preview')">
+        <t-loading v-if="busy" size="small" />
+        <img v-else draggable="false" :src="src" :alt="label" />
+      </button>
+      <template v-if="!readonly" #content>
+        <div class="list-actions">
+          <button type="button" @click="choose"><SwapIcon size="16px" />替换</button>
+          <button type="button" @click="menu = false; emit('remove')"><DeleteIcon size="16px" />删除</button>
+        </div>
+      </template>
+    </t-popup>
     <button
+      v-else
       type="button"
       class="photo"
-      :disabled="busy"
+      :disabled="busy || readonly"
       :aria-busy="busy"
       :class="{ filled: src, active: menu }"
       :aria-label="(src ? '预览' : '上传') + label + '规格图片'"
@@ -58,7 +81,7 @@ function blur(event: FocusEvent) {
       <img v-else-if="src" draggable="false" :src="src" :alt="label" />
       <ImageIcon v-else size="17px" />
     </button>
-    <div v-if="menu && src" class="actions" :class="{ above }">
+    <div v-if="!list && menu && src" class="actions" :class="{ above }">
       <div>
         <button type="button" @click="choose"><SwapIcon size="16px" />替换</button>
         <button type="button" @click="menu = false; emit('remove')"><DeleteIcon size="16px" />删除</button>
@@ -95,12 +118,32 @@ button {
   overflow: hidden;
 }
 
+.list-picture {
+  width: 40px;
+  flex: 0 0 40px;
+}
+
+.list-picture .photo {
+  width: 40px;
+  height: 40px;
+}
+
+.list-picture .spec-thumbnail {
+  cursor: zoom-in;
+}
+
+.photo:disabled {
+  cursor: not-allowed;
+  color: var(--td-text-color-disabled);
+  background: var(--td-bg-color-component-disabled);
+}
+
 .photo.filled {
   border-style: solid;
   border-color: var(--td-component-stroke);
 }
 
-.photo:hover, .photo.active, .photo:focus-visible {
+.photo:not(:disabled):hover, .photo.active, .photo:focus-visible {
   color: var(--td-brand-color);
   border-color: currentColor;
   background: var(--td-brand-color-light);
@@ -137,7 +180,7 @@ button {
   box-shadow: var(--td-shadow-2);
 }
 
-.actions button {
+:is(.actions, .list-actions) button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -147,12 +190,12 @@ button {
   color: var(--td-text-color-primary);
 }
 
-.actions button:hover, .actions button:focus-visible {
+:is(.actions, .list-actions) button:hover, :is(.actions, .list-actions) button:focus-visible {
   background: var(--td-bg-color-container-hover);
   color: var(--td-brand-color);
 }
 
-.actions button:last-child:hover {
+:is(.actions, .list-actions) button:last-child:hover {
   color: var(--td-error-color);
 }
 </style>

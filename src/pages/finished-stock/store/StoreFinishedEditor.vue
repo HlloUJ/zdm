@@ -65,7 +65,7 @@
                     table-layout="auto"
                   >
                     <template #label="{ row }">
-                      <div class="spec-name-cell">
+                      <div class="spec-name-cell spec-value-inline">
                         <SpecThumbnail :image="row.specImage" field="specText" :label="row.label" />
                         <span>{{ row.label || '—' }}</span>
                       </div>
@@ -93,8 +93,10 @@
                       :key="column.colKey"
                       #[String(column.colKey)]="{ row }"
                     >
-                      <SpecThumbnail :image="row.specImage" :field="String(column.colKey)" :label="row[String(column.colKey)]" />
-                      <span class="readonly-spec-value">{{ row[String(column.colKey)] || '-' }}</span>
+                      <div class="spec-name-cell spec-value-inline">
+                        <SpecThumbnail :image="row.specImage" :field="String(column.colKey)" :label="row[String(column.colKey)]" />
+                        <span class="readonly-spec-value">{{ row[String(column.colKey)] || '-' }}</span>
+                      </div>
                       <div class="spec-removed-label" v-if="row.removedSpec?.handled && column.colKey === lastSpecDimensionKey">
                         <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                       </div>

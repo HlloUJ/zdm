@@ -293,7 +293,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         product.getVariants(), product.getAttributeTemplateSnapshot(), groups);
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
         updatedSku,editAudit.before(),editAudit.stores(),
-        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts);
+        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts, editAudit.images());
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,id,changedCosts);
@@ -628,7 +628,8 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     media.put("video", product.getVideoMediaId());
     media.putAll(detailContent.references(product.getDetail()));
-    CatalogSpecImage.collect(product.getVariants(), previous, media, mediaAssetService);
+    CatalogSpecImage.collect(product.getVariants(), previous, product.getSpecDimensions(), media, mediaAssetService);
+    specChanges.retainRemovedImages(SPEC_KIND, product.getId(), media, mediaAssetService);
     mediaReferenceService.replace(MEDIA_DOMAIN, product.getId(), media);
   }
 

@@ -916,7 +916,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     first.putObject("specImage").put("field",field).put("mediaId",image);
     if (layered) {
       draft.set("specDimensions", json.readTree("""
-          [{"key":"attribute_99022","name":"颜色","values":["白"]},
+          [{"key":"attribute_99022","name":"颜色","values":["白"],"withImage":true},
            {"key":"attribute_99023","name":"尺寸","values":["大","小"]}]
           """));
       first.put("displayMode","layered").putObject("salesAttributes").put("attribute_99022","白").put("attribute_99023","大");
@@ -954,6 +954,14 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(read))));
     assertThat(sourceRecord(id).at("/variants/0").has("specImage")).isFalse();
     long removeLog = latestImageEdit(id);
+    if (layered) {
+      var empty = sourceRecord(id);
+      assertThat(empty.at("/specDimensions/0/withImage").asBoolean()).isTrue();
+      empty.put("expectedSpecRevision", empty.path("specRevision").asLong());
+      ((ObjectNode)empty.at("/specDimensions/1")).put("withImage", true);
+      mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(empty)))
+          .andExpect(status().isBadRequest());
+    }
     assertThat(removeLog).isGreaterThan(replaceLog);
     assertThat(replaceLog).isGreaterThan(addLog);
     String logs = "/api/admin/finished-products/operation-logs/{id}";
@@ -988,6 +996,33 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
         SELECT COUNT(*) FROM media_references WHERE business_domain='FINISHED_PRODUCT_LOG' AND business_id=?
           AND reference_kind='HISTORY' AND media_id IN (?,?)
         """, Integer.class, replaceLog, image, replacement)).isEqualTo(2);
+    var active = sourceRecord(id);
+    active.put("expectedSpecRevision", active.path("specRevision").asLong());
+    if (!layered) {
+      var other = (ObjectNode) active.at("/variants/0").deepCopy();
+      other.remove("id");
+      active.withArray("variants").add(other.put("variantLabel","另一款"));
+    }
+    long retained = upload("image/png", "retained.png");
+    for (var row : active.path("variants")) {
+      ((ObjectNode)row).putObject("specImage").put("field",field).put("mediaId",retained);
+    }
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(active))));
+    var deleting = sourceRecord(id);
+    deleting.put("expectedSpecRevision", deleting.path("specRevision").asLong());
+    var retired = (ObjectNode)deleting.withArray("variants").remove(1);
+    if (layered) ((ObjectNode)deleting.at("/specDimensions/1")).putArray("values").add("大");
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(deleting))));
+    var restoring = sourceRecord(id);
+    var archived = restoring.at("/specChanges/0/snapshot/variant/specImage");
+    assertThat(archived.path("mediaId").asLong()).isEqualTo(retained);
+    assertThat(archived.path("url").asText()).startsWith("/api/open/media/");
+    restoring.put("expectedSpecRevision", restoring.path("specRevision").asLong());
+    if (layered) ((ObjectNode)restoring.at("/specDimensions/1")).putArray("values").add("大").add("小");
+    retired.put("reactivatedFromSkuId", retired.remove("id").asLong());
+    restoring.withArray("variants").add(retired);
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(restoring))));
+    assertThat(sourceRecord(id).at("/variants/1/specImage/mediaId").asLong()).isEqualTo(retained);
     fullIdentity("admin");
     mvc.perform(get(logs, replaceLog)).andExpect(status().isBadRequest());
   }

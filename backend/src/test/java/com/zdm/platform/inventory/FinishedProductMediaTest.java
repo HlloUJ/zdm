@@ -11,6 +11,7 @@ import com.zdm.platform.media.MediaAssetService;
 import com.zdm.platform.media.MediaReferenceService;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -21,6 +22,11 @@ class FinishedProductMediaTest {
       null, null, null, null, null, assets, null, references, null, mock(FinishedOperationLogService.class), mock(ProductLifecycleService.class));
   private final FinishedProductWriteValidator validator = new FinishedProductWriteValidator(
       null, assets, null, null, null);
+
+  @BeforeEach
+  void setUpSpecHistory() {
+    ReflectionTestUtils.setField(service, "specChanges", mock(CatalogSpecChanges.class));
+  }
 
   @Test
   void savesFiveImagesAndUsesFirstAsCover() {

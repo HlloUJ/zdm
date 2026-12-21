@@ -125,12 +125,13 @@
               :data="rows"
               :columns="columns"
               :rowspan-and-colspan="span"
-              :table-layout="operations ? 'auto' : 'fixed'"
+              :table-layout="operations || hasSpecImages ? 'auto' : 'fixed'"
+              :table-content-width="hasSpecImages ? 'max-content' : undefined"
               bordered
             >
               <template v-if="operations" #label="{ row }">
                 <div class="product-meta">
-                  <div>
+                  <div :class="{ 'spec-inline': hasSpecImages }">
                     <SpecThumbnail v-if="!poolMode" :image="row.specImage" field="specText" :label="row.label" />
                     {{ row.label }}
                   </div>
@@ -140,12 +141,16 @@
                 </div>
               </template>
               <template v-else-if="!poolMode" #label="{ row }">
-                <SpecThumbnail :image="row.specImage" field="specText" :label="row.label" />
-                {{ row.label }}
+                <span :class="{ 'spec-inline': hasSpecImages }">
+                  <SpecThumbnail :image="row.specImage" field="specText" :label="row.label" />
+                  {{ row.label }}
+                </span>
               </template>
               <template v-for="dimension in poolMode ? [] : dimensions" :key="dimension.key" #[dimension.key]="{ row }">
-                <SpecThumbnail :image="row.specImage" :field="dimension.key" :label="row[dimension.key]" />
-                {{ row[dimension.key] }}
+                <span :class="{ 'spec-inline': hasSpecImages }">
+                  <SpecThumbnail :image="row.specImage" :field="dimension.key" :label="row[dimension.key]" />
+                  {{ row[dimension.key] }}
+                </span>
               </template>
               <template v-if="!operations && !poolMode" #skuId="{ row }">
                 {{ row.skuId }}<ProductIdCopy kind="规格" :value="row.skuId" />
@@ -417,6 +422,7 @@ const rows = computed(() => {
   }));
   return orderLayeredRows(displayRows, layeredDimensions.value);
 });
+const hasSpecImages = computed(() => !props.poolMode && rows.value.some(row => row.specImage?.url));
 const layeredValues = computed(() => rows.value.map((row) =>
   layeredDimensions.value.map((dimension) => layeredCellKey(row, dimension.key)),
 ));
@@ -429,6 +435,12 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>
 </script>
 
 <style scoped>
+.spec-inline {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  width: max-content;
+}
 .product-detail__layered-table :deep(.t-table__content) {
   contain: paint;
 }

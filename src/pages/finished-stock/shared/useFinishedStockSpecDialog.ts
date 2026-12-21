@@ -342,12 +342,10 @@ export function useFinishedStockSpecDialog({
         dimensionOrder.includes(key) ? dimensionOrder.indexOf(key) : dimensionOrder.length;
       return rank(a.field) - rank(b.field);
     });
-    let hasHydratedImageGroup = false;
+    const imageField = confirmedImageField.value ?? specRows.value.find(row => row.specPhoto)?.specPhoto?.field;
     specGroups.forEach((group) => {
       group.selected = confirmedLayeredFields.value.includes(group.field);
-      const rowHasImage = specRows.value.some((row) => row.specPhoto?.field === group.field);
-      group.withImage = rowHasImage && !hasHydratedImageGroup;
-      if (group.withImage) hasHydratedImageGroup = true;
+      group.withImage = group.selected && group.field === imageField;
       const values = new Map<string, SpecValue>();
       for (const row of specRows.value) {
         const value = String(row[group.field] ?? '');
@@ -443,6 +441,7 @@ export function useFinishedStockSpecDialog({
       specMode.value === 'layered'
         ? selectedSpecGroups.value.map((group) => ({
             key: group.field,
+            ...(group.withImage ? { withImage: true } : {}),
             name: savedDimensionNames.get(group.field) ?? group.name,
             values: group.values.map((item) => normalizeLayeredValue(group.field, item.value)),
           }))

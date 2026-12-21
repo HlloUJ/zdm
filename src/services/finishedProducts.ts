@@ -47,6 +47,7 @@ export interface FinishedProductAttributeEntry {
 }
 
 export interface FinishedSpecDimension {
+  withImage?: boolean;
   key: string;
   name: string;
   values: string[];

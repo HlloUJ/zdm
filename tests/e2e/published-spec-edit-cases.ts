@@ -66,6 +66,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
         await expect(groups.last().getByRole('checkbox')).toBeDisabled();
         await expect(groups.last().locator('.picture')).toHaveCount(0);
       }
+      await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+      const cell = page.locator('.spec-table-block .list-picture').first();
+      await expect(cell.getByRole('button')).toBeEnabled();
+      await page.getByRole('button', { name: '编辑规格', exact: true }).click();
+      await waitForOpenedDialog(dialog);
+      if (layered) await expect(dialog.locator('.spec-group').first().getByRole('checkbox')).toBeChecked();
       const picture = dialog.locator('.picture').first();
       await picture.locator('input[type=file]').setInputFiles('src/pages/store-services/default-image.png');
       await expect(picture.locator('img')).toHaveAttribute('src', url);
@@ -78,9 +84,19 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const preview = page.locator('.zdm-media-preview:visible');
       await expect(preview.locator('img')).toHaveAttribute('src', url);
       await preview.locator('.t-dialog__close').click();
+      await thumb.hover();
+      await page.locator('.list-actions:visible').getByText('删除', { exact: true }).click();
+      await expect(thumb).toHaveCount(0);
+      await cell.locator('input[type=file]').setInputFiles('src/pages/store-services/default-image.png');
+      await expect(thumb.locator('img')).toHaveAttribute('src', url);
+      await page.getByRole('button', { name: '编辑规格', exact: true }).click();
+      await waitForOpenedDialog(dialog);
+      await expect(picture.locator('img')).toHaveAttribute('src', url);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const saving = page.waitForRequest((req) => req.method() === 'PUT' && req.url().endsWith('products/95/edit'));
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
-      const { variants } = (await saving).postDataJSON();
+      const { variants, specDimensions } = (await saving).postDataJSON();
+      if (layered) expect(specDimensions[0].withImage).toBe(true);
       for (const row of variants) {
         if (layered ? row.salesAttributes.attribute_2 === '白色' : row.id === 951) {
           expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: 501 });
@@ -323,6 +339,20 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       variantLabel: '未填写的规格', displayMode: 'single', stock: null, costPrice: null, peerVariantIndexes: [],
     })]);
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+  });
+
+  test('supplier spec image input remains visible on a removed value and unlocks on reactivation', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', undefined, false, true);
+    await waitForOpenedDialog(dialog);
+    await dialog.locator('.spec-group').last().getByText('添加图片').click();
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    const row = page.locator('.spec-table-block tbody tr').first();
+    const upload = row.locator('.list-picture button');
+    await expect(upload).toBeEnabled();
+    await row.getByText('删除', { exact: true }).click();
+    await expect(upload).toBeDisabled();
+    await row.getByText('启用', { exact: true }).click();
+    await expect(upload).toBeEnabled();
   });
 
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {

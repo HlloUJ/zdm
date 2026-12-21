@@ -110,6 +110,7 @@ export const useFinishedStockSpecRows = (
       id: -task.skuId,
       skuId: task.skuId,
       specGroupIds: variant?.specGroupIds,
+      specPhoto: variant?.specImage,
       specText: variant?.variantLabel ?? String(task.skuId),
       mode: variant?.displayMode ?? (snapshot?.dimensions?.length ? 'layered' : 'single'),
       cost: variant?.costPrice == null ? '' : String(variant.costPrice),
