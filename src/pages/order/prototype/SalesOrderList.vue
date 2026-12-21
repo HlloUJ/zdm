@@ -226,7 +226,7 @@ function onAction(option: { value?: unknown }, order: SalesOrder) {
   }
 }
 const actionLabels = new Map(salesActions);
-function menuActions(order: SalesOrder) {
+function menuActions(order: SalesOrder, canDispatch: boolean) {
   const ids: SalesAction[] = [];
   if (order.status === 'pending') ids.push('edit', 'confirm');
   ids.push('copy');
@@ -246,7 +246,7 @@ const orderRows = computed(() => props.rows.map((order) => {
     customQuantity: quantity,
     showDetail: props.can(order.status, 'detail'),
     showPlan: canDispatch && props.can(order.status, 'plan'),
-    actions: menuActions(order),
+    actions: menuActions(order, canDispatch),
   };
 }));
 const visiblePagination = computed(() => ({
