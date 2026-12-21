@@ -70,6 +70,9 @@ public class StoreExitCoordinator {
     try { schema = coverage.verify(); } catch (IllegalStateException e) { blockers.add(e.getMessage()); }
     try { journal.requireReady(); } catch (IllegalStateException e) { blockers.add(e.getMessage()); }
     if (foreignReferences(scope)) { blockers.add("该门店仍有跨组织引用，不能彻底删除"); }
+    if (!scope.ids("store_sales_order_receipts").isEmpty()) {
+      blockers.add("该门店有收款记录，资金保留规则明确前不能彻底删除");
+    }
     if (tenantExit && Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT EXISTS(SELECT 1 FROM store_sales_orders
           WHERE tenant_id=? AND store_id=? AND cashier_request_id IS NOT NULL)

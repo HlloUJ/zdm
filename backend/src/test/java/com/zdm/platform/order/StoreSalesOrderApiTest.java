@@ -83,6 +83,9 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("DELETE l FROM store_sales_order_lines l JOIN store_sales_orders o ON o.id=l.order_id WHERE o.cashier_request_id IS NOT NULL");
     jdbc.update("DELETE FROM store_sales_orders WHERE cashier_request_id IS NOT NULL");
+    jdbc.update("DELETE FROM media_references WHERE business_domain='STORE_RECEIPT_PROOF' AND store_id=96001");
+    jdbc.update("DELETE FROM store_sales_order_receipts WHERE order_id BETWEEN 960001 AND 960005");
+    jdbc.update("DELETE FROM store_payment_names WHERE id BETWEEN 97001 AND 97004");
     jdbc.update("DELETE FROM store_sales_order_lines WHERE order_id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_sales_orders WHERE id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_customers WHERE store_id IN (96001,96002) AND owner_account_id=96001");
@@ -877,5 +880,97 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     }
     assertEquals(List.of(960002L), jdbc.queryForList("SELECT id FROM store_sales_orders", Long.class));
     assertEquals(List.of(960002L), jdbc.queryForList("SELECT order_id FROM store_sales_order_lines", Long.class));
+  }
+
+  private static final String RECEIPTS = BASE + "/960001/receipts";
+
+  private String receiptSetup() throws Exception {
+    order(1, STORE, ACTOR, "XS-R1", "confirmed", "2026-12-01 09:01:00", 20);
+    line(1, 0, 0);
+    jdbc.update("""
+        INSERT INTO store_payment_names(id,tenant_id,store_id,name,enabled) VALUES
+        (97001,1,96001,'定金',1),(97002,1,96001,'进度款',1),(97003,1,96002,'尾款',1),(97004,1,96001,'全款',0)
+        """);
+    var response = mvc.perform(get(RECEIPTS + "/context").param("context", CONTEXT))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.received").value("20.00"))
+        .andExpect(jsonPath("$.data.phone").value("138****2222"))
+        .andExpect(jsonPath("$.data.lines[0].quantity").value(2)).andReturn();
+    return com.jayway.jsonpath.JsonPath.read(response.getResponse().getContentAsString(), "$.data.version");
+  }
+
+  private String receiptBody(String version, String amount, String proof) {
+    return """
+        {"context":"1:96001:96001","requestId":"%s","version":"%s","remark":"同笔登记",
+        "items":[{"paymentNameId":"97001","version":1,"amount":"30.01","receivedAt":"2026-12-02 10:08",
+        "channel":"微信","proofIds":[%s]},{"paymentNameId":"97002","version":1,"amount":"%s",
+        "receivedAt":"2026-12-04 15:07","channel":"银行转账","proofIds":[]}]}
+        """.formatted(java.util.UUID.randomUUID(), version, proof, amount);
+  }
+
+  @Test void receiptsKeepOpeningBalanceAndBindPrivateProofOnce() throws Exception {
+    var version = receiptSetup();
+    var file = new MockMultipartFile("file", "receipt.pdf", "application/pdf", new byte[]{1, 2, 3});
+    var upload = mvc.perform(multipart(RECEIPTS + "/proofs").file(file).param("context", CONTEXT))
+        .andExpect(status().isOk()).andReturn();
+    String proof = com.jayway.jsonpath.JsonPath.read(upload.getResponse().getContentAsString(), "$.data");
+    String body = receiptBody(version, "49.99", proof);
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(body)).andExpect(status().isOk());
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+    assertEquals(100, jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", Integer.class));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_receipts WHERE order_id=960001 AND remark='同笔登记'", Integer.class));
+    assertEquals("定金", jdbc.queryForObject("""
+        SELECT p.payment_name FROM store_sales_order_receipts p JOIN media_references r ON r.business_id=p.id
+        JOIN media_assets a ON a.id=r.media_id WHERE r.business_domain='STORE_RECEIPT_PROOF' AND r.media_id=?
+        AND a.access_level='store-receipt' AND a.status='active' AND p.received_at='2026-12-02 10:08:00'
+        """, String.class, proof));
+    assertTrue(exitCoverage.verify() != null);
+  }
+
+  @Test void invalidBatchesAreAtomicAndCannotBorrowAnotherStoreOrPermission() throws Exception {
+    var version = receiptSetup();
+    String ok = receiptBody(version, "49.99", "");
+    String over = receiptBody(version, "50.00", "");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(over)).andExpect(status().isBadRequest())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Zdm-Invalid-Field", "items[1].amount"));
+    for (String invalid : List.of(ok.replace("97002", "97001"), ok.replace("97002", "97003"),
+        ok.replace("97002", "97004"), ok.replace("49.99", "0"), ok.replace("49.99", "0.011"),
+        ok.replace("银行转账", "无效"), ok.replace("15:07", "25:07"), ok.replace("同笔登记", "字".repeat(201)),
+        receiptBody(version, "1", "1,2,3,4,5,6"), receiptBody(version, "1", "99999999"),
+        receiptBody("stale", "1", ""))) {
+      mvc.perform(post(RECEIPTS).contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+    }
+    identity(STORE, "admin", "all", "store.order-management.sales.confirmed.view");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isForbidden());
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok.replace(CONTEXT, "1:96002:96001")))
+        .andExpect(status().isForbidden());
+    identity(STORE, "admin", "self", "all");
+    jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002 WHERE id=960001");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE store_sales_orders SET owner_account_id=96001,status='cancelled' WHERE id=960001");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isBadRequest());
+    assertEquals(20, jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", Integer.class));
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_receipts", Integer.class));
+  }
+
+  @Test void concurrentReceiptsCannotSpendTheSameBalance() throws Exception {
+    String version = receiptSetup();
+    var start = new java.util.concurrent.CyclicBarrier(2);
+    java.util.concurrent.Callable<Integer> pay = () -> {
+      identity(STORE, "admin", "all", "all");
+      try {
+        start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return mvc.perform(post(RECEIPTS).contentType("application/json").content(receiptBody(version, "20", "")))
+            .andReturn().getResponse().getStatus();
+      } finally {
+        SecurityContextHolder.clearContext();
+      }
+    };
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var a = pool.submit(pay);
+      var b = pool.submit(pay);
+      assertEquals(List.of(200, 400), java.util.stream.Stream.of(a.get(), b.get()).sorted().toList());
+    }
+    assertEquals("70.01", jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", String.class));
   }
 }

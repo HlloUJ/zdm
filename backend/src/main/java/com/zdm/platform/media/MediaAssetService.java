@@ -55,6 +55,12 @@ public class MediaAssetService extends ServiceImpl<MediaAssetMapper, MediaAsset>
     return saveUpload(file, storageService.storeAttachment(file, limit), "private");
   }
 
+  @Transactional
+  public MediaUploadResponse uploadReceiptProof(MultipartFile file) {
+    identityProvider.require();
+    return saveUpload(file, storageService.storeAttachment(file, 5L * 1024 * 1024), "store-receipt");
+  }
+
   private MediaUploadResponse saveUpload(MultipartFile file, MediaStorageService.StoredMedia stored, String access) {
     CurrentIdentity identity = identityProvider.require();
     MediaAsset asset = new MediaAsset();

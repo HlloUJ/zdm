@@ -5,6 +5,7 @@ import java.util.Map;
 /** Shared by reference-write fences and exit cleanup; uploader scope is not used as ownership. */
 public final class StoreExitMediaDomains {
   public static final Map<String, String> PARENTS = Map.of(
+      "STORE_RECEIPT_PROOF", "store_sales_order_receipts",
       "STORE_SERVICE_IMAGE", "store_services",
       "STORE_SALES_ORDER_IMAGE", "store_sales_orders",
       "STORE_CUSTOMER_FOLLOWUP", "store_customer_followups",
