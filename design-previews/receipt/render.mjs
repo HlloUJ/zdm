@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -66,7 +67,7 @@ try {
   };
   const remove=async i=>{
     await activate(i);
-    await items.nth(i).getByText('移除此笔').click();
+    await items.nth(i).getByRole('button',{name:/移除第/}).click();
   };
   const nameDisabled=async(i,name)=>{
     const target=await option(i,name);
@@ -154,37 +155,105 @@ try {
   assert.equal((await note.inputValue()).length,200);
   console.log('时间分笔编辑、备注上限通过');
   const files=page.locator('.entry[data-current=true] input[type=file]').first();
-  const payload=Array.from({length:6},(_,i)=>({name:'sample-'+i+'.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')}));
-  await files.setInputFiles(payload.slice(0,5));
-  await page.getByText(/已选 5 张/).waitFor();
-  assert.equal(await page.locator('.receipt-images img').count(),5);
-  if(await files.count())await files.setInputFiles(payload[5]);
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('.receipt-images img').count(),5);
-  assert(await page.locator('.receipt-editor').evaluate(e=>e.scrollWidth<=e.clientWidth));
-  await checkBounds();
-  const photo=()=>page.locator('.entry[data-current=true] .receipt-images img');
-  const firstUrl=await photo().first().getAttribute('src');
-  await activate(1);
-  assert.equal(await photo().count(),0);
-  await files.setInputFiles(payload[5]);
-  await page.getByText(/已选 1 张/).waitFor();
-  const secondUrl=await photo().first().getAttribute('src');
-  assert(firstUrl && secondUrl && firstUrl!==secondUrl);
-  assert.equal(await choices.nth(0).locator('.attached').innerText(),'5 张');
+  const proofRows=page.locator('.entry[data-current=true] .proof-row');
+  const portrait=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1260" viewBox="0 0 720 1260">
+    <rect width="720" height="1260" fill="#f3f5fa"/><rect x="40" y="54" width="640" height="1152" rx="16" fill="white"/>
+    <g font-family="sans-serif" fill="#213047" text-anchor="middle">
+    <text x="360" y="180" font-size="38">收款凭证示例</text><text x="360" y="315" font-size="64">¥ 3,000.00</text>
+    <path d="M95 400H625M95 990H625" stroke="#ccd4dc" stroke-width="2"/>
+    <g font-size="30" text-anchor="start"><text x="96" y="520">订单号</text><text x="96" y="620">收款渠道</text><text x="96" y="720">款项名称</text></g>
+    <g font-size="30" text-anchor="end"><text x="624" y="520">XS202612180086</text><text x="624" y="620">微信</text><text x="624" y="720">定金</text></g>
+    <text x="360" y="1100" font-size="28" fill="#667385">模拟数据，仅供预览</text></g></svg>`);
+  const payload=[
+    {name:'微信收款凭证.svg',mimeType:'image/svg+xml',buffer:portrait},
+    {name:'门店收款记录.txt',mimeType:'text/plain',buffer:Buffer.from('本地收款附件测试')},
+    {name:'订单收款明细.csv',mimeType:'text/csv',buffer:Buffer.from('订单号,金额\nXS202612180086,3000')},
+    {name:'收款登记单据明细及其他经办人说明-XS202612180086-20261218-备注.txt',mimeType:'text/plain',buffer:Buffer.from('展示长文件名')},
+    ...['门店回执.png','转账凭证.png'].map(name=>({name,mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')}))
+  ];
+  await note.fill('');
+  await page.setViewportSize({width:1745,height:860});
+  await files.setInputFiles(payload.slice(0,2));
+  await page.waitForTimeout(300);
+  console.log('混合清单',await proofRows.allTextContents());
+  await proofRows.nth(1).waitFor();
+  assert.equal(await items.first().locator('.t-radio').count(),4);
+  assert.equal((await items.first().getByRole('button',{name:/移除第/}).innerText()).trim(),'');
+  await add.click();
   await activate(0);
-  assert.equal(await photo().count(),5);
-  assert.equal(await photo().first().getAttribute('src'),firstUrl);
+  await page.mouse.move(5,5);
+  await page.waitForTimeout(300);
+  await shot('01-files');
+  const download=page.waitForEvent('download');
+  await proofRows.nth(1).getByText('门店收款记录.txt').click();
+  const saved=await download;
+  assert.equal(saved.suggestedFilename(),'门店收款记录.txt');
+  assert.deepEqual(await readFile(await saved.path()),payload[1].buffer);
+  const modal=page.locator('.zdm-media-preview');
+  const previewImage=modal.locator('img');
+  const clickImage=async()=>{
+    await proofRows.first().getByText('微信收款凭证.svg').click();
+    await previewImage.waitFor();
+    await previewImage.evaluate(img=>img.decode());
+    await page.waitForTimeout(320);
+    assert.equal(await page.locator('.t-image-viewer:visible').count(),0);
+    assert.equal(await modal.locator('.t-dialog__footer:visible').count(),0);
+    const rect=await modal.boundingBox();
+    assert(rect.width<=961 && rect.y>=47 && rect.y+rect.height<=page.viewportSize().height-47);
+    assert(await modal.evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+  };
+  const checkClosed=async()=>{
+    await modal.waitFor({state:'hidden'});
+    await button.waitFor();
+    assert.equal(await proofRows.count(),2);
+    assert.equal(await amount(0).inputValue(),'3000.00');
+  };
+  await clickImage();
+  await previewImage.click();
+  assert(await modal.isVisible());
+  await page.mouse.move(1,1);
+  await shot('01-preview');
+  await page.keyboard.press('Escape');
+  await checkClosed();
+  await clickImage();
+  await modal.locator('.t-dialog__close').click();
+  await checkClosed();
+  await page.setViewportSize({width:1280,height:630});
+  await clickImage();
+  await page.mouse.click(15,15);
+  await checkClosed();
+  await page.setViewportSize({width:1440,height:900});
+  await remove(2);
+  await activate(0);
+  await note.fill('款'.repeat(200));
+  await files.setInputFiles(payload.slice(2,5));
+  await page.getByText(/已选 5 \/ 5 个/).waitFor();
+  assert.equal(await proofRows.count(),5);
+  assert(await items.first().getByRole('button',{name:'上传凭证'}).isDisabled());
+  await files.setInputFiles(payload[5]);
+  await page.waitForTimeout(250);
+  assert.equal(await proofRows.count(),5);
+  await checkBounds();
+  await activate(1);
+  assert.equal(await proofRows.count(),0);
+  await files.setInputFiles(payload[5]);
+  await page.getByText(/已选 1 \/ 5 个/).waitFor();
+  assert.equal(await choices.nth(0).locator('.attached').innerText(),'5 个');
+  await activate(0);
+  assert.equal(await proofRows.count(),5);
+  await proofRows.first().getByRole('button',{name:/移除附件/}).click();
+  assert.equal(await proofRows.count(),4);
+  assert.equal(await modal.count(),0);
   await remove(0);
   assert.equal(await items.count(),1);
-  assert.equal(await photo().count(),1);
-  assert.equal(await photo().first().getAttribute('src'),secondUrl);
+  assert.equal(await proofRows.count(),1);
+  assert.match(await proofRows.first().innerText(),/转账凭证.png/);
   assert.equal(await amount(0).inputValue(),'2000.00');
   assert.equal((await note.inputValue()).length,200);
   await add.click();
-  assert.equal(await photo().count(),0);
+  assert.equal(await proofRows.count(),0);
   await checkBounds();
-  console.log('分笔凭证上限、删除前笔后重新编号、不同图片归属与共享备注通过');
+  console.log('图片与文件混传、下载、标准弹窗三种关闭、5 个上限、逐笔归属通过');
   await page.getByRole('button',{name:'取消',exact:true}).click();
   const other=page.locator('.order-card').nth(1);
   await other.getByRole('button',{name:'操作'}).click();
@@ -249,7 +318,7 @@ try {
     await toast.waitFor();
     await checkBounds();
     await files.setInputFiles(payload.slice(0,5));
-    await page.getByText(/已选 5 张/).waitFor();
+    await page.getByText(/已选 5 \/ 5 个/).waitFor();
     await note.fill('款'.repeat(200));
     await checkBounds();
     await visit(10);
@@ -280,12 +349,12 @@ try {
     await amount(0).fill('4160.00');
     await activate(9);
     await files.setInputFiles(payload.slice(0,5));
-    await items.last().getByText(/已选 5 张/).waitFor();
+    await items.last().getByText(/已选 5 \/ 5 个/).waitFor();
     await note.fill('款'.repeat(200));
     await checkBounds();
     await button.click();
     await page.getByText(/模拟登记成功.*10 笔.*9,860.00/).waitFor();
-    console.log(width,height,'四笔及十笔上下留白',ten,'十笔满额、首错、5 图、200 字通过');
+    console.log(width,height,'四笔及十笔上下留白',ten,'十笔满额、首错、5 个附件、200 字通过');
   }
   assert.deepEqual(errors,[]);
   }

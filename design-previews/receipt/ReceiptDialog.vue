@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import {computed,nextTick,onUnmounted,ref,watch} from 'vue';
+import {computed,nextTick,ref,watch} from 'vue';
 import {AddIcon, ChevronDownIcon, AttachIcon, DeleteIcon} from 'tdesign-icons-vue-next';
 import {MessagePlugin, type UploadFile} from 'tdesign-vue-next';
 import AdminFormDialog from '@/components/foundation/official/AdminFormDialog.vue';
+import ProofFiles from './ProofFiles.vue';
+import {buttonTheme} from '@/components/foundation/actions/buttonFunctions';
 import DecimalInput from '@/components/DecimalInput.vue';
 import {operationConfirmation} from '@/components/foundation/actions/confirmation';
 import {fieldFeedback,requiredFieldFeedback} from '@/utils/formValidation';
@@ -92,19 +94,9 @@ function add(){
 }
 function remove(index:number){
   if(form.value.items.length===1) return;
-  const [removed]=form.value.items.splice(index,1);
-  removed.proof.forEach(file=>{ if(file.url) URL.revokeObjectURL(file.url); });
+  form.value.items.splice(index,1);
   choose(form.value.items[Math.min(index,form.value.items.length-1)].key);
 }
-const urls:string[]=[];
-async function localOnly(file:UploadFile|UploadFile[]){
-  const image=Array.isArray(file)?file[0]:file;
-  if(!image.raw?.type.startsWith('image/')) return {status:'fail' as const,error:'请选择图片'};
-  const url=URL.createObjectURL(image.raw);
-  urls.push(url);
-  return {status:'success' as const,response:{url}};
-}
-onUnmounted(()=>urls.forEach(url=>URL.revokeObjectURL(url)));
 async function submit(){
   attempted.value=true;
   const items=form.value.items;
@@ -134,7 +126,7 @@ async function submit(){
           <dt>下单时间</dt><dd>{{order.createdAt.replace('T',' ').slice(0,16)}}</dd>
           <dt>商品</dt><dd class="product-count">{{order.lines.length}} 款 · {{order.quantity}} 件
             <t-popup trigger="click" placement="right" :show-arrow="true">
-              <t-link theme="primary">查看明细<ChevronDownIcon/></t-link>
+              <t-link theme="primary" hover="color">查看明细<ChevronDownIcon/></t-link>
               <template #content>
                 <div class="goods-popup" tabindex="0">
                   <div v-for="line in order.lines" :key="line.id">
@@ -169,12 +161,13 @@ async function submit(){
               class="receipt-choice" :aria-pressed="row.key===selected" @click="choose(row.key)">
               <span class="choice-title">
                 <span>第 {{i+1}} 笔</span>
-                <b>{{row.amount ? money(cents(row.amount)/100) : '待填写'}}</b>
+                <b v-if="row.amount">{{money(cents(row.amount)/100)}}</b>
+                <span v-else class="pending">待填写</span>
               </span>
               <span class="choice-fields">
-                <span :title="description(row)">{{description(row)}}</span>
+                <span :class="{pending:!row.method && !row.nature}" :title="description(row)">{{description(row)}}</span>
                 <span v-if="invalid(row)" class="issue">请检查</span>
-                <span v-else-if="row.proof.length" class="attached"><AttachIcon/>{{row.proof.length}} 张</span>
+                <span v-else-if="row.proof.length" class="attached"><AttachIcon/>{{row.proof.length}} 个</span>
               </span>
             </button>
           </nav>
@@ -183,13 +176,14 @@ async function submit(){
               class="entry" :aria-label="'第 '+(i+1)+' 笔'" :data-current="selected===row.key">
               <header>
                 <b>第 {{i+1}} 笔</b>
-                <t-link v-if="form.items.length>1" theme="danger" :aria-label="'移除第 '+(i+1)+' 笔'" @click="remove(i)">
-                  <template #prefix-icon><DeleteIcon/></template>移除此笔
-                </t-link>
+                <t-button v-if="form.items.length>1" variant="text" :theme="buttonTheme('remove')" shape="square" size="small"
+                  :aria-label="'移除第 '+(i+1)+' 笔'" @click="remove(i)">
+                  <template #icon><DeleteIcon size="18px"/></template>
+                </t-button>
               </header>
               <t-form-item label="收款渠道" required-mark label-width="96px" v-bind="requiredFieldFeedback(row.method,'收款渠道',attempted,true)">
-                <t-radio-group v-model="row.method" aria-label="收款渠道" variant="outline">
-                  <t-radio-button v-for="name in channels" :key="name" :value="name">{{name}}</t-radio-button>
+                <t-radio-group v-model="row.method" aria-label="收款渠道">
+                  <t-radio v-for="name in channels" :key="name" :value="name">{{name}}</t-radio>
                 </t-radio-group>
               </t-form-item>
               <t-form-item label="款项名称" required-mark label-width="96px" class="entry-name" v-bind="fieldFeedback(nameError(row),nameError(row))">
@@ -206,13 +200,7 @@ async function submit(){
                   :input-props="{'aria-label':'实际时间'}" :time-picker-props="{format:'HH:mm'}" placeholder="请选择实际时间"/>
               </t-form-item>
               <t-form-item label="收款凭证" label-width="96px">
-                <div class="receipt-images">
-                  <t-upload v-model:files="row.proof" theme="image" accept="image/*" :max="5" multiple
-                    :request-method="localOnly" :use-mock-progress="false" :show-image-file-name="false"
-                    :locale="{triggerUploadText:{image:'上传凭证'}}" :input-attributes="{'aria-label':'第 '+(i+1)+' 笔上传凭证'}"
-                    :before-upload="file=>!!file.raw?.type.startsWith('image/')" allow-upload-duplicate-file />
-                  <span class="receipt-help">第 {{i+1}} 笔 · 已选 {{row.proof.length}} 张，最多 5 张</span>
-                </div>
+                <ProofFiles v-model="row.proof" :number="i+1"/>
               </t-form-item>
             </section>
           </div>
@@ -240,7 +228,7 @@ async function submit(){
 .receipt-id,.entry-bar {min-height:32px}
 .receipt-id strong,.entry-bar strong {font:var(--td-font-title-large);font-weight:600}
 .order-check dl {display:grid;grid-template-columns:68px 1fr;gap:12px}
-.order-check dt,.batch-total,.receipt-help,.goods-popup small,.entry-bar span {color:var(--td-text-color-secondary)}
+.order-check dt,.batch-total,.goods-popup small,.entry-bar span {color:var(--td-text-color-secondary)}
 .order-check dd {min-width:0}
 .order-contact {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .order-contact b {font-size:16px;font-weight:600}
@@ -261,7 +249,7 @@ async function submit(){
 .goods-popup span {white-space:nowrap}
 .receipt-editor {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding-right:2px}
 .entry-bar>div {display:flex;align-items:baseline;gap:12px}
-.entry-bar span,.receipt-help {font:var(--td-font-body-small)}
+.entry-bar span {font:var(--td-font-body-small)}
 .ledger {display:grid;grid-template-columns:232px minmax(0,1fr);min-height:0;overflow:hidden;
   border:1px solid var(--td-component-border);border-radius:var(--td-radius-medium)}
 .entries,.receipt-pane {min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}
@@ -284,7 +272,7 @@ async function submit(){
 .entry {padding:16px 24px 10px}
 .entry header {margin-bottom:16px}
 .entry header b {font:var(--td-font-title-medium);font-weight:600}
-.receipt-images {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-width:0;width:100%}
+.pending {color:var(--td-text-color-placeholder);font-weight:400}
 .extras {display:grid;grid-template-columns:68px minmax(0,1fr)}
 .extra-label {line-height:32px}
 @media(max-height:800px){
