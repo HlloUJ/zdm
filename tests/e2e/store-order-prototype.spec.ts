@@ -819,41 +819,50 @@ test('customized lines keep their source tags and summarize only active quantiti
 
 test('sales lines group stably and show read-only service milestones instead of shipment counts', async ({ page }) => {
   await setup(page);
-  const order = salesOrderFixture(1, { quantity: 8, shipped: 3, pending: 5 });
+  const order = salesOrderFixture(1, { quantity: 9, shipped: 3, pending: 6 });
   const item = order.lines[0]!;
-  const services = (['not_started', 'accepted', 'in_progress', 'completed'] as const).map((serviceStatus, i) => ({
+  const services = (['not_started', 'scheduling', 'accepted', 'in_progress', 'completed'] as const).map((serviceStatus, i) => ({
     ...item, id: 's' + i, name: '服务' + i, sourceType: 'service' as const, serviceStatus,
-    shipped: i ? 1 : 0, pending: i ? 0 : 1,
+    shipped: i >= 2 ? 1 : 0, pending: i >= 2 ? 0 : 1,
   }));
   order.lines = [
     services[0]!, { ...item, id: 'm', sourceType: null, manualEntry: true, name: '补录' },
     { ...item, id: 'a', sourceType: 'accessory', name: '配件甲' }, services[1]!,
     { ...item, id: 'f2', name: '成品乙', customized: true }, services[2]!,
-    { ...item, id: 'f1', name: '成品甲' }, services[3]!,
+    { ...item, id: 'f1', name: '成品甲' }, services[3]!, services[4]!,
   ];
   await installSalesOrdersMock(page, [order]);
   await page.goto(salesPage);
   const card = page.locator('[data-order-id="1"]');
-  await expect(card.locator('.shipping-value')).toContainText('已发 3 / 共 8');
+  await expect(card.locator('.shipping-value')).toContainText('已发 3 / 共 9');
   await card.locator('.order-toggle').click();
   const goods = card.locator('.order-goods');
   await expect(goods.locator('.order-product__name')).toHaveText([
-    '成品乙', '成品甲', '配件甲', '补录', '服务0', '服务1', '服务2', '服务3',
+    '成品乙', '成品甲', '配件甲', '补录', '服务0', '服务1', '服务2', '服务3', '服务4',
   ]);
   await expect(goods.getByText('已发 0 / 待发 1', { exact: true })).toHaveCount(4);
   await expect(goods.locator('tbody td:last-child')).toHaveText([
     '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1', '已发 0 / 待发 1',
-    '未开始', '已接单', '进行中', '已完成',
+    '未开始', '预约中', '已接单', '进行中', '已完成',
   ]);
   const tracks = goods.locator('.service-progress__track');
-  for (const [i, filled] of [0, 2, 3, 4].entries()) {
+  for (const [i, filled] of [0, 1, 2, 3, 4].entries()) {
     await expect(tracks.nth(i).locator('span')).toHaveCount(4);
     await expect(tracks.nth(i).locator('.filled')).toHaveCount(filled);
   }
   const tags = goods.locator('.service-progress .t-tag');
-  expect(await tags.evaluateAll((nodes) => new Set(nodes.map((tag) => getComputedStyle(tag).color)).size)).toBe(4);
+  expect(await tags.evaluateAll((nodes) => new Set(nodes.map((tag) => getComputedStyle(tag).color)).size)).toBe(5);
   for (const selector of ['th', 'td', '.order-product__name']) {
     await expect(goods.locator(selector).first()).toHaveCSS('font-size', '12px');
+  }
+  await card.getByRole('button', { name: '详情', exact: true }).click();
+  const detail = page.locator('#product-detail');
+  for (const [i, label] of ['未开始', '预约中', '已接单', '进行中', '已完成'].entries()) {
+    const row = page.getByRole('option').filter({ hasText: '服务' + i });
+    await expect(row.locator('.progress')).toHaveText(label);
+    await row.click();
+    await expect(detail.locator('.block span')).toHaveText(label);
+    await expect(detail.locator('.case-history')).toHaveCount(0);
   }
 });
 

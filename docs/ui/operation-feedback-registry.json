@@ -1793,7 +1793,7 @@
       }
     },
     "src/pages/order/sales/SalesOrderGoods.vue": {
-      "script": "a028ce23adc83de02a2af8dc4e703e9ee3cb651bfa87107e358c510c414a6a1b",
+      "script": "a30ae7bae5b2cfaa202efe2a52875469b4794d594be3b546539d94d5e516351c",
       "actions": {
         "click → previewProduct(row)": "view",
         "close → previewVisible = false": "view",
@@ -1815,7 +1815,7 @@
       "actions": {}
     },
     "src/pages/order/sales/detail/SalesOrderDetail.vue": {
-      "script": "3b5953daa772a4e6ee1ecf794e600a70f0d7583b21977b40318375f479913e6d",
+      "script": "6463c75d32b888a76f8773cc19ae26cda1948a140c11bcbbd05a1401813b19df",
       "actions": {
         "click → dialog = ''": "view",
         "click → emit('back')": "view",

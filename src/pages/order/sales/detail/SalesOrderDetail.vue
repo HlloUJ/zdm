@@ -13,6 +13,7 @@ import {
   type SalesOrderLine,
 } from '@/services/storeSalesOrders';
 import { statuses } from '../../status';
+import { serviceProgress } from '../serviceProgress';
 import { orderLineGroup } from '../lineOrder';
 import OrderLinePhoto from '../OrderLinePhoto.vue';
 import ClippedText from './ClippedText.vue';
@@ -57,7 +58,6 @@ const goods = computed(() => [...props.order.lines].sort((a, b) => group(a) - gr
 const selected = ref(goods.value[0]?.id);
 const item = computed(() => goods.value.find((p) => p.id === selected.value) ?? goods.value[0]);
 const quantity = (line: SalesOrderLine) => line.quantity - line.cancelled;
-const serviceState = { not_started: '未开始', accepted: '已接单', in_progress: '进行中', completed: '已完成' };
 const photo = useSalesOrderImage(() => item.value?.imageUrl);
 const preview = ref(false);
 function move(index: number) {
@@ -202,7 +202,7 @@ function onAction(option: { value?: unknown }) {
               </div>
               <span v-if="!quantity(p)" class="progress done">已取消</span
               ><span v-else-if="p.sourceType === 'service'" class="progress">{{
-                serviceState[p.serviceStatus ?? 'not_started']
+                serviceProgress(p).label
               }}</span>
               <span
                 v-else-if="p.shipped"
@@ -267,7 +267,7 @@ function onAction(option: { value?: unknown }) {
           </div>
           <section v-if="item.sourceType === 'service'" class="block row">
             <h3>服务状态</h3>
-            <span>{{ quantity(item) ? serviceState[item.serviceStatus ?? 'not_started'] : '已取消' }}</span>
+            <span>{{ quantity(item) ? serviceProgress(item).label : '已取消' }}</span>
           </section>
           <section v-else class="case-history" aria-label="商品业务记录">
             <t-tabs v-model="detailTab" :key="item.id">

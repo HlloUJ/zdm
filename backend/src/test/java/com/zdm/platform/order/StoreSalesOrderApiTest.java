@@ -1,6 +1,7 @@
 package com.zdm.platform.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -858,6 +859,17 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").doesNotExist())
         .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("not_started"))
         .andExpect(jsonPath("$.data.items[0].lines[2].shipped").value(0));
+    assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
+        "UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='SKU-1'"));
+    jdbc.update("UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='S1'");
+    mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].shipped").value(2))
+        .andExpect(jsonPath("$.data.items[0].pending").value(1))
+        .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("scheduling"))
+        .andExpect(jsonPath("$.data.items[0].lines[1].shipped").value(0))
+        .andExpect(jsonPath("$.data.items[0].lines[1].pending").value(1));
+    mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
     for (String state : List.of("accepted", "in_progress", "completed")) {
       jdbc.update("UPDATE store_sales_order_lines SET service_status=? WHERE order_id=960001 AND sku='S1'", state);
       mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
