@@ -3,7 +3,7 @@ import { request } from './http';
 
 export type SalesOrderWarning = 'restock' | 'late' | 'refund' | 'shipment' | 'payment';
 
-export type ServiceStatus = 'not_started' | 'accepted' | 'in_progress' | 'completed';
+export type ServiceStatus = 'not_started' | 'scheduling' | 'accepted' | 'in_progress' | 'completed';
 
 export interface SalesOrderLine {
   sourceType: 'finished' | 'accessory' | 'service' | null;
@@ -94,4 +94,17 @@ export function listStoreSalesOrders(query: SalesOrderQuery, signal?: AbortSigna
     if (value !== undefined && value !== '') parameters.set(name, String(value));
   }
   return request<SalesOrderPage>(`/store/sales-orders?${parameters}`, { signal });
+}
+
+export interface SalesOrderDetail {
+  id: string;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  deliveryRegion: string | null;
+  deliveryDetail: string | null;
+  note: string | null;
+}
+
+export function getStoreSalesOrderDetail(id: string, status: Status, signal: AbortSignal) {
+  return request<SalesOrderDetail>(`/store/sales-orders/${encodeURIComponent(id)}/detail?status=${status}`, { signal });
 }

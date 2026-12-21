@@ -883,16 +883,18 @@
       }
     },
     "src/pages/order/prototype/SalesOrderList.vue": {
-      "script": "cd00b7eabf94e60b990b44b2961ef273bc84f41d76b5b35df4fac0c5476a5468",
+      "script": "181f41851506f36cba12da7eac87f093f2e146ce86046340f96c63715ef03817",
       "actions": {
+        "back → emit('back')": "view",
         "change → changeDates": "form",
         "change → emit('pageChange', $event)": "view",
         "click → copyNumber(order.number)": "view",
-        "click → emit('back')": "view",
         "click → emit('detail', order.id)": "view",
         "click → emit('retry')": "query",
         "click → onAction($event, order)": "query",
         "click → toggleExpansion(order.id)": "view",
+        "copy → copyNumber(detail.number)": "view",
+        "edit → onAction({ value: 'edit' }, detail)": "query",
         "keydown → toggleExpansion(order.id)": "view",
         "page-change → emit('pageChange', $event)": "query",
         "reset → emit('reset')": "query",
@@ -1791,11 +1793,46 @@
       }
     },
     "src/pages/order/sales/SalesOrderGoods.vue": {
-      "script": "a028ce23adc83de02a2af8dc4e703e9ee3cb651bfa87107e358c510c414a6a1b",
+      "script": "a30ae7bae5b2cfaa202efe2a52875469b4794d594be3b546539d94d5e516351c",
       "actions": {
         "click → previewProduct(row)": "view",
         "close → previewVisible = false": "view",
         "keydown → previewProduct(row)": "view"
+      }
+    },
+    "src/pages/order/sales/detail/ClippedText.vue": {
+      "script": "8027a3ec794de5dcf4891cc57ceebf2d765828f474c411de971428606bb8efd6",
+      "actions": {}
+    },
+    "src/pages/order/sales/detail/LogisticsTrace.vue": {
+      "script": "c3be86df97d5ba206cf29261a0dbe1180760d11c9c89da25e68aff07e6ffa5e4",
+      "actions": {
+        "click → choose(i, $event)": "view"
+      }
+    },
+    "src/pages/order/sales/detail/ProductTags.vue": {
+      "script": "50cbbc77d9416995972af00a90e1725a6709599889bee05527adf454210f1a62",
+      "actions": {}
+    },
+    "src/pages/order/sales/detail/SalesOrderDetail.vue": {
+      "script": "6463c75d32b888a76f8773cc19ae26cda1948a140c11bcbbd05a1401813b19df",
+      "actions": {
+        "click → dialog = ''": "view",
+        "click → emit('back')": "view",
+        "click → emit('copy')": "view",
+        "click → onAction": "query",
+        "click → preview = true": "view",
+        "click → retry++": "query",
+        "click → selected = p.id": "view",
+        "click → showRecord('售后详情', r)": "view",
+        "click → showRecord('定制记录', r)": "view",
+        "close → dialog = ''": "view",
+        "close → preview = false": "view",
+        "keydown → move(0)": "view",
+        "keydown → move(goods.length - 1)": "view",
+        "keydown → move(i + 1)": "view",
+        "keydown → move(i - 1)": "view",
+        "keydown → selected = p.id": "view"
       }
     },
     "src/pages/order/sales/index.vue": {

@@ -1,6 +1,7 @@
 package com.zdm.platform.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -110,6 +111,33 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           quantity,cancelled_quantity,shipped_quantity,reserved_quantity)
         VALUES (?,'SKU-1','商品快照','L','件',50,100,3,1,?,?)
         """, orderId + 960000L, shipped, reserved);
+  }
+
+  @Test void detailRequiresCurrentStatusViewDetailAndStoreOwnerScope() throws Exception {
+    order(1, STORE, ACTOR, "XS-OWN", "pending", "2026-10-11 08:00:00", 0);
+    order(2, STORE, COWORKER, "XS-OTHER", "pending", "2026-10-11 08:00:00", 0);
+    order(3, OTHER_STORE, ACTOR, "XS-STORE", "pending", "2026-10-11 08:00:00", 0);
+    jdbc.update("UPDATE store_sales_orders SET recipient_name='李四',recipient_phone='13812345678',"
+        + "delivery_region='杭州',delivery_detail='西湖路 1 号',order_note='先电话联系' WHERE id=960001");
+    String path = BASE + "/960001/detail";
+    String detail = "store.order-management.sales.pending.detail";
+    identity(STORE, "admin", "self", PENDING, detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.id").value("960001"))
+        .andExpect(jsonPath("$.data.recipientName").value("李四"))
+        .andExpect(jsonPath("$.data.recipientPhone").value("138****5678"))
+        .andExpect(jsonPath("$.data.deliveryRegion").value("杭州"))
+        .andExpect(jsonPath("$.data.deliveryDetail").value("西湖路 1 号"))
+        .andExpect(jsonPath("$.data.note").value("先电话联系"));
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("status", "confirmed")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960003/detail").param("status", "pending")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isOk());
   }
 
   @Test void emptyDatabaseHasFiveZeroCountsAndRejectsOrdersWithoutProducts() throws Exception {
@@ -962,6 +990,17 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").doesNotExist())
         .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("not_started"))
         .andExpect(jsonPath("$.data.items[0].lines[2].shipped").value(0));
+    assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
+        "UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='SKU-1'"));
+    jdbc.update("UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='S1'");
+    mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].shipped").value(2))
+        .andExpect(jsonPath("$.data.items[0].pending").value(1))
+        .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("scheduling"))
+        .andExpect(jsonPath("$.data.items[0].lines[1].shipped").value(0))
+        .andExpect(jsonPath("$.data.items[0].lines[1].pending").value(1));
+    mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
     for (String state : List.of("accepted", "in_progress", "completed")) {
       jdbc.update("UPDATE store_sales_order_lines SET service_status=? WHERE order_id=960001 AND sku='S1'", state);
       mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
