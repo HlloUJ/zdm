@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>订单详情 · 五种商品进展查看方式</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#202735;background:#f2f4f7;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+header,nav,.actions,section,figure>div,.head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{padding:16px 3vw;background:white;border-bottom:1px solid #e2e6ed;position:sticky;top:0;z-index:2}
+h1,h2,p,figure{margin:0}
+h1{font-size:18px}h2{font-size:17px}
+nav{gap:18px}
+header a:last-child{margin-left:auto}
+a{color:#064fc3;text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:2450px;margin:auto;padding:18px 3vw 48px}
+.actions{gap:8px}
+button{cursor:pointer;font:inherit;color:#34405a;background:white;border:1px solid #d4dae7;border-radius:5px;padding:6px 14px}
+button[aria-pressed=true]{background:#0052d9;color:white;border-color:#0052d9}
+article{margin-top:26px;scroll-margin-top:86px}
+p,.tip{color:#536177}
+section{margin-bottom:6px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure>div{justify-content:space-between;padding:6px 0;font-size:13px}
+img{width:100%;display:block;cursor:zoom-in;border:1px solid #d8dce3}
+dialog{width:98vw;max-width:98vw;padding:0;border:none;max-height:96vh}
+dialog::backdrop{background:rgba(18,25,39,.76)}
+dialog img{cursor:zoom-out}
+dialog button{position:fixed;right:3vw;top:4vh}
+@media(max-width:980px){.pair{grid-template-columns:1fr}header{position:static}}
+</style></head>
+<body>
+<header><h1>订单详情 · 选中商品后</h1><nav></nav><a href="preview.html?selected#11">进入交互预览 →</a></header>
+<main>
+<div class="actions"><button aria-pressed="true" data-state="selected">选中后</button><button aria-pressed="false" data-state="base">选中前</button><button aria-pressed="false" data-state="custom">定制延期</button><span class="tip">点击图片放大，按 Esc 返回。</span></div>
+<div id="gallery"></div>
+</main>
+<dialog aria-label="设计效果图"><button>关闭</button><img src="11-complex.png" alt="行内展开"></dialog>
+<script>
+const plans=[
+ [11,'行内展开','进展紧跟选中的商品，方便核对。展开后，后面的行会下移。'],
+ [12,'右侧并排','商品表保留在左侧，右侧可连续切换商品。适合回答客户对多件商品的咨询。'],
+ [13,'就近浮层','在按钮旁临时查看，点空白处关闭。浮层会遮住部分价格和发货信息。'],
+ [14,'底部固定','滚动商品表时进展保留在窗口下方。可用的表格高度会减少。'],
+ [15,'单品专页','商品图和进展独占明细区，通过缩略图切换商品。需要返回才能对照整张表。']
+]
+const gallery=document.getElementById('gallery')
+const dialog=document.querySelector('dialog'),large=dialog.querySelector('img')
+dialog.onclick=()=>dialog.close()
+const addImage=(host,file,label,href)=>{
+ const box=document.createElement('figure')
+ box.innerHTML='<div><strong>'+label+'</strong><a href="'+href+'">体验此稿 →</a></div><a class="zoom" href="'+file+'"><img src="'+file+'" alt="'+label+'"></a>'
+ box.querySelector('.zoom').onclick=e=>{e.preventDefault();large.src=file;large.alt=label;dialog.showModal();dialog.scrollTop=0}
+ host.append(box)
+}
+function render(state){
+ document.querySelectorAll('[data-state]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.state===state))
+ gallery.replaceChildren()
+ const nav=document.querySelector('nav')
+ nav.replaceChildren()
+ for(const [id,name,desc] of plans){
+  const article=document.createElement('article')
+  article.id='v'+id
+  const title=state==='base'?'订单首页':id+'　'+name
+  nav.insertAdjacentHTML('beforeend','<a href="#v'+id+'">'+title+'</a>')
+  article.innerHTML='<section><h2>'+title+'</h2><p>'+(state==='base'?'五版共用相同的第一层结构。点商品行右侧的「查看进展」进入第二层。':desc)+'</p></section><div class="pair"></div>'
+  const pair=article.querySelector('.pair')
+  if(state==='custom'){
+    addImage(pair,id+'-custom.png','浴室柜 · 定制延期','preview.html?custom#'+id)
+    addImage(pair,id+'-complex.png','茶几 · 定制完成，售后处理中','preview.html?selected#'+id)
+  }else{
+   const initial=state==='base'
+   addImage(pair,initial?'complex-base.png':id+'-complex.png','复杂订单 · 8 项'+(initial?'':' · 黑金砂圆形茶几'),'preview.html'+(initial?'':'?selected')+'#'+id)
+   addImage(pair,initial?'simple-base.png':id+'-simple.png','简单订单 · 2 项'+(initial?'':' · 奶油色弧背餐椅'),'preview.html?simple'+(initial?'':'&selected')+'#'+id)
+  }
+  gallery.append(article)
+  if(state==='base')break
+ }
+}
+document.querySelectorAll('[data-state]').forEach(el=>el.onclick=()=>render(el.dataset.state))
+render('selected')
+</script></body></html>

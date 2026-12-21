@@ -1,9 +1,14 @@
 <template>
-  <AdminDetailPage v-if="detail" :title="detail.number" :items="detailItems">
-    <t-button :theme="buttonTheme('back')" variant="outline" @click="emit('back')">返回列表</t-button>
-    <h3 class="form-section-title">商品明细</h3>
-    <SalesOrderGoods :lines="detail.lines" />
-  </AdminDetailPage>
+  <SalesOrderDetail
+    v-if="detail"
+    :key="detail.id"
+    :order="detail"
+    :warnings="detail.warnings.map(warningLabel)"
+    :actions="detailActions"
+    @copy="copyNumber(detail.number)"
+    @back="emit('back')"
+    @edit="onAction({ value: 'edit' }, detail)"
+  />
   <div v-else class="sales-order-list">
     <div class="sales-order-filter-card">
       <AdminListPage
@@ -178,7 +183,6 @@ import { computed } from 'vue';
 import type { PageInfo, TableProps } from 'tdesign-vue-next';
 import {
   AdminListPage,
-  AdminDetailPage,
   adminFeedback,
   type ListFilter,
   type FilterValues,
@@ -187,6 +191,7 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import CopyIconButton from '@/components/CopyIconButton.vue';
 import type { SalesOrder, SalesOrderWarning } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
+import SalesOrderDetail from '../sales/detail/SalesOrderDetail.vue';
 import SalesOrderGoods from '../sales/SalesOrderGoods.vue';
 import { salesActions, type SalesAction } from './resources';
 
@@ -286,23 +291,10 @@ const warningLabels: Record<SalesOrderWarning, string> = {
 const warningLabel = (warning: SalesOrderWarning) => warningLabels[warning];
 const shipmentLabel = (order: SalesOrder) => order.pending === 0 ? '全部发货' : order.shipped > 0 ? '部分发货' : '未发货';
 const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));
-const detailItems = computed(() => {
-  const order = detail.value;
-  if (!order) return [];
-  return [
-    { label: '订单状态', value: statuses.find((s) => s.value === order.status)?.label },
-    { label: '客户', value: order.customerName || '—' },
-    { label: '联系电话', value: order.phone || '—' },
-    { label: '负责人', value: order.ownerName },
-    { label: '创建人', value: order.creator },
-    { label: '创建时间', value: dateTime(order.createdAt) },
-    { label: '成交金额', value: currency(order.total) },
-    { label: '已收', value: currency(order.received) },
-    order.refund ? { label: '待退款', value: currency(order.refund) } : { label: '待收', value: currency(order.outstanding) },
-    { label: '发货进度', value: `已发 ${order.shipped} / 共 ${order.quantity}` },
-    { label: '异常', value: order.warnings.map(warningLabel).join('、') || '无异常' },
-    ...(order.customItems ? [{ label: '定制商品', value: `${order.customItems} 项（共 ${order.customQuantity} 件）` }] : []),
-  ];
+const detailActions = computed(() => {
+  const row = detail.value;
+  if (!row) return [];
+  return row.showPlan ? [{ value: 'plan', content: '安排发货' }, ...row.actions] : row.actions;
 });
 const orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.shipped / Math.max(1, order.quantity) * 100));
 </script>

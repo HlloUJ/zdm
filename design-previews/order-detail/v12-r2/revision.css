@@ -1,0 +1,16 @@
+/* Only text sizes change. Keep the original line heights, weights and icon dimensions. */
+.admin-layout .page .order,
+.admin-layout .page .order :is(h1, h2, h3, .funds b, .totals strong, .overview, .overview strong, .line, .name, .t-button__text),
+.t-popup .t-dropdown__item-content,
+.t-dialog:not(.zdm-media-preview) .t-dialog__header-content,
+.t-dialog .popup,
+.t-dialog .popup .t-button__text {
+  font-size: var(--td-font-size-body-small);
+}
+
+.order .product[aria-selected=true] {
+  background-color: var(--td-brand-color-1);
+  color: var(--td-text-color-primary);
+}
+.order .product[aria-selected=true] .sub { color: var(--td-text-color-secondary); }
+.order .product[aria-selected=true] .error { color: var(--td-error-color-7); }

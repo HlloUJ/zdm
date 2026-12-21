@@ -445,6 +445,7 @@ test('gates tenant actions by status and requires the exact name before permanen
   await disabledRow.getByText('彻底删除', { exact: true }).click();
 
   const dialog = page.locator('.t-dialog:visible').filter({ hasText: '彻底删除租户' });
+  await waitForOpenedDialog(dialog);
   await expect(dialog).toContainText('门店2');
   await expect(dialog).toContainText('员工5');
   await expect(dialog).toContainText('删除独立账号4');
