@@ -103,6 +103,17 @@ function orderLines(lines: OrderLine[]) {
   }));
 }
 
+export async function checkSalesLines(context: string, lines: OrderLine[]) {
+  const selected = lines.filter(line => line.productId).map(line => ({
+    product: line.productId, spec: line.specId, cents: line.cents, quantity: line.quantity,
+  }));
+  type Issues = Record<string, NonNullable<OrderLine['issue']>>;
+  if (!selected.length) return {} as Issues;
+  return request<Issues>(orderPath + '/cashier/check', {
+    method: 'POST', body: JSON.stringify({ context, lines: selected }),
+  });
+}
+
 export function createSalesOrder(context: string, requestId: string, checkout: Checkout, lines: OrderLine[], copyFrom?: string) {
   return request<{ id: string; number: string }>(orderPath, {
     method: 'POST', body: JSON.stringify({ context, requestId, copyFrom, ...checkout, lines: orderLines(lines) }),

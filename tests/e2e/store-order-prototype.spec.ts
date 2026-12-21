@@ -203,6 +203,12 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
     expect(new URL(route.request().url()).searchParams.get('context')).toBe('1:2:7');
     return route.fulfill({ json: { code: 0, data: [{ id: '7', name: '原型导购' }, { id: '13', name: '同店员工' }] } });
   });
+  await page.route('**/api/store/sales-orders/cashier/check', route => {
+    expect(route.request().postDataJSON().lines).toEqual([
+      { product: catalogItem.id, spec: catalogItem.specs[0].id, cents: 198000, quantity: 1 },
+    ]);
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
   const submitted: Array<{ requestId: string }> = [];
   const created = salesOrderFixture(99, { customerName: null, total: 1980 });
   await page.route(salesOrdersApi, route => {
@@ -398,6 +404,13 @@ test('copy fills checkout without the note, exits safely and creates a fresh ord
   await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
     route.fulfill({ json: { code: 0, data: [{ id: '8', name: original.ownerName }] } }));
   const writes = trackSalesOrderWrites(page);
+  const checkPath = '/api/store/sales-orders/cashier/check';
+  await page.route('**' + checkPath, route => {
+    expect(route.request().postDataJSON().lines).toEqual([
+      { product: 'finished:22', spec: 'finished:22:33', quantity: 2, cents: 5200 },
+    ]);
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
   const submissions: unknown[] = [];
   await page.route(salesOrdersApi, route => {
     if (route.request().method() !== 'POST') return route.fallback();
@@ -422,12 +435,12 @@ test('copy fills checkout without the note, exits safely and creates a fresh ord
   await review.getByPlaceholder('请输入备注').fill('放弃的备注');
   await cashier.getByRole('button', { name: '退出（或按ESC键）' }).click();
   await expect(cashier).toHaveCount(0);
-  expect(writes).toEqual([]);
+  expect(writes.map(url => new URL(url).pathname)).toEqual([checkPath]);
   await openCopy();
   await review.getByRole('button', { name: '确认下单' }).click();
   await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
   await expect(cashier.locator('.cashier-header')).not.toContainText('复制开单');
-  expect(writes).toHaveLength(1);
+  expect(writes.map(url => new URL(url).pathname)).toEqual([checkPath, checkPath, '/api/store/sales-orders']);
   expect(submissions).toEqual([{
     context: '1:2:7', requestId: expect.any(String), copyFrom: '1', ownerAccountId: '8', note: '', contact,
     lines: [
@@ -435,6 +448,93 @@ test('copy fills checkout without the note, exits safely and creates a fresh ord
       { copiedLineId: '92', name: '手工商品', specification: '红色', quantity: 1, cents: 600, customized: false },
     ],
   }]);
+});
+
+test('cashier checks all copied lines, permits partial stock correction and waits for explicit return', async ({ page }) => {
+  await setup(page);
+  const original = salesOrderFixture(1);
+  await installSalesOrdersMock(page, [original]);
+  const lines = ['浴室柜', '花洒', '镜柜'].map((name, i) => ({
+    lineId: String(i + 1), product: 'finished:22', spec: 'finished:22:' + (i + 1), imageUrl: null,
+    manualEntry: false, name, specification: '白色', quantity: i ? 1 : 5, cents: 5200, customized: !i,
+  }));
+  const contact = {
+    name: '张三', phone: '13800000001', recipientName: '李四', recipientPhone: '13800000002',
+    regionCode: '440606', region: '广东省佛山市顺德区', detail: '北滘镇8号',
+  };
+  await page.route('**/api/store/sales-orders/1/copy?**', route => route.fulfill({ json: { code: 0, data: {
+    id: original.id, number: original.number, version: 'v1', ownerAccountId: '', ownerName: '', contact, note: '', lines,
+  } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [{ id: '8', name: '同店员工' }] } }));
+  let checks = 0;
+  let submitted = 0;
+  await page.route('**/api/store/sales-orders/cashier/check', route => {
+    const selected = route.request().postDataJSON().lines;
+    checks++;
+    const issues = checks === 1 ? {
+      'finished:22:1': { reason: '库存不足，当前库存仅 3 件', available: 3 },
+      'finished:22:2': { reason: '销售价已变化，请重新选择该规格', available: null },
+      'finished:22:3': { reason: '该规格已删除', available: null },
+    } : checks === 3 ? { 'finished:22:1': { reason: '库存不足，当前库存仅 2 件', available: 2 } } : {};
+    expect(selected.map((line: { quantity: number }) => line.quantity)).toEqual(
+      checks === 1 ? [5, 1, 1] : checks <= 3 ? [3] : [2]);
+    return route.fulfill({ json: { code: 0, data: issues } });
+  });
+  await page.route(salesOrdersApi, route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    submitted++;
+    return route.fulfill({ status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' },
+      json: { code: 400, message: '商品已不可售，请重新选择' } });
+  });
+  await page.goto(salesPage);
+  await page.locator('.order-card header').getByRole('button', { name: '操作' }).click();
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '复制开单' }).click();
+  const cashier = page.locator('.cashier');
+  const rows = cashier.locator('[data-order-line]');
+  await expect(rows).toHaveCount(3);
+  expect(checks).toBe(0);
+  const order = cashier.getByRole('button', { name: '下单', exact: true });
+  await order.click();
+  await expect(rows.nth(0)).toContainText('库存不足，当前库存仅 3 件');
+  await expect(rows.nth(1)).toContainText('销售价已变化，请重新选择该规格');
+  await expect(rows.nth(2)).toContainText('该规格已删除');
+  await expect(rows.nth(1).locator('input')).toBeDisabled();
+  await expect(rows.first().getByRole('button', { name: '定制' })).toBeDisabled();
+  await expect(order).toBeDisabled();
+  const qty = rows.first().locator('input');
+  await expect(qty).toHaveValue('5');
+  await qty.press('ArrowDown');
+  await expect(qty).toHaveValue('4');
+  await expect(rows.first()).toContainText('库存不足');
+  await qty.press('ArrowDown');
+  await expect(qty).toHaveValue('3');
+  await expect(rows.first()).not.toContainText('库存不足');
+  await expect(order).toBeDisabled();
+  for (const index of [2, 1]) await rows.nth(index).getByRole('button', { name: '移除' }).click();
+  await expect(cashier.locator('[data-order-total]')).toContainText('156.00');
+  await order.click();
+  const review = cashier.locator('.cashier-checkout');
+  const owner = review.locator('.checkout-owner .t-input__inner');
+  await expect(owner).toHaveValue('');
+  await owner.click();
+  await page.locator('.t-select-option:visible').filter({ hasText: '同店员工' }).click();
+  await review.getByPlaceholder('请输入备注').fill('再次下单保留');
+  await review.getByRole('button', { name: '确认下单' }).click();
+  await expect(page.getByText('订单包含不可售商品或服务，请返回收银台确认，并调整不可售商品')).toBeVisible();
+  await expect(review).toBeVisible();
+  expect(checks).toBe(2);
+  await page.getByRole('button', { name: '返回收银台' }).click();
+  await expect(rows.first()).toContainText('库存不足，当前库存仅 2 件');
+  await qty.press('ArrowDown');
+  await order.click();
+  await expect(owner).toHaveValue('同店员工');
+  await expect(review.getByPlaceholder('请输入备注')).toHaveValue('再次下单保留');
+  await expect(review.locator('.buyer input').first()).toHaveValue(contact.phone);
+  await expect(review.locator('.receiver input').last()).toHaveValue(contact.recipientPhone);
+  await expect(review.getByPlaceholder('请输入街道、小区和门牌号')).toHaveValue(contact.detail);
+  await expect(review.locator('.goods')).toContainText('定制');
+  expect(submitted).toBe(1);
 });
 
 function trackSalesOrderWrites(page: Page) {

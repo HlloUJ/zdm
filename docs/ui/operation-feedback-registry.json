@@ -11053,10 +11053,10 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "0b423786aa63193ec9ce0e4de44fd13339dec644a20155a2b6d20bef3ed9e044",
+      "sha256": "e0cf87cd318848c504884b137d16840315c2df0e2d850537fb4136059a626379",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "50f76dd76ce0e6768d6976d97b256f25892a60d8cfb925ab7f78b72a7012f9ea",
+          "script": "8637e1b76c3e2325cbefd6a76f0f1623e0d0bebf16cbc9301e86854e5e239c2a",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
@@ -11077,9 +11077,10 @@
             "manual-add → openManualDialog": "form",
             "quantity → setOrderQuantity": "form",
             "remove → remove": "view",
-            "review → startReview": "view",
+            "review → startReview": "query",
             "search → applySearch": "query",
-            "select → selectSearchProduct": "query"
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view"
           }
         }
       },
@@ -11088,16 +11089,70 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/CheckoutPage.vue",
-      "sha256": "6d7ea0d99acedfdd48bd3f2c326423e9538267562c103eb31ef0242e46ab0fc8",
+      "sha256": "b6013fa04655b384b35a6df83ed4dc7ae958eaa73303ce37161ddb1c1c1b697d",
       "pages": {
         "src/pages/order/sales/cashier/CheckoutPage.vue": {
-          "script": "b49f81a01ac225427323e2fd6c8a469dabb3d6db7e463b88d054d1478976de71",
+          "script": "dcb61ac89b7fc6b09229ee6dee3d411fe5c65bf01ff2aebecdb38658961f0cbe",
           "actions": {
             "click → confirmCheckout": "form",
             "click → detect": "query",
             "click → emit('back')": "view",
             "focus → loadOwners": "query",
             "popup-visible-change → pickerOpen = $event": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "39482ebe790933db51beecef611a49fccda9b344",
+      "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
+      "sha256": "37b7d5c61d298b439b18265c98a27bd8c37a8828e0dbeebd2f9a074cc728ced7",
+      "pages": {
+        "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
+          "script": "b38ffd03fac26612e5a299d42002c548face96e25ccf3277a084c598bcb43f56",
+          "actions": {
+            "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+            "click → $emit('customize', line.id, !line.customized)": "view",
+            "click → $emit('manual-add')": "view",
+            "click → $emit('review')": "view",
+            "dragend → $emit('drag-end')": "view",
+            "dragleave → $emit('drag-leave', $event)": "view",
+            "dragover → $emit('drag-over', $event)": "view",
+            "dragstart → startRowDrag($event, line)": "view",
+            "drop → $emit('drop-spec', $event)": "view",
+            "keydown → $emit('remove', line.id)": "view",
+            "pointercancel → controlPointerLine = null": "view",
+            "pointerdown → startRowPointer($event, line.id)": "view",
+            "pointerup → controlPointerLine = null": "view",
+            "click → $emit('remove', line.id)": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
+      "sha256": "861d7ac652b8284db1ce38272370a49920c50671f145e55412dca7ae3b8143ae",
+      "pages": {
+        "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
+          "script": "a0830f7d1e8c87c3e4d2705333ea5cfe02665b78bebb6326b49ba28df92476da",
+          "actions": {
+            "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+            "click → $emit('customize', line.id, !line.customized)": "view",
+            "click → $emit('manual-add')": "view",
+            "click → $emit('review')": "view",
+            "dragend → $emit('drag-end')": "view",
+            "dragleave → $emit('drag-leave', $event)": "view",
+            "dragover → $emit('drag-over', $event)": "view",
+            "dragstart → startRowDrag($event, line)": "view",
+            "drop → $emit('drop-spec', $event)": "view",
+            "keydown → $emit('remove', line.id)": "view",
+            "pointercancel → controlPointerLine = null": "view",
+            "pointerdown → startRowPointer($event, line.id)": "view",
+            "pointerup → controlPointerLine = null": "view",
+            "click → $emit('remove', line.id)": "view"
           }
         }
       },
@@ -11209,10 +11264,10 @@
     {
       "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "6f0bb2aae7da66b7bf8119f748904c360620fb031260b98ca3b240316cc0a75c",
+      "sha256": "1f0b3576865b59eb4a2056427d520ebff36a4a614ea9e7320f8340909cb355bb",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "820423983532891c296331d409fddf68873ff9ac9568cd1c1084986f66a8e8a9",
+          "script": "e4f0786a20e08a9678aa3ee0749c148c410a8a41d147ac5fdc5c03ba079d07f3",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
@@ -11233,9 +11288,10 @@
             "manual-add → openManualDialog": "form",
             "quantity → setOrderQuantity": "form",
             "remove → remove": "view",
-            "review → startReview": "view",
+            "review → startReview": "query",
             "search → applySearch": "query",
-            "select → selectSearchProduct": "query"
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view"
           }
         }
       },
@@ -11244,10 +11300,10 @@
     {
       "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
       "source": "src/pages/order/sales/cashier/CheckoutPage.vue",
-      "sha256": "79dd499d9906aa4a032c9c740a482296c24abb13b0cee8d8a58ebfd833b532f5",
+      "sha256": "05ce505b805ac3ba1380a254e2db936d4e94e8c7bf70f6624c1bf07116a2fa9c",
       "pages": {
         "src/pages/order/sales/cashier/CheckoutPage.vue": {
-          "script": "3c03650429896f9c26269dd1c798ecbbd32d2f757c1afab9e962d0adef067563",
+          "script": "ae0d90c5a41e2fbf8df3efa4f8a353567e23456e47fc8eab838df65246d56a4a",
           "actions": {
             "click → confirmCheckout": "form",
             "click → detect": "query",

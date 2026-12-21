@@ -38,6 +38,12 @@ public class SalesCashierController {
     return ApiResponse.ok(cashier.checkCustomer(lookup));
   }
 
+  @PostMapping("/cashier/check")
+  public ApiResponse<java.util.Map<String, SalesCashierService.Issue>> check(
+      @RequestBody SalesCashierService.Check input) {
+    return ApiResponse.ok(cashier.check(input));
+  }
+
   @GetMapping("/cashier/catalog")
   public ApiResponse<SalesCashierCatalog.Result> catalog(@RequestParam String context,
       @RequestParam(required = false) String keyword, @RequestParam(required = false) String product) {
@@ -62,7 +68,11 @@ public class SalesCashierController {
 
   @PostMapping
   public ApiResponse<SalesCashierService.Created> create(@RequestBody SalesCashierService.Input input) {
-    return ApiResponse.ok(cashier.create(input));
+    try {
+      return ApiResponse.ok(cashier.create(input));
+    } catch (SalesCashierService.UnavailableLine error) {
+      throw new com.zdm.platform.common.OperationBlockedException(error.getMessage());
+    }
   }
 
   @PostMapping("/cashier/images")

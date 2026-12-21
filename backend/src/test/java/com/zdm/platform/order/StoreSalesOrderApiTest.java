@@ -280,6 +280,37 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
       assertEquals(3, jdbc.queryForObject("SELECT stock FROM " + type + "_product_variants WHERE id=?", Integer.class, sku));
       assertEquals(0, jdbc.queryForObject("SELECT reserved_quantity FROM store_sales_order_lines", Integer.class));
       assertEquals(sku, jdbc.queryForObject("SELECT source_sku_id FROM store_sales_order_lines", Long.class));
+      String ref = key + ":" + sku;
+      String body = """
+          {"context":"%s","lines":[{"product":"%s","spec":"%s","cents":10000,"quantity":5},
+            {"product":"service:999999","spec":"service:999999","cents":1,"quantity":1}]}
+          """.formatted(context, key, ref);
+      String path = BASE + "/cashier/check";
+      mvc.perform(post(path).contentType("application/json").content(body)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data['" + ref + "'].available").value(3))
+          .andExpect(jsonPath("$.data['service:999999'].reason").value("服务已删除"));
+      mvc.perform(post(path).contentType("application/json").content(body.replace(context, "1:96002:96001")))
+          .andExpect(status().isForbidden());
+      jdbc.update("UPDATE store_" + type + "_sale_prices SET sale_price=123 WHERE sku_id=?", sku);
+      jdbc.update("UPDATE " + type + "_products SET name='修改后商品' WHERE id=?", product);
+      long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+      var copied = copyDraft(order).path("lines").get(0);
+      assertEquals("修改后商品", copied.path("name").asText());
+      assertEquals(12300, copied.path("cents").asInt());
+      assertEquals(2, copied.path("quantity").asInt());
+      assertEquals(100, jdbc.queryForObject("SELECT unit_price FROM store_sales_order_lines", Integer.class));
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['" + ref + "'].reason").value("销售价已变化，请重新选择该规格"))
+          .andExpect(jsonPath("$.data['" + ref + "'].available").doesNotExist());
+      jdbc.update("UPDATE store_" + type + "_products SET status='warehouse' WHERE " + type + "_product_id=?", product);
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['" + ref + "'].reason").value("商品已移入仓库"));
+      jdbc.update("UPDATE store_" + type + "_products SET status='recycle' WHERE " + type + "_product_id=?", product);
+      assertEquals("收银测试现货", copyDraft(order).path("lines").get(0).path("name").asText());
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['" + ref + "'].reason").value("商品已删除"));
+      identity(STORE, "admin", "all", PENDING);
+      mvc.perform(post(path).contentType("application/json").content(body)).andExpect(status().isForbidden());
     } finally {
       jdbc.update("DELETE FROM store_" + type + "_sale_prices WHERE sku_id=?", sku);
       jdbc.update("DELETE FROM store_" + type + "_products WHERE " + type + "_product_id=?", product);
@@ -545,8 +576,19 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           """))).andExpect(status().isOk());
       var draft = copyDraft(jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class));
       jdbc.update("UPDATE store_services SET price=81 WHERE id=960017");
-      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+      assertEquals(8100, copyDraft(order).path("lines").get(0).path("cents").asInt());
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest())
+          .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+              .string("X-Zdm-Operation-Blocked", "true"));
       jdbc.update("UPDATE store_services SET price=80,enabled=FALSE WHERE id=960017");
+      String body = """
+          {"context":"1:96001:96001","lines":[{"product":"service:960017","spec":"service:960017","cents":8000,"quantity":1}]}
+          """;
+      mvc.perform(post(BASE + "/cashier/check").contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['service:960017'].reason").value("服务已停用"));
+      jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002 WHERE id=?", order);
+      assertEquals("", copyDraft(order).path("ownerAccountId").asText());
       mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
       assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Integer.class));
     } finally {

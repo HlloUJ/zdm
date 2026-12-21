@@ -38,19 +38,31 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
 
   @Override
   public List<Product> listedProducts(Kind kind, Set<Long> productIds) {
+    return cashierListings(kind, productIds).stream()
+        .filter(item -> item.state() == ListingState.SELLING).map(Listing::product).toList();
+  }
+
+  private static ListingState state(String status, String entry, boolean returned) {
+    if ("selling".equals(status) && !returned) return ListingState.SELLING;
+    if ("recycle".equals(status)) return ListingState.DELETED;
+    return "offShelf".equals(entry) ? ListingState.OFF_SHELF : ListingState.WAREHOUSE;
+  }
+
+  @Override
+  public List<Listing> cashierListings(Kind kind, Set<Long> productIds) {
     if (productIds.isEmpty()) return List.of();
     return switch (kind) {
       case FINISHED -> finished.bundleListings(productIds).stream()
-          .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
-          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
+          .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               listedSkus(p.skus().stream()
-                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())),
+              state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
       case ACCESSORY -> accessories.bundleListings(productIds).stream()
-          .filter(p -> "selling".equals(p.status()) && !p.returnedToWarehouse())
-          .map(p -> new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
+          .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               listedSkus(p.skus().stream()
-                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())))
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice())).toList(), p.specChanges())),
+              state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
     };
   }

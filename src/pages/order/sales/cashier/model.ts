@@ -37,6 +37,7 @@ export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   picture: Picture;
   quantity: number;
   quantityLimit?: number;
+  issue?: { reason: string; available: number | null };
   fixedQuantity?: boolean;
   customized?: boolean;
 }

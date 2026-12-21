@@ -29,7 +29,7 @@ const current = props.copy ? { id: props.copy.ownerAccountId, name: props.copy.o
 const initialOwner = props.edit ? { id: props.edit.ownerAccountId, name: props.edit.ownerName } : current;
 const responsible = ref(initialOwner.id);
 const owners = ref<CashierOwner[]>([initialOwner]);
-const staffOptions = computed(() => owners.value.map(item => ({ value: item.id, label: item.name })));
+const staffOptions = computed(() => owners.value.filter(item => item.id).map(item => ({ value: item.id, label: item.name })));
 const pickerOpen = ref(false);
 const loading = ref(false);
 const roster = new AbortController();

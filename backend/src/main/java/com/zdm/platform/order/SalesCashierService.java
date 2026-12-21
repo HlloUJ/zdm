@@ -44,6 +44,14 @@ public class SalesCashierService {
       Contact contact, Long copyFrom) {}
   record Contact(String name, String phone, String recipientName, String recipientPhone,
       String regionCode, String region, String detail) {}
+  record Check(String context, List<LineInput> lines) {}
+  record Issue(String reason, Integer available) {
+    Issue(String reason) { this(reason, null); }
+  }
+  static final class UnavailableLine extends IllegalArgumentException {
+    UnavailableLine(String message) { super(message); }
+  }
+
   record Lookup(String context, Long ownerAccountId, String phone) {}
   record CustomerCheck(boolean found, String name, long purchases) {}
   private record Customer(long id, String name) {}
@@ -315,19 +323,76 @@ public class SalesCashierService {
 
   @Transactional(readOnly = true)
   public EditOrder edit(String context, long orderId) {
-    return draft(context, orderId, OrderUse.EDIT);
+    Header order = header(cashierStore(context), orderId, OrderUse.EDIT, false);
+    return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
+        Long.toString(order.owner()), order.ownerName(), order.note(), order.contact(),
+        savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
   }
 
   @Transactional(readOnly = true)
   public EditOrder copy(String context, long orderId) {
-    return draft(context, orderId, OrderUse.COPY);
+    CurrentIdentity store = cashierStore(context);
+    Header order = header(store, orderId, OrderUse.COPY, false);
+    var saved = savedLines(orderId, false).values();
+    var keys = new LinkedHashSet<ProductKey>();
+    for (var item : saved) {
+      if (item.line().product() != null) keys.add(item.line().product());
+    }
+    var products = catalog.selections(store, keys);
+    var lines = saved.stream().map(item -> {
+      EditLine original = item.forEdit();
+      if (original.product() == null) return original;
+      var product = products.get(original.product());
+      var spec = product == null ? null : product.specs().get(original.spec());
+      if (spec == null) return original;
+      String image = original.product().startsWith("service:") && product.unavailable() != null ? original.imageUrl() : product.imageUrl();
+      return new EditLine(original.lineId(), original.product(), original.spec(), product.name(), spec.description(),
+          image, spec.cents() == null ? original.cents() : spec.cents(), original.quantity(), original.customized(), false);
+    }).toList();
+    boolean ownerValid = (store.employeeId() == null && store.accountId().equals(order.owner()))
+        || !jdbc.queryForList(OWNER_QUERY + " AND e.account_id=?", store.clientCode(), store.tenantId(),
+            store.storeId(), order.owner()).isEmpty();
+    return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
+        ownerValid ? Long.toString(order.owner()) : "", ownerValid ? order.ownerName() : "", "", order.contact(), lines);
   }
 
-  private EditOrder draft(String context, long orderId, OrderUse use) {
-    Header order = header(cashierStore(context), orderId, use, false);
-    return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
-        Long.toString(order.owner()), order.ownerName(), use == OrderUse.COPY ? "" : order.note(), order.contact(),
-        savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
+  @Transactional(readOnly = true)
+  public Map<String, Issue> check(Check input) {
+    permissions.requirePermission(PERMISSION + "pending.create");
+    CurrentIdentity store = cashierStore(input.context());
+    if (input.lines() == null) throw new IllegalArgumentException("订单商品无效");
+    var keys = new LinkedHashSet<ProductKey>();
+    for (var line : input.lines()) {
+      if (line == null || line.spec() == null || line.quantity() == null || line.quantity() < 1) {
+        throw new IllegalArgumentException("订单商品无效");
+      }
+      keys.add(ProductKey.parse(line.product()));
+    }
+    var products = catalog.selections(store, keys);
+    Map<String, Issue> issues = new LinkedHashMap<>();
+    for (var line : input.lines()) {
+      Issue issue = issue(line, products.get(line.product()));
+      if (issue != null) issues.put(line.spec(), issue);
+    }
+    return issues;
+  }
+
+  private static Issue issue(LineInput line, SalesCashierCatalog.Selection product) {
+    boolean service = line.product().startsWith("service:");
+    if (product == null) return new Issue(service ? "服务已删除" : "商品已删除");
+    if (product.unavailable() != null) return new Issue(product.unavailable());
+    var spec = product.specs().get(line.spec());
+    if (spec == null) return new Issue(service ? "服务已删除" : "该规格已删除");
+    if (spec.price() == null) return new Issue("未设置销售价");
+    if (spec.cents() == null) return new Issue("销售价异常");
+    if (!spec.cents().equals(line.cents())) {
+      return new Issue(service ? "销售价已变化，请重新选择该服务" : "销售价已变化，请重新选择该规格");
+    }
+    if (!service) {
+      if (spec.stock() == null || spec.stock() <= 0) return new Issue("暂无库存");
+      if (line.quantity() > spec.stock()) return new Issue("库存不足，当前库存仅 " + spec.stock() + " 件", spec.stock());
+    }
+    return null;
   }
 
   private long customerForOrderEdit(CurrentIdentity store, Header order, long owner, Contact contact) {
@@ -492,13 +557,13 @@ public class SalesCashierService {
         line = new Line(null, null, "", name, specification, null, imageId, cents, quantity, input.customized());
       } else {
         var product = available.get(input.product());
-        if (product == null) throw new IllegalArgumentException("商品已不可售，请重新选择");
+        if (product == null) throw new UnavailableLine("商品已不可售，请重新选择");
         var spec = product.specs().stream().filter(item -> item.id().equals(input.spec())).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException(product.name() + " 的规格已不可售，请重新选择"));
+            .orElseThrow(() -> new UnavailableLine(product.name() + " 的规格已不可售，请重新选择"));
         if (!specs.add(spec.id())) throw new IllegalArgumentException("同一规格只能加入一次");
-        if (!cents.equals(spec.cents())) throw new IllegalArgumentException(product.name() + " 的单价已变化，请重新选择该规格");
+        if (!cents.equals(spec.cents())) throw new UnavailableLine(product.name() + " 的单价已变化，请重新选择该规格");
         int allowed = spec.stock() == null ? 1 : spec.stock();
-        if (quantity > allowed) throw new IllegalArgumentException(product.name() + " 的数量超过当前可售数量");
+        if (quantity > allowed) throw new UnavailableLine(product.name() + " 的数量超过当前可售数量");
         var key = ProductKey.parse(product.id());
         Long sku = spec.stock() == null ? null : Long.valueOf(spec.id().substring(spec.id().lastIndexOf(':') + 1));
         line = new Line(key, sku, sku == null ? product.displayId() : sku.toString(), product.name(),

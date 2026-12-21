@@ -146,6 +146,57 @@ public class SalesCashierCatalog {
     }
   }
 
+  // Unlike search, this read must retain the reason a selected line cannot be ordered.
+  record Selection(String name, String imageUrl, String unavailable, Map<String, SelectedSpec> specs) {}
+  record SelectedSpec(String description, BigDecimal price, Integer stock) {
+    Long cents() {
+      return priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
+    }
+  }
+
+  Map<String, Selection> selections(CurrentIdentity store, Set<ProductKey> keys) {
+    Map<String, Selection> result = new LinkedHashMap<>();
+    for (Kind kind : List.of(Kind.FINISHED, Kind.ACCESSORY)) {
+      String type = kind == Kind.FINISHED ? "finished" : "accessory";
+      for (var ids : batches(keys, type)) {
+        for (var item : stock.cashierListings(kind, ids)) {
+          var product = item.product();
+          String id = new ProductKey(type, product.id()).value();
+          if (item.state() == StoreStockSaleDirectory.ListingState.DELETED) continue;
+          String reason = switch (item.state()) {
+            case OFF_SHELF -> "商品已下架";
+            case WAREHOUSE -> "商品已移入仓库";
+            default -> null;
+          };
+          Map<String, SelectedSpec> specs = new LinkedHashMap<>();
+          for (var variant : product.skus()) {
+            if (variant.id() == null) continue;
+            var spec = sku(id, variant.id(), variant.label(), variant.unitPrice(), variant.stock());
+            specs.put(spec.id(), new SelectedSpec(spec.description(), variant.unitPrice(), variant.stock()));
+          }
+          result.put(id, new Selection(product.name(), product.imageUrl(), reason, specs));
+        }
+      }
+    }
+    for (var ids : batches(keys, "service")) {
+      List<Object> args = new ArrayList<>(List.of(store.tenantId(), store.storeId()));
+      args.addAll(ids);
+      jdbc.query("""
+          SELECT id,name,price,image_id,enabled FROM store_services
+          WHERE tenant_id=? AND store_id=? AND deleted_at IS NULL AND id IN (
+          """ + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")", row -> {
+            long serviceId = row.getLong("id");
+            String id = new ProductKey("service", serviceId).value();
+            Long image = row.getObject("image_id", Long.class);
+            boolean enabled = row.getBoolean("enabled");
+            String url = image == null || !enabled ? null : PATH + "/services/" + serviceId + "/images/" + image;
+            result.put(id, new Selection(row.getString("name"), url, enabled ? null : "服务已停用",
+                Map.of(id, new SelectedSpec("单次服务", row.getBigDecimal("price"), null))));
+          }, args.toArray());
+    }
+    return result;
+  }
+
   private static List<Set<Long>> batches(Set<ProductKey> keys, String type) {
     List<Long> ids = keys.stream().filter(key -> key.type().equals(type)).map(ProductKey::id).toList();
     List<Set<Long>> batches = new ArrayList<>();
