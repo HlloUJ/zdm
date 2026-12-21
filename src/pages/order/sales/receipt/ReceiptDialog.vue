@@ -159,7 +159,7 @@ async function submit(){
     :confirm-btn="{loading:busy}" :cancel-btn="{disabled:busy}" :close-btn="!busy" :close-on-esc-keydown="!busy" header="登记收款" :data="form"
     width="min(1220px, 96vw)" form-layout="custom"
     confirm-function="save" :confirmation="operationConfirmation('登记收款')"
-    :close-on-overlay-click="false" destroy-on-close @confirm="submit">
+    :close-on-overlay-click="!busy" destroy-on-close @confirm="submit">
     <div class="receipt-body" :inert="busy">
       <aside class="order-check" aria-label="核对订单">
         <div class="receipt-id">
@@ -293,7 +293,8 @@ async function submit(){
 .batch-total>div:first-child {color:var(--td-text-color-primary);font-weight:500;flex-wrap:wrap}
 .batch-total strong {font:var(--td-font-title-large);font-size:22px;line-height:30px;font-weight:600;color:var(--td-brand-color)}
 .batch-total .error {color:var(--td-error-color)}
-.goods-popup {width:330px;max-height:min(300px,40vh);overflow:auto;overscroll-behavior:contain;padding-inline:10px}
+.goods-popup {width:330px;max-height:min(300px,40vh);overflow:auto;overscroll-behavior:contain;padding-inline:10px;scrollbar-width:none}
+.goods-popup::-webkit-scrollbar {display:none}
 .goods-popup>div {padding:10px 0;color:var(--td-text-color-primary)}
 .goods-popup>div+div {border-top:1px solid var(--td-component-stroke)}
 .goods-popup small {display:block;font:var(--td-font-body-small)}

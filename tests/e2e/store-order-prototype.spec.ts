@@ -1201,6 +1201,32 @@ test('expired login still permits proof-based cleanup and never sends its expire
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
 });
 
+test('receipt overlay dismisses the form and long goods details scroll without a scrollbar', async ({ page }) => {
+  await setup(page, 'store', ['view', 'receipt'].map(action => 'store.order-management.sales.confirmed.' + action));
+  await installPaymentNameMocks(page, ['定金']);
+  const order = salesOrderFixture(1, { status: 'confirmed', total: 100, received: 20, outstanding: 80 });
+  await installSalesOrdersMock(page, [order], ['confirmed']);
+  const lines = Array.from({ length: 12 }, (_, index) => ({ name: '商品' + (index + 1), specification: '标准款', quantity: 1 }));
+  await page.route('**/api/store/sales-orders/1/receipts/context?**', route =>
+    route.fulfill({ json: { code: 0, data: { ...order, total: '100.00', received: '20.00', lines, version: 'v1' } } }),
+  );
+  await page.goto(salesPage);
+  await page.locator('[data-order-id="1"]').getByRole('button', { name: '操作' }).click();
+  await page.locator('.t-dropdown__item:visible').getByText('登记收款').click();
+  const dialog = page.locator('.t-dialog:visible').filter({ hasText: '登记收款' });
+  await dialog.getByText('查看明细').click();
+  const goods = page.locator('.goods-popup:visible');
+  await expect(goods).toHaveCSS('scrollbar-width', 'none');
+  await goods.hover();
+  await page.mouse.wheel(0, 360);
+  await expect.poll(() => goods.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(goods).toHaveCSS('scrollbar-width', 'none');
+  await dialog.getByText('查看明细').click();
+  await expect(goods).toBeHidden();
+  await page.locator('.t-dialog__position').filter({ has: dialog }).click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toBeHidden();
+});
+
 test('sales receipts use the current order, independent channels, receipt proofs and one atomic submit', async ({ page }) => {
   await setup(page, 'store', ['view','receipt'].map(action=>'store.order-management.sales.confirmed.'+action));
   await installPaymentNameMocks(page, ['定金','进度款']);
@@ -1214,8 +1240,11 @@ test('sales receipts use the current order, independent channels, receipt proofs
     return route.fulfill({json:{code:0,data:'101'}});
   });
   const submissions:Record<string,unknown>[]=[];
-  await page.route(base,route=>{
+  let finishSubmit!: () => void;
+  const pendingSubmit = new Promise<void>(resolve => { finishSubmit = resolve; });
+  await page.route(base,async route=>{
     submissions.push(route.request().postDataJSON());
+    await pendingSubmit;
     order.received=100;
     order.outstanding=0;
     return route.fulfill({json:{code:0,data:null}});
@@ -1256,6 +1285,13 @@ test('sales receipts use the current order, independent channels, receipt proofs
   await entry.locator('.entry-amount input').fill('49.99');
   await dialog.locator('textarea').fill('两笔合并登记');
   await dialog.getByRole('button',{name:'确认登记收款'}).click();
+  try {
+    await expect.poll(() => submissions.length).toBe(1);
+    await page.locator('.t-dialog__position').filter({ has: dialog }).click({ position: { x: 5, y: 5 } });
+    await expect(dialog).toBeVisible();
+  } finally {
+    finishSubmit();
+  }
   await expect(dialog).toHaveCount(0);
   expect(uploads).toEqual(['POST']);
   expect(submissions).toEqual([expect.objectContaining({
