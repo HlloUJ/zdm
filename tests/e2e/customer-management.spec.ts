@@ -1219,14 +1219,16 @@ test('restore and purge confirmations name the customer or selected count and re
       `是否${action}客户“王先生3”？${consequence}`,
     );
     await expect(dialog.getByRole('button', { name: `确认${action}`, exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await clickOpenedDialogConfirmation(dialog, '取消');
+    await expect(dialog).not.toBeVisible();
     await row.locator('.t-checkbox').click();
     await page.getByRole('button', { name: `批量${action}`, exact: true }).click();
     await expect(dialog.locator('.zdm-admin-confirm-dialog__content')).toHaveText(
       `是否${action}选中的1条客户？${consequence}`,
     );
     await expect(dialog.getByRole('button', { name: `确认批量${action}`, exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await clickOpenedDialogConfirmation(dialog, '取消');
+    await expect(dialog).not.toBeVisible();
     await row.locator('.t-checkbox').click();
   }
 });
@@ -1724,8 +1726,11 @@ for (const field of ['followedAt', 'nextFollowAt'] as const) {
       await expect(panel.locator('.t-date-picker__panel-time-viewer')).toContainText('08:05');
       await panel.getByRole('button', { name: '确定', exact: true }).click();
       await expect(input).toHaveValue(/^\d{4}-\d{2}-\d{2} 08:05$/);
-      await dialog.locator('textarea').first().fill('分钟精度跟进');
-      await dialog.getByRole('button', { name: mode === 'edit' ? '确认保存' : '确认新增', exact: true }).click();
+      await expect(panel).not.toBeVisible();
+      const content = dialog.locator('textarea').first();
+      await content.fill('分钟精度跟进');
+      await expect(content).toHaveValue('分钟精度跟进');
+      await clickOpenedDialogConfirmation(dialog, mode === 'edit' ? '确认保存' : '确认新增');
       await expect(dialog).not.toBeVisible();
       expect(requests.at(-1)?.[field]).toMatch(/^\d{4}-\d{2}-\d{2}T08:05:00$/);
       expect(requests.at(-1)?.followedAt).toMatch(/:\d{2}$/);
