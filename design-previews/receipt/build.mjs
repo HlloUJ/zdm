@@ -2,7 +2,7 @@ import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { mkdir, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, readFile } from 'node:fs/promises';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -29,3 +29,8 @@ await build({
     lib:{entry:resolve(here,'main.ts'),formats:['iife'],name:'ReceiptPreview',fileName:()=>'receipt.js',cssFileName:'receipt'}}
 });
 for(const name of ['index.html','01.html']) await copyFile(resolve(here,'index.html'),resolve(review,name));
+
+const template=await readFile(resolve(here,'index.html'),'utf8');
+for(const count of [1,10]) {
+  await writeFile(resolve(review,'01-'+count+'.html'),template.replace('data-plan="1"','data-plan="1" data-count="'+count+'"'));
+}

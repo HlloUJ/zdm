@@ -26,7 +26,8 @@ export const filters = [
 ];
 
 // 模拟当前门店“款项配置”可用选项，和服务层的 /options 结构一致。
-export const paymentNames = types.map((name,i)=>({id:String(i+1),name,version:1}));
+const mockNames = [...types,'设计费','测量费','运输费','安装费','材料费','服务费'];
+export const paymentNames = mockNames.map((name,i)=>({id:String(i+1),name,version:1}));
 export function withMoreGoods(order:Order):Order {
   const names=['亚麻桌旗','棉麻坐垫','陶瓷餐盘','玻璃花瓶','藤编收纳篮','实木托盘','隔热餐垫','竹制果盘','黄铜烛台','印花桌布','木纹杯垫','玻璃水壶'];
   const lines=order.lines.map(line=>({...line}));

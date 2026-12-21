@@ -11,7 +11,7 @@ try {
   page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))});
   await page.route(/^https?:/,route=>{errors.push(route.request().url());return route.abort()});
   const open=async()=>{
-    if(page.url()!=='about:blank')await page.reload();
+    if(page.url().endsWith('/index.html#01'))await page.reload();
     else await page.goto(new URL('./review/index.html#01',import.meta.url).href);
     await page.waitForTimeout(650);
   };
@@ -22,12 +22,33 @@ try {
   const time=i=>items.nth(i).locator('.t-date-picker input').first();
   const add=page.getByRole('button',{name:'增加款项'});
   const caption=page.locator('.batch-total');
+  const choices=page.locator('.receipt-choice');
+  const activate=async i=>{
+    await choices.nth(i).click();
+    await items.nth(i).waitFor({state:'visible'});
+  };
+  const visit=async n=>{
+    await page.goto(new URL('./review/01-'+n+'.html',import.meta.url).href);
+    await page.waitForTimeout(550);
+  };
+  if(process.argv.includes('--view')){
+    await page.setViewportSize({width:1745,height:860});
+    for(const n of [1,10]){
+      await visit(n);
+      await activate(n-1);
+      await page.mouse.move(5,5);
+      await shot('01-'+n);
+      console.log('controls',n,await page.locator('.t-dialog').boundingBox(),await page.locator('.receipt-pane').evaluate(e=>[e.clientHeight,e.scrollHeight]));
+    }
+    assert.deepEqual(errors,[]);
+  } else {
   await open();
   await shot('01');
   console.log('rows',await items.count(),'body',await page.locator('.receipt-body').boundingBox());
   assert.deepEqual(errors,[]);
   const toast=page.getByText('表单校验未通过，请检查标红字段',{exact:true});
   const option=async(i,name)=>{
+    await activate(i);
     await items.nth(i).locator('.entry-name input').first().click();
     const target=page.locator('.t-select-option:visible').filter({hasText:name});
     await target.waitFor();
@@ -43,7 +64,10 @@ try {
     const now=await page.evaluate(()=>new Date().toLocaleString('sv-SE').slice(0,16));
     assert.equal(value,now);
   };
-  const remove=i=>items.nth(i).getByRole('button',{name:/移除/}).click();
+  const remove=async i=>{
+    await activate(i);
+    await items.nth(i).getByText('移除此笔').click();
+  };
   const nameDisabled=async(i,name)=>{
     const target=await option(i,name);
     const disabled=await target.evaluate(e=>e.classList.contains('t-is-disabled'));
@@ -65,12 +89,16 @@ try {
     assert(footer.y+footer.height<box.y+box.height);
     assert(await page.locator('.t-dialog__wrap').evaluate(e=>e.scrollHeight<=e.clientHeight+1));
     assert(await page.locator('.receipt-body').evaluate(e=>[e,...e.children].every(el=>el.scrollWidth<=el.clientWidth+1)));
+    assert(await page.locator('.ledger, .receipt-pane, .entries, .receipt-editor, .entry[data-current=true]').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)));
+    assert.equal(await page.locator('.entry:visible').count(),1);
+    assert.equal(await page.locator('.receipt-choice[aria-pressed=true]').count(),1);
     return [box.y,lower];
   };
   await checkBounds();
   assert.equal(await items.count(),2);
   await checkTime(0);
   await checkTime(1);
+  await activate(1);
   await amount(1).fill('6860.01');
   await items.nth(1).getByText(/累计超收.*0.01/).waitFor();
   assert.equal(await toast.count(),0);
@@ -97,15 +125,19 @@ try {
   await add.click();
   await checkTime(3);
   assert.equal(await items.count(),4);
-  assert(await add.isDisabled());
+  assert(await add.isEnabled());
   await remove(0);
   assert(await add.isEnabled());
   assert(!await nameDisabled(1,'尾款'));
   await button.click();
   await toast.waitFor();
   assert.equal(await page.getByText('请选择收款渠道',{exact:true}).count(),2);
+  assert.equal(await choices.locator('.issue').count(),2);
+  assert.equal(await choices.nth(1).getAttribute('aria-pressed'),'true');
+  assert(await items.nth(1).getByText('请选择收款渠道',{exact:true}).isVisible());
   console.log('款项互斥、上限、移除恢复、必填反馈通过');
   await open();
+  await activate(0);
   const otherTime=await time(1).inputValue();
   await time(0).click();
   await page.locator('.t-date-picker__panel-container:visible').first().waitFor();
@@ -121,7 +153,7 @@ try {
   await note.fill('款'.repeat(201));
   assert.equal((await note.inputValue()).length,200);
   console.log('时间分笔编辑、备注上限通过');
-  const files=page.locator('.receipt-editor input[type=file]').first();
+  const files=page.locator('.entry[data-current=true] input[type=file]').first();
   const payload=Array.from({length:6},(_,i)=>({name:'sample-'+i+'.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')}));
   await files.setInputFiles(payload.slice(0,5));
   await page.getByText(/已选 5 张/).waitFor();
@@ -131,7 +163,28 @@ try {
   assert.equal(await page.locator('.receipt-images img').count(),5);
   assert(await page.locator('.receipt-editor').evaluate(e=>e.scrollWidth<=e.clientWidth));
   await checkBounds();
-  console.log('凭证上限通过');
+  const photo=()=>page.locator('.entry[data-current=true] .receipt-images img');
+  const firstUrl=await photo().first().getAttribute('src');
+  await activate(1);
+  assert.equal(await photo().count(),0);
+  await files.setInputFiles(payload[5]);
+  await page.getByText(/已选 1 张/).waitFor();
+  const secondUrl=await photo().first().getAttribute('src');
+  assert(firstUrl && secondUrl && firstUrl!==secondUrl);
+  assert.equal(await choices.nth(0).locator('.attached').innerText(),'5 张');
+  await activate(0);
+  assert.equal(await photo().count(),5);
+  assert.equal(await photo().first().getAttribute('src'),firstUrl);
+  await remove(0);
+  assert.equal(await items.count(),1);
+  assert.equal(await photo().count(),1);
+  assert.equal(await photo().first().getAttribute('src'),secondUrl);
+  assert.equal(await amount(0).inputValue(),'2000.00');
+  assert.equal((await note.inputValue()).length,200);
+  await add.click();
+  assert.equal(await photo().count(),0);
+  await checkBounds();
+  console.log('分笔凭证上限、删除前笔后重新编号、不同图片归属与共享备注通过');
   await page.getByRole('button',{name:'取消',exact:true}).click();
   const other=page.locator('.order-card').nth(1);
   await other.getByRole('button',{name:'操作'}).click();
@@ -150,6 +203,30 @@ try {
   assert((await details.boundingBox()).x>=leftPanel.x+leftPanel.width);
   await shot('01-goods');
   console.log('长商品清单通过');
+  await page.setViewportSize({width:1745,height:860});
+  await visit(1);
+  await checkBounds();
+  await shot('01-1');
+  const geometry=()=>page.locator('.t-dialog, .entry[data-current=true] .entry-amount input, .entry[data-current=true] .t-date-picker input, .entry[data-current=true] .entry-name input').evaluateAll(els=>els.map(e=>{
+    const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round);
+  }));
+  const single=await geometry();
+  for(let i=1;i<10;i++){
+    await add.click();
+    assert.deepEqual(await geometry(),single);
+    assert.equal(await choices.nth(i).getAttribute('aria-pressed'),'true');
+    await checkBounds();
+  }
+  assert(await add.isDisabled());
+  await button.click();
+  await toast.waitFor();
+  assert.equal(await choices.nth(1).getAttribute('aria-pressed'),'true');
+  assert.equal(await choices.locator('.issue').count(),9);
+  await remove(2);
+  assert(await add.isEnabled());
+  await add.click();
+  assert(await add.isDisabled());
+  console.log('连续新增 1 至 10 笔，位置一致，首错自动定位，移除后恢复可新增');
   for(const [width,height] of [[1745,860],[1440,900],[1366,768],[1280,630]]){
     await page.setViewportSize({width,height});
     await open();
@@ -175,7 +252,41 @@ try {
     await page.getByText(/已选 5 张/).waitFor();
     await note.fill('款'.repeat(200));
     await checkBounds();
-    console.log(width,height,'四笔上下留白',margins,'四笔报错、五张凭证及长备注均在弹框内');
+    await visit(10);
+    assert.equal(await items.count(),10);
+    assert(await add.isDisabled());
+    assert.match(await caption.innerText(),/8,700.00/);
+    assert.match(await caption.innerText(),/1,160.00/);
+    assert.equal(await choices.last().getAttribute('aria-pressed'),'true');
+    assert(await choices.last().evaluate(e=>{
+      const parent=e.parentElement.getBoundingClientRect(), box=e.getBoundingClientRect();
+      return box.top>=parent.top && box.bottom<=parent.bottom;
+    }),'第十笔应在列表内可见');
+    await page.mouse.move(5,5);
+    const ten=await checkBounds();
+    assert.deepEqual(ten,margins);
+    if(width===1745){
+      assert.deepEqual(await geometry(),single);
+      await shot('01-10');
+    }
+    await activate(0);
+    await amount(0).fill('4160.01');
+    await activate(9);
+    await button.click();
+    await toast.waitFor();
+    assert.equal(await choices.first().getAttribute('aria-pressed'),'true');
+    await items.first().getByText(/累计超收.*0.01/).waitFor();
+    await checkBounds();
+    await amount(0).fill('4160.00');
+    await activate(9);
+    await files.setInputFiles(payload.slice(0,5));
+    await items.last().getByText(/已选 5 张/).waitFor();
+    await note.fill('款'.repeat(200));
+    await checkBounds();
+    await button.click();
+    await page.getByText(/模拟登记成功.*10 笔.*9,860.00/).waitFor();
+    console.log(width,height,'四笔及十笔上下留白',ten,'十笔满额、首错、5 图、200 字通过');
   }
   assert.deepEqual(errors,[]);
+  }
 } finally {await browser.close()}
