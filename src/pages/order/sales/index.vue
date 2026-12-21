@@ -89,7 +89,7 @@ import {
 } from '@/services/storeScopeValidity';
 import { useOperationPreflight } from '@/composables/useOperationPreflight';
 import { confirmationWarning } from './confirmation';
-import { salesOrderConfirmation, type ConfirmationResult, type SalesOrder, listStoreSalesOrders, type SalesOrderPage } from '@/services/storeSalesOrders';
+import { salesOrderConfirmation, type ConfirmationResult, type SalesOrder, listStoreSalesOrders, type SalesOrderPage, type SalesOrderTab } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
 import SalesOrderList from '../prototype/SalesOrderList.vue';
 import { prefix, type SalesAction } from '../prototype/resources';
@@ -123,7 +123,7 @@ let cashierSessionId = 0;
 const scopeError = ref('');
 const loadError = ref('');
 const result = shallowRef<SalesOrderPage>();
-const requestedStatus = ref<Status>();
+const requestedStatus = ref<SalesOrderTab>();
 const activeStatus = computed(() => requestedStatus.value ?? result.value?.status ?? '');
 const filterDraft = ref<FilterValues>({});
 const applied = shallowRef<FilterValues>({});
@@ -243,12 +243,16 @@ async function finishCashierClose() {
   cashierDock.value?.focus();
 }
 
-const tabs = computed(() =>
-  (result.value?.statuses ?? []).map(({ status, count }) => ({
+const tabs = computed(() => {
+  const visible = result.value?.statuses ?? [];
+  const stateTabs = visible.map(({ status, count }) => ({
     value: status,
     label: `${statuses.find((entry) => entry.value === status)?.label}（${count}）`,
-  })),
-);
+  }));
+  if (stateTabs.length < 2) return stateTabs;
+  const count = visible.reduce((sum, entry) => sum + entry.count, 0);
+  return [{ value: 'all' as const, label: `全部（${count}）` }, ...stateTabs];
+});
 const filters = computed<ListFilter[]>(() => [
   { key: 'keyword', label: '订单', searchScope: '订单号/客户姓名/联系电话' },
   {
@@ -387,7 +391,7 @@ function reset() {
 }
 
 function switchStatus(value: string | number) {
-  const status = result.value?.statuses.find((entry) => entry.status === value)?.status;
+  const status = tabs.value.find((entry) => entry.value === value)?.value;
   if (!status || status === activeStatus.value) return;
   requestedStatus.value = status;
   reset();

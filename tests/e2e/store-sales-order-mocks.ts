@@ -52,12 +52,13 @@ export function salesOrdersPage(
   allowed = salesOrderStatuses,
 ): SalesOrderPage {
   const scoped = orders.filter((order) => allowed.includes(order.status));
-  const status = allowed.find((value) => value === query.get('status')) ?? allowed[0]!;
+  const requested = query.get('status');
+  const status = requested === 'all' ? 'all' : allowed.find(value => value === requested) ?? allowed[0]!;
   const keyword = query.get('keyword') ?? '';
   const start = query.get('start');
   const end = query.get('end');
   const filtered = scoped.filter((order) =>
-    order.status === status
+    (status === 'all' || order.status === status)
     && `${order.number} ${order.customerName} ${order.phone}`.includes(keyword)
     && (!start || order.createdAt.slice(0, 10) >= start)
     && (!end || order.createdAt.slice(0, 10) <= end),

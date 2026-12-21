@@ -45,8 +45,10 @@ export interface SalesOrder {
   lines: SalesOrderLine[];
 }
 
+export type SalesOrderTab = Status | 'all';
+
 export interface SalesOrderPage {
-  status: Status;
+  status: SalesOrderTab;
   statuses: { status: Status; count: number }[];
   owners: { id: string; name: string }[];
   items: SalesOrder[];
@@ -74,7 +76,7 @@ export function salesOrderConfirmation(id: string, context: string, version: str
 }
 
 export interface SalesOrderQuery {
-  status?: Status;
+  status?: SalesOrderTab;
   page: number;
   pageSize: number;
   keyword?: string;

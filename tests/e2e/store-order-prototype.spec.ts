@@ -62,7 +62,7 @@ test('sales orders list is empty with an old prototype cache and never shows dem
     return route.fulfill({ json: { code: 0, data: salesOrdersPage([], new URL(route.request().url()).searchParams) } });
   });
   await page.goto(salesPage);
-  for (const label of ['待确认', '已确认', '已发货', '已完成', '已取消'])
+  for (const label of ['全部', '待确认', '已确认', '已发货', '已完成', '已取消'])
     await expect(page.locator('.t-tabs__nav-item').filter({ hasText: new RegExp('^' + label + '（0）$') })).toBeVisible();
   const queryCard = page.locator('.sales-order-filter-card');
   const results = page.locator('.sales-order-list > .zdm-official-list-page');
@@ -636,8 +636,9 @@ test('sales order permissions and remaining quantities restrict dispatch and men
   await expect(second.getByRole('button', { name: '安排发货' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '详情', exact: true })).toHaveCount(0);
   await first.getByRole('button', { name: '操作', exact: true }).click();
-  await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款', '向供应链下单']);
-  await page.getByText('向供应链下单', { exact: true }).click();
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款']);
+  await expect(page.getByText('向供应链下单', { exact: true })).toHaveCount(0);
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '登记收款' }).click();
   await expect(page.locator('.t-dropdown__item:visible')).toHaveCount(0);
   expect(writes).toEqual([]);
   await second.getByRole('button', { name: '操作', exact: true }).click();
@@ -948,6 +949,45 @@ test('partitioned order cards retain summaries and independently toggle product 
 });
 
 
+test('all sales orders share existing filters and each row keeps its own permissions', async ({ page }) => {
+  await setup(page, 'store', ['pending.view', 'pending.edit', 'shipped.view', 'shipped.plan', 'shipped.supply']
+    .map(key => 'store.order-management.sales.' + key));
+  await installSalesOrdersMock(page, [
+    salesOrderFixture(1), salesOrderFixture(2, { status: 'shipped' }), salesOrderFixture(3, { status: 'cancelled' }),
+  ], ['pending', 'shipped']);
+  const writes = trackSalesOrderWrites(page);
+  await page.goto(salesPage);
+  const tabs = page.locator('.sales-order-filter-card .t-tabs__nav-item');
+  await expect(tabs).toHaveText(['全部（2）', '待确认（1）', '已发货（1）']);
+  await expect(tabs.nth(1)).toHaveClass(/t-is-active/);
+  await expect(page.locator('.order-card')).toHaveCount(1);
+  const labels = page.locator('.sales-order-filter-card .t-form__label');
+  const standard = await labels.allTextContents();
+  await tabs.first().click();
+  await expect(page.locator('.order-card')).toHaveCount(2);
+  await expect(labels).toHaveText(standard);
+  await expect(page.locator('[data-order-id="3"]')).toHaveCount(0);
+  const pending = page.locator('[data-order-id="1"]');
+  const shipped = page.locator('[data-order-id="2"]');
+  await expect(pending.getByRole('button', { name: '安排发货' })).toHaveCount(0);
+  await expect(shipped.getByRole('button', { name: '安排发货' })).toBeVisible();
+  await expect(shipped.getByRole('button', { name: '操作', exact: true })).toHaveCount(0);
+  await pending.getByRole('button', { name: '操作', exact: true }).click();
+  await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['编辑订单']);
+  await tabs.first().click();
+  await page.getByPlaceholder(/订单号.*客户姓名.*联系电话/).fill('接口客户 2');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(page.locator('.order-card')).toHaveCount(1);
+  await expect(shipped).toBeVisible();
+  await expect(tabs.first()).toHaveText('全部（2）');
+  await page.getByRole('button', { name: '重置', exact: true }).click();
+  await expect(page.locator('.order-card')).toHaveCount(2);
+  await tabs.nth(2).click();
+  await expect(page.locator('.order-card')).toHaveCount(1);
+  await expect(shipped).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 test('status totals remain scoped and the creation date filters matching active records', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-10-21T02:00:00Z'));
   await setup(page);
@@ -979,7 +1019,8 @@ test('status tabs stay aligned and order summaries keep their height and content
   await installSalesOrdersMock(page, salesOrderStatuses.map((status, index) => salesOrderFixture(index + 1, { status })));
   await page.goto(salesPage);
   const tabs = page.locator('.sales-order-filter-card .t-tabs__nav-item');
-  await expect(tabs).toHaveCount(5);
+  await expect(tabs).toHaveText(['全部（5）', '待确认（1）', '已确认（1）', '已发货（1）', '已完成（1）', '已取消（1）']);
+  await expect(tabs.nth(1)).toHaveClass(/t-is-active/);
   for (const selector of ['.meta-phone', '.meta-label', '.meta-secondary']) {
     await expect(page.locator(selector).first()).toHaveCSS('font-size', '12px');
     await expect(page.locator(selector).first()).toHaveCSS('line-height', '20px');
@@ -1005,7 +1046,7 @@ test('status tabs stay aligned and order summaries keep their height and content
     await expect(amount).toHaveCSS('line-height', '26px');
     expect(await summaryLayout()).toEqual(collapsed);
   }
-  for (let index = 0; index < 5; index++) {
+  for (let index = 0; index < 6; index++) {
     const tab = tabs.nth(index);
     await tab.click();
     await expect(tab).toHaveCSS('font-size', '14px');

@@ -94,8 +94,10 @@ public class StoreSalesOrderService {
     var granted = STATUSES.stream().filter(status -> permissions.hasPermission(PREFIX + "." + status + ".view")).toList();
     if (granted.isEmpty()) throw new AccessDeniedException("无权查看销售订单");
     String status = query.status() == null ? granted.getFirst() : query.status();
-    if (!STATUSES.contains(status)) throw new IllegalArgumentException("订单状态不正确");
-    if (!granted.contains(status)) throw new AccessDeniedException("无权查看该状态的销售订单");
+    if (!"all".equals(status)) {
+      if (!STATUSES.contains(status)) throw new IllegalArgumentException("订单状态不正确");
+      if (!granted.contains(status)) throw new AccessDeniedException("无权查看该状态的销售订单");
+    }
     validate(query, status);
 
     var params = new MapSqlParameterSource()
@@ -169,7 +171,9 @@ public class StoreSalesOrderService {
   }
 
   private static String filters(String scope, Query query, MapSqlParameterSource params) {
-    var where = new StringBuilder("WHERE ").append(scope).append(" AND o.status=:status");
+    // The scope already restricts every row to granted statuses, the active store and the owner scope.
+    var where = new StringBuilder("WHERE ").append(scope);
+    if (!"all".equals(query.status())) where.append(" AND o.status=:status");
     if (query.keyword() != null && !query.keyword().isBlank()) {
       where.append(" AND LOCATE(:keyword,CAST(CONCAT_WS(' ',o.order_no,o.customer_name,o.customer_phone) AS BINARY))>0");
       params.addValue("keyword", query.keyword().strip());

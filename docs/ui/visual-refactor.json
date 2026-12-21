@@ -24386,6 +24386,20 @@
           "after": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  confirm: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {\n    emit('confirm', order.id);\n  }\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n"
         },
         {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "移除销售订单的向供应链下单入口，保留其他按状态授权的操作",
+          "before": "  }\n}\nconst actionLabels = new Map(salesActions);\nfunction menuActions(order: SalesOrder, canDispatch: boolean) {\n  const ids: SalesAction[] = [];\n  if (order.status === 'pending') ids.push('edit', 'confirm');\n  ids.push('copy');\n  if (order.status !== 'cancelled') ids.push('receipt');\n  ids.push('refund');\n  if (canDispatch) ids.push('supply');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n  return ids.filter((id) => props.can(order.status, id))\n    .map((value) => ({ value, content: actionLabels.get(value) }));\n",
+          "after": "  }\n}\nconst actionLabels = new Map(salesActions);\nfunction menuActions(order: SalesOrder) {\n  const ids: SalesAction[] = [];\n  if (order.status === 'pending') ids.push('edit', 'confirm');\n  ids.push('copy');\n  if (order.status !== 'cancelled') ids.push('receipt');\n  ids.push('refund');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n  return ids.filter((id) => props.can(order.status, id))\n    .map((value) => ({ value, content: actionLabels.get(value) }));\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "移除销售订单的向供应链下单入口，保留其他按状态授权的操作",
+          "before": "    customQuantity: quantity,\n    showDetail: props.can(order.status, 'detail'),\n    showPlan: canDispatch && props.can(order.status, 'plan'),\n    actions: menuActions(order, canDispatch),\n  };\n}));\nconst visiblePagination = computed(() => ({\n",
+          "after": "    customQuantity: quantity,\n    showDetail: props.can(order.status, 'detail'),\n    showPlan: canDispatch && props.can(order.status, 'plan'),\n    actions: menuActions(order),\n  };\n}));\nconst visiblePagination = computed(() => ({\n"
+        },
+        {
           "task": "045",
           "stage": "before-migrations",
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",

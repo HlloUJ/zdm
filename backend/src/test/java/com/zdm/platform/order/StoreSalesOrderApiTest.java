@@ -882,6 +882,38 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.owners.length()").value(2));
   }
 
+  @Test void allOrdersCombineOnlyGrantedRowsBeforeFilteringAndPaging() throws Exception {
+    order(1, STORE, ACTOR, "XS-FIRST", "pending", "2026-10-10 08:00:00", 0);
+    order(2, STORE, ACTOR, "XS-SECOND", "shipped", "2026-10-11 09:00:00", 30);
+    order(3, STORE, COWORKER, "XS-TEAM", "pending", "2026-10-12 10:00:00", 0);
+    order(4, STORE, ACTOR, "XS-HIDDEN", "completed", "2026-10-13 11:00:00", 0);
+    order(5, OTHER_STORE, ACTOR, "XS-OTHER", "shipped", "2026-10-14 11:00:00", 0);
+    line(1, 0, 0);
+    line(2, 1, 0);
+    identity(STORE, "admin", "self", PENDING, SHIPPED);
+    mvc.perform(get(BASE).param("status", "all").param("storeId", Long.toString(OTHER_STORE)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("all"))
+        .andExpect(jsonPath("$.data.statuses[*].status").value(org.hamcrest.Matchers.contains("pending", "shipped")))
+        .andExpect(jsonPath("$.data.total").value(2)).andExpect(jsonPath("$.data.owners.length()").value(1))
+        .andExpect(jsonPath("$.data.items[*].number").value(org.hamcrest.Matchers.contains("XS-SECOND", "XS-FIRST")))
+        .andExpect(jsonPath("$.data.items[*].status").value(org.hamcrest.Matchers.contains("shipped", "pending")));
+    mvc.perform(get(BASE).param("status", "all").param("pageSize", "1").param("page", "2"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+        .andExpect(jsonPath("$.data.items[0].number").value("XS-FIRST"));
+    mvc.perform(get(BASE).param("status", "all").param("keyword", "SECOND").param("owner", Long.toString(ACTOR))
+        .param("payment", "partial").param("warning", "restock").param("start", "2026-10-11").param("end", "2026-10-11"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.items[0].number").value("XS-SECOND"))
+        .andExpect(jsonPath("$.data.statuses[0].count").value(1))
+        .andExpect(jsonPath("$.data.statuses[1].count").value(1));
+    mvc.perform(get(BASE).param("status", "all").param("shipment", "partial")).andExpect(status().isBadRequest());
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(BASE).param("status", "all")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[*].number").value(org.hamcrest.Matchers.contains("XS-TEAM", "XS-FIRST")));
+    identity(STORE, "admin", "all", CREATE);
+    mvc.perform(get(BASE).param("status", "all")).andExpect(status().isForbidden());
+  }
+
   @Test void statusDefaultAndScopedFiltersUseRealRowsAndStablePagination() throws Exception {
     order(1, STORE, ACTOR, "XS-A", "shipped", "2026-10-10 23:59:59.999", 40);
     order(2, STORE, ACTOR, "XS-B", "shipped", "2026-10-11 00:00:00", 100);

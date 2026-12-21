@@ -1799,7 +1799,7 @@
       }
     },
     "src/pages/order/sales/index.vue": {
-      "script": "dcfe735ab24721a1881c93897f32a15807cd263a0785dae06858f7fc0f1b0335",
+      "script": "d41c2dab8f41cbea41845d2c0cfcd8d7a251bf4c5eafac27018fb24d87834aa6",
       "actions": {
         "after-leave → finishCashierClose": "view",
         "back → detailId = undefined": "view",
@@ -11039,10 +11039,10 @@
     {
       "revision": "4784e9e2771ad853a66f112246571f25e38e8ba4",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
-      "sha256": "8d4eda517e3b4b13fdd529a5f7d9e929b02a85c4c5c963aa09f8a355317c2e13",
+      "sha256": "2526cb5df39c708894dfb575cc9d1ac0432573f9c5e997e7bffbdaaf36e5a09f",
       "pages": {
         "src/pages/order/prototype/SalesOrderList.vue": {
-          "script": "028b88ad357aa944b38c1fce826f4ca0d9556e6cef6de0f3875fa9c2eb8abef6",
+          "script": "8dc8ffcfc52e6fbcc7e743014350c43417a720b887828b247ec72dd5b9a43546",
           "actions": {
             "back → emit('back')": "view",
             "change → changeDates": "form",
@@ -11075,10 +11075,10 @@
     {
       "revision": "04dfe2080a8f201e34780934930596e79814b432",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
-      "sha256": "1c5834e7a310e2c6e98691be1affa25bdf9ff48ca12787736bda8dabddf3059a",
+      "sha256": "ffbfd680604d91d4a62ff884c1d3f5753a67be4bc0ab1e67dc2da2b7e142255f",
       "pages": {
         "src/pages/order/prototype/SalesOrderList.vue": {
-          "script": "cb3338617a4f3f61eb9b4a62594c0a8ca1b6bbc896a342016d3bdaedac78ff37",
+          "script": "20added7a0963474e930e9eb945a57fe6af1a51c2544b57eca60ac44799e7ee9",
           "actions": {
             "change → changeDates": "form",
             "change → emit('pageChange', $event)": "view",
