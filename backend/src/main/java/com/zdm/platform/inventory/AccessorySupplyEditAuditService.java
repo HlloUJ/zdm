@@ -39,7 +39,7 @@ public class AccessorySupplyEditAuditService {
 
   record StoreSnapshot(long storeId, JsonNode snapshot) implements CatalogSpecChanges.StoreHistory {}
   record EditContext(JsonNode before, String sourceStatus, List<StoreSnapshot> stores,
-      List<CatalogSpecChanges.Task> sourceHistory) {}
+      List<CatalogSpecChanges.Task> sourceHistory, Map<Long, CatalogSpecImageLog.Image> images) {}
 
   EditContext prepare(AccessoryProduct product, Map<String, Object> before) {
     JsonNode snapshot = json.valueToTree(before);
@@ -56,7 +56,7 @@ public class AccessorySupplyEditAuditService {
         """.replace("%s", storeIds), (row, index) -> new StoreSnapshot(row.getLong("store_id"),
             storeSnapshot(snapshot, product.getId(), row.getLong("store_id"), row.getObject("store_category_id", Long.class), row.getObject("store_level_id", Long.class))), product.getId());
     return new EditContext(snapshot, product.getSourceStatus(), stores,
-        specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()));
+        specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId()), CatalogSpecImageLog.capture(product.getVariants()));
   }
 
   void record(AccessoryProduct product, EditContext context, Map<String, Object> afterMap) {
@@ -77,9 +77,18 @@ public class AccessorySupplyEditAuditService {
         ? specChanges.sourceHistory(CatalogSpecChanges.Kind.ACCESSORY, product.getId())
         : List.<CatalogSpecChanges.Task>of();
     if (logSourceEdit && !context.sourceHistory().equals(sourceHistory)) changed.add("销售规格");
+    boolean salesAffectingPrices = changed.stream().anyMatch(SALES::contains);
+    var images = CatalogSpecImageLog.capture(product.getVariants());
+    boolean imageChange = logSourceEdit && !context.images().equals(images);
+    if (imageChange) {
+      changed.add("销售规格");
+      if (CatalogSpecImageLog.productMedia(context.before()).equals(CatalogSpecImageLog.productMedia(after))) {
+        changed.remove("媒体");
+      }
+    }
     boolean statusChanged = !Objects.equals(context.sourceStatus(), product.getSourceStatus());
     if (changed.isEmpty() && !statusChanged) { return; }
-    boolean sales = changed.stream().anyMatch(SALES::contains);
+    boolean sales = salesAffectingPrices || imageChange;
     boolean info = changed.stream().anyMatch(key -> !SALES.contains(key));
     String subject = info && sales ? "商品信息及销售规格" : sales ? "商品销售规格" : "商品信息";
     String event = UUID.randomUUID().toString();
@@ -92,13 +101,17 @@ public class AccessorySupplyEditAuditService {
     sourceBefore.put("状态", context.sourceStatus()); sourceAfter.put("状态", product.getSourceStatus());
     sourceBefore.remove(List.of("指导价", "层级价格")); sourceAfter.remove(List.of("指导价", "层级价格"));
     if (logSourceEdit) {
+      if (imageChange) {
+        CatalogSpecImageLog.include(sourceBefore, context.images());
+        CatalogSpecImageLog.include(sourceAfter, images);
+      }
       if (sales) {
         specChanges.includeHistoryInLog(sourceBefore, context.sourceHistory());
         specChanges.includeHistoryInLog(sourceAfter, sourceHistory);
       }
       writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }
-    if (!sales) { return; }
+    if (!salesAffectingPrices) { return; }
     for (StoreSnapshot store : context.stores()) {
       if (!exitTargets.lockStore(store.storeId())) { continue; }
       Long level = jdbc.queryForObject("SELECT store_level_id FROM stores WHERE id=?", Long.class, store.storeId());

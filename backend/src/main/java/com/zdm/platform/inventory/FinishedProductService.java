@@ -300,13 +300,14 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     syncMediaReferences(product, existing.getVariants());
     FinishedProduct updated = attachDetails(getById(id));
-    if (!editForm) {
+    boolean logSupplyEdit = editForm || !editAudit.images().equals(CatalogSpecImageLog.capture(updated.getVariants()));
+    if (!logSupplyEdit) {
       var after = operationLogs.snapshot(updated);
       specChanges.includeHistoryInLog(before, editAudit.sourceHistory());
       specChanges.includeHistoryInLog(after, specChanges.sourceHistory(SPEC_KIND, id));
       operationLogs.record(updated, before, after);
     }
-    operationLogs.recordSupplyEdit(updated, editAudit, editForm);
+    operationLogs.recordSupplyEdit(updated, editAudit, logSupplyEdit);
     updated.presentChanges(specChanges.sourceHistory(SPEC_KIND, id));
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }

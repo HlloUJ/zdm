@@ -3872,6 +3872,55 @@
           "stage": "before-migrations",
           "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
           "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n",
+          "after": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  skuId?: number;\n",
+          "after": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  specImage?: {\n    field: string;\n    mediaId: number;\n    resource?: { available: boolean; url?: string; message?: string };\n  } | null;\n  skuId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "        specText: variant.variantLabel,\n        recordedSkuId: variant.skuId ?? variant.id,\n",
+          "after": "        specText: variant.variantLabel,\n        specImage: props.supplyEdit && isSupplyChain.value ? variant.specImage : undefined,\n        recordedSkuId: variant.skuId ?? variant.id,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": ");\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))\n    : [\n",
+          "after": ");\nfunction specValue(row: TableRowData, key: string) {\n  const label = text(row[key]);\n  const image: LoggedVariant['specImage'] = row.specImage;\n  if (image?.field !== key) return label;\n  const resource = image.resource;\n  const picture = resource?.available && resource.url\n    ? h(SpecThumbnail, { image: { field: key, mediaId: image.mediaId, url: resource.url }, field: key, label })\n    : h('span', { class: 'historical-image-missing' }, resource?.message || '历史媒体已不可用');\n  return h('span', { title: resource?.message }, [picture, label]);\n}\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({\n        colKey: d.key, title: d.name, fixed: 'left' as const,\n        cell: (_h: unknown, { row }: { row: TableRowData }) => specValue(row, d.key),\n      }))\n    : [\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "              ? h('div', [\n                  h('div', text(row.specText)),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n",
+          "after": "              ? h('div', [\n                  h('div', [specValue(row, 'specText')]),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "  if (!previous) return true;\n  return (\n",
+          "after": "  if (!previous) return true;\n  if (props.supplyEdit && isSupplyChain.value) {\n    const imageId = (item: LoggedVariant) => item.specImage?.field === key ? item.specImage.mediaId : undefined;\n    if (imageId(variant) !== imageId(previous)) return true;\n  }\n  return (\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
+          "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
         }
       ],
       "approvedPlaceholderPatches": []

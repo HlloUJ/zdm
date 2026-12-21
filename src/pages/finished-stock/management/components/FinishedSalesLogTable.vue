@@ -18,6 +18,7 @@
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getLoginUser } from '@/services/auth';
 import PriceSourceToggle from './PriceSourceToggle.vue';
+import SpecThumbnail from '../../shared/SpecThumbnail.vue';
 import { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';
 import { layeredCellKey, layeredCellSpan, orderLayeredRows } from '../layeredSpecs';
 import { visibleSalesSpecRows } from '../../shared/inlineRemovedSpecs';
@@ -104,6 +105,11 @@ onBeforeUnmount(() => {
   viewportObserver?.disconnect();
 });
 type LoggedVariant = Partial<FinishedProductVariant> & {
+  specImage?: {
+    field: string;
+    mediaId: number;
+    resource?: { available: boolean; url?: string; message?: string };
+  } | null;
   skuId?: number;
   variantKey?: string;
   saleCoefficient?: number;
@@ -277,6 +283,7 @@ const rows = computed(() =>
         ...variant.salesAttributes,
         rowKey: index,
         specText: variant.variantLabel,
+        specImage: props.supplyEdit && isSupplyChain.value ? variant.specImage : undefined,
         recordedSkuId: variant.skuId ?? variant.id,
         specGroupIds: variant.specGroupIds,
         specLogState: variantState(variant),
@@ -298,9 +305,22 @@ const rows = computed(() =>
     dimensions.value,
   ),
 );
+function specValue(row: TableRowData, key: string) {
+  const label = text(row[key]);
+  const image: LoggedVariant['specImage'] = row.specImage;
+  if (image?.field !== key) return label;
+  const resource = image.resource;
+  const picture = resource?.available && resource.url
+    ? h(SpecThumbnail, { image: { field: key, mediaId: image.mediaId, url: resource.url }, field: key, label })
+    : h('span', { class: 'historical-image-missing' }, resource?.message || '历史媒体已不可用');
+  return h('span', { title: resource?.message }, [picture, label]);
+}
 const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...(dimensions.value.length
-    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))
+    ? dimensions.value.map((d) => ({
+        colKey: d.key, title: d.name, fixed: 'left' as const,
+        cell: (_h: unknown, { row }: { row: TableRowData }) => specValue(row, d.key),
+      }))
     : [
         {
           colKey: 'specText',
@@ -309,7 +329,7 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
           cell: (_h: unknown, { row }: { row: TableRowData }) =>
             isSupplyChain.value
               ? h('div', [
-                  h('div', text(row.specText)),
+                  h('div', [specValue(row, 'specText')]),
                   h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),
                 ])
               : row.specText,
@@ -413,6 +433,10 @@ function changedCell(row: TableRowData, key: string): boolean {
     candidates.find((item) => variantIdentity(item) === variantIdentity(variant)) ||
     (sameLabel.length === 1 ? sameLabel[0] : undefined);
   if (!previous) return true;
+  if (props.supplyEdit && isSupplyChain.value) {
+    const imageId = (item: LoggedVariant) => item.specImage?.field === key ? item.specImage.mediaId : undefined;
+    if (imageId(variant) !== imageId(previous)) return true;
+  }
   return (
     JSON.stringify(comparableCell(props.snapshot, variant, key)) !==
     JSON.stringify(comparableCell(props.other, previous, key))
@@ -501,6 +525,13 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableR
   font: var(--td-font-body-small);
 }
 
+.sales-log-table :deep(.historical-image-missing) {
+  margin-right: var(--td-comp-margin-s);
+  font: var(--td-font-body-small);
+}
+.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {
+  border-color: var(--td-error-color);
+}
 .sales-log-table :deep(.sales-value-added) {
   color: var(--td-brand-color-active);
 }

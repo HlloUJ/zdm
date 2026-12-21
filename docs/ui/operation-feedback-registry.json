@@ -568,7 +568,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "62dc92f2170c87d7a4d7cd48c981ec7a76a8daa80433986216a09e5c6281a455",
+      "script": "15859c064106aaaff422c7f3542083a85ecce9fc6a89a02445ed4cb8aac04204",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -1990,12 +1990,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "2275b2cd7c2f6f381666ae0b3a275fe2924b278dc6707fe43789a434070eb0d6",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "2117edff831147dc8bd32ab7127d33bf049e011216d23c2a13f746de33e441c4",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "fa5ca53c0ff714c09ef6a85d359fc85f4132acb01bc09233877ac89b575f6911",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "2dd69cdc0598523dc2235b79836a1ffe3a691e2c9b660ba99127c418abddf50f",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "0449c42b137f5468cc037a956a206b94c4debb72af3e8796fd0f7d825ef32d63",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "15c7adf01f624289b55a07be369f1a0e63341d6d4529f5fe807d11affdc609b8",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7fb668ab7de92b5ac4235550b539bbe83b481059fb11e5b95470eae187ded867",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "4c0c48f978dc6a941cea956404f4cbc8f2da133fda2c03334f768fe5cd0efde7",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "db460fa1c371fcfe782a28ac206e162a4b860928634b362f853cec03f36c8425",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "137afd7c3c4fa4d1746537a04622d3b634e307387fc43ed23c783ed58dab9af6",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -11057,9 +11057,37 @@
           "stage": "before-migrations",
           "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
           "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
+        },
+        {
+          "before": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n",
+          "after": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n"
+        },
+        {
+          "before": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  skuId?: number;\n",
+          "after": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  specImage?: {\n    field: string;\n    mediaId: number;\n    resource?: { available: boolean; url?: string; message?: string };\n  } | null;\n  skuId?: number;\n"
+        },
+        {
+          "before": "        specText: variant.variantLabel,\n        recordedSkuId: variant.skuId ?? variant.id,\n",
+          "after": "        specText: variant.variantLabel,\n        specImage: props.supplyEdit && isSupplyChain.value ? variant.specImage : undefined,\n        recordedSkuId: variant.skuId ?? variant.id,\n"
+        },
+        {
+          "before": ");\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))\n    : [\n",
+          "after": ");\nfunction specValue(row: TableRowData, key: string) {\n  const label = text(row[key]);\n  const image: LoggedVariant['specImage'] = row.specImage;\n  if (image?.field !== key) return label;\n  const resource = image.resource;\n  const picture = resource?.available && resource.url\n    ? h(SpecThumbnail, { image: { field: key, mediaId: image.mediaId, url: resource.url }, field: key, label })\n    : h('span', { class: 'historical-image-missing' }, resource?.message || '历史媒体已不可用');\n  return h('span', { title: resource?.message }, [picture, label]);\n}\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({\n        colKey: d.key, title: d.name, fixed: 'left' as const,\n        cell: (_h: unknown, { row }: { row: TableRowData }) => specValue(row, d.key),\n      }))\n    : [\n"
+        },
+        {
+          "before": "              ? h('div', [\n                  h('div', text(row.specText)),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n",
+          "after": "              ? h('div', [\n                  h('div', [specValue(row, 'specText')]),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n"
+        },
+        {
+          "before": "  if (!previous) return true;\n  return (\n",
+          "after": "  if (!previous) return true;\n  if (props.supplyEdit && isSupplyChain.value) {\n    const imageId = (item: LoggedVariant) => item.specImage?.field === key ? item.specImage.mediaId : undefined;\n    if (imageId(variant) !== imageId(previous)) return true;\n  }\n  return (\n"
+        },
+        {
+          "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
+          "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
         }
       ],
-      "patchCount": 3
+      "patchCount": 10
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",

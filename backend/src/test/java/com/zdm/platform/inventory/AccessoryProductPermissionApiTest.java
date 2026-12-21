@@ -943,9 +943,60 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(invalid)))
         .andExpect(status().isBadRequest());
     assertThat(sourceRecord(id).at("/variants/0/specImage")).isEqualTo(saved.at("/variants/0/specImage"));
+    long addLog = latestImageEdit(id);
+    long replacement = upload("image/png", "replacement.png");
+    for (var row : read.path("variants")) ((ObjectNode) row.get("specImage")).put("mediaId", replacement);
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(read))));
+    long replaceLog = latestImageEdit(id);
+    read = sourceRecord(id);
+    read.put("expectedSpecRevision", read.path("specRevision").asLong());
     for (var row : read.path("variants")) ((ObjectNode)row).putNull("specImage");
     data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(read))));
     assertThat(sourceRecord(id).at("/variants/0").has("specImage")).isFalse();
+    long removeLog = latestImageEdit(id);
+    assertThat(removeLog).isGreaterThan(replaceLog);
+    assertThat(replaceLog).isGreaterThan(addLog);
+    String logs = "/api/admin/accessory-products/operation-logs/{id}";
+    var added = json.readTree(data(mvc.perform(get(logs, addLog))).path("changeDetails").asText());
+    assertThat(added.at("/销售规格/before/0").has("specImage")).isFalse();
+    assertThat(added.at("/销售规格/after/0/specImage/mediaId").asLong()).isEqualTo(image);
+    var edited = data(mvc.perform(get(logs, replaceLog)));
+    assertThat(edited.path("operationSummary").asText()).isEqualTo("该商品销售规格已被修改");
+    var changes = json.readTree(edited.path("changeDetails").asText());
+    assertThat(changes.has("媒体")).isFalse();
+    assertThat(changes.has("层级价格")).isFalse();
+    assertThat(changes.has("指导价")).isFalse();
+    for (String side : List.of("before", "after")) {
+      var rows = changes.path("销售规格").path(side);
+      assertThat(rows).hasSize(layered ? 2 : 1);
+      for (var row : rows) {
+        assertThat(row.hasNonNull("skuId")).isTrue();
+        assertThat(row.hasNonNull("costPrice")).isTrue();
+        assertThat(row.hasNonNull("stock")).isTrue();
+        assertThat(row.at("/specImage/field").asText()).isEqualTo(field);
+        assertThat(row.at("/specImage/mediaId").asLong()).isEqualTo(side.equals("before") ? image : replacement);
+        assertThat(row.at("/specImage/resource/url").asText()).startsWith("/api/open/media/");
+      }
+      if (layered) assertThat(changes.path("规格维度").path(side)).hasSize(2);
+    }
+    assertThat(changes.at("/销售规格/before/0/specImage/resource/url"))
+        .isEqualTo(saved.at("/variants/0/specImage/url"));
+    var removed = json.readTree(data(mvc.perform(get(logs, removeLog))).path("changeDetails").asText());
+    assertThat(removed.at("/销售规格/before/0/specImage/mediaId").asLong()).isEqualTo(replacement);
+    assertThat(removed.at("/销售规格/after/0").has("specImage")).isFalse();
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM media_references WHERE business_domain='ACCESSORY_PRODUCT_LOG' AND business_id=?
+          AND reference_kind='HISTORY' AND media_id IN (?,?)
+        """, Integer.class, replaceLog, image, replacement)).isEqualTo(2);
+    fullIdentity("admin");
+    mvc.perform(get(logs, replaceLog)).andExpect(status().isBadRequest());
+  }
+
+  private long latestImageEdit(long id) {
+    return jdbc.queryForObject("""
+        SELECT MAX(id) FROM accessory_operation_logs WHERE product_id=?
+          AND business_client_code='supply-chain' AND operation_type='UPDATE'
+        """, Long.class, id);
   }
 
   private ObjectNode sourceRecord(long id) throws Exception {

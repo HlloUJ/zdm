@@ -442,6 +442,9 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
           ((ObjectNode) item).set("resource", json.valueToTree(history.view(mediaId, types.isEmpty() ? "image" : types.getFirst())));
         }
       }
+      if ("supply-chain".equals(identity.clientCode()) && "UPDATE".equals(log.getOperationType())) {
+        CatalogSpecImageLog.resolve(changes.path("销售规格"), json, history);
+      }
       log.setChangeDetails(json.writeValueAsString(changes));
     } catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("操作日志读取失败", error); }
     return log;
