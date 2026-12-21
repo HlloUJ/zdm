@@ -124,7 +124,10 @@ const scopeError = ref('');
 const loadError = ref('');
 const result = shallowRef<SalesOrderPage>();
 const requestedStatus = ref<SalesOrderTab>();
-const activeStatus = computed(() => requestedStatus.value ?? result.value?.status ?? '');
+const activeStatus = computed<SalesOrderTab>(() => {
+  const visible = result.value?.statuses;
+  return visible?.length === 1 ? visible[0].status : requestedStatus.value ?? 'all';
+});
 const filterDraft = ref<FilterValues>({});
 const applied = shallowRef<FilterValues>({});
 const page = ref(1);
@@ -313,7 +316,7 @@ async function load() {
   const field = (name: string) => String(applied.value[name] ?? '').trim() || undefined;
   try {
     const data = await listStoreSalesOrders({
-      status: requestedStatus.value,
+      status: activeStatus.value,
       page: page.value,
       pageSize: pageSize.value,
       keyword: field('keyword'),

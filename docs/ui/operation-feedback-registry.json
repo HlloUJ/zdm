@@ -1805,7 +1805,7 @@
       "actions": {}
     },
     "src/pages/order/sales/detail/LogisticsTrace.vue": {
-      "script": "c3be86df97d5ba206cf29261a0dbe1180760d11c9c89da25e68aff07e6ffa5e4",
+      "script": "1d26db2659d656ed41e805d1737b3138ddb42f06466ce40656aa2e9ac5fb6f0d",
       "actions": {
         "click → choose(i, $event)": "view"
       }
@@ -1815,7 +1815,7 @@
       "actions": {}
     },
     "src/pages/order/sales/detail/SalesOrderDetail.vue": {
-      "script": "6463c75d32b888a76f8773cc19ae26cda1948a140c11bcbbd05a1401813b19df",
+      "script": "45a6b0012685a6e583756ee358368966473a3d4260e5e3433ef57a9bd642df2d",
       "actions": {
         "click → dialog = ''": "view",
         "click → emit('back')": "view",
@@ -1824,8 +1824,6 @@
         "click → preview = true": "view",
         "click → retry++": "query",
         "click → selected = p.id": "view",
-        "click → showRecord('售后详情', r)": "view",
-        "click → showRecord('定制记录', r)": "view",
         "close → dialog = ''": "view",
         "close → preview = false": "view",
         "keydown → move(0)": "view",
@@ -1836,7 +1834,7 @@
       }
     },
     "src/pages/order/sales/index.vue": {
-      "script": "d41c2dab8f41cbea41845d2c0cfcd8d7a251bf4c5eafac27018fb24d87834aa6",
+      "script": "d34fee66093c9c38f3c3389992b0125d98a7c011d7e84dc86a077812613c23f9",
       "actions": {
         "after-leave → finishCashierClose": "view",
         "back → detailId = undefined": "view",
@@ -11076,7 +11074,7 @@
     {
       "revision": "4784e9e2771ad853a66f112246571f25e38e8ba4",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
-      "sha256": "c7a628798b00bc7fd41c8425738064ca5b67c9b8c2dc5c51be63786c9bc4233b",
+      "sha256": "c0ae931644844089e97d05792980c20710ab5cf453ee3982bf8bb9dcf6c22522",
       "pages": {
         "src/pages/order/prototype/SalesOrderList.vue": {
           "script": "c40e75e46cd2d5a70f3edd6e15e45a80d890d6ff139f2d2187e0f1ea6b1331af",
@@ -11146,10 +11144,10 @@
     {
       "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
       "source": "src/pages/order/sales/index.vue",
-      "sha256": "9238044f21c4dad37e751f8224325d4ee3f62827e69225ea56fcf05f16d82501",
+      "sha256": "e7e223f31c9ba01302d5204d2982d9a4417094206e6cdc776c04e90d6e5f97f7",
       "pages": {
         "src/pages/order/sales/index.vue": {
-          "script": "137f1f9f39b3d2d35738020b78e8e462e83cf4003dcf31414c34cf47fae4f1c4",
+          "script": "9151b4f04eed873585f1a40dde13b96a8924348ec6166dedd1f33f908de7a1fb",
           "actions": {
             "after-leave → finishCashierClose": "view",
             "back → detailId = undefined": "view",
@@ -11178,7 +11176,7 @@
     {
       "revision": "c240138a03154b7223256327f01e1848de5c6452",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
-      "sha256": "a9b334480cd8af2b9f18145a24dfd200cc270c6bd6b36834455d5583ad087ced",
+      "sha256": "0617975db9648f3ec1c64f422a95a932b942d1af691a44d4b51637faf03d50b3",
       "pages": {
         "src/pages/order/prototype/SalesOrderList.vue": {
           "script": "2fb4a65f103bacb0f3ed66d7e3da2143fdf35da934c169ffe63bf0ae484f3ed4",
@@ -11215,10 +11213,10 @@
     {
       "revision": "9e074a1e78962c8561b1e679b97bbc3daa2feff2",
       "source": "src/pages/order/sales/index.vue",
-      "sha256": "8f6e7d800ca237690f9dd633b8985e0045051b1123a35e11b7d56fcfd33ba727",
+      "sha256": "a2c21ccfae45bda3b649740afbed84f695b1586f450a5704a6d135ec9d7cc5d0",
       "pages": {
         "src/pages/order/sales/index.vue": {
-          "script": "ac2b422dcf420af36a46d6e4ef1c26c166dbe3e20dba0714bb17bce246ae378d",
+          "script": "a5ae8990160de6b9b2c50335426052da5510258db8eb273ee03d49ce0b5e1b9d",
           "actions": {
             "after-leave → finishCashierClose": "view",
             "back → detailId = undefined": "view",
@@ -11250,7 +11248,7 @@
     {
       "revision": "9e074a1e78962c8561b1e679b97bbc3daa2feff2",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
-      "sha256": "031237968e864808b61c2a4a78f1b44823a1d4ef196476dca3ade803906b4084",
+      "sha256": "18114bc752e2d6ee5f714c5037a676d080bacb36789fceb81b9829c2a69df3de",
       "pages": {
         "src/pages/order/prototype/SalesOrderList.vue": {
           "script": "af5230d0c58895fd5916217a70d4f7e6f44111d57dba37053bf9b607d822d63e",

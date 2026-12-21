@@ -67,14 +67,13 @@
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
             </div>
-            <div v-if="order.showDetail || order.showPlan || order.actions.length" class="order-card__actions">
+            <div v-if="order.showDetail || order.actions.length" class="order-card__actions">
               <t-button
                 v-if="order.showDetail"
                 :theme="buttonTheme('view')"
                 variant="outline"
                 @click="emit('detail', order.id)"
               >详情</t-button>
-              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
               <t-dropdown
                 v-if="order.actions.length"
                 :options="order.actions"

@@ -2,7 +2,16 @@
 import { computed, ref } from 'vue';
 import { Timeline as TTimeline, TimelineItem as TTimelineItem } from 'tdesign-vue-next';
 import { Icon } from 'tdesign-icons-vue-next';
-import type { Shipment } from './exampleRecords';
+
+interface Shipment {
+  id: string;
+  carrier: string;
+  quantity: number;
+  sentAt: string;
+  state: string;
+  scans: { time: string; state: string; message: string }[];
+}
+
 const props = defineProps<{ shipments: Shipment[] }>();
 const selected = ref(
   Math.max(
