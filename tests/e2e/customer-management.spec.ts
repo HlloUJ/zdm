@@ -1033,6 +1033,7 @@ async function selectContact(page: Page, label: string, option: string) {
   await page.locator('.t-select-option:visible').getByText(option, { exact: true }).click();
 }
 async function expectOptionalRegionAligned(page: Page) {
+  await waitForOpenedDialog(page.locator('.t-dialog:visible'));
   const region = profileField(page, '号码归属地');
   await expect(region.locator('.t-form__label')).not.toHaveClass(/t-form__label--required/);
   const gap = (field: string) =>
