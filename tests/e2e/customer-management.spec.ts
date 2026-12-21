@@ -1035,15 +1035,15 @@ async function selectContact(page: Page, label: string, option: string) {
 async function expectOptionalRegionAligned(page: Page) {
   const region = profileField(page, '号码归属地');
   await expect(region.locator('.t-form__label')).not.toHaveClass(/t-form__label--required/);
-  await waitForOpenedDialog(page.locator('.t-dialog:visible').filter({ hasText: '号码归属地' }));
-  // Measure both fields in one layout pass, after the dialog's zoom transition.
-  const fields = region.or(profileField(page, '客户国籍'));
-  await expect(fields).toHaveCount(2);
-  const gaps = await fields.evaluateAll(items => items.map(item =>
-    item.querySelector('.t-select')!.getBoundingClientRect().left -
-    item.querySelector('label')!.getBoundingClientRect().right,
-  ));
-  expect(gaps[0]).toBeCloseTo(gaps[1]!, 0);
+  // Measure both gaps after the opening transform finishes, at the same scale.
+  await page.locator('.t-dialog:visible').evaluate(element =>
+    Promise.all(element.getAnimations().map(animation => animation.finished)));
+  const gap = (field: string) =>
+    profileField(page, field).evaluate((item) =>
+      item.querySelector('.t-select')!.getBoundingClientRect().left -
+      item.querySelector('label')!.getBoundingClientRect().right,
+    );
+  expect(await gap('号码归属地')).toBeCloseTo(await gap('客户国籍'), 0);
 }
 test('nationality and phone region are independent and native calling code is read only', async ({ page }) => {
   const requests = await setup(page, daily);

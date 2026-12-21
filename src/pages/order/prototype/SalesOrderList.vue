@@ -212,17 +212,16 @@ const emit = defineEmits<{
   pageChange: [info: PageInfo];
   expandChange: [id: string];
   detail: [id: string];
-  edit: [id: string];
   copy: [id: string];
+  edit: [id: string];
   back: [];
 }>();
 function onAction(option: { value?: unknown }, order: SalesOrder) {
-  if (option.value === 'copy' && props.can(order.status, 'copy')) {
-    emit('copy', order.id);
-    return;
-  }
   if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {
     emit('edit', order.id);
+  }
+  if (option.value === 'copy' && props.can(order.status, 'copy')) {
+    emit('copy', order.id);
   }
 }
 const actionLabels = new Map(salesActions);

@@ -130,9 +130,10 @@ let stopScopeMonitor: (() => void) | undefined;
 
 let opening: AbortController | undefined;
 async function openCashier(orderId?: string, action: 'edit' | 'copy' = 'edit') {
-  const allowed = () => orderId === undefined ? canCreateOrder.value
-    : rows.value.some(row => row.id === orderId && (action === 'copy' || row.status === 'pending')
-      && canOrderAction(row.status, action));
+  const allowed = () => action === 'copy'
+    ? rows.value.some(row => row.id === orderId && canOrderAction(row.status, 'copy'))
+    : orderId === undefined ? canCreateOrder.value
+    : canOrderAction('pending', 'edit') && rows.value.some(row => row.id === orderId && row.status === 'pending');
   if (cashierSession.value || opening || !allowed()) return;
   const current = scope.value;
   const request = new AbortController();
@@ -144,9 +145,11 @@ async function openCashier(orderId?: string, action: 'edit' | 'copy' = 'edit') {
     const { tenantId, storeId, id } = user.value;
     const context = [tenantId, storeId, id].join(':');
     const draft = orderId === undefined ? undefined : await loadSalesOrder(context, orderId, request.signal, action);
+    const edit = action === 'edit' ? draft : undefined;
+    const copy = action === 'copy' ? draft : undefined;
     if (!valid()) return;
     cashierClosing.value = false;
-    cashierSession.value = { id: ++cashierSessionId, context, [action]: draft };
+    cashierSession.value = { id: ++cashierSessionId, context, edit, copy };
   } catch (error) {
     if (current !== scope.value || request.signal.aborted) return;
     if (orderId && scopeVerified.value) adminFeedback.actionError({ action: '加载', target: '订单', error });
