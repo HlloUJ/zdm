@@ -607,13 +607,28 @@ test('cashier checks all copied lines, permits partial stock correction and wait
   await review.getByPlaceholder('请输入备注').fill('再次下单保留');
   await review.getByRole('button', { name: '确认下单' }).click();
   await expect(page.getByText('订单中的商品信息有更新，或存在不可售商品及服务，请返回收银台确认并处理。')).toBeVisible();
-  const failure = page.locator('.t-dialog').filter({ hasText: '下单失败' }).last();
-  await expect.poll(() => failure.evaluate(element => {
+  const failure = page.locator('.t-dialog__position > .t-dialog').filter({ hasText: '下单失败' });
+  await expect(failure).toBeVisible();
+  // Measure the fixed overlay and dialog in the same CSS coordinate space, including on classic-scrollbar hosts.
+  const offsets = await failure.evaluate(async element => {
+    await Promise.all(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+    const mask = element.closest('.t-dialog__ctx')!.querySelector(':scope > .t-dialog__mask')!;
+    const viewport = document.createElement('div');
+    viewport.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+    document.body.appendChild(viewport);
+    const screen = viewport.getBoundingClientRect();
+    viewport.remove();
+    const overlay = mask.getBoundingClientRect();
     const box = element.getBoundingClientRect();
-    // Fixed dialogs use the layout viewport. innerWidth also counts the reserved scrollbar gutter.
-    const { clientWidth, clientHeight } = document.documentElement;
-    return Math.max(Math.abs(box.x + box.width / 2 - clientWidth / 2), Math.abs(box.y + box.height / 2 - clientHeight / 2));
-  })).toBeLessThanOrEqual(1);
+    return {
+      mask: Math.max(...(['left', 'top', 'right', 'bottom'] as const).map(edge => Math.abs(screen[edge] - overlay[edge]))),
+      horizontal: Math.abs(box.left + box.width / 2 - (overlay.left + overlay.width / 2)),
+      vertical: Math.abs(box.top + box.height / 2 - (overlay.top + overlay.height / 2)),
+    };
+  });
+  expect(offsets.mask).toBeLessThanOrEqual(1);
+  expect(offsets.horizontal).toBeLessThanOrEqual(1);
+  expect(offsets.vertical).toBeLessThanOrEqual(1);
   await expect(review).toBeVisible();
   expect(checks).toBe(3);
   await page.getByRole('button', { name: '返回收银台' }).click();
