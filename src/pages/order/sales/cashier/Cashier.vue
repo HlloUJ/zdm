@@ -104,6 +104,7 @@
         visible
         theme="danger"
         header="下单失败"
+        placement="center"
         :cancel-btn="null"
         :close-btn="false"
         :close-on-esc-keydown="false"
@@ -193,13 +194,8 @@ onBeforeUnmount(() => {
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat) return;
   if (blocked.value || props.closing || manualOpen.value || dragging.value || saving.value) return;
-  if (reviewOpen.value) {
-    if (document.querySelector('.cashier-checkout [data-open="true"]')) return;
-    event.preventDefault();
-    reviewOpen.value = false;
-    return;
-  }
-  if (catalogQuery.value?.closeSuggestions()) return;
+  if (reviewOpen.value && document.querySelector('.cashier-checkout [data-open="true"]')) return;
+  if (!reviewOpen.value && catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
   emit('exit');
 }

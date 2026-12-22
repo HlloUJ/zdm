@@ -282,7 +282,12 @@ test('cashier exits to the existing list, starts empty and clears the workspace 
   await expect(owner).toHaveValue('原型导购');
   await expect(review.getByRole('checkbox')).not.toBeChecked();
   await page.keyboard.press('Escape');
-  await expect(review).toBeHidden();
+  await expect(cashier).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  expect(submitted).toHaveLength(0);
+  await entry.click();
+  await expect(cashier.locator('[data-order-count]')).toContainText('0 项');
+  await addTable();
   await cashier.getByRole('button', { name: '定制', exact: true }).click();
   await orderButton.click();
   await expect(review.locator('.goods')).toContainText('定制');
@@ -602,6 +607,11 @@ test('cashier checks all copied lines, permits partial stock correction and wait
   await review.getByPlaceholder('请输入备注').fill('再次下单保留');
   await review.getByRole('button', { name: '确认下单' }).click();
   await expect(page.getByText('订单中的商品信息有更新，或存在不可售商品及服务，请返回收银台确认并处理。')).toBeVisible();
+  const failure = page.locator('.t-dialog').filter({ hasText: '下单失败' }).last();
+  await expect.poll(() => failure.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return Math.max(Math.abs(box.x + box.width / 2 - innerWidth / 2), Math.abs(box.y + box.height / 2 - innerHeight / 2));
+  })).toBeLessThanOrEqual(1);
   await expect(review).toBeVisible();
   expect(checks).toBe(3);
   await page.getByRole('button', { name: '返回收银台' }).click();

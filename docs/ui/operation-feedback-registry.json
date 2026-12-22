@@ -11053,10 +11053,10 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "5b99ec7b44bd01b00d55769ce28ae67ef8da1302f3101e98f0909e74efb0731d",
+      "sha256": "901d77f1f943dfe075fb01ac276d9861313013022033d26329e8bb53a5fd72ae",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "2d87f2fabac1a1a844d95e35baa63fa7e9648d02d21152eb07185337f1f987ed",
+          "script": "8b549ab36ee1854eda0ab7e87f37190be1c42b1352eafcf70fefc61894fd81ae",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
@@ -11265,10 +11265,10 @@
     {
       "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "360d2972e8d154784965863390b0c42254aa98442fe95401a62bfdfced9f0fdb",
+      "sha256": "cc569342bc1eee641d3ce8d35f9d738a5c818aef69ce96e31df1c2b3a3e24dc7",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "aff12c3ef76a4adc7213e1c639bb5db283816b922f53a5c88effb82d4887df09",
+          "script": "d19e59badda31d4bb6057f092dc7276ed10564e1b1f762604c564c76077c96cf",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
