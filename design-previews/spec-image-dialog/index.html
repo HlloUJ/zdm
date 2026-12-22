@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>编辑商品规格 · 5 版交互预览</title>
+<link href="./spec.css" rel="stylesheet">
+<style>
+html { overflow: hidden; scrollbar-gutter: auto }
+body { display: flex; flex-direction: column; background: var(--td-bg-color-container) }
+header,nav,aside { display: flex; align-items: center; flex-wrap: wrap }
+header { padding: 8px 20px; gap: 8px 20px; justify-content: space-between; border-bottom: 1px solid var(--td-component-stroke) }
+nav,aside{gap: 4px}
+b { font: var(--td-font-mark-medium); color: var(--td-text-color-primary) }
+a,button { border: 0; font: var(--td-font-body-medium); white-space: nowrap; color: var(--td-text-color-secondary); cursor: pointer; padding: 6px 10px; border-radius: var(--td-radius-medium); background: transparent; text-decoration: none }
+button:hover,a:hover { color: var(--td-brand-color) }
+button[aria-pressed=true] { background: var(--td-brand-color-light); color: var(--td-brand-color); font: var(--td-font-mark-medium) }
+iframe { border: 0; width: 100%; flex: 1; min-height: 0 }
+@media(max-width:1220px){b{display:none}header{padding:6px 8px;gap:4px}button,a{padding:4px 6px}}
+</style>
+</head>
+<body>
+<header title="顶部切换会重新载入示例。图片仅在当前页面预览。">
+  <b>规格图片预览</b>
+  <nav aria-label="布局方案"></nav>
+  <aside aria-label="图片层级"><button data-level="2">第二层 · 尺寸</button><button data-level="3">第三层 · 款式</button></aside>
+  <a target="_blank" rel="noopener">查看原图 ↗</a>
+</header>
+<iframe title="编辑商品规格模拟弹窗"></iframe>
+<script>
+const names = ['嵌入矩阵','左右对照','颜色分组','逐行清单','大图平铺'];
+const nav = document.querySelector('nav');
+names.forEach((name,i) => {
+  const button = document.createElement('button');
+  button.textContent = '0'+(i+1)+' '+name;
+  button.dataset.plan = i+1;
+  nav.append(button);
+});
+const frame = document.querySelector('iframe');
+function select() {
+  const [p,l] = location.hash.slice(1).split('-').map(Number);
+  const plan = names[p-1] ? p : 1;
+  const level = l === 3 ? 3 : 2;
+  for(const b of document.querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', b.dataset.plan ? +b.dataset.plan === plan : +b.dataset.level === level);
+    b.onclick = () => { location.hash = (b.dataset.plan || plan)+'-'+(b.dataset.level || level) };
+  }
+  document.title = '0'+ plan + ' ' + names[plan-1] + ' · ' + (level===2?'尺寸':'款式') + '图片';
+  document.querySelector('a').href = './0'+plan+'-'+level+'.png';
+  frame.src = './dialog.html?plan='+plan+'&level='+level;
+}
+window.addEventListener('hashchange',select);
+select();
+</script>
+</body>
+</html>
