@@ -459,6 +459,54 @@ test('copy fills checkout without the note, exits safely and creates a fresh ord
   }]);
 });
 
+test('cashier dims the whole unavailable row but keeps its reason and pending updates clear', async ({ page }) => {
+  await setup(page);
+  const original = salesOrderFixture(1);
+  await installSalesOrdersMock(page, [original]);
+  const states = [
+    { reason: '该商品已放入仓库', deleted: false },
+    { reason: '服务已停用', deleted: false },
+    { reason: '该商品已放入回收站', deleted: true },
+    { reason: '该商品已彻底删除', deleted: true },
+    { reason: '该规格已删除', deleted: true },
+    { reason: '服务已删除', deleted: true },
+    { reason: '商品名称、价格有更新', deleted: false, update: { reason: '商品名称、价格有更新' } },
+  ];
+  const lines = states.map(({ reason }, i) => {
+    const service = reason.startsWith('服务');
+    const product = (service ? 'service:' : 'finished:') + (i + 1);
+    return { lineId: String(i + 1), product, spec: service ? product : product + ':1', imageUrl: '/api/open/media/main',
+      manualEntry: false, name: '测试' + i, specification: service ? '单次服务' : '白色', quantity: 1, cents: 5200 };
+  });
+  await page.route('**/api/store/sales-orders/1/copy?**', route => route.fulfill({ json: { code: 0, data: {
+    id: original.id, number: original.number, version: 'v1', ownerAccountId: '', ownerName: '', contact: {}, note: '', lines,
+  } } }));
+  await page.route('**/api/store/sales-orders/cashier/check', route => route.fulfill({ json: {
+    code: 0, data: Object.fromEntries(lines.map(({ spec }, i) => [spec, states[i]])),
+  } }));
+  await page.goto(salesPage);
+  await page.locator('.order-card header').getByRole('button', { name: '操作' }).click();
+  await page.locator('.t-dropdown__item:visible').filter({ hasText: '复制开单' }).click();
+  const cashier = page.locator('.cashier');
+  await cashier.getByRole('button', { name: '下单', exact: true }).click();
+  for (const [i, state] of states.entries()) {
+    const row = cashier.locator('[data-order-line]').nth(i);
+    const reason = row.locator('.cashier-order-line__issue');
+    await expect(reason).toContainText(state.reason);
+    await expect(reason).toHaveCSS('opacity', '1');
+    await expect(reason).toHaveCSS('filter', 'none');
+    const product = row.locator('.cashier-order-line__product');
+    const pricing = row.locator('.cashier-order-line__pricing');
+    await expect(product.locator('img')).toBeVisible();
+    await expect(pricing.locator('input')).toBeVisible();
+    for (const area of [product, pricing]) {
+      await expect(area).toHaveCSS('filter', state.update ? 'none' : 'grayscale(1)');
+      await expect(area).toHaveCSS('opacity', state.update ? '1' : '0.45');
+    }
+    await expect(reason.getByRole('button', { name: '更新' })).toHaveCount(state.update ? 1 : 0);
+  }
+});
+
 test('cashier checks all copied lines, permits partial stock correction and waits for explicit return', async ({ page }) => {
   await setup(page);
   const original = salesOrderFixture(1);

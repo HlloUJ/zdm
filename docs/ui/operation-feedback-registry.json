@@ -11108,7 +11108,7 @@
     {
       "revision": "39482ebe790933db51beecef611a49fccda9b344",
       "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
-      "sha256": "8e60f6094efff1a40737f4abfea281bd7daff6133f9b1922bd370b8c802edbb5",
+      "sha256": "abf0e1609166fd3c1be9cc72487cd56da3f1ff76b725dd74317f605bd704c549",
       "pages": {
         "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
           "script": "e943c323c04bc01dc9547185ebbe8214832a0f13cb92932e3db50d3061ba248d",
@@ -11135,7 +11135,7 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
-      "sha256": "d4c1edecc4c2d8a1e869b9639270c7348feaca4e060bd7fc8bb56c8e01d12767",
+      "sha256": "83b4c407357690dd3b74a6354f1e63e090677530b8727c7702b234bdf8fa278f",
       "pages": {
         "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
           "script": "eacbc9ffc6b63b64d02e9138f323f93647cb0ecc9d5467ed8fdf41316867f097",

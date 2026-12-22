@@ -375,7 +375,7 @@
 .cashier-order-line__issue .ds-pull { cursor: inherit; }
 .cashier-order-line__issue .ds-grip { visibility: hidden; }
 .cashier-order-line--unavailable .cashier-order-line__product,
-.cashier-order-line--unavailable .cashier-order-line__subtotal {
+.cashier-order-line--unavailable .cashier-order-line__pricing {
   filter: grayscale(1);
   opacity: 0.45;
 }

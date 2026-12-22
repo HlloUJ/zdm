@@ -20,7 +20,11 @@
             :data-order-line="line.id"
             :data-order-spec="line.specId"
             class="cashier-order-line"
-            :class="{ 'cashier-order-line--unavailable': line.issue?.deleted }"
+            :class="{
+              'cashier-order-line--unavailable': line.issue?.deleted
+                || line.issue?.reason === '该商品已放入仓库'
+                || line.issue?.reason === '服务已停用',
+            }"
             :draggable="controlPointerLine !== line.id"
             tabindex="0"
             :aria-label="'移除 ' + line.name + ' ' + line.specification + '，按 Delete 键'"
