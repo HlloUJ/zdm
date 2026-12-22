@@ -78,6 +78,7 @@
 
           <BundleOrderPanel
             :editing="!!edit"
+            :issues="edit?.issues"
             :lines="order"
             :total="total"
             :drop-active="overZone === 'selected'"
@@ -136,8 +137,8 @@ const emit = defineEmits<{ exit: []; 'order-created': []; 'order-updated': [] }>
 const query = ref(defaultQuery());
 const order = ref<OrderLine[]>(props.edit?.lines.map(line => ({ ...line })) ?? []);
 const manualOpen = ref(false);
-const started = ref(false);
-const reviewOpen = ref(false);
+const started = ref(!!props.edit?.issues?.length);
+const reviewOpen = ref(started.value);
 const saving = ref(false);
 const readingCatalog = ref(false);
 const catalogError = ref('');

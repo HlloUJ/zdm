@@ -67,14 +67,13 @@
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
             </div>
-            <div v-if="order.showDetail || order.showPlan || order.actions.length" class="order-card__actions">
+            <div v-if="order.showDetail || order.actions.length" class="order-card__actions">
               <t-button
                 v-if="order.showDetail"
                 :theme="buttonTheme('view')"
                 variant="outline"
                 @click="emit('detail', order.id)"
               >详情</t-button>
-              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
               <t-dropdown
                 v-if="order.actions.length"
                 :options="order.actions"
@@ -84,7 +83,7 @@
                 placement="bottom-right"
                 trigger="click"
               >
-                <t-button :theme="buttonTheme('reset')" variant="outline">
+                <t-button :loading="checking?.(order.id)" :theme="buttonTheme('reset')" variant="outline">
                   操作<template #suffix><t-icon name="chevron-down" /></template>
                 </t-button>
               </t-dropdown>
@@ -198,6 +197,7 @@ import { salesActions, type SalesAction } from './resources';
 const props = defineProps<{
   rows: SalesOrder[];
   detailId?: string;
+  checking?: (id: string) => boolean;
   can: (status: Status, action: SalesAction) => boolean;
   loading: boolean;
   error: string;
@@ -219,9 +219,13 @@ const emit = defineEmits<{
   expandChange: [id: string];
   detail: [id: string];
   edit: [id: string];
+  confirm: [id: string];
   back: [];
 }>();
 function onAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {
+    emit('confirm', order.id);
+  }
   if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {
     emit('edit', order.id);
   }
@@ -239,7 +243,6 @@ function menuActions(order: SalesOrder, canDispatch: boolean) {
   ids.push('copy');
   if (order.status !== 'cancelled') ids.push('receipt');
   ids.push('refund');
-  if (canDispatch) ids.push('supply');
   if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');
   return ids.filter((id) => props.can(order.status, id))
     .map((value) => ({ value, content: actionLabels.get(value) }));

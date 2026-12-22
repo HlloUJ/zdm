@@ -80,7 +80,9 @@ async function setup(page: Page, status: string, sourceStatus = 'selling', detai
     }),
   );
   await page.route('**/api/admin/slabs/action-check', (route) => route.fulfill({ json: { code: 0, data: true } }));
+  const initialList = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/admin/slabs');
   await page.goto(productWarehouseUrl('/slab-management'));
+  expect((await initialList).ok()).toBe(true);
   await expect(page.getByRole('main').getByText('协同大板', { exact: true })).toBeVisible();
 }
 for (const status of ['soldOut', 'recycle']) {

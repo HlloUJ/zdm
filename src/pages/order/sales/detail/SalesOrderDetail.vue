@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { TagProps } from 'tdesign-vue-next';
 import { Icon } from 'tdesign-icons-vue-next';
 import CopyIconButton from '@/components/CopyIconButton.vue';
 import { AdminMediaPreviewDialog } from '@/components/foundation';
@@ -18,8 +17,6 @@ import { orderLineGroup } from '../lineOrder';
 import OrderLinePhoto from '../OrderLinePhoto.vue';
 import ClippedText from './ClippedText.vue';
 import ProductTags from './ProductTags.vue';
-import LogisticsTrace from './LogisticsTrace.vue';
-import { exampleCases, exampleCustomRecords, exampleShipments } from './exampleRecords';
 
 const props = defineProps<{
   order: SalesOrder;
@@ -67,42 +64,16 @@ function move(index: number) {
   document.getElementById('line-' + next.id)?.focus();
 }
 
-const caseTags = {
-  退货: { theme: 'warning' },
-  换货: { theme: 'primary' },
-  维修: { color: '#6941b8' },
-} satisfies Record<string, Pick<TagProps, 'theme' | 'color'>>;
-const summaries = computed(() => Object.fromEntries(goods.value.map((p) => [p.id, exampleCases(p)])));
-const hasCases = computed(() => goods.value.some((p) => summaries.value[p.id].cases.length));
-const hasReturns = computed(() => goods.value.some((p) => summaries.value[p.id].returned));
-const current = computed(() => summaries.value[item.value.id]);
-const customRecords = computed(() => exampleCustomRecords(item.value));
-const shipments = computed(() => exampleShipments(item.value.shipped));
-const detailTab = ref('after-sales');
 const dialog = ref('');
-const viewing = ref<{ id: string; state: string; time: string; info: string; quantity?: number }>();
-watch(
-  item,
-  (line) => {
-    preview.value = false;
-    dialog.value = '';
-    detailTab.value =
-      line?.customized && !current.value.cases.length && customRecords.value.length ? 'custom' : 'after-sales';
-  },
-  { immediate: true },
-);
-function showRecord(title: string, record: typeof viewing.value) {
-  viewing.value = record;
-  dialog.value = title + '（示例）';
-}
+watch(item, () => {
+  preview.value = false;
+  dialog.value = '';
+});
 function onAction(option: { value?: unknown }) {
   const action = props.actions.find((a) => a.value === option.value);
   if (!action) return;
   if (action.value === 'edit') emit('edit');
-  else {
-    viewing.value = undefined;
-    dialog.value = action.content || '更多操作';
-  }
+  else dialog.value = action.content || '更多操作';
 }
 </script>
 <template>
@@ -161,15 +132,13 @@ function onAction(option: { value?: unknown }) {
         </div>
       </section>
       <div class="columns">
-        <section class="panel catalog" :class="{ 'with-cases': hasCases, 'with-returns': hasReturns }">
+        <section class="panel catalog">
           <div class="row title">
             <h2>商品清单</h2>
-            <span class="sub">{{ goods.length }} 项，共 {{ order.quantity }} 件</span
-            ><span v-if="hasCases" class="push sub">售后、已退数为示例</span>
+            <span class="sub">{{ goods.length }} 项，共 {{ order.quantity }} 件</span>
           </div>
           <div class="line labels">
-            <span>商品信息</span><span>发货进度</span><span v-if="hasCases">售后</span
-            ><span v-if="hasReturns">已退数</span>
+            <span>商品信息</span><span>发货进度</span>
           </div>
           <div role="listbox" aria-label="商品清单" aria-controls="product-detail">
             <div
@@ -211,24 +180,6 @@ function onAction(option: { value?: unknown }) {
                 ><span class="sent-count">{{ p.shipped }}</span> / {{ quantity(p) }}</span
               >
               <span v-else class="progress unsent" :aria-label="'未发，共 ' + quantity(p) + ' 件'">未发</span>
-              <div v-if="hasCases" class="case-count">
-                <t-tooltip v-if="summaries[p.id].cases.length" placement="bottom" :delay="120" destroy-on-close>
-                  <template #content>
-                    <div class="sales-order-case-tip">
-                      <strong>售后共 {{ summaries[p.id].cases.length }} 次</strong>
-                      <div v-for="g in summaries[p.id].groups" :key="g.kind">
-                        <span>{{ g.kind }}</span><span>{{ g.total }} 次</span
-                        ><span>{{ g.pending ? g.pending + ' 次处理中' : '已完成' }}</span>
-                      </div>
-                    </div>
-                  </template>
-                  <span class="case-summary">{{ summaries[p.id].cases.length }} 次</span>
-                </t-tooltip>
-                <span v-else class="empty-count">—</span>
-              </div>
-              <span v-if="hasReturns" class="returned" :class="{ 'empty-count': !summaries[p.id].returned }">{{
-                summaries[p.id].returned || '—'
-              }}</span>
             </div>
           </div>
         </section>
@@ -270,61 +221,18 @@ function onAction(option: { value?: unknown }) {
             <span>{{ quantity(item) ? serviceProgress(item).label : '已取消' }}</span>
           </section>
           <section v-else class="case-history" aria-label="商品业务记录">
-            <t-tabs v-model="detailTab" :key="item.id">
-              <template #action>
-                <div class="case-meta">
-                  <span v-if="detailTab === 'after-sales' && current.active" class="wait"
-                    >{{ current.active }} 次处理中</span
-                  ><span>示例数据</span>
-                </div>
-              </template>
+            <t-tabs default-value="logistics">
               <t-tab-panel value="logistics" destroy-on-hide>
                 <template #label><span class="case-label">物流</span></template>
-                <t-empty v-if="!shipments.length" size="small" title="暂无物流信息" />
-                <LogisticsTrace v-else :shipments="shipments" />
+                <t-empty size="small" title="暂无物流信息" />
               </t-tab-panel>
               <t-tab-panel value="after-sales" destroy-on-hide>
-                <template #label
-                  ><span class="case-label">售后 ({{ current.cases.length }})</span></template
-                >
-                <t-empty v-if="!current.cases.length" size="small" title="暂无售后记录" />
-                <div v-else class="case-line labels">
-                  <span>售后单号</span><span>售后类型</span><span>数量</span><span>申请时间</span><span>状态</span
-                  ><span>操作</span>
-                </div>
-                <div v-for="r in current.cases" :key="r.id" class="case-line case-row">
-                  <span>{{ r.id }}</span>
-                  <span class="case-kind">
-                    <t-tag size="small" variant="light" v-bind="caseTags[r.kind]">{{ r.kind }}</t-tag>
-                  </span>
-                  <span>{{ r.quantity }} 件</span>
-                  <span>2026-{{ r.time }}</span
-                  ><span :class="r.tone === 'active' ? 'wait' : 'done'">{{ r.state }}</span>
-                  <span
-                    ><t-button theme="primary" variant="text" size="small" @click="showRecord('售后详情', r)"
-                      >详情</t-button
-                    ></span
-                  >
-                </div>
+                <template #label><span class="case-label">售后 (0)</span></template>
+                <t-empty size="small" title="暂无售后记录" />
               </t-tab-panel>
               <t-tab-panel v-if="item.customized" value="custom" destroy-on-hide>
                 <template #label><span class="case-label">定制</span></template>
-                <div v-for="r in customRecords" :key="r.id" class="custom-record">
-                  <div class="row">
-                    <span class="custom-status" :class="r.tone">{{ r.state }}</span>
-                    <span class="sub">更新于 2026-{{ r.time }}</span>
-                    <t-button
-                      class="push"
-                      theme="primary"
-                      variant="text"
-                      size="small"
-                      @click="showRecord('定制记录', r)"
-                      >查看记录<Icon name="chevron-right"
-                    /></t-button>
-                  </div>
-                  <div class="custom-note">{{ r.info }}</div>
-                </div>
-                <t-empty v-if="!customRecords.length" size="small" title="暂无定制记录" />
+                <t-empty size="small" title="暂无定制记录" />
               </t-tab-panel>
             </t-tabs>
           </section>
@@ -337,13 +245,7 @@ function onAction(option: { value?: unknown }) {
   </AdminMediaPreviewDialog>
   <t-dialog :visible="!!dialog" :header="dialog" :footer="false" width="560px" @close="dialog = ''">
     <div class="sales-order-record">
-      <template v-if="viewing">
-        <strong>{{ viewing.state }}</strong><span>{{ viewing.time }}</span>
-        <div>{{ viewing.id }}</div>
-        <div>{{ viewing.info }}</div>
-        <div>{{ item.name }}　× {{ viewing.quantity ?? quantity(item) }}</div>
-      </template>
-      <template v-else>{{ order.number }}　此操作暂未接入，未提交业务数据。</template>
+      {{ order.number }}　此操作暂未接入，未提交业务数据。
       <t-button theme="default" @click="dialog = ''">关闭</t-button>
     </div>
   </t-dialog>
