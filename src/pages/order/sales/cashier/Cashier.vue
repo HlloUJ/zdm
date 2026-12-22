@@ -138,7 +138,7 @@ import type { Checkout, EditOrder } from './api';
 import { OperationBlockedError } from '@/services/http';
 import { checkSalesLines, createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
-  catalogOrderLine, defaultQuery, maxQuantity, specName,
+  catalogOrderLine, catalogPicture, defaultQuery, maxQuantity, specName,
   type ManualEntry, type OrderLine, type Product, type Query, type Spec,
 } from './model';
 import '@/pages/store-bundles/editor/editor.css';
@@ -259,7 +259,7 @@ async function updateLine(id: string) {
         line.specification = update.specification;
         line.imageUrl = update.imageUrl;
         line.specImageUrl = update.specImageUrl;
-        line.picture = { url: update.specImageUrl || update.imageUrl || defaultProductImage };
+        line.picture = catalogPicture(line);
         line.quantityLimit = update.stock ?? line.quantityLimit;
       }
     }

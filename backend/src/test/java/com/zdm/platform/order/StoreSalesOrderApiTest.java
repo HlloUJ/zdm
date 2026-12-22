@@ -391,6 +391,93 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory"})
   @org.springframework.transaction.annotation.Transactional
+  void cashierAndStoreDetailResolveTheSameLayeredPhotos(String type) throws Exception {
+    long product = 960050;
+    String domain = type.toUpperCase(java.util.Locale.ROOT) + "_PRODUCT";
+    jdbc.update("""
+        INSERT INTO %s_products(id,name,total_stock,source_status,status)
+        VALUES(?,'分层规格取图测试',8,'selling','selling')
+        """.formatted(type), product);
+    jdbc.update("""
+        INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id)
+        VALUES(UUID(),1,?,?,'selling',1)
+        """.formatted(type, type), STORE, product);
+    var urls = new String[8];
+    for (int i = 0; i < 8; i++) {
+      long sku = 960051 + i;
+      long media = 960061 + i;
+      String first = "选项" + (1 + i / 4), second = "尺寸" + (1 + i / 2 % 2), third = "属性" + (1 + i % 2);
+      jdbc.update("""
+          INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,sku_order,
+            display_mode,sales_attributes,spec_group_ids)
+          VALUES(?,?,?,1,10,?,'layered',JSON_OBJECT('attribute_57',?,'attribute_58',?,'attribute_59',?),
+            JSON_OBJECT('attribute_57',?,'attribute_58',?,'attribute_59',?))
+          """.formatted(type, type), sku, product, String.join(" / ", first, second, third), i,
+          first, second, third, "first-" + i / 4, "second-" + i / 2 % 2, "third-" + i % 2);
+      jdbc.update("""
+          INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+          VALUES(?,?,?,100,'manual',1)
+          """.formatted(type), STORE, product, sku);
+      String publicId = java.util.UUID.randomUUID().toString();
+      jdbc.update("""
+          INSERT INTO media_assets(id,public_id,storage_key,media_type,mime_type,owner_client_code)
+          VALUES(?,?,?,'image','image/png','supply-chain')
+          """, media, publicId, "layered-" + sku);
+      urls[i] = "/api/open/media/" + publicId;
+      addSpecPhoto(domain, product, media, "specSku:" + sku + ":attribute_59");
+    }
+    assertStoreAndCashierPhotos(type, product, urls);
+
+    // The same second-layer value can have a photo under one parent and no photo under another.
+    jdbc.update("DELETE FROM media_references WHERE business_domain=? AND business_id=?", domain, product);
+    addSpecPhoto(domain, product, 960061, "specSku:960051:attribute_58");
+    addSpecPhoto(domain, product, 960061, "specSku:960052:attribute_58");
+    addSpecPhoto(domain, product, 960063, "specGroup:second-1");
+    assertStoreAndCashierPhotos(type, product, urls[0], urls[0], urls[2], urls[2], null, null, urls[2], urls[2]);
+
+    jdbc.update("DELETE FROM media_references WHERE business_domain=? AND business_id=?", domain, product);
+    addSpecPhoto(domain, product, 960061, "specGroup:first-0");
+    assertStoreAndCashierPhotos(type, product, urls[0], urls[0], urls[0], urls[0], null, null, null, null);
+
+    // A direct product ID bypasses keyword matching, but still requires this store's listing.
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(get(BASE + "/cashier/catalog")
+            .param("context", "1:96002:96001").param("product", type + ":" + product))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty())
+        .andExpect(jsonPath("$.data.pairings").isEmpty());
+  }
+
+  private void addSpecPhoto(String domain, long product, long media, String key) {
+    jdbc.update("""
+        INSERT INTO media_references(media_id,business_domain,business_id,field_key,owner_client_code)
+        VALUES(?,?,?,?,'supply-chain')
+        """, media, domain, product, key);
+  }
+
+  private void assertStoreAndCashierPhotos(String type, long product, String... urls) throws Exception {
+    var detail = mvc.perform(get("/api/admin/store-" + type + "-products/" + product))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.skus.length()").value(urls.length));
+    var cashier = mvc.perform(get(BASE + "/cashier/catalog")
+            .param("context", "1:96001:96001").param("keyword", "分层规格取图测试"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].specs.length()").value(urls.length));
+    for (int i = 0; i < urls.length; i++) {
+      String row = "$.data.skus[" + i + "]";
+      String spec = "$.data.products[0].specs[" + i + "]";
+      detail.andExpect(jsonPath(row + ".skuId").value(960051 + i));
+      cashier.andExpect(jsonPath(spec + ".id").value(type + ":" + product + ":" + (960051 + i)));
+      if (urls[i] == null) {
+        detail.andExpect(jsonPath(row + ".specImage").doesNotExist());
+        cashier.andExpect(jsonPath(spec + ".specImageUrl").doesNotExist());
+      } else {
+        detail.andExpect(jsonPath(row + ".specImage.url").value(urls[i]));
+        cashier.andExpect(jsonPath(spec + ".specImageUrl").value(urls[i]));
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  @org.springframework.transaction.annotation.Transactional
   void cashierSellsRetainedSpecsUsingOnlyTheCurrentStoresStockAndPrice(String type) throws Exception {
     String context = "1:96001:96001";
     String key = type + ":960031";

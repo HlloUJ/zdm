@@ -14557,6 +14557,42 @@
       "beforeChanges": {
         "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
       }
+    },
+    {
+      "source": "src/pages/order/sales/cashier/Cashier.vue",
+      "sha256": "2e4e7aa9d5b2372ea9496f0e65d561734b2d5f7c3bf109d2e30be398a90d8817",
+      "pages": {
+        "src/pages/order/sales/cashier/Cashier.vue": {
+          "script": "69c6aeff2f1faea704cabe513f4f93871caee2e9dbdd5b1b3deb6e4be178c63b",
+          "actions": {
+            "add → addManualEntry": "form",
+            "add → addSpec": "view",
+            "back → reviewOpen = false": "view",
+            "click → applySearch(query)": "query",
+            "click → emit('exit')": "view",
+            "confirm → confirmOrder": "form",
+            "customize → setCustomization": "form",
+            "drag-end → clearDrag": "view",
+            "drag-leave → leaveDropZone($event, 'selected')": "view",
+            "drag-over → allowDrop($event, 'selected')": "view",
+            "drag-start → startCatalogDrag": "view",
+            "drag-start → startOrderDrag": "view",
+            "dragleave → leaveDropZone($event, 'catalog')": "view",
+            "dragover → allowDrop($event, 'catalog')": "view",
+            "drop → dropSpec($event, 'catalog')": "form",
+            "drop-spec → dropSpec($event, 'selected')": "form",
+            "manual-add → openManualDialog": "form",
+            "quantity → setOrderQuantity": "form",
+            "remove → remove": "view",
+            "review → startReview": "query",
+            "search → applySearch": "query",
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
     }
   ]
 }

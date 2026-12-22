@@ -1,3 +1,5 @@
+import defaultProductImage from '@/pages/store-services/default-image.png';
+
 export type Picture = { url: string } | { icon: 'install' };
 export type ProductKind = '成品现货' | '配件' | '服务';
 
@@ -70,18 +72,23 @@ export const specName = (spec: Spec) => spec.values.join(' / ');
 export const maxQuantity = (spec: Spec) => spec.cents == null ? 0 : spec.stock ?? 1;
 export const defaultQuery = (): Query => ({ keyword: '' });
 
+export function catalogPicture({ kind, imageUrl, specImageUrl }: Pick<OrderLine, 'kind' | 'imageUrl' | 'specImageUrl'>): Picture {
+  const url = specImageUrl || imageUrl;
+  if (url) return { url };
+  return kind === '服务' ? { icon: 'install' } : { url: defaultProductImage };
+}
+
 export function catalogOrderLine(product: Product, spec: Spec): OrderLine {
   if (spec.cents == null || maxQuantity(spec) <= 0) throw new Error('该规格已不可售');
+  const source = { kind: product.kind, imageUrl: product.imageUrl, specImageUrl: spec.specImageUrl };
   return {
     id: spec.id,
     productId: product.id,
     specId: spec.id,
-    kind: product.kind,
     name: product.name,
     specification: specName(spec),
-    imageUrl: product.imageUrl,
-    specImageUrl: spec.specImageUrl,
-    picture: spec.specImageUrl ? { url: spec.specImageUrl } : product.picture,
+    ...source,
+    picture: catalogPicture(source),
     cents: spec.cents,
     quantity: 1,
     quantityLimit: maxQuantity(spec),
