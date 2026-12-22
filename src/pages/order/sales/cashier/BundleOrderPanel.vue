@@ -20,7 +20,7 @@
             :data-order-line="line.id"
             :data-order-spec="line.specId"
             class="cashier-order-line"
-            :class="{ 'cashier-order-line--unavailable': line.issue }"
+            :class="{ 'cashier-order-line--unavailable': line.issue?.deleted }"
             :draggable="controlPointerLine !== line.id"
             tabindex="0"
             :aria-label="'移除 ' + line.name + ' ' + line.specification + '，按 Delete 键'"
@@ -34,7 +34,8 @@
           >
             <div v-if="line.issue" class="cashier-order-line__issue cashier-issue" role="alert">
               <span class="ds-pull"><DragMoveIcon class="ds-grip" aria-hidden="true" />{{ line.issue.reason }}</span>
-              <t-button size="small" theme="default" variant="text" data-order-control @click="$emit('remove', line.id)">移除</t-button>
+              <t-button v-if="line.issue.update && !line.issue.available" size="small" theme="primary" variant="text"
+                :disabled="checking" data-order-control @click="$emit('update', line.id)">更新</t-button>
             </div>
             <div class="cashier-order-line__product">
               <div class="ds-pull">
@@ -84,7 +85,7 @@
                 :max="line.quantityLimit"
                 :step="1"
                 :decimal-places="0"
-                :disabled="line.fixedQuantity || (!!line.issue && !line.issue.available)"
+                :disabled="line.fixedQuantity || (!!line.issue && !line.issue.available && !line.issue.update)"
                 size="small"
                 align="center"
                 :aria-label="line.name + ' ' + line.specification + ' 数量'"
@@ -112,7 +113,6 @@
         <output class="number" data-order-total aria-label="订单总价">{{ lines.length ? money(total) : '-' }}</output>
       </div>
       <div class="cashier-order-actions">
-        <span v-if="unavailable" class="cashier-issue">存在不可用商品，请处理后再下单</span>
         <t-button class="cashier-order-actions__submit" size="large" :loading="checking" :disabled="!lines.length || unavailable || checking" @click="$emit('review')">
           <template #icon><FileAddIcon aria-hidden="true" /></template>
           {{ editing ? '核对订单' : '下单' }}
@@ -138,6 +138,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   remove: [id: string];
+  update: [id: string];
   quantity: [id: string, value: string | number];
   customize: [id: string, customized: boolean];
   'manual-add': [];

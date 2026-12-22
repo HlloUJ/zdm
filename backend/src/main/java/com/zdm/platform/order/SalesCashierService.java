@@ -45,8 +45,12 @@ public class SalesCashierService {
   record Contact(String name, String phone, String recipientName, String recipientPhone,
       String regionCode, String region, String detail) {}
   record Check(String context, List<LineInput> lines) {}
-  record Issue(String reason, Integer available) {
-    Issue(String reason) { this(reason, null); }
+  // Client display values are only for comparison. Order snapshots still come from the catalog.
+  record Shown(String name, String specification, String imageUrl, String specImageUrl) {}
+  record Change(String reason, String name, String specification, String imageUrl, String specImageUrl,
+                long cents, Integer stock) {}
+  record Issue(String reason, Integer available, boolean deleted, Change update) {
+    Issue(String reason) { this(reason, null, false, null); }
   }
   static final class UnavailableLine extends IllegalArgumentException {
     UnavailableLine(String message) { super(message); }
@@ -56,13 +60,13 @@ public class SalesCashierService {
   record CustomerCheck(boolean found, String name, long purchases) {}
   private record Customer(long id, String name) {}
   record LineInput(String product, String spec, Long cents, Integer quantity, boolean customized,
-                   String name, String specification, Long imageId, Long lineId, Long copiedLineId) {}
+                   String name, String specification, Long imageId, Long lineId, Long copiedLineId, Shown shown) {}
   record EditInput(String context, String version, Long ownerAccountId, String note, List<LineInput> lines,
                    Contact contact) {}
   record EditOrder(String id, String number, String version, String ownerAccountId, String ownerName, String note,
                    Contact contact, List<EditLine> lines) {}
   record EditLine(String lineId, String product, String spec, String name, String specification, String imageUrl,
-                  long cents, int quantity, boolean customized, boolean manualEntry) {}
+                  long cents, int quantity, boolean customized, boolean manualEntry, String specImageUrl) {}
   private record Header(String status, String number, LocalDateTime version, long owner, String ownerName, Long customer,
                         String note, Contact contact) {}
   private record SavedLine(long id, Line line, boolean manual, boolean fulfilled) {
@@ -73,7 +77,7 @@ public class SalesCashierService {
 
     EditLine forEdit() {
       return new EditLine(Long.toString(id), line.product() == null ? null : line.product().value(), spec(),
-          line.name(), line.specification(), line.imageUrl(), line.cents(), line.quantity(), line.customized(), manual);
+          line.name(), line.specification(), line.imageUrl(), line.cents(), line.quantity(), line.customized(), manual, null);
     }
   }
 
@@ -347,7 +351,8 @@ public class SalesCashierService {
       if (spec == null) return original;
       String image = original.product().startsWith("service:") && product.unavailable() != null ? original.imageUrl() : product.imageUrl();
       return new EditLine(original.lineId(), original.product(), original.spec(), product.name(), spec.description(),
-          image, spec.cents() == null ? original.cents() : spec.cents(), original.quantity(), original.customized(), false);
+          image, spec.cents() == null ? original.cents() : spec.cents(), original.quantity(), original.customized(), false,
+          spec.specImageUrl());
     }).toList();
     boolean ownerValid = (store.employeeId() == null && store.accountId().equals(order.owner()))
         || !jdbc.queryForList(OWNER_QUERY + " AND e.account_id=?", store.clientCode(), store.tenantId(),
@@ -379,20 +384,37 @@ public class SalesCashierService {
 
   private static Issue issue(LineInput line, SalesCashierCatalog.Selection product) {
     boolean service = line.product().startsWith("service:");
-    if (product == null) return new Issue(service ? "服务已删除" : "商品已删除");
-    if (product.unavailable() != null) return new Issue(product.unavailable());
+    if (product == null) return new Issue(service ? "服务已删除" : "该商品已彻底删除", null, true, null);
+    if (product.unavailable() != null) return new Issue(product.unavailable(), null, product.deleted(), null);
     var spec = product.specs().get(line.spec());
-    if (spec == null) return new Issue(service ? "服务已删除" : "该规格已删除");
+    if (spec == null) return new Issue(service ? "服务已删除" : "该规格已删除", null, true, null);
     if (spec.price() == null) return new Issue("未设置销售价");
     if (spec.cents() == null) return new Issue("销售价异常");
-    if (!spec.cents().equals(line.cents())) {
-      return new Issue(service ? "销售价已变化，请重新选择该服务" : "销售价已变化，请重新选择该规格");
+    if (!service && (spec.stock() == null || spec.stock() <= 0)) return new Issue("暂无库存");
+    Change update = change(line, product.name(), spec.description(), product.imageUrl(), spec.specImageUrl(),
+        spec.cents(), spec.stock());
+    if (!service && line.quantity() > spec.stock()) {
+      return new Issue("库存不足，当前库存仅 " + spec.stock() + " 件", spec.stock(), false, update);
     }
-    if (!service) {
-      if (spec.stock() == null || spec.stock() <= 0) return new Issue("暂无库存");
-      if (line.quantity() > spec.stock()) return new Issue("库存不足，当前库存仅 " + spec.stock() + " 件", spec.stock());
+    return update == null ? null : new Issue(update.reason(), null, false, update);
+  }
+
+  private static Change change(LineInput line, String name, String specification, String image, String specImage,
+                               Long cents, Integer stock) {
+    List<String> fields = new ArrayList<>();
+    Shown shown = line.shown();
+    if (shown != null && stock != null) {
+      String before = shown.specImageUrl() != null ? shown.specImageUrl() : shown.imageUrl();
+      boolean pictureChanged = !Objects.equals(before, specImage != null ? specImage : image);
+      boolean specPicture = shown.specImageUrl() != null || specImage != null;
+      if (!Objects.equals(shown.name(), name)) fields.add("商品名称");
+      if (pictureChanged && !specPicture) fields.add("商品图片");
+      if (!Objects.equals(shown.specification(), specification)) fields.add("规格信息");
+      if (pictureChanged && specPicture) fields.add("规格图片");
     }
-    return null;
+    if (!cents.equals(line.cents())) fields.add("价格");
+    return fields.isEmpty() ? null : new Change(String.join("、", fields) + "有更新", name, specification,
+        image, specImage, cents, stock);
   }
 
   private long customerForOrderEdit(CurrentIdentity store, Header order, long owner, Contact contact) {
@@ -564,6 +586,10 @@ public class SalesCashierService {
         if (!cents.equals(spec.cents())) throw new UnavailableLine(product.name() + " 的单价已变化，请重新选择该规格");
         int allowed = spec.stock() == null ? 1 : spec.stock();
         if (quantity > allowed) throw new UnavailableLine(product.name() + " 的数量超过当前可售数量");
+        if (input.shown() != null && saved.isEmpty() && change(input, product.name(), spec.description(),
+            product.imageUrl(), spec.specImageUrl(), spec.cents(), spec.stock()) != null) {
+          throw new UnavailableLine(product.name() + " 的商品信息有更新");
+        }
         var key = ProductKey.parse(product.id());
         Long sku = spec.stock() == null ? null : Long.valueOf(spec.id().substring(spec.id().lastIndexOf(':') + 1));
         line = new Line(key, sku, sku == null ? product.displayId() : sku.toString(), product.name(),

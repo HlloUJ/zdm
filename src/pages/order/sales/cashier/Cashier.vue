@@ -87,6 +87,7 @@
             @quantity="setOrderQuantity"
             @customize="setCustomization"
             @remove="remove"
+            @update="updateLine"
             @review="startReview"
             @manual-add="openManualDialog"
             @drag-start="startOrderDrag"
@@ -109,7 +110,7 @@
         :close-on-overlay-click="false"
         :confirm-btn="{ content: '返回收银台', loading: checking }"
         @confirm="returnToCashier"
-      >订单包含不可售商品或服务，请返回收银台确认，并调整不可售商品</t-dialog>
+      >订单中的商品信息有更新，或存在不可售商品及服务，请返回收银台确认并处理。</t-dialog>
       <ManualEntryDialog
         v-model:visible="manualOpen"
         :selected-lines="order"
@@ -215,7 +216,7 @@ function openManualDialog() {
   catalogQuery.value?.closeSuggestions();
   manualOpen.value = true;
 }
-async function checkSelected() {
+async function checkSelected(notify = false) {
   checking.value = true;
   const lines = order.value.slice();
   const quantities = lines.map(line => line.quantity);
@@ -226,14 +227,48 @@ async function checkSelected() {
         || lines.some((line, i) => line !== order.value[i] || line.quantity !== quantities[i])) return false;
     for (const line of lines) {
       const issue = line.specId ? issues[line.specId]
-        : line.manualEntry === false ? { reason: '商品已删除', available: null } : undefined;
+        : line.manualEntry === false ? { reason: '该商品已彻底删除', available: null, deleted: true } : undefined;
       if (issue) line.issue = issue;
       else delete line.issue;
     }
-    return !lines.some(line => line.issue);
+    const valid = !lines.some(line => line.issue);
+    if (!valid && notify) adminFeedback.warning('商品信息有更新，请处理后再下单');
+    return valid;
   } catch (error) {
     if (active) adminFeedback.actionError({ action: '校验', target: '已选商品', error });
     return false;
+  } finally {
+    checking.value = false;
+  }
+}
+async function updateLine(id: string) {
+  const line = order.value.find(item => item.id === id);
+  if (checking.value || !line?.specId || !line.issue?.update || line.issue.available) return;
+  checking.value = true;
+  const quantity = line.quantity;
+  try {
+    const issues = await checkSalesLines(props.context, [line]);
+    if (!active || props.closing || !order.value.includes(line) || line.quantity !== quantity) return;
+    const issue = issues[line.specId];
+    if (issue && (!issue.update || issue.available)) {
+      line.issue = issue;
+      return;
+    }
+    const update = issue?.update;
+    if (update) {
+      line.cents = update.cents;
+      if (line.kind !== '服务') {
+        line.name = update.name;
+        line.specification = update.specification;
+        line.imageUrl = update.imageUrl;
+        line.specImageUrl = update.specImageUrl;
+        line.picture = { url: update.specImageUrl || update.imageUrl || defaultProductImage };
+        line.quantityLimit = update.stock ?? line.quantityLimit;
+      }
+    }
+    delete line.issue;
+  } catch (error) {
+    if (active) adminFeedback.actionError({ action: '更新', target: '商品信息', error });
   } finally {
     checking.value = false;
   }
@@ -248,7 +283,7 @@ async function returnToCashier() {
 async function startReview() {
   if (checking.value || !order.value.length || order.value.some(line => line.issue)) return;
   catalogQuery.value?.closeSuggestions();
-  if (!props.edit && !await checkSelected()) return;
+  if (!props.edit && !await checkSelected(true)) return;
   started.value = true;
   reviewOpen.value = true;
 }
@@ -309,11 +344,13 @@ function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.id === id);
   const amount = Number(value);
   if (line && !line.fixedQuantity && Number.isSafeInteger(amount) && amount > 0) {
-    if (line.issue && !line.issue.available) return;
+    if (line.issue && !line.issue.available && !line.issue.update) return;
     line.quantity = Math.min(amount, line.quantityLimit ?? amount);
     if (line.issue?.available && line.quantity <= line.issue.available) {
       line.quantityLimit = line.issue.available;
-      delete line.issue;
+      const update = line.issue.update;
+      if (update) line.issue = { reason: update.reason, available: null, update };
+      else delete line.issue;
     }
   }
 }

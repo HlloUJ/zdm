@@ -11053,10 +11053,10 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "e0cf87cd318848c504884b137d16840315c2df0e2d850537fb4136059a626379",
+      "sha256": "5b99ec7b44bd01b00d55769ce28ae67ef8da1302f3101e98f0909e74efb0731d",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "8637e1b76c3e2325cbefd6a76f0f1623e0d0bebf16cbc9301e86854e5e239c2a",
+          "script": "2d87f2fabac1a1a844d95e35baa63fa7e9648d02d21152eb07185337f1f987ed",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
@@ -11080,7 +11080,8 @@
             "review → startReview": "query",
             "search → applySearch": "query",
             "select → selectSearchProduct": "query",
-            "confirm → returnToCashier": "view"
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
           }
         }
       },
@@ -11107,10 +11108,10 @@
     {
       "revision": "39482ebe790933db51beecef611a49fccda9b344",
       "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
-      "sha256": "37b7d5c61d298b439b18265c98a27bd8c37a8828e0dbeebd2f9a074cc728ced7",
+      "sha256": "8e60f6094efff1a40737f4abfea281bd7daff6133f9b1922bd370b8c802edbb5",
       "pages": {
         "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
-          "script": "b38ffd03fac26612e5a299d42002c548face96e25ccf3277a084c598bcb43f56",
+          "script": "e943c323c04bc01dc9547185ebbe8214832a0f13cb92932e3db50d3061ba248d",
           "actions": {
             "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
             "click → $emit('customize', line.id, !line.customized)": "view",
@@ -11125,7 +11126,7 @@
             "pointercancel → controlPointerLine = null": "view",
             "pointerdown → startRowPointer($event, line.id)": "view",
             "pointerup → controlPointerLine = null": "view",
-            "click → $emit('remove', line.id)": "view"
+            "click → $emit('update', line.id)": "query"
           }
         }
       },
@@ -11134,10 +11135,10 @@
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
-      "sha256": "861d7ac652b8284db1ce38272370a49920c50671f145e55412dca7ae3b8143ae",
+      "sha256": "d4c1edecc4c2d8a1e869b9639270c7348feaca4e060bd7fc8bb56c8e01d12767",
       "pages": {
         "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
-          "script": "a0830f7d1e8c87c3e4d2705333ea5cfe02665b78bebb6326b49ba28df92476da",
+          "script": "eacbc9ffc6b63b64d02e9138f323f93647cb0ecc9d5467ed8fdf41316867f097",
           "actions": {
             "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
             "click → $emit('customize', line.id, !line.customized)": "view",
@@ -11152,7 +11153,7 @@
             "pointercancel → controlPointerLine = null": "view",
             "pointerdown → startRowPointer($event, line.id)": "view",
             "pointerup → controlPointerLine = null": "view",
-            "click → $emit('remove', line.id)": "view"
+            "click → $emit('update', line.id)": "query"
           }
         }
       },
@@ -11264,10 +11265,10 @@
     {
       "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
       "source": "src/pages/order/sales/cashier/Cashier.vue",
-      "sha256": "1f0b3576865b59eb4a2056427d520ebff36a4a614ea9e7320f8340909cb355bb",
+      "sha256": "360d2972e8d154784965863390b0c42254aa98442fe95401a62bfdfced9f0fdb",
       "pages": {
         "src/pages/order/sales/cashier/Cashier.vue": {
-          "script": "e4f0786a20e08a9678aa3ee0749c148c410a8a41d147ac5fdc5c03ba079d07f3",
+          "script": "aff12c3ef76a4adc7213e1c639bb5db283816b922f53a5c88effb82d4887df09",
           "actions": {
             "add → addManualEntry": "form",
             "add → addSpec": "view",
@@ -11291,7 +11292,8 @@
             "review → startReview": "query",
             "search → applySearch": "query",
             "select → selectSearchProduct": "query",
-            "confirm → returnToCashier": "view"
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
           }
         }
       },

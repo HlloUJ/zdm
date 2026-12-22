@@ -59,6 +59,7 @@ interface SavedLine {
   name: string;
   specification: string;
   imageUrl: string | null;
+  specImageUrl?: string | null;
   cents: number;
   quantity: number;
   customized: boolean;
@@ -88,7 +89,8 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
         lineId: action === 'edit' ? lineId : undefined,
         copiedLineId: action === 'copy' && !product ? lineId : undefined,
         productId: product ?? undefined, specId: spec ?? undefined, kind,
-        picture: imageUrl ? { url: imageUrl } : kind === '服务' ? { icon: 'install' } : { url: defaultProductImage },
+        imageUrl,
+        picture: line.specImageUrl ? { url: line.specImageUrl } : imageUrl ? { url: imageUrl } : kind === '服务' ? { icon: 'install' } : { url: defaultProductImage },
         fixedQuantity: kind === '服务' || (!product && !line.manualEntry),
         quantityLimit: 2_147_483_647,
       };
@@ -96,16 +98,26 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
   };
 }
 
-function orderLines(lines: OrderLine[]) {
-  return lines.map(({ lineId, copiedLineId, productId, specId, name, specification, imageId, cents, quantity, customized }) => ({
-    lineId, copiedLineId, product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
-    ...(specId || lineId ? {} : { name, specification, imageId }),
-  }));
+function shown(line: OrderLine) {
+  if (!line.productId || line.kind === '服务') return undefined;
+  return { name: line.name, specification: line.specification, imageUrl: line.imageUrl ?? null,
+    specImageUrl: line.specImageUrl ?? null };
+}
+
+function orderLines(lines: OrderLine[], creating = false) {
+  return lines.map(line => {
+    const { lineId, copiedLineId, productId, specId, name, specification, imageId, cents, quantity, customized } = line;
+    return {
+      lineId, copiedLineId, product: productId, spec: specId, cents, quantity, customized: Boolean(customized),
+      shown: creating ? shown(line) : undefined,
+      ...(specId || lineId ? {} : { name, specification, imageId }),
+    };
+  });
 }
 
 export async function checkSalesLines(context: string, lines: OrderLine[]) {
   const selected = lines.filter(line => line.productId).map(line => ({
-    product: line.productId, spec: line.specId, cents: line.cents, quantity: line.quantity,
+    product: line.productId, spec: line.specId, shown: shown(line), cents: line.cents, quantity: line.quantity,
   }));
   type Issues = Record<string, NonNullable<OrderLine['issue']>>;
   if (!selected.length) return {} as Issues;
@@ -116,7 +128,7 @@ export async function checkSalesLines(context: string, lines: OrderLine[]) {
 
 export function createSalesOrder(context: string, requestId: string, checkout: Checkout, lines: OrderLine[], copyFrom?: string) {
   return request<{ id: string; number: string }>(orderPath, {
-    method: 'POST', body: JSON.stringify({ context, requestId, copyFrom, ...checkout, lines: orderLines(lines) }),
+    method: 'POST', body: JSON.stringify({ context, requestId, copyFrom, ...checkout, lines: orderLines(lines, true) }),
   });
 }
 

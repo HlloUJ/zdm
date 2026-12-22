@@ -14,6 +14,7 @@
       @dragend="$emit('drag-end')"
       @keydown.enter.prevent="addOnEnter($event, spec)"
     >
+      <img v-if="spec.specImageUrl" class="cashier-specs__image" :src="spec.specImageUrl" alt="" draggable="false" />
       <span class="cashier-specs__identity">
         <span class="cashier-specs__handle">
           <CheckIcon v-if="orderSpecIds.has(spec.id)" class="cashier-specs__status" aria-hidden="true" />
