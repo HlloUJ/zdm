@@ -24,6 +24,23 @@ export async function expectLogColumnsFillEvenly(log: Locator) {
   })).toBe(true);
 }
 
+export async function expectReadonlySpecPicture(table: Locator, label: string) {
+  const thumbnail = table.locator('.spec-thumbnail').first();
+  await expect(thumbnail).toBeVisible();
+  await expect.poll(() => thumbnail.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(table.locator('.list-picture, input[type=file]')).toHaveCount(0);
+  const text = thumbnail.locator('..').locator('.readonly-spec-value');
+  await expect(text).toHaveText(label);
+  await expectSpecTableTextFits(text);
+  await expect.poll(() => thumbnail.evaluate(button => {
+    const image = button.getBoundingClientRect();
+    const value = button.nextElementSibling!.getBoundingClientRect();
+    const cell = button.closest('td')!.getBoundingClientRect();
+    return image.left >= cell.left && image.right < value.left &&
+      Math.abs(image.top + image.height / 2 - value.top - value.height / 2) < 1;
+  })).toBe(true);
+}
+
 export async function expectSpecTableTextFits(text: Locator) {
   await expect.poll(() => text.evaluate((element) => {
     const cell = element.closest('th, td')!.getBoundingClientRect();

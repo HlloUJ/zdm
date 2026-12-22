@@ -591,7 +591,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "62dc92f2170c87d7a4d7cd48c981ec7a76a8daa80433986216a09e5c6281a455",
+      "script": "5561f0185ab9aff252e3111f1d57ceed1c8b4b9f4e915f1ac1cf55028a088741",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -609,7 +609,7 @@
       }
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
-      "script": "6570e324dafebebdef02a0870884370d8fd3251cdd6fc93a14c278bf583022ef",
+      "script": "ad90144a41b90c6cb0b419ba046271f8b8bbc5e246b5308d6eef47773e74c32a",
       "actions": {
         "click → emit('preview', { url }, 'image')": "view",
         "click → emit('preview', { url: product.videoUrl }, 'video')": "view",
@@ -635,7 +635,7 @@
       }
     },
     "src/pages/finished-stock/management/index.vue": {
-      "script": "71dcd4a6ef1c0af63be9911c0a5aa1c4bd934eb479921ef88c13b004c005a42b",
+      "script": "1bd01d0e0d3f7d56b335e0a3f66765a920db11e27df10857a7b22d22d74ff4ed",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeReasonDialog": "view",
@@ -690,7 +690,7 @@
       }
     },
     "src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue": {
-      "script": "4b533b990039c3fadb540efed8bd3a3b93256811f2ebb85a1677969a45255808",
+      "script": "1e8437b4af5f3bae454287de4b7dc613f42d175d079dffd4a0d2c6384712d4f3",
       "actions": {
         "close → preview = null": "view",
         "preview → (media, type) => (preview = { url: media.url, kind: type })": "view",
@@ -698,7 +698,7 @@
       }
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
-      "script": "8c0e7f0a54612c865727781aeb17048b3b590667b906668b4b739b4ebf769165",
+      "script": "cc3147e63bb0e9f7bc390c558b2779e93f4dc5d19b66e7b8e00beda6db49efd5",
       "actions": {
         "change → batchFilters[filter.key] = []": "query",
         "change → changeCategory": "form",
@@ -791,7 +791,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "33c163c5b2cfa201827bd2a51db85f100394ab91c110f7fef1817a6efed97de7",
+      "script": "37949458f5330d311a35c960b973d527ae607d8e3a60329b92aa527e7d955dd8",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -873,7 +873,12 @@
         "dragstart → startSpecValueDrag($event, null, item.id)": "view",
         "drop → dropSpecValue($event, group.field, group.values, value.id)": "form",
         "drop → dropSpecValue($event, null, singleSpecs, item.id)": "form",
-        "click → removeSpecValue(group.field, value.id)": "form"
+        "click → removeSpecValue(group.field, value.id)": "form",
+        "change → group.withImage = !!$event": "form",
+        "preview → previewSpecImage(item.photo?.url, item.text)": "view",
+        "preview → previewSpecImage(value.photo?.url, value.value)": "view",
+        "remove → removeSpecImage(item)": "form",
+        "remove → removeSpecImage(value)": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -2008,6 +2013,33 @@
     "src/pages/tenant/store/StoreDeleteNotice.vue": {
       "script": "8b81be7d5193832cbfd6c1d35f5f47f024a152ac7640e628babe1678139a03d5",
       "actions": {}
+    },
+    "src/pages/finished-stock/shared/SpecThumbnail.vue": {
+      "actions": {
+        "click → visible = true": "view"
+      },
+      "script": "abcf4e5c8b694c151e717dd8119eaf16dc2add9368b8b689cc9ae12037a0f46b"
+    },
+    "src/pages/finished-stock/supply-chain/SpecPicture.vue": {
+      "actions": {
+        "change → fileSelected": "form",
+        "click → choose": "form",
+        "click → menu = false; emit('remove')": "form",
+        "click → src ? (menu = false, emit('preview')) : choose()": {
+          "type": "dispatch",
+          "branches": {
+            "已有图片": "view",
+            "选择上传": "form"
+          }
+        },
+        "focusin → showMenu": "view",
+        "focusout → blur": "view",
+        "keydown → menu = false": "view",
+        "mouseenter → showMenu": "view",
+        "click → menu = false; emit('preview')": "view",
+        "mouseleave → !list && (menu = false)": "view"
+      },
+      "script": "1dcd4ebf2f055962e03017beac2b74cb980d6387b40503b0a50c41ac660b419b"
     }
   },
   "dependencies": {
@@ -2026,12 +2058,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "2275b2cd7c2f6f381666ae0b3a275fe2924b278dc6707fe43789a434070eb0d6",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "2117edff831147dc8bd32ab7127d33bf049e011216d23c2a13f746de33e441c4",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "35df76a90f1dd121c9b1b8726a670d9880902f673465d86b6e7bb78a355f7684",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "54a7f9e75e8c0ad4ff0a2c8b0f6eab6a27407e8b6792b2b4887ed079d77d6f90",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "0449c42b137f5468cc037a956a206b94c4debb72af3e8796fd0f7d825ef32d63",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "15c7adf01f624289b55a07be369f1a0e63341d6d4529f5fe807d11affdc609b8",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7fb668ab7de92b5ac4235550b539bbe83b481059fb11e5b95470eae187ded867",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "28e1d2cf6c842517a0c971ec2711cee659b1864f38f37c7bdcb0b2f6a7d785ef",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "538be08aebbf58b568c838bae15d39922cae48bd4f316e7be7f84a47a683d4dc",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "137afd7c3c4fa4d1746537a04622d3b634e307387fc43ed23c783ed58dab9af6",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -2050,11 +2082,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "74dca4bd39825d052e923341d3d69f9286eb799dda9a3fdbba269f1dca69a505",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "a7d88f945e35b3f4a8167e11076af8b2e51609967a5fd6be42b2ffc3995123a8",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "ff00ac1a8857f4b68c45f76121f637cef46ca059e78167b9e9b7d525643e1afa",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "6669b442218c30b73fc07a3d50a5f87bc1fc1de3522aec4e9ec4a892b0b66d15",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "fe9d95c1daaf5fb90517652debb36d7aa1495736e5133599e2ac0f3450bdf89a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "d08e109a517917790ee4399f64ec2dab8992182a814b822933346e490ecabf0b",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "f8bff7f8be62e188e24a082e5dd307d1419d2e4c76ebfaf257692f9094aab063",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "1d45a2fc5f78c346c00a27cbdc0debe820841861bd1edb34e1683f775df48f09",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -2076,9 +2108,9 @@
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
     "src/router/index.ts": "6dffb8b2c61c737cc725b79feb6891ec66d399ea9348ce7ad3f6991840474c67",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
-    "src/services/accessoryProducts.ts": "81c2b2c70c94b506da378ff982f5e110a161286ded05035264c9ccd805ab8aeb",
+    "src/services/accessoryProducts.ts": "64bf1592952973b716c3d6d66d65c1aa7aed675734c5b91f517fe92e0f6cd862",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "be074eca2a2bd8b3c6a7bd7c3c66dfb6ba52d49ac16873b9667669018e2cee80",
+    "src/services/finishedProducts.ts": "a673b6223ebc25439905f28f6cc2c73cc24ae89129ff04ca8139152800cf9f05",
     "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
@@ -2089,9 +2121,9 @@
     "src/services/slabOrigins.ts": "613f4cdf780f7a1dccecdef9f63b587bde3bddf831a2c4e301c2f2f879605363",
     "src/services/slabTextures.ts": "3baf894387d4465b8a2767751d9e527b2486a273124644963a0469c001ff64cd",
     "src/services/slabVarieties.ts": "c49e1428c48ebdcb48f7cb5a9354e630911bfe483da3d0623ce886db91c279dc",
-    "src/services/storeAccessoryStock.ts": "8960e6e7cba13bdfc6b9c8110478a3bd895f8db7fe5e7143161d42f4265a21c0",
+    "src/services/storeAccessoryStock.ts": "850864ef4f04f7bcbd76c4eb9a637ce05e8a9cde90cc00c105ebc3502a80f3ed",
     "src/services/storeCategories.ts": "643c969f83d93baffb279930e2e4c885e04b60bb2a06fdcb389dfee231f94906",
-    "src/services/storeFinishedStock.ts": "2ff4e0eb28ddd1a1aaae43ea0aa48e54e76c880ad884d902b3d9f3c2f255219f",
+    "src/services/storeFinishedStock.ts": "1afeb8be2ee4b31a4fb7b27779a1963dde7a946ce2e8e0e033eaef9a824d9fa0",
     "src/pages/finished-stock/store/storeCategoryTree.ts": "6fdbc590d5425c6b890a71d9c3554e528a4114ca346e188e4aa86a47ebc5ff9e",
     "src/services/storeSelectionCenter.ts": "50c54c319bca47267cf5925e8d0964e4a2ddd7a2df30071ea68eabdc0e73666b",
     "src/services/stores.ts": "9231cfd625a63020be31ec618800b3054cead18a936bdf2cf7a1b48f57ebd8a5",
@@ -2105,9 +2137,9 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "cff5eef0061d276a54fe9e011824023e3cef19ea2e64087136400dea8379ed96",
-    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
-    "src/services/catalogSpecChanges.ts": "f38a532568fde7b6e22b2fd508a8428c22d499e4807974826a50202d14d8a741"
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "1b1dfc79328a435a1aa2cd57f4285717a1485ddf640fa2277fd509580475eee5",
+    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "d99088bccd1b04b957261e4150205f8c2a5074954196772a84251bd71be0d59f",
+    "src/services/catalogSpecChanges.ts": "4697892f63447d3b1d5900269beaff1947c396100f52a99a229d68333f19f71f"
   },
   "approvedChanges": {
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
@@ -2845,7 +2877,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 157,
+      "patchCount": 162,
       "patches": [
         {
           "stage": "before-migrations",
@@ -3629,12 +3661,32 @@
         {
           "before": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n            level1: batchFillForm.level1 || row.level1,\n            level2Coefficient: batchFillForm.level2Coefficient || row.level2Coefficient,\n            level2: batchFillForm.level2 || row.level2,\n            level3Coefficient: batchFillForm.level3Coefficient || row.level3Coefficient,\n            level3: batchFillForm.level3 || row.level3,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
           "after": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n"
+        },
+        {
+          "before": "                        <div class=\"spec-name-cell\">\n                          <span>{{ row.specText || '-' }}</span>\n",
+          "after": "                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <span>{{ row.specText || '-' }}</span>\n"
+        },
+        {
+          "before": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n"
+        },
+        {
+          "before": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n",
+          "after": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n"
+        },
+        {
+          "before": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n",
+          "after": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n"
         }
       ]
     },
     "src/pages/finished-stock/store/StoreFinishedEditor.vue": {
       "baseSha256": "cc341a5a4c779bfd5b3ede7011809e763cf5a549996375dbdbf708dbc3e9faa7",
-      "patchCount": 97,
+      "patchCount": 102,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4157,6 +4209,26 @@
         {
           "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
           "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
+        },
+        {
+          "before": "                      <div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n",
+          "after": "                      <div class=\"spec-name-cell\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                        <span>{{ row.label || '—' }}</span>\n"
+        },
+        {
+          "before": "                    >\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n",
+          "after": "                    >\n                      <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "                    <template #label=\"{ row }\">\n                      <div class=\"spec-name-cell\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n",
+          "after": "                    <template #label=\"{ row }\">\n                      <div class=\"spec-name-cell spec-value-inline\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n"
+        },
+        {
+          "before": "                    >\n                      <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && column.colKey === lastSpecDimensionKey\">\n",
+          "after": "                    >\n                      <div class=\"spec-name-cell spec-value-inline\">\n                        <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                        <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                      </div>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && column.colKey === lastSpecDimensionKey\">\n"
         }
       ]
     },
@@ -5076,7 +5148,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 279,
+      "patchCount": 316,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6318,6 +6390,154 @@
         {
           "before": "      return;\n    }\n    if (levels) enabledPriceLevels.value = levels;\n    detailProduct.value = toStockItem(latest);\n    detailDialogVisible.value = true;\n",
           "after": "      return;\n    }\n    detailProduct.value = toStockItem(latest);\n    detailDialogVisible.value = true;\n"
+        },
+        {
+          "before": "                        <div class=\"spec-name-cell\">\n                          <t-input\n",
+          "after": "                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <t-input\n"
+        },
+        {
+          "before": "                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <t-form-item\n",
+          "after": "                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <t-form-item\n"
+        },
+        {
+          "before": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "before": "              </span>\n              <t-input\n",
+          "after": "              </span>\n              <SpecPicture\n                :label=\"item.text\" :src=\"item.photo?.url || ''\"\n                :upload=\"(file) => uploadSpecImage(item, 'specText', file)\"\n                @remove=\"removeSpecImage(item)\"\n                @preview=\"previewSpecImage(item.photo?.url, item.text)\"\n              />\n              <t-input\n"
+        },
+        {
+          "before": "              </div>\n            </div>\n            <div class=\"layered-values\">\n              <div\n",
+          "after": "              </div>\n              <t-checkbox\n                :checked=\"group.withImage\"\n                :disabled=\"!!selectedImageGroup && selectedImageGroup !== group\"\n                :title=\"selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'\"\n                @change=\"group.withImage = !!$event\"\n              >添加图片</t-checkbox>\n            </div>\n            <div class=\"layered-values\" :class=\"{ 'with-images': group.withImage }\">\n              <div\n"
+        },
+        {
+          "before": "                </span>\n                <t-select\n",
+          "after": "                </span>\n                <SpecPicture\n                  v-if=\"group.withImage\"\n                  :label=\"value.value\" :src=\"value.photo?.url || ''\"\n                  :upload=\"(file) => uploadSpecImage(value, group.field, file)\"\n                  @remove=\"removeSpecImage(value)\"\n                  @preview=\"previewSpecImage(value.photo?.url, value.value)\"\n                />\n                <t-select\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "  dropSpecGroup,\n  selectedSpecGroups,\n",
+          "after": "  dropSpecGroup,\n  selectedImageGroup,\n  selectedSpecGroups,\n"
+        },
+        {
+          "before": "});\nconst confirmCreateSpec = () => {\n  const firstCreation = specRows.value.length === 0 || specModeChanged.value;\n",
+          "after": "});\nconst specImageUploading = ref(0);\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n  try {\n    const media = await uploadProductMedia(file, 'image');\n    const active = 'text' in item\n      ? singleSpecs.value.includes(item)\n      : specGroups.some((group) => group.field === field && group.values.includes(item));\n    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);\n    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));\n  } finally {\n    specImageUploading.value -= 1;\n  }\n};\nconst removeSpecImage = (item: SingleSpecItem | SpecValue) => {\n  item.photo = undefined;\n  item.imageUploaded = false;\n};\nconst previewSpecImage = (url: string | undefined, label: string) => {\n  if (!url) return;\n  productPreviewType.value = 'image';\n  imagePreviewSrc.value = url;\n  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\nconst confirmCreateSpec = () => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const firstCreation = specRows.value.length === 0 || specModeChanged.value;\n"
+        },
+        {
+          "before": "<style scoped>\n.spec-row-action .spec-row-cancel {\n",
+          "after": "<style scoped>\n.spec-group-head {\n  justify-content: flex-start;\n  gap: var(--td-comp-margin-xl);\n}\n.single-spec-row, .with-images .layered-value-row {\n  grid-template-columns: auto auto minmax(0, 1fr) auto auto;\n}\n\n.spec-row-action .spec-row-cancel {\n"
+        },
+        {
+          "before": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <t-input\n                            v-if=\"row.reactivatedFromSkuId != null\"\n",
+          "after": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecPicture list v-bind=\"listPicture(row, 'specText')\" />\n                          <t-input\n                            v-if=\"row.reactivatedFromSkuId != null\"\n"
+        },
+        {
+          "before": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <t-form-item\n                            v-if=\"layeredSpecError(row.id, field.key)\"\n                            label-width=\"0\"\n                            v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                          >\n                            {{ row[field.key] || '-' }}\n                          </t-form-item>\n                          <span v-else>{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n",
+          "after": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <div class=\"spec-name-cell spec-value-inline\">\n                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n                              v-if=\"layeredSpecError(row.id, field.key)\"\n                              label-width=\"0\"\n                              v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                            >\n                              {{ row[field.key] || '-' }}\n                            </t-form-item>\n                            <span v-else>{{ row[field.key] || '-' }}</span>\n                          </div>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n"
+        },
+        {
+          "before": "                        />\n                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span>{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n",
+          "after": "                        />\n                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n"
+        },
+        {
+          "before": "  const widths = new Map<string, number>();\n  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 144);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n",
+          "after": "  const widths = new Map<string, number>();\n  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n"
+        },
+        {
+          "before": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0));\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n",
+          "after": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0), confirmedImageField);\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n"
+        },
+        {
+          "before": "      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    confirmedImageField.value = null;\n    originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n",
+          "after": "      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    // Older products only recorded the photo. Keep its layer enabled even after the last photo is cleared.\n    const imageDimension = confirmedSpecDimensions.value.find(item => item.withImage)\n      ?? confirmedSpecDimensions.value.find(item => specRows.value.some(spec => spec.specPhoto?.field === item.key));\n    if (imageDimension) imageDimension.withImage = true;\n    confirmedImageField.value = confirmedLayeredFields.value.find(key => key === imageDimension?.key)\n      ?? confirmedLayeredFields.value.find(key => specRows.value.some(spec => spec.specPhoto?.field === key)) ?? null;\n    originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n"
+        },
+        {
+          "before": "  specFormMode,\n  specModeChanged,\n  openSpecDialog,\n  closeSpecDialog,\n  specDraftError,\n",
+          "after": "  specFormMode,\n  specModeChanged,\n  openSpecDialog: openSpecDraft,\n  closeSpecDialog,\n  specDraftError,\n"
+        },
+        {
+          "before": "});\nconst specImageUploading = ref(0);\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n",
+          "after": "});\nconst specImageUploading = ref(0);\nconst openSpecDialog = (preserveCurrent: boolean | Event = false) => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  openSpecDraft(preserveCurrent === true);\n};\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n"
+        },
+        {
+          "before": "  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\nconst confirmCreateSpec = () => {\n",
+          "after": "  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!target || !formPageVisible.value || saving.value) return false;\n    const current = specRows.value.find(item => item.id === target.id);\n    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n  };\n  return {\n    src, label, readonly: !target || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!target || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n        const media = await uploadProductMedia(file, 'image');\n        if (!media.mediaId || !apply({ field, mediaId: media.mediaId, url: media.url })) {\n          releasePendingProductMedia(media);\n        }\n      } catch (error) {\n        adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));\n      } finally {\n        specImageUploading.value -= 1;\n      }\n    },\n  };\n};\nconst confirmCreateSpec = () => {\n"
+        },
+        {
+          "before": "    specText: mode === 'single' ? row.specText : '',\n  };\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\n",
+          "after": "    specText: mode === 'single' ? row.specText : '',\n  };\n  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\n"
+        },
+        {
+          "before": "});\nconst submitProductForm = async () => {\n  newSpecsAwaitingSubmit.value = false;\n  submitAttempted.value = true;\n",
+          "after": "});\nconst submitProductForm = async () => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  newSpecsAwaitingSubmit.value = false;\n  submitAttempted.value = true;\n"
+        },
+        {
+          "before": "    return;\n  }\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n",
+          "after": "    return;\n  }\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n"
+        },
+        {
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n"
+        },
+        {
+          "before": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n",
+          "after": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key)\" />\n                            <t-form-item\n"
+        },
+        {
+          "before": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "before": "import SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "import SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n",
+          "after": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n"
+        },
+        {
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));\nconst layeredSpecErrors = computed(() => {\n"
+        },
+        {
+          "before": "          ...row,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n",
+          "after": "          ...row,\n          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n"
+        },
+        {
+          "before": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n",
+          "after": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    if ('mixedPhotos' in item) item.mixedPhotos = false;\n    item.imageUploaded = true;\n"
+        },
+        {
+          "before": "};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n",
+          "after": "};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n"
+        },
+        {
+          "before": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n",
+          "after": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n"
+        },
+        {
+          "before": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n",
+          "after": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });\n  } else {\n"
+        },
+        {
+          "before": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n",
+          "after": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n"
+        },
+        {
+          "before": "  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n",
+          "after": "  '未命名规格';\nconst removedPhotoChanges = () => {\n  const active = new Set(specRows.value.map(sourceSkuOrder));\n  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};\n  for (const row of originalSpecRows.value) {\n    if (row.skuId == null || active.has(row.skuId)) continue;\n    const removed = stagedRemovalPeers.value.get(row.skuId);\n    if (!removed) continue;\n    const { photo } = removed;\n    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;\n    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;\n  }\n  return Object.keys(changes).length ? { removedSpecImages: changes } : {};\n};\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n"
+        },
+        {
+          "before": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n",
+          "after": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n"
         }
       ]
     },
@@ -10841,7 +11061,7 @@
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
       "baseSha256": "8817da7b58934fa9cad73e59dd0f583b34c8c9fd84aad2dab6c27d614b4869b0",
-      "patchCount": 16,
+      "patchCount": 26,
       "patches": [
         {
           "before": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-alert v-if=\"operations && product.sourceUnavailable\" theme=\"warning\" :message=\"sourceMessage\" />\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n",
@@ -10921,6 +11141,46 @@
           "stage": "before-migrations",
           "before": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : '—',\n          ];\n        }),\n      ),\n",
           "after": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : props.operations && props.priceLevels ? '待补价' : '—',\n          ];\n        }),\n      ),\n"
+        },
+        {
+          "before": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">\n",
+          "after": "                <div class=\"product-meta\">\n                  <div>\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                    {{ row.label }}\n                  </div>\n                  <div class=\"product-code\">\n"
+        },
+        {
+          "before": "                </div>\n              </template>\n",
+          "after": "                </div>\n              </template>\n              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                {{ row.label }}\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                {{ row[dimension.key] }}\n              </template>\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\n"
+        },
+        {
+          "before": "      label: variant.variantLabel,\n      stock: variant.stock,\n",
+          "after": "      label: variant.variantLabel,\n      specImage: variant.specImage,\n      stock: variant.stock,\n"
+        },
+        {
+          "before": "              :rowspan-and-colspan=\"span\"\n              :table-layout=\"operations ? 'auto' : 'fixed'\"\n              bordered\n",
+          "after": "              :rowspan-and-colspan=\"span\"\n              :table-layout=\"operations || hasSpecImages ? 'auto' : 'fixed'\"\n              :table-content-width=\"hasSpecImages ? 'max-content' : undefined\"\n              bordered\n"
+        },
+        {
+          "before": "                <div class=\"product-meta\">\n                  <div>\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n",
+          "after": "                <div class=\"product-meta\">\n                  <div :class=\"{ 'spec-inline': hasSpecImages }\">\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n"
+        },
+        {
+          "before": "              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                {{ row.label }}\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                {{ row[dimension.key] }}\n              </template>\n",
+          "after": "              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <span :class=\"{ 'spec-inline': hasSpecImages }\">\n                  <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                  {{ row.label }}\n                </span>\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <span :class=\"{ 'spec-inline': hasSpecImages }\">\n                  <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                  {{ row[dimension.key] }}\n                </span>\n              </template>\n"
+        },
+        {
+          "before": "});\nconst layeredValues = computed(() => rows.value.map((row) =>\n",
+          "after": "});\nconst hasSpecImages = computed(() => !props.poolMode && rows.value.some(row => row.specImage?.url));\nconst layeredValues = computed(() => rows.value.map((row) =>\n"
+        },
+        {
+          "before": "<style scoped>\n.product-detail__layered-table :deep(.t-table__content) {\n",
+          "after": "<style scoped>\n.spec-inline {\n  display: inline-flex;\n  align-items: center;\n  white-space: nowrap;\n  width: max-content;\n}\n.product-detail__layered-table :deep(.t-table__content) {\n"
+        },
+        {
+          "before": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n",
+          "after": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    (index) => {\n      const photo = rows.value[index].specImage;\n      return photo?.field === col.colKey ? photo?.mediaId : undefined;\n    },\n  );\n"
         }
       ]
     },
@@ -11034,9 +11294,45 @@
           "stage": "before-migrations",
           "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
           "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
+        },
+        {
+          "before": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n",
+          "after": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n"
+        },
+        {
+          "before": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  skuId?: number;\n",
+          "after": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  specImage?: {\n    field: string;\n    mediaId: number;\n    resource?: { available: boolean; url?: string; message?: string };\n  } | null;\n  skuId?: number;\n"
+        },
+        {
+          "before": "        specText: variant.variantLabel,\n        recordedSkuId: variant.skuId ?? variant.id,\n",
+          "after": "        specText: variant.variantLabel,\n        specImage: props.supplyEdit && isSupplyChain.value ? variant.specImage : undefined,\n        recordedSkuId: variant.skuId ?? variant.id,\n"
+        },
+        {
+          "before": ");\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))\n    : [\n",
+          "after": ");\nfunction specValue(row: TableRowData, key: string) {\n  const label = text(row[key]);\n  const image: LoggedVariant['specImage'] = row.specImage;\n  if (image?.field !== key) return label;\n  const resource = image.resource;\n  const picture = resource?.available && resource.url\n    ? h(SpecThumbnail, { image: { field: key, mediaId: image.mediaId, url: resource.url }, field: key, label })\n    : h('span', { class: 'historical-image-missing' }, resource?.message || '历史媒体已不可用');\n  return h('span', { title: resource?.message }, [picture, label]);\n}\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({\n        colKey: d.key, title: d.name, fixed: 'left' as const,\n        cell: (_h: unknown, { row }: { row: TableRowData }) => specValue(row, d.key),\n      }))\n    : [\n"
+        },
+        {
+          "before": "              ? h('div', [\n                  h('div', text(row.specText)),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n",
+          "after": "              ? h('div', [\n                  h('div', [specValue(row, 'specText')]),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n"
+        },
+        {
+          "before": "  if (!previous) return true;\n  return (\n",
+          "after": "  if (!previous) return true;\n  if (props.supplyEdit && isSupplyChain.value) {\n    const imageId = (item: LoggedVariant) => item.specImage?.field === key ? item.specImage.mediaId : undefined;\n    if (imageId(variant) !== imageId(previous)) return true;\n  }\n  return (\n"
+        },
+        {
+          "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
+          "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
+        },
+        {
+          "before": "    if (visible.has(row)) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n",
+          "after": "    if (visible.has(row)) return true;\n    if (props.supplyEdit && isSupplyChain.value && locallyRemoved(row) && row.specImage) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n"
+        },
+        {
+          "before": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n",
+          "after": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n    (index) => {\n      if (!props.supplyEdit || !isSupplyChain.value) return;\n      const row = rows.value[index];\n      const other = otherBySku.value.get(row.skuId)?.specImage;\n      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;\n      const there = other?.field === col.colKey ? other?.mediaId : undefined;\n      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;\n    },\n  );\n"
         }
       ],
-      "patchCount": 3
+      "patchCount": 12
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
@@ -11046,6 +11342,16 @@
           "stage": "before-migrations",
           "before": "  canAccess: (tab) => hasPermission(loginUser.value, `${prefix}.${tab.value}.view`),\n});\nconst activePrefix = computed(() => `${prefix}.${activeType.value}`);\nconst canEditGuide = computed(() => hasPermission(loginUser.value, `${activePrefix.value}.guide-price.edit`));",
           "after": "  canAccess: () => hasPermission(loginUser.value, `${prefix}.view`),\n});\nconst canEditGuide = computed(() => hasPermission(loginUser.value, `${prefix}.save`));"
+        }
+      ]
+    },
+    "src/pages/finished-stock/shared/StoreFinishedStockDetailAdapter.vue": {
+      "baseSha256": "3940ace678a332ff2984eeaa7fba5a5d25daf570225ad4df4bd6c8a02edde110",
+      "patchCount": 1,
+      "patches": [
+        {
+          "before": "    specGroupIds: sku.specGroupIds,\n    material: sku.material,\n",
+          "after": "    specGroupIds: sku.specGroupIds,\n    specImage: sku.specImage,\n    material: sku.material,\n"
         }
       ]
     }
@@ -13812,6 +14118,46 @@
       },
       "beforeChanges": {
         "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "7bee239fc5d7962e5fbc1f42581487f0f9c46e28aee11bab71480ab81489d20e",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "f329355559f24879cb5c47f9a558ea9f5b338a87597130775caa006384fdccb2",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "ed3032d79b76221b2a5839f557173bed292c053ce58d07acbef293b19ac763aa",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "c10d789ca52bb8f4c73d6eb2788cd4545b1b6827fdb98d9cc0d7dc037b016ca0",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "5f50bc436f388430119a7889ef1b783d9a9bcebae93087eb901a301f781bbd3b",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
       }
     }
   ]

@@ -443,6 +443,7 @@
                     >
                       <template #specText="{ row }">
                         <div class="spec-name-cell">
+                          <SpecPicture list v-bind="listPicture(row, 'specText')" />
                           <t-input
                             v-if="row.reactivatedFromSkuId != null"
                             v-model="row.specText"
@@ -457,14 +458,18 @@
                       </template>
                       <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <template v-if="displayLayeredFields.includes(field.key)">
-                          <t-form-item
-                            v-if="layeredSpecError(row.id, field.key)"
-                            label-width="0"
-                            v-bind="fieldFeedback(true, layeredSpecError(row.id, field.key))"
-                          >
-                            {{ row[field.key] || '-' }}
-                          </t-form-item>
-                          <span v-else>{{ row[field.key] || '-' }}</span>
+                          <div class="spec-name-cell spec-value-inline">
+                            <SpecPicture v-if="field.key === confirmedImageField" list
+                              v-bind="listPicture(row, field.key)" />
+                            <t-form-item
+                              v-if="layeredSpecError(row.id, field.key)"
+                              label-width="0"
+                              v-bind="fieldFeedback(true, layeredSpecError(row.id, field.key))"
+                            >
+                              {{ row[field.key] || '-' }}
+                            </t-form-item>
+                            <span v-else>{{ row[field.key] || '-' }}</span>
+                          </div>
                           <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                             <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                           </div>
@@ -493,7 +498,11 @@
                         />
                       </template>
                       <template v-for="field in archivedSalesFields" :key="field.key" #[field.key]="{ row }">
-                        <span>{{ row[field.key] || '-' }}</span>
+                        <div class="spec-name-cell spec-value-inline">
+                          <SpecPicture v-if="field.key === confirmedImageField" list
+                            v-bind="listPicture(row, field.key)" />
+                          <span>{{ row[field.key] || '-' }}</span>
+                        </div>
                         <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                         </div>
@@ -683,6 +692,12 @@
               >
                 <t-icon name="move" />
               </span>
+              <SpecPicture
+                :label="item.text" :src="item.photo?.url || ''"
+                :upload="(file) => uploadSpecImage(item, 'specText', file)"
+                @remove="removeSpecImage(item)"
+                @preview="previewSpecImage(item.photo?.url, item.text)"
+              />
               <t-input
                 v-model="item.text"
                 :disabled="isSavedSingleSpec(item)"
@@ -754,8 +769,14 @@
                 <span v-if="salesAttributeByKey(group.field)?.required" style="color: var(--td-error-color)">* </span
                 >{{ group.name }}
               </div>
+              <t-checkbox
+                :checked="group.withImage"
+                :disabled="!!selectedImageGroup && selectedImageGroup !== group"
+                :title="selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'"
+                @change="group.withImage = !!$event"
+              >添加图片</t-checkbox>
             </div>
-            <div class="layered-values">
+            <div class="layered-values" :class="{ 'with-images': group.withImage }">
               <div
                 v-for="(value, index) in group.values"
                 :key="value.id"
@@ -773,6 +794,13 @@
                 >
                   <t-icon name="move" />
                 </span>
+                <SpecPicture
+                  v-if="group.withImage"
+                  :label="value.value" :src="value.photo?.url || ''"
+                  :upload="(file) => uploadSpecImage(value, group.field, file)"
+                  @remove="removeSpecImage(value)"
+                  @preview="previewSpecImage(value.photo?.url, value.value)"
+                />
                 <t-select
                   v-if="salesAttributeByKey(group.field)?.type === 'select'"
                   :value="value.value"
@@ -1059,6 +1087,7 @@
 </template>
 
 <script setup lang="ts">
+import SpecPicture from './SpecPicture.vue';
 import { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -1341,7 +1370,7 @@ const singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUplo
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
 type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };
-const stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());
+const stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());
 const deletedSpecDrafts = ref(new Map<number, {
   row: SpecRow;
   dimensionKeys: string[];
@@ -2072,7 +2101,7 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
-const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
+const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));
 const layeredSpecErrors = computed(() => {
   const errors = new Map<number, Record<string, string>>();
   if (!specSubmitted.value) return errors;
@@ -2104,7 +2133,7 @@ const styledSpecColumns = computed(() =>
 const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
   if (!editingProduct.value) return widths;
-  if (hasReactivatedSpecs.value) widths.set('specText', 144);
+  if (hasReactivatedSpecs.value) widths.set('specText', 192);
   widths.set('cost', 120);
   widths.set('quantity', 120);
   for (const field of salesAttributeFields.value) {
@@ -2117,7 +2146,7 @@ const {
   contentWidth: specTableContentWidth,
   columns: specColumns,
   fixedLayout: specFixedLayout,
-} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0));
+} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0), confirmedImageField);
 const batchFilterFields = computed<BatchFilterField[]>(() =>
   confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,
 );
@@ -2362,6 +2391,7 @@ const salesSpecRows = computed(() => {
     row.skuId != null && stagedRemovalPeers.value.has(row.skuId) && !activeSkuIds.has(row.skuId)
       ? [{
           ...row,
+          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,
           removedSpec: { skuId: row.skuId, state: 'removed', handled: true },
         }]
       : [],
@@ -2444,7 +2474,12 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
     if (confirmedSpecMode.value === 'layered' && !row.specDimensions?.length) {
       adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');
     }
-    confirmedImageField.value = null;
+    // Older products only recorded the photo. Keep its layer enabled even after the last photo is cleared.
+    const imageDimension = confirmedSpecDimensions.value.find(item => item.withImage)
+      ?? confirmedSpecDimensions.value.find(item => specRows.value.some(spec => spec.specPhoto?.field === item.key));
+    if (imageDimension) imageDimension.withImage = true;
+    confirmedImageField.value = confirmedLayeredFields.value.find(key => key === imageDimension?.key)
+      ?? confirmedLayeredFields.value.find(key => specRows.value.some(spec => spec.specPhoto?.field === key)) ?? null;
     originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));
     const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);
     mainImageSlots.value = Array.from({ length: 5 }, (_, index) =>
@@ -2501,7 +2536,7 @@ const {
 const {
   specFormMode,
   specModeChanged,
-  openSpecDialog,
+  openSpecDialog: openSpecDraft,
   closeSpecDialog,
   specDraftError,
   specModeConfirmVisible,
@@ -2515,6 +2550,7 @@ const {
   draggedSpecField,
   startSpecGroupDrag,
   dropSpecGroup,
+  selectedImageGroup,
   selectedSpecGroups,
   addSingleSpec,
   removeSingleSpec,
@@ -2554,7 +2590,73 @@ const {
   createBaseSpecRow,
   salesAttributeByKey,
 });
+const specImageUploading = ref(0);
+const openSpecDialog = (preserveCurrent: boolean | Event = false) => {
+  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
+  openSpecDraft(preserveCurrent === true);
+};
+const uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {
+  specImageUploading.value += 1;
+  try {
+    const media = await uploadProductMedia(file, 'image');
+    const active = 'text' in item
+      ? singleSpecs.value.includes(item)
+      : specGroups.some((group) => group.field === field && group.values.includes(item));
+    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);
+    item.photo = { field, mediaId: media.mediaId, url: media.url };
+    if ('mixedPhotos' in item) item.mixedPhotos = false;
+    item.imageUploaded = true;
+  } catch (error) {
+    adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));
+  } finally {
+    specImageUploading.value -= 1;
+  }
+};
+const removeSpecImage = (item: SingleSpecItem | SpecValue) => {
+  item.photo = undefined;
+  item.imageUploaded = false;
+};
+const previewSpecImage = (url: string | undefined, label: string) => {
+  if (!url) return;
+  productPreviewType.value = 'image';
+  imagePreviewSrc.value = url;
+  imagePreviewTitle.value = label || '规格图片';
+  imagePreviewVisible.value = true;
+};
+const listPicture = (row: SpecRow, field: string) => {
+  const target = row.removedSpec ? undefined : row;
+  const photo = row.specPhoto;
+  const label = String(row[field] || '商品规格');
+  const src = photo?.field === field ? photo.url ?? '' : '';
+  const apply = (image?: SpecRow['specPhoto']) => {
+    if (!target || !formPageVisible.value || saving.value) return false;
+    const current = specRows.value.find(item => item.id === target.id);
+    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;
+    current.specPhoto = image;
+    return true;
+  };
+  return {
+    src, label, readonly: !target || saving.value || specImageUploading.value > 0,
+    onPreview: () => previewSpecImage(src, label),
+    onRemove: () => apply(),
+    upload: async (file: File) => {
+      if (!target || specImageUploading.value || saving.value) return;
+      specImageUploading.value += 1;
+      try {
+        const media = await uploadProductMedia(file, 'image');
+        if (!media.mediaId || !apply({ field, mediaId: media.mediaId, url: media.url })) {
+          releasePendingProductMedia(media);
+        }
+      } catch (error) {
+        adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));
+      } finally {
+        specImageUploading.value -= 1;
+      }
+    },
+  };
+};
 const confirmCreateSpec = () => {
+  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
   const firstCreation = specRows.value.length === 0 || specModeChanged.value;
   const result = confirmSpecDraft();
   if (firstCreation && !specDialogVisible.value) newSpecsAwaitingSubmit.value = true;
@@ -2653,7 +2755,7 @@ const stageSpecRemoval = (row: SpecRow) => {
     item.id !== row.id && firstValue && String(item[firstGroupKey] ?? '').trim() === firstValue,
   ).map(sourceRowIdentity));
   if (row.skuId != null) {
-    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });
+    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });
   } else {
     deletedSpecDrafts.value.set(row.id, {
       row: {
@@ -2695,6 +2797,8 @@ const reactivateSpec = (row: SpecRow) => {
     mode,
     specText: mode === 'single' ? row.specText : '',
   };
+  const field = mode === 'single' ? 'specText' : confirmedImageField.value;
+  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;
   specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);
 };
 const cancelSpecReactivation = (row: SpecRow) => {
@@ -2768,10 +2872,24 @@ const specVariantLabel = (row: SpecRow) =>
     .filter(Boolean)
     .join(' / ') ||
   '未命名规格';
+const removedPhotoChanges = () => {
+  const active = new Set(specRows.value.map(sourceSkuOrder));
+  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};
+  for (const row of originalSpecRows.value) {
+    if (row.skuId == null || active.has(row.skuId)) continue;
+    const removed = stagedRemovalPeers.value.get(row.skuId);
+    if (!removed) continue;
+    const { photo } = removed;
+    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;
+    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;
+  }
+  return Object.keys(changes).length ? { removedSpecImages: changes } : {};
+};
 const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({
   templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,
   templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,
   expectedSpecRevision: editingProduct.value?.specRevision,
+  ...removedPhotoChanges(),
   ...buildFinishedProductPayload({
     totalStock: totalStock.value,
     form: productForm,
@@ -2840,6 +2958,7 @@ const productFieldErrors = useBoundServerFields(formPageVisible, productFormRoot
   },
 });
 const submitProductForm = async () => {
+  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
   newSpecsAwaitingSubmit.value = false;
   submitAttempted.value = true;
   if (detailMediaUploading.value) {
@@ -2852,6 +2971,7 @@ const submitProductForm = async () => {
     adminFeedback.error('商品属性模板刷新失败，请重试');
     return;
   }
+  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
   const issues = validateProductForm();
   if (issues.length) return rejectProductForm(issues);
   const reportFieldError = productFieldErrors.begin();
@@ -3110,6 +3230,14 @@ const submitReasonButton = useDialogLoading(() => reasonDialogVisible.value, () 
 
 <style scoped src="../shared/index.css"></style>
 <style scoped>
+.spec-group-head {
+  justify-content: flex-start;
+  gap: var(--td-comp-margin-xl);
+}
+.single-spec-row, .with-images .layered-value-row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
 .spec-row-action .spec-row-cancel {
   color: var(--td-text-color-secondary);
   font-size: var(--td-font-size-link-medium);

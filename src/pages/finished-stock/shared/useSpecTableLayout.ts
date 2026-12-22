@@ -1,4 +1,4 @@
-import { computed, nextTick, onUpdated, onBeforeUnmount, ref, watch, type ComputedRef } from 'vue';
+import { computed, nextTick, onUpdated, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 
 /** Keep the measured column widths when a row switches from display to editing. */
@@ -6,6 +6,7 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
   baseColumns: ComputedRef<T[]>,
   editorWidths: ComputedRef<ReadonlyMap<string, number>>,
   retainWidths: ComputedRef<boolean>,
+  imageField: Readonly<Ref<string | null>>,
 ) {
   const tableElement = ref<HTMLElement>();
   const widths = ref<number[]>([]);
@@ -60,6 +61,10 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
     if (disposed || current !== version) return;
     captureWidths();
   };
+  watch(imageField, () => {
+    widths.value = [];
+    if (tableElement.value) void measure();
+  });
   watch(
     tableElement,
     (element, _previous, onCleanup) => {

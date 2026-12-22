@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Map;
 
 interface CatalogSpecVariant {
+  CatalogSpecImage getSpecImage();
+  void setSpecImage(CatalogSpecImage image);
+  boolean specImageSpecified();
   Long getId();
   void setId(Long id);
   Long getReactivatedFromSkuId();

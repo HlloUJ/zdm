@@ -67,6 +67,7 @@ final class AccessoryProductListDetails {
             .orderByAsc(AccessoryProductAttributeEntry::getId)).stream()
         .collect(Collectors.groupingBy(AccessoryProductAttributeEntry::getAccessoryProductId));
 
+    CatalogSpecImage.attach(jdbcTemplate, "ACCESSORY_PRODUCT", variants);
     Set<Long> mediaIds = new HashSet<>();
     products.forEach(product -> {
       mediaIds.addAll(imageIdsByProduct.getOrDefault(product.getId(), List.of()));

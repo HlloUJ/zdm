@@ -125,16 +125,32 @@
               :data="rows"
               :columns="columns"
               :rowspan-and-colspan="span"
-              :table-layout="operations ? 'auto' : 'fixed'"
+              :table-layout="operations || hasSpecImages ? 'auto' : 'fixed'"
+              :table-content-width="hasSpecImages ? 'max-content' : undefined"
               bordered
             >
               <template v-if="operations" #label="{ row }">
                 <div class="product-meta">
-                  <div>{{ row.label }}</div>
+                  <div :class="{ 'spec-inline': hasSpecImages }">
+                    <SpecThumbnail v-if="!poolMode" :image="row.specImage" field="specText" :label="row.label" />
+                    {{ row.label }}
+                  </div>
                   <div class="product-code">
                     SKU ID：{{ row.skuId }}<ProductIdCopy v-if="!poolMode" kind="规格" :value="row.skuId" />
                   </div>
                 </div>
+              </template>
+              <template v-else-if="!poolMode" #label="{ row }">
+                <span :class="{ 'spec-inline': hasSpecImages }">
+                  <SpecThumbnail :image="row.specImage" field="specText" :label="row.label" />
+                  {{ row.label }}
+                </span>
+              </template>
+              <template v-for="dimension in poolMode ? [] : dimensions" :key="dimension.key" #[dimension.key]="{ row }">
+                <span :class="{ 'spec-inline': hasSpecImages }">
+                  <SpecThumbnail :image="row.specImage" :field="dimension.key" :label="row[dimension.key]" />
+                  {{ row[dimension.key] }}
+                </span>
               </template>
               <template v-if="!operations && !poolMode" #skuId="{ row }">
                 {{ row.skuId }}<ProductIdCopy kind="规格" :value="row.skuId" />
@@ -178,6 +194,7 @@
 </template>
 
 <script setup lang="ts">
+import SpecThumbnail from '../../shared/SpecThumbnail.vue';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import { computed, type VNode } from 'vue';
 import { AdminSectionCard } from '@/components/foundation';
@@ -362,6 +379,7 @@ const rows = computed(() => {
       specGroupIds: props.editorLayout ? variant.specGroupIds : undefined,
       skuId: variant.id ?? '—',
       label: variant.variantLabel,
+      specImage: variant.specImage,
       stock: variant.stock,
       salePrice: props.product.salePrices?.find((price) => price.skuId === variant.id)?.price,
       priceMode: props.product.salePrices?.find((price) => price.skuId === variant.id)?.mode ?? 'manual',
@@ -404,6 +422,7 @@ const rows = computed(() => {
   }));
   return orderLayeredRows(displayRows, layeredDimensions.value);
 });
+const hasSpecImages = computed(() => !props.poolMode && rows.value.some(row => row.specImage?.url));
 const layeredValues = computed(() => rows.value.map((row) =>
   layeredDimensions.value.map((dimension) => layeredCellKey(row, dimension.key)),
 ));
@@ -412,10 +431,20 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>
     layeredValues.value,
     rowIndex,
     layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),
+    (index) => {
+      const photo = rows.value[index].specImage;
+      return photo?.field === col.colKey ? photo?.mediaId : undefined;
+    },
   );
 </script>
 
 <style scoped>
+.spec-inline {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  width: max-content;
+}
 .product-detail__layered-table :deep(.t-table__content) {
   contain: paint;
 }

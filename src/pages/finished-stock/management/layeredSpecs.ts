@@ -40,12 +40,16 @@ export function editableSalesFields<T extends { key: string }>(fields: T[], laye
   return fields.filter((field) => !layeredKeys.includes(field.key));
 }
 
-export function layeredCellSpan(values: string[][], rowIndex: number, fieldIndex: number) {
+export function layeredCellSpan(
+  values: string[][], rowIndex: number, fieldIndex: number, imageKey?: (index: number) => unknown,
+) {
   if (fieldIndex < 0 || !values[rowIndex]) return {};
   const row = values[rowIndex];
   if (fieldIndex === row.length - 1) return { rowspan: 1, colspan: 1 };
+  // Picture identity affects only this column. Preserve the grouping of the other attributes.
+  const image = imageKey?.(rowIndex);
   const sameGroup = (candidate: number) =>
-    row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);
+    imageKey?.(candidate) === image && row.slice(0, fieldIndex + 1).every((value, index) => values[candidate][index] === value);
   if (rowIndex > 0 && sameGroup(rowIndex - 1)) return { rowspan: 0, colspan: 0 };
   let rowspan = 1;
   while (rowIndex + rowspan < values.length && sameGroup(rowIndex + rowspan)) rowspan += 1;

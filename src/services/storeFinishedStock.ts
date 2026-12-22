@@ -8,6 +8,7 @@ import type { FinishedProductAttributeEntry, FinishedSpecDimension } from './fin
 export type StoreFinishedStatus = 'warehouse' | 'selling' | 'soldOut' | 'recycle';
 
 export interface StoreSkuPrice {
+  specImage?: import('./finishedProducts').SpecImage | null;
   skuId: number;
   label: string;
   stock: number;

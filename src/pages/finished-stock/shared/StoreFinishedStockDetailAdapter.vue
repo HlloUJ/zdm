@@ -61,6 +61,7 @@ const displayVariants = computed(() => {
     displayMode: sku.displayMode || 'single',
     salesAttributes: sku.salesAttributes,
     specGroupIds: sku.specGroupIds,
+    specImage: sku.specImage,
     material: sku.material,
     lengthValue: sku.lengthValue,
     color: sku.color,

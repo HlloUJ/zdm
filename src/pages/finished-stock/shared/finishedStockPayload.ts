@@ -36,12 +36,14 @@ interface ProductPayloadContext {
 }
 
 export const buildFinishedProductPayload = (context: ProductPayloadContext): Omit<FinishedProductPayload, 'status'> => {
+  const hadSpecImages = context.previousProduct?.variants.some((variant) => variant.specImage);
   const stock = context.totalStock || Number(context.form.totalStock || 0);
   const guidePrice = Number(context.specRows[0]?.guide || 0);
   const deletedSpecDrafts = context.deletedSpecDrafts?.map(({ row, dimensionKeys, peerVariantIndexes, firstGroupVariantIndexes }) => ({
     variantLabel: row.mode === 'single' ? row.specText.trim()
       : dimensionKeys.map((key) => String(row[key] ?? '').trim()).filter(Boolean).join(' / '),
     displayMode: row.mode,
+    ...(row.specPhoto ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } } : {}),
     ...(row.mode === 'layered' && row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
     salesAttributes: Object.fromEntries(context.salesAttributeFields.map((field) => [
       field.key,
@@ -92,6 +94,9 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     variants: context.specRows.map((row) => {
       const previous =
         row.skuId == null ? undefined : context.previousProduct?.variants.find((variant) => variant.id === row.skuId);
+      const photo = row.specPhoto
+        ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } }
+        : hadSpecImages ? { specImage: null } : {};
       const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
       if (context.previousProduct?.firstShelved && previous) {
         const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
@@ -106,6 +111,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
           if (value || Object.hasOwn(attributes, field.key)) attributes[field.key] = value;
         }
         return {
+          ...photo,
           id, variantLabel, displayMode, material, lengthValue, color, sizeValue,
           salesAttributes: attributes,
           ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
@@ -115,6 +121,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
       }
       const peers = context.removalPeerSkuIds?.(row);
       return {
+        ...photo,
         id: row.skuId,
         ...(peers?.length ? { removalPeerSkuIds: peers } : {}),
         reactivatedFromSkuId: row.reactivatedFromSkuId,

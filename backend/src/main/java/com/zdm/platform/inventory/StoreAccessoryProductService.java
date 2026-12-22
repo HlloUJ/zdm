@@ -29,7 +29,9 @@ public class StoreAccessoryProductService {
       String displayMode, Map<String, String> salesAttributes, String material,
       String lengthValue, String color, String sizeValue,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-      Map<String, String> specGroupIds) {
+      Map<String, String> specGroupIds,
+      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+      CatalogSpecImage specImage) {
     public SkuPrice {
       specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
@@ -978,7 +980,7 @@ public class StoreAccessoryProductService {
       BigDecimal operationsGuide, StoreAccessorySalePriceService.Price price) {
     return new SkuPrice(variant.getId(), variant.getVariantLabel(), variant.getStock(), cost,
         operationsGuide, price.amount(), price.mode(), price.coefficient(), variant.getDisplayMode(), variant.getSalesAttributes(),
-        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds());
+        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds(), variant.getSpecImage());
   }
 
   private AccessoryProduct publicProduct(Long productId) {

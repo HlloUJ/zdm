@@ -23,4 +23,5 @@ public record DeletedSpecDraft(
     @Size(max = 3) List<String> dimensionKeys,
     List<Integer> peerVariantIndexes,
     List<Integer> firstGroupVariantIndexes,
-    @Size(max = 3) Map<String, @Size(max = 80) String> specGroupIds) {}
+    @Size(max = 3) Map<String, @Size(max = 80) String> specGroupIds,
+    CatalogSpecImage specImage) {}

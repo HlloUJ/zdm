@@ -46,12 +46,14 @@ export interface FinishedProductAttributeEntry {
 }
 
 export interface FinishedSpecDimension {
+  withImage?: boolean;
   key: string;
   name: string;
   values: string[];
 }
 
 export interface FinishedProductVariant {
+  specImage?: import('./finishedProducts').SpecImage | null;
   reactivatedFromSkuId?: number;
   costPrice?: number;
   id?: number;
@@ -110,6 +112,7 @@ export interface FinishedProductRecord extends WarehouseEntryInformation, Catalo
 }
 
 export interface FinishedProductPayload {
+  removedSpecImages?: Record<number, import('./finishedProducts').SpecImage | null>;
   expectedSpecRevision?: number;
   removedSkuIds?: number[];
   templateVersionId?: number;
