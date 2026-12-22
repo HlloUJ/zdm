@@ -1362,3 +1362,106 @@ test('expired login still permits proof-based cleanup and never sends its expire
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
 });
+
+test('receipt overlay dismisses the form and long goods details scroll without a scrollbar', async ({ page }) => {
+  await setup(page, 'store', ['view', 'receipt'].map(action => 'store.order-management.sales.confirmed.' + action));
+  await installPaymentNameMocks(page, ['定金']);
+  const order = salesOrderFixture(1, { status: 'confirmed', total: 100, received: 20, outstanding: 80 });
+  await installSalesOrdersMock(page, [order], ['confirmed']);
+  const lines = Array.from({ length: 12 }, (_, index) => ({ name: '商品' + (index + 1), specification: '标准款', quantity: 1 }));
+  await page.route('**/api/store/sales-orders/1/receipts/context?**', route =>
+    route.fulfill({ json: { code: 0, data: { ...order, total: '100.00', received: '20.00', lines, version: 'v1' } } }),
+  );
+  await page.goto(salesPage);
+  await page.locator('[data-order-id="1"]').getByRole('button', { name: '操作' }).click();
+  await page.locator('.t-dropdown__item:visible').getByText('登记收款').click();
+  const dialog = page.locator('.t-dialog:visible').filter({ hasText: '登记收款' });
+  await dialog.getByText('查看明细').click();
+  const goods = page.locator('.goods-popup:visible');
+  await expect(goods).toHaveCSS('scrollbar-width', 'none');
+  await goods.hover();
+  await page.mouse.wheel(0, 360);
+  await expect.poll(() => goods.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(goods).toHaveCSS('scrollbar-width', 'none');
+  await dialog.getByText('查看明细').click();
+  await expect(goods).toBeHidden();
+  await page.locator('.t-dialog__position').filter({ has: dialog }).click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toBeHidden();
+});
+
+test('sales receipts use the current order, independent channels, receipt proofs and one atomic submit', async ({ page }) => {
+  await setup(page, 'store', ['view','receipt'].map(action=>'store.order-management.sales.confirmed.'+action));
+  await installPaymentNameMocks(page, ['定金','进度款']);
+  const order = salesOrderFixture(1, {status:'confirmed', total:100, received:20, outstanding:80});
+  await installSalesOrdersMock(page,[order],['confirmed']);
+  const base='**/api/store/sales-orders/1/receipts';
+  await page.route(base+'/context?**',route=>route.fulfill({json:{code:0,data:{...order,total:'100.00',received:'20.00',address:'文一路 1 号',version:'v1'}}}));
+  const uploads:string[]=[];
+  await page.route(base+'/proofs?**',route=>{
+    uploads.push(route.request().method());
+    return route.fulfill({json:{code:0,data:'101'}});
+  });
+  const submissions:Record<string,unknown>[]=[];
+  let finishSubmit!: () => void;
+  const pendingSubmit = new Promise<void>(resolve => { finishSubmit = resolve; });
+  await page.route(base,async route=>{
+    submissions.push(route.request().postDataJSON());
+    await pendingSubmit;
+    order.received=100;
+    order.outstanding=0;
+    return route.fulfill({json:{code:0,data:null}});
+  });
+  await page.goto(salesPage);
+  await page.locator('[data-order-id="1"]').getByRole('button',{name:'操作'}).click();
+  await page.locator('.t-dropdown__item:visible').getByText('登记收款').click();
+  const dialog=page.locator('.t-dialog:visible');
+  await expect(dialog).toContainText('文一路 1 号');
+  await expect(dialog).toContainText(order.number);
+  const entry=dialog.locator('.entry[data-current=true]');
+  const chooseName=async(name:string)=>{
+    await entry.locator('.entry-name input').first().click();
+    const option=page.locator('.t-select-option:visible').filter({hasText:name});
+    await option.click();
+    await expect(dialog.locator('.receipt-choice[aria-pressed="true"]')).toContainText(name);
+    await expect(option).toBeHidden();
+  };
+  await entry.getByRole('radio',{name:'现金'}).click();
+  await entry.getByRole('radio',{name:'微信'}).click();
+  await expect(entry.getByRole('radio',{checked:true})).toHaveText('微信');
+  await chooseName('定金');
+  await entry.locator('.entry-amount input').fill('30.01');
+  await entry.locator('input[type=file]').first().setInputFiles({name:'电子回单.pdf',mimeType:'application/pdf',buffer:Buffer.from('proof')});
+  await expect(entry).toContainText('电子回单.pdf');
+  await dialog.getByRole('button',{name:'增加款项'}).click();
+  await expect(dialog.getByRole('button',{name:'增加款项'})).toBeDisabled();
+  await expect(entry).not.toContainText('电子回单.pdf');
+  await entry.getByRole('radio',{name:'银行转账'}).click();
+  await chooseName('进度款');
+  await expect(dialog.locator('.receipt-choice').first()).toContainText('定金 · 微信');
+  await expect(dialog.locator('.receipt-choice').last()).toContainText('进度款 · 银行转账');
+  await entry.locator('.entry-amount input').fill('50.00');
+  await dialog.getByRole('button',{name:'确认登记收款'}).click();
+  await expect(entry).toContainText('累计超收 ¥ 0.01');
+  expect(uploads).toHaveLength(0);
+  expect(submissions).toHaveLength(0);
+  await entry.locator('.entry-amount input').fill('49.99');
+  await dialog.locator('textarea').fill('两笔合并登记');
+  await dialog.getByRole('button',{name:'确认登记收款'}).click();
+  try {
+    await expect.poll(() => submissions.length).toBe(1);
+    await page.locator('.t-dialog__position').filter({ has: dialog }).click({ position: { x: 5, y: 5 } });
+    await expect(dialog).toBeVisible();
+  } finally {
+    finishSubmit();
+  }
+  await expect(dialog).toHaveCount(0);
+  expect(uploads).toEqual(['POST']);
+  expect(submissions).toEqual([expect.objectContaining({
+    context:'1:2:7',version:'v1',remark:'两笔合并登记',
+    items:[
+      {paymentNameId:'1',version:1,amount:'30.01',channel:'微信',receivedAt:expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d$/),proofIds:['101']},
+      {paymentNameId:'2',version:1,amount:'49.99',channel:'银行转账',receivedAt:expect.any(String),proofIds:[]},
+    ],
+  })]);
+  await expect(page.locator('[data-order-id="1"]')).toContainText('已收 ¥ 100.00');
+});

@@ -25,7 +25,7 @@ public class StoreSalesOrderService {
   private static final String PREFIX = "store.order-management.sales";
   private static final List<String> STATUSES = List.of("pending", "confirmed", "shipped", "completed", "cancelled");
   private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Shanghai");
-  private static final Pattern PHONE = Pattern.compile("^(\\d{3})\\d+(\\d{4})$");
+  static final Pattern PHONE = Pattern.compile("^(\\d{3})\\d+(\\d{4})$");
   private static final String DUE = "(CASE WHEN o.status='cancelled' THEN 0 ELSE o.total_amount END)";
   private static final String OUTSTANDING = "GREATEST(" + DUE + "-o.net_received_amount,0)";
   private static final String REFUND = "GREATEST(o.net_received_amount-" + DUE + ",0)";

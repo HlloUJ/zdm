@@ -31,6 +31,7 @@
             @search="search"
             @reset="reset"
             @page-change="changePage"
+            @receipt="openReceipt"
             @retry="load"
           />
         </t-loading>
@@ -69,12 +70,15 @@
         />
       </div>
     </Transition>
+    <ReceiptDialog v-if="receipt" :session="receipt" @close="receipt=undefined" @saved="load" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageInfo } from 'tdesign-vue-next';
+import ReceiptDialog from './receipt/ReceiptDialog.vue';
+import { loadReceipt, type ReceiptSession } from './receipt/api';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import { AdminConfirmDialog, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation';
@@ -294,9 +298,43 @@ const filters = computed<ListFilter[]>(() => [
 ]);
 const rows = computed(() => reading.pending.value || loadError.value ? [] : result.value?.items ?? []);
 
+const receipt = shallowRef<ReceiptSession>();
+async function openReceipt(id: string) {
+  const source = rows.value.find(row => row.id === id);
+  if (!source || source.status === 'cancelled' || receipt.value || opening || cashierSession.value ||
+      !canOrderAction(source.status, 'receipt')) return;
+  const current = scope.value;
+  const request = new AbortController();
+  opening = request;
+  const valid = () => !request.signal.aborted && current === scope.value && scopeVerified.value &&
+    rows.value.includes(source) && canOrderAction(source.status, 'receipt');
+  try {
+    await requireCurrentStoreScope();
+    if (!valid()) return;
+    const context = [user.value.tenantId, user.value.storeId, user.value.id].join(':');
+    const session = await loadReceipt(id, context, request.signal);
+    if (!valid()) return;
+    if (session.order.status !== source.status || session.order.number !== source.number) {
+      adminFeedback.warning('订单已变化，请重新选择订单');
+      void load();
+      return;
+    }
+    if (!session.names.length) {
+      adminFeedback.warning('暂无可用款项名称，请先配置');
+      return;
+    }
+    receipt.value = session;
+  } catch (error) {
+    if (!request.signal.aborted && current === scope.value) adminFeedback.actionError({ action: '加载', target: '收款信息', error });
+  } finally {
+    if (opening === request) opening = undefined;
+  }
+}
+
 function clearResult() {
   operations.invalidate();
   detailId.value = undefined;
+  receipt.value = undefined;
   controller?.abort();
   reading.cancel();
   result.value = undefined;

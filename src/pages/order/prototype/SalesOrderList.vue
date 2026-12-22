@@ -77,7 +77,7 @@
               <t-dropdown
                 v-if="order.actions.length"
                 :options="order.actions"
-                @click="onAction($event, order)"
+                @click="onMenuAction($event, order)"
                 :min-column-width="240"
                 :max-column-width="360"
                 placement="bottom-right"
@@ -215,6 +215,7 @@ const emit = defineEmits<{
   reset: [];
   retry: [];
   pageChange: [info: PageInfo];
+  receipt: [id: string];
   expandChange: [id: string];
   detail: [id: string];
   edit: [id: string];
@@ -230,6 +231,12 @@ function onAction(option: { value?: unknown }, order: SalesOrder) {
   }
 }
 const actionLabels = new Map(salesActions);
+function onMenuAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value !== 'receipt') return onAction(option, order);
+  if (order.status !== 'cancelled' && props.can(order.status, 'receipt')) {
+    emit('receipt', order.id);
+  }
+}
 function menuActions(order: SalesOrder, canDispatch: boolean) {
   const ids: SalesAction[] = [];
   if (order.status === 'pending') ids.push('edit', 'confirm');
