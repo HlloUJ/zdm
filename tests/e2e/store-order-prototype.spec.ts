@@ -610,7 +610,9 @@ test('cashier checks all copied lines, permits partial stock correction and wait
   const failure = page.locator('.t-dialog').filter({ hasText: '下单失败' }).last();
   await expect.poll(() => failure.evaluate(element => {
     const box = element.getBoundingClientRect();
-    return Math.max(Math.abs(box.x + box.width / 2 - innerWidth / 2), Math.abs(box.y + box.height / 2 - innerHeight / 2));
+    // Fixed dialogs use the layout viewport. innerWidth also counts the reserved scrollbar gutter.
+    const { clientWidth, clientHeight } = document.documentElement;
+    return Math.max(Math.abs(box.x + box.width / 2 - clientWidth / 2), Math.abs(box.y + box.height / 2 - clientHeight / 2));
   })).toBeLessThanOrEqual(1);
   await expect(review).toBeVisible();
   expect(checks).toBe(3);
