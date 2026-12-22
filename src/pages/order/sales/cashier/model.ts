@@ -6,6 +6,7 @@ export interface Spec {
   values: string[];
   cents: number | null;
   stock: number | null;
+  specImageUrl?: string | null;
 }
 
 export interface Product {
@@ -14,6 +15,7 @@ export interface Product {
   kind: ProductKind;
   name: string;
   category: string | null;
+  imageUrl?: string | null;
   picture: Picture;
   specs: Spec[];
 }
@@ -29,6 +31,7 @@ export interface ManualEntry {
 export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   id: string;
   lineId?: string;
+  copiedLineId?: string;
   manualEntry?: boolean;
   productId?: string;
   specId?: string;
@@ -36,6 +39,22 @@ export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   picture: Picture;
   quantity: number;
   quantityLimit?: number;
+  imageUrl?: string | null;
+  specImageUrl?: string | null;
+  issue?: {
+    reason: string;
+    available: number | null;
+    deleted?: boolean;
+    update?: {
+      reason: string;
+      name: string;
+      specification: string;
+      imageUrl: string | null;
+      specImageUrl: string | null;
+      cents: number;
+      stock: number | null;
+    } | null;
+  };
   fixedQuantity?: boolean;
   customized?: boolean;
 }
@@ -60,7 +79,9 @@ export function catalogOrderLine(product: Product, spec: Spec): OrderLine {
     kind: product.kind,
     name: product.name,
     specification: specName(spec),
-    picture: product.picture,
+    imageUrl: product.imageUrl,
+    specImageUrl: spec.specImageUrl,
+    picture: spec.specImageUrl ? { url: spec.specImageUrl } : product.picture,
     cents: spec.cents,
     quantity: 1,
     quantityLimit: maxQuantity(spec),

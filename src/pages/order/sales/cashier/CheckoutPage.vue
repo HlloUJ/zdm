@@ -16,7 +16,7 @@ import SingleLine from './SingleLine.vue';
 import ProductPicture from './ProductPicture.vue';
 import './checkout.css';
 
-const props = defineProps<{ context: string; edit?: EditOrder; lines: OrderLine[]; total: number; saving: boolean }>();
+const props = defineProps<{ context: string; edit?: EditOrder; copy?: EditOrder; lines: OrderLine[]; total: number; saving: boolean }>();
 const emit = defineEmits<{ back: []; confirm: [checkout: Checkout] }>();
 const count = computed(() => props.lines.reduce((sum, item) => sum + item.quantity, 0));
 function group(line: OrderLine) {
@@ -25,12 +25,13 @@ function group(line: OrderLine) {
 const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - group(b)));
 const login = getLoginUser();
 const canChooseOwner = !props.edit || hasPermission(login, 'store.order-management.sales.pending.terms');
-const current = { id: String(login.id), name: login.name };
+const loginOwner = { id: String(login.id), name: login.name };
+const current = props.copy ? { id: props.copy.ownerAccountId, name: props.copy.ownerName } : loginOwner;
 const initialOwner = props.edit ? { id: props.edit.ownerAccountId, name: props.edit.ownerName } : current;
 const blockedOwner = props.edit?.issues?.some(issue => issue.section === 'owner');
 const responsible = ref(blockedOwner && canChooseOwner ? '' : initialOwner.id);
 const owners = ref<CashierOwner[]>([initialOwner]);
-const staffOptions = computed(() => owners.value.map(item => ({ value: item.id, label: item.name })));
+const staffOptions = computed(() => owners.value.filter(item => item.id).map(item => ({ value: item.id, label: item.name })));
 const pickerOpen = ref(false);
 const loading = ref(false);
 const roster = new AbortController();
@@ -41,6 +42,7 @@ async function loadOwners() {
   try {
     const list = await listCashierOwners(props.context, roster.signal);
     if (roster.signal.aborted) return;
+    if (props.copy && !list.some(item => item.id === loginOwner.id)) list.unshift(loginOwner);
     const available = list.some(item => item.id === current.id) ? list : [current, ...list];
     owners.value = blockedOwner || available.some(item => item.id === initialOwner.id) ? available : [initialOwner, ...available];
   } catch (error) {
@@ -51,7 +53,7 @@ async function loadOwners() {
 }
 onMounted(loadOwners);
 
-const saved = props.edit?.contact;
+const saved = (props.edit ?? props.copy)?.contact;
 const customer = reactive({ name: saved?.name ?? '', phone: saved?.phone ?? '' });
 const other = reactive({ name: saved?.recipientName ?? '', phone: saved?.recipientPhone ?? '' });
 const same = ref(false);

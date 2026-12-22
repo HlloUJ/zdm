@@ -1,3 +1,4 @@
+import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
@@ -483,7 +484,7 @@ test('blank batch is required and leaves category inputs unchanged; inline clear
   await page.getByRole('button', { name: '批量设置' }).click();
   const dialog = page.locator('.t-dialog:visible');
   await expect(dialog.getByText('留空将清除所选分类的价格系数')).toHaveCount(0);
-  await dialog.getByRole('button', { name: '确认批量设置', exact: true }).click();
+  await clickOpenedDialogConfirmation(dialog, '确认批量设置');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.t-input__tips')).toHaveText('请输入价格系数');
   await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');

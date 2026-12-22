@@ -16,13 +16,14 @@
         <h1 class="cashier-header__brand"><CashierBrand /></h1>
         <div class="cashier-header__actions">
           <span v-if="edit">编辑订单 {{ edit.number }}</span>
+          <span v-else-if="copySource">复制开单</span>
           <t-button theme="default" variant="text" size="large" :disabled="saving" @click="emit('exit')">退出（或按ESC键）</t-button>
         </div>
       </header>
 
       <div class="cashier__body">
         <CheckoutPage v-if="started" v-show="reviewOpen" :context="context" :lines="order" :total="total"
-          :edit="edit" :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
+          :edit="edit" :copy="copySource" :saving="saving" @back="reviewOpen = false" @confirm="confirmOrder" />
         <div v-show="!reviewOpen" class="ds-workspace cashier__bundle-workspace">
           <section
             class="ds-pane ds-catalog-pane"
@@ -81,11 +82,13 @@
             :issues="edit?.issues"
             :lines="order"
             :total="total"
+            :checking="checking"
             :drop-active="overZone === 'selected'"
             :incoming="dragging?.from === 'catalog'"
             @quantity="setOrderQuantity"
             @customize="setCustomization"
             @remove="remove"
+            @update="updateLine"
             @review="startReview"
             @manual-add="openManualDialog"
             @drag-start="startOrderDrag"
@@ -97,6 +100,19 @@
         </div>
       </div>
 
+      <t-dialog
+        v-if="blocked"
+        visible
+        theme="danger"
+        header="下单失败"
+        placement="center"
+        :cancel-btn="null"
+        :close-btn="false"
+        :close-on-esc-keydown="false"
+        :close-on-overlay-click="false"
+        :confirm-btn="{ content: '返回收银台', loading: checking }"
+        @confirm="returnToCashier"
+      >订单中的商品信息有更新，或存在不可售商品及服务，请返回收银台确认并处理。</t-dialog>
       <ManualEntryDialog
         v-model:visible="manualOpen"
         :selected-lines="order"
@@ -119,7 +135,8 @@ import CatalogSearchResults from './CatalogSearchResults.vue';
 import ManualEntryDialog from './ManualEntryDialog.vue';
 import CheckoutPage from './CheckoutPage.vue';
 import type { Checkout, EditOrder } from './api';
-import { createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
+import { OperationBlockedError } from '@/services/http';
+import { checkSalesLines, createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';
 import {
   catalogOrderLine, defaultQuery, maxQuantity, specName,
   type ManualEntry, type OrderLine, type Product, type Query, type Spec,
@@ -131,15 +148,18 @@ import './cashier.css';
 type DropZone = 'catalog' | 'selected';
 type DragSource = { from: 'catalog'; spec: Spec } | { from: 'selected'; lineId: string };
 
-const props = defineProps<{ context: string; edit?: EditOrder; attach: () => HTMLElement; closing: boolean }>();
+const props = defineProps<{ context: string; edit?: EditOrder; copy?: EditOrder; attach: () => HTMLElement; closing: boolean }>();
 const emit = defineEmits<{ exit: []; 'order-created': []; 'order-updated': [] }>();
 
 const query = ref(defaultQuery());
-const order = ref<OrderLine[]>(props.edit?.lines.map(line => ({ ...line })) ?? []);
+const copySource = ref(props.copy);
+const order = ref<OrderLine[]>((props.edit ?? copySource.value)?.lines.map(line => ({ ...line })) ?? []);
 const manualOpen = ref(false);
 const started = ref(!!props.edit?.issues?.length);
 const reviewOpen = ref(started.value);
 const saving = ref(false);
+const checking = ref(false);
+const blocked = ref(false);
 const readingCatalog = ref(false);
 const catalogError = ref('');
 const searchProducts = ref<Product[]>([]);
@@ -174,14 +194,9 @@ onBeforeUnmount(() => {
 
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || event.repeat) return;
-  if (props.closing || manualOpen.value || dragging.value || saving.value) return;
-  if (reviewOpen.value) {
-    if (document.querySelector('.cashier-checkout [data-open="true"]')) return;
-    event.preventDefault();
-    reviewOpen.value = false;
-    return;
-  }
-  if (catalogQuery.value?.closeSuggestions()) return;
+  if (blocked.value || props.closing || manualOpen.value || dragging.value || saving.value) return;
+  if (reviewOpen.value && document.querySelector('.cashier-checkout [data-open="true"]')) return;
+  if (!reviewOpen.value && catalogQuery.value?.closeSuggestions()) return;
   event.preventDefault();
   emit('exit');
 }
@@ -198,13 +213,79 @@ function openManualDialog() {
   catalogQuery.value?.closeSuggestions();
   manualOpen.value = true;
 }
-function startReview() {
+async function checkSelected(notify = false) {
+  checking.value = true;
+  const lines = order.value.slice();
+  const quantities = lines.map(line => line.quantity);
+  try {
+    const issues = await checkSalesLines(props.context, lines);
+    // A late result must not admit a different basket into checkout.
+    if (!active || props.closing || lines.length !== order.value.length
+        || lines.some((line, i) => line !== order.value[i] || line.quantity !== quantities[i])) return false;
+    for (const line of lines) {
+      const issue = line.specId ? issues[line.specId]
+        : line.manualEntry === false ? { reason: '该商品已彻底删除', available: null, deleted: true } : undefined;
+      if (issue) line.issue = issue;
+      else delete line.issue;
+    }
+    const valid = !lines.some(line => line.issue);
+    if (!valid && notify) adminFeedback.warning('商品信息有更新，请处理后再下单');
+    return valid;
+  } catch (error) {
+    if (active) adminFeedback.actionError({ action: '校验', target: '已选商品', error });
+    return false;
+  } finally {
+    checking.value = false;
+  }
+}
+async function updateLine(id: string) {
+  const line = order.value.find(item => item.id === id);
+  if (checking.value || !line?.specId || !line.issue?.update || line.issue.available) return;
+  checking.value = true;
+  const quantity = line.quantity;
+  try {
+    const issues = await checkSalesLines(props.context, [line]);
+    if (!active || props.closing || !order.value.includes(line) || line.quantity !== quantity) return;
+    const issue = issues[line.specId];
+    if (issue && (!issue.update || issue.available)) {
+      line.issue = issue;
+      return;
+    }
+    const update = issue?.update;
+    if (update) {
+      line.cents = update.cents;
+      if (line.kind !== '服务') {
+        line.name = update.name;
+        line.specification = update.specification;
+        line.imageUrl = update.imageUrl;
+        line.specImageUrl = update.specImageUrl;
+        line.picture = { url: update.specImageUrl || update.imageUrl || defaultProductImage };
+        line.quantityLimit = update.stock ?? line.quantityLimit;
+      }
+    }
+    delete line.issue;
+  } catch (error) {
+    if (active) adminFeedback.actionError({ action: '更新', target: '商品信息', error });
+  } finally {
+    checking.value = false;
+  }
+}
+async function returnToCashier() {
+  if (!blocked.value || checking.value) return;
+  await checkSelected();
+  if (!active) return;
+  blocked.value = false;
+  reviewOpen.value = false;
+}
+async function startReview() {
+  if (checking.value || !order.value.length || order.value.some(line => line.issue)) return;
   catalogQuery.value?.closeSuggestions();
+  if (!props.edit && !await checkSelected(true)) return;
   started.value = true;
   reviewOpen.value = true;
 }
 async function confirmOrder(checkout: Checkout) {
-  if (!reviewOpen.value || !order.value.length || saving.value || props.closing) return;
+  if (blocked.value || !reviewOpen.value || !order.value.length || saving.value || props.closing) return;
   if (!Number.isSafeInteger(total.value)) {
     adminFeedback.error('订单总价超出可保存范围');
     return;
@@ -223,12 +304,13 @@ async function confirmOrder(checkout: Checkout) {
     }
     const draft = JSON.stringify([checkout, order.value]);
     if (submission?.draft !== draft) submission = { draft, id: crypto.randomUUID() };
-    await createSalesOrder(props.context, submission.id, checkout, order.value);
+    await createSalesOrder(props.context, submission.id, checkout, order.value, copySource.value?.id);
     if (!active) return;
     reviewOpen.value = false;
     order.value.forEach(revokeImage);
     order.value = [];
     started.value = false;
+    copySource.value = undefined;
     submission = undefined;
     clearDrag();
     void applySearch(defaultQuery());
@@ -237,6 +319,10 @@ async function confirmOrder(checkout: Checkout) {
     adminFeedback.success('订单创建成功');
     emit('order-created');
   } catch (error) {
+    if (active && !props.edit && error instanceof OperationBlockedError) {
+      blocked.value = true;
+      return;
+    }
     if (active) adminFeedback.actionError({ action: props.edit ? '修改' : '创建', target: '订单', error, fallback: '请稍后重试' });
   } finally {
     saving.value = false;
@@ -255,16 +341,24 @@ function setOrderQuantity(id: string, value: string | number) {
   const line = order.value.find((item) => item.id === id);
   const amount = Number(value);
   if (line && !line.fixedQuantity && Number.isSafeInteger(amount) && amount > 0) {
+    if (line.issue && !line.issue.available && !line.issue.update) return;
     line.quantity = Math.min(amount, line.quantityLimit ?? amount);
+    if (line.issue?.available && line.quantity <= line.issue.available) {
+      line.quantityLimit = line.issue.available;
+      const update = line.issue.update;
+      if (update) line.issue = { reason: update.reason, available: null, update };
+      else delete line.issue;
+    }
   }
 }
 function setCustomization(id: string, customized: boolean) {
   const line = order.value.find((item) => item.id === id);
-  if (line) line.customized = customized;
+  if (line && !line.issue) line.customized = customized;
 }
 function remove(id: string) {
   const line = order.value.find((item) => item.id === id);
   if (line) discardLineImage(line);
+  if (line?.issue && line.specId && specsById.value.has(line.specId)) void applySearch(query.value);
   order.value = order.value.filter((item) => item.id !== id);
 }
 

@@ -11389,6 +11389,373 @@
   },
   "concurrentRevisions": [
     {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "2f34b43eeaeb5a1760efae7431eef42149e0d8427d9d13d7e61f45c467c7fd64",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "a39e3b5f44e8553036f6bef6b6a3f36ef6f59d769aadb9410b470ffd7c5c5064",
+          "actions": {
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('back')": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "other": "view",
+                "copy": "query"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/sales/index.vue",
+      "sha256": "fa1fccf0f066a3ac2507279b9731cde115bd23f9e5ec3b8a1e7739c98a0e96fd",
+      "pages": {
+        "src/pages/order/sales/index.vue": {
+          "script": "93a83d3c974b0dcf6c2a2df3aecfed5f2623a94b9963ff475675fedcc8afa2a6",
+          "actions": {
+            "after-leave → finishCashierClose": "view",
+            "back → detailId = undefined": "view",
+            "click → retryScope": "query",
+            "detail → openDetail": "query",
+            "edit → openCashier": "query",
+            "exit → cashierClosing = true": "view",
+            "expand-change → updateExpansion": "view",
+            "open → openCashier()": "view",
+            "order-created → load": "query",
+            "order-updated → load": "query",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "retry → load": "query",
+            "search → search": "query",
+            "tab-change → switchStatus": "query",
+            "copy → openCashier($event, 'copy')": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/sales/cashier/Cashier.vue",
+      "sha256": "901d77f1f943dfe075fb01ac276d9861313013022033d26329e8bb53a5fd72ae",
+      "pages": {
+        "src/pages/order/sales/cashier/Cashier.vue": {
+          "script": "8b549ab36ee1854eda0ab7e87f37190be1c42b1352eafcf70fefc61894fd81ae",
+          "actions": {
+            "add → addManualEntry": "form",
+            "add → addSpec": "view",
+            "back → reviewOpen = false": "view",
+            "click → applySearch(query)": "query",
+            "click → emit('exit')": "view",
+            "confirm → confirmOrder": "form",
+            "customize → setCustomization": "form",
+            "drag-end → clearDrag": "view",
+            "drag-leave → leaveDropZone($event, 'selected')": "view",
+            "drag-over → allowDrop($event, 'selected')": "view",
+            "drag-start → startCatalogDrag": "view",
+            "drag-start → startOrderDrag": "view",
+            "dragleave → leaveDropZone($event, 'catalog')": "view",
+            "dragover → allowDrop($event, 'catalog')": "view",
+            "drop → dropSpec($event, 'catalog')": "form",
+            "drop-spec → dropSpec($event, 'selected')": "form",
+            "manual-add → openManualDialog": "form",
+            "quantity → setOrderQuantity": "form",
+            "remove → remove": "view",
+            "review → startReview": "query",
+            "search → applySearch": "query",
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/sales/cashier/CheckoutPage.vue",
+      "sha256": "b6013fa04655b384b35a6df83ed4dc7ae958eaa73303ce37161ddb1c1c1b697d",
+      "pages": {
+        "src/pages/order/sales/cashier/CheckoutPage.vue": {
+          "script": "dcb61ac89b7fc6b09229ee6dee3d411fe5c65bf01ff2aebecdb38658961f0cbe",
+          "actions": {
+            "click → confirmCheckout": "form",
+            "click → detect": "query",
+            "click → emit('back')": "view",
+            "focus → loadOwners": "query",
+            "popup-visible-change → pickerOpen = $event": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "39482ebe790933db51beecef611a49fccda9b344",
+      "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
+      "sha256": "abf0e1609166fd3c1be9cc72487cd56da3f1ff76b725dd74317f605bd704c549",
+      "pages": {
+        "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
+          "script": "e943c323c04bc01dc9547185ebbe8214832a0f13cb92932e3db50d3061ba248d",
+          "actions": {
+            "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+            "click → $emit('customize', line.id, !line.customized)": "view",
+            "click → $emit('manual-add')": "view",
+            "click → $emit('review')": "view",
+            "dragend → $emit('drag-end')": "view",
+            "dragleave → $emit('drag-leave', $event)": "view",
+            "dragover → $emit('drag-over', $event)": "view",
+            "dragstart → startRowDrag($event, line)": "view",
+            "drop → $emit('drop-spec', $event)": "view",
+            "keydown → $emit('remove', line.id)": "view",
+            "pointercancel → controlPointerLine = null": "view",
+            "pointerdown → startRowPointer($event, line.id)": "view",
+            "pointerup → controlPointerLine = null": "view",
+            "click → $emit('update', line.id)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
+      "source": "src/pages/order/sales/cashier/BundleOrderPanel.vue",
+      "sha256": "83b4c407357690dd3b74a6354f1e63e090677530b8727c7702b234bdf8fa278f",
+      "pages": {
+        "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
+          "script": "eacbc9ffc6b63b64d02e9138f323f93647cb0ecc9d5467ed8fdf41316867f097",
+          "actions": {
+            "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+            "click → $emit('customize', line.id, !line.customized)": "view",
+            "click → $emit('manual-add')": "view",
+            "click → $emit('review')": "view",
+            "dragend → $emit('drag-end')": "view",
+            "dragleave → $emit('drag-leave', $event)": "view",
+            "dragover → $emit('drag-over', $event)": "view",
+            "dragstart → startRowDrag($event, line)": "view",
+            "drop → $emit('drop-spec', $event)": "view",
+            "keydown → $emit('remove', line.id)": "view",
+            "pointercancel → controlPointerLine = null": "view",
+            "pointerdown → startRowPointer($event, line.id)": "view",
+            "pointerup → controlPointerLine = null": "view",
+            "click → $emit('update', line.id)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "4784e9e2771ad853a66f112246571f25e38e8ba4",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "f405446acb4ea8bae4e4dc62b8b188dfcb48145296e8d8e57d1fd4df60c9c768",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "06abd022187019bde6d96f947c7a0244fe8235149ae0930858bcfb66f4205b29",
+          "actions": {
+            "back → emit('back')": "view",
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "other": "view",
+                "copy": "query"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "copy → copyNumber(detail.number)": "view",
+            "edit → onAction({ value: 'edit' }, detail)": "query",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "f4e9b6a0d37b7ff12917f69e12ee0c533528b97fe7dd44af1a1e38293b274c7e",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "130cfc9cf43ad5669fa9096a76f2b8b80892e7dcfdf350f75bcab39e1e4215a8",
+          "actions": {
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('back')": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "confirm": "single",
+                "other": "view",
+                "copy": "query"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
+      "source": "src/pages/order/sales/index.vue",
+      "sha256": "f093f0bb0395638b561b52f7335f05c11cf83cafb529760010a5618c279684da",
+      "pages": {
+        "src/pages/order/sales/index.vue": {
+          "script": "1ed6906c89081e19fe0b66f4754e9f73d3868e91d815d6bd9d8a002bb22cb6c4",
+          "actions": {
+            "after-leave → finishCashierClose": "view",
+            "back → detailId = undefined": "view",
+            "click → retryScope": "query",
+            "detail → openDetail": "query",
+            "edit → openCashier": "query",
+            "exit → cashierClosing = true": "view",
+            "expand-change → updateExpansion": "view",
+            "open → openCashier()": "view",
+            "order-created → load": "query",
+            "order-updated → load": "query",
+            "page-change → changePage": "query",
+            "reset → reset": "query",
+            "retry → load": "query",
+            "search → search": "query",
+            "tab-change → switchStatus": "query",
+            "confirm → checkConfirmation": "single",
+            "confirm → submitConfirmation": "single",
+            "update:visible → closeConfirmation": "view",
+            "copy → openCashier($event, 'copy')": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
+      "source": "src/pages/order/sales/cashier/Cashier.vue",
+      "sha256": "cc569342bc1eee641d3ce8d35f9d738a5c818aef69ce96e31df1c2b3a3e24dc7",
+      "pages": {
+        "src/pages/order/sales/cashier/Cashier.vue": {
+          "script": "d19e59badda31d4bb6057f092dc7276ed10564e1b1f762604c564c76077c96cf",
+          "actions": {
+            "add → addManualEntry": "form",
+            "add → addSpec": "view",
+            "back → reviewOpen = false": "view",
+            "click → applySearch(query)": "query",
+            "click → emit('exit')": "view",
+            "confirm → confirmOrder": "form",
+            "customize → setCustomization": "form",
+            "drag-end → clearDrag": "view",
+            "drag-leave → leaveDropZone($event, 'selected')": "view",
+            "drag-over → allowDrop($event, 'selected')": "view",
+            "drag-start → startCatalogDrag": "view",
+            "drag-start → startOrderDrag": "view",
+            "dragleave → leaveDropZone($event, 'catalog')": "view",
+            "dragover → allowDrop($event, 'catalog')": "view",
+            "drop → dropSpec($event, 'catalog')": "form",
+            "drop-spec → dropSpec($event, 'selected')": "form",
+            "manual-add → openManualDialog": "form",
+            "quantity → setOrderQuantity": "form",
+            "remove → remove": "view",
+            "review → startReview": "query",
+            "search → applySearch": "query",
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "8a2b25fa457716e5e0472ae44a87ae16417eba98",
+      "source": "src/pages/order/sales/cashier/CheckoutPage.vue",
+      "sha256": "05ce505b805ac3ba1380a254e2db936d4e94e8c7bf70f6624c1bf07116a2fa9c",
+      "pages": {
+        "src/pages/order/sales/cashier/CheckoutPage.vue": {
+          "script": "ae0d90c5a41e2fbf8df3efa4f8a353567e23456e47fc8eab838df65246d56a4a",
+          "actions": {
+            "click → confirmCheckout": "form",
+            "click → detect": "query",
+            "click → emit('back')": "view",
+            "focus → loadOwners": "query",
+            "popup-visible-change → pickerOpen = $event": "view"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
+      "revision": "c240138a03154b7223256327f01e1848de5c6452",
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "96508e2f11f25f9781ccbb83297315df81038271bf09cc9b0d0e23f8f45c1f05",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "ffbea48c599eb9bc7d8d8fad697e8b8842594aef355402ded8c36e2738721181",
+          "actions": {
+            "back → emit('back')": "view",
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "confirm": "single",
+                "other": "view",
+                "copy": "query"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "copy → copyNumber(detail.number)": "view",
+            "edit → onAction({ value: 'edit' }, detail)": "query",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
       "revision": "ff42c97237ecf909b3d8b0334fa7c0c5e76377f3",
       "sha256": "3629553a3e7c1e3cc46c4f144ffa2a47ac066b1d6f00d06ec0560ff6a1034cd0",
       "pages": {
