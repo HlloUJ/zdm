@@ -315,6 +315,12 @@
   gap: var(--td-comp-margin-s);
 }
 
+.spec-value-inline {
+  width: max-content;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
 .spec-name-cell > span {
   white-space: nowrap;
 }

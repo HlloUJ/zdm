@@ -13,6 +13,7 @@ export interface CatalogSpecTask {
       variantLabel: string;
       salesAttributes?: Record<string, string>;
       specGroupIds?: Record<string, string>;
+      specImage?: import('./finishedProducts').SpecImage;
       displayMode?: 'single' | 'layered';
       material?: string;
       lengthValue?: string;

@@ -67,6 +67,7 @@ final class FinishedProductListDetails {
             .orderByAsc(FinishedProductAttributeEntry::getId)).stream()
         .collect(Collectors.groupingBy(FinishedProductAttributeEntry::getFinishedProductId));
 
+    CatalogSpecImage.attach(jdbcTemplate, "FINISHED_PRODUCT", variants);
     Set<Long> mediaIds = new HashSet<>();
     products.forEach(product -> {
       mediaIds.addAll(imageIdsByProduct.getOrDefault(product.getId(), List.of()));

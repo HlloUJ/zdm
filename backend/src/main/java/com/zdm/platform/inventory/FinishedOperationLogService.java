@@ -67,7 +67,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     values.put("发布类型", product.getPublisherType());
     values.put("创建人", product.getCreatedByName());
     values.put("创建时间", product.getCreatedAt());
-    values.put("规格维度", product.getSpecDimensions());
+    values.put("规格维度", CatalogSpecChanges.displayDimensions(product.getSpecDimensions()));
     values.put("销售规格", cleanRows(product.getVariants()));
     values.put("销售属性名称", product.getAttributeTemplateSnapshot() == null ? salesAttributeNames(json.valueToTree(product.getVariants())) : ProductAttributeVersionService.usedNames(product.getAttributeTemplateSnapshot(), json.valueToTree(product.getVariants())));
     values.put("指导价", cleanRows(product.getGuidePrices()));
@@ -146,7 +146,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
       result.forEach(row -> {
         if (row instanceof ObjectNode object) {
           if (object.has("stock") && object.has("id")) { object.set("skuId", object.get("id")); }
-          object.remove(List.of("id", "finishedProductId", "createdAt", "updatedAt"));
+          object.remove(List.of("id", "finishedProductId", "createdAt", "updatedAt", "specImage"));
         }
       });
     }
@@ -441,6 +441,9 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
           List<String> types = jdbc.queryForList("SELECT media_type FROM media_assets WHERE id=?", String.class, mediaId);
           ((ObjectNode) item).set("resource", json.valueToTree(history.view(mediaId, types.isEmpty() ? "image" : types.getFirst())));
         }
+      }
+      if ("supply-chain".equals(identity.clientCode()) && "UPDATE".equals(log.getOperationType())) {
+        CatalogSpecImageLog.resolve(changes.path("销售规格"), json, history);
       }
       log.setChangeDetails(json.writeValueAsString(changes));
     } catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("操作日志读取失败", error); }

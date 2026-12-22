@@ -201,7 +201,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     var groups = replaceDetails(product);
     var deletedDrafts = specChanges.archiveDrafts(SPEC_KIND, product.getId(), product.getDeletedSpecDrafts(),
         product.getVariants(), product.getAttributeTemplateSnapshot(), groups);
-    syncMediaReferences(product);
+    syncMediaReferences(product, List.of());
     if(publishNow) { lifecycle.shelfDuringCreation(ProductLifecycleService.Kind.FINISHED,product.getId()); }
     FinishedProduct created = attachDetails(getById(product.getId()));
     var after = operationLogs.snapshot(created);
@@ -293,20 +293,23 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
         product.getVariants(), product.getAttributeTemplateSnapshot(), groups);
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
         updatedSku,editAudit.before(),editAudit.stores(),
-        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts);
+        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts,
+        CatalogSpecImageLog.atRemoval(editAudit.images(), existing.getVariants(), removed,
+            product.getRemovedSpecImages(), product.getSpecDimensions()));
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,id,changedCosts);
     }
-    syncMediaReferences(product);
+    syncMediaReferences(product, existing.getVariants());
     FinishedProduct updated = attachDetails(getById(id));
-    if (!editForm) {
+    boolean logSupplyEdit = editForm || !editAudit.images().equals(CatalogSpecImageLog.capture(updated.getVariants()));
+    if (!logSupplyEdit) {
       var after = operationLogs.snapshot(updated);
       specChanges.includeHistoryInLog(before, editAudit.sourceHistory());
       specChanges.includeHistoryInLog(after, specChanges.sourceHistory(SPEC_KIND, id));
       operationLogs.record(updated, before, after);
     }
-    operationLogs.recordSupplyEdit(updated, editAudit, editForm);
+    operationLogs.recordSupplyEdit(updated, editAudit, logSupplyEdit);
     updated.presentChanges(specChanges.sourceHistory(SPEC_KIND, id));
     return stateActivities.attach("finished",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
@@ -619,7 +622,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     return groups;
   }
 
-  private void syncMediaReferences(FinishedProduct product) {
+  private void syncMediaReferences(FinishedProduct product, List<FinishedProductVariant> previous) {
     Map<String, Long> media = new LinkedHashMap<>();
     media.put("mainImage", product.getMainImageMediaId());
     for (int index = 1; index < product.getMainImageMediaIds().size(); index++) {
@@ -627,6 +630,8 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     }
     media.put("video", product.getVideoMediaId());
     media.putAll(detailContent.references(product.getDetail()));
+    CatalogSpecImage.collect(product.getVariants(), previous, product.getSpecDimensions(), media, mediaAssetService);
+    specChanges.retainRemovedImages(SPEC_KIND, product.getId(), media, mediaAssetService);
     mediaReferenceService.replace(MEDIA_DOMAIN, product.getId(), media);
   }
 
@@ -644,6 +649,7 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     product.setVariants(variantMapper.selectList(Wrappers.lambdaQuery(FinishedProductVariant.class)
         .eq(FinishedProductVariant::getFinishedProductId, product.getId())
         .orderByAsc(FinishedProductVariant::getSkuOrder, FinishedProductVariant::getId)));
+    CatalogSpecImage.attach(jdbcTemplate, MEDIA_DOMAIN, Map.of(product.getId(), product.getVariants()));
     return product;
   }
 

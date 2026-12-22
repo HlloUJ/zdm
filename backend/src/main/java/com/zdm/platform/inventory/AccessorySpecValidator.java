@@ -38,6 +38,7 @@ final class AccessorySpecValidator {
         }
       }
     }
+    CatalogSpecImage.selectedField(dimensions);
     Set<List<String>> combinations = new HashSet<>();
     for (AccessoryProductVariant variant : variants) {
       if (!"layered".equals(variant.getDisplayMode()) || variant.getSalesAttributes() == null) {

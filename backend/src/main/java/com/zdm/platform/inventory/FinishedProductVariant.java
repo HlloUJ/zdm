@@ -61,6 +61,16 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
   public Map<String, String> getSpecGroupIds() { return specGroupIds == null ? null : new LinkedHashMap<>(specGroupIds); }
   public void setSpecGroupIds(Map<String, String> value) { specGroupIds = value == null ? null : new LinkedHashMap<>(value); }
 
+  @TableField(exist = false)
+  private CatalogSpecImage specImage;
+  @TableField(exist = false)
+  private boolean specImageProvided;
+
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public CatalogSpecImage getSpecImage() { return specImage; }
+  public void setSpecImage(CatalogSpecImage value) { specImage = value; specImageProvided = true; }
+  public boolean specImageSpecified() { return specImageProvided; }
+
   private String displayMode;
   @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
   private String material;

@@ -64,6 +64,15 @@ public class CatalogSpecChanges {
     String key();
     String name();
     List<String> values();
+    Boolean withImage();
+  }
+
+  // The upload option is independent of display order, pricing and product attributes.
+  record DisplayDimension(String key, String name, List<String> values) {}
+
+  static List<DisplayDimension> displayDimensions(List<? extends Dimension> dimensions) {
+    return dimensions == null ? null : dimensions.stream()
+        .map(d -> new DisplayDimension(d.key(), d.name(), d.values())).toList();
   }
   interface StoreHistory {
     long storeId();
@@ -153,7 +162,8 @@ public class CatalogSpecChanges {
 
   static boolean changedDisplayOrder(List<? extends CatalogSpecVariant> previous, List<? extends CatalogSpecVariant> submitted,
       List<? extends Dimension> before, List<? extends Dimension> after) {
-    if (!Objects.requireNonNullElse(before, List.of()).equals(Objects.requireNonNullElse(after, List.of()))) return true;
+    if (!Objects.equals(displayDimensions(before == null ? List.of() : before),
+        displayDimensions(after == null ? List.of() : after))) return true;
     if (submitted.stream().anyMatch(row -> "layered".equals(row.getDisplayMode()))) return false;
     var oldIds = previous.stream().map(CatalogSpecVariant::getId).toList();
     var oldIdSet = new HashSet<>(oldIds);
@@ -373,14 +383,21 @@ public class CatalogSpecChanges {
   Map<Long,List<Task>> sourceHistory(Kind kind, Collection<Long> products) {
     Map<Long,List<Task>> result = new HashMap<>();
     if (products.isEmpty()) return result;
-    named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,v.spec_group_ids,"
+    named.query("SELECT v.id,v." + kind.productKey() + " AS product_id,v.deleted_snapshot,v.spec_group_ids,a.public_id AS image_public_id,"
         + legacyPeers(kind, "v.deleted_snapshot") + " AS legacy_peer_ids,"
         + legacyFirstGroupPeers(kind) + " AS legacy_first_group_ids FROM " + kind.variants() + " v"
+        + " LEFT JOIN media_assets a ON a.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(v.deleted_snapshot,"
+        + "'$.variant.specImage.mediaId')) AS UNSIGNED) AND a.media_type='image' AND a.access_level='public'"
+        + " AND a.status<>'deleted'"
         + " WHERE v." + kind.productKey() + " IN (:products) AND v.spec_deleted=TRUE"
         + " AND JSON_EXTRACT(v.deleted_snapshot,'$.reactivatedAsSkuId') IS NULL ORDER BY v.sku_order,v.id",
         Map.of("products", products), row -> {
           var snapshot = archivedSnapshot(row.getString("deleted_snapshot"), row.getString("legacy_peer_ids"),
               row.getString("spec_group_ids"));
+          if (snapshot != null && snapshot.path("variant").path("specImage") instanceof ObjectNode image
+              && row.getString("image_public_id") != null) {
+            image.put("url", "/api/open/media/" + row.getString("image_public_id"));
+          }
           var firstGroup = row.getString("legacy_first_group_ids");
           if (snapshot instanceof ObjectNode archive && firstGroup != null) {
             archive.set("firstGroupSkuIds", readSnapshot(firstGroup));
@@ -389,6 +406,21 @@ public class CatalogSpecChanges {
               .add(new Task(row.getLong("id"), "removed", snapshot, true, true, false));
         });
     return result;
+  }
+
+  // A deleted SKU keeps its own immutable reference even when a live group replaces its image.
+  void retainRemovedImages(Kind kind, long product, Map<String, Long> media,
+      com.zdm.platform.media.MediaAssetService assets) {
+    var validated = new HashSet<Long>();
+    jdbc.query("SELECT id,JSON_UNQUOTE(JSON_EXTRACT(deleted_snapshot,'$.variant.specImage.mediaId')) AS media_id"
+        + " FROM " + kind.variants() + " WHERE " + kind.productKey() + "=? AND spec_deleted=TRUE"
+        + " AND JSON_EXTRACT(deleted_snapshot,'$.reactivatedAsSkuId') IS NULL",
+        (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+          Long id = row.getObject("media_id") == null ? null : row.getLong("media_id");
+          if (id == null) return;
+          if (validated.add(id)) CatalogSpecImage.requireImage(assets, id);
+          media.put("specSku:removed:" + row.getLong("id"), id);
+        }, product);
   }
 
   // Old archives did not save their peers. Read the SKUs that could already have existed at deletion.
@@ -470,6 +502,7 @@ public class CatalogSpecChanges {
       JsonNode archive = task.snapshot() == null ? json.createObjectNode() : task.snapshot();
       ObjectNode row = archive.path("variant") instanceof ObjectNode variant ? variant.deepCopy()
           : json.createObjectNode().put("variantLabel", Long.toString(task.skuId()));
+      row.remove("specImage");
       row.put("skuId", task.skuId());
       if (!row.hasNonNull("displayMode")) {
         row.put("displayMode", archive.path("dimensions").isEmpty() ? "single" : "layered");
@@ -733,12 +766,19 @@ public class CatalogSpecChanges {
       if (keys.size() > 1 && draft.firstGroupVariantIndexes() != null) {
         addDraftPeers(archive.putArray("firstGroupSkuIds"), draft.firstGroupVariantIndexes(), variants, attributes, keys.getFirst());
       }
+      variant.remove("specImage");
+      var image = draft.specImage();
+      if (image != null && (image.mediaId() == null || image.field() == null
+          || !(keys.isEmpty() ? "specText".equals(image.field()) : keys.contains(image.field())))) {
+        throw new IllegalArgumentException("规格图片必须对应当前销售规格");
+      }
       var groupIds = groups.archivedDraft(draft, keys);
       if (!groupIds.isEmpty()) variant.set("specGroupIds", json.valueToTree(groupIds));
       archive.set("variant", variant);
       long order = ++lastOrder;
       long skuId = kind.skuIds().insert(id -> {
         variant.put("skuId", id);
+        if (image != null) variant.putObject("specImage").put("field", image.field()).put("mediaId", image.mediaId());
         jdbc.update("INSERT INTO " + kind.variants() + " (id," + kind.productKey()
             + ",variant_label,display_mode,material,length_value,color,size_value,sales_attributes,spec_group_ids,cost_price,"
             + "sku_order,spec_deleted,deleted_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,TRUE,?)",
@@ -747,6 +787,7 @@ public class CatalogSpecChanges {
             groupIds.isEmpty() ? null : json.valueToTree(groupIds).toString(), draft.costPrice(), order,
             archive.toString());
       });
+      variant.remove("specImage");
       archived.put(skuId, archive);
     }
     session.clearCache();
@@ -768,18 +809,25 @@ public class CatalogSpecChanges {
 
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores) {
-    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of(), Map.of());
+    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, List.of(), Map.of(), Map.of());
   }
 
   void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
       boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores,
       List<? extends CatalogSpecVariant> newVariants, Map<Long, ObjectNode> deletedDrafts) {
+    sourceSaved(kind, product, added, removed, published, held, updated, before, stores, newVariants, deletedDrafts, Map.of());
+  }
+
+  void sourceSaved(Kind kind, long product, Set<Long> added, Set<Long> removed, boolean published,
+      boolean held, boolean updated, JsonNode before, List<? extends StoreHistory> stores,
+      List<? extends CatalogSpecVariant> newVariants, Map<Long, ObjectNode> deletedDrafts,
+      Map<Long, CatalogSpecImageLog.Image> previousImages) {
     if (added.isEmpty() && removed.isEmpty() && deletedDrafts.isEmpty() && !updated) return;
     var removedSnapshots = new HashMap<Long, ObjectNode>();
     for (long sku : removed) {
       var previous = snapshot(before, sku, newVariants);
       removedSnapshots.put(sku, previous);
-      archiveSourceSku(kind, product, sku, previous, before.path("销售规格"), newVariants);
+      archiveSourceSku(kind, product, sku, previous, before.path("销售规格"), newVariants, previousImages.get(sku));
     }
     jdbc.update("UPDATE " + kind.products() + " SET spec_revision=spec_revision+1 WHERE id=?", product);
     session.clearCache();
@@ -865,8 +913,11 @@ public class CatalogSpecChanges {
   }
 
   private void archiveSourceSku(Kind kind, long product, long sku, ObjectNode before, JsonNode variantsBefore,
-      List<? extends CatalogSpecVariant> submitted) {
+      List<? extends CatalogSpecVariant> submitted, CatalogSpecImageLog.Image image) {
     var supplierSnapshot = before.deepCopy();
+    if (image != null && supplierSnapshot.path("variant") instanceof ObjectNode variant) {
+      variant.putObject("specImage").put("field", image.field()).put("mediaId", image.mediaId());
+    }
     supplierSnapshot.remove(List.of("guide", "tiers"));
     var dimensions = supplierSnapshot.path("dimensions");
     if (dimensions.size() > 1) {

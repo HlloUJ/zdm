@@ -47,12 +47,20 @@ export interface FinishedProductAttributeEntry {
 }
 
 export interface FinishedSpecDimension {
+  withImage?: boolean;
   key: string;
   name: string;
   values: string[];
 }
 
+export interface SpecImage {
+  field: string;
+  mediaId: number;
+  url?: string;
+}
+
 export interface FinishedProductVariant {
+  specImage?: SpecImage | null;
   reactivatedFromSkuId?: number;
   removalPeerSkuIds?: number[];
   costPrice?: number;
@@ -122,6 +130,7 @@ export interface FinishedProductRecord extends WarehouseEntryInformation, Catalo
 }
 
 export interface FinishedProductPayload {
+  removedSpecImages?: Record<number, SpecImage | null>;
   expectedSpecRevision?: number;
   removedSkuIds?: number[];
   deletedSpecDrafts?: DeletedSpecDraft[];
