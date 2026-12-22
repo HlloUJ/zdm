@@ -1,0 +1,147 @@
+/* Keep the order header and first-level merchandise identical in all five views. */
+.order {gap:14px}
+.bar {border-radius:var(--td-radius-large) var(--td-radius-large) 0 0}
+.order .facts {margin-top:-14px;border-radius:0 0 var(--td-radius-large) var(--td-radius-large);border-top:1px solid var(--rule);padding-block:14px}
+.order .facts.folded {padding-block:7px}
+.info-block {gap:6px}
+.sub,.labels {font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+.tools .row {gap:4px}
+.goods {padding:0 18px 8px}
+.goods-title {height:50px}
+.goods-title h2 {margin:0;font:var(--td-font-title-medium)}
+.grid {min-width:0}
+.columns {display:grid;grid-template-columns:minmax(280px,1.6fr) minmax(140px,1fr) minmax(100px,.58fr) minmax(54px,.3fr) minmax(104px,.63fr) minmax(104px,.8fr) 90px;column-gap:16px;align-items:center;padding:7px 12px}
+.labels {background:var(--soft);padding-block:8px}
+.num {white-space:nowrap;text-align:right}
+.shipment {padding-left:24%}
+.goods-row {padding-block:5px;border-bottom:1px solid var(--rule);font-size:14px}
+.goods-row:last-child {border-bottom:0}
+.goods-row:not(.chosen):hover {background:var(--td-bg-color-container-hover)}
+.goods-row.chosen {background:var(--td-brand-color-1);border-color:transparent}
+.product {min-width:0}
+.name {display:flex;gap:7px;align-items:center;flex-wrap:wrap;line-height:22px}
+.name strong {font-weight:500}
+.alert {color:var(--td-error-color)}
+.picture,.strip button {display:flex;border:none;background:none;padding:0;cursor:zoom-in}
+.picture img,.strip img,.chosen-product img {object-fit:cover;border-radius:var(--td-radius-medium)}
+.picture img {width:42px;height:42px}
+.short-spec {display:none}
+.pick {justify-self:end}
+.record {display:grid;gap:6px;padding:8px 0}
+.record+.record {border-top:1px solid var(--td-component-stroke)}
+.popup {max-height:60vh;overflow:auto}
+.progress-view {color:var(--td-text-color-primary);font:var(--td-font-body-medium);font-variant-numeric:tabular-nums}
+.progress-heading {gap:8px}
+.progress-heading>.row {gap:4px}
+.progress-heading>strong {font:var(--td-font-title-medium)}
+.chosen-product {gap:12px;margin-block:12px 14px}
+.chosen-product img {width:54px;height:54px}
+.chosen-product .sub {margin-top:3px}
+.stage {display:grid;grid-template-columns:26px max-content minmax(45px,1fr) auto;align-items:center;gap:2px 6px;padding:13px 0}
+.stage+.stage {border-top:1px solid var(--td-component-stroke)}
+.stage .symbol {display:flex;align-items:center;justify-content:center}
+.stage-name {white-space:nowrap}
+.stage .state {font-weight:500}
+.stage .explain {color:var(--td-text-color-secondary);font-size:13px;line-height:20px;grid-row:2;grid-column:2/-1}
+.stage .t-button {grid-column:4;grid-row:1}
+.stage.done :is(.state,.symbol) {color:var(--td-text-color-secondary)}
+.stage.active :is(.state,.symbol) {color:var(--td-brand-color)}
+.stage.wait :is(.state,.symbol) {color:var(--td-warning-color-7)}
+.stage.error :is(.state,.symbol) {color:var(--td-error-color-7)}
+/* 11. Associate each progress group directly with its merchandise row. */
+.mode11 {padding:5px 20px 10px 66px;border-bottom:1px solid var(--td-brand-color-2);background:var(--td-brand-color-1)}
+.mode11 .stages,.mode14 .stages {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));row-gap:14px}
+.mode11 .stage,.mode14 .stage {border-top:0;padding:0 22px;grid-template-columns:18px max-content auto 1fr;column-gap:7px}
+.mode11 .stage+.stage,.mode14 .stage+.stage {border-left:1px solid var(--td-component-border)}
+.mode11 .stage:first-child,.mode14 .stage:first-child {padding-left:0}
+.mode11 .stage .t-button,.mode14 .stage .t-button {justify-self:end}
+.mode11 .stage .explain {font:var(--td-font-body-small)}
+.mode11 .stages:has(.stage:only-child) {display:block}
+.mode11 .stage:only-child {display:flex;gap:14px;flex-wrap:wrap}
+/* 12. Side-by-side, no overlay. */
+.goods.split {background:transparent;padding:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) clamp(320px,23vw,414px);align-items:start}
+.split .grid,.mode12 {background:var(--surface);border-radius:var(--td-radius-large);padding:0 14px 8px}
+.mode12 {position:sticky;top:132px;padding:14px 18px;max-height:calc(100dvh - 150px);overflow:auto}
+.mode12 .chosen-product {padding:10px;background:var(--soft);border-radius:var(--td-radius-medium)}
+.mode12 .stage {grid-template-columns:28px 42px 1fr auto;gap:3px 8px}
+.mode12 .stage .symbol {grid-row:1/3;align-self:start;margin-top:3px}
+.mode12 .stage:last-child {padding-bottom:4px}
+.split .columns {grid-template-columns:minmax(200px,1fr) 100px 50px 100px 98px 82px;gap:10px;padding-inline:10px}
+.split .spec {display:none}
+.split .short-spec {display:inline}
+.split .shipment {padding-left:12px}
+/* 13. Anchor a small local summary to the selected line. */
+.mode13 {width:344px;max-height:min(480px,65vh);padding:8px 10px;overflow:auto}
+.mode13 .chosen-product {margin:6px 0 8px}
+.mode13 .progress-heading>strong {font:var(--td-font-title-small);color:var(--td-text-color-secondary)}
+.mode13 .stage {padding:7px 0;grid-template-columns:18px 40px 1fr auto}
+.mode13 .stage .explain {font:var(--td-font-body-small)}
+.mode13 .stages {border-top:1px solid var(--td-component-stroke)}
+/* 14. Persistent inspector at the foot of the order. */
+.v14:has(.mode14) {padding-bottom:154px}
+.mode14 {position:fixed;z-index:7;bottom:16px;left:256px;right:24px;padding:14px 20px 18px;background:var(--surface);border:1px solid var(--td-component-border);box-shadow:var(--td-shadow-2);border-radius:var(--td-radius-large);max-height:42vh;overflow:auto}
+.mode14 .progress-heading {padding-bottom:10px;border-bottom:1px solid var(--rule)}
+.mode14 .stages {padding-top:14px}
+.mode14 .stage {grid-template-columns:22px auto 1fr auto;gap:6px}
+.mode14 .stage .explain {grid-column:2/5}
+.mode14 .stage .t-button {grid-row:2;grid-column:4}
+.mode14 .stage:has(.t-button) .explain {grid-column:2/4}
+.mode14 .stage-name {font-weight:600}
+/* 15. Replace the table with a single item, retaining the order and a thumbnail switcher. */
+.strip {display:flex;gap:12px;flex-wrap:wrap;padding:0 2px 16px;border-bottom:1px solid var(--rule)}
+.strip button {cursor:pointer;padding:2px;border-radius:var(--td-radius-medium);border:2px solid transparent}
+.strip button[aria-pressed=true] {border-color:var(--blue)}
+.strip img {width:40px;height:40px}
+.mode15 {display:grid;grid-template-rows:max-content 1fr;grid-template-columns:minmax(260px,27%) 1fr;gap:0 32px;padding:18px 8px}
+.mode15 .chosen-product {grid-column:1;grid-row:1/3;align-self:start;display:grid;gap:14px;margin:0}
+.mode15 .chosen-product img {width:100%;height:176px;object-position:center 54%}
+.mode15 .chosen-product strong {font:var(--td-font-title-medium)}
+.mode15 .chosen-product .price {font:var(--td-font-title-medium);margin-top:8px}
+.mode15 .progress-heading {grid-column:2;align-self:start;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.mode15 .stages {align-self:start}
+.mode15 .stage {grid-template-columns:36px 72px minmax(95px,auto) 1fr auto;gap:14px;padding:15px 2px}
+.mode15 .stage .symbol {width:32px;height:32px;border-radius:50%;background:var(--soft)}
+.mode15 .stage.active .symbol {background:var(--td-brand-color-1)}
+.mode15 .stage.error .symbol {background:var(--td-error-color-1)}
+.mode15 .stage .explain {grid-row:1;grid-column:4}
+.mode15 .stage .t-button {grid-column:5}
+.mode15 .stage-name {font-weight:600}
+@media(max-width:1550px){
+ .facts {padding-inline:16px;gap:12px;grid-template-columns:1.1fr 1fr 1.2fr}
+ .funds {padding-left:16px;gap:10px}
+ .funds b {font-size:15px}
+ .columns {gap:10px;padding-inline:8px;grid-template-columns:minmax(220px,1.6fr) 1fr 98px 54px 96px 110px 84px}
+ .mode11 {padding-inline:12px}
+ .mode11 .stage,.mode14 .stage {padding-inline:10px;gap:3px 4px}
+ .split .columns {grid-template-columns:minmax(175px,1fr) 84px 34px 86px 74px 76px;font-size:13px;padding-inline:4px;gap:8px}
+ .split .shipment {padding:0}
+ .mode15 .stage {gap:6px}
+}
+@media(max-width:1330px){
+ .facts:not(.folded){grid-template-columns:1fr 1fr;gap:10px}
+ .funds {grid-column:1/-1;display:flex;gap:24px;border:0;padding:10px 0 0;border-top:1px solid var(--rule)}
+ .funds>div {display:flex;gap:10px;align-items:baseline}
+ .funds .t-button {position:static}
+ .facts:not(.folded) .collapse {top:auto;bottom:13px}
+ .mode15 {gap:0 18px;grid-template-columns:230px 1fr}
+ .mode15 .stage {grid-template-columns:34px 48px minmax(76px,auto) 1fr auto}
+ .mode11 .stage {grid-template-columns:18px max-content auto 1fr}
+ .split .grid {padding-inline:8px}
+ .split .columns {grid-template-columns:minmax(150px,1fr) 74px 28px 82px 68px 72px;gap:6px}
+ .split .picture img {width:36px;height:36px}
+ .mode14 .stages {grid-template-columns:repeat(auto-fit,minmax(min(213px,100%),1fr))}
+}
+@media(max-width:1199px){
+ .columns {grid-template-columns:minmax(200px,1fr) 84px 42px 96px 90px 86px}
+ .short-spec {display:inline}
+ .spec {display:none}
+ .shipment {padding:0}
+ .goods.split {grid-template-columns:1fr}
+ .mode12 {grid-row:1;position:static}
+ .split .columns {grid-template-columns:minmax(200px,1fr) 84px 42px 96px 90px 86px}
+ .mode15 {grid-template-columns:1fr}
+ .mode15 .chosen-product {display:flex;grid-row:auto;grid-column:1}
+ .mode15 .chosen-product img {width:120px;height:100px}
+ .mode15 .progress-heading {grid-column:1;margin-top:12px}
+ .funds {gap:12px}
+}

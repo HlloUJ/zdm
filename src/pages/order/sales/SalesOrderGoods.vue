@@ -42,8 +42,8 @@
       <template #amount="{ row }">{{ currency(row.amount) }}</template>
       <template #shipment="{ row }">
         <div v-if="row.sourceType === 'service'" class="service-progress">
-          <t-tag size="small" variant="light" :theme="progress(row).theme">{{ progress(row).label }}</t-tag>
-          <div class="service-progress__track" :class="progress(row).theme" aria-hidden="true">
+          <t-tag size="small" variant="light" :theme="progress(row).theme" :color="progress(row).color">{{ progress(row).label }}</t-tag>
+          <div class="service-progress__track" :class="progress(row).theme ?? row.serviceStatus" aria-hidden="true">
             <span v-for="step in 4" :key="step" :class="{ filled: step <= progress(row).filled }" />
           </div>
         </div>
@@ -66,23 +66,16 @@ import { computed, ref, watch } from 'vue';
 import { AdminMediaPreviewDialog } from '@/components/foundation';
 import { useSalesOrderImage } from '@/composables/useSalesOrderImage';
 import defaultProductImage from '@/pages/store-services/default-image.png';
-import type { SalesOrderLine, ServiceStatus } from '@/services/storeSalesOrders';
+import { serviceProgress as progress } from './serviceProgress';
+import type { SalesOrderLine } from '@/services/storeSalesOrders';
+import { orderLineGroup } from './lineOrder';
 import OrderLinePhoto from './OrderLinePhoto.vue';
 
 const props = defineProps<{ lines: SalesOrderLine[] }>();
 function group(line: SalesOrderLine) {
-  if (line.manualEntry) return 2;
-  if (line.sourceType === 'service') return 3;
-  return line.sourceType === 'accessory' ? 1 : 0;
+  return orderLineGroup(line.sourceType, line.manualEntry);
 }
 const sortedLines = computed(() => [...props.lines].sort((a, b) => group(a) - group(b)));
-const stages = {
-  not_started: { label: '未开始', theme: 'default', filled: 0 },
-  accepted: { label: '已接单', theme: 'primary', filled: 2 },
-  in_progress: { label: '进行中', theme: 'warning', filled: 3 },
-  completed: { label: '已完成', theme: 'success', filled: 4 },
-} as const satisfies Record<ServiceStatus, { label: string; theme: string; filled: number }>;
-const progress = (line: SalesOrderLine) => stages[line.serviceStatus ?? 'not_started'];
 const decimal = (value: number) =>
   value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const currency = (value: number) => `¥ ${decimal(value)}`;
@@ -139,6 +132,7 @@ const goodsColumns = [
   border-radius: var(--td-radius-round);
   background: var(--td-component-stroke);
 }
+.service-progress__track.scheduling { color: #6941b8; }
 .service-progress__track.primary { color: var(--td-brand-color); }
 .service-progress__track.warning { color: var(--td-warning-color); }
 .service-progress__track.success { color: var(--td-success-color); }

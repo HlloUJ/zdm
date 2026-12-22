@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +42,17 @@ public class SalesCashierController {
   public ApiResponse<SalesCashierCatalog.Result> catalog(@RequestParam String context,
       @RequestParam(required = false) String keyword, @RequestParam(required = false) String product) {
     return ApiResponse.ok(cashier.search(context, keyword, product));
+  }
+
+  @GetMapping("/{orderId}/edit")
+  public ApiResponse<SalesCashierService.EditOrder> edit(@PathVariable long orderId, @RequestParam String context) {
+    return ApiResponse.ok(cashier.edit(context, orderId));
+  }
+
+  @PutMapping("/{orderId}")
+  public ApiResponse<SalesCashierService.Created> update(@PathVariable long orderId,
+      @RequestBody SalesCashierService.EditInput input) {
+    return ApiResponse.ok(cashier.update(orderId, input));
   }
 
   @PostMapping

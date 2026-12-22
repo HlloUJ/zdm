@@ -3062,6 +3062,27 @@
           "reason": "列表行序号展示",
           "before": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n",
           "after": "  { colKey: 'row-select', type: 'multiple', width: 46 },\n  listRowNumberColumn(),\n  { colKey: 'name', title: '客户姓名', width: 90, ellipsis: true },\n"
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "客户新增和编辑的号码归属地始终选填，使用本字段对齐布局",
+          "before": "        :required-mark=\"Boolean(profile.phone) && !unchangedLegacyPhone\"",
+          "after": "        class=\"customer-phone-region\""
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "允许保留联系电话清空号码归属地，保留数字校验与原样保存历史号码",
+          "before": "  if (profile.value.phone && !unchangedLegacyPhone.value) {\n    if (!/^[0-9]+$/.test(profile.value.phone)) {\n      profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');\n      invalid = true;\n    }\n    if (!profile.value.phoneRegion) {\n      profileFeedback.reject('phoneRegion', profile.value.phoneRegion, '请选择号码归属地');\n      invalid = true;\n    }\n  }\n",
+          "after": "  if (profile.value.phone && !unchangedLegacyPhone.value && !/^[0-9]+$/.test(profile.value.phone)) {\n    profileFeedback.reject('phone', profile.value.phone, '联系电话仅允许输入数字');\n    invalid = true;\n  }\n"
+        },
+        {
+          "task": "054",
+          "stage": "before-migrations",
+          "reason": "在公共标签列中保持号码归属地与相邻标签的冒号及控件间距一致",
+          "before": "<style>\n",
+          "after": "<style>\n/* Keep the five-character label and native colon aligned even when they exceed the label content width. */\n.customer-phone-region .t-form__label {\n  display: flex;\n  justify-content: flex-end;\n}\n\n"
         }
       ]
     },
@@ -24813,6 +24834,34 @@
           "after": "const previewUrl = ref('');\nconst resolvedPreview = useSalesOrderImage(() => previewVisible.value ? previewUrl.value : '');\n"
         },
         {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n",
+          "after": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :loading=\"checking?.(order.id)\" :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n",
+          "after": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  checking?: (id: string) => boolean;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n",
+          "after": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  confirm: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {\n    emit('confirm', order.id);\n  }\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "移除销售订单的向供应链下单入口，保留其他按状态授权的操作",
+          "before": "  ids.push('refund');\n  if (canDispatch) ids.push('supply');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n",
+          "after": "  ids.push('refund');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n"
+        },
+        {
           "task": "045",
           "stage": "before-migrations",
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
@@ -24832,6 +24881,48 @@
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
           "before": "}\n.order-metric--custom,\n.order-metric--custom .order-metric__label {\n  color: var(--td-brand-color);\n}\n.order-metric--custom {\n  font: var(--td-font-mark-medium);\n",
           "after": "}\n.order-metric--custom {\n  color: var(--td-brand-color);\n  font: var(--td-font-mark-medium);\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "<template>\n  <AdminDetailPage v-if=\"detail\" :title=\"detail.number\" :items=\"detailItems\">\n    <t-button :theme=\"buttonTheme('back')\" variant=\"outline\" @click=\"emit('back')\">返回列表</t-button>\n    <h3 class=\"form-section-title\">商品明细</h3>\n    <SalesOrderGoods :lines=\"detail.lines\" />\n  </AdminDetailPage>\n",
+          "after": "<template>\n  <SalesOrderDetail\n    v-if=\"detail\"\n    :key=\"detail.id\"\n    :order=\"detail\"\n    :warnings=\"detail.warnings.map(warningLabel)\"\n    :actions=\"detailActions\"\n    @copy=\"copyNumber(detail.number)\"\n    @back=\"emit('back')\"\n    @edit=\"onAction({ value: 'edit' }, detail)\"\n  />\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "  AdminListPage,\n  AdminDetailPage,\n",
+          "after": "  AdminListPage,\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "import { statuses, type Status } from '../status';\nimport SalesOrderGoods from '../sales/SalesOrderGoods.vue';\n",
+          "after": "import { statuses, type Status } from '../status';\nimport SalesOrderDetail from '../sales/detail/SalesOrderDetail.vue';\nimport SalesOrderGoods from '../sales/SalesOrderGoods.vue';\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));\nconst detailItems = computed(() => {\n  const order = detail.value;\n  if (!order) return [];\n  return [\n    { label: '订单状态', value: statuses.find((s) => s.value === order.status)?.label },\n    { label: '客户', value: order.customerName || '—' },\n    { label: '联系电话', value: order.phone || '—' },\n    { label: '负责人', value: order.ownerName },\n    { label: '创建人', value: order.creator },\n    { label: '创建时间', value: dateTime(order.createdAt) },\n    { label: '成交金额', value: currency(order.total) },\n    { label: '已收', value: currency(order.received) },\n    order.refund ? { label: '待退款', value: currency(order.refund) } : { label: '待收', value: currency(order.outstanding) },\n    { label: '发货进度', value: `已发 ${order.shipped} / 共 ${order.quantity}` },\n    { label: '异常', value: order.warnings.map(warningLabel).join('、') || '无异常' },\n    ...(order.customItems ? [{ label: '定制商品', value: `${order.customItems} 项（共 ${order.customQuantity} 件）` }] : []),\n  ];\n});\n",
+          "after": "const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));\nconst detailActions = computed(() => {\n  const row = detail.value;\n  if (!row) return [];\n  return row.showPlan ? [{ value: 'plan', content: '安排发货' }, ...row.actions] : row.actions;\n});\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "仅移除订单卡片安排发货按钮，保留原详情菜单和其他操作",
+          "before": "            <div v-if=\"order.showDetail || order.showPlan || order.actions.length\" class=\"order-card__actions\">\n",
+          "after": "            <div v-if=\"order.showDetail || order.actions.length\" class=\"order-card__actions\">\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "仅移除订单卡片安排发货按钮，保留原详情菜单和其他操作",
+          "before": "              >详情</t-button>\n              <t-button v-if=\"order.showPlan\" :theme=\"buttonTheme('view')\">安排发货</t-button>\n              <t-dropdown\n",
+          "after": "              >详情</t-button>\n              <t-dropdown\n"
         }
       ]
     },

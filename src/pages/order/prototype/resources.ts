@@ -25,6 +25,7 @@ export const taskActions = [
 ] as const;
 const statusActions = (status: string) =>
   salesActions.filter(([a]) => {
+    if (a === 'supply') return false;
     if (['create', 'detail', 'copy', 'refund', 'correct-payment', 'void-payment'].includes(a)) return true;
     if (a === 'receipt') return status !== 'cancelled';
     if (a === 'edit' || a === 'confirm') return status === 'pending';

@@ -701,10 +701,14 @@ test('store batch shelf matches shared confirmation and partial failure feedback
   await expect(button).toBeEnabled();
   await button.click();
   const dialog = page.locator('.t-dialog:visible');
-  await expect(dialog.getByText('是否批量上架所选配件？', { exact: true })).toBeVisible();
+  const prompt = dialog.getByText('是否批量上架所选配件？', { exact: true });
+  await expect(prompt).toBeVisible();
+  await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(requests).toEqual([]);
   await button.click();
+  await expect(prompt).toBeVisible();
   await dialog.getByRole('button', { name: '确认批量上架', exact: true }).click();
   const result = page.locator('.t-dialog:visible').filter({ hasText: '批量上架结果' });
   await expect(result).toContainText('成功上架1件，失败1件。');
@@ -789,9 +793,12 @@ for (const scenario of [
     await button.click();
     const dialog = page.locator('.t-dialog:visible');
     await expect(dialog.getByText(scenario.description, { exact: true })).toBeVisible();
+    await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     expect(writes).toBe(0);
     await button.click();
+    await expect(dialog.getByText(scenario.description, { exact: true })).toBeVisible();
     await dialog
       .getByRole('button', {
         name: `确认${scenario.button}`,

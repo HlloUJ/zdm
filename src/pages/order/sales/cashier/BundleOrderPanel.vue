@@ -42,6 +42,8 @@
               </div>
               <div class="cashier-order-line__description">
                 <div class="bo-copy cashier-member-copy">
+                  <t-tag v-if="lineProblems(issues, lines, line)" theme="danger" variant="light"
+                    :title="lineProblems(issues, lines, line)">请核对商品</t-tag>
                   <span class="bo-name" :title="line.name">{{ line.name }}</span>
                   <span class="bo-meta" :title="line.specification">{{ line.specification }}</span>
                 </div>
@@ -50,7 +52,7 @@
                     单价 <span class="number">{{ money(line.cents) }}</span>
                   </span>
                   <div class="cashier-order-line__tags">
-                    <t-tag v-if="!line.specId" class="cashier-manual-tag" size="small" theme="warning" variant="light">手动添加</t-tag>
+                    <t-tag v-if="line.manualEntry ?? !line.specId" class="cashier-manual-tag" size="small" theme="warning" variant="light">手动添加</t-tag>
                     <button
                       type="button"
                       class="cashier-custom-toggle"
@@ -108,7 +110,7 @@
       <div class="cashier-order-actions">
         <t-button class="cashier-order-actions__submit" size="large" :disabled="!lines.length" @click="$emit('review')">
           <template #icon><FileAddIcon aria-hidden="true" /></template>
-          下单
+          {{ editing ? '核对订单' : '下单' }}
         </t-button>
       </div>
     </footer>
@@ -118,10 +120,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { CheckIcon, DragMoveIcon, FileAddIcon } from 'tdesign-icons-vue-next';
+import type { ConfirmationIssue } from '@/services/storeSalesOrders';
+import { lineProblems } from '../confirmation';
 import ProductPicture from './ProductPicture.vue';
 import { money, type OrderLine } from './model';
 
 const props = defineProps<{
+  editing?: boolean;
+  issues?: ConfirmationIssue[];
   lines: OrderLine[];
   total: number;
   dropActive: boolean;

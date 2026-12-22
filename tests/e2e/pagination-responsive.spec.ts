@@ -221,7 +221,10 @@ test('组合套装标准分页按所选容量取数，保留正常页码并回�
     bundles.pop();
     return route.fulfill({ json: { code: 0, data: { successCount: 1, failures: [] } } });
   });
+  const firstPage = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/admin/store-bundles/page');
   await page.goto('/store/bundle-management');
+  expect((await firstPage).ok()).toBe(true);
   const pager = page.locator('main .zdm-admin-pagination');
   const total = pager.locator('.t-pagination__total');
   const current = pager.locator('.t-pagination__number.t-is-current');

@@ -1,0 +1,18 @@
+.order .columns {
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+}
+
+.catalog .intro { min-width: 0; }
+.catalog .identity { flex: 1; }
+.catalog .intro img, .catalog .error, .catalog .spec .t-tag { flex: none; }
+.catalog .name, .catalog .spec {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+@media (min-width: 1481px) {
+  .catalog .line {
+    grid-template-columns: minmax(0, 1fr) 72px 30px 77px 64px;
+    column-gap: 6px;
+  }
+}

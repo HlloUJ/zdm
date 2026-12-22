@@ -18,6 +18,9 @@
             :can="canOrderAction"
             :detail-id="detailId"
             @detail="openDetail"
+            @edit="openCashier"
+            :checking="operations.checkingIndicator"
+            @confirm="checkConfirmation"
             @back="detailId = undefined"
             :loading="reading.pending.value"
             :error="loadError"
@@ -28,17 +31,24 @@
             @search="search"
             @reset="reset"
             @page-change="changePage"
+            @receipt="openReceipt"
             @retry="load"
           />
         </t-loading>
       </main>
     </div>
+    <AdminConfirmDialog
+      :visible="!!candidate" function="submit" action="确认订单" title="确认订单"
+      description="确定确认该订单吗？确认后将无法修改订单商品、规格、数量及价格。"
+      :loading="!!candidate && operations.pending(candidate.id)"
+      @update:visible="closeConfirmation" @confirm="submitConfirmation"
+    />
     <CashierDock
       v-if="scopeVerified && canCreateOrder"
       ref="cashierDock"
       :inert="!!cashierSession"
       :get-top-boundary="getTopNavBottom"
-      @open="openCashier"
+      @open="openCashier()"
     />
     <Transition name="ds-editor" @after-leave="finishCashierClose">
       <div
@@ -51,6 +61,8 @@
         <Cashier
           :key="cashierSession.id"
           :context="cashierSession.context"
+          :edit="cashierSession.edit"
+          @order-updated="load"
           :attach="() => cashierLayer!"
           :closing="cashierClosing"
           @exit="cashierClosing = true"
@@ -58,15 +70,18 @@
         />
       </div>
     </Transition>
+    <ReceiptDialog v-if="receipt" :session="receipt" @close="receipt=undefined" @saved="load" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageInfo } from 'tdesign-vue-next';
+import ReceiptDialog from './receipt/ReceiptDialog.vue';
+import { loadReceipt, type ReceiptSession } from './receipt/api';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
-import type { FilterValues, ListFilter } from '@/components/foundation';
+import { AdminConfirmDialog, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { getLoginUser } from '@/services/auth';
 import { hasPermission } from '@/services/adminPermissions';
@@ -76,11 +91,14 @@ import {
   requireCurrentStoreScope,
   startCurrentStoreScopeMonitor,
 } from '@/services/storeScopeValidity';
-import { listStoreSalesOrders, type SalesOrderPage } from '@/services/storeSalesOrders';
+import { useOperationPreflight } from '@/composables/useOperationPreflight';
+import { confirmationWarning } from './confirmation';
+import { salesOrderConfirmation, type ConfirmationResult, type SalesOrder, listStoreSalesOrders, type SalesOrderPage, type SalesOrderTab } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
 import SalesOrderList from '../prototype/SalesOrderList.vue';
 import { prefix, type SalesAction } from '../prototype/resources';
 import CashierDock from './CashierDock.vue';
+import { loadSalesOrder, type EditOrder } from './cashier/api';
 import Cashier from './cashier/Cashier.vue';
 
 const warningOptions = [
@@ -103,15 +121,17 @@ const scopeVerified = computed(isCurrentStoreScopeVerified);
 const canCreateOrder = computed(() => hasPermission(user.value, 'store.order-management.sales.pending.create'));
 const cashierDock = ref<InstanceType<typeof CashierDock>>();
 const cashierLayer = ref<HTMLElement>();
-const cashierSession = shallowRef<{ id: number; context: string }>();
+const cashierSession = shallowRef<{ id: number; context: string; edit?: EditOrder }>();
 const cashierClosing = ref(false);
 let cashierSessionId = 0;
-let openingCashier = false;
 const scopeError = ref('');
 const loadError = ref('');
 const result = shallowRef<SalesOrderPage>();
-const requestedStatus = ref<Status>();
-const activeStatus = computed(() => requestedStatus.value ?? result.value?.status ?? '');
+const requestedStatus = ref<SalesOrderTab>();
+const activeStatus = computed<SalesOrderTab>(() => {
+  const visible = result.value?.statuses;
+  return visible?.length === 1 ? visible[0].status : requestedStatus.value ?? 'all';
+});
 const filterDraft = ref<FilterValues>({});
 const applied = shallowRef<FilterValues>({});
 const page = ref(1);
@@ -123,20 +143,102 @@ const canOrderAction = (status: Status, action: SalesAction) =>
 let controller: AbortController | undefined;
 let stopScopeMonitor: (() => void) | undefined;
 
-async function openCashier() {
-  if (cashierSession.value || openingCashier || !canCreateOrder.value) return;
+const operations = useOperationPreflight(() => result.value);
+const candidate = shallowRef<SalesOrder>();
+const blocked = new Set<string>();
+const orderContext = () => [user.value.tenantId, user.value.storeId, user.value.id].join(':');
+operations.onInvalidate(() => { candidate.value = undefined; });
+
+function closeConfirmation(visible: boolean) {
+  if (!visible && candidate.value && !operations.pending(candidate.value.id)) candidate.value = undefined;
+}
+
+function rejected(id: string, response: ConfirmationResult) {
+  if (response.warning) {
+    adminFeedback.warning(response.warning);
+    void load();
+    return true;
+  }
+  if (!response.issues.length) return false;
+  blocked.add(id);
+  adminFeedback.warning(confirmationWarning(response.issues));
+  return true;
+}
+
+function checkConfirmation(id: string) {
+  const order = rows.value.find(row => row.id === id && row.status === 'pending');
+  if (!order || opening || cashierSession.value || candidate.value || !canOrderAction('pending', 'confirm')) return;
+  const context = orderContext();
+  return operations.check(id, async () => {
+    await requireCurrentStoreScope();
+    const response = await salesOrderConfirmation(id, context, order.version, 'check');
+    if (!response.warning && (!response.version || response.version !== order.version)) throw new Error();
+    return response;
+  }, response => {
+    if (!scopeVerified.value || !rows.value.includes(order) || rejected(id, response)) return;
+    blocked.delete(id);
+    candidate.value = order;
+  });
+}
+
+function submitConfirmation() {
+  const order = candidate.value;
+  if (!order || !scopeVerified.value || !canOrderAction('pending', 'confirm')) return;
+  const context = orderContext();
+  return operations.execute(order.id, async current => {
+    try {
+      const response = await salesOrderConfirmation(order.id, context, order.version, 'confirm');
+      if (!current()) return;
+      candidate.value = undefined;
+      if (rejected(order.id, response)) return;
+      if (!response.confirmed) throw new Error();
+      blocked.delete(order.id);
+      adminFeedback.success('订单确认成功');
+      await load();
+    } catch (error) {
+      if (!current()) return;
+      candidate.value = undefined;
+      adminFeedback.error(error instanceof ApiError && error.status === 403 ? error.message : '订单确认失败，请稍后重试');
+    }
+  });
+}
+
+let opening: AbortController | undefined;
+async function openCashier(orderId?: string) {
+  const allowed = () => orderId === undefined ? canCreateOrder.value
+    : canOrderAction('pending', 'edit') && rows.value.some(row => row.id === orderId && row.status === 'pending');
+  if (candidate.value || cashierSession.value || opening || !allowed()) return;
+  operations.select('cashier');
   const current = scope.value;
-  openingCashier = true;
+  const request = new AbortController();
+  opening = request;
+  const valid = () => !request.signal.aborted && current === scope.value && scopeVerified.value && allowed();
   try {
     await requireCurrentStoreScope();
-    if (current !== scope.value || !scopeVerified.value || !canCreateOrder.value) return;
+    if (!valid()) return;
     const { tenantId, storeId, id } = user.value;
+    const context = [tenantId, storeId, id].join(':');
+    const edit = orderId === undefined ? undefined : await loadSalesOrder(context, orderId, request.signal);
+    if (!valid()) return;
+    if (edit && blocked.has(edit.id) && canOrderAction('pending', 'confirm')) {
+      const check = await salesOrderConfirmation(edit.id, context, edit.version, 'check', request.signal);
+      if (!valid()) return;
+      if (check.warning) {
+        adminFeedback.warning(check.warning);
+        void load();
+        return;
+      }
+      if (check.issues.length) edit.issues = check.issues;
+      else blocked.delete(edit.id);
+    }
     cashierClosing.value = false;
-    cashierSession.value = { id: ++cashierSessionId, context: [tenantId, storeId, id].join(':') };
+    cashierSession.value = { id: ++cashierSessionId, context, edit };
   } catch (error) {
-    if (current === scope.value) onScopeError(error);
+    if (current !== scope.value || request.signal.aborted) return;
+    if (orderId && scopeVerified.value) adminFeedback.actionError({ action: '加载', target: '订单', error });
+    else onScopeError(error);
   } finally {
-    openingCashier = false;
+    if (opening === request) opening = undefined;
   }
 }
 
@@ -148,12 +250,16 @@ async function finishCashierClose() {
   cashierDock.value?.focus();
 }
 
-const tabs = computed(() =>
-  (result.value?.statuses ?? []).map(({ status, count }) => ({
+const tabs = computed(() => {
+  const visible = result.value?.statuses ?? [];
+  const stateTabs = visible.map(({ status, count }) => ({
     value: status,
     label: `${statuses.find((entry) => entry.value === status)?.label}（${count}）`,
-  })),
-);
+  }));
+  if (stateTabs.length < 2) return stateTabs;
+  const count = visible.reduce((sum, entry) => sum + entry.count, 0);
+  return [{ value: 'all' as const, label: `全部（${count}）` }, ...stateTabs];
+});
 const filters = computed<ListFilter[]>(() => [
   { key: 'keyword', label: '订单', searchScope: '订单号/客户姓名/联系电话' },
   {
@@ -192,8 +298,43 @@ const filters = computed<ListFilter[]>(() => [
 ]);
 const rows = computed(() => reading.pending.value || loadError.value ? [] : result.value?.items ?? []);
 
+const receipt = shallowRef<ReceiptSession>();
+async function openReceipt(id: string) {
+  const source = rows.value.find(row => row.id === id);
+  if (!source || source.status === 'cancelled' || receipt.value || opening || cashierSession.value ||
+      !canOrderAction(source.status, 'receipt')) return;
+  const current = scope.value;
+  const request = new AbortController();
+  opening = request;
+  const valid = () => !request.signal.aborted && current === scope.value && scopeVerified.value &&
+    rows.value.includes(source) && canOrderAction(source.status, 'receipt');
+  try {
+    await requireCurrentStoreScope();
+    if (!valid()) return;
+    const context = [user.value.tenantId, user.value.storeId, user.value.id].join(':');
+    const session = await loadReceipt(id, context, request.signal);
+    if (!valid()) return;
+    if (session.order.status !== source.status || session.order.number !== source.number) {
+      adminFeedback.warning('订单已变化，请重新选择订单');
+      void load();
+      return;
+    }
+    if (!session.names.length) {
+      adminFeedback.warning('暂无可用款项名称，请先配置');
+      return;
+    }
+    receipt.value = session;
+  } catch (error) {
+    if (!request.signal.aborted && current === scope.value) adminFeedback.actionError({ action: '加载', target: '收款信息', error });
+  } finally {
+    if (opening === request) opening = undefined;
+  }
+}
+
 function clearResult() {
+  operations.invalidate();
   detailId.value = undefined;
+  receipt.value = undefined;
   controller?.abort();
   reading.cancel();
   result.value = undefined;
@@ -213,7 +354,7 @@ async function load() {
   const field = (name: string) => String(applied.value[name] ?? '').trim() || undefined;
   try {
     const data = await listStoreSalesOrders({
-      status: requestedStatus.value,
+      status: activeStatus.value,
       page: page.value,
       pageSize: pageSize.value,
       keyword: field('keyword'),
@@ -271,6 +412,7 @@ function updateExpansion(id: string) {
 }
 
 function openDetail(id: string) {
+  operations.select('detail');
   return runScopedRead(() => {
     const order = rows.value.find((row) => row.id === id);
     if (order && canOrderAction(order.status, 'detail')) detailId.value = order.id;
@@ -290,7 +432,7 @@ function reset() {
 }
 
 function switchStatus(value: string | number) {
-  const status = result.value?.statuses.find((entry) => entry.status === value)?.status;
+  const status = tabs.value.find((entry) => entry.value === value)?.value;
   if (!status || status === activeStatus.value) return;
   requestedStatus.value = status;
   reset();
@@ -318,6 +460,8 @@ async function retryScope() {
 }
 
 watch(scope, () => {
+  blocked.clear();
+  opening?.abort();
   cashierSession.value = undefined;
   cashierClosing.value = false;
   clearResult();
@@ -332,6 +476,7 @@ watch(scopeVerified, (verified) => {
     scopeError.value = '';
     void load();
   } else {
+    opening?.abort();
     cashierSession.value = undefined;
     cashierClosing.value = false;
     clearResult();
@@ -340,6 +485,7 @@ watch(scopeVerified, (verified) => {
 
 onMounted(() => { stopScopeMonitor = startCurrentStoreScopeMonitor(onScopeError); });
 onBeforeUnmount(() => {
+  opening?.abort();
   stopScopeMonitor?.();
   controller?.abort();
 });

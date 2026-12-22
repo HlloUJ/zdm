@@ -1,0 +1,36 @@
+/* Order workspace */
+.order {
+  --surface:var(--td-bg-color-container);
+  --rule:var(--td-component-stroke);
+  --ink:var(--td-text-color-primary);
+  --muted:var(--td-text-color-secondary);
+  --blue:var(--td-brand-color);
+  --soft:var(--td-bg-color-secondarycontainer);
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:start;
+  gap:12px;font-variant-numeric:tabular-nums;color:var(--ink);
+}
+.panel {background:var(--td-bg-color-container);border-radius:var(--td-radius-large);min-width:0}
+.bar {position:sticky;top:64px;z-index:8;grid-column:1/-1;min-height:56px;padding:10px 16px;gap:8px}
+.bar h1 {font-size:18px;font-weight:600;line-height:24px;margin:0 0 0 6px;padding-left:18px;border-left:1px solid var(--td-component-border)}
+.order strong,.tools strong,.order b {font-weight:600;color:var(--td-text-color-primary)}
+.small,.rel,.counter {font:var(--td-font-body-small);color:var(--td-text-color-secondary)}
+.tools {position:relative;margin-top:auto}
+.popup {display:grid;gap:16px}
+.order .row {min-width:0}
+.order button {font-family:inherit}
+.order button:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
+.facts {display:grid;grid-template-columns:minmax(325px,1.15fr) minmax(290px,1fr) minmax(340px,1.14fr);
+ position:relative;padding:16px 20px;gap:20px;align-items:center}
+.collapse {position:absolute;top:9px;right:14px}
+.facts.folded {display:flex;padding-block:8px;grid-column:1/-1}
+.folded .collapse {position:static;width:100%;justify-content:space-between}
+.info-block {display:grid;gap:7px}
+.info-block>div {display:flex;align-items:baseline;flex-wrap:wrap}
+.info-block span,.funds span:not(.t-button__text) {color:var(--muted)}
+.info-block span {width:74px;flex:none}
+.info-block .creator {width:auto;margin:0 12px 0 24px}
+.funds {border-left:1px solid var(--rule);padding:20px 0 0 24px;display:grid;gap:12px;grid-template-columns:repeat(3,auto);align-items:center}
+.funds>div {display:grid;gap:6px}
+.funds b {font-size:17px;line-height:24px;white-space:nowrap}
+.funds .balance b {color:var(--blue)}
+.funds .t-button {position:absolute;right:136px;top:9px}
