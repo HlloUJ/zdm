@@ -181,6 +181,7 @@ export interface LayeredSpecDraft extends TableRowData {
 }
 export interface SpecValue {
   id: number;
+  mixedPhotos?: boolean;
   groupId?: string;
   originalValue?: string;
   value: string;

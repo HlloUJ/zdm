@@ -456,11 +456,11 @@
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                         </div>
                       </template>
-                      <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row, rowIndex }">
+                      <template v-for="field in salesAttributeFields" :key="field.key" #[field.key]="{ row }">
                         <template v-if="displayLayeredFields.includes(field.key)">
                           <div class="spec-name-cell spec-value-inline">
                             <SpecPicture v-if="field.key === confirmedImageField" list
-                              v-bind="listPicture(row, field.key, rowIndex)" />
+                              v-bind="listPicture(row, field.key)" />
                             <t-form-item
                               v-if="layeredSpecError(row.id, field.key)"
                               label-width="0"
@@ -497,10 +497,10 @@
                           @blur="row[field.key] = normalizeAttribute(field, row[field.key], row)"
                         />
                       </template>
-                      <template v-for="field in archivedSalesFields" :key="field.key" #[field.key]="{ row, rowIndex }">
+                      <template v-for="field in archivedSalesFields" :key="field.key" #[field.key]="{ row }">
                         <div class="spec-name-cell spec-value-inline">
                           <SpecPicture v-if="field.key === confirmedImageField" list
-                            v-bind="listPicture(row, field.key, rowIndex)" />
+                            v-bind="listPicture(row, field.key)" />
                           <span>{{ row[field.key] || '-' }}</span>
                         </div>
                         <div class="spec-removed-label" v-if="row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)">
@@ -1088,7 +1088,6 @@
 
 <script setup lang="ts">
 import SpecPicture from './SpecPicture.vue';
-import { layeredCellKey } from '../management/layeredSpecs';
 import { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -1371,7 +1370,7 @@ const singleSpecs = ref<SingleSpecItem[]>([{ id: Date.now(), text: '', imageUplo
 const specRows = ref<SpecRow[]>([]);
 const originalSpecRows = ref<SpecRow[]>([]);
 type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };
-const stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());
+const stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());
 const deletedSpecDrafts = ref(new Map<number, {
   row: SpecRow;
   dimensionKeys: string[];
@@ -2102,7 +2101,7 @@ const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   ];
 });
 const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));
-const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));
+const specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));
 const layeredSpecErrors = computed(() => {
   const errors = new Map<number, Record<string, string>>();
   if (!specSubmitted.value) return errors;
@@ -2392,6 +2391,7 @@ const salesSpecRows = computed(() => {
     row.skuId != null && stagedRemovalPeers.value.has(row.skuId) && !activeSkuIds.has(row.skuId)
       ? [{
           ...row,
+          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,
           removedSpec: { skuId: row.skuId, state: 'removed', handled: true },
         }]
       : [],
@@ -2604,6 +2604,7 @@ const uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, 
       : specGroups.some((group) => group.field === field && group.values.includes(item));
     if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);
     item.photo = { field, mediaId: media.mediaId, url: media.url };
+    if ('mixedPhotos' in item) item.mixedPhotos = false;
     item.imageUploaded = true;
   } catch (error) {
     adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));
@@ -2622,25 +2623,16 @@ const previewSpecImage = (url: string | undefined, label: string) => {
   imagePreviewTitle.value = label || '规格图片';
   imagePreviewVisible.value = true;
 };
-// A merged cell can start on a removed row and still cover editable combinations.
-const listPicture = (row: SpecRow, field: string, rowIndex?: number) => {
-  const span = rowIndex == null ? 1
-    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;
-  const target = rowIndex != null && span > 1
-    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)
-    : row.removedSpec ? undefined : row;
-  const photo = (target ?? row).specPhoto;
+const listPicture = (row: SpecRow, field: string) => {
+  const target = row.removedSpec ? undefined : row;
+  const photo = row.specPhoto;
   const label = String(row[field] || '商品规格');
   const src = photo?.field === field ? photo.url ?? '' : '';
   const apply = (image?: SpecRow['specPhoto']) => {
     if (!target || !formPageVisible.value || saving.value) return false;
     const current = specRows.value.find(item => item.id === target.id);
     if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;
-    for (const item of specRows.value) {
-      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {
-        item.specPhoto = image;
-      }
-    }
+    current.specPhoto = image;
     return true;
   };
   return {
@@ -2763,7 +2755,7 @@ const stageSpecRemoval = (row: SpecRow) => {
     item.id !== row.id && firstValue && String(item[firstGroupKey] ?? '').trim() === firstValue,
   ).map(sourceRowIdentity));
   if (row.skuId != null) {
-    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });
+    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });
   } else {
     deletedSpecDrafts.value.set(row.id, {
       row: {
@@ -2806,10 +2798,7 @@ const reactivateSpec = (row: SpecRow) => {
     specText: mode === 'single' ? row.specText : '',
   };
   const field = mode === 'single' ? 'specText' : confirmedImageField.value;
-  const peer = field && mode === 'layered'
-    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))
-    : undefined;
-  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;
+  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;
   specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);
 };
 const cancelSpecReactivation = (row: SpecRow) => {
@@ -2883,10 +2872,24 @@ const specVariantLabel = (row: SpecRow) =>
     .filter(Boolean)
     .join(' / ') ||
   '未命名规格';
+const removedPhotoChanges = () => {
+  const active = new Set(specRows.value.map(sourceSkuOrder));
+  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};
+  for (const row of originalSpecRows.value) {
+    if (row.skuId == null || active.has(row.skuId)) continue;
+    const removed = stagedRemovalPeers.value.get(row.skuId);
+    if (!removed) continue;
+    const { photo } = removed;
+    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;
+    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;
+  }
+  return Object.keys(changes).length ? { removedSpecImages: changes } : {};
+};
 const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({
   templateVersionId: editingProduct.value?.templateVersionId ?? newProductBindings.value[0]?.templateVersionId,
   templateRevision: editingProduct.value?.templateRevision ?? newProductBindings.value[0]?.templateRevision,
   expectedSpecRevision: editingProduct.value?.specRevision,
+  ...removedPhotoChanges(),
   ...buildFinishedProductPayload({
     totalStock: totalStock.value,
     form: productForm,

@@ -130,6 +130,7 @@ export interface FinishedProductRecord extends WarehouseEntryInformation, Catalo
 }
 
 export interface FinishedProductPayload {
+  removedSpecImages?: Record<number, SpecImage | null>;
   expectedSpecRevision?: number;
   removedSkuIds?: number[];
   deletedSpecDrafts?: DeletedSpecDraft[];

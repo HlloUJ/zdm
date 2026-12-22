@@ -1723,6 +1723,11 @@ for (const layered of [false, true]) {
     await installFinishedMocks(page, 'supply-chain');
     await checkSpecImageLogs(page, 'finished', layered);
   });
+  test(`supplier spec image history keeps a deleted SKU previewable (layered=${layered})`, async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
+    await installFinishedMocks(page, 'supply-chain');
+    await checkSpecImageLogs(page, 'finished', layered, true);
+  });
 }
 
 for (const animationDuration of [200, 1000]) {

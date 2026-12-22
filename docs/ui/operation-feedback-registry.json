@@ -568,7 +568,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "15859c064106aaaff422c7f3542083a85ecce9fc6a89a02445ed4cb8aac04204",
+      "script": "5561f0185ab9aff252e3111f1d57ceed1c8b4b9f4e915f1ac1cf55028a088741",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -586,7 +586,7 @@
       }
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
-      "script": "2049469fa7c0dda35af3b653012c0bd7939a51b1066bf1eea42fe234ce9926a6",
+      "script": "ad90144a41b90c6cb0b419ba046271f8b8bbc5e246b5308d6eef47773e74c32a",
       "actions": {
         "click → emit('preview', { url }, 'image')": "view",
         "click → emit('preview', { url: product.videoUrl }, 'video')": "view",
@@ -768,7 +768,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "0f49cdeffe22fb58f291ddf8da2fb7eed06625ba10af2c4cd2f9b5b1a83baa12",
+      "script": "37949458f5330d311a35c960b973d527ae607d8e3a60329b92aa527e7d955dd8",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -1991,12 +1991,12 @@
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "2275b2cd7c2f6f381666ae0b3a275fe2924b278dc6707fe43789a434070eb0d6",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "2117edff831147dc8bd32ab7127d33bf049e011216d23c2a13f746de33e441c4",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "fc213ab62221d50f8eb2e126dcf6c9b0af5792de0822e7f1b3f57fa7abe077c0",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "54a7f9e75e8c0ad4ff0a2c8b0f6eab6a27407e8b6792b2b4887ed079d77d6f90",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "0449c42b137f5468cc037a956a206b94c4debb72af3e8796fd0f7d825ef32d63",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "15c7adf01f624289b55a07be369f1a0e63341d6d4529f5fe807d11affdc609b8",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7fb668ab7de92b5ac4235550b539bbe83b481059fb11e5b95470eae187ded867",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "465865bc24924353f27f479b0ff08fe6f853c99ff50e3ae11c1c637db49e7096",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "538be08aebbf58b568c838bae15d39922cae48bd4f316e7be7f84a47a683d4dc",
     "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "137afd7c3c4fa4d1746537a04622d3b634e307387fc43ed23c783ed58dab9af6",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
@@ -2041,9 +2041,9 @@
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
     "src/router/index.ts": "6dffb8b2c61c737cc725b79feb6891ec66d399ea9348ce7ad3f6991840474c67",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
-    "src/services/accessoryProducts.ts": "87662e85140327d875d39d07ff733a65198a65edad279feef0c5e83a982aa972",
+    "src/services/accessoryProducts.ts": "64bf1592952973b716c3d6d66d65c1aa7aed675734c5b91f517fe92e0f6cd862",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "f262c81329aee19809a6679f2b19982e596781219f6218578fd347968ebc61ee",
+    "src/services/finishedProducts.ts": "a673b6223ebc25439905f28f6cc2c73cc24ae89129ff04ca8139152800cf9f05",
     "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
     "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
@@ -2071,7 +2071,7 @@
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
     "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "1b1dfc79328a435a1aa2cd57f4285717a1485ddf640fa2277fd509580475eee5",
-    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "c5feb38641618a934274725f7e1907349099df2a92a0b7b5e648ea4a6a4c9db4",
+    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "d99088bccd1b04b957261e4150205f8c2a5074954196772a84251bd71be0d59f",
     "src/services/catalogSpecChanges.ts": "4697892f63447d3b1d5900269beaff1947c396100f52a99a229d68333f19f71f"
   },
   "approvedChanges": {
@@ -5060,7 +5060,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 302,
+      "patchCount": 316,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6394,6 +6394,62 @@
         {
           "before": "    return;\n  }\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n",
           "after": "    return;\n  }\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n"
+        },
+        {
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n"
+        },
+        {
+          "before": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n",
+          "after": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key)\" />\n                            <t-form-item\n"
+        },
+        {
+          "before": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "before": "import SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "import SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "before": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n",
+          "after": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n"
+        },
+        {
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));\nconst layeredSpecErrors = computed(() => {\n"
+        },
+        {
+          "before": "          ...row,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n",
+          "after": "          ...row,\n          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n"
+        },
+        {
+          "before": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n",
+          "after": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    if ('mixedPhotos' in item) item.mixedPhotos = false;\n    item.imageUploaded = true;\n"
+        },
+        {
+          "before": "};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n",
+          "after": "};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n"
+        },
+        {
+          "before": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n",
+          "after": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n"
+        },
+        {
+          "before": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n",
+          "after": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });\n  } else {\n"
+        },
+        {
+          "before": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n",
+          "after": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n"
+        },
+        {
+          "before": "  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n",
+          "after": "  '未命名规格';\nconst removedPhotoChanges = () => {\n  const active = new Set(specRows.value.map(sourceSkuOrder));\n  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};\n  for (const row of originalSpecRows.value) {\n    if (row.skuId == null || active.has(row.skuId)) continue;\n    const removed = stagedRemovalPeers.value.get(row.skuId);\n    if (!removed) continue;\n    const { photo } = removed;\n    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;\n    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;\n  }\n  return Object.keys(changes).length ? { removedSpecImages: changes } : {};\n};\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n"
+        },
+        {
+          "before": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n",
+          "after": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n"
         }
       ]
     },
@@ -10917,7 +10973,7 @@
     },
     "src/pages/finished-stock/management/components/ProductDetail.vue": {
       "baseSha256": "8817da7b58934fa9cad73e59dd0f583b34c8c9fd84aad2dab6c27d614b4869b0",
-      "patchCount": 25,
+      "patchCount": 26,
       "patches": [
         {
           "before": "  <t-space direction=\"vertical\" :size=\"drawerLayout ? 'medium' : 'large'\" class=\"product-detail\">\n    <t-alert v-if=\"operations && product.sourceUnavailable\" theme=\"warning\" :message=\"sourceMessage\" />\n    <t-space direction=\"vertical\" size=\"large\" class=\"product-detail\">\n",
@@ -11033,6 +11089,10 @@
         {
           "before": "<style scoped>\n.product-detail__layered-table :deep(.t-table__content) {\n",
           "after": "<style scoped>\n.spec-inline {\n  display: inline-flex;\n  align-items: center;\n  white-space: nowrap;\n  width: max-content;\n}\n.product-detail__layered-table :deep(.t-table__content) {\n"
+        },
+        {
+          "before": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n",
+          "after": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    (index) => {\n      const photo = rows.value[index].specImage;\n      return photo?.field === col.colKey ? photo?.mediaId : undefined;\n    },\n  );\n"
         }
       ]
     },
@@ -11174,9 +11234,17 @@
         {
           "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
           "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
+        },
+        {
+          "before": "    if (visible.has(row)) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n",
+          "after": "    if (visible.has(row)) return true;\n    if (props.supplyEdit && isSupplyChain.value && locallyRemoved(row) && row.specImage) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n"
+        },
+        {
+          "before": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n",
+          "after": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n    (index) => {\n      if (!props.supplyEdit || !isSupplyChain.value) return;\n      const row = rows.value[index];\n      const other = otherBySku.value.get(row.skuId)?.specImage;\n      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;\n      const there = other?.field === col.colKey ? other?.mediaId : undefined;\n      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;\n    },\n  );\n"
         }
       ],
-      "patchCount": 10
+      "patchCount": 12
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
@@ -13410,6 +13478,14 @@
       "pages": {},
       "beforeChanges": {
         "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/components/ProductDetail.vue",
+      "sha256": "5f50bc436f388430119a7889ef1b783d9a9bcebae93087eb901a301f781bbd3b",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
       }
     }
   ]

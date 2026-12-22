@@ -77,8 +77,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(picture.locator('img')).toHaveAttribute('src', url);
       await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
       const table = page.locator('.spec-table-block .t-table');
-      const thumb = table.locator('.spec-thumbnail');
-      await expect(thumb).toHaveCount(1);
+      const thumbnails = table.locator('.spec-thumbnail');
+      const thumb = cell.locator('.spec-thumbnail');
+      // A modal upload still fills every SKU with this value. Each SKU then owns its list control.
+      await expect(thumbnails).toHaveCount(layered ? 3 : 1);
       await expect(thumb).toHaveAccessibleName(layered ? '查看白色大图' : '查看标准款大图');
       await thumb.click();
       const preview = page.locator('.zdm-media-preview:visible');
@@ -87,19 +89,27 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await thumb.hover();
       await page.locator('.list-actions:visible').getByText('删除', { exact: true }).click();
       await expect(thumb).toHaveCount(0);
+      await expect(thumbnails).toHaveCount(layered ? 2 : 0);
+      const replacement = url + '-sku';
+      await page.route('**' + replacement, route => route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
+      await page.route('**/api/admin/*-products/media**', route =>
+        route.fulfill({ json: { code: 0, data: { id: 502, url: replacement, mediaType: 'image', mimeType: 'image/png' } } }));
       await cell.locator('input[type=file]').setInputFiles('src/pages/store-services/default-image.png');
-      await expect(thumb.locator('img')).toHaveAttribute('src', url);
+      await expect(thumb.locator('img')).toHaveAttribute('src', replacement);
+      if (layered) await expect(thumbnails.nth(1).locator('img')).toHaveAttribute('src', url);
       await page.getByRole('button', { name: '编辑规格', exact: true }).click();
       await waitForOpenedDialog(dialog);
-      await expect(picture.locator('img')).toHaveAttribute('src', url);
-      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      if (layered) await expect(picture.locator('img')).toHaveCount(0);
+      else await expect(picture.locator('img')).toHaveAttribute('src', replacement);
+      await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+      await expect(thumb.locator('img')).toHaveAttribute('src', replacement);
       const saving = page.waitForRequest((req) => req.method() === 'PUT' && req.url().endsWith('products/95/edit'));
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const { variants, specDimensions } = (await saving).postDataJSON();
       if (layered) expect(specDimensions[0].withImage).toBe(true);
       for (const row of variants) {
         if (layered ? row.salesAttributes.attribute_2 === '白色' : row.id === 951) {
-          expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: 501 });
+          expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: row.id === 951 ? 502 : 501 });
         } else {
           expect(row.specImage).toBeUndefined();
         }
@@ -339,6 +349,33 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       variantLabel: '未填写的规格', displayMode: 'single', stock: null, costPrice: null, peerVariantIndexes: [],
     })]);
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+  });
+
+  test('supplier spec image on a repeated third-layer value belongs only to the selected SKU', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', 3);
+    await waitForOpenedDialog(dialog);
+    await dialog.locator('.spec-group').last().getByText('添加图片').click();
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    const url = '/api/open/media/one-sku';
+    await page.route('**/api/admin/*-products/media**', route =>
+      route.fulfill({ json: { code: 0, data: { id: 503, url, mediaType: 'image', mimeType: 'image/png' } } }));
+    await page.route('**' + url, route => route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
+    const table = page.locator('.spec-table-block');
+    const row = table.locator('tbody tr').first();
+    await row.locator('.list-picture input').setInputFiles('src/pages/store-services/default-image.png');
+    await expect(row.locator('.spec-thumbnail img')).toHaveAttribute('src', url);
+    await expect(table.locator('.spec-thumbnail')).toHaveCount(1);
+    await row.getByText('删除', { exact: true }).click();
+    await expect(row.locator('.spec-thumbnail img')).toHaveAttribute('src', url);
+    await expect(row.locator('.list-picture input')).toHaveCount(0);
+    await row.getByText('启用', { exact: true }).click();
+    await expect(row.locator('.spec-thumbnail img')).toHaveAttribute('src', url);
+    await row.getByText('取消', { exact: true }).click();
+    const saving = page.waitForRequest(req => req.method() === 'PUT' && req.url().endsWith('products/95/edit'));
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const body = (await saving).postDataJSON();
+    expect(body.removedSpecImages).toEqual({ '951': { field: 'attribute_4', mediaId: 503 } });
+    for (const item of body.variants) expect(item.specImage).toBeUndefined();
   });
 
   test('supplier spec image input remains visible on a removed value and unlocks on reactivation', async ({ page }) => {

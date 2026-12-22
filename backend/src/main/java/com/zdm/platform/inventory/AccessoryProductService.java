@@ -293,7 +293,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         product.getVariants(), product.getAttributeTemplateSnapshot(), groups);
     specChanges.sourceSaved(SPEC_KIND,id,added,removed,existing.isFirstShelved(),!Boolean.TRUE.equals(existing.getOperationsDeleted()),
         updatedSku,editAudit.before(),editAudit.stores(),
-        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts, editAudit.images());
+        product.getVariants().stream().filter(variant -> added.contains(variant.getId())).toList(), deletedDrafts,
+        CatalogSpecImageLog.atRemoval(editAudit.images(), existing.getVariants(), removed,
+            product.getRemovedSpecImages(), product.getSpecDimensions()));
     if (!changedCosts.isEmpty() || !added.isEmpty() || !removed.isEmpty()) {
       changedCosts.addAll(added);
       lifecycle.reprice(AccessoryLifecycleService.Kind.ACCESSORY,id,changedCosts);

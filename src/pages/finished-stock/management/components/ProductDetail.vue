@@ -431,6 +431,10 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol }) =>
     layeredValues.value,
     rowIndex,
     layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),
+    (index) => {
+      const photo = rows.value[index].specImage;
+      return photo?.field === col.colKey ? photo?.mediaId : undefined;
+    },
   );
 </script>
 

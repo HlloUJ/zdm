@@ -101,13 +101,11 @@ public class FinishedSupplyEditAuditService {
     sourceBefore.put("状态", context.sourceStatus()); sourceAfter.put("状态", product.getSourceStatus());
     sourceBefore.remove(List.of("指导价", "层级价格")); sourceAfter.remove(List.of("指导价", "层级价格"));
     if (logSourceEdit) {
-      if (imageChange) {
-        CatalogSpecImageLog.include(sourceBefore, context.images());
-        CatalogSpecImageLog.include(sourceAfter, images);
-      }
       if (sales) {
         specChanges.includeHistoryInLog(sourceBefore, context.sourceHistory());
         specChanges.includeHistoryInLog(sourceAfter, sourceHistory);
+        CatalogSpecImageLog.include(sourceBefore, context.images(), context.sourceHistory());
+        CatalogSpecImageLog.include(sourceAfter, images, sourceHistory);
       }
       writeProductLog(product, "supply-chain", "UPDATE", changed.isEmpty() ? "编辑商品" : "该" + subject + "已被修改", sourceBefore, sourceAfter, changed, sales, event, time);
     }

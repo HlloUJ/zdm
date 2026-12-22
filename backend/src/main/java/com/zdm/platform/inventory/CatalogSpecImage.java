@@ -2,6 +2,7 @@ package com.zdm.platform.inventory;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.zdm.platform.media.MediaAssetService;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,12 +11,12 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 
-/** A single SKU or a resolved attribute group owns one product media reference. */
+/** Each SKU resolves its own photo. A uniform group can share one media reference. */
 public record CatalogSpecImage(String field, Long mediaId,
     @JsonProperty(access = JsonProperty.Access.READ_ONLY) String url) {
   private static final String SINGLE = "specText";
 
-  private static String key(CatalogSpecVariant row, String field) {
+  static String key(CatalogSpecVariant row, String field) {
     if (!"layered".equals(row.getDisplayMode())) {
       if (SINGLE.equals(field)) return "specSku:" + row.getId();
     } else if (field != null && row.getSpecGroupIds() != null) {
@@ -23,6 +24,10 @@ public record CatalogSpecImage(String field, Long mediaId,
       if (id != null) return "specGroup:" + id;
     }
     throw new IllegalArgumentException("规格图片必须对应当前销售规格");
+  }
+
+  private static String skuKey(CatalogSpecVariant row, String field) {
+    return "specSku:" + row.getId() + ":" + field;
   }
 
   static String selectedField(List<? extends CatalogSpecChanges.Dimension> dimensions) {
@@ -40,39 +45,44 @@ public record CatalogSpecImage(String field, Long mediaId,
   // Called after SKU and group IDs have been resolved by the supplier save transaction.
   static void collect(List<? extends CatalogSpecVariant> rows, List<? extends CatalogSpecVariant> previous,
       List<? extends CatalogSpecChanges.Dimension> dimensions, Map<String, Long> media, MediaAssetService assets) {
-    var old = new HashMap<String, CatalogSpecImage>();
+    var old = new HashMap<Long, CatalogSpecImage>();
     for (var row : previous) {
-      var image = row.getSpecImage();
-      if (image != null) old.put(key(row, image.field()), image);
+      if (row.getSpecImage() != null) old.put(row.getId(), row.getSpecImage());
     }
     var validated = new HashSet<Long>();
-    var cleared = new HashSet<String>();
+    var photos = new HashMap<Long, Long>();
     String dimension = selectedField(dimensions);
     for (var row : rows) {
-      var image = row.getSpecImage();
-      if (!row.specImageSpecified()) image = find(row, old);
-      if (image == null) {
-        if (row.specImageSpecified() && row.getSpecGroupIds() != null) {
-          row.getSpecGroupIds().values().forEach(id -> cleared.add("specGroup:" + id));
-        }
-        continue;
-      }
+      var image = row.specImageSpecified() ? row.getSpecImage() : old.get(row.getId());
+      if (image == null) continue;
       String fieldKey = key(row, image.field());
       if (dimension != null && !dimension.equals(image.field())) {
         throw new IllegalArgumentException("只能为一层销售规格添加图片");
       }
       dimension = image.field();
       if (image.mediaId() == null) throw new IllegalArgumentException("请选择规格图片");
-      Long assigned = media.putIfAbsent(fieldKey, image.mediaId());
-      if (assigned != null && !assigned.equals(image.mediaId())) {
-        throw new IllegalArgumentException("同一规格值只能设置一张图片");
-      }
-      if (validated.add(image.mediaId())) {
-        requireImage(assets, image.mediaId());
-      }
+      if (validated.add(image.mediaId())) requireImage(assets, image.mediaId());
+      if (SINGLE.equals(dimension)) media.put(fieldKey, image.mediaId());
+      else photos.put(row.getId(), image.mediaId());
     }
-    if (cleared.stream().anyMatch(media::containsKey)) {
-      throw new IllegalArgumentException("同一规格值的图片设置不一致");
+    if (photos.isEmpty()) return;
+
+    // Include empty cells in the comparison. A single cleared SKU must never fall back to its peers.
+    var groups = new HashMap<String, List<CatalogSpecVariant>>();
+    for (var row : rows) {
+      groups.computeIfAbsent(key(row, dimension), ignored -> new ArrayList<>()).add(row);
+    }
+    for (var group : groups.entrySet()) {
+      var members = group.getValue();
+      Long first = photos.get(members.getFirst().getId());
+      if (first != null && members.stream().allMatch(row -> first.equals(photos.get(row.getId())))) {
+        media.put(group.getKey(), first);
+      } else {
+        for (var row : members) {
+          Long id = photos.get(row.getId());
+          if (id != null) media.put(skuKey(row, dimension), id);
+        }
+      }
     }
   }
 
@@ -87,7 +97,8 @@ public record CatalogSpecImage(String field, Long mediaId,
     if (!"layered".equals(row.getDisplayMode())) return images.get(key(row, SINGLE));
     if (row.getSpecGroupIds() == null) return null;
     for (var entry : row.getSpecGroupIds().entrySet()) {
-      var image = images.get("specGroup:" + entry.getValue());
+      var image = images.get(skuKey(row, entry.getKey()));
+      if (image == null) image = images.get("specGroup:" + entry.getValue());
       if (image != null) return new CatalogSpecImage(entry.getKey(), image.mediaId(), image.url());
     }
     return null;

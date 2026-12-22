@@ -193,6 +193,7 @@ const variants = computed(() => {
   })));
   return presented.filter((row) => {
     if (visible.has(row)) return true;
+    if (props.supplyEdit && isSupplyChain.value && locallyRemoved(row) && row.specImage) return true;
     const after = otherBySku.value.get(variantIdentity(row));
     return props.side === 'before' && row.specRemoval === 'handled' && after != null
       && !after.specRemoval && !after.specPricingPending;
@@ -505,6 +506,14 @@ const span = ({ rowIndex, col }: { rowIndex: number; col: PrimaryTableCol<TableR
     rows.value.map((row) => dimensions.value.map((d) => layeredCellKey(row, d.key))),
     rowIndex,
     dimensions.value.findIndex((d) => d.key === col.colKey),
+    (index) => {
+      if (!props.supplyEdit || !isSupplyChain.value) return;
+      const row = rows.value[index];
+      const other = otherBySku.value.get(row.skuId)?.specImage;
+      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;
+      const there = other?.field === col.colKey ? other?.mediaId : undefined;
+      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;
+    },
   );
 </script>
 <style scoped>

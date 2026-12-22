@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 import SpecPicture from '../supply-chain/SpecPicture.vue';
 import SpecThumbnail from './SpecThumbnail.vue';
+import { createSpecEditorCellSpan } from './inlineRemovedSpecs';
 import { useFinishedStockSpecDialog } from './useFinishedStockSpecDialog';
 import { useFinishedStockSpecRows } from './finishedStockSpecRows';
 import type { SingleSpecItem, SpecGroup, SpecMode, SpecRow } from './finishedStockPageModel';
@@ -81,6 +82,25 @@ describe('销售规格图片', () => {
     }
   });
 
+  it('同属性下不同 SKU 的图片在弹窗确认和排序时保留，主动统一上传后才覆盖', () => {
+    const d = editor();
+    d.specMode.value = 'layered';
+    const [style, height] = d.specGroups;
+    Object.assign(style!, { selected: true, withImage: true, values: [{ id: 100, value: '圆形', photo }] });
+    Object.assign(height!, { selected: true, values: [{ id: 101, value: '80' }, { id: 102, value: '90' }] });
+    d.confirmCreateSpec();
+    d.specRows.value[1]!.specPhoto = undefined;
+    d.openSpecDialog(true);
+    expect(style!.values[0]!.photo).toBeUndefined();
+    height!.values.reverse();
+    d.confirmCreateSpec();
+    expect(d.specRows.value.map(row => [row.attribute_2, row.specPhoto?.mediaId])).toEqual([['90', undefined], ['80', 21]]);
+    d.openSpecDialog(true);
+    style!.values[0]!.photo = { ...photo, mediaId: 22 };
+    d.confirmCreateSpec();
+    expect(d.specRows.value.map(row => row.specPhoto?.mediaId)).toEqual([22, 22]);
+  });
+
   it('未上传或删除最后一张图片后，已确认的图片层保持勾选，取消勾选后清除', () => {
     const d = editor();
     d.specMode.value = 'layered';
@@ -134,6 +154,17 @@ describe('销售规格图片', () => {
     await wrapper.get('.actions button:last-child').trigger('click');
     expect(wrapper.emitted('remove')).toHaveLength(1);
     wrapper.unmount();
+  });
+
+  it('独立上传只拆分目标列，只读表格根据图片差异决定是否合并同名规格', () => {
+    const row = { attribute_1: '圆形', attribute_2: '80', specPhoto: photo };
+    const rows = [row, { ...row, specPhoto: { ...photo, mediaId: 22 } }, { ...row, specPhoto: undefined }];
+    const fields = ['attribute_1', 'attribute_2', 'attribute_3'];
+    const first = { rowIndex: 0, col: { colKey: 'attribute_1' } };
+    expect(createSpecEditorCellSpan(rows, fields)(first).rowspan).toBe(1);
+    expect(createSpecEditorCellSpan(rows, fields)({ rowIndex: 0, col: { colKey: 'attribute_2' } }).rowspan).toBe(3);
+    expect(createSpecEditorCellSpan([row, row], fields)(first).rowspan).toBe(2);
+    expect(createSpecEditorCellSpan([row, row], fields, 'attribute_1')(first).rowspan).toBe(1);
   });
 
   it('只在对应列展示缩略图，点击打开该图，其他列和无图规格不占位', async () => {

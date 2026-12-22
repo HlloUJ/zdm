@@ -3921,6 +3921,20 @@
           "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
           "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
           "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    if (visible.has(row)) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n",
+          "after": "    if (visible.has(row)) return true;\n    if (props.supplyEdit && isSupplyChain.value && locallyRemoved(row) && row.specImage) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n",
+          "after": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n    (index) => {\n      if (!props.supplyEdit || !isSupplyChain.value) return;\n      const row = rows.value[index];\n      const other = otherBySku.value.get(row.skuId)?.specImage;\n      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;\n      const there = other?.field === col.colKey ? other?.mediaId : undefined;\n      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;\n    },\n  );\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -4352,6 +4366,13 @@
           "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
           "before": "<style scoped>\n.product-detail__layered-table :deep(.t-table__content) {\n",
           "after": "<style scoped>\n.spec-inline {\n  display: inline-flex;\n  align-items: center;\n  white-space: nowrap;\n  width: max-content;\n}\n.product-detail__layered-table :deep(.t-table__content) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n",
+          "after": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    (index) => {\n      const photo = rows.value[index].specImage;\n      return photo?.field === col.colKey ? photo?.mediaId : undefined;\n    },\n  );\n"
         }
       ]
     },
@@ -13857,6 +13878,104 @@
           "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
           "before": "    return;\n  }\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n",
           "after": "    return;\n  }\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n",
+          "after": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key)\" />\n                            <t-form-item\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "import SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "import SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n",
+          "after": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));\nconst layeredSpecErrors = computed(() => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "          ...row,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n",
+          "after": "          ...row,\n          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n",
+          "after": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    if ('mixedPhotos' in item) item.mixedPhotos = false;\n    item.imageUploaded = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n",
+          "after": "};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n",
+          "after": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n",
+          "after": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });\n  } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n",
+          "after": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n",
+          "after": "  '未命名规格';\nconst removedPhotoChanges = () => {\n  const active = new Set(specRows.value.map(sourceSkuOrder));\n  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};\n  for (const row of originalSpecRows.value) {\n    if (row.skuId == null || active.has(row.skuId)) continue;\n    const removed = stagedRemovalPeers.value.get(row.skuId);\n    if (!removed) continue;\n    const { photo } = removed;\n    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;\n    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;\n  }\n  return Object.keys(changes).length ? { removedSpecImages: changes } : {};\n};\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n",
+          "after": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n"
         }
       ]
     },

@@ -351,11 +351,22 @@ export function useFinishedStockSpecDialog({
         const value = String(row[group.field] ?? '');
         const groupId = row.specGroupIds?.[group.field];
         const identity = groupId ?? value;
-        if (!value || values.has(identity)) continue;
+        if (!value) continue;
+        const photo = group.withImage && row.specPhoto?.field === group.field ? row.specPhoto : undefined;
+        const existing = values.get(identity);
+        if (existing) {
+          // Different SKUs have no single photo to show in this attribute's shared control.
+          if (existing.photo?.mediaId !== photo?.mediaId) {
+            existing.mixedPhotos = true;
+            existing.photo = undefined;
+            existing.imageUploaded = false;
+          }
+          continue;
+        }
         const displayValue = group.field === 'length' ? value.replace('mm', '') : value;
         values.set(identity, {
-          ...createSpecValue(displayValue, group.withImage && row.specPhoto?.field === group.field),
-          photo: group.withImage ? row.specPhoto : undefined,
+          ...createSpecValue(displayValue, Boolean(photo)),
+          photo,
           groupId,
           originalValue: normalizeLayeredValue(group.field, value),
         });
@@ -450,10 +461,12 @@ export function useFinishedStockSpecDialog({
     confirmedLayeredFields.value = specMode.value === 'layered' ? fields : [];
     if (specMode.value === 'layered') {
       const group = selectedImageGroup.value;
-      const photos = new Map(group?.values.map(value => [value.id, value.photo]));
+      const values = new Map(group?.values.map(value => [value.id, value]));
       for (const row of rows) {
         const id = group && row._specValueIds?.[group.field];
-        row.specPhoto = id == null ? undefined : photos.get(id);
+        const value = id == null ? undefined : values.get(id);
+        if (value?.mixedPhotos && !value.photo && row.specPhoto?.field === group?.field) continue;
+        row.specPhoto = value?.photo;
       }
     }
     confirmedImageField.value = specMode.value === 'layered' ? selectedImageGroup.value?.field || null : null;

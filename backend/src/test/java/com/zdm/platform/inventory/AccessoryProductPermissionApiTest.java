@@ -54,6 +54,7 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper json;
+  @Autowired private com.zdm.platform.media.MediaHistoryService mediaHistory;
   @Autowired private org.mybatis.spring.SqlSessionTemplate sqlSession;
   @Autowired private AccessoryProductService products;
 
@@ -1008,11 +1009,26 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
       ((ObjectNode)row).putObject("specImage").put("field",field).put("mediaId",retained);
     }
     data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(active))));
+    var independent = sourceRecord(id);
+    long isolated = upload("image/png", "sku-only.png");
+    independent.put("expectedSpecRevision", independent.path("specRevision").asLong());
+    ((ObjectNode)independent.at("/variants/0/specImage")).put("mediaId", isolated);
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(independent))));
+    var clearing = sourceRecord(id);
+    assertThat(clearing.at("/variants/0/specImage/mediaId").asLong()).isEqualTo(isolated);
+    assertThat(clearing.at("/variants/1/specImage/mediaId").asLong()).isEqualTo(retained);
+    clearing.put("expectedSpecRevision", clearing.path("specRevision").asLong());
+    ((ObjectNode)clearing.at("/variants/0")).putNull("specImage");
+    ((ObjectNode)clearing.at("/variants/1")).remove("specImage");
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(clearing))));
     var deleting = sourceRecord(id);
+    assertThat(deleting.at("/variants/0").has("specImage")).isFalse();
+    assertThat(deleting.at("/variants/1/specImage/mediaId").asLong()).isEqualTo(retained);
     deleting.put("expectedSpecRevision", deleting.path("specRevision").asLong());
     var retired = (ObjectNode)deleting.withArray("variants").remove(1);
     if (layered) ((ObjectNode)deleting.at("/specDimensions/1")).putArray("values").add("大");
     data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(deleting))));
+    long deletionLog = latestImageEdit(id);
     var restoring = sourceRecord(id);
     var archived = restoring.at("/specChanges/0/snapshot/variant/specImage");
     assertThat(archived.path("mediaId").asLong()).isEqualTo(retained);
@@ -1023,8 +1039,44 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     restoring.withArray("variants").add(retired);
     data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(restoring))));
     assertThat(sourceRecord(id).at("/variants/1/specImage/mediaId").asLong()).isEqualTo(retained);
+    assertThat(sourceRecord(id).at("/variants/0").has("specImage")).isFalse();
+    var deletion = json.readTree(data(mvc.perform(get(logs, deletionLog))).path("changeDetails").asText());
+    long deletedId = retired.path("reactivatedFromSkuId").asLong();
+    var deletedRow = imageLogRow(deletion, "after", deletedId);
+    assertThat(deletedRow.path("specRemoval").asText()).isEqualTo("handled");
+    assertThat(deletedRow.at("/specImage/mediaId").asLong()).isEqualTo(retained);
+    assertThat(deletedRow.at("/specImage/resource/url")).isEqualTo(archived.get("url"));
+    assertThat(imageLogRow(deletion, "before", deletedId).get("specImage")).isEqualTo(deletedRow.get("specImage"));
+    // A legacy removal omitted the picture; a newly recorded explicit null must stay empty.
+    var legacy = deletion.deepCopy();
+    var legacyRow = (ObjectNode)imageLogRow(legacy, "after", deletedId);
+    legacyRow.remove("specImage");
+    CatalogSpecImageLog.resolve(legacy.path("销售规格"), json, mediaHistory);
+    assertThat(legacyRow.at("/specImage/resource/url")).isEqualTo(archived.get("url"));
+    legacyRow.putNull("specImage");
+    CatalogSpecImageLog.resolve(legacy.path("销售规格"), json, mediaHistory);
+    assertThat(legacyRow.get("specImage").isNull()).isTrue();
+
+    var again = sourceRecord(id);
+    again.put("expectedSpecRevision", again.path("specRevision").asLong());
+    var sku = again.withArray("variants").remove(1).path("id").asText();
+    if (layered) ((ObjectNode)again.at("/specDimensions/1")).putArray("values").add("大");
+    long last = upload("image/png", "before-delete.png");
+    again.putObject("removedSpecImages").putObject(sku).put("field",field).put("mediaId",last);
+    data(mvc.perform(put(path,id).contentType("application/json").content(json.writeValueAsBytes(again))));
+    assertThat(sourceRecord(id).at("/specChanges/0/snapshot/variant/specImage/mediaId").asLong()).isEqualTo(last);
+    var logged = json.readTree(data(mvc.perform(get(logs, latestImageEdit(id)))).path("changeDetails").asText());
+    assertThat(imageLogRow(logged, "after", deletedId).at("/specImage/mediaId").asLong()).isEqualTo(last);
+    assertThat(imageLogRow(logged, "before", deletedId).at("/specImage/mediaId").asLong()).isEqualTo(retained);
     fullIdentity("admin");
     mvc.perform(get(logs, replaceLog)).andExpect(status().isBadRequest());
+  }
+
+  private JsonNode imageLogRow(JsonNode changes, String side, long sku) {
+    for (var row : changes.path("销售规格").path(side)) {
+      if (row.path("skuId").asLong() == sku) return row;
+    }
+    throw new AssertionError("销售规格日志缺少 SKU " + sku);
   }
 
   private long latestImageEdit(long id) {
