@@ -73,6 +73,16 @@ export function salesOrdersPage(
 }
 
 export async function installSalesOrdersMock(page: Page, orders: SalesOrder[], allowed = salesOrderStatuses) {
+  await page.route('**/api/store/sales-orders/*/detail?**', (route) => {
+    const url = new URL(route.request().url());
+    const order = orders.find(row => row.id === url.pathname.split('/').at(-2)
+      && row.status === url.searchParams.get('status') && allowed.includes(row.status));
+    if (!order) return route.fulfill({ status: 403, json: { code: 403 } });
+    return route.fulfill({ json: { code: 0, data: {
+      id: order.id, recipientName: '收货人甲', recipientPhone: '137****0001',
+      deliveryRegion: '上海市徐汇区', deliveryDetail: '测试路 1 号', note: '送货前联系',
+    } } });
+  });
   await page.route(salesOrdersApi, (route) => {
     const query = new URL(route.request().url()).searchParams;
     return route.fulfill({ json: { code: 0, data: salesOrdersPage(orders, query, allowed) } });

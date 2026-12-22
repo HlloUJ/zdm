@@ -101,11 +101,7 @@ public class StoreSalesOrderService {
     var params = new MapSqlParameterSource()
         .addValue("tenant", identity.tenantId()).addValue("store", identity.storeId())
         .addValue("statuses", granted).addValue("status", status).addValue("today", LocalDate.now(STORE_ZONE));
-    String scope = SCOPED;
-    if (!DataScope.isAll(identity)) {
-      scope += " AND o.owner_account_id=:account";
-      params.addValue("account", identity.accountId());
-    }
+    String scope = orderScope(identity, params);
     var counts = new LinkedHashMap<String, Long>();
     jdbc.query("SELECT o.status,COUNT(*) AS total FROM store_sales_orders o WHERE " + scope + " GROUP BY o.status",
         params, (row) -> { counts.put(row.getString("status"), row.getLong("total")); });
@@ -129,6 +125,41 @@ public class StoreSalesOrderService {
         order.outstanding(), order.refund(), order.quantity(), order.shipped(), order.pending(), order.warnings(),
         List.copyOf(lines.getOrDefault(order.id(), List.of())))).toList();
     return new Page(status, statuses, owners, items, total);
+  }
+
+  private static String orderScope(CurrentIdentity identity, MapSqlParameterSource params) {
+    String scope = SCOPED;
+    if (!DataScope.isAll(identity)) {
+      scope += " AND o.owner_account_id=:account";
+      params.addValue("account", identity.accountId());
+    }
+    return scope;
+  }
+
+  public record Detail(String id, String recipientName, String recipientPhone, String deliveryRegion,
+      String deliveryDetail, String note) {}
+
+  @Transactional(readOnly = true)
+  public Detail detail(long id, String status) {
+    var identity = requireStoreIdentity();
+    DataScope.requireConfigured(identity);
+    String prefix = PREFIX + "." + status;
+    if (!STATUSES.contains(status) || !permissions.hasPermission(prefix + ".view")
+        || !permissions.hasPermission(prefix + ".detail")) {
+      throw new AccessDeniedException("无权查看销售订单详情");
+    }
+    var params = new MapSqlParameterSource()
+        .addValue("tenant", identity.tenantId()).addValue("store", identity.storeId())
+        .addValue("statuses", List.of(status)).addValue("id", id);
+    String sql = "SELECT o.id,o.recipient_name,o.recipient_phone,o.delivery_region,o.delivery_detail,o.order_note "
+        + "FROM store_sales_orders o WHERE " + orderScope(identity, params) + " AND o.id=:id";
+    return jdbc.query(sql, params, (row, index) -> {
+      String phone = row.getString("recipient_phone");
+      var match = PHONE.matcher(phone == null ? "" : phone);
+      return new Detail(row.getString("id"), row.getString("recipient_name"),
+          match.matches() ? match.replaceFirst("$1****$2") : null, row.getString("delivery_region"),
+          row.getString("delivery_detail"), row.getString("order_note"));
+    }).stream().findFirst().orElseThrow(() -> new AccessDeniedException("无权查看销售订单详情"));
   }
 
   CurrentIdentity requireStoreIdentity() {
