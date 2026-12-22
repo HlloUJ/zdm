@@ -201,10 +201,16 @@ function specRemovalState(row: TableRowData) {
 type SpecEditorCell = { rowIndex: number; col: PrimaryTableCol };
 type SpecEditorSpan = (cell: SpecEditorCell) => { rowspan?: number } | undefined;
 
-export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[]) {
+export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly string[], uploadField?: string | null) {
   const values = rows.map((row) => fields.map((key) => layeredCellKey(row, key)));
-  return ({ rowIndex, col }: SpecEditorCell) =>
-    layeredCellSpan(values, rowIndex, col.colKey == null ? -1 : fields.indexOf(col.colKey));
+  return ({ rowIndex, col }: SpecEditorCell) => {
+    const field = col.colKey;
+    if (uploadField && field === uploadField) return { rowspan: 1, colspan: 1 };
+    return layeredCellSpan(values, rowIndex, field == null ? -1 : fields.indexOf(field), (index) => {
+      const photo = rows[index].specPhoto;
+      return photo?.field === field ? photo?.mediaId : undefined;
+    });
+  };
 }
 
 export function withSpecEditorCellStyles(columns: PrimaryTableCol[], rows: TableRowData[], span: SpecEditorSpan) {

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 
 /** Server-owned history and optimistic revisions shared by finished goods and accessories. */
 public abstract class SpecManagedProduct extends ManagedCatalogProduct {
@@ -19,6 +20,8 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   @TableField(exist = false)
   private List<Long> removedSkuIds = List.of();
   @TableField(exist = false)
+  private Map<Long, CatalogSpecImage> removedSpecImages = Map.of();
+  @TableField(exist = false)
   private List<@Valid DeletedSpecDraft> deletedSpecDrafts = List.of();
   @TableField(exist = false)
   private List<CatalogSpecChanges.Task> specChanges = List.of();
@@ -32,6 +35,12 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   void retainShelfHistory(boolean value) { firstShelved = value; }
   public Long getExpectedSpecRevision() { return expectedSpecRevision; }
   public void setExpectedSpecRevision(Long value) { expectedSpecRevision = value; }
+  // Contains only photos edited before removing the SKU in this same save. Null means explicitly cleared.
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  public Map<Long, CatalogSpecImage> getRemovedSpecImages() { return removedSpecImages; }
+  public void setRemovedSpecImages(Map<Long, CatalogSpecImage> value) {
+    removedSpecImages = value == null ? Map.of() : value;
+  }
   public List<Long> getRemovedSkuIds() { return removedSkuIds; }
   public void setRemovedSkuIds(List<Long> value) { removedSkuIds = value == null ? List.of() : List.copyOf(value); }
   @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

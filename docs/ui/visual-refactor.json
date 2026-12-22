@@ -3893,6 +3893,69 @@
           "stage": "before-migrations",
           "before": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': !shared && state === 'added',\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n",
           "after": "          {\n            class: {\n              'sales-value-changed': !shared && (state === 'removed' || (!state && changedCell(context.row, column.colKey!))),\n              'sales-value-added': (!shared && state === 'added') ||\n                (props.addedTierId != null && column.colKey === 'level_' + props.addedTierId),\n              'sales-value-deleted': !shared && state === 'deleted',\n              'sales-tier-deleted': deletedTier.value != null && column.colKey === `level_${deletedTier.value}`,\n            },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n",
+          "after": "import PriceSourceToggle from './PriceSourceToggle.vue';\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport { Tag, Text as TypographyText, type PrimaryTableCol, type TableRowData } from 'tdesign-vue-next';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  skuId?: number;\n",
+          "after": "type LoggedVariant = Partial<FinishedProductVariant> & {\n  specImage?: {\n    field: string;\n    mediaId: number;\n    resource?: { available: boolean; url?: string; message?: string };\n  } | null;\n  skuId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "        specText: variant.variantLabel,\n        recordedSkuId: variant.skuId ?? variant.id,\n",
+          "after": "        specText: variant.variantLabel,\n        specImage: props.supplyEdit && isSupplyChain.value ? variant.specImage : undefined,\n        recordedSkuId: variant.skuId ?? variant.id,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": ");\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({ colKey: d.key, title: d.name, fixed: 'left' as const }))\n    : [\n",
+          "after": ");\nfunction specValue(row: TableRowData, key: string) {\n  const label = text(row[key]);\n  const image: LoggedVariant['specImage'] = row.specImage;\n  if (image?.field !== key) return label;\n  const resource = image.resource;\n  const picture = resource?.available && resource.url\n    ? h(SpecThumbnail, { image: { field: key, mediaId: image.mediaId, url: resource.url }, field: key, label })\n    : h('span', { class: 'historical-image-missing' }, resource?.message || '历史媒体已不可用');\n  return h('span', { title: resource?.message }, [picture, label]);\n}\nconst baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [\n  ...(dimensions.value.length\n    ? dimensions.value.map((d) => ({\n        colKey: d.key, title: d.name, fixed: 'left' as const,\n        cell: (_h: unknown, { row }: { row: TableRowData }) => specValue(row, d.key),\n      }))\n    : [\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "              ? h('div', [\n                  h('div', text(row.specText)),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n",
+          "after": "              ? h('div', [\n                  h('div', [specValue(row, 'specText')]),\n                  h('div', { class: 'historical-sku-id' }, `SKU ID：${text(row.recordedSkuId)}`),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "  if (!previous) return true;\n  return (\n",
+          "after": "  if (!previous) return true;\n  if (props.supplyEdit && isSupplyChain.value) {\n    const imageId = (item: LoggedVariant) => item.specImage?.field === key ? item.specImage.mediaId : undefined;\n    if (imageId(variant) !== imageId(previous)) return true;\n  }\n  return (\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件修改规格图片时，销售规格日志按原列对照历史图片并高亮变化",
+          "before": "\n.sales-log-table :deep(.sales-value-added) {\n",
+          "after": "\n.sales-log-table :deep(.historical-image-missing) {\n  margin-right: var(--td-comp-margin-s);\n  font: var(--td-font-body-small);\n}\n.sales-log-table :deep(.sales-value-changed .spec-thumbnail) {\n  border-color: var(--td-error-color);\n}\n.sales-log-table :deep(.sales-value-added) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    if (visible.has(row)) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n",
+          "after": "    if (visible.has(row)) return true;\n    if (props.supplyEdit && isSupplyChain.value && locallyRemoved(row) && row.specImage) return true;\n    const after = otherBySku.value.get(variantIdentity(row));\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n",
+          "after": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n    (index) => {\n      if (!props.supplyEdit || !isSupplyChain.value) return;\n      const row = rows.value[index];\n      const other = otherBySku.value.get(row.skuId)?.specImage;\n      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;\n      const there = other?.field === col.colKey ? other?.mediaId : undefined;\n      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;\n    },\n  );\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -4261,6 +4324,76 @@
           "stage": "before-migrations",
           "before": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : '—',\n          ];\n        }),\n      ),\n",
           "after": "            `price_${id}`,\n            price\n              ? `${props.storeMode ? '' : `${price.priceCoefficient} / `}${price.price}${props.operations ? '' : ` / ${price.priceSource === 'manual' ? '手工价格' : '跟随配置'}`}`\n              : props.operations && props.priceLevels ? '待补价' : '—',\n          ];\n        }),\n      ),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                <div class=\"product-meta\">\n                  <div>{{ row.label }}</div>\n                  <div class=\"product-code\">\n",
+          "after": "                <div class=\"product-meta\">\n                  <div>\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                    {{ row.label }}\n                  </div>\n                  <div class=\"product-code\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                </div>\n              </template>\n",
+          "after": "                </div>\n              </template>\n              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                {{ row.label }}\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                {{ row[dimension.key] }}\n              </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "<script setup lang=\"ts\">\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../../shared/SpecThumbnail.vue';\nimport ProductIdCopy from '@/components/ProductIdCopy.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "      label: variant.variantLabel,\n      stock: variant.stock,\n",
+          "after": "      label: variant.variantLabel,\n      specImage: variant.specImage,\n      stock: variant.stock,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "              :rowspan-and-colspan=\"span\"\n              :table-layout=\"operations ? 'auto' : 'fixed'\"\n              bordered\n",
+          "after": "              :rowspan-and-colspan=\"span\"\n              :table-layout=\"operations || hasSpecImages ? 'auto' : 'fixed'\"\n              :table-content-width=\"hasSpecImages ? 'max-content' : undefined\"\n              bordered\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                <div class=\"product-meta\">\n                  <div>\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n",
+          "after": "                <div class=\"product-meta\">\n                  <div :class=\"{ 'spec-inline': hasSpecImages }\">\n                    <SpecThumbnail v-if=\"!poolMode\" :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                {{ row.label }}\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                {{ row[dimension.key] }}\n              </template>\n",
+          "after": "              <template v-else-if=\"!poolMode\" #label=\"{ row }\">\n                <span :class=\"{ 'spec-inline': hasSpecImages }\">\n                  <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                  {{ row.label }}\n                </span>\n              </template>\n              <template v-for=\"dimension in poolMode ? [] : dimensions\" :key=\"dimension.key\" #[dimension.key]=\"{ row }\">\n                <span :class=\"{ 'spec-inline': hasSpecImages }\">\n                  <SpecThumbnail :image=\"row.specImage\" :field=\"dimension.key\" :label=\"row[dimension.key]\" />\n                  {{ row[dimension.key] }}\n                </span>\n              </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "});\nconst layeredValues = computed(() => rows.value.map((row) =>\n",
+          "after": "});\nconst hasSpecImages = computed(() => !props.poolMode && rows.value.some(row => row.specImage?.url));\nconst layeredValues = computed(() => rows.value.map((row) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "<style scoped>\n.product-detail__layered-table :deep(.t-table__content) {\n",
+          "after": "<style scoped>\n.spec-inline {\n  display: inline-flex;\n  align-items: center;\n  white-space: nowrap;\n  width: max-content;\n}\n.product-detail__layered-table :deep(.t-table__content) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n",
+          "after": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    (index) => {\n      const photo = rows.value[index].specImage;\n      return photo?.field === col.colKey ? photo?.mediaId : undefined;\n    },\n  );\n"
         }
       ]
     },
@@ -6723,6 +6856,41 @@
           "reason": "移除成品、配件固定三级价格和供应链不可达的运营分支，保留现行动态定价及保存行为",
           "before": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            level1Coefficient: batchFillForm.level1Coefficient || row.level1Coefficient,\n            level1: batchFillForm.level1 || row.level1,\n            level2Coefficient: batchFillForm.level2Coefficient || row.level2Coefficient,\n            level2: batchFillForm.level2 || row.level2,\n            level3Coefficient: batchFillForm.level3Coefficient || row.level3Coefficient,\n            level3: batchFillForm.level3 || row.level3,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
           "after": "            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                        <div class=\"spec-name-cell\">\n                          <span>{{ row.specText || '-' }}</span>\n",
+          "after": "                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <span>{{ row.specText || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "<script setup lang=\"ts\">\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n",
+          "after": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n",
+          "after": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n"
         }
       ]
     },
@@ -7017,6 +7185,13 @@
           "reason": "保留删除前的规格顺序及确认价格完整的新规格",
           "before": "  const rows = mergeRemovedSpecRows(active, historical, (variant) => variant.id);\n  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));",
           "after": "  const history = new Map(removedSpecs.value.map((task) => [task.skuId, task]));\n  const rows = mergeRemovedSpecRows(\n    active, historical, (variant) => variant.id, (variant) => variant.id == null ? undefined : history.get(variant.id)?.snapshot,\n  );"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "    specGroupIds: sku.specGroupIds,\n    material: sku.material,\n",
+          "after": "    specGroupIds: sku.specGroupIds,\n    specImage: sku.specImage,\n    material: sku.material,\n"
         }
       ],
       "approvedVisualPatches": []
@@ -8549,6 +8724,41 @@
           "reason": "按本店统一商品 ID 定位，并保留操作时的选入版本",
           "before": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product.id, {\n      storeCategoryId: categoryId,\n",
           "after": "    reportFieldError = serverFeedback.begin();\n    const product = await saveStoreFinishedEdit(props.product, {\n      storeCategoryId: categoryId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                      <div class=\"spec-name-cell\">\n                        <span>{{ row.label || '—' }}</span>\n",
+          "after": "                      <div class=\"spec-name-cell\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n                        <span>{{ row.label || '—' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                    >\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n",
+          "after": "                    >\n                      <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "<script setup lang=\"ts\">\nimport { useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                    <template #label=\"{ row }\">\n                      <div class=\"spec-name-cell\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n",
+          "after": "                    <template #label=\"{ row }\">\n                      <div class=\"spec-name-cell spec-value-inline\">\n                        <SpecThumbnail :image=\"row.specImage\" field=\"specText\" :label=\"row.label\" />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                    >\n                      <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                      <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && column.colKey === lastSpecDimensionKey\">\n",
+          "after": "                    >\n                      <div class=\"spec-name-cell spec-value-inline\">\n                        <SpecThumbnail :image=\"row.specImage\" :field=\"String(column.colKey)\" :label=\"row[String(column.colKey)]\" />\n                        <span class=\"readonly-spec-value\">{{ row[String(column.colKey)] || '-' }}</span>\n                      </div>\n                      <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && column.colKey === lastSpecDimensionKey\">\n"
         }
       ]
     },
@@ -13528,6 +13738,265 @@
           "reason": "移除成品、配件固定三级价格和供应链不可达的运营分支，保留现行动态定价及保存行为",
           "before": "      return;\n    }\n    if (levels) enabledPriceLevels.value = levels;\n    detailProduct.value = toStockItem(latest);\n    detailDialogVisible.value = true;\n",
           "after": "      return;\n    }\n    detailProduct.value = toStockItem(latest);\n    detailDialogVisible.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                        <div class=\"spec-name-cell\">\n                          <t-input\n",
+          "after": "                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <t-input\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <t-form-item\n",
+          "after": "                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <t-form-item\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "              </span>\n              <t-input\n",
+          "after": "              </span>\n              <SpecPicture\n                :label=\"item.text\" :src=\"item.photo?.url || ''\"\n                :upload=\"(file) => uploadSpecImage(item, 'specText', file)\"\n                @remove=\"removeSpecImage(item)\"\n                @preview=\"previewSpecImage(item.photo?.url, item.text)\"\n              />\n              <t-input\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "              </div>\n            </div>\n            <div class=\"layered-values\">\n              <div\n",
+          "after": "              </div>\n              <t-checkbox\n                :checked=\"group.withImage\"\n                :disabled=\"!!selectedImageGroup && selectedImageGroup !== group\"\n                :title=\"selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'\"\n                @change=\"group.withImage = !!$event\"\n              >添加图片</t-checkbox>\n            </div>\n            <div class=\"layered-values\" :class=\"{ 'with-images': group.withImage }\">\n              <div\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "                </span>\n                <t-select\n",
+          "after": "                </span>\n                <SpecPicture\n                  v-if=\"group.withImage\"\n                  :label=\"value.value\" :src=\"value.photo?.url || ''\"\n                  :upload=\"(file) => uploadSpecImage(value, group.field, file)\"\n                  @remove=\"removeSpecImage(value)\"\n                  @preview=\"previewSpecImage(value.photo?.url, value.value)\"\n                />\n                <t-select\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "<script setup lang=\"ts\">\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "  dropSpecGroup,\n  selectedSpecGroups,\n",
+          "after": "  dropSpecGroup,\n  selectedImageGroup,\n  selectedSpecGroups,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "});\nconst confirmCreateSpec = () => {\n  const firstCreation = specRows.value.length === 0 || specModeChanged.value;\n",
+          "after": "});\nconst specImageUploading = ref(0);\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n  try {\n    const media = await uploadProductMedia(file, 'image');\n    const active = 'text' in item\n      ? singleSpecs.value.includes(item)\n      : specGroups.some((group) => group.field === field && group.values.includes(item));\n    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);\n    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));\n  } finally {\n    specImageUploading.value -= 1;\n  }\n};\nconst removeSpecImage = (item: SingleSpecItem | SpecValue) => {\n  item.photo = undefined;\n  item.imageUploaded = false;\n};\nconst previewSpecImage = (url: string | undefined, label: string) => {\n  if (!url) return;\n  productPreviewType.value = 'image';\n  imagePreviewSrc.value = url;\n  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\nconst confirmCreateSpec = () => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const firstCreation = specRows.value.length === 0 || specModeChanged.value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "供应商端成品、配件规格图片上传及三端销售规格对应列缩略图和大图预览",
+          "before": "<style scoped>\n.spec-row-action .spec-row-cancel {\n",
+          "after": "<style scoped>\n.spec-group-head {\n  justify-content: flex-start;\n  gap: var(--td-comp-margin-xl);\n}\n.single-spec-row, .with-images .layered-value-row {\n  grid-template-columns: auto auto minmax(0, 1fr) auto auto;\n}\n\n.spec-row-action .spec-row-cancel {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecThumbnail :image=\"row.specPhoto\" field=\"specText\" :label=\"row.specText\" />\n                          <t-input\n                            v-if=\"row.reactivatedFromSkuId != null\"\n",
+          "after": "                      <template #specText=\"{ row }\">\n                        <div class=\"spec-name-cell\">\n                          <SpecPicture list v-bind=\"listPicture(row, 'specText')\" />\n                          <t-input\n                            v-if=\"row.reactivatedFromSkuId != null\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <t-form-item\n                            v-if=\"layeredSpecError(row.id, field.key)\"\n                            label-width=\"0\"\n                            v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                          >\n                            {{ row[field.key] || '-' }}\n                          </t-form-item>\n                          <span v-else>{{ row[field.key] || '-' }}</span>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n",
+          "after": "                        </div>\n                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n                          <div class=\"spec-name-cell spec-value-inline\">\n                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n                              v-if=\"layeredSpecError(row.id, field.key)\"\n                              label-width=\"0\"\n                              v-bind=\"fieldFeedback(true, layeredSpecError(row.id, field.key))\"\n                            >\n                              {{ row[field.key] || '-' }}\n                            </t-form-item>\n                            <span v-else>{{ row[field.key] || '-' }}</span>\n                          </div>\n                          <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                            <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "                        />\n                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span>{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n",
+          "after": "                        />\n                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n                          <t-tag theme=\"danger\" variant=\"light\" size=\"small\">已删除</t-tag>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "  const widths = new Map<string, number>();\n  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 144);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n",
+          "after": "  const widths = new Map<string, number>();\n  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0));\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n",
+          "after": "  columns: specColumns,\n  fixedLayout: specFixedLayout,\n} = useSpecTableLayout(styledSpecColumns, specEditorWidths, computed(() => stagedRemovalPeers.value.size > 0), confirmedImageField);\nconst batchFilterFields = computed<BatchFilterField[]>(() =>\n  confirmedSpecMode.value === 'single' ? ['specText'] : confirmedLayeredFields.value,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    confirmedImageField.value = null;\n    originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n",
+          "after": "      adminFeedback.warning('此商品缺少历史规格顺序，请在编辑规格中核对后保存');\n    }\n    // Older products only recorded the photo. Keep its layer enabled even after the last photo is cleared.\n    const imageDimension = confirmedSpecDimensions.value.find(item => item.withImage)\n      ?? confirmedSpecDimensions.value.find(item => specRows.value.some(spec => spec.specPhoto?.field === item.key));\n    if (imageDimension) imageDimension.withImage = true;\n    confirmedImageField.value = confirmedLayeredFields.value.find(key => key === imageDimension?.key)\n      ?? confirmedLayeredFields.value.find(key => specRows.value.some(spec => spec.specPhoto?.field === key)) ?? null;\n    originalSpecRows.value = specRows.value.map((spec) => ({ ...spec }));\n    const imageIds = row.mainImageMediaIds ?? (row.mainImageMediaId ? [row.mainImageMediaId] : []);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "  specFormMode,\n  specModeChanged,\n  openSpecDialog,\n  closeSpecDialog,\n  specDraftError,\n",
+          "after": "  specFormMode,\n  specModeChanged,\n  openSpecDialog: openSpecDraft,\n  closeSpecDialog,\n  specDraftError,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "});\nconst specImageUploading = ref(0);\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n",
+          "after": "});\nconst specImageUploading = ref(0);\nconst openSpecDialog = (preserveCurrent: boolean | Event = false) => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  openSpecDraft(preserveCurrent === true);\n};\nconst uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, file: File) => {\n  specImageUploading.value += 1;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\nconst confirmCreateSpec = () => {\n",
+          "after": "  imagePreviewTitle.value = label || '规格图片';\n  imagePreviewVisible.value = true;\n};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!target || !formPageVisible.value || saving.value) return false;\n    const current = specRows.value.find(item => item.id === target.id);\n    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n  };\n  return {\n    src, label, readonly: !target || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!target || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n        const media = await uploadProductMedia(file, 'image');\n        if (!media.mediaId || !apply({ field, mediaId: media.mediaId, url: media.url })) {\n          releasePendingProductMedia(media);\n        }\n      } catch (error) {\n        adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));\n      } finally {\n        specImageUploading.value -= 1;\n      }\n    },\n  };\n};\nconst confirmCreateSpec = () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "    specText: mode === 'single' ? row.specText : '',\n  };\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\n",
+          "after": "    specText: mode === 'single' ? row.specText : '',\n  };\n  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "});\nconst submitProductForm = async () => {\n  newSpecsAwaitingSubmit.value = false;\n  submitAttempted.value = true;\n",
+          "after": "});\nconst submitProductForm = async () => {\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  newSpecsAwaitingSubmit.value = false;\n  submitAttempted.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
+          "before": "    return;\n  }\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n",
+          "after": "    return;\n  }\n  if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n",
+          "after": "                      </template>\n                      <template v-for=\"field in salesAttributeFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <template v-if=\"displayLayeredFields.includes(field.key)\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                            <t-form-item\n",
+          "after": "                            <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                              v-bind=\"listPicture(row, field.key)\" />\n                            <t-form-item\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row, rowIndex }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key, rowIndex)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n",
+          "after": "                      </template>\n                      <template v-for=\"field in archivedSalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecPicture v-if=\"field.key === confirmedImageField\" list\n                            v-bind=\"listPicture(row, field.key)\" />\n                          <span>{{ row[field.key] || '-' }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "import SpecPicture from './SpecPicture.vue';\nimport { layeredCellKey } from '../management/layeredSpecs';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n",
+          "after": "import SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n",
+          "after": "type FirstGroupPeers = { firstGroupIds?: Set<number | string>; firstGroupKey?: string };\nconst stagedRemovalPeers = ref(new Map<number, { ids: Set<number | string>; leaf?: string; photo?: SpecRow['specPhoto'] } & FirstGroupPeers>());\nconst deletedSpecDrafts = ref(new Map<number, {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value));\nconst layeredSpecErrors = computed(() => {\n",
+          "after": "const hasReactivatedSpecs = computed(() => specRows.value.some((row) => row.reactivatedFromSkuId != null));\nconst specRowspanAndColspan = computed(() => createSpecEditorCellSpan(salesSpecRows.value, displayLayeredFields.value, confirmedImageField.value));\nconst layeredSpecErrors = computed(() => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "          ...row,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n",
+          "after": "          ...row,\n          specPhoto: stagedRemovalPeers.value.get(row.skuId)?.photo,\n          removedSpec: { skuId: row.skuId, state: 'removed', handled: true },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n",
+          "after": "    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    if ('mixedPhotos' in item) item.mixedPhotos = false;\n    item.imageUploaded = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "};\n// A merged cell can start on a removed row and still cover editable combinations.\nconst listPicture = (row: SpecRow, field: string, rowIndex?: number) => {\n  const span = rowIndex == null ? 1\n    : specRowspanAndColspan.value({ rowIndex, col: { colKey: field } })?.rowspan ?? 1;\n  const target = rowIndex != null && span > 1\n    ? salesSpecRows.value.slice(rowIndex, rowIndex + span).find(item => !item.removedSpec)\n    : row.removedSpec ? undefined : row;\n  const photo = (target ?? row).specPhoto;\n  const label = String(row[field] || '商品规格');\n",
+          "after": "};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    for (const item of specRows.value) {\n      if (item === current || (field !== 'specText' && layeredCellKey(item, field) === layeredCellKey(current, field))) {\n        item.specPhoto = image;\n      }\n    }\n    return true;\n",
+          "after": "    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds });\n  } else {\n",
+          "after": "  if (row.skuId != null) {\n    stagedRemovalPeers.value.set(row.skuId, { ids: peers, leaf, firstGroupKey, firstGroupIds, photo: row.specPhoto });\n  } else {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  const peer = field && mode === 'layered'\n    ? specRows.value.find(item => layeredCellKey(item, field) === layeredCellKey(restored, field))\n    : undefined;\n  restored.specPhoto = peer ? peer.specPhoto : row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n",
+          "after": "  const field = mode === 'single' ? 'specText' : confirmedImageField.value;\n  restored.specPhoto = row.specPhoto?.field === field ? row.specPhoto : undefined;\n  specRows.value = mergeRemovedSpecRows(specRows.value, [restored], sourceSkuOrder);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  '未命名规格';\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n",
+          "after": "  '未命名规格';\nconst removedPhotoChanges = () => {\n  const active = new Set(specRows.value.map(sourceSkuOrder));\n  const changes: NonNullable<FinishedProductPayload['removedSpecImages']> = {};\n  for (const row of originalSpecRows.value) {\n    if (row.skuId == null || active.has(row.skuId)) continue;\n    const removed = stagedRemovalPeers.value.get(row.skuId);\n    if (!removed) continue;\n    const { photo } = removed;\n    if (photo?.mediaId === row.specPhoto?.mediaId && photo?.field === row.specPhoto?.field) continue;\n    changes[row.skuId] = photo ? { field: photo.field, mediaId: photo.mediaId } : null;\n  }\n  return Object.keys(changes).length ? { removedSpecImages: changes } : {};\n};\nconst buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "056",
+          "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
+          "before": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n",
+          "after": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n"
         }
       ]
     },
@@ -24365,6 +24834,34 @@
           "after": "const previewUrl = ref('');\nconst resolvedPreview = useSalesOrderImage(() => previewVisible.value ? previewUrl.value : '');\n"
         },
         {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n",
+          "after": "                placement=\"bottom-right\"\n                trigger=\"click\"\n              >\n                <t-button :loading=\"checking?.(order.id)\" :theme=\"buttonTheme('reset')\" variant=\"outline\">\n                  操作<template #suffix><t-icon name=\"chevron-down\" /></template>\n                </t-button>\n              </t-dropdown>\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n",
+          "after": "const props = defineProps<{\n  rows: SalesOrder[];\n  detailId?: string;\n  checking?: (id: string) => boolean;\n  can: (status: Status, action: SalesAction) => boolean;\n  loading: boolean;\n  error: string;\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "待确认订单操作分发确认事件并显示预检状态",
+          "before": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n",
+          "after": "  expandChange: [id: string];\n  detail: [id: string];\n  edit: [id: string];\n  confirm: [id: string];\n  back: [];\n}>();\nfunction onAction(option: { value?: unknown }, order: SalesOrder) {\n  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {\n    emit('confirm', order.id);\n  }\n  if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {\n    emit('edit', order.id);\n  }\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "移除销售订单的向供应链下单入口，保留其他按状态授权的操作",
+          "before": "  ids.push('refund');\n  if (canDispatch) ids.push('supply');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n",
+          "after": "  ids.push('refund');\n  if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');\n"
+        },
+        {
           "task": "045",
           "stage": "before-migrations",
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
@@ -24384,6 +24881,48 @@
           "reason": "销售订单的含定制商品标签移至统计区，保留项数及件数",
           "before": "}\n.order-metric--custom,\n.order-metric--custom .order-metric__label {\n  color: var(--td-brand-color);\n}\n.order-metric--custom {\n  font: var(--td-font-mark-medium);\n",
           "after": "}\n.order-metric--custom {\n  color: var(--td-brand-color);\n  font: var(--td-font-mark-medium);\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "<template>\n  <AdminDetailPage v-if=\"detail\" :title=\"detail.number\" :items=\"detailItems\">\n    <t-button :theme=\"buttonTheme('back')\" variant=\"outline\" @click=\"emit('back')\">返回列表</t-button>\n    <h3 class=\"form-section-title\">商品明细</h3>\n    <SalesOrderGoods :lines=\"detail.lines\" />\n  </AdminDetailPage>\n",
+          "after": "<template>\n  <SalesOrderDetail\n    v-if=\"detail\"\n    :key=\"detail.id\"\n    :order=\"detail\"\n    :warnings=\"detail.warnings.map(warningLabel)\"\n    :actions=\"detailActions\"\n    @copy=\"copyNumber(detail.number)\"\n    @back=\"emit('back')\"\n    @edit=\"onAction({ value: 'edit' }, detail)\"\n  />\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "  AdminListPage,\n  AdminDetailPage,\n",
+          "after": "  AdminListPage,\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "import { statuses, type Status } from '../status';\nimport SalesOrderGoods from '../sales/SalesOrderGoods.vue';\n",
+          "after": "import { statuses, type Status } from '../status';\nimport SalesOrderDetail from '../sales/detail/SalesOrderDetail.vue';\nimport SalesOrderGoods from '../sales/SalesOrderGoods.vue';\n"
+        },
+        {
+          "task": "052",
+          "stage": "before-migrations",
+          "reason": "门店销售订单详情接入 12 号定稿，保留销售订单列表和原有操作权限",
+          "before": "const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));\nconst detailItems = computed(() => {\n  const order = detail.value;\n  if (!order) return [];\n  return [\n    { label: '订单状态', value: statuses.find((s) => s.value === order.status)?.label },\n    { label: '客户', value: order.customerName || '—' },\n    { label: '联系电话', value: order.phone || '—' },\n    { label: '负责人', value: order.ownerName },\n    { label: '创建人', value: order.creator },\n    { label: '创建时间', value: dateTime(order.createdAt) },\n    { label: '成交金额', value: currency(order.total) },\n    { label: '已收', value: currency(order.received) },\n    order.refund ? { label: '待退款', value: currency(order.refund) } : { label: '待收', value: currency(order.outstanding) },\n    { label: '发货进度', value: `已发 ${order.shipped} / 共 ${order.quantity}` },\n    { label: '异常', value: order.warnings.map(warningLabel).join('、') || '无异常' },\n    ...(order.customItems ? [{ label: '定制商品', value: `${order.customItems} 项（共 ${order.customQuantity} 件）` }] : []),\n  ];\n});\n",
+          "after": "const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));\nconst detailActions = computed(() => {\n  const row = detail.value;\n  if (!row) return [];\n  return row.showPlan ? [{ value: 'plan', content: '安排发货' }, ...row.actions] : row.actions;\n});\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "仅移除订单卡片安排发货按钮，保留原详情菜单和其他操作",
+          "before": "            <div v-if=\"order.showDetail || order.showPlan || order.actions.length\" class=\"order-card__actions\">\n",
+          "after": "            <div v-if=\"order.showDetail || order.actions.length\" class=\"order-card__actions\">\n"
+        },
+        {
+          "task": "057",
+          "stage": "before-migrations",
+          "reason": "仅移除订单卡片安排发货按钮，保留原详情菜单和其他操作",
+          "before": "              >详情</t-button>\n              <t-button v-if=\"order.showPlan\" :theme=\"buttonTheme('view')\">安排发货</t-button>\n              <t-dropdown\n",
+          "after": "              >详情</t-button>\n              <t-dropdown\n"
         }
       ]
     },

@@ -1215,6 +1215,12 @@
       "disposition": "module",
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"
     },
+    "store_sales_order_receipts": {
+      "columns": ["amount", "channel", "created_at", "created_by_account_id", "creator_name", "id", "order_id",
+        "payment_name", "payment_name_id", "payment_name_version", "received_at", "remark", "request_id", "store_id", "tenant_id"],
+      "disposition": "module",
+      "basis": "V1.3第三章；收款属于门店资金记录，专项保留规则明确前阻断门店和租户彻底删除"
+    },
     "store_sales_order_lines": {
       "columns": ["cancelled_quantity", "customized", "id", "image_id", "image_url", "line_amount", "manual_entry",
         "order_id", "product_name", "quantity", "reserved_quantity", "service_status", "shipped_quantity", "sku", "source_product_id",
@@ -1223,7 +1229,8 @@
       "basis": "V1.3第三章；销售订单商品快照随所属门店订单处理"
     },
     "store_sales_orders": {
-      "columns": ["cashier_request_id", "created_at", "created_by_account_id", "creator_name", "customer_id", "customer_name",
+      "columns": ["cashier_request_id", "confirmation_log", "confirmed_amount", "confirmed_at", "confirmed_by_account_id",
+        "created_at", "created_by_account_id", "creator_name", "customer_id", "customer_name",
         "customer_phone", "delivery_detail", "delivery_region", "delivery_region_code", "due_date", "id", "net_received_amount", "order_no", "order_note", "owner_account_id",
         "owner_name", "recipient_name", "recipient_phone", "status", "status_at", "store_id", "tenant_id", "total_amount", "updated_at"],
       "disposition": "module",
@@ -1466,6 +1473,7 @@
     "store_price_rules/role_id/roles/id/CASCADE",
     "store_price_rules/store_id/stores/id/CASCADE",
     "store_sales_order_lines/order_id/store_sales_orders/id/NO ACTION",
+    "store_sales_order_receipts/order_id/store_sales_orders/id/NO ACTION",
     "store_sales_orders/customer_id/store_customers/id/SET NULL",
     "store_selection_batch_items/batch_id/store_selection_batches/id/NO ACTION",
     "store_services/store_id/stores/id/NO ACTION",
@@ -1533,6 +1541,11 @@
       "disposition": "module",
       "parent": "store_accessory_operation_logs",
       "basis": "V1.3第六章：随明确业务域和父对象释放对应引用"
+    },
+    "STORE_RECEIPT_PROOF": {
+      "disposition": "module",
+      "parent": "store_sales_order_receipts",
+      "basis": "V1.3第六章；按收款记录关联独立凭证，资金记录受保护期间不得解除"
     },
     "STORE_SERVICE_IMAGE": {
       "disposition": "module",
@@ -1769,9 +1782,17 @@
       "kind": "live",
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
     },
+    "store_sales_order_receipts.created_by_account_id": {
+      "kind": "history",
+      "basis": "V1.3：收款经办人及名称为历史快照，不依赖登录主体"
+    },
     "store_sales_orders.owner_account_id": {
       "kind": "live",
       "basis": "V1.3：销售订单当前负责人账号决定本人数据范围，退出范围外的引用保留主体"
+    },
+    "store_sales_orders.confirmed_by_account_id": {
+      "kind": "history",
+      "basis": "订单首次确认操作人，仅作成交历史记录，随所属门店订单处理"
     },
     "store_sales_orders.created_by_account_id": {
       "kind": "history",

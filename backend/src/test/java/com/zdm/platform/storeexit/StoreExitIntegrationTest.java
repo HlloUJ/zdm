@@ -258,6 +258,7 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
       services.add(service);
     }
     parents.put("STORE_SERVICE_IMAGE", services);
+    parents.put("STORE_RECEIPT_PROOF", List.of(receipt(target), receipt(other)));
     parents.put("STORE_SALES_ORDER_IMAGE", List.of(previewOrder(target, null), previewOrder(other, null)));
     for(String kind:List.of("finished","accessory")) {
       long product=supplyListings(kind,target,other);
@@ -327,6 +328,28 @@ class StoreExitIntegrationTest extends SpringContainerTestSupport {
     assertEquals(0, count("store_sales_order_lines", "order_id", order));
     assertEquals(1, count("store_sales_orders", "id", otherOrder));
     assertEquals(1, count("store_sales_order_lines", "order_id", otherOrder));
+  }
+
+  private long receipt(long store) {
+    long id = IDS.incrementAndGet();
+    jdbc.update("""
+        INSERT INTO store_sales_order_receipts
+          (id,tenant_id,store_id,order_id,request_id,payment_name_id,payment_name_version,payment_name,
+           channel,amount,received_at,remark,created_by_account_id,creator_name)
+        VALUES (?,1,?,?,UUID(),1,1,'定金','现金',10,NOW(),'',1,'店员')
+        """, id, store, previewOrder(store, null));
+    return id;
+  }
+
+  @Test void receiptsBlockBothStoreAndTenantExit() {
+    long store = store();
+    long receiptId = receipt(store);
+    for (var plan : List.of(coordinator.preview(store), coordinator.previewForTenant(store))) {
+      assertFalse(plan.eligible());
+      assertTrue(plan.blockers().contains("该门店有收款记录，资金保留规则明确前不能彻底删除"));
+      assertEquals(1L, plan.counts().get("store_sales_order_receipts"));
+    }
+    assertEquals(1, count("store_sales_order_receipts", "id", receiptId));
   }
 
   private long previewOrder(long store, String requestId) {

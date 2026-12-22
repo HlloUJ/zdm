@@ -1,6 +1,7 @@
 package com.zdm.platform.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -83,6 +84,9 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("DELETE l FROM store_sales_order_lines l JOIN store_sales_orders o ON o.id=l.order_id WHERE o.cashier_request_id IS NOT NULL");
     jdbc.update("DELETE FROM store_sales_orders WHERE cashier_request_id IS NOT NULL");
+    jdbc.update("DELETE FROM media_references WHERE business_domain='STORE_RECEIPT_PROOF' AND store_id=96001");
+    jdbc.update("DELETE FROM store_sales_order_receipts WHERE order_id BETWEEN 960001 AND 960005");
+    jdbc.update("DELETE FROM store_payment_names WHERE id BETWEEN 97001 AND 97004");
     jdbc.update("DELETE FROM store_sales_order_lines WHERE order_id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_sales_orders WHERE id BETWEEN 960001 AND 960005");
     jdbc.update("DELETE FROM store_customers WHERE store_id IN (96001,96002) AND owner_account_id=96001");
@@ -110,6 +114,33 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           quantity,cancelled_quantity,shipped_quantity,reserved_quantity)
         VALUES (?,'SKU-1','商品快照','L','件',50,100,3,1,?,?)
         """, orderId + 960000L, shipped, reserved);
+  }
+
+  @Test void detailRequiresCurrentStatusViewDetailAndStoreOwnerScope() throws Exception {
+    order(1, STORE, ACTOR, "XS-OWN", "pending", "2026-10-11 08:00:00", 0);
+    order(2, STORE, COWORKER, "XS-OTHER", "pending", "2026-10-11 08:00:00", 0);
+    order(3, OTHER_STORE, ACTOR, "XS-STORE", "pending", "2026-10-11 08:00:00", 0);
+    jdbc.update("UPDATE store_sales_orders SET recipient_name='李四',recipient_phone='13812345678',"
+        + "delivery_region='杭州',delivery_detail='西湖路 1 号',order_note='先电话联系' WHERE id=960001");
+    String path = BASE + "/960001/detail";
+    String detail = "store.order-management.sales.pending.detail";
+    identity(STORE, "admin", "self", PENDING, detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.id").value("960001"))
+        .andExpect(jsonPath("$.data.recipientName").value("李四"))
+        .andExpect(jsonPath("$.data.recipientPhone").value("138****5678"))
+        .andExpect(jsonPath("$.data.deliveryRegion").value("杭州"))
+        .andExpect(jsonPath("$.data.deliveryDetail").value("西湖路 1 号"))
+        .andExpect(jsonPath("$.data.note").value("先电话联系"));
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", detail);
+    mvc.perform(get(path).param("status", "pending")).andExpect(status().isForbidden());
+    identity(STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("status", "confirmed")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960003/detail").param("status", "pending")).andExpect(status().isForbidden());
+    mvc.perform(get(BASE + "/960002/detail").param("status", "pending")).andExpect(status().isOk());
   }
 
   @Test void emptyDatabaseHasFiveZeroCountsAndRejectsOrdersWithoutProducts() throws Exception {
@@ -906,6 +937,105 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE customer_id IS NOT NULL",Integer.class));
   }
 
+  private String confirmationInput() throws Exception {
+    String body = mvc.perform(get(BASE)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String version = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body)
+        .at("/data/items/0/version").asText();
+    return """
+        {"context":"1:96001:96001","version":"%s"}
+        """.formatted(version);
+  }
+
+  private String pendingSale(int cents) throws Exception {
+    String input = cashierOrder("1:96001:96001", """
+        {"name":"现场样品","specification":"白色","cents":%d,"quantity":2,"customized":true}
+        """.formatted(cents));
+    mvc.perform(post(BASE).contentType("application/json").content(input)).andExpect(status().isOk());
+    return BASE + "/" + jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class) + "/confirm";
+  }
+
+  @Test void confirmationChecksSnapshotTwiceAndRecordsOnlyOneUnpaidSale() throws Exception {
+    String path = pendingSale(1234);
+    // There is no corresponding live merchandise or stock.
+    jdbc.update("UPDATE store_sales_order_lines SET source_type='finished',source_product_id=888,source_sku_id=999,manual_entry=0");
+    identity(STORE, "admin", "self", PENDING, "store.order-management.sales.pending.confirm");
+    String input = confirmationInput();
+    mvc.perform(post(path + "/check").contentType("application/json").content(input))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.issues").isEmpty())
+        .andExpect(jsonPath("$.data.confirmed").value(false));
+    assertEquals("pending", jdbc.queryForObject("SELECT status FROM store_sales_orders", String.class));
+    jdbc.update("UPDATE store_sales_orders SET updated_at=DATE_ADD(updated_at,INTERVAL 1 SECOND)");
+    mvc.perform(post(path).contentType("application/json").content(input))
+        .andExpect(jsonPath("$.data.warning").value("订单信息已发生变化，请重新核对后再确认订单"));
+    String fresh = confirmationInput();
+    mvc.perform(post(path).contentType("application/json").content(fresh))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.confirmed").value(true));
+    mvc.perform(post(path).contentType("application/json").content(fresh))
+        .andExpect(jsonPath("$.data.warning").value("该订单已确认，请刷新列表"));
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders WHERE status='confirmed' AND confirmed_amount=24.68
+        AND confirmed_by_account_id=96001 AND status_at=confirmed_at AND net_received_amount=0
+        AND confirmation_log->>'$.action'='确认订单'
+        """, Integer.class));
+    assertEquals(0, jdbc.queryForObject("SELECT reserved_quantity FROM store_sales_order_lines", Integer.class));
+    mvc.perform(get(path.replace("/confirm","/edit")).param("context","1:96001:96001"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test void confirmationReportsAllFieldsWithoutWritingAndRejectsUnauthorizedRequests() throws Exception {
+    String path = pendingSale(0);
+    jdbc.update("UPDATE store_sales_orders SET customer_name=NULL,recipient_phone=' ',delivery_detail=NULL,total_amount=5");
+    jdbc.update("UPDATE store_sales_order_lines SET specification='',line_amount=1");
+    String input = confirmationInput();
+    for (String target : List.of(path + "/check", path)) {
+      identity(STORE, "admin", "all", PENDING);
+      mvc.perform(post(target).contentType("application/json").content(input)).andExpect(status().isForbidden());
+      identity(OTHER_STORE, "admin", "all", "all");
+      mvc.perform(post(target).contentType("application/json").content(input.replace("1:96001:", "1:96002:")))
+          .andExpect(status().isForbidden());
+      identity(STORE, "admin", "all", "all");
+      mvc.perform(post(target).contentType("application/json").content(input)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.issues[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "buyerName","recipientPhone","detail","specification","amount","total")))
+          .andExpect(jsonPath("$.data.confirmed").value(false));
+    }
+    assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders WHERE status='pending' AND confirmation_log IS NULL", Integer.class));
+    jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002");
+    identity(STORE, "admin", "self", "all");
+    mvc.perform(post(path).contentType("application/json").content(input)).andExpect(status().isForbidden());
+  }
+
+  @Test void simultaneousConfirmationsOnlyHaveOneWinner() throws Exception {
+    String path = pendingSale(100);
+    String input = confirmationInput();
+    var barrier = new java.util.concurrent.CyclicBarrier(2);
+    java.util.concurrent.Callable<Boolean> action = () -> {
+      identity(STORE, "admin", "all", PENDING, "store.order-management.sales.pending.confirm");
+      try {
+        barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        String body = mvc.perform(post(path).contentType("application/json").content(input))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).at("/data/confirmed").asBoolean();
+      } finally {
+        SecurityContextHolder.clearContext();
+      }
+    };
+    try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var responses = executor.invokeAll(List.of(action, action));
+      assertTrue(responses.get(0).get() ^ responses.get(1).get());
+    }
+  }
+
+  @Test void zeroPriceAndDisabledCatalogServiceDoNotBlockConfirmation() throws Exception {
+    String path = pendingSale(0);
+    jdbc.update("UPDATE store_sales_order_lines SET source_type='service',source_product_id=999,specification='',manual_entry=0");
+    String input = confirmationInput();
+    mvc.perform(post(path).contentType("application/json").content(input))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.confirmed").value(true));
+    mvc.perform(get(path.replace("/confirm","/edit")).param("context","1:96001:96001"))
+        .andExpect(status().isBadRequest());
+  }
+
   private static String cashierOrder(String context, String lines) {
     return """
         {"context":"%s","requestId":"0bea3683-a7e2-45c8-ba3c-934fe9526348","note":"待电话确认送货","lines":[%s],
@@ -944,6 +1074,38 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.total").value(2))
         .andExpect(jsonPath("$.data.items[0].number").value("XS-TEAM"))
         .andExpect(jsonPath("$.data.owners.length()").value(2));
+  }
+
+  @Test void allOrdersCombineOnlyGrantedRowsBeforeFilteringAndPaging() throws Exception {
+    order(1, STORE, ACTOR, "XS-FIRST", "pending", "2026-10-10 08:00:00", 0);
+    order(2, STORE, ACTOR, "XS-SECOND", "shipped", "2026-10-11 09:00:00", 30);
+    order(3, STORE, COWORKER, "XS-TEAM", "pending", "2026-10-12 10:00:00", 0);
+    order(4, STORE, ACTOR, "XS-HIDDEN", "completed", "2026-10-13 11:00:00", 0);
+    order(5, OTHER_STORE, ACTOR, "XS-OTHER", "shipped", "2026-10-14 11:00:00", 0);
+    line(1, 0, 0);
+    line(2, 1, 0);
+    identity(STORE, "admin", "self", PENDING, SHIPPED);
+    mvc.perform(get(BASE).param("status", "all").param("storeId", Long.toString(OTHER_STORE)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("all"))
+        .andExpect(jsonPath("$.data.statuses[*].status").value(org.hamcrest.Matchers.contains("pending", "shipped")))
+        .andExpect(jsonPath("$.data.total").value(2)).andExpect(jsonPath("$.data.owners.length()").value(1))
+        .andExpect(jsonPath("$.data.items[*].number").value(org.hamcrest.Matchers.contains("XS-SECOND", "XS-FIRST")))
+        .andExpect(jsonPath("$.data.items[*].status").value(org.hamcrest.Matchers.contains("shipped", "pending")));
+    mvc.perform(get(BASE).param("status", "all").param("pageSize", "1").param("page", "2"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+        .andExpect(jsonPath("$.data.items[0].number").value("XS-FIRST"));
+    mvc.perform(get(BASE).param("status", "all").param("keyword", "SECOND").param("owner", Long.toString(ACTOR))
+        .param("payment", "partial").param("warning", "restock").param("start", "2026-10-11").param("end", "2026-10-11"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.items[0].number").value("XS-SECOND"))
+        .andExpect(jsonPath("$.data.statuses[0].count").value(1))
+        .andExpect(jsonPath("$.data.statuses[1].count").value(1));
+    mvc.perform(get(BASE).param("status", "all").param("shipment", "partial")).andExpect(status().isBadRequest());
+    identity(STORE, "admin", "all", PENDING);
+    mvc.perform(get(BASE).param("status", "all")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[*].number").value(org.hamcrest.Matchers.contains("XS-TEAM", "XS-FIRST")));
+    identity(STORE, "admin", "all", CREATE);
+    mvc.perform(get(BASE).param("status", "all")).andExpect(status().isForbidden());
   }
 
   @Test void statusDefaultAndScopedFiltersUseRealRowsAndStablePagination() throws Exception {
@@ -994,6 +1156,17 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.items[0].lines[0].serviceStatus").doesNotExist())
         .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("not_started"))
         .andExpect(jsonPath("$.data.items[0].lines[2].shipped").value(0));
+    assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update(
+        "UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='SKU-1'"));
+    jdbc.update("UPDATE store_sales_order_lines SET service_status='scheduling' WHERE order_id=960001 AND sku='S1'");
+    mvc.perform(get(BASE).param("shipment", "partial")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.items[0].shipped").value(2))
+        .andExpect(jsonPath("$.data.items[0].pending").value(1))
+        .andExpect(jsonPath("$.data.items[0].lines[1].serviceStatus").value("scheduling"))
+        .andExpect(jsonPath("$.data.items[0].lines[1].shipped").value(0))
+        .andExpect(jsonPath("$.data.items[0].lines[1].pending").value(1));
+    mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
     for (String state : List.of("accepted", "in_progress", "completed")) {
       jdbc.update("UPDATE store_sales_order_lines SET service_status=? WHERE order_id=960001 AND sku='S1'", state);
       mvc.perform(get(BASE).param("shipment", "full")).andExpect(status().isOk())
@@ -1040,5 +1213,97 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     }
     assertEquals(List.of(960002L), jdbc.queryForList("SELECT id FROM store_sales_orders", Long.class));
     assertEquals(List.of(960002L), jdbc.queryForList("SELECT order_id FROM store_sales_order_lines", Long.class));
+  }
+
+  private static final String RECEIPTS = BASE + "/960001/receipts";
+
+  private String receiptSetup() throws Exception {
+    order(1, STORE, ACTOR, "XS-R1", "confirmed", "2026-12-01 09:01:00", 20);
+    line(1, 0, 0);
+    jdbc.update("""
+        INSERT INTO store_payment_names(id,tenant_id,store_id,name,enabled) VALUES
+        (97001,1,96001,'定金',1),(97002,1,96001,'进度款',1),(97003,1,96002,'尾款',1),(97004,1,96001,'全款',0)
+        """);
+    var response = mvc.perform(get(RECEIPTS + "/context").param("context", CONTEXT))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.received").value("20.00"))
+        .andExpect(jsonPath("$.data.phone").value("138****2222"))
+        .andExpect(jsonPath("$.data.lines[0].quantity").value(2)).andReturn();
+    return com.jayway.jsonpath.JsonPath.read(response.getResponse().getContentAsString(), "$.data.version");
+  }
+
+  private String receiptBody(String version, String amount, String proof) {
+    return """
+        {"context":"1:96001:96001","requestId":"%s","version":"%s","remark":"同笔登记",
+        "items":[{"paymentNameId":"97001","version":1,"amount":"30.01","receivedAt":"2026-12-02 10:08",
+        "channel":"微信","proofIds":[%s]},{"paymentNameId":"97002","version":1,"amount":"%s",
+        "receivedAt":"2026-12-04 15:07","channel":"银行转账","proofIds":[]}]}
+        """.formatted(java.util.UUID.randomUUID(), version, proof, amount);
+  }
+
+  @Test void receiptsKeepOpeningBalanceAndBindPrivateProofOnce() throws Exception {
+    var version = receiptSetup();
+    var file = new MockMultipartFile("file", "receipt.pdf", "application/pdf", new byte[]{1, 2, 3});
+    var upload = mvc.perform(multipart(RECEIPTS + "/proofs").file(file).param("context", CONTEXT))
+        .andExpect(status().isOk()).andReturn();
+    String proof = com.jayway.jsonpath.JsonPath.read(upload.getResponse().getContentAsString(), "$.data");
+    String body = receiptBody(version, "49.99", proof);
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(body)).andExpect(status().isOk());
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(body)).andExpect(status().isBadRequest());
+    assertEquals(100, jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", Integer.class));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_receipts WHERE order_id=960001 AND remark='同笔登记'", Integer.class));
+    assertEquals("定金", jdbc.queryForObject("""
+        SELECT p.payment_name FROM store_sales_order_receipts p JOIN media_references r ON r.business_id=p.id
+        JOIN media_assets a ON a.id=r.media_id WHERE r.business_domain='STORE_RECEIPT_PROOF' AND r.media_id=?
+        AND a.access_level='store-receipt' AND a.status='active' AND p.received_at='2026-12-02 10:08:00'
+        """, String.class, proof));
+    assertTrue(exitCoverage.verify() != null);
+  }
+
+  @Test void invalidBatchesAreAtomicAndCannotBorrowAnotherStoreOrPermission() throws Exception {
+    var version = receiptSetup();
+    String ok = receiptBody(version, "49.99", "");
+    String over = receiptBody(version, "50.00", "");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(over)).andExpect(status().isBadRequest())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Zdm-Invalid-Field", "items[1].amount"));
+    for (String invalid : List.of(ok.replace("97002", "97001"), ok.replace("97002", "97003"),
+        ok.replace("97002", "97004"), ok.replace("49.99", "0"), ok.replace("49.99", "0.011"),
+        ok.replace("银行转账", "无效"), ok.replace("15:07", "25:07"), ok.replace("同笔登记", "字".repeat(201)),
+        receiptBody(version, "1", "1,2,3,4,5,6"), receiptBody(version, "1", "99999999"),
+        receiptBody("stale", "1", ""))) {
+      mvc.perform(post(RECEIPTS).contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+    }
+    identity(STORE, "admin", "all", "store.order-management.sales.confirmed.view");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isForbidden());
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok.replace(CONTEXT, "1:96002:96001")))
+        .andExpect(status().isForbidden());
+    identity(STORE, "admin", "self", "all");
+    jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002 WHERE id=960001");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE store_sales_orders SET owner_account_id=96001,status='cancelled' WHERE id=960001");
+    mvc.perform(post(RECEIPTS).contentType("application/json").content(ok)).andExpect(status().isBadRequest());
+    assertEquals(20, jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", Integer.class));
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_order_receipts", Integer.class));
+  }
+
+  @Test void concurrentReceiptsCannotSpendTheSameBalance() throws Exception {
+    String version = receiptSetup();
+    var start = new java.util.concurrent.CyclicBarrier(2);
+    java.util.concurrent.Callable<Integer> pay = () -> {
+      identity(STORE, "admin", "all", "all");
+      try {
+        start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        return mvc.perform(post(RECEIPTS).contentType("application/json").content(receiptBody(version, "20", "")))
+            .andReturn().getResponse().getStatus();
+      } finally {
+        SecurityContextHolder.clearContext();
+      }
+    };
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var a = pool.submit(pay);
+      var b = pool.submit(pay);
+      assertEquals(List.of(200, 400), java.util.stream.Stream.of(a.get(), b.get()).sorted().toList());
+    }
+    assertEquals("70.01", jdbc.queryForObject("SELECT net_received_amount FROM store_sales_orders WHERE id=960001", String.class));
   }
 }

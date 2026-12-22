@@ -1,0 +1,613 @@
+/* Approved order detail v12-r7. Namespace TDesign overrides to this workspace. */
+
+.sales-order-detail {
+  --surface: var(--td-bg-color-container);
+  --rule: var(--td-component-stroke);
+  --ink: var(--td-text-color-primary);
+  --muted: var(--td-text-color-secondary);
+  --blue: var(--td-brand-color);
+  --soft: var(--td-bg-color-secondarycontainer);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  font: var(--td-font-body-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sales-order-detail .panel {
+  background: var(--surface);
+  border-radius: var(--td-radius-large);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.sales-order-detail .row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.sales-order-detail .push {
+  margin-left: auto;
+}
+.sales-order-detail .bar {
+  position: sticky;
+  top: 64px;
+  z-index: 8;
+  padding: 0 16px;
+  gap: 8px;
+  border-radius: var(--td-radius-large) var(--td-radius-large) 0 0;
+}
+.sales-order-detail .bar h1 {
+  margin: 0 0 0 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--td-component-border);
+}
+.sales-order-detail h1,
+.sales-order-detail h2,
+.sales-order-detail h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.sales-order-detail strong,
+.sales-order-detail b {
+  font-weight: 600;
+}
+.sales-order-detail .t-button__text {
+  font-size: var(--td-font-size-body-small);
+}
+.sales-order-detail .facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(320px, 1.14fr);
+  padding: 14px 20px;
+  gap: 20px;
+  align-items: center;
+  margin-top: -14px;
+  border-radius: 0 0 var(--td-radius-large) var(--td-radius-large);
+  border-top: 1px solid var(--rule);
+}
+.sales-order-detail .info-block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sales-order-detail .info-block > div {
+  display: flex;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sales-order-detail .info-block > div > span:first-child,
+.sales-order-detail .funds span {
+  color: var(--muted);
+}
+.sales-order-detail .info-block > div > span:first-child {
+  width: 74px;
+  flex: none;
+}
+.sales-order-detail .info-block .creator {
+  flex: none;
+  color: var(--muted);
+  margin: 0 12px 0 24px;
+}
+.sales-order-detail .funds {
+  border-left: 1px solid var(--rule);
+  padding-left: 24px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, auto);
+  align-items: center;
+}
+.sales-order-detail .funds > div {
+  display: grid;
+  gap: 6px;
+}
+.sales-order-detail .funds b {
+  line-height: 24px;
+  white-space: nowrap;
+}
+.sales-order-detail .funds .balance b {
+  color: var(--blue);
+}
+.sales-order-detail .columns {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+.sales-order-detail .catalog {
+  padding: 0 12px 10px;
+}
+.sales-order-detail .title {
+  min-height: 48px;
+}
+.sales-order-detail .catalog .title {
+  padding: 0 6px;
+}
+.sales-order-detail .sub,
+.sales-order-detail .labels,
+.sales-order-detail .done,
+.sales-order-detail .totals span {
+  color: var(--muted);
+}
+.sales-order-detail .line {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  padding-inline: 10px;
+}
+.sales-order-detail .line.labels {
+  padding-top: 3px;
+  padding-bottom: 8px;
+}
+.sales-order-detail .labels {
+  border-bottom: 1px solid var(--rule);
+}
+.sales-order-detail .product {
+  cursor: pointer;
+  border-radius: var(--td-radius-small);
+}
+.sales-order-detail .product:hover {
+  background: var(--td-bg-color-container-hover);
+}
+.sales-order-detail .product[aria-selected='true'] {
+  background: var(--td-brand-color-1);
+}
+.sales-order-detail .product:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.sales-order-detail .intro,
+.sales-order-detail .name,
+.sales-order-detail .spec {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+.sales-order-detail .name {
+  font-weight: 500;
+}
+.sales-order-detail .intro img,
+.sales-order-detail .intro .order-product__empty {
+  border-radius: var(--td-radius-medium);
+  flex: none;
+}
+.sales-order-detail .intro .order-product__empty {
+  display: grid;
+  place-items: center;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  background: var(--soft);
+  color: var(--muted);
+}
+.sales-order-detail .identity {
+  min-width: 0;
+  flex: 1;
+}
+.sales-order-detail .error {
+  color: var(--td-error-color-7);
+}
+.sales-order-detail .active {
+  color: var(--blue);
+}
+.sales-order-detail .wait {
+  color: var(--td-warning-color-7);
+}
+.sales-order-detail .detail {
+  padding: 0 22px 14px;
+}
+.sales-order-detail .hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 4px;
+}
+.sales-order-detail .description {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.sales-order-detail .description > div {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.sales-order-detail .description > div > span:first-child {
+  color: var(--muted);
+  min-width: 72px;
+}
+.sales-order-detail .photo {
+  border: none;
+  padding: 0;
+  cursor: zoom-in;
+  background: none;
+  display: flex;
+}
+.sales-order-detail .photo:disabled {
+  cursor: default;
+}
+.sales-order-detail .photo img {
+  width: 94px;
+  height: 94px;
+  object-fit: cover;
+  border-radius: var(--td-radius-large);
+}
+.sales-order-detail .totals {
+  margin-left: auto;
+  display: grid;
+  min-width: 174px;
+  gap: 6px;
+  padding-left: 22px;
+  border-left: 1px solid var(--rule);
+}
+.sales-order-detail .totals > div {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.sales-order-detail .totals b {
+  font-weight: 400;
+}
+.sales-order-detail .block {
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--rule);
+}
+.sales-order-detail .progress,
+.sales-order-detail .case-summary {
+  white-space: nowrap;
+}
+.sales-order-detail .sent-count {
+  color: var(--blue);
+  font-weight: 700;
+}
+.sales-order-detail .unsent {
+  color: var(--td-warning-color-7);
+  font-weight: 600;
+}
+.sales-order-detail .product-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.sales-order-detail .empty-count {
+  color: var(--td-text-color-placeholder);
+}
+.sales-order-detail .case-line {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 0.8fr 1.65fr 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  white-space: nowrap;
+}
+.sales-order-detail .case-row .t-button {
+  margin-left: -7px;
+}
+.sales-order-detail .case-meta {
+  gap: 12px;
+}
+@media (max-width: 1350px) {
+  .sales-order-detail .facts {
+    gap: 12px;
+    padding-inline: 14px;
+  }
+  .sales-order-detail .funds {
+    padding-left: 12px;
+    gap: 6px;
+  }
+  .sales-order-detail .totals {
+    min-width: 128px;
+    padding-left: 12px;
+  }
+  .sales-order-detail .case-line {
+    grid-template-columns: minmax(86px, 1.2fr) minmax(48px, 0.75fr) minmax(30px, 0.52fr) minmax(
+        112px,
+        1.48fr
+      ) minmax(36px, 0.62fr) 34px;
+    gap: 5px;
+  }
+}
+.sales-order-detail .bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: 12px;
+}
+.sales-order-detail .bar :is(.push, .t-button, .t-tag) {
+  display: inline-flex;
+  align-items: center;
+}
+.sales-order-detail .bar :is(h1, .t-button__text, .t-tag) {
+  line-height: 20px;
+}
+.sales-order-detail .bar h1 {
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+.sales-order-detail .bar .t-button__text {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sales-order-detail .catalog .product {
+  --text-line: 18px;
+  --line-gap: 4px;
+  --thumb-size: calc(2 * (var(--text-line) + var(--line-gap)) + var(--td-comp-size-xxs));
+  padding-block: 9px;
+  scroll-margin-block: 0;
+}
+.sales-order-detail .catalog .intro img {
+  display: block;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  object-fit: cover;
+}
+.sales-order-detail .catalog .identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--line-gap);
+}
+.sales-order-detail .catalog .identity :is(.name, .spec) {
+  line-height: var(--text-line);
+  margin: 0;
+}
+.sales-order-detail .catalog .identity .product-tags {
+  align-self: flex-start;
+}
+
+.sales-order-detail .detail .hero {
+  padding-bottom: 10px;
+}
+.sales-order-detail .case-history {
+  min-width: 0;
+}
+.sales-order-detail .case-label,
+.sales-order-detail .case-meta {
+  font-size: var(--td-font-size-body-small);
+}
+.sales-order-detail .case-history .t-tabs__nav-container.t-is-top::after {
+  content: none;
+}
+.sales-order-detail .case-history .t-tabs__bar {
+  display: none;
+}
+.sales-order-detail .case-history .t-tabs__operations {
+  border-bottom: 0;
+  inset-block: 0;
+}
+.sales-order-detail .case-history .case-label {
+  font-weight: 400;
+  text-shadow: none;
+}
+.sales-order-detail .case-history .t-empty {
+  padding-block: 18px 12px;
+}
+.sales-order-detail .case-history .case-line.labels {
+  padding-top: 4px;
+}
+.sales-order-detail .case-meta {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--td-text-color-secondary);
+}
+.sales-order-detail .case-history .case-line {
+  font-size: var(--td-font-size-body-small);
+}
+.sales-order-detail .case-history .t-tabs__nav-item-wrapper {
+  padding-inline: 0;
+  margin-inline: 0;
+}
+.sales-order-detail .case-history .t-tabs__nav-item + .t-tabs__nav-item {
+  margin-inline-start: 22px;
+}
+
+.sales-order-detail .catalog .product + .product {
+  box-shadow: none;
+}
+.sales-order-detail .catalog .product + .product,
+.sales-order-detail .case-history .case-row + .case-row {
+  border-top: 1px dashed var(--td-component-border);
+}
+.sales-order-detail .case-kind {
+  display: flex;
+  align-items: center;
+}
+.sales-order-detail .case-history .custom-record {
+  padding-block: 4px 6px;
+  font-size: var(--td-font-size-body-small);
+}
+.sales-order-detail .custom-record + .custom-record {
+  border-top: 1px dashed var(--td-component-border);
+}
+.sales-order-detail .custom-status {
+  font-weight: 600;
+}
+.sales-order-detail .custom-record .row {
+  flex-wrap: wrap;
+}
+.sales-order-detail .custom-note {
+  margin-top: 6px;
+  line-height: 20px;
+}
+
+.sales-order-detail .columns {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+}
+
+/* The product column takes the space left by the visible counts. */
+.sales-order-detail .catalog {
+  --progress-width: clamp(48px, 4vw, 72px);
+  --cases-width: clamp(32px, 2.75vw, 50px);
+  --returned-width: 36px;
+  --count-gap: 10px;
+}
+.sales-order-detail .catalog .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width);
+  column-gap: var(--count-gap);
+}
+.sales-order-detail .catalog.with-cases .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width) var(--cases-width);
+}
+.sales-order-detail .catalog.with-returns .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width) var(--cases-width) var(--returned-width);
+  column-gap: var(--count-gap);
+}
+@media (max-width: 1480px) {
+  .sales-order-detail .catalog {
+    --count-gap: 8px;
+  }
+}
+@media (max-width: 1190px) {
+  .sales-order-detail .catalog {
+    --count-gap: 5px;
+    --cases-width: 28px;
+  }
+}
+
+.sales-order-detail .detail .description {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.sales-order-detail .detail .description:has(.product-tags) {
+  row-gap: 3px;
+}
+.sales-order-detail .detail .description h3 {
+  display: flex;
+  min-width: 0;
+  line-height: 20px;
+}
+.sales-order-detail .detail .description > .product-tags {
+  justify-self: start;
+}
+.sales-order-detail .detail .photo,
+.sales-order-detail .detail .totals {
+  flex: none;
+}
+
+/* The shell reserves 64px for navigation. Let the summary size itself. */
+.sales-order-detail {
+  height: calc(100dvh - 64px - 2 * var(--td-comp-paddingTB-xl));
+  grid-template-rows: max-content max-content minmax(0, 1fr);
+}
+.sales-order-detail .columns {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  container: workspace / size;
+}
+.sales-order-detail .columns > .panel {
+  max-height: 100%;
+  position: static;
+}
+.sales-order-detail .columns > .panel,
+.sales-order-detail .case-history,
+.sales-order-detail .case-history .t-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sales-order-detail .columns .title,
+.sales-order-detail .catalog .labels,
+.sales-order-detail .detail .hero,
+.sales-order-detail .detail .block,
+.sales-order-detail .case-history .t-tabs__header {
+  flex: none;
+}
+
+.sales-order-detail .catalog [role='listbox'],
+.sales-order-detail .case-history .t-tabs__content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.sales-order-detail .catalog [role='listbox']::-webkit-scrollbar,
+.sales-order-detail .case-history .t-tabs__content::-webkit-scrollbar {
+  display: none;
+}
+.sales-order-detail .case-history .case-line.labels {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.sales-order-detail .catalog .product:focus-visible {
+  outline-offset: -2px;
+}
+
+/* When the photo and tabs no longer fit together, allow the photo to scroll away. */
+@container workspace (height < 320px) {
+  .sales-order-detail .columns .detail {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    scroll-padding-top: 128px;
+  }
+  .sales-order-detail .columns .detail::-webkit-scrollbar {
+    display: none;
+  }
+  .sales-order-detail .detail .title,
+  .sales-order-detail .case-history .t-tabs__header {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: var(--surface);
+  }
+  .sales-order-detail .case-history,
+  .sales-order-detail .case-history .t-tabs,
+  .sales-order-detail .case-history .t-tabs__content {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+  .sales-order-detail .case-history .t-tabs__header {
+    top: 48px;
+  }
+  .sales-order-detail .case-history .case-line.labels {
+    top: calc(48px + var(--td-comp-size-xxl));
+  }
+}
+
+/* In a very short pane keep the column headings visible ahead of the tabs. */
+@container workspace (height < 190px) {
+  .sales-order-detail .columns .title {
+    min-height: 32px;
+  }
+  .sales-order-detail .columns .detail {
+    scroll-padding-top: 66px;
+    padding-bottom: 6px;
+  }
+  .sales-order-detail .case-history .t-tabs__header {
+    position: static;
+  }
+  .sales-order-detail .case-history .case-line.labels {
+    top: 32px;
+  }
+}
+
+.sales-order-record {
+  display: grid;
+  gap: 12px;
+  font: var(--td-font-body-small);
+  overflow-wrap: anywhere;
+}
+.sales-order-record .t-button {
+  justify-self: end;
+}
+.sales-order-case-tip {
+  font: var(--td-font-body-small);
+  padding-block: 2px;
+}
+.sales-order-case-tip > div {
+  display: grid;
+  grid-template-columns: 38px 36px auto;
+  gap: 6px;
+  margin-top: 4px;
+}

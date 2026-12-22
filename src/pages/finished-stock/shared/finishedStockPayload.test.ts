@@ -40,6 +40,19 @@ describe('legacy values in a version-bound source product', () => {
     variantLabel: () => '规格',
     previousProduct: previous,
   };
+  it('sends only the media identity and explicitly clears old images even on rebuilt combinations', () => {
+    const specPhoto = { field: 'specText', mediaId: 42, url: '/api/open/media/example' };
+    const upload = buildFinishedProductPayload({
+      ...context, specRows: [{ ...context.specRows[0]!, specPhoto }],
+    });
+    expect(upload.variants[0]?.specImage).toEqual({ field: 'specText', mediaId: 42 });
+    const cleared = buildFinishedProductPayload({
+      ...context, previousProduct: { ...previous, variants: [{ ...previous.variants[0]!, specImage: specPhoto }] },
+      specRows: [{ ...context.specRows[0]!, skuId: undefined }],
+    });
+    expect(cleared.variants[0]?.specImage).toBeNull();
+    expect(buildFinishedProductPayload(context).variants[0]).not.toHaveProperty('specImage');
+  });
   it('keeps a stored empty entry and does not manufacture a formerly absent SKU field', () => {
     const payload = buildFinishedProductPayload(context);
     expect(payload.attributes).toEqual([{ attributeId: 53, attributeName: '旧数字', value: '' }]);

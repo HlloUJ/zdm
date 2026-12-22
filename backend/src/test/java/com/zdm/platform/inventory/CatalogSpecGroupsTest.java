@@ -23,7 +23,7 @@ class CatalogSpecGroupsTest {
     assertThat(fresh.getSpecGroupIds()).containsEntry("size", "large-1");
     assertThat(fresh.getSpecGroupIds().get("color")).isNotEqualTo("black-1").doesNotStartWith("draft:");
     var draft = new DeletedSpecDraft("黑色 / 大号", "layered", fresh.getSalesAttributes(), null, null, null, null,
-        null, null, List.of("color", "size"), List.of(), List.of(), Map.of("color", "draft:13", "size", "large-1"));
+        null, null, List.of("color", "size"), List.of(), List.of(), Map.of("color", "draft:13", "size", "large-1"), null);
     assertThat(save.archivedDraft(draft, draft.dimensionKeys())).isEqualTo(fresh.getSpecGroupIds());
     assertThat(old.getSpecGroupIds()).containsEntry("color", "black-1");
   }

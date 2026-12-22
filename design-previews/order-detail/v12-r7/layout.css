@@ -1,0 +1,177 @@
+.order .bar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-block: 12px;
+}
+.order .bar :is(.push, .t-button, .t-tag) {
+  display: inline-flex;
+  align-items: center;
+}
+.order .bar :is(h1, .t-button__text, .t-tag) { line-height: 20px; }
+.order .bar h1 { display: flex; align-items: center; height: 24px; }
+.order .bar .t-button__text { display: inline-flex; align-items: center; }
+
+.catalog .product {
+  --text-line: 18px;
+  --line-gap: 4px;
+  --thumb-size: calc(2 * (var(--text-line) + var(--line-gap)) + var(--td-comp-size-xxs));
+  padding-block: 9px;
+  scroll-margin-block: 0;
+}
+.catalog .intro img {
+  display: block;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  object-fit: cover;
+}
+.catalog .identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--line-gap);
+}
+.catalog .identity :is(.name, .spec) {
+  line-height: var(--text-line);
+  margin: 0;
+}
+.catalog .identity .product-tags { align-self: flex-start; }
+
+.detail .hero { padding-bottom: 10px; }
+.case-history { min-width: 0; }
+.case-label, .case-meta { font-size: var(--td-font-size-body-small); }
+.case-history .t-tabs__nav-container.t-is-top::after { content: none; }
+.case-history .t-tabs__bar { display: none; }
+.case-history .t-tabs__operations { border-bottom: 0; inset-block: 0; }
+.case-history .case-label { font-weight: 400; text-shadow: none; }
+.case-history .t-empty { padding-block: 18px 12px; }
+.case-history .case-line.labels { padding-top: 4px; }
+.case-meta {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--td-text-color-secondary);
+}
+.case-history .case-line { font-size: var(--td-font-size-body-small); }
+.case-history .t-tabs__nav-item-wrapper { padding-inline: 0; margin-inline: 0; }
+.case-history .t-tabs__nav-item + .t-tabs__nav-item { margin-inline-start: 22px; }
+
+.catalog .product + .product { box-shadow: none; }
+.catalog .product + .product,
+.case-history .case-row + .case-row {
+  border-top: 1px dashed var(--td-component-border);
+}
+.case-kind { display: flex; align-items: center; }
+.case-history .custom-record { padding-block: 4px 6px; font-size: var(--td-font-size-body-small); }
+.custom-record + .custom-record { border-top: 1px dashed var(--td-component-border); }
+.custom-status { font-weight: 600; }
+.custom-record .row { flex-wrap: wrap; }
+.custom-note { margin-top: 6px; line-height: 20px; }
+
+.order .columns { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
+
+/* The product column takes the space left by the visible counts. */
+.order .catalog {
+  --progress-width: clamp(48px, 4vw, 72px);
+  --cases-width: clamp(32px, 2.75vw, 50px);
+  --returned-width: 36px;
+  --count-gap: 10px;
+}
+.order .catalog .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width);
+  column-gap: var(--count-gap);
+}
+.order .catalog.with-cases .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width) var(--cases-width);
+}
+.order .catalog.with-returns .line {
+  grid-template-columns: minmax(0, 1fr) var(--progress-width) var(--cases-width) var(--returned-width);
+  column-gap: var(--count-gap);
+}
+@media (max-width: 1480px) {
+  .order .catalog { --count-gap: 8px; }
+}
+@media (max-width: 1190px) {
+  .order .catalog { --count-gap: 5px; --cases-width: 28px; }
+}
+
+.detail .description {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.detail .description:has(.product-tags) { row-gap: 3px; }
+.detail .description h3 { display: flex; min-width: 0; line-height: 20px; }
+.detail .description > .product-tags { justify-self: start; }
+.detail .photo, .detail .totals { flex: none; }
+
+/* The shell reserves 64px for navigation. Let the summary size itself. */
+html:has(.page > .order) { overflow-y: auto; scrollbar-gutter: auto; }
+.page > .order {
+  height: calc(100dvh - 64px - 2 * var(--td-comp-paddingTB-xl));
+  grid-template-rows: max-content max-content minmax(0, 1fr);
+}
+.order .columns {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  container: workspace / size;
+}
+.columns > .panel {
+  max-height: 100%;
+  position: static;
+}
+.columns > .panel, .case-history, .case-history .t-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.columns .title, .catalog .labels, .detail .hero, .detail .block,
+.case-history .t-tabs__header { flex: none; }
+
+.catalog [role=listbox], .case-history .t-tabs__content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.catalog [role=listbox]::-webkit-scrollbar,
+.case-history .t-tabs__content::-webkit-scrollbar { display: none; }
+.case-history .case-line.labels {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.catalog .product:focus-visible { outline-offset: -2px; }
+
+/* When the photo and tabs no longer fit together, allow the photo to scroll away. */
+@container workspace (height < 320px) {
+  .columns .detail {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    scroll-padding-top: 128px;
+  }
+  .columns .detail::-webkit-scrollbar { display: none; }
+  .detail .title, .case-history .t-tabs__header {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: var(--surface);
+  }
+  .case-history, .case-history .t-tabs, .case-history .t-tabs__content {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+  .case-history .t-tabs__header { top: 48px; }
+  .case-history .case-line.labels { top: calc(48px + var(--td-comp-size-xxl)); }
+}
+
+/* In a very short pane keep the column headings visible ahead of the tabs. */
+@container workspace (height < 190px) {
+  .columns .title { min-height: 32px; }
+  .columns .detail { scroll-padding-top: 66px; padding-bottom: 6px; }
+  .case-history .t-tabs__header { position: static; }
+  .case-history .case-line.labels { top: 32px; }
+}

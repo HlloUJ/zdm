@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
+import { checkSpecImageLogs } from './spec-image-logs';
 import { checkPriceTierLogs } from './price-tier-logs';
 import {
   expectEditableDrawer,
@@ -1715,6 +1716,19 @@ test('shows initial warehouse prices without comparison and stacks later prices 
   await expect(fullscreen.locator('.change-side--after')).toContainText('价格：40.00');
   await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
 });
+
+for (const layered of [false, true]) {
+  test(`supplier spec image history compares all rows and previews saved images (layered=${layered})`, async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
+    await installFinishedMocks(page, 'supply-chain');
+    await checkSpecImageLogs(page, 'finished', layered);
+  });
+  test(`supplier spec image history keeps a deleted SKU previewable (layered=${layered})`, async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
+    await installFinishedMocks(page, 'supply-chain');
+    await checkSpecImageLogs(page, 'finished', layered, true);
+  });
+}
 
 for (const animationDuration of [200, 1000]) {
   test(`aligns layered log cells on first display and after fullscreen without a corrective click (${animationDuration}ms dialog animation)`, async ({

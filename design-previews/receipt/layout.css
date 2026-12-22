@@ -1,0 +1,72 @@
+.demo-store,.demo-user,.identity,.person,.address,.meta,.actions,.more,.whole-head,.inline-head {
+  display:flex; align-items:center; gap:var(--td-comp-margin-s);
+}
+.demo-user { margin-left:auto; padding-right:24px }
+.demo-store { padding-left:20px; color:var(--td-text-color-primary) }
+.split,.whole-body {display:grid;grid-template-columns: 340px minmax(0,1fr);gap:28px;align-items:start}
+.check, .payment {min-width:0;font:var(--td-font-body-medium);font-variant-numeric:tabular-nums;color:var(--td-text-color-secondary)}
+.check {display:grid;align-content:start;gap:12px}
+.check.v1,.check.v2,.check.v3 {border-radius:var(--td-radius-medium);padding:20px;background:var(--td-bg-color-secondarycontainer)}
+.check.v1 {align-self:stretch}
+.identity {justify-content:space-between;flex-wrap:wrap;gap:8px}
+.identity strong {font:var(--td-font-title-large);font-weight:600;color:var(--td-text-color-primary)}
+.person {margin-top:6px}
+.person b,.goods,.totals b {color:var(--td-text-color-primary);font-weight:500}
+.person b {font-size:16px}
+.address {align-items:flex-start;color:var(--td-text-color-primary)}
+.address svg {flex:none;margin-top:4px;color:var(--td-text-color-secondary)}
+.meta {gap:20px;font:var(--td-font-body-small)}
+.goods,.totals {display:grid;gap:8px;padding-top:14px;margin-top:2px;border-top:1px solid var(--td-component-stroke)}
+.goods>div,.totals>div {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.goods>div span+span {color:var(--td-text-color-secondary)}
+.due strong {font:var(--td-font-headline-small);font-size:24px;line-height:32px;font-weight:600;color:var(--td-brand-color)}
+.payment {padding-top:4px}
+.amount-editor {width:100%;display:grid;gap:5px}
+.balance,.error,.more span {font:var(--td-font-body-small);line-height:20px}
+.balance b {font-weight:500;color:var(--td-text-color-primary)}
+.error {color:var(--td-error-color)}
+.more {margin-left:100px;margin-bottom:4px}
+.more:has(+.remark) {margin-bottom:24px}
+.split .payment {max-height:calc(100vh - 180px);overflow:auto;padding-right:2px}
+.check:is(.v2,.v3) {padding:16px;gap:8px;margin-bottom:20px}
+.check:is(.v2,.v3) .person {margin-top:0}
+.check:is(.v2,.v3) .goods {display:flex;border:0;padding:0;gap:20px;margin:0}
+.check:not(.v1) .totals {display:grid;grid-template-columns:repeat(3,auto);gap:12px;justify-content:space-between}
+.check:not(.v1) .totals>div {flex-direction:column;align-items:start;gap:2px}
+.check:not(.v1) .totals :is(b,strong) {line-height:28px}
+.check:not(.v1) .totals strong {font-size:20px}
+.stack .payment {max-height:calc(100vh - 410px);overflow:auto;padding-right:4px}
+.check.v3 {position:sticky;top:0;z-index:2}
+.check.v3 .due {order:-1}
+.payment.v3 {display:flex;flex-direction:column}
+.v3 .amount {order:-1}
+.embedded {padding:20px 24px;border-top:1px solid var(--td-component-stroke)}
+.inline-head {margin-bottom:20px;gap:24px;flex-wrap:wrap;color:var(--td-text-color-secondary)}
+.inline-head h3,.whole-head h2 {font:var(--td-font-title-large);font-weight:600;color:var(--td-text-color-primary)}
+.payment.v4 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.payment.v4 .amount {grid-column:2;grid-row:1}
+.payment.v4 .more {grid-column:1/-1}
+.actions {justify-content:flex-end;gap:12px}
+.whole {background:var(--td-bg-color-container);padding:24px 32px;border-radius:var(--td-radius-large)}
+.whole-head {justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--td-component-stroke);margin-bottom:28px}
+.whole-head h2 {font-size:20px}
+.whole-body {grid-template-columns:minmax(0,1fr) minmax(405px,42%);gap:32px}
+.check.v5 {padding-right:32px;border-right:1px solid var(--td-component-stroke);gap:16px;align-self:stretch}
+.check.v5 .meta {margin-bottom:12px}
+.check.v5 .totals {margin-top:16px;border-top:none}
+@media(max-width:1220px){
+  .whole-body {grid-template-columns:minmax(0,1fr) 386px;gap:16px}
+  .check.v5 {padding-right:16px}
+  .whole {padding:20px}
+}
+@media(max-width:850px){
+  .split {grid-template-columns:minmax(260px, 40%) minmax(360px,1fr);gap:12px;overflow:auto}
+}
+
+@media(max-height:820px){
+  .check.v2 {gap:4px;padding:12px 16px;margin-bottom:12px}
+  .check.v2 .totals {padding-top:6px}
+  .stack .payment {max-height:max(130px,calc(100vh - 477px))}
+  .whole {padding-block:16px}
+  .whole-head {padding-bottom:12px;margin-bottom:16px}
+}

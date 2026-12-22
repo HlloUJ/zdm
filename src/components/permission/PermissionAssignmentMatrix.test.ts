@@ -22,6 +22,8 @@ describe('permission assignment page descriptions', () => {
     expect(new Set(rows.map((row) => row.pageLabel))).toEqual(new Set(['销售订单页', '履约任务页', '款项配置页']));
     expect(rows.every((row) => !row.pageNote)).toBe(true);
     const wrapper = mountMatrix([storeOrderPrototype]);
+    expect(wrapper.text()).not.toContain('向供应链下单');
+    expect(wrapper.text()).toContain('安排本店发货');
     expect(wrapper.findAll('.permission-page-note')).toHaveLength(0);
     for (const label of ['销售订单页', '履约任务页', '款项配置页', '新增订单', '登记客户发货', '停用/启用']) {
       expect(wrapper.text()).toContain(label);

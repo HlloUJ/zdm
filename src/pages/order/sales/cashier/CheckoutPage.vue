@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { nextTick, computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { LocationIcon, SearchIcon, UserIcon } from 'tdesign-icons-vue-next';
 import type { FormInstanceFunctions } from 'tdesign-vue-next';
 import { adminFeedback } from '@/components/foundation';
-import { rejectFormSubmission } from '@/utils/submitValidation';
+import { lineProblems } from '../confirmation';
+import { locateValidationField, rejectFormSubmission } from '@/utils/submitValidation';
 import { getChinaRegionLabel } from '@/utils/chinaRegions';
 import { hasPermission } from '@/services/adminPermissions';
 import { orderLineGroup } from '../lineOrder';
@@ -27,7 +28,8 @@ const canChooseOwner = !props.edit || hasPermission(login, 'store.order-manageme
 const loginOwner = { id: String(login.id), name: login.name };
 const current = props.copy ? { id: props.copy.ownerAccountId, name: props.copy.ownerName } : loginOwner;
 const initialOwner = props.edit ? { id: props.edit.ownerAccountId, name: props.edit.ownerName } : current;
-const responsible = ref(initialOwner.id);
+const blockedOwner = props.edit?.issues?.some(issue => issue.section === 'owner');
+const responsible = ref(blockedOwner && canChooseOwner ? '' : initialOwner.id);
 const owners = ref<CashierOwner[]>([initialOwner]);
 const staffOptions = computed(() => owners.value.filter(item => item.id).map(item => ({ value: item.id, label: item.name })));
 const pickerOpen = ref(false);
@@ -42,7 +44,7 @@ async function loadOwners() {
     if (roster.signal.aborted) return;
     if (props.copy && !list.some(item => item.id === loginOwner.id)) list.unshift(loginOwner);
     const available = list.some(item => item.id === current.id) ? list : [current, ...list];
-    owners.value = available.some(item => item.id === initialOwner.id) ? available : [initialOwner, ...available];
+    owners.value = blockedOwner || available.some(item => item.id === initialOwner.id) ? available : [initialOwner, ...available];
   } catch (error) {
     if (!roster.signal.aborted) adminFeedback.actionError({ action: '加载', target: '门店员工', error });
   } finally {
@@ -71,7 +73,7 @@ function recipientField(key:'name'|'phone'){
 const recipientName=recipientField('name');
 const recipientPhone=recipientField('phone');
 
-const region = ref(saved?.regionCode ?? '');
+const region = ref(props.edit?.issues?.some(issue => issue.field === 'region') ? '' : saved?.regionCode ?? '');
 const detail = ref(saved?.detail ?? '');
 const remark = ref(props.edit?.note ?? '');
 const match = ref<CustomerCheck>();
@@ -123,13 +125,31 @@ const submitted = ref(false);
 const trigger = computed(() => submitted.value ? 'change' as const : 'submit' as const);
 const required = (message: string) => [{ required: true, whitespace: true, message, trigger: trigger.value }];
 const rules = computed(() => ({
-  responsible: required('请选择订单负责人'), phone: required('请输入联系电话'), buyerName: required('请输入姓名'),
+  responsible: blockedOwner && !canChooseOwner ? [{
+    validator: () => false, message: '订单负责人已不可用，请联系有权限的人员调整', trigger: trigger.value,
+  }] : required('请选择订单负责人'), phone: required('请输入联系电话'), buyerName: required('请输入姓名'),
   recipientName: required('请输入姓名'), recipientPhone: required('请输入联系电话'),
   address: [
     ...required('请选择收货地址'),
     { validator: () => !region.value || !!detail.value.trim(), message: '请输入详细地址', trigger: trigger.value },
   ],
 }));
+
+const checkoutRoot = ref<HTMLElement>();
+const checkSavedTotal = computed(() => props.edit?.issues?.some(issue => issue.section === 'total')
+  && props.lines.length === props.edit.lines.length
+  && props.lines.every((line, index) => line.lineId === props.edit?.lines[index]?.lineId
+    && line.quantity === props.edit?.lines[index]?.quantity));
+
+onMounted(async () => {
+  if (!props.edit?.issues?.length || !form.value) return;
+  await form.value.validate({ trigger: 'all' });
+  submitted.value = true;
+  await nextTick();
+  const root = checkoutRoot.value;
+  const first = root?.querySelector<HTMLElement>('.t-is-error, [data-form-error="true"]');
+  if (root && first) locateValidationField(first.closest<HTMLElement>('.t-form__item') ?? first, root);
+});
 
 async function confirmCheckout() {
   if (!form.value || checking.value || props.saving) return;
@@ -148,7 +168,7 @@ async function confirmCheckout() {
 </script>
 
 <template>
-  <section class="cashier-checkout" aria-label="核对订单">
+  <section ref="checkoutRoot" class="cashier-checkout" aria-label="核对订单">
     <div class="sheet entry" :inert="saving">
       <t-form ref="form" class="contact" :data="data" :rules="rules" label-align="top"
         scroll-to-first-error="" :prevent-submit-default="true">
@@ -213,6 +233,7 @@ async function confirmCheckout() {
     <div class="sheet summary">
       <section class="goods">
         <div class="section-title"><h3>商品明细</h3><span>{{ lines.length }} 款 · {{ count }} 件</span></div>
+        <t-alert v-if="edit?.issues && !lines.length" data-form-error="true" theme="error" message="请返回选品添加商品" />
         <div class="scrollable" tabindex="0" role="region" aria-label="商品列表">
           <div v-for="item in sortedLines" :key="item.id" class="line">
             <div class="identity">
@@ -220,6 +241,8 @@ async function confirmCheckout() {
               <div class="item-copy">
                 <SingleLine class="item-name" :text="item.name"/>
                 <p>{{item.specification}}</p>
+                <t-tag v-if="lineProblems(edit?.issues, lines, item)" theme="danger" variant="light"
+                  data-form-error="true">{{ lineProblems(edit?.issues, lines, item) }}</t-tag>
                 <p class="calculation">
                   <span>{{money(item.cents)}} × {{item.quantity}}</span>
                   <t-tag v-if="item.manualEntry ?? !item.specId" size="small" theme="warning" variant="light">手动添加</t-tag>
@@ -234,9 +257,10 @@ async function confirmCheckout() {
     </div>
     <div class="sheet checkout-foot">
       <div class="amount">订单总价<strong>{{ money(total) }}</strong></div>
+      <t-tag v-if="checkSavedTotal" theme="danger" variant="light" data-form-error="true">订单金额异常，请核对后保存修改</t-tag>
       <div class="buttons">
         <t-button size="large" theme="default" :disabled="saving" @click="emit('back')">返回选品</t-button>
-        <t-button size="large" class="confirm" :loading="saving" :disabled="checking" @click="confirmCheckout">{{ edit ? '保存修改' : '确认下单' }}</t-button>
+        <t-button size="large" class="confirm" :loading="saving" :disabled="checking || !lines.length" @click="confirmCheckout">{{ edit ? '保存修改' : '确认下单' }}</t-button>
       </div>
     </div>
   </section>

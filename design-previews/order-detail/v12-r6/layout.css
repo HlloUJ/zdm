@@ -1,0 +1,20 @@
+.order .facts {
+  border-radius: 0 0 var(--td-radius-large) var(--td-radius-large);
+  border-bottom: 0;
+}
+@media (min-width: 1351px) {
+  .facts .funds { padding-top: 0; }
+}
+
+.order .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.order .catalog.with-returns .line {
+  grid-template-columns: minmax(0, 1fr) 15% 13% 11%;
+  column-gap: 14px;
+}
+
+@media (max-width: 1350px) {
+  .case-line {
+    grid-template-columns: minmax(86px, 1.2fr) minmax(48px, .75fr) minmax(30px, .52fr) minmax(112px, 1.48fr) minmax(36px, .62fr) 34px;
+    gap: 5px;
+  }
+}

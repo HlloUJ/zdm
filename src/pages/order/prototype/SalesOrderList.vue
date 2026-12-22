@@ -1,9 +1,14 @@
 <template>
-  <AdminDetailPage v-if="detail" :title="detail.number" :items="detailItems">
-    <t-button :theme="buttonTheme('back')" variant="outline" @click="emit('back')">返回列表</t-button>
-    <h3 class="form-section-title">商品明细</h3>
-    <SalesOrderGoods :lines="detail.lines" />
-  </AdminDetailPage>
+  <SalesOrderDetail
+    v-if="detail"
+    :key="detail.id"
+    :order="detail"
+    :warnings="detail.warnings.map(warningLabel)"
+    :actions="detailActions"
+    @copy="copyNumber(detail.number)"
+    @back="emit('back')"
+    @edit="onAction({ value: 'edit' }, detail)"
+  />
   <div v-else class="sales-order-list">
     <div class="sales-order-filter-card">
       <AdminListPage
@@ -62,24 +67,23 @@
                 statuses.find((s) => s.value === order.status)?.label
               }}</t-tag>
             </div>
-            <div v-if="order.showDetail || order.showPlan || order.actions.length" class="order-card__actions">
+            <div v-if="order.showDetail || order.actions.length" class="order-card__actions">
               <t-button
                 v-if="order.showDetail"
                 :theme="buttonTheme('view')"
                 variant="outline"
                 @click="emit('detail', order.id)"
               >详情</t-button>
-              <t-button v-if="order.showPlan" :theme="buttonTheme('view')">安排发货</t-button>
               <t-dropdown
                 v-if="order.actions.length"
                 :options="order.actions"
-                @click="onAction($event, order)"
+                @click="onMenuAction($event, order)"
                 :min-column-width="240"
                 :max-column-width="360"
                 placement="bottom-right"
                 trigger="click"
               >
-                <t-button :theme="buttonTheme('reset')" variant="outline">
+                <t-button :loading="checking?.(order.id)" :theme="buttonTheme('reset')" variant="outline">
                   操作<template #suffix><t-icon name="chevron-down" /></template>
                 </t-button>
               </t-dropdown>
@@ -178,7 +182,6 @@ import { computed } from 'vue';
 import type { PageInfo, TableProps } from 'tdesign-vue-next';
 import {
   AdminListPage,
-  AdminDetailPage,
   adminFeedback,
   type ListFilter,
   type FilterValues,
@@ -187,12 +190,14 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import CopyIconButton from '@/components/CopyIconButton.vue';
 import type { SalesOrder, SalesOrderWarning } from '@/services/storeSalesOrders';
 import { statuses, type Status } from '../status';
+import SalesOrderDetail from '../sales/detail/SalesOrderDetail.vue';
 import SalesOrderGoods from '../sales/SalesOrderGoods.vue';
 import { salesActions, type SalesAction } from './resources';
 
 const props = defineProps<{
   rows: SalesOrder[];
   detailId?: string;
+  checking?: (id: string) => boolean;
   can: (status: Status, action: SalesAction) => boolean;
   loading: boolean;
   error: string;
@@ -210,13 +215,18 @@ const emit = defineEmits<{
   reset: [];
   retry: [];
   pageChange: [info: PageInfo];
+  receipt: [id: string];
   expandChange: [id: string];
   detail: [id: string];
   copy: [id: string];
   edit: [id: string];
+  confirm: [id: string];
   back: [];
 }>();
 function onAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value === 'confirm' && order.status === 'pending' && props.can(order.status, 'confirm')) {
+    emit('confirm', order.id);
+  }
   if (option.value === 'edit' && order.status === 'pending' && props.can(order.status, 'edit')) {
     emit('edit', order.id);
   }
@@ -225,13 +235,18 @@ function onAction(option: { value?: unknown }, order: SalesOrder) {
   }
 }
 const actionLabels = new Map(salesActions);
+function onMenuAction(option: { value?: unknown }, order: SalesOrder) {
+  if (option.value !== 'receipt') return onAction(option, order);
+  if (order.status !== 'cancelled' && props.can(order.status, 'receipt')) {
+    emit('receipt', order.id);
+  }
+}
 function menuActions(order: SalesOrder, canDispatch: boolean) {
   const ids: SalesAction[] = [];
   if (order.status === 'pending') ids.push('edit', 'confirm');
   ids.push('copy');
   if (order.status !== 'cancelled') ids.push('receipt');
   ids.push('refund');
-  if (canDispatch) ids.push('supply');
   if (order.status !== 'completed' && order.status !== 'cancelled') ids.push('cancel', 'terms');
   return ids.filter((id) => props.can(order.status, id))
     .map((value) => ({ value, content: actionLabels.get(value) }));
@@ -290,23 +305,10 @@ const warningLabels: Record<SalesOrderWarning, string> = {
 const warningLabel = (warning: SalesOrderWarning) => warningLabels[warning];
 const shipmentLabel = (order: SalesOrder) => order.pending === 0 ? '全部发货' : order.shipped > 0 ? '部分发货' : '未发货';
 const detail = computed(() => orderRows.value.find((row) => row.id === props.detailId && row.showDetail));
-const detailItems = computed(() => {
-  const order = detail.value;
-  if (!order) return [];
-  return [
-    { label: '订单状态', value: statuses.find((s) => s.value === order.status)?.label },
-    { label: '客户', value: order.customerName || '—' },
-    { label: '联系电话', value: order.phone || '—' },
-    { label: '负责人', value: order.ownerName },
-    { label: '创建人', value: order.creator },
-    { label: '创建时间', value: dateTime(order.createdAt) },
-    { label: '成交金额', value: currency(order.total) },
-    { label: '已收', value: currency(order.received) },
-    order.refund ? { label: '待退款', value: currency(order.refund) } : { label: '待收', value: currency(order.outstanding) },
-    { label: '发货进度', value: `已发 ${order.shipped} / 共 ${order.quantity}` },
-    { label: '异常', value: order.warnings.map(warningLabel).join('、') || '无异常' },
-    ...(order.customItems ? [{ label: '定制商品', value: `${order.customItems} 项（共 ${order.customQuantity} 件）` }] : []),
-  ];
+const detailActions = computed(() => {
+  const row = detail.value;
+  if (!row) return [];
+  return row.showPlan ? [{ value: 'plan', content: '安排发货' }, ...row.actions] : row.actions;
 });
 const orderProgress = (order: SalesOrder) => Math.min(100, Math.round(order.shipped / Math.max(1, order.quantity) * 100));
 </script>

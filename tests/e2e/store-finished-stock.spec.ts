@@ -4,7 +4,7 @@ import { registerStoreSpecChangeCase } from './store-spec-change-cases';
 import { registerStoreBatchSalePriceTests } from './store-batch-sale-price-cases';
 import { registerStoreCategoryAdjustmentTests } from './store-category-adjustment-cases';
 import { productWarehouseUrl } from './product-test-navigation';
-import { expectSpecTableFitsContent, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { expectReadonlySpecPicture, expectSpecTableFitsContent, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
@@ -1451,6 +1451,8 @@ test('unpriced store selection follows the first configured category and support
 test('store editor keeps wide sales specifications inside the content area', async ({ page }) => {
   await page.setViewportSize({ width: 1368, height: 858 });
   await storeLogin(page);
+  await page.route('**/api/open/media/spec-inline', route =>
+    route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
   const dimensions = Array.from({ length: 8 }, (_, index) => ({
     key: `dimension_${index}`,
     name: `销售属性${index + 1}`,
@@ -1460,6 +1462,8 @@ test('store editor keeps wide sales specifications inside the content area', asy
     skus: [
       {
         ...product().skus[0],
+        displayMode: 'layered',
+        specImage: { field: 'dimension_2', mediaId: 501, url: '/api/open/media/spec-inline' },
         salesAttributes: Object.fromEntries(dimensions.map((item) => [item.key, '天然石规格长内容'])),
       },
     ],
@@ -1471,6 +1475,7 @@ test('store editor keeps wide sales specifications inside the content area', asy
   await page.goto(productWarehouseUrl('/store/finished-stock-management/products/91/edit'));
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: '编辑商品', exact: true })).toBeVisible();
+  await expectReadonlySpecPicture(main.locator('.inline-removed-spec-table'), '天然石规格长内容');
   const noPageOverflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   await expect.poll(noPageOverflow).toBe(true);

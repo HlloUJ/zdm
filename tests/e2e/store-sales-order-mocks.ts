@@ -8,6 +8,7 @@ export const salesOrderStatuses = statuses.map(({ value }) => value);
 export function salesOrderFixture(index: number, values: Partial<SalesOrder> = {}): SalesOrder {
   return {
     id: String(index),
+    version: 'v1',
     number: `XS${String(index).padStart(13, '0')}`,
     status: 'pending',
     customerName: `接口客户 ${index}`,
@@ -51,12 +52,13 @@ export function salesOrdersPage(
   allowed = salesOrderStatuses,
 ): SalesOrderPage {
   const scoped = orders.filter((order) => allowed.includes(order.status));
-  const status = allowed.find((value) => value === query.get('status')) ?? allowed[0]!;
+  const requested = query.get('status');
+  const status = requested === 'all' ? 'all' : allowed.find(value => value === requested) ?? allowed[0]!;
   const keyword = query.get('keyword') ?? '';
   const start = query.get('start');
   const end = query.get('end');
   const filtered = scoped.filter((order) =>
-    order.status === status
+    (status === 'all' || order.status === status)
     && `${order.number} ${order.customerName} ${order.phone}`.includes(keyword)
     && (!start || order.createdAt.slice(0, 10) >= start)
     && (!end || order.createdAt.slice(0, 10) <= end),
@@ -73,6 +75,16 @@ export function salesOrdersPage(
 }
 
 export async function installSalesOrdersMock(page: Page, orders: SalesOrder[], allowed = salesOrderStatuses) {
+  await page.route('**/api/store/sales-orders/*/detail?**', (route) => {
+    const url = new URL(route.request().url());
+    const order = orders.find(row => row.id === url.pathname.split('/').at(-2)
+      && row.status === url.searchParams.get('status') && allowed.includes(row.status));
+    if (!order) return route.fulfill({ status: 403, json: { code: 403 } });
+    return route.fulfill({ json: { code: 0, data: {
+      id: order.id, recipientName: '收货人甲', recipientPhone: '137****0001',
+      deliveryRegion: '上海市徐汇区', deliveryDetail: '测试路 1 号', note: '送货前联系',
+    } } });
+  });
   await page.route(salesOrdersApi, (route) => {
     const query = new URL(route.request().url()).searchParams;
     return route.fulfill({ json: { code: 0, data: salesOrdersPage(orders, query, allowed) } });

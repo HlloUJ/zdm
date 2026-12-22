@@ -79,6 +79,7 @@
 
           <BundleOrderPanel
             :editing="!!edit"
+            :issues="edit?.issues"
             :lines="order"
             :total="total"
             :checking="checking"
@@ -154,8 +155,8 @@ const query = ref(defaultQuery());
 const copySource = ref(props.copy);
 const order = ref<OrderLine[]>((props.edit ?? copySource.value)?.lines.map(line => ({ ...line })) ?? []);
 const manualOpen = ref(false);
-const started = ref(false);
-const reviewOpen = ref(false);
+const started = ref(!!props.edit?.issues?.length);
+const reviewOpen = ref(started.value);
 const saving = ref(false);
 const checking = ref(false);
 const blocked = ref(false);
