@@ -20,6 +20,11 @@
             :data-order-line="line.id"
             :data-order-spec="line.specId"
             class="cashier-order-line"
+            :class="{
+              'cashier-order-line--unavailable': line.issue?.deleted
+                || line.issue?.reason === '该商品已放入仓库'
+                || line.issue?.reason === '服务已停用',
+            }"
             :draggable="controlPointerLine !== line.id"
             tabindex="0"
             :aria-label="'移除 ' + line.name + ' ' + line.specification + '，按 Delete 键'"
@@ -31,6 +36,11 @@
             @dragend="$emit('drag-end')"
             @keydown.delete.self.prevent="$emit('remove', line.id)"
           >
+            <div v-if="line.issue" class="cashier-order-line__issue cashier-issue" role="alert">
+              <span class="ds-pull"><DragMoveIcon class="ds-grip" aria-hidden="true" />{{ line.issue.reason }}</span>
+              <t-button v-if="line.issue.update && !line.issue.available" size="small" theme="primary" variant="text"
+                :disabled="checking" data-order-control @click="$emit('update', line.id)">更新</t-button>
+            </div>
             <div class="cashier-order-line__product">
               <div class="ds-pull">
                 <DragMoveIcon class="ds-grip" aria-hidden="true" />
@@ -56,6 +66,7 @@
                     <button
                       type="button"
                       class="cashier-custom-toggle"
+                      :disabled="!!line.issue"
                       :aria-pressed="Boolean(line.customized)"
                       data-order-control
                       @click="$emit('customize', line.id, !line.customized)"
@@ -80,7 +91,7 @@
                 :max="line.quantityLimit"
                 :step="1"
                 :decimal-places="0"
-                :disabled="line.fixedQuantity"
+                :disabled="line.fixedQuantity || (!!line.issue && !line.issue.available && !line.issue.update)"
                 size="small"
                 align="center"
                 :aria-label="line.name + ' ' + line.specification + ' 数量'"
@@ -108,7 +119,7 @@
         <output class="number" data-order-total aria-label="订单总价">{{ lines.length ? money(total) : '-' }}</output>
       </div>
       <div class="cashier-order-actions">
-        <t-button class="cashier-order-actions__submit" size="large" :disabled="!lines.length" @click="$emit('review')">
+        <t-button class="cashier-order-actions__submit" size="large" :loading="checking" :disabled="!lines.length || unavailable || checking" @click="$emit('review')">
           <template #icon><FileAddIcon aria-hidden="true" /></template>
           {{ editing ? '核对订单' : '下单' }}
         </t-button>
@@ -132,9 +143,11 @@ const props = defineProps<{
   total: number;
   dropActive: boolean;
   incoming: boolean;
+  checking?: boolean;
 }>();
 const emit = defineEmits<{
   remove: [id: string];
+  update: [id: string];
   quantity: [id: string, value: string | number];
   customize: [id: string, customized: boolean];
   'manual-add': [];
@@ -146,6 +159,7 @@ const emit = defineEmits<{
   'drop-spec': [event: DragEvent];
 }>();
 
+const unavailable = computed(() => props.lines.some(line => line.issue));
 const quantity = computed(() => props.lines.reduce((count, line) => count + line.quantity, 0));
 const controlPointerLine = ref<string | null>(null);
 

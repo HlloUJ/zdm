@@ -296,22 +296,90 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
           VALUES(?,?,?,100,'manual',1)
           """.formatted(type), STORE, product, sku);
+      jdbc.update("""
+          INSERT INTO media_assets(id,public_id,storage_key,media_type,mime_type,owner_client_code)
+          VALUES(960024,UUID(),'cashier-spec','image','image/png','supply-chain')
+          """);
+      jdbc.update("""
+          INSERT INTO media_references(media_id,business_domain,business_id,field_key,owner_client_code)
+          VALUES(960024,?,?,?,'supply-chain')
+          """, type.toUpperCase(java.util.Locale.ROOT) + "_PRODUCT", product, "specSku:" + sku);
+      String picture = "/api/open/media/" + jdbc.queryForObject("SELECT public_id FROM media_assets WHERE id=960024", String.class);
       String context = "1:96001:96001";
       String key = type + ":" + product;
       mvc.perform(get(BASE + "/cashier/catalog").param("context", context).param("keyword", "收银测试现货"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.products[0].id").value(key))
+          .andExpect(jsonPath("$.data.products[0].specs[0].specImageUrl").value(picture))
           .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(3))
           .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(10000));
       String line = """
-          {"product":"%s","spec":"%s:%d","cents":10000,"quantity":2}
-          """.formatted(key, key, sku);
+          {"product":"%s","spec":"%s:%d","cents":10000,"quantity":2,
+           "shown":{"name":"收银测试现货","specification":"现货规格","imageUrl":"old-main","specImageUrl":"%s"}}
+          """.formatted(key, key, sku, picture);
+      String path = BASE + "/cashier/check";
+      String check = cashierOrder(context, line);
+      String issue = "$.data['" + key + ":" + sku + "']";
+      mvc.perform(post(path).contentType("application/json").content(check))
+          .andExpect(status().isOk()).andExpect(jsonPath(issue).doesNotExist());
+      mvc.perform(post(path).contentType("application/json").content(check.replace(picture, "old-spec").replace("现货规格", "旧规格")))
+          .andExpect(jsonPath(issue + ".reason").value("规格信息、规格图片有更新"));
+      for (String changed : List.of(check.replace(picture, "old-spec"), check.replace("现货规格", "旧规格"),
+          check.replace("收银测试现货", "旧名称"))) {
+        mvc.perform(post(BASE).contentType("application/json").content(changed)).andExpect(status().isBadRequest())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("X-Zdm-Operation-Blocked", "true"));
+      }
+      assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Integer.class));
       mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
           .andExpect(status().isOk());
       assertEquals(3, jdbc.queryForObject("SELECT stock FROM " + type + "_product_variants WHERE id=?", Integer.class, sku));
       assertEquals(0, jdbc.queryForObject("SELECT reserved_quantity FROM store_sales_order_lines", Integer.class));
       assertEquals(sku, jdbc.queryForObject("SELECT source_sku_id FROM store_sales_order_lines", Long.class));
+      String ref = key + ":" + sku;
+      String body = """
+          {"context":"%s","lines":[{"product":"%s","spec":"%s","cents":10000,"quantity":5},
+            {"product":"service:999999","spec":"service:999999","cents":1,"quantity":1}]}
+          """.formatted(context, key, ref);
+      mvc.perform(post(path).contentType("application/json").content(body)).andExpect(status().isOk())
+          .andExpect(jsonPath("$.data['" + ref + "'].available").value(3))
+          .andExpect(jsonPath("$.data['service:999999'].reason").value("服务已删除"));
+      mvc.perform(post(path).contentType("application/json").content(body.replace(context, "1:96002:96001")))
+          .andExpect(status().isForbidden());
+      jdbc.update("UPDATE store_" + type + "_sale_prices SET sale_price=123 WHERE sku_id=?", sku);
+      jdbc.update("UPDATE " + type + "_products SET name='修改后商品' WHERE id=?", product);
+      long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+      var copied = copyDraft(order).path("lines").get(0);
+      assertEquals("修改后商品", copied.path("name").asText());
+      assertEquals(12300, copied.path("cents").asInt());
+      assertEquals(2, copied.path("quantity").asInt());
+      assertEquals(100, jdbc.queryForObject("SELECT unit_price FROM store_sales_order_lines", Integer.class));
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath(issue + ".available").value(3))
+          .andExpect(jsonPath(issue + ".update.reason").value("价格有更新"));
+      assertEquals(picture, copied.path("specImageUrl").asText());
+      mvc.perform(post(path).contentType("application/json").content(check))
+          .andExpect(jsonPath(issue + ".reason").value("商品名称、价格有更新"))
+          .andExpect(jsonPath(issue + ".update.cents").value(12300))
+          .andExpect(jsonPath(issue + ".available").doesNotExist());
+      jdbc.update("DELETE FROM media_references WHERE media_id=960024");
+      mvc.perform(post(path).contentType("application/json").content(check))
+          .andExpect(jsonPath(issue + ".reason").value("商品名称、规格图片、价格有更新"));
+      mvc.perform(post(path).contentType("application/json").content(check.replace(picture, "").replace("\"specImageUrl\":\"\"", "\"specImageUrl\":null")))
+          .andExpect(jsonPath(issue + ".reason").value("商品名称、商品图片、价格有更新"));
+      jdbc.update("UPDATE store_" + type + "_products SET status='warehouse' WHERE " + type + "_product_id=?", product);
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['" + ref + "'].reason").value("该商品已放入仓库"));
+      jdbc.update("UPDATE store_" + type + "_products SET status='recycle' WHERE " + type + "_product_id=?", product);
+      assertEquals("收银测试现货", copyDraft(order).path("lines").get(0).path("name").asText());
+      mvc.perform(post(path).contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['" + ref + "'].reason").value("该商品已放入回收站"))
+          .andExpect(jsonPath(issue + ".deleted").value(true));
+      identity(STORE, "admin", "all", PENDING);
+      mvc.perform(post(path).contentType("application/json").content(body)).andExpect(status().isForbidden());
     } finally {
+      jdbc.update("DELETE FROM media_references WHERE media_id=960024");
+      jdbc.update("DELETE FROM media_assets WHERE id=960024");
       jdbc.update("DELETE FROM store_" + type + "_sale_prices WHERE sku_id=?", sku);
       jdbc.update("DELETE FROM store_" + type + "_products WHERE " + type + "_product_id=?", product);
       jdbc.update("DELETE FROM " + type + "_product_variants WHERE id=?", sku);
@@ -425,6 +493,13 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           SELECT media_id FROM media_references WHERE business_domain='STORE_SALES_ORDER_IMAGE' AND business_id=?
           """, Long.class, order));
       String imagePath = BASE + "/" + order + "/images/" + image;
+      var copy = copyDraft(order);
+      mvc.perform(post(BASE).contentType("application/json").content(copy.toString())).andExpect(status().isOk());
+      long second = jdbc.queryForObject("SELECT id FROM store_sales_orders WHERE id<>?", Long.class, order);
+      assertEquals(2, jdbc.queryForObject("""
+          SELECT COUNT(*) FROM media_references WHERE business_domain='STORE_SALES_ORDER_IMAGE' AND media_id=?
+          """, Integer.class, image));
+      mvc.perform(get(BASE + "/" + second + "/images/" + image)).andExpect(status().isOk());
       identity(STORE, "admin", "self", PENDING);
       mvc.perform(get(imagePath)).andExpect(status().isOk());
       identity(STORE, "admin", "self", CREATE);
@@ -499,6 +574,94 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         .andReturn().getResponse().getContentAsByteArray();
     var data = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("data");
     return ((com.fasterxml.jackson.databind.node.ObjectNode) data).put("context", CONTEXT);
+  }
+
+  private com.fasterxml.jackson.databind.node.ObjectNode copyDraft(long id) throws Exception {
+    byte[] response = mvc.perform(get(BASE + "/" + id + "/copy").param("context", CONTEXT))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.note").value(""))
+        .andExpect(jsonPath("$.data.contact.phone").value("13800008888"))
+        .andReturn().getResponse().getContentAsByteArray();
+    var data = (com.fasterxml.jackson.databind.node.ObjectNode)
+        new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("data");
+    data.remove(List.of("id", "number", "version", "ownerName"));
+    for (var item : data.get("lines")) {
+      var line = (com.fasterxml.jackson.databind.node.ObjectNode) item;
+      var lineId = line.remove("lineId");
+      if (line.path("manualEntry").asBoolean()) line.set("copiedLineId", lineId);
+      line.remove(List.of("imageUrl", "manualEntry"));
+    }
+    return data.put("context", CONTEXT).put("copyFrom", id).put("requestId", java.util.UUID.randomUUID().toString());
+  }
+
+  @Test void copyUsesSourceStatusPermissionsAndCreatesOneIndependentUnpaidOrder() throws Exception {
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, SAMPLE)))
+        .andExpect(status().isOk());
+    long id = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    String path = BASE + "/" + id + "/copy";
+    for (String state : List.of("pending", "confirmed", "shipped", "completed", "cancelled")) {
+      jdbc.update("UPDATE store_sales_orders SET status=?,net_received_amount=2", state);
+      String prefix = "store.order-management.sales." + state;
+      identity(STORE, "admin", "self", CREATE, prefix + ".view", prefix + ".copy");
+      copyDraft(id);
+    }
+    var source = jdbc.queryForMap("SELECT * FROM store_sales_orders WHERE id=?", id);
+    var draft = copyDraft(id);
+    String view = "store.order-management.sales.cancelled.view";
+    String copy = "store.order-management.sales.cancelled.copy";
+    for (String[] rights : List.of(new String[]{CREATE, view}, new String[]{CREATE, copy}, new String[]{view, copy})) {
+      identity(STORE, "admin", "self", rights);
+      mvc.perform(get(path).param("context", CONTEXT)).andExpect(status().isForbidden());
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isForbidden());
+    }
+    identity(OTHER_STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("context", "1:96002:96001")).andExpect(status().isBadRequest());
+    identity(STORE, "admin", "self", CREATE, view, copy);
+    var item = (com.fasterxml.jackson.databind.node.ObjectNode) draft.at("/lines/0");
+    long line = item.get("copiedLineId").asLong();
+    item.put("copiedLineId", line + 1);
+    mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+    item.put("copiedLineId", line).put("quantity", 3).put("customized", true);
+    for (int i = 0; i < 2; i++) {
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isOk());
+    }
+    assertEquals(source, jdbc.queryForMap("SELECT * FROM store_sales_orders WHERE id=?", id));
+    assertEquals(2, jdbc.queryForObject("SELECT COUNT(DISTINCT order_no) FROM store_sales_orders", Integer.class));
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM store_sales_orders o JOIN store_sales_order_lines l ON l.order_id=o.id
+        WHERE o.id<>? AND o.status='pending' AND o.order_note='' AND o.net_received_amount=0
+          AND o.total_amount=15 AND l.quantity=3 AND l.customized AND l.shipped_quantity=0 AND l.cancelled_quantity=0
+        """, Integer.class, id));
+  }
+
+  @Test void copyCannotReuseCatalogPriceOrDisabledService() throws Exception {
+    jdbc.update("""
+        INSERT INTO store_services(id,tenant_id,store_id,name,price,enabled,created_by_account_id,creator_name)
+        VALUES (960017,1,96001,'复制配送',80,TRUE,1,'导购')
+        """);
+    try {
+      mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(CONTEXT, """
+          {"product":"service:960017","spec":"service:960017","cents":8000,"quantity":1}
+          """))).andExpect(status().isOk());
+      var draft = copyDraft(jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class));
+      jdbc.update("UPDATE store_services SET price=81 WHERE id=960017");
+      long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+      assertEquals(8100, copyDraft(order).path("lines").get(0).path("cents").asInt());
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest())
+          .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+              .string("X-Zdm-Operation-Blocked", "true"));
+      jdbc.update("UPDATE store_services SET price=80,enabled=FALSE WHERE id=960017");
+      String body = """
+          {"context":"1:96001:96001","lines":[{"product":"service:960017","spec":"service:960017","cents":8000,"quantity":1}]}
+          """;
+      mvc.perform(post(BASE + "/cashier/check").contentType("application/json").content(body))
+          .andExpect(jsonPath("$.data['service:960017'].reason").value("服务已停用"));
+      jdbc.update("UPDATE store_sales_orders SET owner_account_id=96002 WHERE id=?", order);
+      assertEquals("", copyDraft(order).path("ownerAccountId").asText());
+      mvc.perform(post(BASE).contentType("application/json").content(draft.toString())).andExpect(status().isBadRequest());
+      assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM store_sales_orders", Integer.class));
+    } finally {
+      jdbc.update("DELETE FROM store_services WHERE id=960017");
+    }
   }
 
   @Test void updateKeepsOriginalOrderAndLinksNewOrExistingCustomersWithoutChangingProfiles() throws Exception {

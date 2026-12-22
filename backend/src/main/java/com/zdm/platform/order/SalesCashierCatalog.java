@@ -43,7 +43,7 @@ public class SalesCashierCatalog {
     }
   }
 
-  record Spec(String id, List<String> values, Long cents, Integer stock) {
+  record Spec(String id, List<String> values, Long cents, Integer stock, String specImageUrl) {
     String description() {
       return String.join(" / ", values);
     }
@@ -127,7 +127,7 @@ public class SalesCashierCatalog {
             String id = new ProductKey("service", serviceId).value();
             String imageUrl = imageId == null ? null : PATH + "/services/" + serviceId + "/images/" + imageId;
             put(result, new Product(id, Long.toString(serviceId), "服务", row.getString("name"), null,
-                imageUrl, imageId, List.of(new Spec(id, List.of("单次服务"), price.movePointRight(2).longValueExact(), null))));
+                imageUrl, imageId, List.of(new Spec(id, List.of("单次服务"), price.movePointRight(2).longValueExact(), null, null))));
           }, parameters.toArray());
     }
     return result;
@@ -141,9 +141,59 @@ public class SalesCashierCatalog {
         put(result, new Product(id, Long.toString(product.id()), label, product.name(),
             product.category(), product.imageUrl(), null, product.skus().stream()
                 .filter(spec -> spec.id() != null && (!orderOnly || stockSpecAvailable(spec.stock(), spec.unitPrice())))
-                .map(spec -> sku(id, spec.id(), spec.label(), spec.unitPrice(), spec.stock())).toList()));
+                .map(spec -> sku(id, spec)).toList()));
       }
     }
+  }
+
+  // Unlike search, this read must retain the reason a selected line cannot be ordered.
+  record Selection(String name, String imageUrl, String unavailable, boolean deleted, Map<String, SelectedSpec> specs) {}
+  record SelectedSpec(String description, BigDecimal price, Integer stock, String specImageUrl) {
+    Long cents() {
+      return priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
+    }
+  }
+
+  Map<String, Selection> selections(CurrentIdentity store, Set<ProductKey> keys) {
+    Map<String, Selection> result = new LinkedHashMap<>();
+    for (Kind kind : List.of(Kind.FINISHED, Kind.ACCESSORY)) {
+      String type = kind == Kind.FINISHED ? "finished" : "accessory";
+      for (var ids : batches(keys, type)) {
+        for (var item : stock.cashierListings(kind, ids)) {
+          var product = item.product();
+          String id = new ProductKey(type, product.id()).value();
+          if (item.state() == StoreStockSaleDirectory.ListingState.RECYCLE) {
+            result.put(id, new Selection(null, null, "该商品已放入回收站", true, Map.of()));
+            continue;
+          }
+          String reason = item.state() == StoreStockSaleDirectory.ListingState.SELLING ? null : "该商品已放入仓库";
+          Map<String, SelectedSpec> specs = new LinkedHashMap<>();
+          for (var variant : product.skus()) {
+            if (variant.id() == null) continue;
+            var spec = sku(id, variant);
+            specs.put(spec.id(), new SelectedSpec(spec.description(), variant.unitPrice(), variant.stock(), spec.specImageUrl()));
+          }
+          result.put(id, new Selection(product.name(), product.imageUrl(), reason, false, specs));
+        }
+      }
+    }
+    for (var ids : batches(keys, "service")) {
+      List<Object> args = new ArrayList<>(List.of(store.tenantId(), store.storeId()));
+      args.addAll(ids);
+      jdbc.query("""
+          SELECT id,name,price,image_id,enabled FROM store_services
+          WHERE tenant_id=? AND store_id=? AND deleted_at IS NULL AND id IN (
+          """ + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")", row -> {
+            long serviceId = row.getLong("id");
+            String id = new ProductKey("service", serviceId).value();
+            Long image = row.getObject("image_id", Long.class);
+            boolean enabled = row.getBoolean("enabled");
+            String url = image == null || !enabled ? null : PATH + "/services/" + serviceId + "/images/" + image;
+            result.put(id, new Selection(row.getString("name"), url, enabled ? null : "服务已停用", false,
+                Map.of(id, new SelectedSpec("单次服务", row.getBigDecimal("price"), null, null))));
+          }, args.toArray());
+    }
+    return result;
   }
 
   private static List<Set<Long>> batches(Set<ProductKey> keys, String type) {
@@ -155,10 +205,13 @@ public class SalesCashierCatalog {
     return batches;
   }
 
-  private static Spec sku(String product, Long sku, String label, BigDecimal price, Integer stock) {
+  private static Spec sku(String product, StoreStockSaleDirectory.Sku sku) {
+    String label = sku.label();
+    BigDecimal price = sku.unitPrice();
     String name = label == null || label.isBlank() ? "默认规格" : label;
     Long cents = priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
-    return new Spec(product + ":" + sku, List.of(name), cents, stockSpecAvailable(stock, price) ? stock : 0);
+    return new Spec(product + ":" + sku.id(), List.of(name), cents,
+        stockSpecAvailable(sku.stock(), price) ? sku.stock() : 0, sku.imageUrl());
   }
 
   private static boolean stockSpecAvailable(Integer stock, BigDecimal price) {

@@ -18,6 +18,7 @@
             :can="canOrderAction"
             :detail-id="detailId"
             @detail="openDetail"
+            @copy="openCashier($event, 'copy')"
             @edit="openCashier"
             :checking="operations.checkingIndicator"
             @confirm="checkConfirmation"
@@ -62,6 +63,7 @@
           :key="cashierSession.id"
           :context="cashierSession.context"
           :edit="cashierSession.edit"
+          :copy="cashierSession.copy"
           @order-updated="load"
           :attach="() => cashierLayer!"
           :closing="cashierClosing"
@@ -121,7 +123,7 @@ const scopeVerified = computed(isCurrentStoreScopeVerified);
 const canCreateOrder = computed(() => hasPermission(user.value, 'store.order-management.sales.pending.create'));
 const cashierDock = ref<InstanceType<typeof CashierDock>>();
 const cashierLayer = ref<HTMLElement>();
-const cashierSession = shallowRef<{ id: number; context: string; edit?: EditOrder }>();
+const cashierSession = shallowRef<{ id: number; context: string; edit?: EditOrder; copy?: EditOrder }>();
 const cashierClosing = ref(false);
 let cashierSessionId = 0;
 const scopeError = ref('');
@@ -139,7 +141,7 @@ const pageSize = ref(10);
 const expanded = ref<Array<string | number>>([]);
 const detailId = ref<string>();
 const canOrderAction = (status: Status, action: SalesAction) =>
-  hasPermission(user.value, `${prefix}.sales.${status}.${action}`);
+  (action !== 'copy' || canCreateOrder.value) && hasPermission(user.value, `${prefix}.sales.${status}.${action}`);
 let controller: AbortController | undefined;
 let stopScopeMonitor: (() => void) | undefined;
 
@@ -204,8 +206,10 @@ function submitConfirmation() {
 }
 
 let opening: AbortController | undefined;
-async function openCashier(orderId?: string) {
-  const allowed = () => orderId === undefined ? canCreateOrder.value
+async function openCashier(orderId?: string, action: 'edit' | 'copy' = 'edit') {
+  const allowed = () => action === 'copy'
+    ? rows.value.some(row => row.id === orderId && canOrderAction(row.status, 'copy'))
+    : orderId === undefined ? canCreateOrder.value
     : canOrderAction('pending', 'edit') && rows.value.some(row => row.id === orderId && row.status === 'pending');
   if (candidate.value || cashierSession.value || opening || !allowed()) return;
   operations.select('cashier');
@@ -218,7 +222,9 @@ async function openCashier(orderId?: string) {
     if (!valid()) return;
     const { tenantId, storeId, id } = user.value;
     const context = [tenantId, storeId, id].join(':');
-    const edit = orderId === undefined ? undefined : await loadSalesOrder(context, orderId, request.signal);
+    const draft = orderId === undefined ? undefined : await loadSalesOrder(context, orderId, request.signal, action);
+    const edit = action === 'edit' ? draft : undefined;
+    const copy = action === 'copy' ? draft : undefined;
     if (!valid()) return;
     if (edit && blocked.has(edit.id) && canOrderAction('pending', 'confirm')) {
       const check = await salesOrderConfirmation(edit.id, context, edit.version, 'check', request.signal);
@@ -232,7 +238,7 @@ async function openCashier(orderId?: string) {
       else blocked.delete(edit.id);
     }
     cashierClosing.value = false;
-    cashierSession.value = { id: ++cashierSessionId, context, edit };
+    cashierSession.value = { id: ++cashierSessionId, context, edit, copy };
   } catch (error) {
     if (current !== scope.value || request.signal.aborted) return;
     if (orderId && scopeVerified.value) adminFeedback.actionError({ action: '加载', target: '订单', error });
