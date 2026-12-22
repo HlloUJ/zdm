@@ -11799,6 +11799,41 @@
       "beforeChanges": {}
     },
     {
+      "source": "src/pages/order/prototype/SalesOrderList.vue",
+      "sha256": "3ab2440daa57aec56344db7c1e8ab71654353842f918dc17621c2864d7b9a492",
+      "pages": {
+        "src/pages/order/prototype/SalesOrderList.vue": {
+          "script": "e6fbd4fd4a4efb8c943f69ea80292f711bcef999131508d99541c061f0aedb1e",
+          "actions": {
+            "back → emit('back')": "view",
+            "change → changeDates": "form",
+            "change → emit('pageChange', $event)": "view",
+            "click → copyNumber(order.number)": "view",
+            "click → emit('detail', order.id)": "view",
+            "click → emit('retry')": "query",
+            "click → onMenuAction($event, order)": {
+              "type": "dispatch",
+              "branches": {
+                "edit": "query",
+                "other": "view",
+                "receipt": "query"
+              }
+            },
+            "click → toggleExpansion(order.id)": "view",
+            "copy → copyNumber(detail.number)": "view",
+            "edit → onAction({ value: 'edit' }, detail)": "query",
+            "keydown → toggleExpansion(order.id)": "view",
+            "page-change → emit('pageChange', $event)": "query",
+            "reset → emit('reset')": "query",
+            "search → emit('search')": "query",
+            "tab-change → emit('tabChange', $event)": "query",
+            "update:filter-values → emit('update:filterValues', $event)": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
+    },
+    {
       "source": "src/pages/order/sales/index.vue",
       "sha256": "b0cd903f584895818f7976c12efc497d32523a45d2bc1d2bdef9992fd217ec00",
       "pages": {
