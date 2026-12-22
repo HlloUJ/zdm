@@ -82,6 +82,7 @@ export function useFinishedStockSpecDialog({
   };
   const closeSpecDialog = () => {
     specModeConfirmVisible.value = false;
+    cancelImageRemoval();
     specDialogVisible.value = false;
   };
   const layeredSpecDrafts = ref<LayeredSpecDraft[]>([]);
@@ -295,8 +296,43 @@ export function useFinishedStockSpecDialog({
   const isSpecGroupDisabled = (group: SpecGroup) =>
     specStructureLocked.value || (!group.selected && selectedSpecGroups.value.length >= MAX_SPEC_GROUPS);
   const canDragSpecGroup = (group: SpecGroup) => group.selected || !isSpecGroupDisabled(group);
+  const imageRemovalVisible = ref(false);
+  let pendingRemoval: { group: SpecGroup; deselect: boolean } | undefined;
+  const cancelImageRemoval = () => {
+    pendingRemoval = undefined;
+    imageRemovalVisible.value = false;
+  };
+  const requestImageChange = (group: SpecGroup, enabled: boolean, deselect = false): void => {
+    if (enabled) {
+      if (!selectedImageGroup.value) group.withImage = true;
+      return;
+    }
+    if (group.values.some((value) => value.photo) ||
+        specRows.value.some((row) => row.specPhoto?.field === group.field)) {
+      pendingRemoval = { group, deselect };
+      imageRemovalVisible.value = true;
+      return;
+    }
+    disableImages(group, deselect);
+  };
+  const disableImages = (group: SpecGroup, deselect: boolean) => {
+    group.withImage = false;
+    for (const value of group.values) {
+      value.photo = undefined;
+      value.imageUploaded = false;
+    }
+    if (deselect) toggleSpecGroup(group);
+  };
+  const confirmImageRemoval = () => {
+    const request = pendingRemoval;
+    cancelImageRemoval();
+    if (request && specDialogVisible.value && request.group === selectedImageGroup.value) {
+      disableImages(request.group, request.deselect);
+    }
+  };
   const toggleSpecGroup = (group: SpecGroup) => {
     if (isSpecGroupDisabled(group)) return;
+    if (group.selected && group.withImage) return requestImageChange(group, false, true);
     group.selected = !group.selected;
     if (!group.selected) {
       group.withImage = false;
@@ -311,6 +347,7 @@ export function useFinishedStockSpecDialog({
     }
   };
   const resetSpecDialog = () => {
+    cancelImageRemoval();
     specModeChanged.value = false;
     if (!specOpeningDraft) {
       clearSpecDraft();
@@ -351,22 +388,11 @@ export function useFinishedStockSpecDialog({
         const value = String(row[group.field] ?? '');
         const groupId = row.specGroupIds?.[group.field];
         const identity = groupId ?? value;
-        if (!value) continue;
-        const photo = group.withImage && row.specPhoto?.field === group.field ? row.specPhoto : undefined;
-        const existing = values.get(identity);
-        if (existing) {
-          // Different SKUs have no single photo to show in this attribute's shared control.
-          if (existing.photo?.mediaId !== photo?.mediaId) {
-            existing.mixedPhotos = true;
-            existing.photo = undefined;
-            existing.imageUploaded = false;
-          }
-          continue;
-        }
+        // Layered controls are batch inputs, never a projection of persisted SKU photos.
+        if (!value || values.has(identity)) continue;
         const displayValue = group.field === 'length' ? value.replace('mm', '') : value;
         values.set(identity, {
-          ...createSpecValue(displayValue, Boolean(photo)),
-          photo,
+          ...createSpecValue(displayValue),
           groupId,
           originalValue: normalizeLayeredValue(group.field, value),
         });
@@ -378,7 +404,38 @@ export function useFinishedStockSpecDialog({
       if (!group.values.length) group.values = [createSpecValue()];
     });
   };
+  const applyLayeredPhotos = (rows: SpecRow[]) => {
+    const group = selectedImageGroup.value;
+    if (!group) {
+      for (const row of rows) row.specPhoto = undefined;
+      return;
+    }
+    const field = group.field;
+    const uploads = new Map(group.values.map((value) => [value.id, value.photo]));
+    const path = selectedSpecGroups.value.slice(0, selectedSpecGroups.value.indexOf(group) + 1);
+    const cellKey = (ids: LayeredSpecDraft['valueIds']) => JSON.stringify(path.map((level) => ids[level.field]));
+    // A newly added descendant inherits only its own cell's unambiguous image.
+    // Existing rows keep even a deliberate blank or a legacy per-SKU difference.
+    const existing = new Set<number>();
+    const inherited = new Map<string, SpecRow['specPhoto']>();
+    for (const { id, valueIds, sourceRow } of remainingLayeredDrafts.value) {
+      existing.add(id);
+      const key = cellKey(valueIds);
+      const photo = sourceRow.specPhoto?.field === field ? sourceRow.specPhoto : undefined;
+      if (!inherited.has(key)) inherited.set(key, photo);
+      else if (inherited.get(key)?.mediaId !== photo?.mediaId) inherited.set(key, undefined);
+    }
+    for (const row of rows) {
+      const ids = row._specValueIds ?? {};
+      const valueId = ids[field];
+      const upload = valueId == null ? undefined : uploads.get(valueId);
+      const retained = existing.has(row.id) ? row.specPhoto : inherited.get(cellKey(ids));
+      row.specPhoto = upload ?? (retained?.field === field ? retained : undefined);
+      row[`${field}Image`] = Boolean(row.specPhoto);
+    }
+  };
   const confirmCreateSpec = () => {
+    if (imageRemovalVisible.value) return;
     specDraftError.value = '';
     validatedSpecDraftIds.value = new Set(
       specMode.value === 'single'
@@ -459,16 +516,7 @@ export function useFinishedStockSpecDialog({
         : [];
     confirmedSpecMode.value = specMode.value;
     confirmedLayeredFields.value = specMode.value === 'layered' ? fields : [];
-    if (specMode.value === 'layered') {
-      const group = selectedImageGroup.value;
-      const values = new Map(group?.values.map(value => [value.id, value]));
-      for (const row of rows) {
-        const id = group && row._specValueIds?.[group.field];
-        const value = id == null ? undefined : values.get(id);
-        if (value?.mixedPhotos && !value.photo && row.specPhoto?.field === group?.field) continue;
-        row.specPhoto = value?.photo;
-      }
-    }
+    if (specMode.value === 'layered') applyLayeredPhotos(rows);
     confirmedImageField.value = specMode.value === 'layered' ? selectedImageGroup.value?.field || null : null;
     specRows.value = specMode.value === 'layered' ? orderLayeredRows(rows, confirmedSpecDimensions.value) : rows;
     closeSpecDialog();
@@ -535,6 +583,10 @@ export function useFinishedStockSpecDialog({
     dropSpecGroup,
     selectedSpecGroups,
     selectedImageGroup,
+    requestImageChange,
+    imageRemovalVisible,
+    confirmImageRemoval,
+    cancelImageRemoval,
     addSingleSpec,
     removeSingleSpec,
     isSavedSingleSpec,

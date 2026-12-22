@@ -770,10 +770,11 @@
                 >{{ group.name }}
               </div>
               <t-checkbox
+                :key="group.withImage && imageRemovalVisible ? 'confirming' : 'editing'"
                 :checked="group.withImage"
                 :disabled="!!selectedImageGroup && selectedImageGroup !== group"
                 :title="selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'"
-                @change="group.withImage = !!$event"
+                @change="requestImageChange(group, !!$event)"
               >添加图片</t-checkbox>
             </div>
             <div class="layered-values" :class="{ 'with-images': group.withImage }">
@@ -863,6 +864,18 @@
           <t-button :theme="buttonTheme('cancel')" variant="base" @click="closeSpecDialog">取消</t-button>
         </div>
       </div>
+    </AdminDialog>
+    <AdminDialog
+      v-model:visible="imageRemovalVisible"
+      :confirmation="operationConfirmation('移除')"
+      confirm-function="remove"
+      header="是否移除本层规格图片？"
+      cancel-btn="取消"
+      @confirm="confirmImageRemoval"
+      @cancel="cancelImageRemoval"
+      @close="cancelImageRemoval"
+    >
+      取消「{{ selectedImageGroup?.name }}」的添加图片或改选其他层后，保存规格将清空原层的图片。本次上传的图片也会取消填充。
     </AdminDialog>
     <AdminDialog
       v-model:visible="specModeConfirmVisible"
@@ -2522,11 +2535,11 @@ const uploadProductMedia = async (file: File, expectedType: 'image' | 'video'): 
     productMediaUploading.value -= 1;
   }
 };
-const releasePendingProductMedia = (media: AdminMediaValue) => {
+const releasePendingProductMedia = (media: Pick<AdminMediaValue, 'mediaId'>) => {
   const mediaId = media.mediaId;
   if (!mediaId || !pendingUploadedMediaIds.has(mediaId)) return;
   pendingUploadedMediaIds.delete(mediaId);
-  void releaseTemporaryFinishedProductMedia(mediaId);
+  void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined);
 };
 const {
   decimalNumber,
@@ -2551,6 +2564,10 @@ const {
   startSpecGroupDrag,
   dropSpecGroup,
   selectedImageGroup,
+  requestImageChange,
+  imageRemovalVisible,
+  confirmImageRemoval,
+  cancelImageRemoval,
   selectedSpecGroups,
   addSingleSpec,
   removeSingleSpec,
@@ -2590,6 +2607,19 @@ const {
   createBaseSpecRow,
   salesAttributeByKey,
 });
+// Release discarded batch uploads only if the edit form no longer needs them.
+watch(
+  () => specDialogVisible.value
+    ? selectedImageGroup.value?.values.flatMap((value) => value.photo ? [value.photo.mediaId] : []) ?? []
+    : [],
+  (next, previous) => {
+    for (const mediaId of previous) {
+      if (!next.includes(mediaId) && !specRows.value.some((row) => row.specPhoto?.mediaId === mediaId)) {
+        releasePendingProductMedia({ mediaId });
+      }
+    }
+  },
+);
 const specImageUploading = ref(0);
 const openSpecDialog = (preserveCurrent: boolean | Event = false) => {
   if (specImageUploading.value) return adminFeedback.warning('请等待规格图片上传完成');
@@ -2601,10 +2631,9 @@ const uploadSpecImage = async (item: SingleSpecItem | SpecValue, field: string, 
     const media = await uploadProductMedia(file, 'image');
     const active = 'text' in item
       ? singleSpecs.value.includes(item)
-      : specGroups.some((group) => group.field === field && group.values.includes(item));
+      : selectedImageGroup.value?.field === field && selectedImageGroup.value.values.includes(item);
     if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);
     item.photo = { field, mediaId: media.mediaId, url: media.url };
-    if ('mixedPhotos' in item) item.mixedPhotos = false;
     item.imageUploaded = true;
   } catch (error) {
     adminFeedback.error(getSafeErrorMessage(error, '规格图片上传失败'));
@@ -2623,24 +2652,39 @@ const previewSpecImage = (url: string | undefined, label: string) => {
   imagePreviewTitle.value = label || '规格图片';
   imagePreviewVisible.value = true;
 };
+// Use the same row boundaries as the table, including sparse and read-only rows.
+const imageCells = computed(() => {
+  const cells = new Map<number, SpecRow[]>();
+  const colKey = confirmedImageField.value;
+  if (!colKey) return cells;
+  const rows = salesSpecRows.value;
+  for (let rowIndex = 0; rowIndex < rows.length;) {
+    const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey } });
+    const members = rows.slice(rowIndex, rowIndex + rowspan).filter((row) => !row.removedSpec);
+    if (members.length) cells.set(rows[rowIndex].id, members);
+    rowIndex += Math.max(1, rowspan);
+  }
+  return cells;
+});
 const listPicture = (row: SpecRow, field: string) => {
-  const target = row.removedSpec ? undefined : row;
-  const photo = row.specPhoto;
+  const targets = row.removedSpec ? [] : field === 'specText' ? [row] : imageCells.value.get(row.id) ?? [];
+  const photo = row.specPhoto ?? targets.find((member) => member.specPhoto?.field === field)?.specPhoto;
   const label = String(row[field] || '商品规格');
   const src = photo?.field === field ? photo.url ?? '' : '';
   const apply = (image?: SpecRow['specPhoto']) => {
-    if (!target || !formPageVisible.value || saving.value) return false;
-    const current = specRows.value.find(item => item.id === target.id);
-    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;
-    current.specPhoto = image;
+    if (!targets.length || !formPageVisible.value || saving.value) return false;
+    const current = new Set(specRows.value);
+    if (targets.some((member) => !current.has(member))) return false;
+    if (field !== 'specText' && field !== confirmedImageField.value) return false;
+    for (const member of targets) member.specPhoto = image;
     return true;
   };
   return {
-    src, label, readonly: !target || saving.value || specImageUploading.value > 0,
+    src, label, readonly: !targets.length || saving.value || specImageUploading.value > 0,
     onPreview: () => previewSpecImage(src, label),
     onRemove: () => apply(),
     upload: async (file: File) => {
-      if (!target || specImageUploading.value || saving.value) return;
+      if (!targets.length || specImageUploading.value || saving.value) return;
       specImageUploading.value += 1;
       try {
         const media = await uploadProductMedia(file, 'image');
