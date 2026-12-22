@@ -1036,6 +1036,9 @@ async function expectOptionalRegionAligned(page: Page) {
   await waitForOpenedDialog(page.locator('.t-dialog:visible'));
   const region = profileField(page, '号码归属地');
   await expect(region.locator('.t-form__label')).not.toHaveClass(/t-form__label--required/);
+  // Measure both gaps after the opening transform finishes, at the same scale.
+  await page.locator('.t-dialog:visible').evaluate(element =>
+    Promise.all(element.getAnimations().map(animation => animation.finished)));
   const gap = (field: string) =>
     profileField(page, field).evaluate((item) =>
       item.querySelector('.t-select')!.getBoundingClientRect().left -

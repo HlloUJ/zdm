@@ -25,6 +25,7 @@ export interface SalesOrderLine {
 }
 
 export interface SalesOrder {
+  version: string;
   id: string;
   number: string;
   status: Status;
@@ -44,16 +45,38 @@ export interface SalesOrder {
   lines: SalesOrderLine[];
 }
 
+export type SalesOrderTab = Status | 'all';
+
 export interface SalesOrderPage {
-  status: Status;
+  status: SalesOrderTab;
   statuses: { status: Status; count: number }[];
   owners: { id: string; name: string }[];
   items: SalesOrder[];
   total: number;
 }
 
+export interface ConfirmationIssue {
+  section: 'owner' | 'buyer' | 'shipping' | 'goods' | 'total';
+  field: string;
+  lineId?: string | null;
+  name?: string | null;
+}
+
+export interface ConfirmationResult {
+  version: string | null;
+  warning: string | null;
+  issues: ConfirmationIssue[];
+  confirmed: boolean;
+}
+
+export function salesOrderConfirmation(id: string, context: string, version: string, action: 'check' | 'confirm', signal?: AbortSignal) {
+  return request<ConfirmationResult>('/store/sales-orders/' + id + '/confirm' + (action === 'check' ? '/check' : ''), {
+    method: 'POST', body: JSON.stringify({ context, version }), signal,
+  });
+}
+
 export interface SalesOrderQuery {
-  status?: Status;
+  status?: SalesOrderTab;
   page: number;
   pageSize: number;
   keyword?: string;

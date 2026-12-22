@@ -61,7 +61,7 @@ public class StoreSalesOrderService {
       new Warning("payment", "o.status='completed' AND " + OUTSTANDING + ">0"));
   private static final String LIST_COLUMNS = """
       SELECT o.id, o.order_no, o.status, o.customer_name, o.customer_phone, o.owner_name, o.creator_name,
-        o.created_at, o.total_amount, o.net_received_amount, q.quantity, q.shipped, q.pending,
+        o.created_at, o.updated_at, o.total_amount, o.net_received_amount, q.quantity, q.shipped, q.pending,
       """ + OUTSTANDING + " AS outstanding, " + REFUND + " AS refund, "
       + String.join(", ", WARNINGS.stream().map(w -> "(" + w.condition() + ") AS warning_" + w.code()).toList())
       + " ";
@@ -75,7 +75,7 @@ public class StoreSalesOrderService {
       int shipped, int pending, String sourceType, String serviceStatus) {}
   public record Order(String id, String number, String status, String customerName, String phone, String ownerName,
       String creator, LocalDateTime createdAt, BigDecimal total, BigDecimal received, BigDecimal outstanding,
-      BigDecimal refund, long quantity, long shipped, long pending, List<String> warnings, List<Line> lines) {}
+      BigDecimal refund, long quantity, long shipped, long pending, List<String> warnings, List<Line> lines, String version) {}
   public record Page(String status, List<StatusCount> statuses, List<Owner> owners, List<Order> items, long total) {}
   private record Warning(String code, String condition) {}
 
@@ -94,8 +94,10 @@ public class StoreSalesOrderService {
     var granted = STATUSES.stream().filter(status -> permissions.hasPermission(PREFIX + "." + status + ".view")).toList();
     if (granted.isEmpty()) throw new AccessDeniedException("无权查看销售订单");
     String status = query.status() == null ? granted.getFirst() : query.status();
-    if (!STATUSES.contains(status)) throw new IllegalArgumentException("订单状态不正确");
-    if (!granted.contains(status)) throw new AccessDeniedException("无权查看该状态的销售订单");
+    if (!"all".equals(status)) {
+      if (!STATUSES.contains(status)) throw new IllegalArgumentException("订单状态不正确");
+      if (!granted.contains(status)) throw new AccessDeniedException("无权查看该状态的销售订单");
+    }
     validate(query, status);
 
     var params = new MapSqlParameterSource()
@@ -123,7 +125,7 @@ public class StoreSalesOrderService {
     var items = orders.stream().map(order -> new Order(order.id(), order.number(), order.status(), order.customerName(),
         order.phone(), order.ownerName(), order.creator(), order.createdAt(), order.total(), order.received(),
         order.outstanding(), order.refund(), order.quantity(), order.shipped(), order.pending(), order.warnings(),
-        List.copyOf(lines.getOrDefault(order.id(), List.of())))).toList();
+        List.copyOf(lines.getOrDefault(order.id(), List.of())), order.version())).toList();
     return new Page(status, statuses, owners, items, total);
   }
 
@@ -200,7 +202,9 @@ public class StoreSalesOrderService {
   }
 
   private static String filters(String scope, Query query, MapSqlParameterSource params) {
-    var where = new StringBuilder("WHERE ").append(scope).append(" AND o.status=:status");
+    // The scope already restricts every row to granted statuses, the active store and the owner scope.
+    var where = new StringBuilder("WHERE ").append(scope);
+    if (!"all".equals(query.status())) where.append(" AND o.status=:status");
     if (query.keyword() != null && !query.keyword().isBlank()) {
       where.append(" AND LOCATE(:keyword,CAST(CONCAT_WS(' ',o.order_no,o.customer_name,o.customer_phone) AS BINARY))>0");
       params.addValue("keyword", query.keyword().strip());
@@ -244,7 +248,7 @@ public class StoreSalesOrderService {
         row.getString("owner_name"), row.getString("creator_name"), row.getObject("created_at", LocalDateTime.class),
         row.getBigDecimal("total_amount"), row.getBigDecimal("net_received_amount"), row.getBigDecimal("outstanding"),
         row.getBigDecimal("refund"), row.getLong("quantity"), row.getLong("shipped"), row.getLong("pending"),
-        List.copyOf(warnings), List.of());
+        List.copyOf(warnings), List.of(), row.getObject("updated_at", LocalDateTime.class).toString());
   }
 
   private Map<String, List<Line>> lines(List<Long> ids) {
