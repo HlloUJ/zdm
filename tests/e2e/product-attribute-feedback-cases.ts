@@ -557,6 +557,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
     const drawer = page.locator('.t-drawer--open').filter({ hasText: '批量填写' });
     const input = drawer.getByPlaceholder(`请输入${label}`, { exact: true });
+    // Wait for the drawer to stop sliding before measuring viewport coordinates.
+    await input.click({ trial: true });
     const before = await input.boundingBox();
     await input.fill('文本');
     await expect(input).toHaveValue('');
