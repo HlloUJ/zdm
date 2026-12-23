@@ -24,6 +24,14 @@
                         placeholder="请输入大板名称/ID/编号"
                       />
                     </t-form-item>
+                    <t-form-item label="荒料编号">
+                      <t-input
+                        v-model="currentFilter.blockNo"
+                        clearable
+                        placeholder="请输入荒料编号"
+                        @enter="handleSearch"
+                      />
+                    </t-form-item>
                     <t-form-item label="品种">
                       <t-select v-model="currentFilter.variety" clearable filterable placeholder="请选择品种">
                         <t-option v-for="item in varietyOptions" :key="item" :label="item" :value="item" />
@@ -173,6 +181,7 @@
                       :slab-code="row.code ?? ''"
                     />
                   </template>
+                  <template #blockNo="{ row }">{{ row.blockNo || '-' }}</template>
                   <template #tenant="{ row }">
                     <div class="tenant-cell">
                       <span>{{ row.tenant }}</span>
@@ -306,9 +315,10 @@
               label-width="100px"
               colon
             >
-              <t-descriptions bordered :column="3">
+              <t-descriptions class="ops-slab-summary" bordered :column="4">
                 <t-descriptions-item label="供应商">{{ productForm.supplier || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="库存">{{ productForm.stock ?? '-' }}</t-descriptions-item>
+                <t-descriptions-item label="荒料编号">{{ productForm.blockNo || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="大板编号">{{ productForm.sku || '-' }}</t-descriptions-item>
               </t-descriptions>
               <div class="section-title">价格设置</div>
@@ -1150,7 +1160,6 @@ const operationStatusLabels: Record<string, string> = {
 const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');
 const uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});
 const invalidMeasurementFields = reactive(new Set<MeasurementField>());
-const stockHasLeadingZero = ref(false);
 const uploadPreviewDialogVisible = ref(false);
 const uploadPreviewTitle = ref('');
 const uploadPreviewUrl = ref('');
@@ -1268,6 +1277,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     sourceMessage: record.sourceMessage,
     operationsSnapshotMissing: record.operationsSnapshotMissing,
     stock: record.stock,
+    blockNo: record.blockNo ?? '',
     sourceOffShelfRecords: record.sourceOffShelfRecords,
     supplierId: record.supplierId,
     varietyId: record.varietyId,
@@ -1446,7 +1456,6 @@ const guideRatioFieldName = computed(() => 'guideRatio');
 const guidePriceFieldName = computed(() => 'guidePrice');
 const { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(
   invalidMeasurementFields,
-  stockHasLeadingZero,
   cornerFields,
 );
 // Fixed pixel widths; update only when the tab action buttons change.
@@ -1462,6 +1471,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
+    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },
     { colKey: 'variety', title: '品种', width: 140 },
     { colKey: 'origin', title: '产地', width: 110 },
     { colKey: 'texture', title: '纹理', width: 110 },
@@ -1752,7 +1762,6 @@ const openProductDialog = (row: SlabItem) => {
   uploadPreviewUrl.value = '';
   uploadPreviewType.value = 'image';
   invalidMeasurementFields.clear();
-  stockHasLeadingZero.value = false;
   fillProductForm(row);
   if (row?.image) {
     uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };
@@ -2219,3 +2228,11 @@ const handleReasonSubmitButton = useDialogLoading(() => reasonDialogVisible.valu
 </script>
 
 <style scoped src="../shared/index.css"></style>
+
+<style scoped>
+@media (max-width: 1400px) {
+  .ops-slab-summary :deep(.t-descriptions__body .t-descriptions__label) {
+    width: 11%;
+  }
+}
+</style>

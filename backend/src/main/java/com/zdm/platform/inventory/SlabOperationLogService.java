@@ -98,7 +98,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     Map<String, Object> row = jdbcTemplate.queryForMap("SELECT slab.*, CASE WHEN slab.publisher_type='接口获取' THEN '外部系统' ELSE creator.display_name END AS created_by_name FROM slab_inventory slab LEFT JOIN accounts creator ON creator.id=slab.created_by_account_id WHERE slab.id=?", id);
     Map<String, Object> values = new LinkedHashMap<>();
     String[][] fields = {
-      {"大板名称","name"},{"大板编号","serial_no"},{"供应商ID","supplier_id"},
+      {"大板名称","name"},{"荒料编号","block_no"},{"大板编号","serial_no"},{"供应商ID","supplier_id"},
       {"品种ID","variety_id"},{"产地ID","origin_id"},{"纹理ID","texture_id"},{"色系ID","color_id"},{"等级ID","grade_id"},
       {"长度","length_mm"},{"宽度","width_mm"},{"高度","thickness_mm"},{"面积","area_square_meter"},{"误差","tolerance_mm"},
       {"1:1主图","main_image_media_id"},{"扫描图","scan_image_media_id"},{"设计图","design_image_media_id"},
@@ -320,7 +320,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       case "DELETE_TO_RECYCLE" -> "删除至回收站";
       case "PHYSICAL_DELETE" -> "物理删除大板";
       case "PURGE" -> "彻底删除商品";
-      case "SOLD_OUT" -> "商品售罄";
+      case "SOLD_OUT" -> "recycle".equals(beforeStatus) ? "转入已售完" : "商品售罄";
       case "UPDATE" -> "编辑商品";
       case "PRICE_UPDATE" -> {
         if (changes.containsKey("价格联动")) yield "供应链成本变更，按当前系数重算售价";

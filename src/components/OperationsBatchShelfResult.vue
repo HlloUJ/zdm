@@ -11,7 +11,15 @@
     @confirm="emit('update:visible', false)"
     @close="emit('update:visible', false)"
   >
-    <t-typography-paragraph
+    <t-typography-paragraph v-if="recycleRestore">
+      共操作 {{ result.total }} 件商品，已放回仓库 <strong>{{ result.successCount }}</strong> 件，未放回仓库
+      <t-typography-text :theme="result.failureCount ? 'warning' : 'default'" strong>{{ result.failureCount }}</t-typography-text>
+      件<template v-if="unknown">，结果待确认 {{ unknown }} 件</template>。
+    </t-typography-paragraph>
+    <t-typography-paragraph v-else-if="unknown">
+      共操作 {{ result.total }} 件商品，结果待确认 {{ unknown }} 件。
+    </t-typography-paragraph>
+    <t-typography-paragraph v-else
       >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph
     >
     <t-table v-if="rows.length" :data="rows" :columns="columns" row-key="key" table-layout="auto" />
@@ -21,16 +29,17 @@
 import { computed } from 'vue';
 import { AdminDialog } from '@/components/foundation';
 import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';
-const props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {
+const props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' | '放回仓库'; recycleRestore?: boolean }>(), {
   operation: '上架',
   objectType: '商品',
 });
 const emit = defineEmits<{ 'update:visible': [value: boolean] }>();
 const rows = computed(() => groupShelfFailures(props.result.failures));
-const columns = [
+const unknown = computed(() => props.result.failures.filter((item) => item.code === 'UNKNOWN').length);
+const columns = computed(() => [
   { colKey: 'productIds', title: '商品ID' },
-  { colKey: 'reason', title: '失败原因' },
-];
+  { colKey: 'reason', title: unknown.value ? '原因及处理提示' : props.recycleRestore ? '未放回仓库原因' : '失败原因' },
+]);
 </script>
 
 <style>

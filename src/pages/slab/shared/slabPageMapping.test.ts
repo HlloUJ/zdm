@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from './slabPriceRows';
-import { makeProductForm, type SlabItem } from './slabPageModel';
+import { filterSlabItems } from './slabListFilter';
+import { makeFilterState, makeProductForm, type SlabItem } from './slabPageModel';
 import { buildSlabPriceUpdate, guideAmount, guideCoefficient } from './slabGuidePrice';
 import { fillSlabProductForm } from './slabPageMapping';
 
@@ -29,6 +30,26 @@ const item = {
 } satisfies SlabItem;
 
 describe('shared slab page mapping', () => {
+  it('按荒料编号筛选同料大板，保留独立商品并与编号、页签组合查询', () => {
+    const rows: SlabItem[] = [
+      { ...item, blockNo: 'HL-312', stock: 1 },
+      { ...item, id: 8, code: 'SLAB-8', blockNo: 'HL-312', stock: 1 },
+      { ...item, id: 9, blockNo: 'HL-312', stock: 0, status: 'soldOut' },
+      { ...item, id: 10, stock: 1 },
+    ];
+    const filter = { ...makeFilterState(), blockNo: ' hl-31 ' };
+    expect(filterSlabItems(rows, 'all', filter).map((r) => r.id)).toEqual([7, 8]);
+    expect(filterSlabItems(rows, 'warehouse', { ...filter, keyword: 'SLAB-8' })).toEqual([rows[1]]);
+    expect(filterSlabItems(rows, 'soldOut', filter)).toEqual([rows[2]]);
+    expect(filterSlabItems(rows, 'all', makeFilterState())).toHaveLength(3);
+    const form = makeProductForm();
+    expect(form).toMatchObject({ stock: '1', blockNo: '' });
+    fillSlabProductForm(rows[0], form, vi.fn());
+    expect(form.blockNo).toBe('HL-312');
+    fillSlabProductForm(rows[3], form, vi.fn());
+    expect(form.blockNo).toBe('');
+  });
+
   it('停用级别和旧配置的零值仍可参与跟随定价', () => {
     const levels = [{ id: 1, label: '原级别', status: 'disabled' as const }];
     const configs = [{ id: 8, storeLevelId: 1, name: '原级别', status: 'disabled' as const, priceCoefficient: 0, sortOrder: 1 }];

@@ -393,6 +393,7 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
     supplierId: 61,
     supplierName: '只读供应商',
     serialNo: 'READONLY-SLAB',
+    blockNo: 'HL-008',
     lengthMm: 2000,
     widthMm: 1800,
     thicknessMm: 10,
@@ -439,10 +440,11 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
   await expect(sales.locator('.t-descriptions input')).toHaveCount(0);
   await expect(sales.locator('.t-descriptions').getByText('*', { exact: true })).toHaveCount(0);
   await expect(sales.locator('.price-required-star')).toHaveCount(2);
-  for (const field of ['supplier', 'stock', 'sku']) {
+  for (const field of ['supplier', 'stock', 'blockNo', 'sku']) {
     await expect(sales.locator(`.t-form-item__${field} input`)).toHaveCount(0);
   }
   await expect(sales.getByText('只读供应商', { exact: true })).toBeVisible();
+  await expect(sales.getByText('HL-008', { exact: true })).toBeVisible();
   await expect(sales.getByText('READONLY-SLAB', { exact: true })).toBeVisible();
   await expect(level.getByPlaceholder('请输入系数', { exact: true })).toBeEditable();
   await level.getByPlaceholder('请输入系数', { exact: true }).fill('1.60');

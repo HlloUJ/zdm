@@ -18432,6 +18432,69 @@
           "reason": "删除运营端失效发布分支、两端旧价格抽屉及固定三级价，保留编辑和商品详情",
           "before": "  }\n};\nconst closePriceDrawer = () => {\n  priceDrawerVisible.value = false;\n  priceDrawerRowId.value = null;\n  priceDrawerFormRef.value?.clearValidate();\n};\nconst saveBatchPrice = async () => {\n  if (priceDrawerReadonly.value || saving.value) return;\n  drawerPriceSubmitted.value = true;\n  const hasInvalidPrice = batchPriceRows.some(\n    (row, index) => !isValidSalesNumber(row.price, 0) || (index > 0 && !isValidSalesNumber(row.ratio, 0)),\n  );\n  if (hasInvalidPrice) {\n    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });\n    return rejectFormSubmission(priceDrawerFormRef.value);\n  }\n  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);\n  if (target) {\n    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n",
           "after": "  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n",
+          "after": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"荒料编号\">\n                      <t-input\n                        v-model=\"currentFilter.blockNo\"\n                        clearable\n                        placeholder=\"请输入荒料编号\"\n                        @enter=\"handleSearch\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n",
+          "after": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "              label-width=\"100px\"\n              colon\n            >\n              <t-descriptions bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>\n              </t-descriptions>\n              <div class=\"section-title\">价格设置</div>\n",
+          "after": "              label-width=\"100px\"\n              colon\n            >\n              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"4\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>\n              </t-descriptions>\n              <div class=\"section-title\">价格设置</div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');\nconst uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst stockHasLeadingZero = ref(false);\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n",
+          "after": "const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');\nconst uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "    sourceMessage: record.sourceMessage,\n    operationsSnapshotMissing: record.operationsSnapshotMissing,\n    stock: record.stock,\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceMessage: record.sourceMessage,\n    operationsSnapshotMissing: record.operationsSnapshotMissing,\n    stock: record.stock,\n    blockNo: record.blockNo ?? '',\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "const guidePriceFieldName = computed(() => 'guidePrice');\nconst { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  stockHasLeadingZero,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n",
+          "after": "const guidePriceFieldName = computed(() => 'guidePrice');\nconst { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n",
+          "after": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  stockHasLeadingZero.value = false;\n  fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n",
+          "after": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
+          "before": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
+          "after": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n\n<style scoped>\n@media (max-width: 1400px) {\n  .ops-slab-summary :deep(.t-descriptions__body .t-descriptions__label) {\n    width: 11%;\n  }\n}\n</style>\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -20369,6 +20432,153 @@
           "reason": "删除运营端失效发布分支、两端旧价格抽屉及固定三级价，保留编辑和商品详情",
           "before": "  }\n};\nconst closePriceDrawer = () => {\n  priceDrawerVisible.value = false;\n  priceDrawerRowId.value = null;\n  priceDrawerFormRef.value?.clearValidate();\n};\nconst saveBatchPrice = async () => {\n  if (priceDrawerReadonly.value || saving.value) return;\n  drawerPriceSubmitted.value = true;\n  const hasInvalidPrice = !isValidSalesNumber(batchPriceRows[0]?.price ?? '', 0);\n  if (hasInvalidPrice) {\n    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });\n    return rejectFormSubmission(priceDrawerRoot.value);\n  }\n  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);\n  if (target) {\n    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n",
           "after": "  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n",
+          "after": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"荒料编号\">\n                      <t-input\n                        v-model=\"currentFilter.blockNo\"\n                        clearable\n                        placeholder=\"请输入荒料编号\"\n                        @enter=\"handleSearch\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n",
+          "after": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "                    />\n                  </t-select>\n                </t-form-item>\n                <t-form-item label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"readonlyProductFields\"\n                    :decimal-places=\"0\"\n                    :input-props=\"stockInputProps\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                    @change=\"handleStockChange\"\n                    @keydown=\"handleStockKeydown\"\n                  />\n                </t-form-item>\n                <t-form-item label=\"大板编号\" name=\"sku\" v-bind=\"productErrors.field('serialNo')\">\n",
+          "after": "                    />\n                  </t-select>\n                </t-form-item>\n                <t-form-item v-if=\"productMode === 'create'\" label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"true\"\n                    :decimal-places=\"0\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                  />\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\"\n                  v-bind=\"productErrors.field('blockNo')\"\n                  required-mark\n                >\n                  <t-input\n                    v-model=\"productForm.blockNo\"\n                    :disabled=\"readonlyProductFields\"\n                    placeholder=\"请输入荒料编号\"\n                    @change=\"clearSalesFieldError('blockNo')\"\n                  />\n                </t-form-item>\n                <t-form-item label=\"大板编号\" name=\"sku\" v-bind=\"productErrors.field('serialNo')\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"confirmAction\"\n      object-type=\"大板\"\n      :object-name=\"confirmState.row?.name\"\n      @confirm=\"handleConfirmSubmit\"\n",
+          "after": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"redirectSold ? '转入已售完' : confirmAction\"\n      :title=\"redirectSold ? '无法放回仓库，是否转入“已售完”？' : undefined\"\n      object-type=\"大板\"\n      :object-name=\"confirmState.row?.name\"\n      @confirm=\"handleConfirmSubmit\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n      object-type=\"大板\"\n    />\n  </div>\n",
+          "after": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n      :recycle-restore=\"batchOperation === '放回仓库'\"\n      object-type=\"大板\"\n    />\n  </div>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除'>('上架');\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\n",
+          "after": "import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除' | '放回仓库'>('上架');\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  listSlabs,\n  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n",
+          "after": "  listSlabs,\n  getSlabDetail,\n  removeSlab,\n  restoreSupplySlabs,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "const pendingUploadedMediaIds = new Set<number>();\nconst uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst stockHasLeadingZero = ref(false);\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n",
+          "after": "const pendingUploadedMediaIds = new Set<number>();\nconst uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n    stock: record.stock,\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n    stock: record.stock,\n    blockNo: record.blockNo ?? '',\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  row: null,\n  content: '',\n});\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n",
+          "after": "  row: null,\n  content: '',\n});\nconst redirectSold = computed(() => confirmState.type === 'restore' && confirmState.row?.stock === 0);\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, stockInputProps, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  stockHasLeadingZero,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n",
+          "after": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n",
+          "after": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  stockHasLeadingZero.value = false;\n  if (row) fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n",
+          "after": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  if (row) fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "};\nconst clearSalesFieldError = (field: string) => {\n  salesFormRef.value?.clearValidate([field]);\n};\nconst handleStockChange = (value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n  const normalizedValue = String(value ?? '').trim();\n  stockHasLeadingZero.value = /^0\\d+/.test(normalizedValue);\n  clearSalesFieldError('stock');\n};\nconst handleStockKeydown = (\n  _value?: unknown,\n  context?: {\n    e?: KeyboardEvent;\n  },\n) => {\n  const event = context?.e;\n  if (!event || event.ctrlKey || event.metaKey || event.altKey) return;\n  const allowedKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];\n  if (/^\\d$/.test(event.key) || allowedKeys.includes(event.key)) return;\n  event.preventDefault();\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "after": "};\nconst clearSalesFieldError = (field: string) => {\n  salesFormRef.value?.clearValidate([field]);\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  ...(!readonlyProductFields.value ? {\n    serialNo: productForm.sku,\n    mainImageMediaId: uploadPreviews.main?.mediaId,\n    scanImageMediaId: uploadPreviews.scan?.mediaId,\n    designImageMediaId: uploadPreviews.design?.mediaId,\n",
+          "after": "const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  ...(!readonlyProductFields.value ? {\n    serialNo: productForm.sku,\n    blockNo: productForm.blockNo,\n    mainImageMediaId: uploadPreviews.main?.mediaId,\n    scanImageMediaId: uploadPreviews.scan?.mediaId,\n    designImageMediaId: uploadPreviews.design?.mediaId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  if (hasInvalidBaseInformation) {\n    return rejectProductForm();\n  }\n  const normalizedStock = String(productForm.stock ?? '').trim();\n  const hasInvalidSalesPrice = false;\n  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    stockHasLeadingZero.value ||\n    !/^[1-9]\\d*$/.test(normalizedStock) ||\n    hasInvalidSalesPrice ||\n    hasInvalidGuidePrice;\n  if (hasInvalidSalesInformation) {\n",
+          "after": "  if (hasInvalidBaseInformation) {\n    return rejectProductForm();\n  }\n  const hasInvalidSalesPrice = false;\n  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n    hasInvalidSalesPrice ||\n    hasInvalidGuidePrice;\n  if (hasInvalidSalesInformation) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n    originId: originIdByName(productForm.origin),\n",
+          "after": "  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    ...(productMode.value === 'create' ? { stock: 1 } : {}),\n    blockNo: productForm.blockNo.trim(),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n    originId: originIdByName(productForm.origin),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "      adminFeedback.warning('请先选择大板');\n      return;\n    }\n    if (!(await canStartAction([...selectedKeys.value], 'restore'))) return;\n    openConfirm('batchRestore', null, '是否批量放回到仓库？');\n    return;\n  }\n  if (action === 'batchPurge') {\n",
+          "after": "      adminFeedback.warning('请先选择大板');\n      return;\n    }\n    openConfirm(\n      'batchRestore',\n      null,\n      `是否将选中的 ${selectedKeys.value.length} 片大板放回仓库？库存为 0 的大板将转入“已售完”。`,\n    );\n    return;\n  }\n  if (action === 'batchPurge') {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  if (action === 'delete') {\n    openConfirm('delete', row, `删除后大板将进入回收站，是否删除大板“${row.name}”？`);\n  }\n  if (action === 'restore') openConfirm('restore', row, `是否放回仓库“${row.name}”？`);\n  if (action === 'purge') openConfirm('purge', row, `彻底删除后无法恢复，是否彻底删除大板“${row.name}”？`);\n  if (action === 'offShelf') openReasonDialog('offShelf', row);\n};\n",
+          "after": "  if (action === 'delete') {\n    openConfirm('delete', row, `删除后大板将进入回收站，是否删除大板“${row.name}”？`);\n  }\n  if (action === 'restore') {\n    openConfirm(\n      'restore',\n      row,\n      row.stock === 0\n        ? `“${row.name}”的库存为 0。确认后，大板将移出回收站，转入“已售完”。`\n        : `是否放回仓库“${row.name}”？`,\n    );\n  }\n  if (action === 'purge') openConfirm('purge', row, `彻底删除后无法恢复，是否彻底删除大板“${row.name}”？`);\n  if (action === 'offShelf') openReasonDialog('offShelf', row);\n};\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "  const type = confirmState.type;\n  const row = confirmState.row;\n  const selectedCount = selectedKeys.value.length;\n  const recycleIds = tableData.value.filter((item) => item.status === 'recycle').map((item) => item.id);\n  const selectedIdsBeforeWrite = [...selectedKeys.value];\n  saving.value = true;\n  try {\n    if (type === 'shelf' && row) await updateSlabStatus(row.id, 'selling');\n    if (type === 'delete' && row) {\n      await removeSlab(row.id);\n    }\n    if (type === 'restore' && row) await updateSlabStatus(row.id, 'warehouse');\n    if (type === 'batchRestore') {\n      await updateSelectedSlabStatuses('warehouse');\n    }\n    if (type === 'batchShelf' || type === 'batchDelete') {\n      const ids = [...selectedKeys.value];\n",
+          "after": "  const type = confirmState.type;\n  const row = confirmState.row;\n  const selectedCount = selectedKeys.value.length;\n  let clearedCount = 0;\n  saving.value = true;\n  try {\n    if (type === 'shelf' && row) await updateSlabStatus(row.id, 'selling');\n    if (type === 'delete' && row) {\n      await removeSlab(row.id);\n    }\n    if (type === 'restore' || type === 'batchRestore') {\n      if (type === 'restore' && !row) return;\n      const ids = row ? [row.id] : [...selectedKeys.value];\n      const result = await restoreSupplySlabs(ids, type === 'batchRestore' || row?.stock === 0);\n      selectedKeys.value = [];\n      closeConfirmDialog();\n      if (row) {\n        const failure = result.failures[0];\n        if (!failure) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });\n        else if (failure.code === 'MOVED_TO_SOLD_OUT') adminFeedback.warning('未放回仓库。' + failure.reason);\n        else if (failure.code === 'UNKNOWN') adminFeedback.warning(failure.reason);\n        else adminFeedback.error(failure.reason);\n      } else if (!result.failures.length) {\n        adminFeedback.success(`已放回仓库 ${result.successCount} 片大板`);\n      } else {\n        batchOperation.value = '放回仓库';\n        allBatchResult.value = result;\n        allBatchResultVisible.value = true;\n      }\n      await loadSlabs();\n      ensureCurrentPage();\n      return;\n    }\n    if (type === 'batchShelf' || type === 'batchDelete') {\n      const ids = [...selectedKeys.value];\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
+          "before": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      await clearRecycleSlabs();\n      tableData.value = tableData.value.filter((item) => item.status !== 'recycle');\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });\n    else if (type === 'batchRestore') {\n      adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });\n    } else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${recycleIds.length} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf' || type === 'restore')) await refreshSlabItems([row.id]);\n    else if (type === 'batchRestore') await refreshSlabItems(selectedIdsBeforeWrite);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n",
+          "after": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      clearedCount = await clearRecycleSlabs();\n      await loadSlabs();\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${clearedCount} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf')) await refreshSlabItems([row.id]);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -25100,6 +25310,27 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n});\n",
           "after": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n  objectType: '商品',\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "区分放回仓库、转入已售完、失败和结果待确认",
+          "before": "  >\n    <t-typography-paragraph\n      >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n",
+          "after": "  >\n    <t-typography-paragraph v-if=\"recycleRestore\">\n      共操作 {{ result.total }} 件商品，已放回仓库 <strong>{{ result.successCount }}</strong> 件，未放回仓库\n      <t-typography-text :theme=\"result.failureCount ? 'warning' : 'default'\" strong>{{ result.failureCount }}</t-typography-text>\n      件<template v-if=\"unknown\">，结果待确认 {{ unknown }} 件</template>。\n    </t-typography-paragraph>\n    <t-typography-paragraph v-else-if=\"unknown\">\n      共操作 {{ result.total }} 件商品，结果待确认 {{ unknown }} 件。\n    </t-typography-paragraph>\n    <t-typography-paragraph v-else\n      >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "区分放回仓库、转入已售完、失败和结果待确认",
+          "before": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n",
+          "after": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' | '放回仓库'; recycleRestore?: boolean }>(), {\n  operation: '上架',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "区分放回仓库、转入已售完、失败和结果待确认",
+          "before": "const rows = computed(() => groupShelfFailures(props.result.failures));\nconst columns = [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: '失败原因' },\n];\n</script>\n",
+          "after": "const rows = computed(() => groupShelfFailures(props.result.failures));\nconst unknown = computed(() => props.result.failures.filter((item) => item.code === 'UNKNOWN').length);\nconst columns = computed(() => [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: unknown.value ? '原因及处理提示' : props.recycleRestore ? '未放回仓库原因' : '失败原因' },\n]);\n</script>\n"
         }
       ]
     },

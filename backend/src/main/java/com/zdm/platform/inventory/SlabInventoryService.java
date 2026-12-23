@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class SlabInventoryService extends CreatorAwareService<SlabInventoryMapper, SlabInventory> {
   @org.springframework.beans.factory.annotation.Autowired
   private org.springframework.jdbc.core.JdbcTemplate jdbc;
-  private static final String DUPLICATE_SKU_MESSAGE = "大板编号已存在";
   private static final String PLATFORM_PUBLISHER = "平台发布";
   private static final String API_PUBLISHER = "接口获取";
   private static final Set<String> ALLOWED_STATUSES = Set.of(
@@ -106,7 +104,11 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   public SlabInventory createWithPrices(SlabInventory inventory) {
     lifecycle.requireSupplyChain();
     if ("offShelf".equals(inventory.getStatus())) { throw new IllegalArgumentException("已下架状态已取消"); }
-    boolean initiallySoldOut="soldOut".equals(inventory.getStatus());
+    if (inventory.getStock() != null && inventory.getStock() != 1) {
+      throw new FieldValidationException("stock", "大板初始库存必须为 1");
+    }
+    inventory.setStock(1);
+    requireBlockNo(inventory);
     boolean publishNow="selling".equals(inventory.getStatus()) && !API_PUBLISHER.equals(inventory.getPublisherType());
     inventory.setStatus("warehouse");
     inventory.setSourceStatus("warehouse");
@@ -115,19 +117,14 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setGuidePriceCoefficient(null);
     inventory.setGuidePriceSource("manual");
     if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
-    if (inventory.getStock() == null) { inventory.setStock(initiallySoldOut ? 0 : 1); }
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
     validateReferences(inventory);
     if (!lifecycle.isSupplyChain()) { validateGuidePrice(inventory); }
     applyCreationMetadata(inventory);
-    try {
-      CatalogId.SLAB.insert(id -> {
-        inventory.setId(id);
-        save(inventory);
-      });
-    } catch (DuplicateKeyException exception) {
-      throw new FieldValidationException("serialNo", DUPLICATE_SKU_MESSAGE, exception);
-    }
+    CatalogId.SLAB.insert(id -> {
+      inventory.setId(id);
+      save(inventory);
+    });
     if(publishNow) { lifecycle.shelfDuringCreation(ProductLifecycleService.Kind.SLAB,inventory.getId()); }
     if ("selling".equals(inventory.getStatus())) {
       validateReadyForShelf(inventory);
@@ -153,7 +150,11 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     if (existing == null) {
       return null;
     }
+    if (inventory.getStock() != null && !Objects.equals(inventory.getStock(), existing.getStock())) {
+      throw new FieldValidationException("stock", "大板库存不能通过编辑商品修改");
+    }
     if (!lifecycle.isSupplyChain()) { return updateOperationsPrice(existing,inventory); }
+    if ("soldOut".equals(existing.effectiveState(true))) { throw new OperationBlockedException("已售完的大板不能编辑"); }
     if (!List.of("warehouse","selling").contains(existing.getSourceStatus())) { throw new IllegalArgumentException("只有供应链仓库中或已上架的大板可以编辑"); }
     if (!Objects.equals(inventory.getStatus(), existing.getSourceStatus())) {
       throw new OperationBlockedException("商品状态已变化，请刷新后重试");
@@ -166,7 +167,8 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setGuidePriceCoefficient(existing.getGuidePriceCoefficient());
     inventory.setGuidePriceSource(existing.getGuidePriceSource());
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
-    if (inventory.getStock() == null) { inventory.setStock(existing.getStock()); }
+    inventory.setStock(existing.getStock());
+    requireBlockNo(inventory);
     List<SlabPrice> existingPrices = priceService.listPrices(id);
     validateReferencesForUpdate(existing, inventory);
     if (!lifecycle.isSupplyChain()) { validateGuidePrice(inventory); }
@@ -176,12 +178,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setPublisherType(existing.getPublisherType());
     inventory.setSourceStatus(existing.getSourceStatus());
     inventory.setStatus(existing.getStatus());
-    ProductStockState.SLAB.changing(jdbc, id, existing.getStock(), inventory.getStock());
-    try {
-      updateById(inventory);
-    } catch (DuplicateKeyException exception) {
-      throw new FieldValidationException("serialNo", DUPLICATE_SKU_MESSAGE, exception);
-    }
+    updateById(inventory);
     if (costChanged) { lifecycle.reprice(ProductLifecycleService.Kind.SLAB,id); }
     syncMediaReferences(inventory, existing);
     SlabInventory updated = attachPrices(getById(id));
@@ -209,7 +206,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       throw new IllegalArgumentException("当前状态不能修改成本价");
     }
     SlabInventory existing = attachPrices(current);
-    if (!List.of("warehouse", "selling").contains(existing.getSourceStatus())) {
+    if (!List.of("warehouse", "selling").contains(existing.effectiveState(true))) {
       throw new IllegalArgumentException("当前状态不能修改成本价");
     }
     if (costPrice == null || costPrice.signum() < 0 || costPrice.stripTrailingZeros().scale() > 2) {
@@ -246,6 +243,13 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       lifecycle.purgeOperations(ProductLifecycleService.Kind.SLAB, productId);
     }
     return true;
+  }
+
+  private void requireBlockNo(SlabInventory inventory) {
+    String blockNo = normalizeOptionalText(inventory.getBlockNo());
+    if (blockNo == null || blockNo.isBlank()) { throw new FieldValidationException("blockNo", "请输入荒料编号"); }
+    if (blockNo.length() > 100) { throw new FieldValidationException("blockNo", "荒料编号不能超过100个字符"); }
+    inventory.setBlockNo(blockNo);
   }
 
   private void requireCost(BigDecimal cost) {
@@ -330,7 +334,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public int clearRecycle() {
     List<SlabInventory> inventory = lambdaQuery()
-        .gt(SlabInventory::getStock, 0)
+        .gt(!lifecycle.isSupplyChain(), SlabInventory::getStock, 0)
         .eq(lifecycle.isSupplyChain(),SlabInventory::getSourceStatus,"recycle")
         .eq(!lifecycle.isSupplyChain(),SlabInventory::getStatus,"recycle")
         .eq(!lifecycle.isSupplyChain(),SlabInventory::getOperationsDeleted,false)
@@ -361,7 +365,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public void checkClearRecycle() {
     List<SlabInventory> items = lambdaQuery()
-        .gt(SlabInventory::getStock, 0)
+        .gt(!lifecycle.isSupplyChain(), SlabInventory::getStock, 0)
         .eq(lifecycle.isSupplyChain(), SlabInventory::getSourceStatus, "recycle")
         .eq(!lifecycle.isSupplyChain(), SlabInventory::getStatus, "recycle")
         .eq(!lifecycle.isSupplyChain(), SlabInventory::getOperationsDeleted, false)
@@ -378,6 +382,10 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
       SlabInventory item = getById(id);
       String state = item.effectiveState(lifecycle.isSupplyChain());
+      if (lifecycle.isSupplyChain() && "recycle".equals(state) && Integer.valueOf(0).equals(item.getStock())) {
+        if ("restore".equals(action)) { continue; }
+        if ("purge".equals(action)) { throw new OperationBlockedException("库存为 0 的大板不能彻底删除，请先放回并转入“已售完”"); }
+      }
       if ("purge".equals(action)) {
         if (lifecycle.isSupplyChain() ? !"recycle".equals(state)
             : Boolean.TRUE.equals(item.getOperationsDeleted()) || !"recycle".equals(state)) {
@@ -401,6 +409,27 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
         validateStatusTransition(item, target);
       }
     }
+  }
+
+  /** One transaction per slab. Revalidate ownership, source and stock under the same row lock. */
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+  public String restoreFromRecycle(long id, boolean allowSoldOut) {
+    lifecycle.requireSupplyChain();
+    var locked = lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
+    if (!"recycle".equals(locked.get("source_status"))) {
+      throw new OperationBlockedException("商品状态已变化，当前不在回收站，请刷新列表核对。");
+    }
+    if (((Number) locked.get("stock")).intValue() > 0) {
+      lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, id, "warehouse");
+      return "warehouse";
+    }
+    if (!allowSoldOut) {
+      throw new OperationBlockedException("库存已变为 0，大板仍在回收站，请刷新后确认是否转入已售完。");
+    }
+    SlabInventory item = getById(id);
+    jdbc.update("UPDATE slab_inventory SET source_status='soldOut' WHERE id=?", id);
+    operationLogService.record(item, "SOLD_OUT", "recycle", "soldOut", null, null, "MANUAL", Map.of());
+    return "soldOut";
   }
 
   @Transactional

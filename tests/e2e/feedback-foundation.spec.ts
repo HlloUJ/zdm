@@ -77,7 +77,10 @@ async function submitSlabProduct(page: Page) {
 
   await productDialog.getByRole('link', { name: '销售信息', exact: true }).click();
   await selectProductOption(page, productDialog, '供应商', '装点猫大板供应商');
-  await productDialog.locator('.t-form__item').filter({ hasText: '库存' }).getByRole('textbox').fill('1');
+  const stock = productDialog.locator('.t-form-item__stock').getByRole('textbox');
+  await expect(stock).toHaveValue('1');
+  await expect(stock).toBeDisabled();
+  await productDialog.locator('.t-form-item__blockNo').getByRole('textbox').fill(' HL-E2E ');
   await productDialog
     .locator('.t-form__item')
     .filter({ hasText: '大板编号' })
@@ -880,6 +883,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     '',
     '商品主图',
     '大板名称/ID/编号',
+    '荒料编号',
     '品种',
     '产地',
     '纹理',
@@ -1039,6 +1043,7 @@ for (const scenario of [
       }
       const payload = route.request().postDataJSON() as Record<string, unknown>;
       submittedStatus = String(payload.status);
+      expect(payload).toMatchObject({ stock: 1, blockNo: 'HL-E2E', serialNo: 'SLAB-PUBLISH-E2E' });
       expect(payload).not.toHaveProperty('markupPrices');
       expect(payload).not.toHaveProperty('guidePrice');
       expect(payload).not.toHaveProperty('guidePriceCoefficient');

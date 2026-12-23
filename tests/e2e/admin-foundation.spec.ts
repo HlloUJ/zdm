@@ -172,6 +172,7 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
   expect((await page.locator('.slab-keyword-filter').boundingBox())!.width).toBeGreaterThan(200);
   await expect(page.locator('.filter-fields .t-form__label')).toHaveText([
     '大板：',
+    '荒料编号：',
     '品种：',
     '产地：',
     '纹理：',
@@ -192,7 +193,7 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
     .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const firstRowPeer = await page
     .locator('.filter-fields .t-form__item')
-    .nth(6 % queryColumns)
+    .nth(7 % queryColumns)
     .boundingBox();
   expect(supplierBox.x).toBeCloseTo(firstRowPeer!.x, 0);
   expect(supplierBox.y).toBeGreaterThan(keywordBox.y);
@@ -206,6 +207,15 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
   }
 
   await page.getByText('仓库中（1）', { exact: true }).click();
+  const block = page.locator('.filter-fields').getByPlaceholder('请输入荒料编号', { exact: true });
+  await block.fill('HL-999');
+  await page.getByRole('button', { name: '查询', exact: true }).click();
+  await expect(page.getByRole('row', { name: /雪花白大板 06/ })).toHaveCount(0);
+  await block.fill('hl-260');
+  await block.press('Enter');
+  await expect(page.getByRole('row', { name: /雪花白大板 06/ })).toContainText('HL-26038');
+  await page.getByRole('button', { name: '重置', exact: true }).click();
+  await expect(block).toHaveValue('');
   for (const keyword of ['雪花白大板', '6', 'SLAB-E2E-006']) {
     await keywordInput.fill(keyword);
     await page.getByRole('button', { name: '查询', exact: true }).click();
@@ -238,7 +248,7 @@ for (const client of ['admin', 'supply-chain'] as const) {
           .click();
         const fields = page.locator('.filter-fields');
         const items = fields.locator('.t-form__item');
-        await expect(items).toHaveCount(7);
+        await expect(items).toHaveCount(8);
         const boxes = await items.evaluateAll((elements) =>
           elements.map((el) => {
             const { x, y, width } = el.getBoundingClientRect();
@@ -640,6 +650,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
     if (tab === '仓库中') {
       await expect(fields.locator('.t-form__label')).toHaveText([
         '大板：',
+        '荒料编号：',
         '品种：',
         '产地：',
         '纹理：',
@@ -650,6 +661,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
     } else {
       await expect(fields.locator('.t-form__label')).toHaveText([
         '大板：',
+        '荒料编号：',
         '品种：',
         '产地：',
         '纹理：',

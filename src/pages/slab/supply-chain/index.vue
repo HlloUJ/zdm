@@ -24,6 +24,14 @@
                         placeholder="请输入大板名称/ID/编号"
                       />
                     </t-form-item>
+                    <t-form-item label="荒料编号">
+                      <t-input
+                        v-model="currentFilter.blockNo"
+                        clearable
+                        placeholder="请输入荒料编号"
+                        @enter="handleSearch"
+                      />
+                    </t-form-item>
                     <t-form-item label="品种">
                       <t-select v-model="currentFilter.variety" clearable filterable placeholder="请选择品种">
                         <t-option v-for="item in varietyOptions" :key="item" :label="item" :value="item" />
@@ -173,6 +181,7 @@
                       :slab-code="row.code ?? ''"
                     />
                   </template>
+                  <template #blockNo="{ row }">{{ row.blockNo || '-' }}</template>
                   <template #tenant="{ row }">
                     <div class="tenant-cell">
                       <span>{{ row.tenant }}</span>
@@ -491,17 +500,27 @@
                     />
                   </t-select>
                 </t-form-item>
-                <t-form-item label="库存" name="stock" required-mark>
+                <t-form-item v-if="productMode === 'create'" label="库存" name="stock" required-mark>
                   <DecimalInput
                     v-model="productForm.stock"
                     large-number
-                    :disabled="readonlyProductFields"
+                    :disabled="true"
                     :decimal-places="0"
-                    :input-props="stockInputProps"
                     theme="normal"
                     placeholder="请输入库存"
-                    @change="handleStockChange"
-                    @keydown="handleStockKeydown"
+                  />
+                </t-form-item>
+                <t-form-item
+                  label="荒料编号"
+                  name="blockNo"
+                  v-bind="productErrors.field('blockNo')"
+                  required-mark
+                >
+                  <t-input
+                    v-model="productForm.blockNo"
+                    :disabled="readonlyProductFields"
+                    placeholder="请输入荒料编号"
+                    @change="clearSalesFieldError('blockNo')"
                   />
                 </t-form-item>
                 <t-form-item label="大板编号" name="sku" v-bind="productErrors.field('serialNo')">
@@ -807,7 +826,8 @@
       v-model:visible="confirmDialogVisible"
       :loading="saving"
       :function="buttonFunctionFor('stock', confirmState.type)"
-      :action="confirmAction"
+      :action="redirectSold ? '转入已售完' : confirmAction"
+      :title="redirectSold ? '无法放回仓库，是否转入“已售完”？' : undefined"
       object-type="大板"
       :object-name="confirmState.row?.name"
       @confirm="handleConfirmSubmit"
@@ -887,6 +907,7 @@
       v-model:visible="allBatchResultVisible"
       :result="allBatchResult"
       :operation="batchOperation"
+      :recycle-restore="batchOperation === '放回仓库'"
       object-type="大板"
     />
   </div>
@@ -908,7 +929,7 @@ import { batchRequestError } from '@/services/productBatchFeedback';
 import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';
 import { shelfProductsFromAll } from '@/services/productAllBatchShelf';
 import type { BatchShelfResult } from '@/services/operationsBatchShelf';
-const batchOperation = ref<'上架' | '删除'>('上架');
+const batchOperation = ref<'上架' | '删除' | '放回仓库'>('上架');
 const allBatchResultVisible = ref(false);
 const allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });
 import { useRoute } from 'vue-router';
@@ -982,6 +1003,7 @@ import {
   listSlabs,
   getSlabDetail,
   removeSlab,
+  restoreSupplySlabs,
   releaseTemporarySlabMedia,
   uploadSlabImage,
   updateSlab,
@@ -1167,7 +1189,6 @@ const uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>
 const pendingUploadedMediaIds = new Set<number>();
 const uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});
 const invalidMeasurementFields = reactive(new Set<MeasurementField>());
-const stockHasLeadingZero = ref(false);
 const uploadPreviewDialogVisible = ref(false);
 const uploadPreviewTitle = ref('');
 const uploadPreviewUrl = ref('');
@@ -1289,6 +1310,7 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     sourceStatus: record.sourceStatus,
     sourceMessage: record.sourceMessage,
     stock: record.stock,
+    blockNo: record.blockNo ?? '',
     sourceOffShelfRecords: record.sourceOffShelfRecords,
     supplierId: record.supplierId,
     varietyId: record.varietyId,
@@ -1392,6 +1414,7 @@ const confirmState = reactive<{
   row: null,
   content: '',
 });
+const redirectSold = computed(() => confirmState.type === 'restore' && confirmState.row?.stock === 0);
 const confirmAction = computed(() => {
   const actionMap: Record<ConfirmType, string> = {
     shelf: '上架',
@@ -1462,9 +1485,8 @@ const salesPriceRows = computed(() =>
   buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),
 );
 const partnerPriceRows = computed(() => salesPriceRows.value);
-const { isValidMeasurement, isValidSalesNumber, salesRules, stockInputProps, productRules } = createSlabFormRules(
+const { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(
   invalidMeasurementFields,
-  stockHasLeadingZero,
   cornerFields,
 );
 // Fixed pixel widths; update only when the tab action buttons change.
@@ -1480,6 +1502,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
+    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },
     { colKey: 'variety', title: '品种', width: 140 },
     { colKey: 'origin', title: '产地', width: 110 },
     { colKey: 'texture', title: '纹理', width: 110 },
@@ -1742,7 +1765,6 @@ const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
   uploadPreviewUrl.value = '';
   uploadPreviewType.value = 'image';
   invalidMeasurementFields.clear();
-  stockHasLeadingZero.value = false;
   if (row) fillProductForm(row);
   if (row?.image) {
     uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };
@@ -1779,24 +1801,6 @@ const clearProductFieldError = (field: keyof ProductForm) => {
 };
 const clearSalesFieldError = (field: string) => {
   salesFormRef.value?.clearValidate([field]);
-};
-const handleStockChange = (value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  const normalizedValue = String(value ?? '').trim();
-  stockHasLeadingZero.value = /^0\d+/.test(normalizedValue);
-  clearSalesFieldError('stock');
-};
-const handleStockKeydown = (
-  _value?: unknown,
-  context?: {
-    e?: KeyboardEvent;
-  },
-) => {
-  const event = context?.e;
-  if (!event || event.ctrlKey || event.metaKey || event.altKey) return;
-  const allowedKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
-  if (/^\d$/.test(event.key) || allowedKeys.includes(event.key)) return;
-  event.preventDefault();
 };
 const handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
   if (context?.type === 'props') return;
@@ -1850,6 +1854,7 @@ const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, pro
 const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({
   ...(!readonlyProductFields.value ? {
     serialNo: productForm.sku,
+    blockNo: productForm.blockNo,
     mainImageMediaId: uploadPreviews.main?.mediaId,
     scanImageMediaId: uploadPreviews.scan?.mediaId,
     designImageMediaId: uploadPreviews.design?.mediaId,
@@ -1895,14 +1900,13 @@ const handleProductSubmit = async () => {
   if (hasInvalidBaseInformation) {
     return rejectProductForm();
   }
-  const normalizedStock = String(productForm.stock ?? '').trim();
   const hasInvalidSalesPrice = false;
   const hasInvalidGuidePrice = false;
   const hasInvalidSalesInformation =
     !String(productForm.supplier ?? '').trim() ||
     !isValidSalesNumber(productForm.cost, 0) ||
-    stockHasLeadingZero.value ||
-    !/^[1-9]\d*$/.test(normalizedStock) ||
+    !productForm.blockNo.trim() ||
+    productForm.blockNo.trim().length > 100 ||
     hasInvalidSalesPrice ||
     hasInvalidGuidePrice;
   if (hasInvalidSalesInformation) {
@@ -1915,7 +1919,8 @@ const handleProductSubmit = async () => {
   const widthMm = toNumber(productForm.width);
   const thicknessMm = toNumber(productForm.height);
   const payload: Omit<SlabPayload, 'status'> = {
-    stock: Number(normalizedStock),
+    ...(productMode.value === 'create' ? { stock: 1 } : {}),
+    blockNo: productForm.blockNo.trim(),
     supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,
     varietyId: varietyIdByName(productForm.variety),
     originId: originIdByName(productForm.origin),
@@ -2135,8 +2140,11 @@ const handleBatchAction = async (action: BatchAction) => {
       adminFeedback.warning('请先选择大板');
       return;
     }
-    if (!(await canStartAction([...selectedKeys.value], 'restore'))) return;
-    openConfirm('batchRestore', null, '是否批量放回到仓库？');
+    openConfirm(
+      'batchRestore',
+      null,
+      `是否将选中的 ${selectedKeys.value.length} 片大板放回仓库？库存为 0 的大板将转入“已售完”。`,
+    );
     return;
   }
   if (action === 'batchPurge') {
@@ -2168,7 +2176,15 @@ const handleRowAction = async (action: RowAction, row: SlabItem) => {
   if (action === 'delete') {
     openConfirm('delete', row, `删除后大板将进入回收站，是否删除大板“${row.name}”？`);
   }
-  if (action === 'restore') openConfirm('restore', row, `是否放回仓库“${row.name}”？`);
+  if (action === 'restore') {
+    openConfirm(
+      'restore',
+      row,
+      row.stock === 0
+        ? `“${row.name}”的库存为 0。确认后，大板将移出回收站，转入“已售完”。`
+        : `是否放回仓库“${row.name}”？`,
+    );
+  }
   if (action === 'purge') openConfirm('purge', row, `彻底删除后无法恢复，是否彻底删除大板“${row.name}”？`);
   if (action === 'offShelf') openReasonDialog('offShelf', row);
 };
@@ -2187,17 +2203,35 @@ const handleConfirmSubmit = async () => {
   const type = confirmState.type;
   const row = confirmState.row;
   const selectedCount = selectedKeys.value.length;
-  const recycleIds = tableData.value.filter((item) => item.status === 'recycle').map((item) => item.id);
-  const selectedIdsBeforeWrite = [...selectedKeys.value];
+  let clearedCount = 0;
   saving.value = true;
   try {
     if (type === 'shelf' && row) await updateSlabStatus(row.id, 'selling');
     if (type === 'delete' && row) {
       await removeSlab(row.id);
     }
-    if (type === 'restore' && row) await updateSlabStatus(row.id, 'warehouse');
-    if (type === 'batchRestore') {
-      await updateSelectedSlabStatuses('warehouse');
+    if (type === 'restore' || type === 'batchRestore') {
+      if (type === 'restore' && !row) return;
+      const ids = row ? [row.id] : [...selectedKeys.value];
+      const result = await restoreSupplySlabs(ids, type === 'batchRestore' || row?.stock === 0);
+      selectedKeys.value = [];
+      closeConfirmDialog();
+      if (row) {
+        const failure = result.failures[0];
+        if (!failure) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });
+        else if (failure.code === 'MOVED_TO_SOLD_OUT') adminFeedback.warning('未放回仓库。' + failure.reason);
+        else if (failure.code === 'UNKNOWN') adminFeedback.warning(failure.reason);
+        else adminFeedback.error(failure.reason);
+      } else if (!result.failures.length) {
+        adminFeedback.success(`已放回仓库 ${result.successCount} 片大板`);
+      } else {
+        batchOperation.value = '放回仓库';
+        allBatchResult.value = result;
+        allBatchResultVisible.value = true;
+      }
+      await loadSlabs();
+      ensureCurrentPage();
+      return;
     }
     if (type === 'batchShelf' || type === 'batchDelete') {
       const ids = [...selectedKeys.value];
@@ -2228,26 +2262,22 @@ const handleConfirmSubmit = async () => {
       tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));
     }
     if (type === 'clearRecycle') {
-      await clearRecycleSlabs();
-      tableData.value = tableData.value.filter((item) => item.status !== 'recycle');
+      clearedCount = await clearRecycleSlabs();
+      await loadSlabs();
     }
     selectedKeys.value = [];
     ensureCurrentPage();
     closeConfirmDialog();
     if (type === 'delete' && row) adminFeedback.deleted(row.name);
     else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });
-    else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });
-    else if (type === 'batchRestore') {
-      adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });
-    } else if (type === 'purge' && row) {
+    else if (type === 'purge' && row) {
       adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });
     } else if (type === 'batchPurge') {
       adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });
     } else if (type === 'clearRecycle') {
-      adminFeedback.actionSuccess({ action: '清空回收站', target: `${recycleIds.length} 个大板` });
+      adminFeedback.actionSuccess({ action: '清空回收站', target: `${clearedCount} 个大板` });
     }
-    if (row && (type === 'delete' || type === 'shelf' || type === 'restore')) await refreshSlabItems([row.id]);
-    else if (type === 'batchRestore') await refreshSlabItems(selectedIdsBeforeWrite);
+    if (row && (type === 'delete' || type === 'shelf')) await refreshSlabItems([row.id]);
   } catch (error) {
     await loadSlabs();
     const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';
