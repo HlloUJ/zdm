@@ -35,9 +35,16 @@ function toggle(event: KeyboardEvent) {
 <style scoped>
 .os-choice {
   --td-comp-size-xs: var(--td-comp-size-m);
+  isolation: isolate;
+}
+.os-choice :deep(.t-switch__handle) {
+  z-index: 1;
+}
+.os-choice :deep(.t-switch__content) {
+  transition-property: opacity;
 }
 .os-off-label {
-  color: var(--td-text-color-secondary);
+  color: var(--td-text-color-placeholder);
 }
 .os-choice:focus-visible {
   outline: 2px solid var(--td-brand-color);
