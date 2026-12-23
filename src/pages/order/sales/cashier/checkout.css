@@ -8,7 +8,7 @@
 .cashier-checkout .section-title>span, .cashier-checkout .goods p, .cashier-checkout .amount span {color:var(--td-text-color-secondary)}
 .cashier-checkout .pair, .cashier-checkout .fields {display:grid;grid-template-columns:1fr 1fr;gap:24px 32px}
 .cashier-checkout .fields {grid-template-columns:1fr;margin-top:24px}
-.cashier-checkout .line {justify-content:space-between;gap:10px;padding:16px 0;border-bottom:1px solid var(--td-component-stroke)}
+.cashier-checkout .line {justify-content:space-between;gap:10px;padding:16px 0;border-bottom:1px dashed var(--td-component-stroke)}
 .cashier-checkout .goods .section-title {margin-bottom:4px}
 .cashier-checkout .goods .section-title span {margin-left:auto}
 .cashier-checkout .identity {gap:16px}

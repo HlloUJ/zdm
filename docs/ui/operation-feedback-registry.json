@@ -791,7 +791,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "37949458f5330d311a35c960b973d527ae607d8e3a60329b92aa527e7d955dd8",
+      "script": "726f2009e1ddfd4041614d002e154d5c818aa91a4c9958e580184081eb7cf474",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -874,11 +874,14 @@
         "drop → dropSpecValue($event, group.field, group.values, value.id)": "form",
         "drop → dropSpecValue($event, null, singleSpecs, item.id)": "form",
         "click → removeSpecValue(group.field, value.id)": "form",
-        "change → group.withImage = !!$event": "form",
         "preview → previewSpecImage(item.photo?.url, item.text)": "view",
         "preview → previewSpecImage(value.photo?.url, value.value)": "view",
         "remove → removeSpecImage(item)": "form",
-        "remove → removeSpecImage(value)": "form"
+        "remove → removeSpecImage(value)": "form",
+        "change → requestImageChange(group, !!$event)": "form",
+        "cancel → cancelImageRemoval": "view",
+        "close → cancelImageRemoval": "view",
+        "confirm → confirmImageRemoval": "form"
       }
     },
     "src/pages/login/index.vue": {
@@ -5148,7 +5151,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 316,
+      "patchCount": 323,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6538,6 +6541,34 @@
         {
           "before": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...buildFinishedProductPayload({\n",
           "after": "  expectedSpecRevision: editingProduct.value?.specRevision,\n  ...removedPhotoChanges(),\n  ...buildFinishedProductPayload({\n"
+        },
+        {
+          "before": "              </div>\n              <t-checkbox\n                :checked=\"group.withImage\"\n                :disabled=\"!!selectedImageGroup && selectedImageGroup !== group\"\n                :title=\"selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'\"\n                @change=\"group.withImage = !!$event\"\n              >添加图片</t-checkbox>\n            </div>\n",
+          "after": "              </div>\n              <t-checkbox\n                :key=\"group.withImage && imageRemovalVisible ? 'confirming' : 'editing'\"\n                :checked=\"group.withImage\"\n                :disabled=\"!!selectedImageGroup && selectedImageGroup !== group\"\n                :title=\"selectedImageGroup && selectedImageGroup !== group ? '请先取消「' + selectedImageGroup.name + '」的添加图片' : '添加图片'\"\n                @change=\"requestImageChange(group, !!$event)\"\n              >添加图片</t-checkbox>\n            </div>\n"
+        },
+        {
+          "before": "      </div>\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"specModeConfirmVisible\"\n",
+          "after": "      </div>\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"imageRemovalVisible\"\n      :confirmation=\"operationConfirmation('移除')\"\n      confirm-function=\"remove\"\n      header=\"是否移除本层规格图片？\"\n      cancel-btn=\"取消\"\n      @confirm=\"confirmImageRemoval\"\n      @cancel=\"cancelImageRemoval\"\n      @close=\"cancelImageRemoval\"\n    >\n      取消「{{ selectedImageGroup?.name }}」的添加图片或改选其他层后，保存规格将清空原层的图片。本次上传的图片也会取消填充。\n    </AdminDialog>\n    <AdminDialog\n      v-model:visible=\"specModeConfirmVisible\"\n"
+        },
+        {
+          "before": "  }\n};\nconst releasePendingProductMedia = (media: AdminMediaValue) => {\n  const mediaId = media.mediaId;\n  if (!mediaId || !pendingUploadedMediaIds.has(mediaId)) return;\n  pendingUploadedMediaIds.delete(mediaId);\n  void releaseTemporaryFinishedProductMedia(mediaId);\n};\nconst {\n",
+          "after": "  }\n};\nconst releasePendingProductMedia = (media: Pick<AdminMediaValue, 'mediaId'>) => {\n  const mediaId = media.mediaId;\n  if (!mediaId || !pendingUploadedMediaIds.has(mediaId)) return;\n  pendingUploadedMediaIds.delete(mediaId);\n  void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined);\n};\nconst {\n"
+        },
+        {
+          "before": "  dropSpecGroup,\n  selectedImageGroup,\n  selectedSpecGroups,\n  addSingleSpec,\n",
+          "after": "  dropSpecGroup,\n  selectedImageGroup,\n  requestImageChange,\n  imageRemovalVisible,\n  confirmImageRemoval,\n  cancelImageRemoval,\n  selectedSpecGroups,\n  addSingleSpec,\n"
+        },
+        {
+          "before": "  salesAttributeByKey,\n});\nconst specImageUploading = ref(0);\nconst openSpecDialog = (preserveCurrent: boolean | Event = false) => {\n",
+          "after": "  salesAttributeByKey,\n});\n// Release discarded batch uploads only if the edit form no longer needs them.\nwatch(\n  () => specDialogVisible.value\n    ? selectedImageGroup.value?.values.flatMap((value) => value.photo ? [value.photo.mediaId] : []) ?? []\n    : [],\n  (next, previous) => {\n    for (const mediaId of previous) {\n      if (!next.includes(mediaId) && !specRows.value.some((row) => row.specPhoto?.mediaId === mediaId)) {\n        releasePendingProductMedia({ mediaId });\n      }\n    }\n  },\n);\nconst specImageUploading = ref(0);\nconst openSpecDialog = (preserveCurrent: boolean | Event = false) => {\n"
+        },
+        {
+          "before": "    const active = 'text' in item\n      ? singleSpecs.value.includes(item)\n      : specGroups.some((group) => group.field === field && group.values.includes(item));\n    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);\n    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    if ('mixedPhotos' in item) item.mixedPhotos = false;\n    item.imageUploaded = true;\n  } catch (error) {\n",
+          "after": "    const active = 'text' in item\n      ? singleSpecs.value.includes(item)\n      : selectedImageGroup.value?.field === field && selectedImageGroup.value.values.includes(item);\n    if (!active || !specDialogVisible.value || !media.mediaId) return releasePendingProductMedia(media);\n    item.photo = { field, mediaId: media.mediaId, url: media.url };\n    item.imageUploaded = true;\n  } catch (error) {\n"
+        },
+        {
+          "before": "  imagePreviewVisible.value = true;\n};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!target || !formPageVisible.value || saving.value) return false;\n    const current = specRows.value.find(item => item.id === target.id);\n    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n  };\n  return {\n    src, label, readonly: !target || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!target || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n",
+          "after": "  imagePreviewVisible.value = true;\n};\n// Use the same row boundaries as the table, including sparse and read-only rows.\nconst imageCells = computed(() => {\n  const cells = new Map<number, SpecRow[]>();\n  const colKey = confirmedImageField.value;\n  if (!colKey) return cells;\n  const rows = salesSpecRows.value;\n  for (let rowIndex = 0; rowIndex < rows.length;) {\n    const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey } });\n    const members = rows.slice(rowIndex, rowIndex + rowspan).filter((row) => !row.removedSpec);\n    if (members.length) cells.set(rows[rowIndex].id, members);\n    rowIndex += Math.max(1, rowspan);\n  }\n  return cells;\n});\nconst listPicture = (row: SpecRow, field: string) => {\n  const targets = row.removedSpec ? [] : field === 'specText' ? [row] : imageCells.value.get(row.id) ?? [];\n  const photo = row.specPhoto ?? targets.find((member) => member.specPhoto?.field === field)?.specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!targets.length || !formPageVisible.value || saving.value) return false;\n    const current = new Set(specRows.value);\n    if (targets.some((member) => !current.has(member))) return false;\n    if (field !== 'specText' && field !== confirmedImageField.value) return false;\n    for (const member of targets) member.specPhoto = image;\n    return true;\n  };\n  return {\n    src, label, readonly: !targets.length || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!targets.length || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n"
         }
       ]
     },
@@ -14526,6 +14557,42 @@
       "beforeChanges": {
         "src/pages/finished-stock/management/components/ProductDetail.vue": "c1084fd34fd2d3719945316610a668dafa3f3692890606a4547a719e4c023665"
       }
+    },
+    {
+      "source": "src/pages/order/sales/cashier/Cashier.vue",
+      "sha256": "2e4e7aa9d5b2372ea9496f0e65d561734b2d5f7c3bf109d2e30be398a90d8817",
+      "pages": {
+        "src/pages/order/sales/cashier/Cashier.vue": {
+          "script": "69c6aeff2f1faea704cabe513f4f93871caee2e9dbdd5b1b3deb6e4be178c63b",
+          "actions": {
+            "add → addManualEntry": "form",
+            "add → addSpec": "view",
+            "back → reviewOpen = false": "view",
+            "click → applySearch(query)": "query",
+            "click → emit('exit')": "view",
+            "confirm → confirmOrder": "form",
+            "customize → setCustomization": "form",
+            "drag-end → clearDrag": "view",
+            "drag-leave → leaveDropZone($event, 'selected')": "view",
+            "drag-over → allowDrop($event, 'selected')": "view",
+            "drag-start → startCatalogDrag": "view",
+            "drag-start → startOrderDrag": "view",
+            "dragleave → leaveDropZone($event, 'catalog')": "view",
+            "dragover → allowDrop($event, 'catalog')": "view",
+            "drop → dropSpec($event, 'catalog')": "form",
+            "drop-spec → dropSpec($event, 'selected')": "form",
+            "manual-add → openManualDialog": "form",
+            "quantity → setOrderQuantity": "form",
+            "remove → remove": "view",
+            "review → startReview": "query",
+            "search → applySearch": "query",
+            "select → selectSearchProduct": "query",
+            "confirm → returnToCashier": "view",
+            "update → updateLine": "query"
+          }
+        }
+      },
+      "beforeChanges": {}
     }
   ]
 }

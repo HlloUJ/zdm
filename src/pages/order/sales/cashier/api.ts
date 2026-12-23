@@ -1,7 +1,6 @@
-import defaultProductImage from '@/pages/store-services/default-image.png';
 import type { ConfirmationIssue } from '@/services/storeSalesOrders';
 import { request } from '@/services/http';
-import type { OrderLine, Product } from './model';
+import { catalogPicture, type OrderLine, type Product } from './model';
 
 const orderPath = '/store/sales-orders';
 const imagePath = orderPath + '/cashier/images';
@@ -10,8 +9,7 @@ type CatalogProduct = Omit<Product, 'picture'> & { imageUrl: string | null };
 function toProduct(product: CatalogProduct): Product {
   return {
     ...product,
-    picture: product.imageUrl ? { url: product.imageUrl }
-      : product.kind === '服务' ? { icon: 'install' } : { url: defaultProductImage },
+    picture: catalogPicture(product),
   };
 }
 
@@ -92,7 +90,7 @@ export async function loadSalesOrder(context: string, id: string, signal: AbortS
         copiedLineId: action === 'copy' && !product ? lineId : undefined,
         productId: product ?? undefined, specId: spec ?? undefined, kind,
         imageUrl,
-        picture: line.specImageUrl ? { url: line.specImageUrl } : imageUrl ? { url: imageUrl } : kind === '服务' ? { icon: 'install' } : { url: defaultProductImage },
+        picture: catalogPicture({ kind, imageUrl, specImageUrl: line.specImageUrl }),
         fixedQuantity: kind === '服务' || (!product && !line.manualEntry),
         quantityLimit: 2_147_483_647,
       };

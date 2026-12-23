@@ -64,6 +64,7 @@ describe('销售规格图片', () => {
     d.confirmCreateSpec();
     d.openSpecDialog(true);
     expect(d.selectedImageGroup.value?.field).toBe('attribute_1');
+    expect(style!.values.every((value) => !value.photo && !value.imageUploaded)).toBe(true);
     style!.values.reverse();
     height!.values.push({ id: 103, value: '90', imageUploaded: false });
     d.confirmCreateSpec();
@@ -72,8 +73,15 @@ describe('销售规格图片', () => {
       expect(row.specPhoto).toEqual(row.attribute_1 === '圆形' ? photo : undefined);
     }
     d.openSpecDialog(true);
-    style!.withImage = false;
-    height!.withImage = true;
+    d.requestImageChange(style!, false);
+    expect(d.imageRemovalVisible.value).toBe(true);
+    d.cancelImageRemoval();
+    expect(style!.withImage).toBe(true);
+    d.requestImageChange(style!, false);
+    d.confirmImageRemoval();
+    expect(style!.withImage).toBe(false);
+    expect(d.specRows.value.filter((row) => row.specPhoto)).toHaveLength(2);
+    d.requestImageChange(height!, true);
     const value = height!.values[0]!;
     value.photo = { ...photo, field: 'attribute_2', mediaId: 22 };
     d.confirmCreateSpec();
@@ -121,6 +129,77 @@ describe('销售规格图片', () => {
     expect(d.selectedImageGroup.value).toBeUndefined();
   });
 
+  it('第二层只批量覆盖本次上传的值，清除草稿、取消和重置不影响原图', () => {
+    const d = editor();
+    d.specMode.value = 'layered';
+    const [color, size] = d.specGroups;
+    const image = (mediaId: number) => ({ field: 'attribute_2', mediaId });
+    Object.assign(color!, { name: '颜色', selected: true, values: [{ id: 100, value: '胡桃色' }, { id: 101, value: '原木色' }] });
+    Object.assign(size!, { name: '尺寸', selected: true, withImage: true, values: [
+      { id: 102, value: '800', photo: image(1) }, { id: 103, value: '1000', photo: image(2) },
+    ] });
+    d.specGroups.push({ name: '款式', field: 'attribute_3', withImage: false, selected: true, values: [
+      { id: 104, value: '单盆', imageUploaded: false }, { id: 105, value: '双盆', imageUploaded: false },
+    ] });
+    const ids = () => d.specRows.value.map((row) => row.specPhoto?.mediaId);
+    d.confirmCreateSpec();
+    expect(ids()).toEqual([1,1,2,2,1,1,2,2]);
+    for (const [i, row] of d.specRows.value.entries()) {
+      if (i >= 4) row.specPhoto = image(i < 6 ? 3 : 4);
+    }
+    d.openSpecDialog(true);
+    expect(size!.values.map((value) => value.photo)).toEqual([undefined, undefined]);
+    size!.values[0]!.photo = image(5);
+    size!.values[1]!.photo = image(6);
+    size!.values[1]!.photo = undefined;
+    d.confirmCreateSpec();
+    expect(ids()).toEqual([5,5,2,2,5,5,4,4]);
+    d.openSpecDialog(true);
+    d.addSpecValue('款式');
+    d.specGroups[2]!.values[2]!.value = '台下盆';
+    d.confirmCreateSpec();
+    expect(ids()).toEqual([5,5,5,2,2,2,5,5,5,4,4,4]);
+    d.openSpecDialog(true);
+    expect(d.selectedImageGroup.value!.values.every(v => !v.photo)).toBe(true);
+    d.requestImageChange(d.selectedImageGroup.value!, false);
+    d.confirmImageRemoval();
+    d.closeSpecDialog();
+    expect(ids()).toEqual([5,5,5,2,2,2,5,5,5,4,4,4]);
+    d.openSpecDialog(true);
+    d.requestImageChange(d.selectedImageGroup.value!, false);
+    d.confirmImageRemoval();
+    d.resetSpecDialog();
+    expect(d.selectedImageGroup.value?.field).toBe('attribute_2');
+    d.requestImageChange(d.selectedImageGroup.value!, false);
+    d.confirmImageRemoval();
+    d.confirmCreateSpec();
+    expect(d.specRows.value.every(row => !row.specPhoto)).toBe(true);
+  });
+
+  it('第三层一次填充全部同款，按组合各自维护，再打开不回填', () => {
+    const d = editor();
+    d.specMode.value = 'layered';
+    d.specGroups.push({ field: 'attribute_3', name: '款式', selected: true, withImage: true, values: [] });
+    d.specGroups.forEach((group,i) => {
+      group.selected = true;
+      group.values = ['甲','乙'].map((value,j) => ({id: 100+i*2+j, value, imageUploaded:false}));
+    });
+    const field = 'attribute_3';
+    d.specGroups[2]!.values[0]!.photo = { field, mediaId: 7 };
+    d.confirmCreateSpec();
+    const ids = () => d.specRows.value.map(row => row.specPhoto?.mediaId);
+    expect(ids()).toEqual([7,undefined,7,undefined,7,undefined,7,undefined]);
+    d.specRows.value[0]!.specPhoto = { field, mediaId: 8 };
+    d.openSpecDialog(true);
+    expect(d.selectedImageGroup.value!.values[0]!.photo).toBeUndefined();
+    d.confirmCreateSpec();
+    expect(ids()).toEqual([8,undefined,7,undefined,7,undefined,7,undefined]);
+    d.openSpecDialog(true);
+    d.selectedImageGroup.value!.values[0]!.photo = { field, mediaId: 9 };
+    d.confirmCreateSpec();
+    expect(ids()).toEqual([9,undefined,9,undefined,9,undefined,9,undefined]);
+  });
+
   it('已删除的规格保留禁用的空图片位置，启用后可操作', async () => {
     const wrapper = mount(SpecPicture, {
       props: { list: true, readonly: true, src: '', label: '圆形', upload: async () => {} },
@@ -156,7 +235,7 @@ describe('销售规格图片', () => {
     wrapper.unmount();
   });
 
-  it('独立上传只拆分目标列，只读表格根据图片差异决定是否合并同名规格', () => {
+  it('可编辑图片列按上级组合合并，只读表格保留图片差异，已删除规格独立只读', () => {
     const row = { attribute_1: '圆形', attribute_2: '80', specPhoto: photo };
     const rows = [row, { ...row, specPhoto: { ...photo, mediaId: 22 } }, { ...row, specPhoto: undefined }];
     const fields = ['attribute_1', 'attribute_2', 'attribute_3'];
@@ -164,7 +243,16 @@ describe('销售规格图片', () => {
     expect(createSpecEditorCellSpan(rows, fields)(first).rowspan).toBe(1);
     expect(createSpecEditorCellSpan(rows, fields)({ rowIndex: 0, col: { colKey: 'attribute_2' } }).rowspan).toBe(3);
     expect(createSpecEditorCellSpan([row, row], fields)(first).rowspan).toBe(2);
-    expect(createSpecEditorCellSpan([row, row], fields, 'attribute_1')(first).rowspan).toBe(1);
+    expect(createSpecEditorCellSpan([row, row], fields, 'attribute_1')(first).rowspan).toBe(2);
+    expect(createSpecEditorCellSpan(rows, fields, 'attribute_1')(first).rowspan).toBe(3);
+    expect(createSpecEditorCellSpan([row, { ...row, removedSpec: {} }], fields, 'attribute_1')(first).rowspan).toBe(1);
+    const grid = ['胡桃色', '原木色'].flatMap((color) => ['800', '1000'].flatMap((size) =>
+      ['单盆', '双盆'].map((style) => ({ attribute_1: color, attribute_2: size, attribute_3: style }))));
+    for (const [level, field] of fields.entries()) {
+      const span = createSpecEditorCellSpan(grid, fields, field);
+      const sizes = grid.map((_, rowIndex) => span({ rowIndex, col: { colKey: field } }).rowspan).filter(Boolean);
+      expect(sizes).toEqual(Array(2 ** (level + 1)).fill(4 >> level));
+    }
   });
 
   it('只在对应列展示缩略图，点击打开该图，其他列和无图规格不占位', async () => {

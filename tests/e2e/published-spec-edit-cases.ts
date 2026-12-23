@@ -79,8 +79,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const table = page.locator('.spec-table-block .t-table');
       const thumbnails = table.locator('.spec-thumbnail');
       const thumb = cell.locator('.spec-thumbnail');
-      // A modal upload still fills every SKU with this value. Each SKU then owns its list control.
-      await expect(thumbnails).toHaveCount(layered ? 3 : 1);
+      // Three white SKUs share one editable first-level cell. The other color stays empty.
+      await expect(thumbnails).toHaveCount(1);
+      if (layered) {
+        await expect(table.locator('.list-picture')).toHaveCount(2);
+        await expect(table.locator('td:has(.spec-thumbnail)')).toHaveAttribute('rowspan', '3');
+      }
       await expect(thumb).toHaveAccessibleName(layered ? '查看白色大图' : '查看标准款大图');
       await thumb.click();
       const preview = page.locator('.zdm-media-preview:visible');
@@ -89,14 +93,17 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await thumb.hover();
       await page.locator('.list-actions:visible').getByText('删除', { exact: true }).click();
       await expect(thumb).toHaveCount(0);
-      await expect(thumbnails).toHaveCount(layered ? 2 : 0);
+      await expect(thumbnails).toHaveCount(0);
       const replacement = url + '-sku';
       await page.route('**' + replacement, route => route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
       await page.route('**/api/admin/*-products/media**', route =>
         route.fulfill({ json: { code: 0, data: { id: 502, url: replacement, mediaType: 'image', mimeType: 'image/png' } } }));
       await cell.locator('input[type=file]').setInputFiles('src/pages/store-services/default-image.png');
       await expect(thumb.locator('img')).toHaveAttribute('src', replacement);
-      if (layered) await expect(thumbnails.nth(1).locator('img')).toHaveAttribute('src', url);
+      if (layered) {
+        await expect(thumbnails).toHaveCount(1);
+        await expect(table.locator('.list-picture').last().locator('img')).toHaveCount(0);
+      }
       await page.getByRole('button', { name: '编辑规格', exact: true }).click();
       await waitForOpenedDialog(dialog);
       if (layered) await expect(picture.locator('img')).toHaveCount(0);
@@ -109,7 +116,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       if (layered) expect(specDimensions[0].withImage).toBe(true);
       for (const row of variants) {
         if (layered ? row.salesAttributes.attribute_2 === '白色' : row.id === 951) {
-          expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: row.id === 951 ? 502 : 501 });
+          expect(row.specImage).toEqual({ field: layered ? 'attribute_2' : 'specText', mediaId: 502 });
         } else {
           expect(row.specImage).toBeUndefined();
         }
@@ -349,6 +356,68 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       variantLabel: '未填写的规格', displayMode: 'single', stock: null, costPrice: null, peerVariantIndexes: [],
     })]);
     await expect(page.locator('.form-submit-bar')).toHaveCount(0);
+  });
+
+  test('supplier spec image batches only uploaded second-layer values and keeps the other merged cells', async ({ page }) => {
+    const dialog = await openEditor(page, 'layered', 3);
+    const table = page.locator('.spec-table-block');
+    const cells = table.locator('.list-picture');
+    const size = dialog.locator('.spec-group').nth(1);
+    const confirm = () => dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    const edit = async () => {
+      await page.getByRole('button', { name: '编辑规格', exact: true }).click();
+      await waitForOpenedDialog(dialog);
+      await expect(size.getByRole('checkbox')).toBeChecked();
+      await expect(size.locator('.picture img')).toHaveCount(0);
+    };
+    let id = 600;
+    const path = 'src/pages/store-services/default-image.png';
+    await page.route('**/api/admin/*-products/media**', (route) => {
+      if (route.request().method() === 'DELETE') return route.fulfill({ json: { code: 0 } });
+      id++;
+      return route.fulfill({ json: { code: 0, data: {
+        id, url: '/api/open/media/layer-' + id, mediaType: 'image', mimeType: 'image/png',
+      } } });
+    });
+    await page.route('**/api/open/media/layer-*', (route) => route.fulfill({ path }));
+    const upload = async (slot: Locator, expected: number) => {
+      await slot.locator('input[type=file]').setInputFiles(path);
+      await expect(slot.locator('img')).toHaveAttribute('src', '/api/open/media/layer-' + expected);
+    };
+    await waitForOpenedDialog(dialog);
+    await size.getByText('添加图片').click();
+    await expect(size.locator('.picture')).toHaveCount(2);
+    await upload(size.locator('.picture').first(), 601);
+    await confirm();
+    // Two white/large SKUs, one white/small and one black/small SKU.
+    await expect(cells).toHaveCount(3);
+    await expect(table.locator('td:has(.spec-thumbnail)')).toHaveAttribute('rowspan', '2');
+    await upload(cells.nth(1), 602);
+    await upload(cells.nth(2), 603);
+    await expect(cells.nth(1).locator('img')).toHaveAttribute('src', '/api/open/media/layer-602');
+    await edit();
+    await upload(size.locator('.picture').last(), 604);
+    await confirm();
+    await expect(cells.first().locator('img')).toHaveAttribute('src', '/api/open/media/layer-601');
+    await expect(cells.locator('img[src$="layer-604"]')).toHaveCount(2);
+    await edit();
+    await size.getByText('添加图片').click();
+    const warning = page.locator('.t-dialog').filter({ hasText: '是否移除本层规格图片？' });
+    await warning.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(size.getByRole('checkbox')).toBeChecked();
+    await size.getByText('添加图片').click();
+    await warning.getByRole('button', { name: '确认移除', exact: true }).click();
+    await expect(size.locator('.picture')).toHaveCount(0);
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(cells.locator('img[src$="layer-604"]')).toHaveCount(2);
+    const saving = page.waitForRequest(req => req.method() === 'PUT' && req.url().endsWith('products/95/edit'));
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    const { variants, specDimensions } = (await saving).postDataJSON();
+    expect(specDimensions[1].withImage).toBe(true);
+    expect(variants).toHaveLength(4);
+    for (const row of variants) {
+      expect(row.specImage).toEqual({field:'attribute_3', mediaId:row.salesAttributes.attribute_3 === '大号' ? 601 : 604});
+    }
   });
 
   test('supplier spec image on a repeated third-layer value belongs only to the selected SKU', async ({ page }) => {

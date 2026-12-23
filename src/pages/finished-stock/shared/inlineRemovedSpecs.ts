@@ -205,8 +205,9 @@ export function createSpecEditorCellSpan(rows: TableRowData[], fields: readonly 
   const values = rows.map((row) => fields.map((key) => layeredCellKey(row, key)));
   return ({ rowIndex, col }: SpecEditorCell) => {
     const field = col.colKey;
-    if (uploadField && field === uploadField) return { rowspan: 1, colspan: 1 };
     return layeredCellSpan(values, rowIndex, field == null ? -1 : fields.indexOf(field), (index) => {
+      // Writable cells follow the attribute path. Archived rows retain their own read-only image.
+      if (uploadField && field === uploadField) return rows[index].removedSpec ? index : 'active';
       const photo = rows[index].specPhoto;
       return photo?.field === field ? photo?.mediaId : undefined;
     });

@@ -1,12 +1,9 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreStockSaleDirectory;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -54,13 +51,12 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
   @Override
   public List<Listing> cashierListings(Kind kind, Set<Long> productIds) {
     if (productIds.isEmpty()) return List.of();
-    var images = specImages(kind, productIds);
     return switch (kind) {
       case FINISHED -> finished.bundleListings(productIds).stream()
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               listedSkus(p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
-                      image(images.get(p.productId()), s.skuId(), s.displayMode(), s.specGroupIds())))
+                      imageUrl(s.specImage())))
                   .toList(), p.specChanges())),
               state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
@@ -68,45 +64,16 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               listedSkus(p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
-                      image(images.get(p.productId()), s.skuId(), s.displayMode(), s.specGroupIds())))
+                      imageUrl(s.specImage())))
                   .toList(), p.specChanges())),
               state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
     };
   }
 
-  // Public SKU and group references are owned by the product. Only resolve this store's listings.
-  private Map<Long, Map<String, String>> specImages(Kind kind, Set<Long> productIds) {
-    var store = scopes.require();
-    String type = kind.name().toLowerCase(Locale.ROOT);
-    var result = new LinkedHashMap<Long, Map<String, String>>();
-    var args = new ArrayList<Object>(List.of(store.tenantId(), store.storeId(), kind.name() + "_PRODUCT"));
-    args.addAll(productIds);
-    jdbc.query("""
-        SELECT r.business_id, r.field_key, a.public_id
-        FROM store_%1$s_products l JOIN media_references r ON r.business_id=l.%1$s_product_id
-        JOIN media_assets a ON a.id=r.media_id AND a.access_level='public' AND a.media_type='image'
-          AND a.status<>'deleted'
-        WHERE l.tenant_id=? AND l.store_id=? AND r.business_domain=? AND r.reference_kind='BUSINESS'
-          AND (r.field_key LIKE 'specSku:%%' OR r.field_key LIKE 'specGroup:%%')
-          AND r.business_id IN (%2$s)
-        """.formatted(type, String.join(",", Collections.nCopies(productIds.size(), "?"))), row -> {
-          result.computeIfAbsent(row.getLong(1), ignored -> new LinkedHashMap<>())
-              .put(row.getString(2), "/api/open/media/" + row.getString(3));
-        }, args.toArray());
-    return result;
-  }
-
-  private static String image(Map<String, String> images, Long sku, String mode, Map<String, String> groups) {
-    if (images == null) return null;
-    if (!"layered".equals(mode)) return images.get("specSku:" + sku);
-    if (groups != null) {
-      for (var group : groups.values()) {
-        String url = images.get("specGroup:" + group);
-        if (url != null) return url;
-      }
-    }
-    return null;
+  // The store catalog has already resolved the SKU photo under the current store's scope.
+  private static String imageUrl(CatalogSpecImage image) {
+    return image == null ? null : image.url();
   }
 
   private static List<Sku> listedSkus(List<Sku> live, List<CatalogSpecChanges.Task> changes) {
