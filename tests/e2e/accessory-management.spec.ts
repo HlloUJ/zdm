@@ -2941,6 +2941,14 @@ for (const submittedBeforeCreation of [false, true]) {
     await quantity.press('ArrowDown');
     await expect(quantity).toHaveValue('0');
     await expect(table.locator('.quantity-editor .t-input__tips')).toHaveText('请输入大于0的整数');
+    const oversell = table.getByRole('switch', { name: /允许超卖/ });
+    await expect(oversell).toHaveAttribute('aria-checked', 'false');
+    await oversell.click();
+    await expect(oversell).toHaveAttribute('aria-checked', 'true');
+    await expect(quantity).toHaveValue('0');
+    await expect(table.locator('.quantity-editor .t-input__tips')).toHaveCount(0);
+    await oversell.click();
+    await expect(table.locator('.quantity-editor .t-input__tips')).toHaveText('请输入大于0的整数');
     await quantity.fill('1');
     await expect(table.locator('.quantity-editor .t-input__tips')).toHaveCount(0);
     await table.getByPlaceholder('请选择销售属性1（共享）', { exact: true }).click();

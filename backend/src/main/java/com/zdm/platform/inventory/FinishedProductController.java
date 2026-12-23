@@ -196,7 +196,10 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
       throw new org.springframework.security.access.AccessDeniedException("下架必须使用下架操作");
     }
     if (isSupplyChain()) {
-      String sourceStatus = existing.getSourceStatus();
+      String sourceStatus = existing.effectiveState(true);
+      if ("soldOut".equals(sourceStatus) && !editForm && sourceStatus.equals(product.getStatus())) {
+        throw new IllegalArgumentException("请在已售完列表执行编辑、放回仓库或上架");
+      }
       String permissionScope = scope(existing.effectiveState(true));
       boolean differentStatus = !java.util.Objects.equals(sourceStatus, product.getStatus());
       if (!editForm && differentStatus) {
@@ -316,6 +319,7 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
   }
 
   private void requireProductFormPermission() {
+    if (isSupplyChain() && permissionGuard.hasPermission(permission("sold-out", "edit"))) { return; }
     permissionGuard.requireAnyPermission(prefix() + ".create", prefix() + ".edit",
         prefix() + ".publish",
         permission("warehouse", "edit"), permission("selling", "edit"));

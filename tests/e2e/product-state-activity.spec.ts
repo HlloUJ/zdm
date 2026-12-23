@@ -260,6 +260,14 @@ for (const surface of surfaces) {
             record.stateOperatorName = `真实入库人${record.id}`;
             record.stateOperatedAt = '2026-10-27T06:01:27.644508Z';
           }
+          if (surface.client === 'supply-chain' && surface.kind !== 'slab') {
+            expect(path).toBe(`/api/admin/${endpoint}/source-recovery`);
+            expect(payload.source).toBe('recycle');
+            expect(ids).toEqual(batch ? [802, 801] : [801]);
+            return route.fulfill({
+              json: { code: 0, data: { total: ids.length, successCount: ids.length, failureCount: 0, failures: [] } },
+            });
+          }
           return route.fulfill({
             json: {
               code: 0,

@@ -63,7 +63,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     values.put("商家编码", product.getSku());
     values.put("供应商", name("suppliers", product.getSupplierId()));
     values.put("总库存", product.getTotalStock());
-    values.put("状态", supplyChain ? product.getSourceStatus() : product.getStatus());
+    values.put("状态", supplyChain ? product.effectiveState(true) : product.getStatus());
     values.put("发布类型", product.getPublisherType());
     values.put("创建人", product.getCreatedByName());
     values.put("创建时间", product.getCreatedAt());

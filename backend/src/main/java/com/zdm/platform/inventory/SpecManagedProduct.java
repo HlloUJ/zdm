@@ -12,6 +12,23 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
   private boolean firstShelved;
   @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+  private boolean supplySoldOut;
+  @TableField(exist = false)
+  private boolean oversellWithoutDetails;
+
+  public abstract List<? extends CatalogSpecVariant> getVariants();
+
+  void loadSupplyAvailability(boolean enabled) { oversellWithoutDetails = enabled; }
+
+  @Override
+  public String effectiveState(boolean supply) {
+    if (!supply) { return super.effectiveState(false); }
+    boolean available = !Integer.valueOf(0).equals(inventoryQuantity())
+        || (getVariants() == null ? oversellWithoutDetails : SupplyAvailability.allowsOversell(getVariants()));
+    return SupplyAvailability.state(getSourceStatus(), supplySoldOut, available);
+  }
+
+  @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
   private long specRevision;
   @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
   private long operationsSpecRevision;
@@ -48,6 +65,10 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
   public void setDeletedSpecDrafts(List<DeletedSpecDraft> value) { deletedSpecDrafts = value == null ? List.of() : value; }
   @JsonProperty(access = JsonProperty.Access.READ_ONLY)
   public List<CatalogSpecChanges.Task> getSpecChanges() { return specChanges; }
+  void presentSupplyChanges(List<CatalogSpecChanges.Task> value) {
+    // Zero-stock products can still be edited on the supply side.
+    specChanges = List.of("warehouse", "selling", "soldOut").contains(getSourceStatus()) ? List.copyOf(value) : List.of();
+  }
   void presentChanges(List<CatalogSpecChanges.Task> value) {
     specChanges = List.of("warehouse", "selling").contains(effectiveState(false)) ? List.copyOf(value) : List.of();
   }

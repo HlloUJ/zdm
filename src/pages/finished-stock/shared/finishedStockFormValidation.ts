@@ -44,8 +44,15 @@ export function isValidSourceSpecCost(row: SpecRow, product?: StockItem | null) 
 }
 
 export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {
-  const previous = publishedVariant(row, product);
-  return isPositiveIntegerQuantity(row.quantity) || (previous != null && previous.stock === row.quantity);
+  if (isPositiveIntegerQuantity(row.quantity)) return true;
+  if (row.quantity !== 0) return false;
+  return row.allowOversell === true ||
+    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);
+}
+
+export function validBatchQuantity(quantity: number | null, rows: SpecRow[], allowOversell?: boolean) {
+  return quantity == null || isPositiveIntegerQuantity(quantity) ||
+    (quantity === 0 && rows.every((row) => allowOversell ?? row.allowOversell === true));
 }
 
 function priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {
@@ -139,7 +146,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
           : isValidSpecQuantity(row.quantity),
       ),
       tab: 'sales',
-      message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',
+      message: client === 'supply-chain' ? '请填写整数数量，不允许超卖时数量应大于 0' : '请输入每条规格大于 0 的数量',
     },
     {
       valid: !missingSalesAttribute,
