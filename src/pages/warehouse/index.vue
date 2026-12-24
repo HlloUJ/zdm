@@ -26,9 +26,8 @@
         >
           <template #manager="{ row }">{{ row.manager || '-' }}</template>
           <template #contactPhone="{ row }">{{ row.contactPhone || '-' }}</template>
-          <template #remark="{ row }">{{ row.remark || '-' }}</template>
           <template #createdByName="{ row }">{{ row.createdByName || '-' }}</template>
-          <template #createdAt="{ row }">{{ formatProductDateTime(row.createdAt) }}</template>
+          <template #createdAt="{ row }">{{ formatStoreRuleDateTime(row.createdAt) }}</template>
           <template #status="{ row }">
             <t-tag :theme="row.status === 'enabled' ? 'success' : 'danger'" variant="light">
               {{ row.status === 'enabled' ? '启用' : '停用' }}
@@ -51,6 +50,18 @@
                 </template>
                 {{ row.status === 'enabled' ? '停用' : '启用' }}
               </t-link>
+              <t-link
+                v-if="can('delete')"
+                hover="color"
+                :theme="buttonTheme('delete')"
+                :disabled="operations.pending('delete:' + row.id)"
+                @click="checkDelete(row)"
+              >
+                <template #prefix-icon>
+                  <t-loading v-if="operations.checkingIndicator('delete:' + row.id)" size="small" />
+                </template>
+                删除
+              </t-link>
             </t-space>
           </template>
         </AdminListPage>
@@ -65,7 +76,7 @@
       :data="draft"
       :confirm-btn="{ loading: saving }"
       :cancel-btn="{ disabled: saving }"
-      :close-on-overlay-click="false"
+      :close-on-overlay-click="!saving"
       :close-on-esc-keydown="!saving"
       @update:visible="closeEditor"
       @confirm="save"
@@ -115,6 +126,19 @@
       @update:visible="closeStatus"
       @confirm="confirmStatus"
     />
+    <AdminConfirmDialog
+      v-if="deleting"
+      :visible="true"
+      action="删除"
+      function="delete"
+      object-type="仓库"
+      :object-name="deleting.name + '（' + deleting.code + '）'"
+      :loading="saving"
+      :close-on-overlay-click="!saving"
+      :close-on-esc-keydown="!saving"
+      @update:visible="closeDelete"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>
 
@@ -141,14 +165,16 @@ import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
 import {
   changeWarehouseStatus,
+  checkWarehouseDelete,
   checkWarehouseStatus,
+  deleteWarehouse,
   listWarehouses,
   saveWarehouse,
   type Warehouse,
   type WarehouseProfile,
 } from '@/services/warehouses';
 import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions';
-import { formatProductDateTime } from '@/utils/formatProductDateTime';
+import { formatStoreRuleDateTime } from '@/utils/formatStoreRuleDateTime';
 import { useFormFeedback } from '@/utils/formValidation';
 import { useServerFields } from '@/utils/serverFieldValidation';
 import { rejectFormSubmission } from '@/utils/submitValidation';
@@ -166,18 +192,18 @@ const fields: ListFilter[] = [
 const columns = computed<PrimaryTableCol[]>(() => {
   const result: PrimaryTableCol[] = [
     listRowNumberColumn(),
-    { colKey: 'name', title: '仓库名称', width: 170, ellipsis: true },
     { colKey: 'code', title: '仓库编号', width: 140, ellipsis: true },
-    { colKey: 'address', title: '仓库地址', minWidth: 220, ellipsis: true },
+    { colKey: 'name', title: '仓库名称', width: 170, ellipsis: true },
+    { colKey: 'address', title: '仓库地址', minWidth: 220, ellipsis: { placement: 'bottom' } },
     { colKey: 'manager', title: '仓库负责人', width: 125, ellipsis: true },
     { colKey: 'contactPhone', title: '联系电话', width: 145, ellipsis: true },
     { colKey: 'status', title: '启用状态', width: 100 },
-    { colKey: 'remark', title: '备注', width: 155, ellipsis: true },
     { colKey: 'createdByName', title: '创建人', width: 110, ellipsis: true },
     { colKey: 'createdAt', title: '创建时间', width: 175 },
   ];
-  if (can('edit') || can('toggle-status')) {
-    result.push({ colKey: 'operation', title: '操作', width: can('edit') && can('toggle-status') ? 125 : 85, fixed: 'right' });
+  const actions = ['edit', 'toggle-status', 'delete'].filter(can);
+  if (actions.length) {
+    result.push({ colKey: 'operation', title: '操作', width: 45 + 40 * actions.length, fixed: 'right' });
   }
   return result;
 });
@@ -334,11 +360,48 @@ async function confirmStatus() {
   });
 }
 
+const deleting = ref<Warehouse>();
+function checkDelete(row: Warehouse) {
+  return operations.check('delete:' + row.id, () => checkWarehouseDelete(row.id), (fresh) => {
+    if (fresh?.id !== row.id || fresh.name !== row.name || fresh.code !== row.code) {
+      adminFeedback.warning('仓库资料已变化，请重新操作');
+      return reload();
+    }
+    deleting.value = fresh;
+  });
+}
+function closeDelete(value: boolean) {
+  if (!value && !saving.value) deleting.value = undefined;
+}
+async function confirmDelete() {
+  const row = deleting.value;
+  if (!row || saving.value) return;
+  await operations.execute('delete:' + row.id, async (current) => {
+    saving.value = true;
+    try {
+      const removed = await deleteWarehouse(row.id);
+      if (!current()) return;
+      if (removed !== true) {
+        adminFeedback.error('删除仓库失败');
+        return;
+      }
+      deleting.value = undefined;
+      adminFeedback.deleted(row.name);
+      await reload();
+    } catch (error) {
+      if (current()) adminFeedback.actionError({ action: '删除', target: row.name, error });
+    } finally {
+      saving.value = false;
+    }
+  });
+}
+
 watch(getLoginUser, () => {
   content.cancel();
   rows.value = [];
   visible.value = false;
   target.value = undefined;
+  deleting.value = undefined;
   if (can('view')) void reset();
 }, { immediate: true });
 </script>

@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
 
 const path = '/supply-chain/warehouse-management';
-const grants = ['view', 'create', 'edit', 'toggle-status'].map(action => 'supply-chain.warehouse-management.' + action);
-const labels = ['查看', '新增', '编辑', '停用/启用'];
+const grants = ['view', 'create', 'edit', 'toggle-status', 'delete'].map(action => 'supply-chain.warehouse-management.' + action);
+const labels = ['查看', '新增', '编辑', '停用/启用', '删除'];
 const warehouse = {
   id: 1, code: 'GZ-01', name: '广州中心仓', manager: '李经理',
   regionCode: '440113', region: '广东省广州市番禺区', detailAddress: '南村镇工业路1号', address: '广东省广州市番禺区南村镇工业路1号',
@@ -40,7 +40,7 @@ test('warehouse list, search, validation, edit and status use the actual page co
   const main = page.getByRole('main');
   await expect(main.getByText('广州中心仓', { exact: true })).toBeVisible();
   await expect(main.getByText('王明', { exact: true })).toBeVisible();
-  await expect(main.getByText('2026/01/02 11:04')).toBeVisible();
+  await expect(main.getByText('2026/01/02 03:04')).toBeVisible();
   await main.getByRole('button', { name: '新增' }).click();
   const form = page.locator('.t-dialog:visible');
   await form.getByRole('button', { name: '确认新增' }).click();
@@ -110,13 +110,122 @@ test('editing a legacy warehouse preserves the original address and asks for the
   await expect(form.getByText('请选择省市区', { exact: true })).toBeVisible();
 });
 
+test('warehouse columns and address tooltip use the correct order, placement and local creation time', async ({ page }) => {
+  await login(page, grants);
+  const address = '湖北省十堰市张湾区张湾大道100号工业园北门一楼收货处';
+  const record = { ...warehouse, address, createdAt: '2026-12-24T14:03:12.030' };
+  await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [record] } }));
+  await page.goto(path);
+  const main = page.getByRole('main');
+  await expect(main.locator('thead tr').first().locator('th')).toHaveText([
+    '序号', '仓库编号', '仓库名称', '仓库地址', '仓库负责人', '联系电话', '启用状态', '创建人', '创建时间', '操作',
+  ]);
+  await expect(main.getByText('2026/12/24 14:03', { exact: true })).toBeVisible();
+  await expect(main.getByText('南门', { exact: true })).toHaveCount(0);
+  const cell = main.locator('tbody td').nth(3);
+  await expect(cell).toContainText(address);
+  await cell.hover();
+  const tip = page.locator('.t-popup__content:visible').filter({ hasText: address });
+  await expect(tip).toBeVisible();
+  await expect.poll(async () => (await tip.boundingBox())!.y).toBeGreaterThan((await cell.boundingBox())!.y + 20);
+});
+
+test('warehouse editor closes on the overlay and reports a name conflict on the name field', async ({ page }) => {
+  await login(page, grants);
+  let writes = 0;
+  await page.route('**/api/admin/warehouses**', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { code: 0, data: [warehouse] } });
+    writes++;
+    return route.fulfill({
+      status: 400, headers: { 'X-Zdm-Invalid-Field': 'name' },
+      json: { code: 400, message: '仓库名称已存在', data: null },
+    });
+  });
+  await page.goto(path);
+  const main = page.getByRole('main');
+  const dialog = page.locator('.t-dialog:visible');
+  const overlay = page.locator('.t-dialog__position').filter({ has: dialog });
+  await main.getByRole('button', { name: '新增' }).click();
+  await dialog.getByPlaceholder('请输入仓库名称').fill('未提交的新仓');
+  await overlay.click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toHaveCount(0);
+  await main.getByText('编辑', { exact: true }).click();
+  await expect(dialog.getByPlaceholder('请输入备注')).toHaveValue('南门');
+  await dialog.getByPlaceholder('请输入仓库名称').fill('已存在的仓库');
+  await dialog.getByRole('button', { name: '确认保存' }).click();
+  const field = dialog.locator('.t-form__item').filter({ has: page.getByPlaceholder('请输入仓库名称') });
+  await expect(field.getByText('仓库名称已存在')).toBeVisible();
+  await dialog.getByPlaceholder('请输入仓库名称').fill('另一个仓库');
+  await expect(field.getByText('仓库名称已存在')).toHaveCount(0);
+  await overlay.click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(1);
+});
+
+test('deleting one warehouse checks its identity, allows overlay cancellation and refreshes a short last page', async ({ page }) => {
+  await login(page, [grants[0], grants[4]]);
+  const rows = Array.from({ length: 11 }, (_, i) => ({ ...warehouse, id: i + 1, code: 'GZ-' + (11 - i) }));
+  let checks = 0;
+  const removed: string[] = [];
+  await page.route('**/api/admin/warehouses**', route => {
+    const req = route.request();
+    if (req.url().endsWith('/11/delete-check')) {
+      checks++;
+      return route.fulfill({ json: { code: 0, data: rows[10] } });
+    }
+    if (req.method() === 'DELETE') {
+      removed.push(new URL(req.url()).pathname);
+      rows.pop();
+      return route.fulfill({ json: { code: 0, data: true } });
+    }
+    return route.fulfill({ json: { code: 0, data: rows } });
+  });
+  await page.goto(path);
+  const main = page.getByRole('main');
+  await expect(main.locator('tbody tr')).toHaveCount(10);
+  await expect(main.getByText(/^(新增|编辑|停用)$/)).toHaveCount(0);
+  await main.locator('.t-pagination__btn-next').click();
+  await expect(main.locator('tbody tr')).toHaveCount(1);
+  const dialog = page.locator('.t-dialog:visible');
+  await main.getByText('删除', { exact: true }).click();
+  await expect(dialog).toContainText('广州中心仓（GZ-1）');
+  await page.locator('.t-dialog__position').filter({ has: dialog }).click({ position: { x: 5, y: 5 } });
+  await expect(dialog).toHaveCount(0);
+  expect(removed).toEqual([]);
+  await main.getByText('删除', { exact: true }).click();
+  await dialog.getByRole('button', { name: '确认删除' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(main.locator('tbody tr')).toHaveCount(10);
+  await expect(main.getByText('GZ-1', { exact: true })).toHaveCount(0);
+  expect(checks).toBe(2);
+  expect(removed).toEqual(['/api/admin/warehouses/11']);
+});
+
+test('a changed or rejected warehouse never opens the delete confirmation', async ({ page }) => {
+  await login(page, grants);
+  let checks = 0;
+  await page.route('**/api/admin/warehouses**', route => {
+    if (!route.request().url().endsWith('/delete-check')) return route.fulfill({ json: { code: 0, data: [warehouse] } });
+    if (++checks === 1) return route.fulfill({ json: { code: 0, data: { ...warehouse, code: 'NEW' } } });
+    return route.fulfill({ status: 403, json: { code: 403, message: '无权操作', data: null } });
+  });
+  await page.goto(path);
+  const link = page.getByRole('main').getByText('删除', { exact: true });
+  await link.click();
+  await expect(page.getByText('仓库资料已变化，请重新操作')).toBeVisible();
+  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+  await link.click();
+  await expect(page.getByText('操作条件检查失败，请稍后重试')).toBeVisible();
+  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+});
+
 test('view-only warehouse access has neither row actions nor selection', async ({ page }) => {
   await login(page, [grants[0]]);
   await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [warehouse] } }));
   await page.goto(path);
   const main = page.getByRole('main');
   await expect(main.getByText('广州中心仓', { exact: true })).toBeVisible();
-  await expect(main.getByText(/^(新增|编辑|停用|操作)$/)).toHaveCount(0);
+  await expect(main.getByText(/^(新增|编辑|停用|删除|操作)$/)).toHaveCount(0);
   await expect(main.getByRole('checkbox')).toHaveCount(0);
 });
 

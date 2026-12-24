@@ -10,7 +10,7 @@ import {
 
 const prefix = 'supply-chain.warehouse-management';
 const path = '/supply-chain/warehouse-management';
-const grants = ['view', 'create', 'edit', 'toggle-status'].map(action => prefix + '.' + action);
+const grants = ['view', 'create', 'edit', 'toggle-status', 'delete'].map(action => prefix + '.' + action);
 const user: LoginUser = {
   id: 1, clientCode: 'supply-chain', roles: ['EMPLOYEE'], name: '测试员', phone: '', permissions: [grants[0]],
 };
@@ -35,7 +35,7 @@ describe('供应链仓库管理', () => {
       expect(menu.pages[0]).toMatchObject({ value: prefix, label: '仓库管理', tabs: [] });
       const rows = collectFunctionCatalogRows(matches[0]);
       expect(rows).toHaveLength(1);
-      expect(rows[0].actions).toEqual(['查看', '新增', '编辑', '停用/启用'].map((label, index) => ({
+      expect(rows[0].actions).toEqual(['查看', '新增', '编辑', '停用/启用', '删除'].map((label, index) => ({
         label, value: grants[index],
       })));
     }

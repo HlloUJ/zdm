@@ -102,6 +102,7 @@ export const supplyWarehouseModule: FunctionModule = {
             { label: '新增', value: warehousePage + '.create' },
             { label: '编辑', value: warehousePage + '.edit' },
             { label: '停用/启用', value: warehousePage + '.toggle-status' },
+            { label: '删除', value: warehousePage + '.delete' },
           ],
         },
       ],

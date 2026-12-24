@@ -1,6 +1,7 @@
 package com.zdm.platform.warehouse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,6 +17,9 @@ import com.zdm.platform.auth.AuthAccountMapper;
 import com.zdm.platform.security.SessionTokenService;
 import com.zdm.platform.support.MySqlTestDatabase;
 import com.zdm.platform.support.SpringContainerTestSupport;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.junit.jupiter.api.Test;
@@ -26,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -39,7 +44,8 @@ class WarehouseApiTest extends SpringContainerTestSupport {
   private static final String PATH = "/api/admin/warehouses";
   private static final String PREFIX = "supply-chain.warehouse-management.";
   private static final String VIEW = PREFIX + "view";
-  private static final String ALL = String.join(",", VIEW, PREFIX + "create", PREFIX + "edit", PREFIX + "toggle-status");
+  private static final String WITHOUT_DELETE = String.join(",", VIEW, PREFIX + "create", PREFIX + "edit", PREFIX + "toggle-status");
+  private static final String ALL = WITHOUT_DELETE + "," + PREFIX + "delete";
   private static final String PROFILE = """
       {"name":" 广州中心仓 ","code":" GZ-01 ","regionCode":"440113","region":"广东省广州市番禺区",
        "detailAddress":" 南村镇工业路1号 ","manager":"李经理",
@@ -162,6 +168,68 @@ class WarehouseApiTest extends SpringContainerTestSupport {
   }
 
   @Test
+  void checksNamesOnCreateAndRenameIncludingDisabledRowsAndExcludesTheCurrentId() throws Exception {
+    long first = create().get("id").asLong();
+    jdbc.update("UPDATE supply_warehouses SET status='disabled' WHERE id=?", first);
+    String other = PROFILE.replace("GZ-01", "GZ-02");
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(other))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "name"))
+        .andExpect(jsonPath("$.message").value("仓库名称已存在"));
+    String unique = other.replace("广州中心仓", "佛山中心仓");
+    var response = mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(unique))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    String second = PATH + "/" + json.readTree(response.getContentAsByteArray()).at("/data/id").asLong();
+    mvc.perform(put(second).header("Authorization", token).contentType("application/json").content(other))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "name"));
+    mvc.perform(put(second).header("Authorization", token).contentType("application/json").content(unique))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("佛山中心仓"));
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void concurrentCreatesWithTheSameNameOnlyPersistOnce() throws Exception {
+    var ready = new CountDownLatch(2);
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      var calls = java.util.List.of("RACE-1", "RACE-2").stream().map(code -> workers.submit(() -> {
+        ready.countDown();
+        assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+        return mvc.perform(post(PATH).header("Authorization", token).contentType("application/json")
+            .content(PROFILE.replace("广州中心仓", "并发仓").replace("GZ-01", code))).andReturn().getResponse();
+      })).toList();
+      var first = calls.get(0).get(15, TimeUnit.SECONDS);
+      var second = calls.get(1).get(15, TimeUnit.SECONDS);
+      assertThat(java.util.List.of(first.getStatus(), second.getStatus())).containsExactlyInAnyOrder(200, 400);
+      assertThat((first.getStatus() == 400 ? first : second).getHeader("X-Zdm-Invalid-Field")).isEqualTo("name");
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_warehouses WHERE name='并发仓'", Integer.class)).isOne();
+    } finally {
+      jdbc.update("DELETE FROM supply_warehouses WHERE code IN ('RACE-1','RACE-2')");
+    }
+  }
+
+  @Test
+  void deletionRechecksPermissionAndOnlyRemovesTheChosenIdEvenForIdenticalLegacyNames() throws Exception {
+    long id = create().get("id").asLong();
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('广州中心仓','OLD-01','原地址',1)
+        """);
+    String item = PATH + "/" + id;
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.code").value("GZ-01"));
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", WITHOUT_DELETE);
+    sqlSession.clearCache();
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL);
+    sqlSession.clearCache();
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data").value(true));
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("OLD-01")));
+  }
+
+  @Test
   void sortsByCreationTimeThenIdAndScopesBothReadsAndWrites() throws Exception {
     create();
     jdbc.update("""
@@ -180,6 +248,9 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("GZ-01", "C", "D")));
     mvc.perform(get(PATH + "/" + other + "/status-check").header("Authorization", token))
         .andExpect(status().isForbidden());
+    mvc.perform(get(PATH + "/" + other + "/delete-check").header("Authorization", token))
+        .andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/" + other).header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(put(PATH + "/" + other).header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isForbidden());
     mvc.perform(patch(PATH + "/" + other + "/status").header("Authorization", token)
@@ -195,15 +266,20 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     assertThat(admin.getIdentityType()).isEqualTo("platform_admin");
     String adminToken = "Bearer " + sessions.issue(admin);
     mvc.perform(get(PATH).header("Authorization", adminToken)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", adminToken)).andExpect(status().isForbidden());
     jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", VIEW);
     sqlSession.clearCache();
     mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk());
     mvc.perform(get(PATH + "/1/status-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(PATH + "/1/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isForbidden());
     jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
     jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", VIEW);
     sqlSession.clearCache();
+    mvc.perform(get(PATH + "/1/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(put(PATH + "/1").header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isForbidden());
     mvc.perform(patch(PATH + "/1/status").header("Authorization", token)
