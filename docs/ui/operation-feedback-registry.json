@@ -791,7 +791,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "df437fbc470fa55723f0312713d7cae29bf6aa505a6fece525f94eaf08977eea",
+      "script": "b6b4c9b8c508e8dc8ec10e090cecec60a05d9f7cebe031e524115b3a05f47eeb",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -2069,7 +2069,7 @@
       "script": "1dcd4ebf2f055962e03017beac2b74cb980d6387b40503b0a50c41ac660b419b"
     },
     "src/pages/finished-stock/supply-chain/OversellChoice.vue": {
-      "script": "c6a418154331e6d31fbdec95fd0eefed96b8cf9fecf55b8dec849add62b14433",
+      "script": "a1470764045b68f07f1641eb1a6377309691b393d08794946ba9d1def3e08388",
       "actions": {
         "change → change": "form",
         "keydown → toggle": "form"
@@ -2180,7 +2180,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfController.java": "71b9856a34219a229f94814712bff16eb4c29ed8ebc5fadd0f382bacd69338e0",
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfService.java": "77aa8c1ed02e069ebee2c444f8bdcdd9b4a23adcfe1d9f5da6d7b893807d2603",
     "src/pages/finished-stock/shared/finishedStockActions.ts": "776a594105c7b35730e7fa3373797a92da20a607c4e15410de710db3abd97998",
-    "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "36fe4a4462b599d31c4995a6664ad1f959fd19714ed9f1b977da83e2b24f3f7a",
+    "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "1854acd4ee4e920d9384662d9670c0a2f932bd4a363ce8373b9bf7bbfbad106d",
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "0f888aaa9ff848499125c1a4bc205159da7511ee833d59781f61eafca967da61",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d669215c319defd48fb1e633cf6f806eda9767bb259236c3cf5ceab6922b8965",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "e1a8573e01f46110c7bc0f782feecb8c399892050f440ab7e891970377d46f8c"
@@ -5192,7 +5192,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 353,
+      "patchCount": 357,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6730,6 +6730,22 @@
         {
           "before": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await loadInventoryData();\n      currentPagination.value.current = Math.min(\n        currentPagination.value.current,\n        Math.max(1, Math.ceil(filteredData.value.length / currentPagination.value.pageSize)),\n      );\n      return;\n    } else if (type === 'batchRestore') {\n      await Promise.all(selectedKeys.value.map((id) => updateProductStatus(id, 'warehouse')));\n      selectedKeys.value = [];\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n",
           "after": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await refreshAfterBatch();\n      return;\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n"
+        },
+        {
+          "before": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item label=\"允许超卖\">\n              <OversellChoice v-model=\"batchOversell\" batch />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n",
+          "after": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n"
+        },
+        {
+          "before": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchOversell = ref<boolean>();\nconst batchQuantityValid = computed(() =>\n  validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value, batchOversell.value),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n",
+          "after": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n"
+        },
+        {
+          "before": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchOversell.value = undefined;\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n",
+          "after": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n"
+        },
+        {
+          "before": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n            allowOversell: batchOversell.value ?? row.allowOversell,\n          }\n        : row;\n    });\n",
+          "after": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n    });\n"
         }
       ]
     },

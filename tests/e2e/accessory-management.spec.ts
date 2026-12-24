@@ -12,7 +12,7 @@ import {
   expectNativeBatchDrawer,
 } from './drawer-standard-assertions';
 import { expectStandardImagePreviewAndDismiss } from './image-preview-assertions';
-import { expectLogColumnsFillEvenly, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { expectLogColumnsFillEvenly, expectOversellColumnFits, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
 import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -2912,6 +2912,7 @@ for (const submittedBeforeCreation of [false, true]) {
     expect(pastePrevented).toBe(true);
     await expect(quantity).toHaveValue('0');
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
+    await expect(page.locator('.batch-field-grid').getByRole('switch')).toHaveCount(0);
     const batchQuantity = page.locator('.batch-field-grid').getByPlaceholder('请输入数量', { exact: true });
     await batchQuantity.click();
     await batchQuantity.pressSequentially('0abc-+.');
@@ -2941,6 +2942,7 @@ for (const submittedBeforeCreation of [false, true]) {
     await quantity.press('ArrowDown');
     await expect(quantity).toHaveValue('0');
     await expect(table.locator('.quantity-editor .t-input__tips')).toHaveText('请输入大于0的整数');
+    await expectOversellColumnFits(table);
     const oversell = table.getByRole('switch', { name: /允许超卖/ });
     await expect(oversell).toHaveAttribute('aria-checked', 'false');
     await oversell.click();

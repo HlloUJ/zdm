@@ -975,9 +975,6 @@
                 :min="0"
               />
             </t-form-item>
-            <t-form-item label="允许超卖">
-              <OversellChoice v-model="batchOversell" batch />
-            </t-form-item>
             <t-form-item
               v-for="field in batchEditableSalesFields"
               :key="field.key"
@@ -2740,10 +2737,7 @@ const operationLogsVisible = ref(false);
 const canViewOperationLogs = computed(() =>
   hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),
 );
-const batchOversell = ref<boolean>();
-const batchQuantityValid = computed(() =>
-  validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value, batchOversell.value),
-);
+const batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));
 const openPriceDrawer = () => {
   resetBatchFillState();
   priceDrawerVisible.value = true;
@@ -2752,7 +2746,6 @@ const closePriceDrawer = () => {
   priceDrawerVisible.value = false;
 };
 const resetBatchFillState = () => {
-  batchOversell.value = undefined;
   batchFillSubmitted.value = false;
   batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));
   batchFilterFields.value.forEach((field) => {
@@ -2814,7 +2807,6 @@ const savePriceDrawer = () => {
                   ).toFixed(2)
                 : row.guide),
             quantity: batchFillForm.quantity ?? row.quantity,
-            allowOversell: batchOversell.value ?? row.allowOversell,
           }
         : row;
     });

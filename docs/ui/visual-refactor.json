@@ -7287,6 +7287,13 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "      finishedStockFormIssues({ ...validSupplyInput, specRows: [{ ...row, quantity } as SpecRow] }),\n    ).toContainEqual({ kind: 'warning', tab: 'sales', message: '请输入每条规格大于 0 的整数数量' });\n  },\n);\nit('accepts positive integer supply-chain quantities', () => {\n",
           "after": "      finishedStockFormIssues({ ...validSupplyInput, specRows: [{ ...row, quantity } as SpecRow] }),\n    ).toContainEqual({ kind: 'warning', tab: 'sales', message: '请填写整数数量，不允许超卖时数量应大于 0' });\n  },\n);\nit('accepts zero only when enabled or when preserving the same zero-stock SKU', () => {\n  const zero = { ...row, skuId: 10, quantity: 0 };\n  const previous = { firstShelved: false, variants: [{ id: 10, stock: 0 }] } as StockItem;\n  expect(isValidSourceSpecQuantity(zero, previous)).toBe(true);\n  expect(isValidSourceSpecQuantity({ ...zero, skuId: 11 }, previous)).toBe(false);\n  expect(isValidSourceSpecQuantity({ ...zero, allowOversell: true })).toBe(true);\n  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(0, mixed, true)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1), false)).toBe(false);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(0, mixed, true)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1), false)).toBe(false);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n",
+          "after": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n});\n\nit('checks zero batch quantities against every matched SKU without overriding oversell', () => {\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(1, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(1))).toBe(false);\n  expect(validBatchQuantity(0, [row])).toBe(false);\n  expect(validBatchQuantity(0, mixed.map((item) => ({ ...item, allowOversell: true })))).toBe(true);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n"
         }
       ]
     },
@@ -7424,6 +7431,13 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "      tab: 'sales',\n      message: client === 'supply-chain' ? '请输入每条规格大于 0 的整数数量' : '请输入每条规格大于 0 的数量',\n    },\n",
           "after": "      tab: 'sales',\n      message: client === 'supply-chain' ? '请填写整数数量，不允许超卖时数量应大于 0' : '请输入每条规格大于 0 的数量',\n    },\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[], allowOversell?: boolean) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => allowOversell ?? row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n",
+          "after": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[]) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n"
         }
       ]
     },
@@ -14412,6 +14426,34 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await loadInventoryData();\n      currentPagination.value.current = Math.min(\n        currentPagination.value.current,\n        Math.max(1, Math.ceil(filteredData.value.length / currentPagination.value.pageSize)),\n      );\n      return;\n    } else if (type === 'batchRestore') {\n      await Promise.all(selectedKeys.value.map((id) => updateProductStatus(id, 'warehouse')));\n      selectedKeys.value = [];\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n",
           "after": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await refreshAfterBatch();\n      return;\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item label=\"允许超卖\">\n              <OversellChoice v-model=\"batchOversell\" batch />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n",
+          "after": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchOversell = ref<boolean>();\nconst batchQuantityValid = computed(() =>\n  validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value, batchOversell.value),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n",
+          "after": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchOversell.value = undefined;\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n",
+          "after": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "061",
+          "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
+          "before": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n            allowOversell: batchOversell.value ?? row.allowOversell,\n          }\n        : row;\n    });\n",
+          "after": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n    });\n"
         }
       ]
     },

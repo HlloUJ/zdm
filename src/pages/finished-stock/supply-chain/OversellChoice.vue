@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-const props = defineProps<{ modelValue?: boolean; batch?: boolean; label?: string }>();
+const props = defineProps<{ modelValue?: boolean; label?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 const enabled = computed(() => props.modelValue === true);
 function change(value: boolean | string | number) {
@@ -19,7 +19,7 @@ function toggle(event: KeyboardEvent) {
     :value="enabled"
     role="switch"
     :aria-checked="enabled"
-    :aria-label="(label || (batch ? '所选规格' : '当前规格')) + '允许超卖'"
+    :aria-label="(label || '当前规格') + '允许超卖'"
     tabindex="0"
     @change="change"
     @keydown.space.prevent="toggle"

@@ -22,11 +22,12 @@ export function useSpecTableLayout<T extends PrimaryTableCol>(
       Math.max(widths.value[index], editorWidths.value.get(String(column.colKey)) ?? 0),
     );
     const unusedWidth = viewportWidth.value - fitted.reduce((sum, width) => sum + width, 0);
-    const flexibleCount = baseColumns.value.filter((column) => !column.fixed).length;
+    // Keep the oversell switch and pinned actions at their measured content widths.
+    const flexible = baseColumns.value.map((column) => !column.fixed && column.colKey !== 'allowOversell');
+    const flexibleCount = flexible.filter(Boolean).length;
     if (unusedWidth <= 0 || !flexibleCount) return fitted;
-    // Keep pinned cells at their measured content size when the table is wider than its columns.
     const extra = unusedWidth / flexibleCount;
-    return fitted.map((width, index) => baseColumns.value[index].fixed ? width : width + extra);
+    return fitted.map((width, index) => flexible[index] ? width + extra : width);
   });
   const contentWidth = computed(() => fittedWidths.value.length
     ? `max(100%, ${fittedWidths.value.reduce((sum, width) => sum + width, 0)}px)`

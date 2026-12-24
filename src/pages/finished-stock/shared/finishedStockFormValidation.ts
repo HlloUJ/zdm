@@ -50,9 +50,9 @@ export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | nu
     (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);
 }
 
-export function validBatchQuantity(quantity: number | null, rows: SpecRow[], allowOversell?: boolean) {
+export function validBatchQuantity(quantity: number | null, rows: SpecRow[]) {
   return quantity == null || isPositiveIntegerQuantity(quantity) ||
-    (quantity === 0 && rows.every((row) => allowOversell ?? row.allowOversell === true));
+    (quantity === 0 && rows.every((row) => row.allowOversell === true));
 }
 
 function priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {

@@ -109,12 +109,17 @@ it('accepts zero only when enabled or when preserving the same zero-stock SKU', 
   for (const quantity of [-1, null, 1.5]) {
     expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);
   }
+});
+
+it('checks zero batch quantities against every matched SKU without overriding oversell', () => {
   const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];
   expect(validBatchQuantity(null, mixed)).toBe(true);
   expect(validBatchQuantity(0, mixed)).toBe(false);
-  expect(validBatchQuantity(0, mixed, true)).toBe(true);
+  expect(validBatchQuantity(1, mixed)).toBe(true);
   expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);
-  expect(validBatchQuantity(0, mixed.slice(0, 1), false)).toBe(false);
+  expect(validBatchQuantity(0, mixed.slice(1))).toBe(false);
+  expect(validBatchQuantity(0, [row])).toBe(false);
+  expect(validBatchQuantity(0, mixed.map((item) => ({ ...item, allowOversell: true })))).toBe(true);
 });
 
 it('accepts positive integer supply-chain quantities', () => {

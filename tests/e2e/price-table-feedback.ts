@@ -24,6 +24,25 @@ export async function expectLogColumnsFillEvenly(log: Locator) {
   })).toBe(true);
 }
 
+export async function expectOversellColumnFits(table: Locator) {
+  const header = table.getByRole('columnheader', { name: '允许超卖', exact: true });
+  await expect.poll(() => header.evaluate((th) => {
+    const toggle = th.closest('table')!.querySelector<HTMLElement>('tbody [role="switch"]')!;
+    const withInsets = (cell: Element, width: number) => {
+      const style = getComputedStyle(cell);
+      return width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    };
+    const title = document.createRange();
+    title.selectNodeContents(document.createTreeWalker(th, NodeFilter.SHOW_TEXT).nextNode()!);
+    const expected = Math.max(
+      withInsets(th, title.getBoundingClientRect().width),
+      withInsets(toggle.closest('td')!, toggle.getBoundingClientRect().width),
+    );
+    return Math.abs(th.getBoundingClientRect().width - expected);
+  })).toBeLessThanOrEqual(2);
+}
+
 export async function expectReadonlySpecPicture(table: Locator, label: string) {
   const thumbnail = table.locator('.spec-thumbnail').first();
   await expect(thumbnail).toBeVisible();

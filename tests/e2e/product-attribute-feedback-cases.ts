@@ -1,4 +1,4 @@
-import { expectSpecTableFillsContainer, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { expectOversellColumnFits, expectSpecTableFillsContainer, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
 import { checkNumericEditingRecovery } from './decimal-editing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { productWarehouseUrl } from './product-test-navigation';
@@ -324,6 +324,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
         for (const width of [1689, 900, 1393]) {
           await page.setViewportSize({ width, height: 1000 });
           await expectSpecTableFillsContainer(block);
+          if (client === 'supply-chain') await expectOversellColumnFits(block);
         }
         const headers = block.locator('thead th');
         if (client === 'admin') {
@@ -447,6 +448,42 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
         expect.objectContaining({ id: 952, stock: 3, salesAttributes: { attribute_2: '4.00', attribute_3: '选项2' } }),
       ]),
     );
+  });
+
+  test('supply batch quantity respects each SKU oversell switch without overwriting it', async ({ page }) => {
+    const { table, writes } = await openEditor(page, resource, install);
+    const toggles = table.getByRole('switch', { name: /允许超卖/ });
+    await toggles.first().click();
+    await page.getByRole('button', { name: '批量填写', exact: true }).click();
+    const drawer = page.locator('.t-drawer--open').filter({ hasText: '批量填写' });
+    const quantity = drawer.getByPlaceholder('请输入数量', { exact: true });
+    await expect(quantity).toBeVisible();
+    await expect(drawer.getByText('允许超卖', { exact: true })).toHaveCount(0);
+    await expect(drawer.getByRole('switch')).toHaveCount(0);
+    const save = drawer.getByRole('button', { name: '确认保存', exact: true });
+    await quantity.fill('0');
+    await save.click();
+    await expect(drawer.getByText('所选规格均允许超卖时，数量才可填 0')).toBeVisible();
+    const stock = table.locator('.quantity-editor input');
+    await expect(stock.first()).toHaveValue('2');
+    await expect(stock.last()).toHaveValue('3');
+    await drawer.getByText('规格1', { exact: true }).click();
+    await save.click();
+    await expect(drawer).toBeHidden();
+    await expect(stock.first()).toHaveValue('0');
+    await expect(stock.last()).toHaveValue('3');
+    await page.getByRole('button', { name: '批量填写', exact: true }).click();
+    await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('36');
+    await save.click();
+    await expect(drawer).toBeHidden();
+    await expect(toggles.first()).toHaveAttribute('aria-checked', 'true');
+    await expect(toggles.last()).toHaveAttribute('aria-checked', 'false');
+    await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.variants).toMatchObject([
+      { stock: 0, costPrice: 36, allowOversell: true },
+      { stock: 3, costPrice: 36, allowOversell: false },
+    ]);
   });
 
   test('batch dynamic attribute rejection is atomic and blanks never override required source values', async ({
