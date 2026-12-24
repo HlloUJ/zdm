@@ -1304,7 +1304,7 @@
     "supply_warehouses": {
       "columns": [
         "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
-        "manager", "name", "remark", "status", "updated_at"
+        "manager", "name", "region", "region_code", "remark", "status", "updated_at"
       ],
       "disposition": "shared",
       "basis": "供应链独立维护的仓库资料，不属于任何门店，单店退出时保留"

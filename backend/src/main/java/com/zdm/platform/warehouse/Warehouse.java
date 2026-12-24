@@ -10,7 +10,10 @@ import com.zdm.platform.security.CreatorOwned;
 public class Warehouse extends BaseEntity implements CreatorOwned, NamedCreatorOwned {
   private String name;
   private String code;
-  private String address;
+  private String regionCode;
+  private String region;
+  @TableField("address")
+  private String detailAddress;
   private String manager;
   private String contactPhone;
   private String remark;
@@ -23,8 +26,18 @@ public class Warehouse extends BaseEntity implements CreatorOwned, NamedCreatorO
   public void setName(String name) { this.name = name; }
   public String getCode() { return code; }
   public void setCode(String code) { this.code = code; }
-  public String getAddress() { return address; }
-  public void setAddress(String address) { this.address = address; }
+  public String getRegionCode() { return regionCode; }
+  public void setRegionCode(String regionCode) { this.regionCode = regionCode; }
+  public String getRegion() { return region; }
+  public void setRegion(String region) { this.region = region; }
+  public String getDetailAddress() { return detailAddress; }
+  public void setDetailAddress(String detailAddress) { this.detailAddress = detailAddress; }
+
+  // The list still exposes a complete address, including legacy free-form addresses.
+  public String getAddress() {
+    if (region == null || detailAddress == null || detailAddress.startsWith(region)) return detailAddress;
+    return region + detailAddress;
+  }
   public String getManager() { return manager; }
   public void setManager(String manager) { this.manager = manager; }
   public String getContactPhone() { return contactPhone; }

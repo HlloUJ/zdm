@@ -41,7 +41,8 @@ class WarehouseApiTest extends SpringContainerTestSupport {
   private static final String VIEW = PREFIX + "view";
   private static final String ALL = String.join(",", VIEW, PREFIX + "create", PREFIX + "edit", PREFIX + "toggle-status");
   private static final String PROFILE = """
-      {"name":" 广州中心仓 ","code":" GZ-01 ","address":"广州市番禺区","manager":"李经理",
+      {"name":" 广州中心仓 ","code":" GZ-01 ","regionCode":"440113","region":"广东省广州市番禺区",
+       "detailAddress":" 南村镇工业路1号 ","manager":"李经理",
        "contactPhone":"020-12345678","remark":"南门","createdByAccountId":99,
        "createdAt":"2001-01-01T00:00:00","status":"disabled","storeId":99,"tenantId":99}
       """;
@@ -77,6 +78,10 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.name").value("广州中心仓"))
         .andExpect(jsonPath("$.data.code").value("GZ-01"))
+        .andExpect(jsonPath("$.data.regionCode").value("440113"))
+        .andExpect(jsonPath("$.data.region").value("广东省广州市番禺区"))
+        .andExpect(jsonPath("$.data.detailAddress").value("南村镇工业路1号"))
+        .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区南村镇工业路1号"))
         .andExpect(jsonPath("$.data.status").value("enabled"))
         .andExpect(jsonPath("$.data.createdByAccountId").value(1))
         .andExpect(jsonPath("$.data.createdByName").value(jdbc.queryForObject(
@@ -97,7 +102,7 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "code"));
     mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
         .content("{\"status\":\"disabled\",\"address\":\"忽略\"}")).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.address").value("广州市番禺区"));
+        .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区南村镇工业路1号"));
     mvc.perform(put(item).header("Authorization", token).contentType("application/json")
         .content(PROFILE.replace("南门", "").replace("disabled", "enabled").replace("李经理", "张经理")))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.manager").value("张经理"))
@@ -110,9 +115,50 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.status").value("enabled"))
         .andExpect(jsonPath("$.data.manager").value("张经理"));
     mvc.perform(put(item).header("Authorization", token).contentType("application/json")
-        .content(PROFILE.replace("广州市番禺区", " "))).andExpect(status().isBadRequest());
+        .content(PROFILE.replace("南村镇工业路1号", " "))).andExpect(status().isBadRequest());
     mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
         .content("{\"status\":\"unknown\"}")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void regionStreetAndContactsAreRequiredOnCreateAndEditAndRemarksCanUse200Characters() throws Exception {
+    var form = json.readValue(PROFILE, com.fasterxml.jackson.databind.node.ObjectNode.class);
+    form.put("regionCode", "4401").put("detailAddress", " ").put("manager", "  ").put("contactPhone", "");
+    form.put("remark", "字".repeat(201));
+    String tooLong = json.writeValueAsString(form);
+    JsonNode created = create();
+    String item = PATH + "/" + created.get("id").asLong();
+    for (var request : java.util.List.of(post(PATH), put(item))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(tooLong))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "regionCode", "detailAddress", "manager", "contactPhone", "remark")));
+    }
+    String full = "仓".repeat(200);
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", full).replace("440113", "440605")
+            .replace("广东省广州市番禺区", "广东省佛山市南海区").replace("南村镇工业路1号", "桂城街道2号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.address").value("广东省佛山市南海区桂城街道2号"));
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].remark").value(full))
+        .andExpect(jsonPath("$.data[0].regionCode").value("440605"))
+        .andExpect(jsonPath("$.data[0].detailAddress").value("桂城街道2号"));
+  }
+
+  @Test
+  void oldAddressIsReadableWithoutGuessingTheRegionAndCanBeCompletedOnEdit() throws Exception {
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('旧仓','OLD','原地址南门3号',1)
+        """);
+    long id = jdbc.queryForObject("SELECT id FROM supply_warehouses WHERE code='OLD'", Long.class);
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].address").value("原地址南门3号"))
+        .andExpect(jsonPath("$.data[0].detailAddress").value("原地址南门3号"))
+        .andExpect(jsonPath("$.data[0].regionCode").doesNotExist());
+    mvc.perform(put(PATH + "/" + id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("GZ-01", "OLD").replace("南村镇工业路1号", "原地址南门3号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.address").value("广东省广州市番禺区原地址南门3号"));
   }
 
   @Test

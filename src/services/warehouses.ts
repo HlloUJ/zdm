@@ -1,15 +1,20 @@
+import { getChinaRegionLabel } from '@/utils/chinaRegions';
 import { request } from './http';
 
 export interface WarehouseProfile {
   name: string;
   code: string;
-  address: string;
+  regionCode: string;
+  detailAddress: string;
   manager: string;
   contactPhone: string;
   remark: string;
 }
 
-export interface Warehouse extends WarehouseProfile {
+export interface Warehouse extends Omit<WarehouseProfile, 'regionCode'> {
+  regionCode?: string | null;
+  region?: string | null;
+  address: string;
   id: number;
   status: 'enabled' | 'disabled';
   createdByName?: string;
@@ -25,7 +30,7 @@ export function listWarehouses() {
 export function saveWarehouse(profile: WarehouseProfile, id?: number) {
   return request<Warehouse>(id ? path + '/' + id : path, {
     method: id ? 'PUT' : 'POST',
-    body: JSON.stringify(profile),
+    body: JSON.stringify({ ...profile, region: getChinaRegionLabel(profile.regionCode) }),
   });
 }
 

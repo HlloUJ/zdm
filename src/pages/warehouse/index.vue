@@ -76,17 +76,32 @@
       <t-form-item label="仓库编号" name="code" required-mark v-bind="feedback.field('code', draft.code)">
         <t-input v-model="draft.code" clearable :maxlength="40" placeholder="请输入仓库编号" />
       </t-form-item>
-      <t-form-item label="仓库地址" name="address" required-mark v-bind="feedback.field('address', draft.address)">
-        <t-input v-model="draft.address" clearable :maxlength="200" placeholder="请输入仓库地址" />
+      <t-form-item label="省市区" name="regionCode" required-mark v-bind="feedback.field('regionCode', draft.regionCode)">
+        <t-cascader
+          v-model="draft.regionCode"
+          :options="chinaRegionOptions"
+          :keys="chinaRegionKeys"
+          clearable
+          filterable
+          placeholder="请选择省市区"
+        />
       </t-form-item>
-      <t-form-item label="仓库负责人" name="manager" v-bind="feedback.field('manager', draft.manager)">
+      <t-form-item
+        label="详细地址"
+        name="detailAddress"
+        required-mark
+        v-bind="feedback.field('detailAddress', draft.detailAddress)"
+      >
+        <t-input v-model="draft.detailAddress" clearable :maxlength="200" placeholder="请输入详细地址" />
+      </t-form-item>
+      <t-form-item label="仓库负责人" name="manager" required-mark v-bind="feedback.field('manager', draft.manager)">
         <t-input v-model="draft.manager" clearable :maxlength="80" placeholder="请输入仓库负责人" />
       </t-form-item>
-      <t-form-item label="联系电话" name="contactPhone" v-bind="feedback.field('contactPhone', draft.contactPhone)">
+      <t-form-item label="联系电话" name="contactPhone" required-mark v-bind="feedback.field('contactPhone', draft.contactPhone)">
         <t-input v-model="draft.contactPhone" type="tel" clearable :maxlength="40" placeholder="请输入联系电话" />
       </t-form-item>
       <t-form-item label="备注" name="remark" v-bind="feedback.field('remark', draft.remark)">
-        <t-textarea v-model="draft.remark" :maxlength="100" :autosize="{}" placeholder="请输入备注" />
+        <t-textarea v-model="draft.remark" :maxlength="200" :autosize="{}" placeholder="请输入备注" />
       </t-form-item>
     </AdminFormDialog>
     <AdminConfirmDialog
@@ -132,6 +147,7 @@ import {
   type Warehouse,
   type WarehouseProfile,
 } from '@/services/warehouses';
+import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/utils/chinaRegions';
 import { formatProductDateTime } from '@/utils/formatProductDateTime';
 import { useFormFeedback } from '@/utils/formValidation';
 import { useServerFields } from '@/utils/serverFieldValidation';
@@ -225,7 +241,8 @@ const visible = ref(false);
 const editingId = ref<number>();
 const saving = ref(false);
 const profile = (row?: Warehouse): WarehouseProfile => ({
-  name: row?.name ?? '', code: row?.code ?? '', address: row?.address ?? '',
+  name: row?.name ?? '', code: row?.code ?? '',
+  regionCode: row?.regionCode ?? '', detailAddress: row?.detailAddress ?? row?.address ?? '',
   manager: row?.manager ?? '', contactPhone: row?.contactPhone ?? '', remark: row?.remark ?? '',
 });
 const draft = ref(profile());
@@ -248,7 +265,17 @@ async function save() {
   if (saving.value) return;
   feedback.clear();
   let invalid = false;
-  const required = { name: '仓库名称', code: '仓库编号', address: '仓库地址' } as const;
+  if (!getChinaRegionLabel(draft.value.regionCode)) {
+    feedback.reject('regionCode', draft.value.regionCode, '请选择省市区');
+    invalid = true;
+  }
+  const required = {
+    name: '仓库名称',
+    code: '仓库编号',
+    detailAddress: '详细地址',
+    manager: '仓库负责人',
+    contactPhone: '联系电话',
+  } as const;
   for (const key of Object.keys(required) as (keyof typeof required)[]) {
     if (!draft.value[key].trim()) {
       feedback.reject(key, draft.value[key], '请输入' + required[key]);
