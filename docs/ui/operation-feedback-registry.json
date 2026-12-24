@@ -1532,6 +1532,24 @@
         "input → handlePhoneInput": "form"
       }
     },
+    "src/pages/warehouse/index.vue": {
+      "script": "64ebe633da6d21c92e13517e4acbe68cc09ce7ee9684a99e4e0cb7e77d668838",
+      "actions": {
+        "action → openEditor()": "form",
+        "click → checkDelete(row)": "single",
+        "click → checkStatus(row)": "single",
+        "click → openEditor(row)": "form",
+        "confirm → confirmDelete": "single",
+        "confirm → confirmStatus": "single",
+        "confirm → save": "form",
+        "page-change → changePage": "query",
+        "reset → reset": "query",
+        "search → search": "query",
+        "update:visible → closeDelete": "view",
+        "update:visible → closeEditor": "form",
+        "update:visible → closeStatus": "view"
+      }
+    },
     "src/pages/supplier/supply-type/index.vue": {
       "script": "a1ee2df7b1a162623c97663c3851450c67916dd7bdb5a9069e8e747ad42fc4ba",
       "actions": {
@@ -2160,6 +2178,10 @@
     "backend/src/main/java/com/zdm/platform/storeexit/StoreExitFollowupService.java": "dc742280e1648717dec3e01ac66450a5c458299d3a50fd58898f73a35ecf9df6",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierController.java": "7251cf378eab1deddffc33dceb6d5a11c8a22163ec2aca46762bfce44e40984c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierService.java": "c6bceb0448e95a9a1379559b694225355437fe6062a654b5e24606dc3bc88222",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "6ba46e5dfc80dd35103aa283ae3967e2fc8ed214709bd7616fcdbeb532c5a758",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "b8a7054d23f4f2db3c9ad69f2d7fe6edc2c11d6fdd224155777e4891871edfdb",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "fdcd57be9119465ff922ab6c1676504bed7f3db8bfd4b53dd73281a1911db3d6",
+    "src/services/warehouses.ts": "dacb47c1b63ddc5cc8baa6e1712b69df7cd48f517bd2dd1aa4f09f22cb02ac57",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java": "a67b8b4f24f4728c8bbee7015839b29cf8750033499d7272e89be8306d0b35d2",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeService.java": "19660665cd07abb9db2512d224f80c40da229f63591d689de273e89686f05605",
     "src/components/foundation/feedback/adminFeedback.ts": "bc0870d5815faceaaff0454cf3dfd314d2424215e88af4bdd69fd97fdeeab718",
@@ -2167,7 +2189,7 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
-    "src/router/index.ts": "f0f76a03ef4d789097ed599635c819c838236ae352c1f94c8f5d582ba1154ba9",
+    "src/router/index.ts": "354bf42142ad532a1b057113761b0984951e817082031118ca1e233aad82dc97",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "6e583d0485067be8507644a0897268c3785a745fc45d19c467a1ad87daf1e8a3",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",

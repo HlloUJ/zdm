@@ -49,6 +49,11 @@ const router = createRouter({
       meta: { permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient', pricing: true },
     },
     {
+      path: '/supply-chain/warehouse-management',
+      name: 'supplyChainWarehouse',
+      component: () => import('@/pages/warehouse/index.vue'),
+    },
+    {
       path: '/supply-chain/finished-stock-management',
       name: 'supplyChainFinishedStock',
       component: () => import('@/pages/finished-stock/supply-chain/index.vue'),

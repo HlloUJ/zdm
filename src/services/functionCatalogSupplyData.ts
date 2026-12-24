@@ -216,3 +216,30 @@ export const productPricing: FunctionModule = {
       }),
   ],
 };
+
+const warehousePage = 'supply-chain.warehouse-management';
+export const supplyWarehouseModule: FunctionModule = {
+  label: '仓库管理',
+  value: warehousePage,
+  audiences: ['supply-chain'],
+  menus: [
+    {
+      value: warehousePage + '.menu',
+      direct: true,
+      pages: [
+        {
+          label: '仓库管理',
+          value: warehousePage,
+          audiences: ['supply-chain'],
+          tabs: [],
+          actions: [
+            { label: '新增', value: warehousePage + '.create' },
+            { label: '编辑', value: warehousePage + '.edit' },
+            { label: '停用/启用', value: warehousePage + '.toggle-status' },
+            { label: '删除', value: warehousePage + '.delete' },
+          ],
+        },
+      ],
+    },
+  ],
+};
