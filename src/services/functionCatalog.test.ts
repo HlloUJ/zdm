@@ -120,6 +120,7 @@ describe('full function catalog', () => {
       'admin.product-data-center',
       'admin.supplier-supply-type-management',
       'supply-chain.products',
+      'supply-chain.warehouse-management',
       'admin.supplier-management',
       'admin.tenant.store-category-management',
       'admin.permission-management',

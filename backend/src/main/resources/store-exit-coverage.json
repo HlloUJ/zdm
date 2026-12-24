@@ -1301,6 +1301,14 @@
       "disposition": "module",
       "basis": "V1.3第三章；按目标门店关系处理，范围外记录不处理"
     },
+    "supply_warehouses": {
+      "columns": [
+        "address", "code", "contact_phone", "created_at", "created_by_account_id", "id",
+        "manager", "name", "remark", "status", "updated_at"
+      ],
+      "disposition": "shared",
+      "basis": "供应链独立维护的仓库资料，不属于任何门店，单店退出时保留"
+    },
     "supplier_supply_types": {
       "columns": ["code", "created_at", "created_by_account_id", "id", "name", "status", "updated_at"],
       "disposition": "shared",
@@ -1861,6 +1869,10 @@
     "stores.created_by_account_id": {
       "kind": "live",
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
+    },
+    "supply_warehouses.created_by_account_id": {
+      "kind": "live",
+      "basis": "供应链仓库创建人用于数据权限与姓名展示，门店退出时保留主体"
     },
     "supplier_supply_types.created_by_account_id": {
       "kind": "live",

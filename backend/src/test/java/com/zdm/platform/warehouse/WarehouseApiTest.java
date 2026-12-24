@@ -1,0 +1,169 @@
+package com.zdm.platform.warehouse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zdm.platform.SupplyChainTestSession;
+import com.zdm.platform.auth.AuthAccountMapper;
+import com.zdm.platform.security.SessionTokenService;
+import com.zdm.platform.support.MySqlTestDatabase;
+import com.zdm.platform.support.SpringContainerTestSupport;
+import org.junit.jupiter.api.BeforeEach;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+@Transactional
+class WarehouseApiTest extends SpringContainerTestSupport {
+  private static final String PATH = "/api/admin/warehouses";
+  private static final String PREFIX = "supply-chain.warehouse-management.";
+  private static final String VIEW = PREFIX + "view";
+  private static final String ALL = String.join(",", VIEW, PREFIX + "create", PREFIX + "edit", PREFIX + "toggle-status");
+  private static final String PROFILE = """
+      {"name":" 广州中心仓 ","code":" GZ-01 ","address":"广州市番禺区","manager":"李经理",
+       "contactPhone":"020-12345678","remark":"南门","createdByAccountId":99,
+       "createdAt":"2001-01-01T00:00:00","status":"disabled","storeId":99,"tenantId":99}
+      """;
+  @Container
+  private static final MySQLContainer<?> MYSQL = MySqlTestDatabase.create()
+      .withDatabaseName("zdm_warehouse_test").withUsername("test").withPassword("test");
+
+  @DynamicPropertySource
+  static void database(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+    registry.add("spring.datasource.username", MYSQL::getUsername);
+    registry.add("spring.datasource.password", MYSQL::getPassword);
+    registry.add("zdm.media.storage-path", () -> System.getProperty("java.io.tmpdir") + "/zdm-warehouse-test");
+  }
+
+  @Autowired private MockMvc mvc;
+  @Autowired private SqlSessionTemplate sqlSession;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private ObjectMapper json;
+  @Autowired private AuthAccountMapper accounts;
+  @Autowired private SessionTokenService sessions;
+  private String token;
+
+  @BeforeEach
+  void login() {
+    token = "Bearer " + SupplyChainTestSession.create(jdbc, accounts, sessions);
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL);
+  }
+
+  private JsonNode create() throws Exception {
+    var response = mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("广州中心仓"))
+        .andExpect(jsonPath("$.data.code").value("GZ-01"))
+        .andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1))
+        .andExpect(jsonPath("$.data.createdByName").value(jdbc.queryForObject(
+            "SELECT display_name FROM accounts WHERE id=1", String.class)))
+        .andReturn().getResponse();
+    var data = json.readTree(response.getContentAsByteArray()).get("data");
+    assertThat(data.path("createdAt").asText()).isNotBlank().doesNotStartWith("2001");
+    return data;
+  }
+
+  @Test
+  void profileAndStatusCannotOverwriteEachOtherOrCreationMetadata() throws Exception {
+    JsonNode first = create();
+    String item = PATH + "/" + first.get("id").asLong();
+    mvc.perform(get(item + "/status-check").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"));
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "code"));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\",\"address\":\"忽略\"}")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.address").value("广州市番禺区"));
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", "").replace("disabled", "enabled").replace("李经理", "张经理")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.manager").value("张经理"))
+        .andExpect(jsonPath("$.data.remark").value(""))
+        .andExpect(jsonPath("$.data.status").value("disabled"))
+        .andExpect(jsonPath("$.data.createdAt").value(first.get("createdAt").asText()))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"enabled\"}")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.manager").value("张经理"));
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("广州市番禺区", " "))).andExpect(status().isBadRequest());
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"unknown\"}")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void sortsByCreationTimeThenIdAndScopesBothReadsAndWrites() throws Exception {
+    create();
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id,created_at) VALUES
+        ('仓B','B','佛山',2,'2021-01-01'),('仓C','C','广州',1,'2021-01-01'),('仓D','D','广州',1,'2020-01-01')
+        """);
+    long other = jdbc.queryForObject("SELECT id FROM supply_warehouses WHERE code='B'", Long.class);
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("GZ-01", "C", "B", "D")));
+    // JDBC fixture changes share the test transaction with MyBatis. Start each changed
+    // permission scenario with a fresh session cache, as in separate HTTP requests.
+    jdbc.update("UPDATE employees SET data_permission='self' WHERE id=990000");
+    sqlSession.clearCache();
+    assertThat(sessions.authenticate(token.substring(7)).dataPermission()).isEqualTo("self");
+    mvc.perform(get(PATH).param("createdByAccountId", "2").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("GZ-01", "C", "D")));
+    mvc.perform(get(PATH + "/" + other + "/status-check").header("Authorization", token))
+        .andExpect(status().isForbidden());
+    mvc.perform(put(PATH + "/" + other).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    mvc.perform(patch(PATH + "/" + other + "/status").header("Authorization", token)
+        .contentType("application/json").content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+    assertThat(jdbc.queryForObject("SELECT status FROM supply_warehouses WHERE id=?", String.class, other))
+        .isEqualTo("enabled");
+  }
+
+  @Test
+  void requiresSupplyChainTerminalAndRoleGrants() throws Exception {
+    var admin = accounts.findLatestEnabledByAccountId(1L);
+    assertThat(admin.getClientCode()).isEqualTo("admin");
+    assertThat(admin.getIdentityType()).isEqualTo("platform_admin");
+    String adminToken = "Bearer " + sessions.issue(admin);
+    mvc.perform(get(PATH).header("Authorization", adminToken)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", VIEW);
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(get(PATH + "/1/status-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", VIEW);
+    sqlSession.clearCache();
+    mvc.perform(put(PATH + "/1").header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    mvc.perform(patch(PATH + "/1/status").header("Authorization", token)
+        .contentType("application/json").content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+    jdbc.update("UPDATE roles SET function_permissions='' WHERE id=990000");
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
+  }
+}

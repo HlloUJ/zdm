@@ -22977,6 +22977,13 @@
           "reason": "直接使用已选定的 03 号指导价设置页面，移除迁移期路由判断",
           "before": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),\n",
           "after": "      component: () => import('@/pages/product/markup-configuration/GuidePriceSettings.vue'),\n"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "      name: 'supplierSupplyTypeManagement',\n      component: () => import('@/pages/supplier/supply-type/index.vue'),\n    },\n    {\n",
+          "after": "      name: 'supplierSupplyTypeManagement',\n      component: () => import('@/pages/supplier/supply-type/index.vue'),\n    },\n    {\n      path: '/supply-chain/warehouse-management',\n      name: 'supplyChainWarehouse',\n      component: () => import('@/pages/warehouse/index.vue'),\n    },\n    {\n"
         }
       ]
     },
@@ -23097,6 +23104,13 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'admin.tenant.store-category-management') {\n",
           "after": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');\n  if (prefix === 'admin.tenant.store-category-management') {\n"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "      { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },\n    ],\n  },\n  {\n",
+          "after": "      { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },\n    ],\n  },\n  {\n    label: '仓库管理',\n    path: '/supply-chain/warehouse-management',\n    icon: 'building',\n    permissionPrefix: 'supply-chain.warehouse-management',\n  },\n  {\n"
         }
       ]
     },
@@ -23641,6 +23655,13 @@
           "after": "      '服务管理',\n      '组合套装管理',\n    ]);\n"
         },
         {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "      'admin.supplier-supply-type-management',\n      'supply-chain.products',\n      'admin.supplier-management',\n      'admin.tenant.store-category-management',\n",
+          "after": "      'admin.supplier-supply-type-management',\n      'supply-chain.products',\n      'supply-chain.warehouse-management',\n      'admin.supplier-management',\n      'admin.tenant.store-category-management',\n"
+        },
+        {
           "task": "017",
           "stage": "before-migrations",
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
@@ -23833,6 +23854,27 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => [\n  { label: '查看', value: `${scope}.view` },\n",
           "after": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [\n  { label: '查看', value: `${scope}.view` },\n"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "  storeCustomerManagement,\n} from './functionCatalogStoreData';\nimport { supplyChainProducts, supplyTypeModule } from './functionCatalogSupplyData';\nimport { expandLegacyScopedPermission } from './functionPermissionCompatibility';\n\n",
+          "after": "  storeCustomerManagement,\n} from './functionCatalogStoreData';\nimport { supplyChainProducts, supplyWarehouseModule, supplyTypeModule } from './functionCatalogSupplyData';\nimport { expandLegacyScopedPermission } from './functionPermissionCompatibility';\n\n"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "  'admin.supplier-supply-type-management',\n  'supply-chain.products',\n  'admin.supplier-management',\n  'admin.tenant.store-category-management',\n",
+          "after": "  'admin.supplier-supply-type-management',\n  'supply-chain.products',\n  'supply-chain.warehouse-management',\n  'admin.supplier-management',\n  'admin.tenant.store-category-management',\n"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "          ...verifiedFunctionCatalog,\n          supplyChainProducts,\n          supplyTypeModule,\n        ]),\n",
+          "after": "          ...verifiedFunctionCatalog,\n          supplyChainProducts,\n          supplyWarehouseModule,\n          supplyTypeModule,\n        ]),\n"
         }
       ]
     },
@@ -24086,6 +24128,13 @@
           "after": "                ['publish', '发布商品'],\n                ['batch-off-shelf', '批量下架'],\n                ['off-shelf', '下架'],\n                ['edit', '编辑'],\n                ['delete', '删除'],\n              ]),\n            },\n            { label: '已售完', value: `${prefix}.sold-out`, actions: actions('sold-out', [['detail', '详情']]) },\n",
           "stage": "before-migrations",
           "reason": "用户确认V1.1商品下架回仓PRD：取消已下架状态与入口，保留原有其余业务；增加已上架删除、仓库下架信息与新请求。"
+        },
+        {
+          "task": "063",
+          "stage": "before-migrations",
+          "reason": "供应链仓库管理入口与独立页面权限登记",
+          "before": "  ],\n};\n",
+          "after": "  ],\n};\n\nconst warehousePage = 'supply-chain.warehouse-management';\nexport const supplyWarehouseModule: FunctionModule = {\n  label: '仓库管理',\n  value: warehousePage,\n  audiences: ['supply-chain'],\n  menus: [\n    {\n      value: warehousePage + '.menu',\n      direct: true,\n      pages: [\n        {\n          label: '仓库管理',\n          value: warehousePage,\n          audiences: ['supply-chain'],\n          tabs: [],\n          actions: [\n            { label: '新增', value: warehousePage + '.create' },\n            { label: '编辑', value: warehousePage + '.edit' },\n            { label: '停用/启用', value: warehousePage + '.toggle-status' },\n          ],\n        },\n      ],\n    },\n  ],\n};\n"
         },
         {
           "before": "import type { FunctionAction, FunctionModule } from './functionCatalog';\n\nexport const supplyChainProducts: FunctionModule = {\n  label: '商品管理',\n  value: 'supply-chain.products',\n  audiences: ['supply-chain'],\n  menus: (['finished-stock-management', 'slab-management'] as const).map((key) => {\n    const prefix = `supply-chain.${key}`;\n    const actions = (tab: string, entries: [string, string][]): FunctionAction[] =>\n      entries.map(([value, label]) => ({ label, value: `${prefix}.${tab}.${value}` }));\n    return {\n      value: `${prefix}.menu`,\n      label: key === 'slab-management' ? '大板管理' : '成品现货管理',\n      direct: false,\n      pages: [\n        {\n          label: key === 'slab-management' ? '大板管理页' : '成品现货管理页',\n          value: prefix,\n          audiences: ['supply-chain'],\n          actions: [{ label: '操作日志', value: `${prefix}.operation-log.view` }],\n          tabs: [\n            {\n              label: '仓库中',\n              value: `${prefix}.warehouse`,\n              actions: actions('warehouse', [\n                ['publish', '发布商品'],\n                ['batch-shelf', '批量上架'],\n",

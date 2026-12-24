@@ -22,7 +22,8 @@ class PlatformModuleBoundaryTest {
       "role",
       "store",
       "supplier",
-      "tenant");
+      "tenant",
+      "warehouse");
   private static final Pattern PLATFORM_IMPORT =
       Pattern.compile("^import com\\.zdm\\.platform\\.([a-z]+)\\.", Pattern.MULTILINE);
 
