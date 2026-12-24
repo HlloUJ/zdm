@@ -1,6 +1,19 @@
 export type FinishedStockStatus = 'warehouse' | 'selling' | 'soldOut' | 'recycle';
 export type FinishedStockAction = 'edit' | 'detail' | 'shelf' | 'offShelf' | 'restore' | 'delete' | 'purge';
 
+export function supplyProductAvailable(product: { stock: number; variants: { allowOversell?: boolean }[] }) {
+  return product.stock > 0 || product.variants.some((variant) => variant.allowOversell === true);
+}
+
+export function supplyStockActions(status: FinishedStockStatus, available: boolean): readonly FinishedStockActionDefinition[] {
+  if (status !== 'soldOut') return finishedStockActions[status];
+  const actions: FinishedStockActionDefinition[] = [{ id: 'edit', label: '编辑', permission: 'edit' }];
+  if (available) {
+    actions.push({ id: 'restore', label: '放回仓库', permission: 'restore' }, { id: 'shelf', label: '上架', permission: 'shelf' });
+  }
+  return actions;
+}
+
 export interface FinishedStockActionDefinition {
   id: FinishedStockAction;
   label: string;

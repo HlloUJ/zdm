@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   finishedStockFormIssue,
   finishedStockFormIssues,
+  isValidSourceSpecQuantity,
+  validBatchQuantity,
   type FinishedStockValidationInput,
 } from './finishedStockFormValidation';
-import type { ProductForm, SpecRow } from './finishedStockPageModel';
+import type { ProductForm, SpecRow, StockItem } from './finishedStockPageModel';
 
 const form = {
   name: '测试商品',
@@ -95,9 +97,31 @@ it.each([0, -1, 1.5, null, undefined])(
   (quantity) => {
     expect(
       finishedStockFormIssues({ ...validSupplyInput, specRows: [{ ...row, quantity } as SpecRow] }),
-    ).toContainEqual({ kind: 'warning', tab: 'sales', message: '请输入每条规格大于 0 的整数数量' });
+    ).toContainEqual({ kind: 'warning', tab: 'sales', message: '请填写整数数量，不允许超卖时数量应大于 0' });
   },
 );
+it('accepts zero only when enabled or when preserving the same zero-stock SKU', () => {
+  const zero = { ...row, skuId: 10, quantity: 0 };
+  const previous = { firstShelved: false, variants: [{ id: 10, stock: 0 }] } as StockItem;
+  expect(isValidSourceSpecQuantity(zero, previous)).toBe(true);
+  expect(isValidSourceSpecQuantity({ ...zero, skuId: 11 }, previous)).toBe(false);
+  expect(isValidSourceSpecQuantity({ ...zero, allowOversell: true })).toBe(true);
+  for (const quantity of [-1, null, 1.5]) {
+    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);
+  }
+});
+
+it('checks zero batch quantities against every matched SKU without overriding oversell', () => {
+  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];
+  expect(validBatchQuantity(null, mixed)).toBe(true);
+  expect(validBatchQuantity(0, mixed)).toBe(false);
+  expect(validBatchQuantity(1, mixed)).toBe(true);
+  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);
+  expect(validBatchQuantity(0, mixed.slice(1))).toBe(false);
+  expect(validBatchQuantity(0, [row])).toBe(false);
+  expect(validBatchQuantity(0, mixed.map((item) => ({ ...item, allowOversell: true })))).toBe(true);
+});
+
 it('accepts positive integer supply-chain quantities', () => {
   expect(finishedStockFormIssues({ ...validSupplyInput, specRows: [{ ...row, quantity: 10 }] })).toEqual([]);
 });

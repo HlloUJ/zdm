@@ -144,7 +144,7 @@ describe('full function catalog', () => {
     expect(operations).not.toContain('admin.supplier-management.view');
     expect(source).toContain('admin.supplier-management.create');
     expect(source).not.toContain('admin.supplier-supply-type-management.create');
-    for (const module of ['finished-stock-management', 'slab-management']) {
+    for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {
       const sourcePage = terminalFunctionTrees['supply-chain']
         .flatMap((m) => m.menus)
         .flatMap((m) => m.pages)
@@ -153,7 +153,7 @@ describe('full function catalog', () => {
       expect(sourcePage.tabs.slice(1).map((tab) => tab.actions.map((action) => action.label))).toEqual([
         ['查看', '上架', '编辑', '删除'],
         ['查看', '下架', '编辑', '删除'],
-        ['查看', '详情'],
+        module === 'slab-management' ? ['查看', '详情'] : ['查看', '编辑', '放回仓库', '上架'],
         ['查看', '清空回收站', '详情', '放回仓库', '彻底删除'],
       ]);
       expect(source).toContain(`supply-chain.${module}.publish`);
@@ -161,14 +161,18 @@ describe('full function catalog', () => {
       expect(source).toContain(`supply-chain.${module}.selling.off-shelf`);
       expect(source).not.toContain(`supply-chain.${module}.off-shelf.restore`);
       expect(source).toContain(`supply-chain.${module}.selling.delete`);
-      expect(source).not.toContain(`supply-chain.${module}.sold-out.edit`);
+      for (const action of ['edit', 'restore', 'shelf']) {
+        expect(source.includes(`supply-chain.${module}.sold-out.${action}`)).toBe(module !== 'slab-management');
+      }
       expect(source).not.toContain(`supply-chain.${module}.sold-out.delete`);
       for (const scope of ['warehouse', 'selling']) {
         expect(source).toContain(`supply-chain.${module}.${scope}.edit`);
         expect(operations).toContain(`admin.${module}.${scope}.edit`);
       }
       for (const scope of ['sold-out', 'recycle']) {
-        expect(source).toContain(`supply-chain.${module}.${scope}.detail`);
+        expect(source.includes(`supply-chain.${module}.${scope}.detail`)).toBe(
+          module === 'slab-management' || scope === 'recycle',
+        );
         expect(operations).toContain(`admin.${module}.${scope}.detail`);
       }
       expect(source.some((value) => value.startsWith(`supply-chain.${module}.`) && value.endsWith('.price'))).toBe(

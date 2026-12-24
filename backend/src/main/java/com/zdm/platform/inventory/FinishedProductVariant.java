@@ -83,6 +83,10 @@ public class FinishedProductVariant extends BaseEntity implements CatalogSpecVar
 
   @Min(0)
   private Integer stock;
+  private Boolean allowOversell;
+
+  public Boolean getAllowOversell() { return allowOversell; }
+  public void setAllowOversell(Boolean value) { allowOversell = value; }
 
   public Long getFinishedProductId() { return finishedProductId; }
   public void setFinishedProductId(Long finishedProductId) { this.finishedProductId = finishedProductId; }

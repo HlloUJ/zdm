@@ -55,6 +55,9 @@ for (const [client, path, resource] of surfaces) {
               dataPermission: 'all',
               permissions: [
                 ...['all', 'warehouse', 'selling', 'sold-out', 'recycle'].map((tab) => `${prefix}.${tab}.view`),
+                ...(localStorage.getItem('selection-test-granted') === 'recover'
+                  ? ['edit', 'restore', 'shelf'].map((action) => `${prefix}.sold-out.${action}`)
+                  : []),
                 ...(localStorage.getItem('selection-test-granted') === 'yes'
                   ? [`${prefix}.warehouse.delete`, `${prefix}.recycle.clear`]
                   : []),
@@ -83,6 +86,26 @@ for (const [client, path, resource] of surfaces) {
         await page.goto(`${path}?tab=${tab}`);
         await expect(main.getByText(`选择规则商品${tab === 'all' ? 'warehouse' : tab}`, { exact: true })).toBeVisible();
         await expect(main.locator('thead, tbody').getByRole('checkbox')).toHaveCount(0);
+      });
+    }
+
+    if (client === 'supply-chain' && resource !== 'slabs') {
+      stockTest('sold-out recovery uses its own grants and requires a selection', async ({ page, inventory: main }) => {
+        await page.goto(`${path}?tab=soldOut`);
+        await page.evaluate(() => localStorage.setItem('selection-test-granted', 'recover'));
+        await page.reload();
+        const row = main.locator('tbody tr').filter({ hasText: '选择规则商品soldOut' });
+        await expect(row.getByText('编辑', { exact: true })).toBeVisible();
+        await expect(row.getByText('详情', { exact: true })).toHaveCount(0);
+        for (const label of ['放回仓库', '上架']) {
+          await expect(row.getByText(label, { exact: true })).toBeVisible();
+          await expect(main.getByRole('button', { name: '批量' + label, exact: true })).toBeDisabled();
+        }
+        await row.locator('.t-checkbox').first().click();
+        for (const label of ['放回仓库', '上架']) {
+          await expect(main.getByRole('button', { name: '批量' + label, exact: true })).toBeEnabled();
+        }
+        await expect(main.getByRole('button', { name: '批量删除' })).toHaveCount(0);
       });
     }
 

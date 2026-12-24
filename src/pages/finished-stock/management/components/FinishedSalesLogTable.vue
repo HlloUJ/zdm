@@ -291,6 +291,7 @@ const rows = computed(() =>
         cost: comparableCell(view, variant, 'cost'),
         guide,
         quantity: variant.stock,
+        allowOversell: variant.allowOversell,
         sale: variant,
         skuId: variantIdentity(variant),
         ...Object.fromEntries(
@@ -395,6 +396,13 @@ const baseColumns = computed<PrimaryTableCol<TableRowData>[]>(() => [
         },
       ]
     : []),
+  ...(!props.priceOnly && isSupplyChain.value && variants.value.some((variant) => variant.allowOversell != null)
+    ? [{
+        colKey: 'allowOversell',
+        title: '允许超卖',
+        cell: (_h: unknown, { row }: { row: TableRowData }) => row.allowOversell == null ? '—' : row.allowOversell ? '是' : '否',
+      }]
+    : []),
   ...extraFields.value.map((key) => ({ colKey: key, title: attributeName(key) })),
 ]);
 function comparableCell(snapshot: Record<string, unknown>, variant: LoggedVariant, key: string): unknown {
@@ -403,6 +411,7 @@ function comparableCell(snapshot: Record<string, unknown>, variant: LoggedVarian
   const guide = guides.find((item) => variantIdentity(item) === variantIdentity(variant));
   if (key === 'specText') return variant.variantLabel;
   if (key === 'quantity') return variant.stock;
+  if (key === 'allowOversell') return variant.allowOversell;
   if (key === 'sale') return [variant.saleCoefficient, variant.salePrice, variant.priceMode];
   if (key === 'cost') {
     if (isSupplyChain.value) return variant.costPrice;

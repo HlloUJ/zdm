@@ -117,7 +117,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
         .list();
     if (lifecycle.isSupplyChain()) {
       var history = specChanges.sourceHistory(SPEC_KIND, products.stream().map(AccessoryProduct::getId).toList());
-      products.forEach(p -> p.presentChanges(history.getOrDefault(p.getId(), List.of())));
+      products.forEach(p -> p.presentSupplyChanges(history.getOrDefault(p.getId(), List.of())));
     } else {
       attachOperationsChanges(products);
     }
@@ -138,7 +138,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     var rendered = attachDetails(product);
     if (rendered == null) { return null; }
     if (lifecycle.isSupplyChain()) {
-      rendered.presentChanges(specChanges.sourceHistory(SPEC_KIND, rendered.getId()));
+      rendered.presentSupplyChanges(specChanges.sourceHistory(SPEC_KIND, rendered.getId()));
     } else if ("admin".equals(identityProvider.require().clientCode())) {
       rendered.presentChanges(specChanges.editorTasks(SPEC_KIND, rendered.getId(), CatalogSpecChanges.OPERATIONS));
     }
@@ -188,6 +188,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setAttributeTemplateSnapshot(binding.content());
     attributeVersions.validate(binding.content(), product, null);
     CatalogSpecChanges.validateReactivationRequests(product.getVariants(), false);
+    SupplyAvailability.normalize(product.getVariants(), List.of());
     writeValidator.validateAndNormalize(product);
     CurrentIdentity identity = identityProvider.require();
     product.setId(null);
@@ -208,7 +209,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     if (!deletedDrafts.isEmpty()) {
       var history = specChanges.sourceHistory(SPEC_KIND, product.getId());
       specChanges.includeHistoryInLog(after, history);
-      created.presentChanges(history);
+      created.presentSupplyChanges(history);
     }
     operationLogs.record(created, null, after);
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(created)).getFirst();
@@ -224,13 +225,14 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     lifecycle.requireSupplyChain();
     lifecycle.lock(AccessoryLifecycleService.Kind.ACCESSORY, id);
     AccessoryProduct existing = attachDetails(getById(id));
-    if (existing != null && !List.of("warehouse","selling").contains(existing.getSourceStatus())) {
-      throw new IllegalArgumentException("只有供应链仓库中或已上架的商品可以编辑");
+    if (existing != null && !List.of("warehouse", "selling").contains(existing.effectiveState(true))
+        && !(editForm && "soldOut".equals(existing.effectiveState(true)))) {
+      throw new IllegalArgumentException("当前供应链状态不能编辑商品");
     }
     if (existing == null) {
       throw new IllegalArgumentException("配件不存在或已被删除");
     }
-    if (!java.util.Objects.equals(product.getStatus(), existing.getSourceStatus())) {
+    if (!java.util.Objects.equals(product.getStatus(), existing.effectiveState(true))) {
       throw new OperationBlockedException("商品状态已变化，请刷新后重试");
     }
     if (!java.util.Objects.equals(existing.getCategoryId(), product.getCategoryId())) {
@@ -263,6 +265,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     if (existing.isFirstShelved() && product.getVariants() != null) {
       CatalogSpecChanges.validateSavedVariants(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
     }
+    SupplyAvailability.normalize(product.getVariants(), existing.getVariants());
     writeValidator.validateAndNormalize(product, existing.getSupplierId());
     specChanges.restoreReferencedSkus(SPEC_KIND, id, existing.getVariants(), product.getVariants(), existing.getSpecDimensions());
     boolean updatedSku = (existing.isFirstShelved()
@@ -281,6 +284,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     product.setCreatedAt(existing.getCreatedAt());
     ProductStockState.ACCESSORY.changing(jdbcTemplate, id, existing.getTotalStock(), product.getTotalStock());
     updateById(product);
+    if ("soldOut".equals(existing.effectiveState(true))
+        || (product.getTotalStock() == 0 && !SupplyAvailability.allowsOversell(product.getVariants()))) {
+      jdbcTemplate.update("UPDATE accessory_products SET supply_sold_out=TRUE WHERE id=?", id);
+    }
     var groups = replaceDetails(product);
     var added = new LinkedHashSet<Long>();
     for (var v : product.getVariants()) {
@@ -310,7 +317,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       operationLogs.record(updated, before, after);
     }
     operationLogs.recordSupplyEdit(updated, editAudit, logSupplyEdit);
-    updated.presentChanges(specChanges.sourceHistory(SPEC_KIND, id));
+    updated.presentSupplyChanges(specChanges.sourceHistory(SPEC_KIND, id));
     return stateActivities.attach("accessory",lifecycle.isSupplyChain()?"supply-chain":"admin",List.of(updated)).getFirst();
   }
 
@@ -691,6 +698,9 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     if (entity != null) {
       com.zdm.platform.security.DataScope.requireAccess(
           identityProvider.require(), entity.getCreatedByAccountId());
+      if (lifecycle.isSupplyChain() && Integer.valueOf(0).equals(entity.getTotalStock())) {
+        entity.loadSupplyAvailability(SupplyAvailability.allowsOversell(jdbcTemplate, "accessory_products", entity.getId()));
+      }
     }
     return entity;
   }

@@ -24,6 +24,86 @@ export async function expectLogColumnsFillEvenly(log: Locator) {
   })).toBe(true);
 }
 
+export async function expectOversellColumnFits(table: Locator) {
+  const header = table.getByRole('columnheader', { name: '允许超卖', exact: true });
+  await expect.poll(() => header.evaluate((th) => {
+    const toggle = th.closest('table')!.querySelector<HTMLElement>('tbody [role="switch"]')!;
+    const withInsets = (cell: Element, width: number) => {
+      const style = getComputedStyle(cell);
+      return width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    };
+    const title = document.createRange();
+    title.selectNodeContents(document.createTreeWalker(th, NodeFilter.SHOW_TEXT).nextNode()!);
+    const expected = Math.max(
+      withInsets(th, title.getBoundingClientRect().width),
+      withInsets(toggle.closest('td')!, toggle.getBoundingClientRect().width),
+    );
+    return Math.abs(th.getBoundingClientRect().width - expected);
+  })).toBeLessThanOrEqual(2);
+}
+
+export async function expectSupplySpecTableWidths(table: Locator) {
+  const page = table.page();
+  const originalViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await expect
+    .poll(() =>
+      table.locator('.t-table__content').evaluate((content) => {
+        const right = content.getBoundingClientRect().right;
+        const grid = content.querySelector('table')!;
+        const lastHeader = grid.querySelector('thead th:last-child')!;
+        const lastCell = grid.querySelector('tbody tr:first-child td:last-child')!;
+        return {
+          scrollable: content.scrollWidth > content.clientWidth,
+          headerVisible: Math.abs(right - lastHeader.getBoundingClientRect().right) <= 2,
+          rowVisible: Math.abs(right - lastCell.getBoundingClientRect().right) <= 2,
+        };
+      }),
+    )
+    .toEqual({ scrollable: true, headerVisible: true, rowVisible: true });
+  await expectSpecTableFillsContainer(table);
+  // In the narrow view no spare space is distributed. Measure the same long SKU with this runner's fonts.
+  const intrinsic = await table.locator('.t-table__content > table').evaluate((grid) => grid.getBoundingClientRect().width);
+  await table.locator('.t-table__content').evaluate((content) => {
+    content.scrollLeft = content.scrollWidth;
+  });
+  await expect(table.getByRole('columnheader', { name: '操作', exact: true })).toBeVisible();
+
+  const desktop = 1689;
+  await page.setViewportSize({ width: desktop, height: 1000 });
+  await expectSpecTableFillsContainer(table);
+  await expectOversellColumnFits(table);
+  const available = await table.locator('.t-table__content').evaluate((content) => content.clientWidth);
+  const switchWidth = await table.getByRole('columnheader', { name: '允许超卖' })
+    .evaluate((th) => Math.round(th.getBoundingClientRect().width));
+  const overflow = Math.max(0, intrinsic - available);
+  expect(intrinsic - switchWidth).toBeLessThanOrEqual(available);
+  const tableEdges = () =>
+    table.evaluate((element) => {
+      const content = element.querySelector('.t-table__content')!;
+      const grid = content.querySelector('table')!;
+      const lastHeader = grid.querySelector('thead th:last-child')!;
+      const lastCell = grid.querySelector('tbody tr:first-child td:last-child')!;
+      const right = grid.getBoundingClientRect().right;
+      return {
+        headerGap: Math.abs(right - lastHeader.getBoundingClientRect().right),
+        rowGap: Math.abs(right - lastCell.getBoundingClientRect().right),
+        overflowing: content.scrollWidth > content.clientWidth + 1,
+      };
+    });
+  await expect.poll(tableEdges).toEqual({ headerGap: overflow, rowGap: overflow, overflowing: overflow > 1 });
+
+  // Reproduce the eight-pixel shortfall from CI even on systems with narrower glyphs.
+  await page.setViewportSize({ width: desktop + intrinsic - available - 8, height: 1000 });
+  await expect.poll(tableEdges).toEqual({ headerGap: 8, rowGap: 8, overflowing: true });
+
+  // Preserve the original no-scroll budget for all pre-existing columns plus exactly one measured switch column.
+  await page.setViewportSize({ width: desktop + switchWidth, height: 1000 });
+  await expect.poll(tableEdges).toEqual({ headerGap: 0, rowGap: 0, overflowing: false });
+  await page.setViewportSize(originalViewport);
+}
+
 export async function expectReadonlySpecPicture(table: Locator, label: string) {
   const thumbnail = table.locator('.spec-thumbnail').first();
   await expect(thumbnail).toBeVisible();

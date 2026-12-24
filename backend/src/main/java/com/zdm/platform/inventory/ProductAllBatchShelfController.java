@@ -18,6 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductAllBatchShelfController {
   private final ProductAllBatchShelfService service;
   public ProductAllBatchShelfController(ProductAllBatchShelfService service) { this.service = service; }
+  public record RecoveryRequest(@NotEmpty List<@NotNull @Positive Long> ids,
+      @NotNull String source, @NotNull String target) {}
+
+  @PostMapping("/{resource:finished-products|accessory-products}/source-recovery")
+  public ApiResponse<OperationsBatchShelfService.Result> recover(@PathVariable String resource,
+      @Valid @RequestBody RecoveryRequest request) {
+    return ApiResponse.ok(service.recover(resource, request.ids(), request.source(), request.target()));
+  }
+
   public record Request(@NotEmpty List<@NotNull @Positive Long> ids,
       Map<Long,String> editVersions) {}
 

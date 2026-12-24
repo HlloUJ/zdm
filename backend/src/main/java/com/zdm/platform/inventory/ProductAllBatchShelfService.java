@@ -46,6 +46,52 @@ public class ProductAllBatchShelfService {
   public OperationsBatchShelfService.Result delete(String resource, List<Long> requested, java.util.Map<Long,String> editVersions) {
     return execute(resource, requested, true, editVersions);
   }
+  public OperationsBatchShelfService.Result recover(String resource, List<Long> requested, String source, String target) {
+    if (!"supply-chain".equals(guard.identity().clientCode())) {
+      throw new AccessDeniedException("此操作属于供应链协同系统");
+    }
+    String prefix = switch (resource) {
+      case "finished-products" -> "supply-chain.finished-stock-management";
+      case "accessory-products" -> "supply-chain.accessory-management";
+      default -> throw new IllegalArgumentException("商品模块不正确");
+    };
+    String action = switch (source + "/" + target) {
+      case "soldOut/warehouse" -> "sold-out.restore";
+      case "soldOut/selling" -> "sold-out.shelf";
+      case "recycle/warehouse" -> "recycle.restore";
+      default -> throw new IllegalArgumentException("商品操作不正确");
+    };
+    guard.requirePermission(prefix + "." + action);
+    requireStateView(prefix, source);
+    guard.requireDataPermission();
+    var ids = new LinkedHashSet<>(requested);
+    var failures = new ArrayList<OperationsBatchShelfService.Failure>();
+    for (Long id : ids) {
+      try {
+        // The lifecycle locks the row, checks its owner and revalidates the source before changing it.
+        String destination = transaction.execute(status -> "finished-products".equals(resource)
+            ? lifecycle.recover(id, source, target) : accessoryLifecycle.recover(id, source, target));
+        // This is a committed transfer, but it did not satisfy the requested warehouse action.
+        if ("soldOut".equals(destination)) {
+          failures.add(new OperationsBatchShelfService.Failure(id, "MOVED_TO_SOLD_OUT",
+              "所有规格库存均为 0，且均不允许超卖。已移出回收站，转入“已售完”。"));
+        }
+      } catch (AccessDeniedException error) {
+        failures.add(new OperationsBatchShelfService.Failure(id, "NOT_ACCESSIBLE", "商品不存在或无权操作"));
+      } catch (com.zdm.platform.common.OperationBlockedException error) {
+        failures.add(new OperationsBatchShelfService.Failure(id, "VALIDATION_FAILED", error.getMessage()));
+      } catch (IllegalArgumentException error) {
+        boolean missing = "商品不存在或已被彻底删除".equals(error.getMessage());
+        failures.add(new OperationsBatchShelfService.Failure(id, missing ? "NOT_ACCESSIBLE" : "VALIDATION_FAILED",
+            missing ? "商品不存在或无权操作" : "商品校验未通过，请刷新后重试。"));
+      } catch (RuntimeException error) {
+        failures.add(new OperationsBatchShelfService.Failure(id, "EXECUTION_FAILED",
+            "系统异常，操作失败。请刷新列表核实后重试。"));
+      }
+    }
+    return new OperationsBatchShelfService.Result(ids.size(), ids.size() - failures.size(), failures.size(), failures);
+  }
+
   private OperationsBatchShelfService.Result execute(String resource, List<Long> requested, boolean deleting, java.util.Map<Long,String> editVersions) {
     boolean store=resource.startsWith("store-");
     String kind=switch(resource) {

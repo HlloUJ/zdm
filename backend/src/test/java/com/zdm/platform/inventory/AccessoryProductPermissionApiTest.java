@@ -1222,7 +1222,34 @@ class AccessoryProductPermissionApiTest extends SpringContainerTestSupport {
     assertThat(operationRecord(id)).isNull();
     sourceStatus(id,"selling");assertThat(operationRecord(id)).isNotNull();
   }
-  @Test void soldOutSourceCannotBeEditedDeletedOrReplenished() throws Exception {
+  @Test void soldOutEditingPreservesStatusStockAndOmittedSwitch() throws Exception {
+    ObjectNode row = sourceFixture("平台发布", "warehouse");
+    long id = row.path("id").asLong();
+    String edit = "/api/admin/accessory-products/{id}/edit";
+    ObjectNode variant = (ObjectNode) row.path("variants").get(0);
+    assertThat(variant.path("allowOversell").isBoolean()).isTrue();
+    assertThat(variant.path("allowOversell").asBoolean()).isFalse();
+    row.remove("status");
+    variant.put("stock", 0);
+    mvc.perform(put(edit,id).contentType("application/json").content(json.writeValueAsBytes(row))).andExpect(status().isBadRequest());
+    jdbc.update("UPDATE accessory_products SET total_stock=0 WHERE id=?", id);
+    jdbc.update("UPDATE accessory_product_variants SET stock=0 WHERE accessory_product_id=?", id);
+    sqlSession.clearCache();
+    variant.put("allowOversell", true);
+    identityFor("supply-chain", "all", "sold-out.view", "sold-out.detail", "warehouse.edit");
+    mvc.perform(put(edit,id).contentType("application/json").content(json.writeValueAsBytes(row))).andExpect(status().isForbidden());
+    identityFor("supply-chain", "all", "sold-out.view", "sold-out.edit");
+    var updated = (ObjectNode) data(mvc.perform(put(edit,id).contentType("application/json").content(json.writeValueAsBytes(row))));
+    assertThat(updated.path("effectiveStatus").asText()).isEqualTo("soldOut");
+    assertThat(updated.path("variants").get(0).path("allowOversell").asBoolean()).isTrue();
+    updated.remove("status");
+    ((ObjectNode) updated.path("variants").get(0)).remove("allowOversell");
+    var retained = data(mvc.perform(put(edit,id).contentType("application/json").content(json.writeValueAsBytes(updated))));
+    assertThat(retained.path("variants").get(0).path("allowOversell").asBoolean()).isTrue();
+    assertThat(retained.path("totalStock").asInt()).isZero();
+  }
+
+  @Test void soldOutSourceRejectsGenericUpdateAndDeletion() throws Exception {
     long id=sourceFixture("平台发布","warehouse").path("id").asLong();
     jdbc.update("UPDATE accessory_products SET source_status='soldOut',total_stock=0 WHERE id=?",id);
     ObjectNode row=sourceRecord(id);row.put("status","soldOut");
