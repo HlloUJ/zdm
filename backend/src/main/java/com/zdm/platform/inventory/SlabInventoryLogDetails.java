@@ -13,6 +13,7 @@ final class SlabInventoryLogDetails {
     Map<String, Object> values = new LinkedHashMap<>();
     values.put("库存", created.getStock());
     values.put("大板名称", created.getName());
+    values.put("荒料编号", created.getBlockNo());
     values.put("大板编号", created.getSerialNo());
     values.put("供应商ID", created.getSupplierId());
     values.put("品种ID", created.getVarietyId());
@@ -63,6 +64,7 @@ final class SlabInventoryLogDetails {
     Map<String, Object> changes = new LinkedHashMap<>();
     addChange(changes, "库存", before.getStock(), after.getStock());
     addChange(changes, "大板名称", before.getName(), after.getName());
+    addChange(changes, "荒料编号", before.getBlockNo(), after.getBlockNo());
     addChange(changes, "大板编号", before.getSerialNo(), after.getSerialNo());
     addChange(changes, "供应商ID", before.getSupplierId(), after.getSupplierId());
     addChange(changes, "品种ID", before.getVarietyId(), after.getVarietyId());

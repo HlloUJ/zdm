@@ -424,6 +424,8 @@ const slabs = [
     varietyId: 1,
     name: '雪花白大板 06',
     serialNo: 'SLAB-E2E-006',
+    blockNo: 'HL-26038',
+    stock: 1,
     warehouse: '云浮仓',
     publisherType: '平台发布',
     lengthMm: 3200,

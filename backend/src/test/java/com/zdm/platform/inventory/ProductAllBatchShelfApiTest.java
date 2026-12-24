@@ -98,12 +98,12 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     ObjectNode payload=json.createObjectNode();
     payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
-      payload.put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
+      payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",2).put("costPrice",10).put("guidePriceCoefficient",2).put("guidePrice",20);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",10).put("guidePriceCoefficient",2).put("guidePrice",20);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");
@@ -462,5 +462,44 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     assertThat(result.successCount()).isEqualTo(1);assertThat(result.failureCount()).isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=?",String.class,bad)).isEqualTo("warehouse");
     assertThat(shelfLogs("finished-products",bad)).isEqualTo(before);
+  }
+
+  @Test
+  void supplySlabRecoveryChecksEveryRowAndDoesNotCountSoldOutAsRestored() throws Exception {
+    long good = sourceReady("slabs");
+    long empty = sourceReady("slabs");
+    long other = sourceReady("slabs");
+    jdbc.update("UPDATE slab_inventory SET source_status='recycle' WHERE id IN (?,?,?)", good, empty, other);
+    jdbc.update("UPDATE slab_inventory SET stock=0 WHERE id=?", empty);
+    jdbc.update("UPDATE slab_inventory SET created_by_account_id=2 WHERE id=?", other);
+    String endpoint = "/api/admin/slabs/source-recovery";
+    String request = json.writeValueAsString(java.util.Map.of("ids", List.of(good, empty, other, good), "allowSoldOut", true));
+    identity("admin", "all", List.of("all"));
+    mvc.perform(post(endpoint).contentType("application/json").content(request)).andExpect(status().isForbidden());
+    String permission = "supply-chain.slab-management.recycle.";
+    identity("supply-chain", "self", List.of(permission + "view"));
+    mvc.perform(post(endpoint).contentType("application/json").content(request)).andExpect(status().isForbidden());
+    identity("supply-chain", "self", List.of(permission + "view", permission + "batch-restore"));
+    var stale = mvc.perform(post(endpoint).contentType("application/json")
+            .content(json.writeValueAsBytes(java.util.Map.of("ids", List.of(empty), "allowSoldOut", false))))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    assertThat(json.readTree(stale.getContentAsByteArray()).at("/data/failures/0/code").asText()).isEqualTo("VALIDATION_FAILED");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?", String.class, empty)).isEqualTo("recycle");
+    var response = mvc.perform(post(endpoint).contentType("application/json").content(request))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    var result = json.readTree(response.getContentAsByteArray()).path("data");
+    assertThat(result.path("total").asInt()).isEqualTo(3);
+    assertThat(result.path("successCount").asInt()).isEqualTo(1);
+    assertThat(result.path("failureCount").asInt()).isEqualTo(2);
+    assertThat(result.at("/failures/0/id").asLong()).isEqualTo(empty);
+    assertThat(result.at("/failures/0/code").asText()).isEqualTo("MOVED_TO_SOLD_OUT");
+    assertThat(result.at("/failures/1/code").asText()).isEqualTo("NOT_ACCESSIBLE");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?", String.class, good)).isEqualTo("warehouse");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?", String.class, other)).isEqualTo("recycle");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM slab_inventory WHERE id=? AND stock=0", String.class, empty)).isEqualTo("soldOut");
+    var replay = mvc.perform(post(endpoint).contentType("application/json").content(request))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    assertThat(json.readTree(replay.getContentAsByteArray()).at("/data/successCount").asInt()).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND operation_type='SOLD_OUT' AND before_status='recycle'", Integer.class, empty)).isEqualTo(1);
   }
 }

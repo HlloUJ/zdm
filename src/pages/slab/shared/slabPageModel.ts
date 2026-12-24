@@ -5,6 +5,7 @@ import type { OperationLogPriceTierRow } from './operationLogPriceTiers';
 
 export interface FilterState {
   keyword: string;
+  blockNo: string;
   variety: string;
   origin: string;
   texture: string;
@@ -64,6 +65,7 @@ export interface SlabItem extends WarehouseEntryInformation {
   sourceMessage?: string;
   operationsSnapshotMissing?: boolean;
   stock?: number;
+  blockNo?: string;
   sourceOffShelfRecords?: SlabOffShelfRecord[];
   id: number;
   supplierId?: number;
@@ -137,6 +139,7 @@ export interface ProductForm {
   supplier: string;
   cost: string;
   stock: string;
+  blockNo: string;
   sku: string;
   guidePriceSource: 'auto' | 'manual';
   guideRatio: string;
@@ -176,6 +179,7 @@ export const externalDeleteReasons = ['图片不清晰', '资料不完整', '规
 export const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];
 export const makeFilterState = (): FilterState => ({
   keyword: '',
+  blockNo: '',
   variety: '',
   origin: '',
   texture: '',
@@ -203,7 +207,8 @@ export const makeProductForm = (): ProductForm => ({
   corner4Width: '',
   supplier: '',
   cost: '',
-  stock: '',
+  stock: '1',
+  blockNo: '',
   sku: '',
   guidePriceSource: 'manual',
   guideRatio: '',

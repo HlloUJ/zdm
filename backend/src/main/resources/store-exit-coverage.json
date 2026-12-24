@@ -808,6 +808,7 @@
     "slab_inventory": {
       "columns": [
         "area_square_meter",
+        "block_no",
         "color_id",
         "corner1_length_mm",
         "corner1_width_mm",
