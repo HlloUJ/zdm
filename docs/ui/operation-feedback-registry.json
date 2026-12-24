@@ -1484,7 +1484,7 @@
       }
     },
     "src/pages/warehouse/index.vue": {
-      "script": "f96d212c17ead14a97f80d9da832345b5344b3486b428b98cb3036b4583c1131",
+      "script": "64ebe633da6d21c92e13517e4acbe68cc09ce7ee9684a99e4e0cb7e77d668838",
       "actions": {
         "action → openEditor()": "form",
         "click → checkDelete(row)": "single",
@@ -2120,10 +2120,10 @@
     "backend/src/main/java/com/zdm/platform/storeexit/StoreExitFollowupService.java": "dc742280e1648717dec3e01ac66450a5c458299d3a50fd58898f73a35ecf9df6",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierController.java": "7251cf378eab1deddffc33dceb6d5a11c8a22163ec2aca46762bfce44e40984c",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierService.java": "c6bceb0448e95a9a1379559b694225355437fe6062a654b5e24606dc3bc88222",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "62ba904411fb54972d1ed3ee4d6301d7551ed76a811abbde9d4ba2d646b82ad5",
-    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "32f67e98d58f532a3ba698fa41e76fca31c575848ce4a2ccbc5243c0649246b6",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseController.java": "6ba46e5dfc80dd35103aa283ae3967e2fc8ed214709bd7616fcdbeb532c5a758",
+    "backend/src/main/java/com/zdm/platform/warehouse/WarehouseService.java": "b8a7054d23f4f2db3c9ad69f2d7fe6edc2c11d6fdd224155777e4891871edfdb",
     "backend/src/main/java/com/zdm/platform/warehouse/WarehouseRequest.java": "fdcd57be9119465ff922ab6c1676504bed7f3db8bfd4b53dd73281a1911db3d6",
-    "src/services/warehouses.ts": "c6a1b0862ff1db034e5f83486da9b584a6383506a52b307600ceda12e4911fd9",
+    "src/services/warehouses.ts": "dacb47c1b63ddc5cc8baa6e1712b69df7cd48f517bd2dd1aa4f09f22cb02ac57",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java": "e88ae2ac75bc0d45b876358b5379081fffe6f91b91fb9fadb63f02ae981d8ff7",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeService.java": "ff8e00040f257333718867e6896ed82e545da2d825abc1d7cd022e72d4e5fd08",
     "src/components/foundation/feedback/adminFeedback.ts": "bc0870d5815faceaaff0454cf3dfd314d2424215e88af4bdd69fd97fdeeab718",

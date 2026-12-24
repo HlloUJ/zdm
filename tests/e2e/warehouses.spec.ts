@@ -28,6 +28,9 @@ test('warehouse list, search, validation, edit and status use the actual page co
   await page.route('**/api/admin/warehouses**', route => {
     const request = route.request();
     if (request.url().endsWith('/status-check')) return route.fulfill({ json: { code: 0, data: records[0] } });
+    if (request.url().includes('/profile-check')) return route.fulfill({
+      status: 400, json: { code: 400, fieldErrors: [{ field: 'contactPhone', message: '请输入联系电话' }] },
+    });
     if (request.method() === 'GET') return route.fulfill({ json: { code: 0, data: records } });
     const fields = request.postDataJSON();
     changes.push(fields);
@@ -100,6 +103,9 @@ test('editing a legacy warehouse preserves the original address and asks for the
   await login(page, grants);
   const legacy = { ...warehouse, regionCode: null, region: null, address: '南门3号', detailAddress: '南门3号' };
   await page.route('**/api/admin/warehouses', route => route.fulfill({ json: { code: 0, data: [legacy] } }));
+  await page.route('**/api/admin/warehouses/profile-check?id=1', route => route.fulfill({
+    status: 400, json: { code: 400, fieldErrors: [{ field: 'regionCode', message: '请选择省市区' }] },
+  }));
   await page.goto(path);
   const main = page.getByRole('main');
   await expect(main.getByText('南门3号', { exact: true })).toBeVisible();
@@ -108,6 +114,131 @@ test('editing a legacy warehouse preserves the original address and asks for the
   await expect(form.getByPlaceholder('请输入详细地址')).toHaveValue('南门3号');
   await form.getByRole('button', { name: '确认保存' }).click();
   await expect(form.getByText('请选择省市区', { exact: true })).toBeVisible();
+});
+
+for (const editing of [false, true]) {
+  test((editing ? '编辑' : '新增') + '仓库一次列出名称、编号冲突和所有必填提示，修改仅清除对应字段', async ({ page }) => {
+    await login(page, grants);
+    if (editing) await page.setViewportSize({ width: 1120, height: 460 });
+    const requests: string[] = [];
+    const conflicts = [
+      { field: 'code', message: '仓库编号已存在' },
+      { field: 'name', message: '仓库名称已存在' },
+    ];
+    await page.route('**/api/admin/warehouses**', route => {
+      const req = route.request();
+      if (req.method() === 'GET') return route.fulfill({ json: { code: 0, data: [warehouse] } });
+      const url = new URL(req.url());
+      requests.push(req.method() + ' ' + url.pathname + url.search);
+      const fieldErrors = [...conflicts];
+      if (!req.postDataJSON().contactPhone) fieldErrors.push({ field: 'contactPhone', message: '请输入联系电话' });
+      return route.fulfill({
+        status: 400, headers: { 'X-Zdm-Invalid-Field': 'code' },
+        json: { code: 400, message: '仓库编号已存在', data: null, fieldErrors },
+      });
+    });
+    await page.goto(path);
+    const main = page.getByRole('main');
+    if (editing) await main.getByText('编辑', { exact: true }).click();
+    else await main.getByRole('button', { name: '新增' }).click();
+    const form = page.locator('.t-dialog:visible');
+    const name = form.getByPlaceholder('请输入仓库名称');
+    const code = form.getByPlaceholder('请输入仓库编号');
+    const phone = form.getByPlaceholder('请输入联系电话');
+    const submit = form.getByRole('button', { name: editing ? '确认保存' : '确认新增' });
+    const summary = page.locator('.zdm-admin-feedback');
+    await name.fill('已存在仓库');
+    await code.fill('CONFLICT');
+    if (editing) await phone.clear();
+    await phone.focus();
+    await phone.blur();
+    expect(requests).toEqual([]);
+    await expect(summary).toHaveCount(0);
+    await submit.click();
+    const check = 'POST /api/admin/warehouses/profile-check' + (editing ? '?id=1' : '');
+    const errors = form.locator('.t-form__item').filter({ has: page.locator('.t-is-error') });
+    const messages = ['仓库名称已存在', '仓库编号已存在'];
+    if (!editing) messages.push('请选择省市区', '请输入详细地址', '请输入仓库负责人');
+    messages.push('请输入联系电话');
+    await expect(errors).toContainText(messages);
+    await expect(errors).toHaveCount(messages.length);
+    await expect(summary).toHaveText(['表单校验未通过，请检查标红字段']);
+    await expect(name).toBeInViewport();
+    expect(requests).toEqual([check]);
+    await name.fill('新名称');
+    await expect(form.getByText('仓库名称已存在')).toHaveCount(0);
+    await expect(errors).toContainText(messages.slice(1));
+    await expect(code).toHaveValue('CONFLICT');
+    await name.fill('已存在仓库');
+    await expect(form.getByText('仓库名称已存在')).toHaveCount(0);
+    if (!editing) {
+      await form.getByPlaceholder('请选择省市区').click();
+      for (const label of ['广东省', '佛山市', '南海区']) {
+        await page.locator('.t-cascader__panel:visible').getByText(label, { exact: true }).click();
+      }
+      await form.getByPlaceholder('请输入详细地址').fill('桂城街道2号');
+      await form.getByPlaceholder('请输入仓库负责人').fill('张经理');
+    }
+    await phone.fill('0757-12345678');
+    await expect(errors).toHaveCount(1);
+    expect(requests).toEqual([check]);
+    await submit.click();
+    await expect(errors).toHaveCount(2);
+    await expect(errors).toContainText(['仓库名称已存在', '仓库编号已存在']);
+    await expect(summary).toHaveText(['表单校验未通过，请检查标红字段']);
+    expect(requests).toEqual([check, editing ? 'PUT /api/admin/warehouses/1' : 'POST /api/admin/warehouses']);
+    await form.getByRole('button', { name: '取消' }).click();
+    await expect(form).toHaveCount(0);
+    await main.getByRole('button', { name: '新增' }).click();
+    await expect(errors).toHaveCount(0);
+  });
+}
+
+test('a delayed warehouse check cannot flag a corrected value or write an incomplete form', async ({ page }) => {
+  await login(page, grants);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let checks = 0;
+  let writes = 0;
+  await page.route('**/api/admin/warehouses**', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { code: 0, data: [warehouse] } });
+    if (!route.request().url().endsWith('/profile-check?id=1')) {
+      writes++;
+      return route.fulfill({ json: { code: 0, data: warehouse } });
+    }
+    if (++checks === 1) {
+      await pending;
+      return route.fulfill({ status: 400, json: { code: 400, fieldErrors: [
+        { field: 'name', message: '仓库名称已存在' },
+        { field: 'code', message: '仓库编号已存在' },
+        { field: 'manager', message: '请输入仓库负责人' },
+      ] } });
+    }
+    return route.fulfill({ status: 503, json: { code: 503, message: '校验服务暂时不可用' } });
+  });
+  await page.goto(path);
+  await page.getByRole('main').getByText('编辑', { exact: true }).click();
+  const form = page.locator('.t-dialog:visible');
+  const submit = form.getByRole('button', { name: '确认保存' });
+  const name = form.getByPlaceholder('请输入仓库名称');
+  await name.fill('重复名称');
+  await form.getByPlaceholder('请输入仓库编号').fill('重复编号');
+  await form.getByPlaceholder('请输入仓库负责人').clear();
+  await submit.click();
+  await expect.poll(() => checks).toBe(1);
+  await name.fill('新的名称');
+  release();
+  await expect(form.getByText('仓库编号已存在')).toBeVisible();
+  await expect(form.getByText('请输入仓库负责人')).toBeVisible();
+  await expect(form.getByText('仓库名称已存在')).toHaveCount(0);
+  await expect(page.locator('.zdm-admin-feedback')).toHaveText(['表单校验未通过，请检查标红字段']);
+  await submit.click();
+  await expect(page.getByText('校验服务暂时不可用')).toBeVisible();
+  await expect(name).toHaveValue('新的名称');
+  await expect(form.getByText('请输入仓库负责人')).toBeVisible();
+  await expect(form.getByText('仓库编号已存在')).toHaveCount(0);
+  expect(checks).toBe(2);
+  expect(writes).toBe(0);
 });
 
 test('warehouse columns and address tooltip use the correct order, placement and local creation time', async ({ page }) => {

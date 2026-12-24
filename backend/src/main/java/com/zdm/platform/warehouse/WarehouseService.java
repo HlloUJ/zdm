@@ -7,7 +7,9 @@ import com.zdm.platform.common.OperationBlockedException;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.security.DataScope;
 import com.zdm.platform.security.PermissionGuard;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.validation.Errors;
 
 @Service
 public class WarehouseService {
@@ -53,12 +56,24 @@ public class WarehouseService {
     return creatorNames.attachAll(mapper.selectList(query));
   }
 
-  @Transactional(isolation = Isolation.READ_COMMITTED)
-  public Warehouse create(WarehouseRequest request) {
+  private CurrentIdentity requireProfileAccess(Long id) {
     CurrentIdentity identity = requireAccess();
-    guard.requirePermission(PREFIX + "create");
+    guard.requirePermission(PREFIX + (id == null ? "create" : "edit"));
+    if (id != null) requireRow(id);
+    return identity;
+  }
+
+  @Transactional(readOnly = true)
+  public void checkProfile(Long id, WarehouseRequest request, Errors fields) {
+    requireProfileAccess(id);
+    validateProfile(id, request, fields, false);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Warehouse create(WarehouseRequest request, Errors fields) {
+    CurrentIdentity identity = requireProfileAccess(null);
+    validateProfile(null, request, fields, true);
     Warehouse row = request.toWarehouse();
-    checkUniqueProfile(row);
     row.setStatus("enabled");
     row.setCreatedByAccountId(identity.accountId());
     try {
@@ -70,14 +85,12 @@ public class WarehouseService {
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public Warehouse update(Long id, WarehouseRequest request) {
-    requireAccess();
-    guard.requirePermission(PREFIX + "edit");
-    requireRow(id);
+  public Warehouse update(Long id, WarehouseRequest request, Errors fields) {
+    requireProfileAccess(id);
+    validateProfile(id, request, fields, true);
     // Write only the profile so editing cannot overwrite a concurrent status change.
     Warehouse changes = request.toWarehouse();
     changes.setId(id);
-    checkUniqueProfile(changes);
     try {
       mapper.updateById(changes);
     } catch (DuplicateKeyException exception) {
@@ -86,7 +99,34 @@ public class WarehouseService {
     return creatorNames.attach(requireRow(id));
   }
 
-  private void checkUniqueProfile(Warehouse row) {
+  static final class InvalidProfile extends IllegalArgumentException {
+    final Map<String, String> messages;
+
+    InvalidProfile(Map<String, String> messages) {
+      this.messages = messages;
+    }
+  }
+
+  private void validateProfile(Long id, WarehouseRequest request, Errors fields, boolean writing) {
+    var messages = new LinkedHashMap<String, String>();
+    for (var error : fields.getFieldErrors()) {
+      // The region label and code share a single cascader.
+      String key = "region".equals(error.getField()) ? "regionCode" : error.getField();
+      messages.putIfAbsent(key, error.getDefaultMessage());
+    }
+    if (writing && messages.isEmpty()) lockProfiles();
+    if (!messages.containsKey("code") && mapper.exists(Wrappers.<Warehouse>lambdaQuery()
+        .ne(id != null, Warehouse::getId, id).eq(Warehouse::getCode, request.code().strip()))) {
+      messages.put("code", "仓库编号已存在");
+    }
+    if (!messages.containsKey("name") && mapper.exists(Wrappers.<Warehouse>lambdaQuery()
+        .ne(id != null, Warehouse::getId, id).eq(Warehouse::getName, request.name().strip()))) {
+      messages.put("name", "仓库名称已存在");
+    }
+    if (!messages.isEmpty()) throw new InvalidProfile(messages);
+  }
+
+  private void lockProfiles() {
     // Legacy names can repeat. Serialize profile writes until commit without altering those rows.
     // READ_COMMITTED makes a writer that waited here see the previous writer's commit.
     String key = jdbc.queryForObject("SELECT CONCAT('zdm:warehouse:', LEFT(DATABASE(), 50))", String.class);
@@ -99,15 +139,6 @@ public class WarehouseService {
         jdbc.queryForObject("SELECT RELEASE_LOCK(?)", Integer.class, key);
       }
     });
-    Long id = row.getId();
-    if (mapper.exists(Wrappers.<Warehouse>lambdaQuery().ne(id != null, Warehouse::getId, id)
-        .eq(Warehouse::getCode, row.getCode()))) {
-      throw new FieldValidationException("code", "仓库编号已存在");
-    }
-    if (mapper.exists(Wrappers.<Warehouse>lambdaQuery().ne(id != null, Warehouse::getId, id)
-        .eq(Warehouse::getName, row.getName()))) {
-      throw new FieldValidationException("name", "仓库名称已存在");
-    }
   }
 
   public Warehouse checkDelete(Long id) {

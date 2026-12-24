@@ -166,6 +166,7 @@ import { getLoginUser } from '@/services/auth';
 import {
   changeWarehouseStatus,
   checkWarehouseDelete,
+  checkWarehouseProfile,
   checkWarehouseStatus,
   deleteWarehouse,
   listWarehouses,
@@ -287,14 +288,9 @@ function openEditor(row?: Warehouse) {
 function closeEditor(value: boolean) {
   if (!value && !saving.value) visible.value = false;
 }
-async function save() {
-  if (saving.value) return;
-  feedback.clear();
-  let invalid = false;
-  if (!getChinaRegionLabel(draft.value.regionCode)) {
-    feedback.reject('regionCode', draft.value.regionCode, '请选择省市区');
-    invalid = true;
-  }
+function missingFields(submitted: WarehouseProfile) {
+  const missing = new Map<keyof WarehouseProfile, string>();
+  if (!getChinaRegionLabel(submitted.regionCode)) missing.set('regionCode', '请选择省市区');
   const required = {
     name: '仓库名称',
     code: '仓库编号',
@@ -303,25 +299,44 @@ async function save() {
     contactPhone: '联系电话',
   } as const;
   for (const key of Object.keys(required) as (keyof typeof required)[]) {
-    if (!draft.value[key].trim()) {
-      feedback.reject(key, draft.value[key], '请输入' + required[key]);
-      invalid = true;
-    }
+    if (!submitted[key].trim()) missing.set(key, '请输入' + required[key]);
   }
-  if (invalid) return rejectFormSubmission(editor.value);
+  return missing;
+}
+async function save() {
+  if (saving.value) return;
+  feedback.clear();
+  const submitted = { ...draft.value };
+  const missing = missingFields(submitted);
   const report = beginFeedback();
   const current = operations.capture();
   const id = editingId.value;
+  function showMissing() {
+    for (const [key, message] of missing) {
+      if (draft.value[key] === submitted[key]) feedback.reject(key, submitted[key], message);
+    }
+  }
   saving.value = true;
   try {
-    const result = await saveWarehouse(draft.value, id);
+    if (missing.size) {
+      // Check entered identifiers without sending an incomplete form to a write endpoint.
+      if (submitted.name.trim() || submitted.code.trim()) await checkWarehouseProfile(submitted, id);
+      if (!current()) return;
+      showMissing();
+      return rejectFormSubmission(editor.value);
+    }
+    const result = await saveWarehouse(submitted, id);
     if (!current()) return;
     visible.value = false;
     adminFeedback.actionSuccess({ action: id ? '编辑' : '新增', target: result.name });
     if (!id) page.value = 1;
     await reload();
   } catch (error) {
-    if (current() && !(await report(error))) adminFeedback.error(getSafeErrorMessage(error, '保存仓库失败'));
+    if (!current()) return;
+    showMissing();
+    if (!(await report(error))) {
+      adminFeedback.error(getSafeErrorMessage(error, missing.size ? '仓库校验失败' : '保存仓库失败'));
+    }
   } finally {
     saving.value = false;
   }

@@ -27,10 +27,21 @@ export function listWarehouses() {
   return request<Warehouse[]>(path);
 }
 
+function profileBody(profile: WarehouseProfile) {
+  return JSON.stringify({ ...profile, region: getChinaRegionLabel(profile.regionCode) });
+}
+
+export function checkWarehouseProfile(profile: WarehouseProfile, id?: number) {
+  return request<boolean>(path + '/profile-check' + (id == null ? '' : '?id=' + id), {
+    method: 'POST',
+    body: profileBody(profile),
+  });
+}
+
 export function saveWarehouse(profile: WarehouseProfile, id?: number) {
   return request<Warehouse>(id ? path + '/' + id : path, {
     method: id ? 'PUT' : 'POST',
-    body: JSON.stringify({ ...profile, region: getChinaRegionLabel(profile.regionCode) }),
+    body: profileBody(profile),
   });
 }
 

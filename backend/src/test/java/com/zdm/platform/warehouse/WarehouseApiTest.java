@@ -105,7 +105,10 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     mvc.perform(get(item + "/status-check").header("Authorization", token))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"));
     mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
-        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "code"));
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "code"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(org.hamcrest.Matchers.containsInAnyOrder(
+            "仓库名称已存在", "仓库编号已存在")));
     mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
         .content("{\"status\":\"disabled\",\"address\":\"忽略\"}")).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区南村镇工业路1号"));
@@ -134,7 +137,13 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     String tooLong = json.writeValueAsString(form);
     JsonNode created = create();
     String item = PATH + "/" + created.get("id").asLong();
-    for (var request : java.util.List.of(post(PATH), put(item))) {
+    for (var request : java.util.List.of(post(PATH), post(PATH + "/profile-check"))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(tooLong))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "name", "code", "regionCode", "detailAddress", "manager", "contactPhone", "remark")));
+    }
+    for (var request : java.util.List.of(put(item), post(PATH + "/profile-check").param("id", created.get("id").asText()))) {
       mvc.perform(request.header("Authorization", token).contentType("application/json").content(tooLong))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
@@ -149,6 +158,42 @@ class WarehouseApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data[0].remark").value(full))
         .andExpect(jsonPath("$.data[0].regionCode").value("440605"))
         .andExpect(jsonPath("$.data[0].detailAddress").value("桂城街道2号"));
+  }
+
+  @Test
+  void profileChecksNeverWriteAndEditsCombineBothConflictsWithMissingFields() throws Exception {
+    String check = PATH + "/profile-check";
+    mvc.perform(post(check).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(true));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_warehouses", Integer.class)).isZero();
+    String id = create().get("id").asText();
+    mvc.perform(post(check).param("id", id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", "不应写入"))).andExpect(status().isOk());
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('佛山仓','FS','地址',1),('深圳仓','SZ','地址',1)
+        """);
+    String mixed = """
+        {"code":" SZ ","name":" 佛山仓 ","regionCode":"","region":"","manager":" ","contactPhone":""}
+        """;
+    for (var request : java.util.List.of(put(PATH + "/" + id), post(check).param("id", id))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(mixed))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "name", "code", "regionCode", "detailAddress", "manager", "contactPhone")))
+          .andExpect(jsonPath("$.fieldErrors[*].message").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "仓库名称已存在", "仓库编号已存在", "请选择省市区", "请输入详细地址", "请输入仓库负责人", "请输入联系电话")));
+    }
+    mvc.perform(put(PATH + "/" + id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("广州中心仓", "佛山仓").replace("GZ-01", "SZ")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")));
+    mvc.perform(post(check).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace(" GZ-01 ", " ")))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].message")
+            .value(org.hamcrest.Matchers.containsInAnyOrder("请输入仓库编号", "仓库名称已存在")));
+    assertThat(jdbc.queryForObject("SELECT remark FROM supply_warehouses WHERE id=?", String.class, id))
+        .isEqualTo("南门");
   }
 
   @Test
@@ -253,6 +298,8 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     mvc.perform(delete(PATH + "/" + other).header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(put(PATH + "/" + other).header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isForbidden());
+    mvc.perform(post(PATH + "/profile-check").param("id", Long.toString(other)).header("Authorization", token)
+        .contentType("application/json").content("{}")).andExpect(status().isForbidden());
     mvc.perform(patch(PATH + "/" + other + "/status").header("Authorization", token)
         .contentType("application/json").content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
     assertThat(jdbc.queryForObject("SELECT status FROM supply_warehouses WHERE id=?", String.class, other))
@@ -275,9 +322,13 @@ class WarehouseApiTest extends SpringContainerTestSupport {
     mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
         .andExpect(status().isForbidden());
+    mvc.perform(post(PATH + "/profile-check").header("Authorization", token)
+        .contentType("application/json").content("{}")).andExpect(status().isForbidden());
     jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
     jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", VIEW);
     sqlSession.clearCache();
+    mvc.perform(post(PATH + "/profile-check").param("id", "1").header("Authorization", token)
+        .contentType("application/json").content(PROFILE)).andExpect(status().isForbidden());
     mvc.perform(get(PATH + "/1/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
     mvc.perform(put(PATH + "/1").header("Authorization", token).contentType("application/json").content(PROFILE))
