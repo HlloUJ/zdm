@@ -500,16 +500,6 @@
                     />
                   </t-select>
                 </t-form-item>
-                <t-form-item v-if="productMode === 'create'" label="库存" name="stock" required-mark>
-                  <DecimalInput
-                    v-model="productForm.stock"
-                    large-number
-                    :disabled="true"
-                    :decimal-places="0"
-                    theme="normal"
-                    placeholder="请输入库存"
-                  />
-                </t-form-item>
                 <t-form-item
                   label="荒料编号"
                   name="blockNo"

@@ -437,6 +437,8 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
   await expect(editor.locator('#slab-product-images .admin-media-upload__required')).toHaveCount(0);
   const sales = editor.locator('#slab-product-sales');
   await expect(sales.locator('.t-descriptions')).toHaveCount(1);
+  await expect(sales.locator('.t-descriptions')).not.toContainText('库存');
+  await expect(sales.locator('.t-descriptions__label')).toHaveText(['供应商', '荒料编号', '大板编号']);
   await expect(sales.locator('.t-descriptions input')).toHaveCount(0);
   await expect(sales.locator('.t-descriptions').getByText('*', { exact: true })).toHaveCount(0);
   await expect(sales.locator('.price-required-star')).toHaveCount(2);

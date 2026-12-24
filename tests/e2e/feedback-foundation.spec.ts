@@ -77,9 +77,7 @@ async function submitSlabProduct(page: Page) {
 
   await productDialog.getByRole('link', { name: '销售信息', exact: true }).click();
   await selectProductOption(page, productDialog, '供应商', '装点猫大板供应商');
-  const stock = productDialog.locator('.t-form-item__stock').getByRole('textbox');
-  await expect(stock).toHaveValue('1');
-  await expect(stock).toBeDisabled();
+  await expect(productDialog.locator('.t-form-item__stock')).toHaveCount(0);
   await productDialog.locator('.t-form-item__blockNo').getByRole('textbox').fill(' HL-E2E ');
   await productDialog
     .locator('.t-form__item')

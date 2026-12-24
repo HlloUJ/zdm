@@ -18495,6 +18495,13 @@
           "reason": "运营列表按荒料编号筛选与展示，价格编辑只读展示荒料编号",
           "before": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
           "after": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n\n<style scoped>\n@media (max-width: 1400px) {\n  .ops-slab-summary :deep(.t-descriptions__body .t-descriptions__label) {\n    width: 11%;\n  }\n}\n</style>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "去除运营编辑页库存，保留供应商及两种编号",
+          "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"4\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>",
+          "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -20579,6 +20586,13 @@
           "reason": "天然大理石按片发布、固定初始库存、按荒料查询与回收站逐片放回",
           "before": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      await clearRecycleSlabs();\n      tableData.value = tableData.value.filter((item) => item.status !== 'recycle');\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });\n    else if (type === 'batchRestore') {\n      adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });\n    } else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${recycleIds.length} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf' || type === 'restore')) await refreshSlabItems([row.id]);\n    else if (type === 'batchRestore') await refreshSlabItems(selectedIdsBeforeWrite);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n",
           "after": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      clearedCount = await clearRecycleSlabs();\n      await loadSlabs();\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${clearedCount} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf')) await refreshSlabItems([row.id]);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "062",
+          "reason": "仅去除供应链大板发布页的库存展示，编辑页保持隐藏",
+          "before": "                  </t-select>\n                </t-form-item>\n                <t-form-item v-if=\"productMode === 'create'\" label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"true\"\n                    :decimal-places=\"0\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                  />\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\"",
+          "after": "                  </t-select>\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\""
         }
       ],
       "approvedPlaceholderPatches": [

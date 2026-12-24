@@ -315,9 +315,8 @@
               label-width="100px"
               colon
             >
-              <t-descriptions class="ops-slab-summary" bordered :column="4">
+              <t-descriptions class="ops-slab-summary" bordered :column="3">
                 <t-descriptions-item label="供应商">{{ productForm.supplier || '-' }}</t-descriptions-item>
-                <t-descriptions-item label="库存">{{ productForm.stock ?? '-' }}</t-descriptions-item>
                 <t-descriptions-item label="荒料编号">{{ productForm.blockNo || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="大板编号">{{ productForm.sku || '-' }}</t-descriptions-item>
               </t-descriptions>

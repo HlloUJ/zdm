@@ -55,7 +55,7 @@ test('发布直接进入三段整页表单，导航固定且返回保留列表�
   });
   expect(frame).toEqual({ width: '110px', height: '110px', radius: '3px', border: 'dashed' });
   const sales = form.locator('#slab-product-sales');
-  await expect(sales.locator('.t-form__label')).toHaveText([/成本价/, /供应商/, /库存/, /荒料编号/, /大板编号/, /上架/]);
+  await expect(sales.locator('.t-form__label')).toHaveText([/成本价/, /供应商/, /荒料编号/, /大板编号/, /上架/]);
   await expect(sales.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
   await checkDecimalEditing(sales.locator('.t-form-item__cost input'));
   await expect(sales.locator('.price-editor')).toHaveCount(0);
@@ -136,6 +136,7 @@ test('供应链编辑复用发布页三段表单并回填数据', async ({ page 
   await dialog.getByRole('link', { name: '销售信息', exact: true }).click();
   await expect(dialog.locator('.t-form-item__cost input')).toHaveValue('6800.00');
   await expect(dialog.locator('.t-form-item__stock')).toHaveCount(0);
+  await expect(dialog.locator('#slab-product-sales')).not.toContainText('库存');
   await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toBeEditable();
   await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toHaveValue('HL-26038');
   await expect(dialog.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
@@ -240,19 +241,18 @@ test('发布尺寸实时计算只读面积，误差位于下一行', async ({ pa
   await expect(area).toHaveValue('');
 });
 
-test('供应链发布大板时库存固定为1且荒料编号不能只包含空格', async ({ page }) => {
+test('供应链发布大板时不展示库存且荒料编号不能只包含空格', async ({ page }) => {
   await page.getByRole('button', { name: '发布商品', exact: true }).click();
-  const item = page.locator('.slab-publish-page .t-form-item__stock');
-  const stock = item.getByPlaceholder('请输入库存', { exact: true });
-  await expect(stock).toBeDisabled();
-  await expect(stock).toHaveValue('1');
+  const sales = page.locator('.slab-publish-page #slab-product-sales');
+  await expect(sales.locator('.t-form-item__stock')).toHaveCount(0);
+  await expect(sales.getByPlaceholder('请输入库存')).toHaveCount(0);
   const block = page.locator('.slab-publish-page .t-form-item__blockNo');
   await block.getByRole('textbox').fill('   ');
   await page.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect(block.getByText('请输入荒料编号', { exact: true })).toBeVisible();
   await block.getByRole('textbox').fill('HL-100');
   await expect(block.getByText('请输入荒料编号', { exact: true })).toHaveCount(0);
-  await expect(stock).toHaveValue('1');
+  await expect(sales).not.toContainText('库存');
 });
 
 test('供应链回收站逐片放回，库存为零的转入已售完且不计入成功数', async ({ page }) => {
