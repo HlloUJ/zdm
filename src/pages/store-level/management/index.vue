@@ -103,7 +103,7 @@
       confirm-function="submit"
       dialog-class-name="zdm-admin-dialog zdm-admin-single-form"
       width="480px"
-      :header="editingId ? '编辑门店级别' : '新增门店级别'"
+      :header="pricing ? '编辑门店级别价格系数' : editingId ? '编辑门店级别' : '新增门店级别'"
       :confirm-btn="{ loading: submitLevelPending }"
       @confirm="submitLevelOnce"
       @cancel="closeForm"
@@ -111,14 +111,14 @@
     >
       <t-form ref="formRef" :data="formData" :rules="formRules" label-width="128px" colon>
         <t-form-item label="级别名称" name="name"
-          ><t-input v-model="formData.name" :disabled="!!editingId && !canEdit" clearable placeholder="请输入级别名称"
+          ><t-input v-model="formData.name" :disabled="pricing || (!!editingId && !canEdit)" clearable placeholder="请输入级别名称"
         /></t-form-item>
-        <t-form-item v-for="item in formPrices" :key="item.key" :label="item.label + '价格系数'" :name="item.key" required-mark>
+        <t-form-item v-for="item in pricing ? formPrices : []" :key="item.key" :label="item.label + '价格系数'" :name="item.key" required-mark>
           <DecimalInput v-model="formData[item.key]" plain :decimal-places="2"
             :disabled="!!editingId && !canEdit"
             :placeholder="'请输入' + item.label + '价格系数'" />
         </t-form-item>
-        <t-form-item label="备注" name="remark"
+        <t-form-item v-if="!pricing" label="备注" name="remark"
           ><t-textarea v-model="formData.remark" :disabled="!!editingId && !canEdit" placeholder="请输入备注" :maxlength="100" :autosize="{}"
         /></t-form-item>
       </t-form>
@@ -184,6 +184,8 @@ import {
   createStoreLevel,
   deleteStoreLevel,
   listStoreLevels,
+  listStoreLevelCoefficients,
+  updateStoreLevelCoefficients,
   previewStoreLevelDisable,
   previewStoreLevelDelete,
   reorderStoreLevels,
@@ -197,7 +199,9 @@ type LevelStatus = 'normal' | 'disabled';
 type ConfirmType = 'enable' | 'disable' | 'delete';
 type LevelItem = Omit<StoreLevelRecord, 'status' | 'createdAt'> & { status: LevelStatus; createdAt: string };
 const operations = useOperationPreflight();
-const permissionPrefix = 'admin.tenant.store-level-management';
+import { useRoute } from 'vue-router';
+const pricing = useRoute().name === 'supplyLevelCoefficients';
+const permissionPrefix = pricing ? 'supply-chain.product-pricing.store-level-coefficient' : 'admin.tenant.store-level-management';
 const loginUser = computed(() => getLoginUser());
 const prices = [
   { key: 'finished', label: '成品' },
@@ -208,11 +212,11 @@ const original = ref<LevelItem | null>(null);
 const formPrices = computed(() => prices.filter(({key}) => !original.value ||
   original.value.coefficients?.[key] !== undefined));
 const deletion = ref<PriceImpact>();
-const canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
+const canCreate = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));
-const canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));
-const canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));
-const canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));
+const canSort = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.sort`));
+const canToggle = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));
+const canDelete = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.delete`));
 const listRequest = useContentRequest();
 const loading = listRequest.pending;
 const tableData = ref<LevelItem[]>([]);
@@ -223,7 +227,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => [
   ...(canSort.value ? [{ colKey: 'drag', title: 'dragTitle', width: 28, align: 'left' as const }] : []),
   { colKey: 'index', title: '序号', width: 88, align: 'left' },
   { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },
-  ...prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),
+  ...(pricing ? prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })) : []),
   { colKey: 'storeCount', title: '关联门店数量', width: 130 },
   { colKey: 'status', title: '状态', width: 120 },
   { colKey: 'createdByName', title: '创建人', width: 120 },
@@ -269,7 +273,7 @@ const ensureCurrentPage = () => {
 const loadLevels = async () => {
   const request = listRequest.start();
   try {
-    const records = (await listStoreLevels()).map(toLevelItem);
+    const records = (await (pricing ? listStoreLevelCoefficients() : listStoreLevels())).map(toLevelItem);
     if (!request.current()) return;
     tableData.value = records;
     ensureCurrentPage();
@@ -304,7 +308,7 @@ const priceChanged = (key: Commodity) => {
   const before = row.coefficients?.[key];
   return value == null || value === '' ? before != null : before == null || Number(value) !== before;
 };
-for (const { key, label } of prices) {
+for (const { key, label } of pricing ? prices : []) {
   formRules[key] = [
     { validator: (v) => (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },
     { validator: (v) => !priceChanged(key) || /^\d{1,3}(\.\d{1,2})?$/.test(String(v)), message: '请输入正确的价格系数', type: 'error' },
@@ -357,14 +361,15 @@ const submitLevel = async () => {
   if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);
   const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };
   const row = original.value;
-  const changes = row ? formPrices.value.filter(({ key }) => priceChanged(key)) : prices;
+  const changes = pricing && row ? formPrices.value.filter(({ key }) => priceChanged(key)) : [];
   for (const {key} of changes) {
     payload.coefficients[key] = Number(formData[key]);
     if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;
   }
   const reportFieldError = beginSubmitLevelFeedback();
   try {
-    if (editingId.value) await updateStoreLevel(editingId.value, payload);
+    if (editingId.value && pricing) await updateStoreLevelCoefficients(editingId.value, payload);
+    else if (editingId.value) await updateStoreLevel(editingId.value, payload);
     else await createStoreLevel(payload);
     const target = payload.name;
     closeForm();

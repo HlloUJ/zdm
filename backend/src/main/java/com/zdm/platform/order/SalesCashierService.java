@@ -48,7 +48,7 @@ public class SalesCashierService {
   // Client display values are only for comparison. Order snapshots still come from the catalog.
   record Shown(String name, String specification, String imageUrl, String specImageUrl) {}
   record Change(String reason, String name, String specification, String imageUrl, String specImageUrl,
-                long cents, Integer stock) {}
+                long cents, Integer stock, boolean allowOversell) {}
   record Issue(String reason, Integer available, boolean deleted, Change update) {
     Issue(String reason) { this(reason, null, false, null); }
   }
@@ -390,17 +390,17 @@ public class SalesCashierService {
     if (spec == null) return new Issue(service ? "服务已删除" : "该规格已删除", null, true, null);
     if (spec.price() == null) return new Issue("未设置销售价");
     if (spec.cents() == null) return new Issue("销售价异常");
-    if (!service && (spec.stock() == null || spec.stock() <= 0)) return new Issue("暂无库存");
+    if (!service && !spec.allowOversell() && (spec.stock() == null || spec.stock() <= 0)) return new Issue("暂无库存");
     Change update = change(line, product.name(), spec.description(), product.imageUrl(), spec.specImageUrl(),
-        spec.cents(), spec.stock());
-    if (!service && line.quantity() > spec.stock()) {
+        spec.cents(), spec.stock(), spec.allowOversell());
+    if (!service && !spec.allowOversell() && line.quantity() > spec.stock()) {
       return new Issue("库存不足，当前库存仅 " + spec.stock() + " 件", spec.stock(), false, update);
     }
     return update == null ? null : new Issue(update.reason(), null, false, update);
   }
 
   private static Change change(LineInput line, String name, String specification, String image, String specImage,
-                               Long cents, Integer stock) {
+                               Long cents, Integer stock, boolean allowOversell) {
     List<String> fields = new ArrayList<>();
     Shown shown = line.shown();
     if (shown != null && stock != null) {
@@ -414,7 +414,7 @@ public class SalesCashierService {
     }
     if (!cents.equals(line.cents())) fields.add("价格");
     return fields.isEmpty() ? null : new Change(String.join("、", fields) + "有更新", name, specification,
-        image, specImage, cents, stock);
+        image, specImage, cents, stock, allowOversell);
   }
 
   private long customerForOrderEdit(CurrentIdentity store, Header order, long owner, Contact contact) {
@@ -550,7 +550,7 @@ public class SalesCashierService {
         if (quantity > old.quantity() && old.product() != null) {
           var product = available.get(input.product());
           if (product == null || product.specs().stream().noneMatch(spec -> spec.id().equals(input.spec())
-              && spec.stock() != null && spec.stock() >= quantity)) {
+              && (spec.allowOversell() || spec.stock() != null && spec.stock() >= quantity))) {
             throw new IllegalArgumentException(old.name() + " 的数量超过当前可售数量");
           }
         }
@@ -585,9 +585,9 @@ public class SalesCashierService {
         if (!specs.add(spec.id())) throw new IllegalArgumentException("同一规格只能加入一次");
         if (!cents.equals(spec.cents())) throw new UnavailableLine(product.name() + " 的单价已变化，请重新选择该规格");
         int allowed = spec.stock() == null ? 1 : spec.stock();
-        if (quantity > allowed) throw new UnavailableLine(product.name() + " 的数量超过当前可售数量");
+        if (!spec.allowOversell() && quantity > allowed) throw new UnavailableLine(product.name() + " 的数量超过当前可售数量");
         if (input.shown() != null && saved.isEmpty() && change(input, product.name(), spec.description(),
-            product.imageUrl(), spec.specImageUrl(), spec.cents(), spec.stock()) != null) {
+            product.imageUrl(), spec.specImageUrl(), spec.cents(), spec.stock(), spec.allowOversell()) != null) {
           throw new UnavailableLine(product.name() + " 的商品信息有更新");
         }
         var key = ProductKey.parse(product.id());

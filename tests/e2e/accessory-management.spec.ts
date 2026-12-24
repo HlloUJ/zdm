@@ -878,7 +878,7 @@ test('uses published bindings for new products and keeps unpublished historical 
 
 test('edits prices in a specification table and preserves product details on save', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('zdm-admin-token', 'dev-token'));
-  await installFinishedMocks(page, 'admin');
+  await installFinishedMocks(page, 'supply-chain');
   let product = {
     ...productAttributeVersionFixture({
       categoryId: 5,
@@ -927,7 +927,7 @@ test('edits prices in a specification table and preserves product details on sav
     })),
   };
   let saves = 0;
-  await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/accessory-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
   await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [{ id: 1, name: '一级价格' }] } }),
   );
@@ -936,7 +936,7 @@ test('edits prices in a specification table and preserves product details on sav
       json: { code: 0, data: [{ id: 81, storeLevelId: 1, name: '一级价格', priceCoefficient: 3, status: 'enabled' }] },
     }),
   );
-  await page.route('**/api/admin/accessory-products/71', async (route) => {
+  await page.route('**/api/admin/accessory-products/pricing/71', async (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { code: 0, data: product } });
     saves += 1;
     const payload = route.request().postDataJSON();
@@ -947,8 +947,8 @@ test('edits prices in a specification table and preserves product details on sav
     product = { ...product, ...payload };
     await route.fulfill({ json: { code: 0, data: product } });
   });
-  await page.goto(productWarehouseUrl('/accessory-management'));
-  await page.getByText('编辑', { exact: true }).click();
+  await page.goto('/supply-chain/accessory-pricing');
+  await page.getByText('定价', { exact: true }).click();
   const editor = page.locator('.form-shell');
   const navigation = page.getByRole('navigation', { name: '商品信息分区导航' });
   await expect(navigation.getByRole('link')).toHaveText(['图文描述', '基础信息', '销售信息']);
@@ -1023,7 +1023,7 @@ test('edits prices in a specification table and preserves product details on sav
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
   expect(product.guidePrices[1].price).toBe(20);
-  await page.getByText('编辑', { exact: true }).click();
+  await page.getByText('定价', { exact: true }).click();
   await expect(visibleRows.nth(1)).toHaveText('10.00');
   await visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }).click();
   await page.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
@@ -1034,13 +1034,15 @@ test('edits prices in a specification table and preserves product details on sav
   await editor.getByRole('button', { name: '取消', exact: true }).click();
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
-  await page.getByText('编辑', { exact: true }).click();
+  await page.getByText('定价', { exact: true }).click();
   await expect(
     visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }),
   ).toBeVisible();
   await editor.getByRole('button', { name: '取消', exact: true }).click();
   product.status = 'recycle';
-  await page.reload();
+  Object.assign(product, { sourceStatus: 'recycle', effectiveStatus: 'recycle' });
+  await page.route('**/api/admin/accessory-products', route => route.fulfill({json:{code:0,data:[product]}}));
+  await page.goto('/supply-chain/accessory-management');
   await page
     .locator('.status-tabs')
     .getByText(/回收站/)
@@ -1691,11 +1693,11 @@ for (const animationDuration of [200, 1000]) {
 }
 
 for (const coefficient of [1.8, 0, undefined]) {
-  test(`operations product edit displays persisted level prices with coefficient ${coefficient ?? 'unconfigured'}`, async ({
+  test(`supply pricing displays persisted level prices with coefficient ${coefficient ?? 'unconfigured'}`, async ({
     page,
   }) => {
     await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-    await installFinishedMocks(page, 'admin');
+    await installFinishedMocks(page, 'supply-chain');
     let levelEnabled = false;
     const product = {
       id: 91,
@@ -1730,7 +1732,7 @@ for (const coefficient of [1.8, 0, undefined]) {
         },
       ],
     };
-    await page.route('**/api/admin/accessory-products', (route) =>
+    await page.route('**/api/admin/accessory-products/pricing', (route) =>
       route.fulfill({ json: { code: 0, data: [product] } }),
     );
     await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
@@ -1766,21 +1768,21 @@ for (const coefficient of [1.8, 0, undefined]) {
         sourceConfigurationId?: number;
       }[];
     }[] = [];
-    await page.route('**/api/admin/accessory-products/91', (route) => {
+    await page.route('**/api/admin/accessory-products/pricing/91', (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { code: 0, data: product } });
       const payload = route.request().postDataJSON();
       saves.push(payload);
       return route.fulfill({ json: { code: 0, data: { ...product, ...payload } } });
     });
-    await page.goto(productWarehouseUrl('/accessory-management'));
-    await page.getByText('编辑', { exact: true }).click();
+    await page.goto('/supply-chain/accessory-pricing');
+    await page.getByText('定价', { exact: true }).click();
     const editor = page.locator('.form-shell');
     await expect(editor.locator('.spec-table-block thead')).not.toContainText('4级合伙人');
     await expect(editor.locator('.spec-table-block tbody tr')).toHaveCount(3);
     await editor.getByRole('button', { name: '取消', exact: true }).click();
     await expect(editor).not.toBeVisible();
     levelEnabled = true;
-    await page.getByText('编辑', { exact: true }).click();
+    await page.getByText('定价', { exact: true }).click();
     const firstLevel = editor.locator('.spec-table-block tbody tr').nth(0).locator('td').nth(3);
     const missingLevel = editor.locator('.spec-table-block tbody tr').nth(1).locator('td').nth(3);
     const zeroCostLevel = editor.locator('.spec-table-block tbody tr').nth(2).locator('td').nth(3);
@@ -1805,7 +1807,7 @@ for (const coefficient of [1.8, 0, undefined]) {
         })),
       );
     }
-    await page.getByText('编辑', { exact: true }).click();
+    await page.getByText('定价', { exact: true }).click();
     await expect(firstLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
     await expect(firstLevel.getByPlaceholder('请输入系数', { exact: true })).toHaveValue('1.60');
     await expect(firstLevel.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true })).toBeVisible();
@@ -2956,9 +2958,9 @@ for (const client of ['supply-chain']) {
   });
 }
 
-test('operations batch drawer uses native footer and cancel keeps specification values', async ({ page }) => {
+test('supply pricing batch drawer uses native footer and cancel keeps specification values', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-  await installFinishedMocks(page, 'admin');
+  await installFinishedMocks(page, 'supply-chain');
   await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   );
@@ -2981,10 +2983,10 @@ test('operations batch drawer uses native footer and cancel keeps specification 
     guidePrices: [],
     markupPrices: [],
   };
-  await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
-  await page.route('**/api/admin/accessory-products/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
-  await page.goto(productWarehouseUrl('/accessory-management'));
-  await page.getByText('编辑', { exact: true }).first().click();
+  await page.route('**/api/admin/accessory-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/accessory-products/pricing/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
+  await page.goto('/supply-chain/accessory-pricing');
+  await page.getByText('定价', { exact: true }).first().click();
   await page.getByRole('button', { name: '批量填写', exact: true }).click();
   const inputs = page.locator('.spec-table-block tbody input');
   const valuesBefore = await inputs.evaluateAll((items) => items.map((input) => (input as HTMLInputElement).value));
@@ -3084,9 +3086,9 @@ for (const client of ['supply-chain']) {
   }
 }
 
-test('operations retains readonly specifications without creation or editing entrances', async ({ page }) => {
+test('supply pricing retains readonly specifications without creation or editing entrances', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-  await installFinishedMocks(page, 'admin');
+  await installFinishedMocks(page, 'supply-chain');
   const product = {
     ...productAttributeVersionFixture({
       categoryId: 5,
@@ -3109,11 +3111,11 @@ test('operations retains readonly specifications without creation or editing ent
   await page.route('**/api/admin/accessory-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   );
-  await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
-  await page.route('**/api/admin/accessory-products/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
-  await page.goto(productWarehouseUrl('/accessory-management'));
+  await page.route('**/api/admin/accessory-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/accessory-products/pricing/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
+  await page.goto('/supply-chain/accessory-pricing');
   await expect(page.getByRole('button', { name: '发布商品', exact: true })).toHaveCount(0);
-  await page.getByText('编辑', { exact: true }).first().click();
+  await page.getByText('定价', { exact: true }).first().click();
   await expect(page.locator('.form-shell')).toBeVisible();
   await expect(page.getByRole('button', { name: '创建规格', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '编辑规格', exact: true })).toHaveCount(0);

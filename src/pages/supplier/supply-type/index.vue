@@ -171,7 +171,7 @@ import {
   type SupplierSupplyTypeRecord,
 } from '@/services/suppliers';
 const operations = useOperationPreflight();
-const can = (action: string) => hasPermission(getLoginUser(), `admin.supplier-supply-type-management.${action}`);
+const can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);
 const rows = ref<SupplierSupplyTypeRecord[]>([]);
 const page = ref(1);
 const size = ref(10);

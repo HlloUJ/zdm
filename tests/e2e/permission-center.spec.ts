@@ -6,28 +6,8 @@ import { installAdminApiMocks } from './admin-api-mocks';
 
 const storeCategoryCatalogActionLabels = ['查看', '新增一级分类', '新增下级', '编辑', '排序', '停用/启用', '删除'];
 const categoryCatalogActionLabels = ['查看', '新增一级分类', '新增下级', '编辑', '排序', '停用/启用', '删除'];
-const productSecondMenuLabels = ['商品公共基础数据', '成品现货基础数据', '大板基础数据'];
-const adminProductSecondMenuLabels = ['成品现货管理', '配件管理', '大板管理', ...productSecondMenuLabels];
-const productThirdMenuLabels = [
-  '商品分类管理',
-  '属性库管理',
-  '属性值管理',
-  '分类属性模板',
-  '工艺管理',
-  '品种管理',
-  '产地管理',
-  '纹理管理',
-  '色系管理',
-  '等级管理',
-];
-const adminProductThirdMenuLabels = [
-  '—',
-  '—',
-  '—',
-  ...productThirdMenuLabels.slice(0, 4),
-  '指导价设置',
-  ...productThirdMenuLabels.slice(4),
-];
+const adminProductSecondMenuLabels = ['成品现货管理', '配件管理', '大板管理', '商品公共基础数据'];
+const adminProductThirdMenuLabels = ['—','—','—','商品分类管理','属性库管理','属性值管理','分类属性模板'];
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -161,10 +141,10 @@ test('shows only granted craft operation buttons for a restricted account', asyn
         id: 9,
         name: '受限工艺管理员',
         phone: '15926620009',
-        roles: ['CRAFT_EDITOR'],
+        clientCode: 'supply-chain', roles: ['CRAFT_EDITOR'],
         permissions: [
-          'admin.product-data-center.finished-stock-craft.view',
-          'admin.product-data-center.finished-stock-craft.edit',
+          'supply-chain.product-data-center.finished-stock-craft.view',
+          'supply-chain.product-data-center.finished-stock-craft.edit',
         ],
         dataPermission: 'all',
       }),
@@ -332,8 +312,8 @@ test('shows slab variety edit without status operation for an edit-only account'
         id: 11,
         name: '受限品种管理员',
         phone: '15926620011',
-        roles: ['SLAB_VARIETY_EDITOR'],
-        permissions: ['admin.product-data-center.slab-variety.view', 'admin.product-data-center.slab-variety.edit'],
+        clientCode: 'supply-chain', roles: ['SLAB_VARIETY_EDITOR'],
+        permissions: ['supply-chain.product-data-center.slab-variety.view', 'supply-chain.product-data-center.slab-variety.edit'],
         dataPermission: 'all',
       }),
     );
@@ -361,10 +341,10 @@ test('shows slab variety status without edit operation for a status-only account
         id: 12,
         name: '受限品种管理员',
         phone: '15926620012',
-        roles: ['SLAB_VARIETY_STATUS_MANAGER'],
+        clientCode: 'supply-chain', roles: ['SLAB_VARIETY_STATUS_MANAGER'],
         permissions: [
-          'admin.product-data-center.slab-variety.view',
-          'admin.product-data-center.slab-variety.toggle-status',
+          'supply-chain.product-data-center.slab-variety.view',
+          'supply-chain.product-data-center.slab-variety.toggle-status',
         ],
         dataPermission: 'all',
       }),
@@ -1068,25 +1048,22 @@ test('opens role permission configuration dialog', async ({ page }) => {
   await expect(permissionDialog.getByRole('heading', { name: '功能权限', exact: true })).toBeVisible();
   const roleModuleList = permissionDialog.locator('.permission-module-list');
   const roleMatrix = permissionDialog.locator('.permission-matrix');
-  await expect(roleModuleList.locator('.permission-module-item')).toHaveCount(4);
+  await expect(roleModuleList.locator('.permission-module-item')).toHaveCount(3);
   await expect(roleModuleList.locator('.permission-module-item > span:first-child')).toHaveText([
     '租户与门店',
     '商品管理',
-    '供应商供货类型管理',
     '权限管理',
   ]);
   await expect(roleModuleList.getByText('租户与门店', { exact: true })).toBeVisible();
   await expect(roleModuleList.getByText('门店分类管理', { exact: true })).toHaveCount(0);
   await expect(roleModuleList.getByText('商品管理', { exact: true })).toBeVisible();
   await expect(roleModuleList.getByText('权限管理', { exact: true })).toBeVisible();
-  await expect(roleModuleList.getByText('供应商供货类型管理', { exact: true })).toBeVisible();
+  await expect(roleModuleList.getByText('供应商供货类型管理', { exact: true })).toHaveCount(0);
   await expect(roleMatrix.locator('thead')).toContainText('二级菜单');
   await expect(roleMatrix.locator('thead')).toContainText('三级菜单');
   await expect(roleMatrix.locator('thead')).toContainText('页面');
   await expect(roleMatrix.locator('thead')).toContainText('tab');
   await expect(roleMatrix.locator('thead')).toContainText('操作权限');
-  await roleModuleList.getByText('供应商供货类型管理', { exact: true }).click();
-  await expect(roleMatrix.locator('tbody .permission-menu-cell').first()).toHaveText('一级菜单直达');
   await roleModuleList.getByText('租户与门店', { exact: true }).click();
   await expect(roleMatrix.locator('tbody .permission-menu-cell')).toHaveText(['租户管理', '门店管理', '门店基础数据']);
   await expect(roleMatrix.locator('tbody .permission-third-menu-cell')).toHaveText(['—', '—', '门店级别管理']);
@@ -1128,23 +1105,22 @@ test('opens role permission configuration dialog', async ({ page }) => {
     '删除',
   ]);
   await roleModuleList.getByText('商品管理', { exact: true }).click();
-  await expect(roleMatrix.locator('tbody tr')).toHaveCount(35);
+  await expect(roleMatrix.locator('tbody tr')).toHaveCount(25);
   const finishedRows = roleMatrix.locator('tbody tr');
   await expect(finishedRows.first()).toContainText('成品现货管理页');
   const expectedFinishedActions = [
     ['操作日志'],
     ['查看'],
-    ['查看', '上架', '编辑', '删除'],
-    ['查看', '下架', '编辑', '删除'],
     ['查看', '详情'],
-    ['查看', '清空回收站', '详情', '放回仓库', '彻底删除'],
+    ['查看', '详情', '下架'],
+    ['查看', '详情'],
   ];
   for (const [index, labels] of expectedFinishedActions.entries()) {
     await expect(finishedRows.nth(index).locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
   }
-  await expect(finishedRows.nth(6)).toContainText('配件管理页');
+  await expect(finishedRows.nth(5)).toContainText('配件管理页');
   for (const [index, labels] of expectedFinishedActions.entries()) {
-    await expect(finishedRows.nth(index + 6).locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
+    await expect(finishedRows.nth(index + 5).locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
   }
   await expect(roleMatrix.locator('tbody .permission-menu-cell')).toHaveText(adminProductSecondMenuLabels);
   await expect(roleMatrix.locator('tbody .permission-third-menu-cell')).toHaveText(adminProductThirdMenuLabels);
@@ -1192,76 +1168,9 @@ test('opens role permission configuration dialog', async ({ page }) => {
   await expect(accessoryTemplatePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText(
     templateActionLabels,
   );
-  const guideRow = roleMatrix.locator('tbody tr').filter({ hasText: '指导价设置页' });
-  await expect(guideRow.getByText('指导价设置', { exact: true })).toBeVisible();
-  await expect(guideRow.locator('.permission-action-grid .t-checkbox')).toHaveText(['查看', '保存']);
-  const slabVarietyPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '品种管理页' });
-  await expect(slabVarietyPermissionRow.getByText('大板基础数据', { exact: true })).toBeVisible();
-  await expect(slabVarietyPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  const slabOriginPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '产地管理页' });
-  await expect(slabOriginPermissionRow.getByText('产地管理', { exact: true })).toBeVisible();
-  await expect(slabOriginPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  const slabTexturePermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '纹理管理页' });
-  await expect(slabTexturePermissionRow.getByText('纹理管理', { exact: true })).toBeVisible();
-  await expect(slabTexturePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '别名',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  const slabColorPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '色系管理页' });
-  await expect(slabColorPermissionRow.getByText('色系管理', { exact: true })).toBeVisible();
-  await expect(slabColorPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '色系分类管理',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  const slabGradePermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '等级管理页' });
-  await expect(slabGradePermissionRow.getByText('等级管理', { exact: true })).toBeVisible();
-  await expect(slabGradePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '排序',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  await expect(roleMatrix.getByText('成品现货基础数据', { exact: true })).toBeVisible();
-  await expect(roleMatrix.getByText('成品现货工艺管理页', { exact: true })).toBeVisible();
-  const craftPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '成品现货工艺管理页' });
-  await expect(craftPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
-  await roleModuleList.getByText('供应商供货类型管理', { exact: true }).click();
-  const supplierPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '供应商供货类型管理' });
-  await expect(supplierPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
-    '查看',
-    '新增',
-    '编辑',
-    '停用/启用',
-    '删除',
-  ]);
+  await expect(roleMatrix.getByText('指导价设置页', {exact:true})).toHaveCount(0);
+  await expect(roleMatrix.getByText('大板基础数据', {exact:true})).toHaveCount(0);
+  await expect(roleMatrix.getByText('成品现货工艺管理页', {exact:true})).toHaveCount(0);
   await roleModuleList.getByText('权限管理', { exact: true }).click();
   await expect(roleMatrix.locator('tbody tr')).toHaveCount(3);
   await expect(roleMatrix.getByText('终端功能分配页', { exact: true })).toHaveCount(0);
@@ -1566,6 +1475,8 @@ test('supply chain manages its own roles independently of creation source', asyn
       }),
     ),
   );
+  await page.route('**/api/admin/roles/permission-scope**', route =>
+    route.fulfill({json:{code:0,data:{audience:'supply-chain',functionPermissions:'all'}}}));
   await page.route(/\/api\/admin\/roles\?clientCode=supply-chain$/, (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -1588,6 +1499,92 @@ test('supply chain manages its own roles independently of creation source', asyn
   await expect(
     page.locator('tbody tr').filter({ hasText: '供应链自建角色' }).locator('.table-actions .t-link'),
   ).toHaveText(['编辑', '权限', '删除']);
+  await page.locator('tbody tr').filter({hasText:'供应链自建角色'}).getByText('权限',{exact:true}).click();
+  const permissionDialog = page.locator('.t-dialog:visible').filter({hasText:'配置角色权限'});
+  const roleModuleList = permissionDialog.locator('.permission-module-list');
+  const roleMatrix = permissionDialog.locator('.permission-matrix');
+  await roleModuleList.getByText('商品定价', {exact:true}).click();
+  await expect(roleMatrix.locator('tbody .permission-menu-cell')).toHaveText([
+    '成品现货定价','配件定价','大板定价','门店级别价格系数','指导价设置',
+  ]);
+  for (const label of ['全部','待定价','已定价']) {
+    await expect(roleMatrix.getByText(label,{exact:true})).toHaveCount(3);
+  }
+  await expect(roleMatrix.getByText('批量定价',{exact:true})).toHaveCount(3);
+  await expect(roleMatrix.getByText('定价',{exact:true})).toHaveCount(9);
+  await expect(roleMatrix.locator('tbody tr').filter({hasText:'门店级别价格系数页'}).locator('.permission-action-grid .t-checkbox')).toHaveText(['查看','编辑']);
+  const guideRow = roleMatrix.locator('tbody tr').filter({ hasText: '指导价设置页' });
+  await expect(guideRow.getByText('指导价设置', { exact: true })).toBeVisible();
+  await expect(guideRow.locator('.permission-action-grid .t-checkbox')).toHaveText(['查看', '保存']);
+  await roleModuleList.getByText('商品管理', {exact:true}).click();
+  const slabVarietyPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '品种管理页' });
+  await expect(slabVarietyPermissionRow.getByText('大板基础数据', { exact: true })).toBeVisible();
+  await expect(slabVarietyPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  const slabOriginPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '产地管理页' });
+  await expect(slabOriginPermissionRow.getByText('产地管理', { exact: true })).toBeVisible();
+  await expect(slabOriginPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  const slabTexturePermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '纹理管理页' });
+  await expect(slabTexturePermissionRow.getByText('纹理管理', { exact: true })).toBeVisible();
+  await expect(slabTexturePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '别名',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  const slabColorPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '色系管理页' });
+  await expect(slabColorPermissionRow.getByText('色系管理', { exact: true })).toBeVisible();
+  await expect(slabColorPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '色系分类管理',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  const slabGradePermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '等级管理页' });
+  await expect(slabGradePermissionRow.getByText('等级管理', { exact: true })).toBeVisible();
+  await expect(slabGradePermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '排序',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  await expect(roleMatrix.getByText('成品现货基础数据', { exact: true })).toBeVisible();
+  await expect(roleMatrix.getByText('成品现货工艺管理页', { exact: true })).toBeVisible();
+  const craftPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '成品现货工艺管理页' });
+  await expect(craftPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
+  await roleModuleList.getByText('供应商供货类型管理', { exact: true }).click();
+  await expect(roleMatrix.locator('tbody .permission-menu-cell').first()).toHaveText('一级菜单直达');
+  const supplierPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '供应商供货类型管理' });
+  await expect(supplierPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
+    '查看',
+    '新增',
+    '编辑',
+    '停用/启用',
+    '删除',
+  ]);
 });
 
 test('platform roles stay on its own client and supply-chain administrators have account operations', async ({

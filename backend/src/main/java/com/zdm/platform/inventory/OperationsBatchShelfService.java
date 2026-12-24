@@ -34,15 +34,20 @@ public class OperationsBatchShelfService {
   }
 
   public Result shelf(String resource, List<Long> requested) {
-    if (!"admin".equals(guard.identity().clientCode())) { throw new AccessDeniedException("此操作属于运营管理平台"); }
+    throw new AccessDeniedException("此操作属于供应链协同系统");
+  }
+
+  public Result withdraw(String resource, List<Long> requested, String reason, String detail) {
+    if (!"admin".equals(guard.identity().clientCode())) throw new AccessDeniedException("此操作属于运营管理平台");
     String module = switch (resource) {
       case "finished-products" -> "finished-stock-management";
       case "accessory-products" -> "accessory-management";
       case "slabs" -> "slab-management";
       default -> throw new IllegalArgumentException("商品模块不正确");
     };
-    String prefix = "admin." + module;
-    guard.requirePermission(prefix + ".warehouse.shelf");
+    String prefix = "admin." + module + ".selling.";
+    guard.requirePermission(prefix + "view");
+    guard.requirePermission(prefix + "batch-off-shelf");
     guard.requireDataPermission();
     if (requested == null || requested.isEmpty() || requested.stream().anyMatch(id -> id == null || id <= 0)) {
       throw new IllegalArgumentException("请选择商品");
@@ -51,60 +56,22 @@ public class OperationsBatchShelfService {
     var failures = new ArrayList<Failure>();
     for (Long id : ids) {
       try {
-        transaction.executeWithoutResult(status -> shelfOne(resource, prefix, id));
+        transaction.executeWithoutResult(tx -> {
+          switch (resource) {
+            case "finished-products" -> lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED, id, "offShelf", reason, detail);
+            case "accessory-products" -> accessoryLifecycle.sourceTransition(AccessoryLifecycleService.Kind.ACCESSORY, id, "offShelf", reason, detail);
+            case "slabs" -> lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, id, "offShelf", reason, detail);
+            default -> throw new IllegalArgumentException("商品模块不正确");
+          }
+        });
       } catch (AccessDeniedException error) {
         failures.add(new Failure(id, "NOT_ACCESSIBLE", "商品不存在或无权操作"));
       } catch (IllegalArgumentException error) {
-        String reason = error.getMessage();
-        if ("商品不存在或已被彻底删除".equals(reason)) { failures.add(new Failure(id, "NOT_ACCESSIBLE", "商品不存在或无权操作")); }
-        else { failures.add(new Failure(id, "VALIDATION_FAILED", reason == null || reason.isBlank() ? "商品不满足上架条件" : reason)); }
+        failures.add(new Failure(id, "VALIDATION_FAILED", error.getMessage()));
       } catch (RuntimeException error) {
-        failures.add(new Failure(id, "EXECUTION_FAILED", "上架失败，请稍后重试"));
+        failures.add(new Failure(id, "FAILED", "下架失败，请刷新后重试"));
       }
     }
-    return new Result(ids.size(), ids.size() - failures.size(), failures.size(), List.copyOf(failures));
-  }
-
-  private void shelfOne(String resource, String prefix, Long id) {
-    switch (resource) {
-      case "finished-products" -> {
-        lifecycle.lock(ProductLifecycleService.Kind.FINISHED, id);
-        FinishedProduct item = finished.getById(id);
-        guard.requireData(item);
-        requireStateView(prefix, item.effectiveState(false));
-        lifecycle.requireFinishedOperational(item);
-        requireWarehouse(item.effectiveState(false));
-        FinishedProduct request = new FinishedProduct(); request.setStatus("selling");
-        finished.updateOperationWithDetails(id, request, false);
-      }
-      case "accessory-products" -> {
-        accessoryLifecycle.lock(AccessoryLifecycleService.Kind.ACCESSORY, id);
-        AccessoryProduct item = accessory.getById(id);
-        guard.requireData(item);
-        requireStateView(prefix, item.effectiveState(false));
-        accessoryLifecycle.requireAccessoryOperational(item);
-        requireWarehouse(item.effectiveState(false));
-        AccessoryProduct request = new AccessoryProduct(); request.setStatus("selling");
-        accessory.updateOperationWithDetails(id, request, false);
-      }
-      case "slabs" -> {
-        lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
-        SlabInventory item = slabs.getById(id);
-        guard.requireData(item);
-        requireStateView(prefix, item.effectiveState(false));
-        lifecycle.requireSlabOperational(item);
-        requireWarehouse(item.effectiveState(false));
-        slabs.updateStatuses(List.of(id), "selling", null, null);
-      }
-      default -> throw new IllegalArgumentException("商品模块不正确");
-    }
-  }
-  private void requireStateView(String prefix, String state) {
-    String scope = "soldOut".equals(state) ? "sold-out" : state;
-    guard.requireAnyPermission(prefix + ".view", prefix + "." + scope + ".view");
-  }
-  private void requireWarehouse(String state) {
-    if ("selling".equals(state)) { throw new IllegalArgumentException("已处于上架状态，不能重复上架"); }
-    if (!"warehouse".equals(state)) { throw new IllegalArgumentException("商品当前不在仓库中，不能上架"); }
+    return new Result(ids.size(), ids.size()-failures.size(), failures.size(), List.copyOf(failures));
   }
 }

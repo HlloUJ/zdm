@@ -53,6 +53,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @PostMapping("/images")
   public ApiResponse<MediaUploadResponse> uploadImage(@RequestParam("file") MultipartFile file) {
+    requireSupply();
     permissionGuard.requireAnyPermission(
         prefix() + ".create",
         prefix() + ".edit",
@@ -64,6 +65,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @DeleteMapping("/images")
   public ApiResponse<Boolean> deleteUnreferencedImage(@RequestParam Long mediaId) {
+    requireSupply();
     permissionGuard.requireAnyPermission(
         prefix() + ".create",
         prefix() + ".edit",
@@ -76,7 +78,8 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @GetMapping("/form-options")
   public ApiResponse<SlabPublishOptions> formOptions() {
-    permissionGuard.requireView(prefix());
+    if (!CatalogPricingAccess.canRead(permissionGuard, PRICING)) permissionGuard.requireView(prefix());
+    permissionGuard.requireDataPermission();
     return ApiResponse.ok(service.listPublishOptions());
   }
 
@@ -85,6 +88,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   public ApiResponse<List<SlabInventory>> list() {
     permissionGuard.requireView(prefix());
     return ApiResponse.ok(permissionGuard.filterData(service.listWithPrices()).stream()
+        .filter(item -> isSupplyChain() || !"recycle".equals(item.getSourceStatus()))
         .filter(item -> permissionGuard.hasPermission(prefix() + ".view")
             || permissionGuard.hasPermission(permission(statusScope(item.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices).toList());
@@ -93,14 +97,15 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   @GetMapping("/{id}")
   public ApiResponse<SlabInventory> detail(@PathVariable Long id) {
     permissionGuard.requireView(prefix());
-    permissionGuard.requireAnyPermission(permission("warehouse", "edit"), permission("selling", "edit"),
+    String action = isSupplyChain() ? "edit" : "detail";
+    permissionGuard.requireAnyPermission(permission("warehouse", action), permission("selling", action),
         permission("sold-out", "detail"), permission("recycle", "detail"));
     permissionGuard.requireDataPermission();
     SlabInventory item = service.visibleDetail(id);
     if (item == null) { throw new IllegalArgumentException("大板不存在或不可访问"); }
     String scope = statusScope(item.effectiveState(isSupplyChain()));
     permissionGuard.requireAnyPermission(prefix() + ".view", permission(scope, "view"));
-    permissionGuard.requirePermission(permission(scope, List.of("warehouse", "selling").contains(scope) ? "edit" : "detail"));
+    permissionGuard.requirePermission(permission(scope, List.of("warehouse", "selling").contains(scope) ? action : "detail"));
     return ApiResponse.ok(visiblePrices(item));
   }
 
@@ -133,6 +138,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   @PutMapping("/{id}")
   public ApiResponse<SlabInventory> update(
       @PathVariable Long id, @Valid @RequestBody SlabInventory inventory) {
+    requireSupply();
     SlabInventory existing = service.getById(id);
     if(existing==null) { throw new IllegalArgumentException("大板不存在"); }
     String scope = statusScope(existing.effectiveState(isSupplyChain()));
@@ -178,6 +184,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @PostMapping("/action-check")
   public ApiResponse<Boolean> checkAction(@RequestBody ActionCheckRequest request) {
+    if (!"offShelf".equals(request.action())) requireSupply();
     if ("clearRecycle".equals(request.action())) {
       permissionGuard.requirePermission(permission("recycle", "clear"));
       service.checkClearRecycle();
@@ -238,6 +245,14 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @PutMapping("/batch-status")
   public ApiResponse<Boolean> updateBatchStatus(@Valid @RequestBody SlabInventoryBatchStatusRequest request) {
+    if (!isSupplyChain()) {
+      if (!"admin".equals(permissionGuard.identity().clientCode()) || !"offShelf".equals(command(request)) || request.ids().size() != 1) {
+        throw new AccessDeniedException("运营端仅允许执行下架");
+      }
+      permissionGuard.requirePermission(permission("selling", "view"));
+      permissionGuard.requirePermission(permission("selling", "off-shelf"));
+      permissionGuard.requireDataPermission();
+    }
     service.listByIds(request.ids()).stream()
         .map(item -> item.effectiveState(isSupplyChain()))
         .filter(Objects::nonNull)
@@ -250,6 +265,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   @Override
   @DeleteMapping("/{id}")
   public ApiResponse<Boolean> delete(@PathVariable Long id) {
+    requireSupply();
     permissionGuard.requireAnyPermission(
         prefix() + ".delete",
         permission("recycle", "purge"),
@@ -264,6 +280,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @DeleteMapping("/batch-purge")
   public ApiResponse<Boolean> batchPurge(@RequestBody List<Long> ids) {
+    requireSupply();
     permissionGuard.requireAnyPermission(
         permission("recycle", "batch-purge"),
         permission("recycle", "clear"));
@@ -272,6 +289,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
 
   @DeleteMapping("/clear-recycle")
   public ApiResponse<Integer> clearRecycle() {
+    requireSupply();
     permissionGuard.requirePermission(permission("recycle", "clear"));
     return ApiResponse.ok(service.clearRecycle());
   }
@@ -279,6 +297,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   @PostMapping("/{id}/delete")
   public ApiResponse<Boolean> deleteFromManagement(
       @PathVariable Long id, @Valid @RequestBody(required = false) SlabDeleteRequest request) {
+    requireSupply();
     SlabInventory inventory = service.getById(id);
     if (inventory == null) {
       throw new IllegalArgumentException("大板不存在或已被删除");
@@ -334,6 +353,48 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
       case "soldOut" -> "sold-out";
       default -> null;
     };
+  }
+
+  private static final String PRICING = "supply-chain.slab-pricing";
+
+  @GetMapping("/pricing")
+  public ApiResponse<List<SlabInventory>> prices() {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var products = permissionGuard.filterData(service.listWithPrices()).stream()
+        .filter(item -> CatalogPricingAccess.visible(permissionGuard, PRICING, item)).toList();
+    return ApiResponse.ok(products);
+  }
+
+  @GetMapping("/pricing/{id}")
+  public ApiResponse<SlabInventory> priceDetail(@PathVariable Long id) {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.visibleDetail(id);
+    if (!CatalogPricingAccess.visible(permissionGuard, PRICING, item)) {
+      throw new org.springframework.security.access.AccessDeniedException("无权访问当前商品");
+    }
+    return ApiResponse.ok(item);
+  }
+
+  @PutMapping("/pricing/{id}")
+  @org.springframework.transaction.annotation.Transactional
+  public ApiResponse<SlabInventory> savePrice(@PathVariable Long id, @RequestBody SlabInventory payload) {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.lockPricing(id);
+    CatalogPricingAccess.requireWrite(permissionGuard, PRICING, item, "price");
+    return ApiResponse.ok(service.price(id, payload));
+  }
+
+  @PutMapping("/pricing/{id}/batch")
+  @org.springframework.transaction.annotation.Transactional
+  public ApiResponse<SlabInventory> batchPrice(@PathVariable Long id, @RequestBody SlabInventoryService.BatchPrice payload) {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.lockPricing(id);
+    CatalogPricingAccess.requireWrite(permissionGuard, PRICING, item, "batch-price");
+    return ApiResponse.ok(service.batchPrice(item, payload));
+  }
+
+  private void requireSupply() {
+    if (!isSupplyChain()) throw new AccessDeniedException("此操作属于供应链协同系统");
   }
 
   private boolean isSupplyChain() { return "supply-chain".equals(permissionGuard.identity().clientCode()); }

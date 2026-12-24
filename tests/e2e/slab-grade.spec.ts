@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 1,
+        clientCode: 'supply-chain', id: 1,
         name: '韩健',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
@@ -98,11 +98,11 @@ test('hides grade operations without their permissions', async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 24,
+        clientCode: 'supply-chain', id: 24,
         name: '等级只读管理员',
         phone: '15926620024',
         roles: ['SLAB_GRADE_VIEWER'],
-        permissions: ['admin.product-data-center.slab-grade.view'],
+        permissions: ['supply-chain.product-data-center.slab-grade.view'],
         dataPermission: 'all',
       }),
     ),

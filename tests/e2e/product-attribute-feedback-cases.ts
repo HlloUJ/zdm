@@ -17,11 +17,8 @@ async function openEditor(
 ) {
   await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
   await install(page);
-  if (client === 'admin')
-    await page.addInitScript(() => {
-      const user = JSON.parse(localStorage.getItem('zdm-admin-user') || '{}');
-      localStorage.setItem('zdm-admin-user', JSON.stringify({ ...user, clientCode: 'admin' }));
-    });
+  const pricing = client === 'pricing';
+  const endpoint = resource + (pricing ? '/pricing' : '');
   const snapshot = [
     {
       attributeId: 1,
@@ -60,7 +57,7 @@ async function openEditor(
     categoryId: 5,
     supplierId: 2,
     status: 'warehouse',
-    sourceStatus: client === 'admin' ? 'selling' : 'warehouse',
+    sourceStatus: client === 'pricing' ? 'selling' : 'warehouse',
     templateVersionId: 1,
     templateRevision: 0,
     attributeTemplateSnapshot: snapshot,
@@ -113,8 +110,8 @@ async function openEditor(
     Object.assign(product, { attributeDisplayOrder: { product: ['1'], sales: ['attribute_3', 'attribute_2'] } });
   }
   const writes: Record<string, unknown>[] = [];
-  await page.route(`**/api/admin/${resource}`, (route) => route.fulfill({ json: { code: 0, data: [product] } }));
-  await page.route(new RegExp(`/api/admin/${resource}/95(?:/edit)?$`), (route) => {
+  await page.route(`**/api/admin/${endpoint}`, (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route(new RegExp(`/api/admin/${endpoint}/95(?:/edit)?$`), (route) => {
     const body = route.request().method() === 'GET' ? {} : route.request().postDataJSON();
     if (route.request().method() !== 'GET') writes.push(body);
     return route.fulfill({ json: { code: 0, data: { ...product, ...body } } });
@@ -154,8 +151,8 @@ async function openEditor(
     );
   }
   const module = resource === 'finished-products' ? 'finished-stock-management' : 'accessory-management';
-  await page.goto(productWarehouseUrl(client === 'admin' ? `/${module}` : `/supply-chain/${module}`));
-  await page.getByText('编辑', { exact: true }).first().click();
+  await page.goto(productWarehouseUrl(`/supply-chain/${pricing ? module.replace('-management', '-pricing') : module}`));
+  await page.getByText(pricing ? '定价' : '编辑', { exact: true }).first().click();
   await expect(page.locator('.form-shell')).toBeVisible();
   return { table: page.locator('.spec-table-block'), writes, product };
 }
@@ -185,7 +182,7 @@ async function switchToLayered(page: Page) {
 
 export function registerAttributeFeedbackTests(resource: Resource, install: (page: Page) => Promise<void>) {
   for (const historical of ['bound', 'unknown', 'saved'] as const) {
-    test(`operations historical specifications preserve version fields and SKU labels, ${historical}`, async ({
+    test(`supply pricing historical specifications preserve version fields and SKU labels, ${historical}`, async ({
       page,
     }) => {
       const { table, writes, product } = await openEditor(
@@ -195,7 +192,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
         true,
         '销售数字属性',
         2,
-        'admin',
+        'pricing',
         { coefficient: 2 },
         historical,
       );
@@ -246,7 +243,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
   test('guide source preserves formatting, supports confirmed switching and batch manual prices per SKU', async ({
     page,
   }) => {
-    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'admin', {
+    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'pricing', {
       coefficient: 2,
     });
     const guides = table.locator('tbody .price-pair.with-source');
@@ -281,7 +278,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     ]);
   });
   test('guide rounds half cents on restore and retains untouched four-place manual coefficients', async ({ page }) => {
-    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'admin', {
+    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'pricing', {
       coefficient: 1.01,
       precision: true,
     });
@@ -304,7 +301,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     ]);
   });
   test('guide without configuration keeps manual values and blocks following', async ({ page }) => {
-    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'admin', {
+    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'pricing', {
       coefficient: null,
     });
     const guide = table.locator('tbody .price-pair.with-source').first();
@@ -314,7 +311,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     expect(writes).toHaveLength(0);
   });
 
-  for (const client of ['supply-chain', 'admin']) {
+  for (const client of ['supply-chain', 'pricing']) {
     for (const layered of [false, true]) {
       test(`${client} specification columns fill the editor and required marks follow editability, layered=${layered}`, async ({
         page,
@@ -327,7 +324,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
           if (client === 'supply-chain') await expectOversellColumnFits(block);
         }
         const headers = block.locator('thead th');
-        if (client === 'admin') {
+        if (client === 'pricing') {
           for (const title of ['成本价', '数量', '销售数字属性', '销售选项属性'])
             await expect(headers.filter({ hasText: new RegExp(`^${title}$`) })).toHaveCount(1);
           await expect(headers.filter({ hasText: /^\*指导价$/ })).toHaveCount(1);
@@ -654,7 +651,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(row.locator('.t-tag').first()).toHaveText('全部');
     await expect(row.locator('.t-tag')).toHaveCount(61);
   });
-  for (const client of ['supply-chain', 'admin']) {
+  for (const client of ['supply-chain', 'pricing']) {
     test(`${client} batch range titles use the longest unwrapped label and align option columns`, async ({ page }) => {
       const { writes } = await openEditor(page, resource, install, true, '配件专属销售属性2（共享）', 2, client);
       await page.getByRole('button', { name: '批量填写', exact: true }).click();

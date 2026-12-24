@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 1,
+        clientCode: 'supply-chain', id: 1,
         name: '韩健',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
@@ -71,11 +71,11 @@ test('hides color operations and category configuration without operation permis
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 23,
+        clientCode: 'supply-chain', id: 23,
         name: '色系只读管理员',
         phone: '15926620023',
         roles: ['SLAB_COLOR_VIEWER'],
-        permissions: ['admin.product-data-center.slab-color.view'],
+        permissions: ['supply-chain.product-data-center.slab-color.view'],
         dataPermission: 'all',
       }),
     ),

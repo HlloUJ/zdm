@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 1,
+        clientCode: 'supply-chain', id: 1,
         name: '韩健',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
@@ -73,11 +73,11 @@ test('hides slab origin operations without their permissions', async ({ page }) 
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 21,
+        clientCode: 'supply-chain', id: 21,
         name: '产地只读管理员',
         phone: '15926620021',
         roles: ['SLAB_ORIGIN_VIEWER'],
-        permissions: ['admin.product-data-center.slab-origin.view'],
+        permissions: ['supply-chain.product-data-center.slab-origin.view'],
         dataPermission: 'all',
       }),
     );

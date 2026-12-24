@@ -110,8 +110,8 @@ public class SupplierSupplyTypeService {
   private CurrentIdentity requirePlatformScope() {
     CurrentIdentity identity = identityProvider.require();
     SupplierScope scope = SupplierScope.from(identity);
-    if (!"admin".equals(identity.clientCode()) || !"platform".equals(scope.ownerScope())) {
-      throw new AccessDeniedException("仅运营平台可以配置供货类型");
+    if (!"supply-chain".equals(identity.clientCode()) || !"platform".equals(scope.ownerScope())) {
+      throw new AccessDeniedException("仅供应链端可以配置供货类型");
     }
     return identity;
   }

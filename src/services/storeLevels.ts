@@ -49,3 +49,9 @@ export const reorderStoreLevels = (orderedIds: number[]) =>
   });
 export const previewStoreLevelDelete = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/delete-preview`);
 export const deleteStoreLevel = (id: number) => request<boolean>(`/admin/store-levels/${id}`, { method: 'DELETE' });
+
+export const listStoreLevelCoefficients = () => request<StoreLevelRecord[]>('/admin/store-levels/coefficients');
+export const updateStoreLevelCoefficients = (id: number, { coefficients, previousCoefficients }: StoreLevelPayload) =>
+  request<StoreLevelRecord>('/admin/store-levels/' + id + '/coefficients', {
+    method: 'PUT', body: JSON.stringify({ coefficients, previousCoefficients }),
+  });

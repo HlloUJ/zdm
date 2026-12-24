@@ -43,11 +43,12 @@ public class StoreLevelPricing {
 
   private void platform() {
     var actor = guard.identity();
-    if (actor.tenantId() != null || actor.storeId() != null) throw new AccessDeniedException("仅运营管理平台可以维护加价配置");
+    if (actor.tenantId() != null || actor.storeId() != null) throw new AccessDeniedException("仅供应链端可以维护加价配置");
   }
 
   public void describe(StoreLevel level) {
     level.storeCount = jdbc.queryForObject("SELECT COUNT(*) FROM stores WHERE store_level_id=?", Long.class, level.getId());
+    if (!"supply-chain".equals(guard.identity().clientCode())) return;
     for (String type : TYPES) {
       var config = config(type, level.getId());
       if (config != null && !DataScope.canAccess(guard.identity(), config.creator())) continue;
@@ -73,16 +74,16 @@ public class StoreLevelPricing {
   }
 
   public void save(StoreLevel level, boolean creating) {
-    platform();
+    if (!"supply-chain".equals(guard.identity().clientCode()) || creating) {
+      throw new AccessDeniedException("价格系数由供应链维护");
+    }
+    guard.requirePermission("supply-chain.product-pricing.store-level-coefficient.edit");
     var input = level.coefficients;
     if (input == null || !TYPES.containsAll(input.keySet())) throw new IllegalArgumentException("价格系数不正确");
-    guard.requirePermission(LEVEL + (creating ? "create" : "edit"));
-    // A metadata-only edit must not write prices.
-    if (!creating && input.isEmpty()) return;
     for (String type : TYPES) {
       Long id = level.getId();
-      var current = creating ? null : config(type, id);
-      if (!creating && !input.containsKey(type)) {
+      var current = config(type, id);
+      if (!input.containsKey(type)) {
         // An omitted historical configuration must never be enabled by a different commodity edit.
         continue;
       }
@@ -103,9 +104,12 @@ public class StoreLevelPricing {
         jdbc.update("UPDATE " + type + "_markup_configurations SET price_coefficient=?,legacy_seeded=FALSE "
             + "WHERE store_level_id=?", value, id);
       }
-      if (!creating) visibility.refresh(id, type);
+      visibility.refresh(id, type);
     }
-    if (creating) visibility.created(level.getId(), level.getName());
+  }
+
+  void created(StoreLevel level) {
+    visibility.created(level.getId(), level.getName());
   }
 
   public void remove(StoreLevel level) {

@@ -93,9 +93,9 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
   @ParameterizedTest @MethodSource("surfaces")
   void returnsRealDatabaseTimeWithoutSourceTagPayload(String kind, String client, String state) throws Exception {
     identity(client); product(kind, state);
-    if ("accessory".equals(kind)) { accessoryActivities.record(kind, client, 99880L, null, state, 1L, "supply-chain"); }
-    else { activities.record(kind, client, 99880L, null, state, 1L, "supply-chain"); }
-    LocalDateTime expected = jdbc.queryForObject("SELECT occurred_at FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880", LocalDateTime.class, kind, client);
+    if ("accessory".equals(kind)) { accessoryActivities.record(kind, "supply-chain", 99880L, null, state, 1L, "supply-chain"); }
+    else { activities.record(kind, "supply-chain", 99880L, null, state, 1L, "supply-chain"); }
+    LocalDateTime expected = jdbc.queryForObject("SELECT occurred_at FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880", LocalDateTime.class, kind, "supply-chain");
     String body = mvc.perform(get("/api/admin/" + endpoint(kind))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     JsonNode record = null;
     for (JsonNode row : json.readTree(body).path("data")) { if (row.path("id").asLong() == 99880L) { record = row; break; } }
@@ -136,6 +136,7 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
   void slabStatusMutationAndListReadSamePersistedActivity(String client) throws Exception {
     identity(client); product("slab", "selling");
     for (String target : List.of("offShelf", "recycle", "warehouse")) {
+      if (!"offShelf".equals(target)) identity("supply-chain");
       if ("recycle".equals(target)) {
         mvc.perform(post("/api/admin/slabs/99880/delete").contentType("application/json").content("{}"))
             .andExpect(status().isOk());
@@ -150,7 +151,7 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
         if (row.path("id").asLong() == 99880L) { actual = row; break; }
       }
       assertThat(actual).isNotNull();
-      var activity = jdbc.queryForMap("SELECT state, occurred_at, operator_account_id FROM product_state_activity WHERE kind='slab' AND business_client_code=? AND record_id=99880", client);
+      var activity = jdbc.queryForMap("SELECT state, occurred_at, operator_account_id FROM product_state_activity WHERE kind='slab' AND business_client_code=? AND record_id=99880", "supply-chain");
       assertThat(activity.get("state")).isEqualTo("offShelf".equals(target) ? "warehouse" : target);
       assertThat(actual.path("stateOperatorName").isTextual()).isTrue();
       assertThat(actual.path("stateOperatorName").asText()).isNotBlank();
@@ -175,10 +176,12 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO " + logs(kind) + " (" + key(kind) + "," + subject + "," + code + ",operated_at,created_at,publisher_type,operation_source,business_client_code,operator_client_code,operation_type,operation_summary,operator_name,after_status,change_details) VALUES (99880,'状态时间商品','STATE-API',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'平台发布','SUPPLY_CHAIN','admin','supply-chain','SOURCE_SHELF','历史供应链上架','历史操作人','warehouse','{\"历史字段\":{\"after\":\"原值\"}}')");
     var original = jdbc.queryForMap("SELECT * FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND operation_type='SOURCE_SHELF'");
     jdbc.update("UPDATE " + table(kind) + " SET status='recycle' WHERE id=99880");
-    if ("accessory".equals(kind)) { accessoryLifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY, 99880L); }
-    else { lifecycle.purgeOperations("slab".equals(kind) ? ProductLifecycleService.Kind.SLAB : ProductLifecycleService.Kind.FINISHED, 99880L); }
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+      if ("accessory".equals(kind)) { accessoryLifecycle.purgeOperations(AccessoryLifecycleService.Kind.ACCESSORY, 99880L); }
+      else { lifecycle.purgeOperations("slab".equals(kind) ? ProductLifecycleService.Kind.SLAB : ProductLifecycleService.Kind.FINISHED, 99880L); }
+    }).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     assertThat(jdbc.queryForMap("SELECT * FROM " + logs(kind) + " WHERE id=?", original.get("id"))).isEqualTo(original);
-    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM "+table(kind)+" WHERE id=99880",Boolean.class)).isTrue();
+    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM "+table(kind)+" WHERE id=99880",Boolean.class)).isFalse();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+logs(kind)+" WHERE "+key(kind)+"=99880 AND operation_type='REENTRY'",Long.class)).isZero();
     // A real historical reentry has a distinct stored type and summary in the same shelf filter.
     jdbc.update("INSERT INTO "+logs(kind)+" ("+key(kind)+","+subject+","+code+",operated_at,created_at,publisher_type,operation_source,business_client_code,operator_client_code,operation_type,operation_summary,operator_name,after_status,change_details) VALUES (99880,'状态时间商品','STATE-API',UTC_TIMESTAMP(),UTC_TIMESTAMP(),'平台发布','SUPPLY_CHAIN','admin','supply-chain','REENTRY',?,'真实触发人','warehouse','{}')",ProductUpstreamState.receiptSummary(true));
@@ -199,11 +202,12 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
         : "{\"name\":\"状态时间商品\",\"status\":\"warehouse\",\"operation\":\"offShelf\",\"offShelfReason\":\"价格调整\",\"offShelfDetail\":\"重新核价\"}";
     mvc.perform(put(url + (slab ? "/batch-status" : "/99880")).contentType("application/json").content(down))
         .andExpect(status().isOk());
-    String state = "supply-chain".equals(client) ? "source_status" : "status";
+    String state = "source_status";
     assertThat(jdbc.queryForObject("SELECT " + state + " FROM " + table(kind) + " WHERE id=99880", String.class)).isEqualTo("warehouse");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='OFF_SHELF' AND before_status='selling' AND after_status='warehouse'", Long.class, client)).isEqualTo(1L);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type IN ('RESTORE','RESTORE_WAREHOUSE','RESTORE_RECYCLE')", Long.class, client)).isZero();
-    var entry = jdbc.queryForMap("SELECT warehouse_entry_type,warehouse_entry_reason,warehouse_entry_detail FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880",kind,client);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='OFF_SHELF' AND before_status='selling' AND after_status='warehouse'", Long.class, "supply-chain")).isEqualTo(1L);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type IN ('RESTORE','RESTORE_WAREHOUSE','RESTORE_RECYCLE')", Long.class, "supply-chain")).isZero();
+    var entry = jdbc.queryForMap("SELECT operator_client_code,warehouse_entry_type,warehouse_entry_reason,warehouse_entry_detail FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880",kind,"supply-chain");
+    assertThat(entry.get("operator_client_code")).isEqualTo(client);
     assertThat(entry.get("warehouse_entry_type")).isEqualTo("offShelf");
     assertThat(entry.get("warehouse_entry_reason")).isEqualTo("价格调整");
     assertThat(entry.get("warehouse_entry_detail")).isEqualTo("重新核价");
@@ -211,6 +215,7 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
         .andExpect(status().isBadRequest());
     jdbc.update("UPDATE " + table(kind) + " SET " + state + "='selling' WHERE id=99880");
     sqlSessions.clearCache();
+    identity("supply-chain");
     if (slab) {
       mvc.perform(post(url + "/99880/delete").contentType("application/json").content("{}"))
           .andExpect(status().isOk());
@@ -219,15 +224,15 @@ class ProductStateActivityApiTest extends SpringContainerTestSupport {
           .andExpect(status().isOk());
     }
     assertThat(jdbc.queryForObject("SELECT " + state + " FROM " + table(kind) + " WHERE id=99880", String.class)).isEqualTo("recycle");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='DELETE_TO_RECYCLE' AND before_status='selling' AND after_status='recycle'", Long.class, client)).isEqualTo(1L);
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='OFF_SHELF'", Long.class, client)).isEqualTo(1L);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='DELETE_TO_RECYCLE' AND before_status='selling' AND after_status='recycle'", Long.class, "supply-chain")).isEqualTo(1L);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + logs(kind) + " WHERE " + key(kind) + "=99880 AND business_client_code=? AND operation_type='OFF_SHELF'", Long.class, "supply-chain")).isEqualTo(1L);
     if ("supply-chain".equals(client)) {
       mvc.perform(post(url).contentType("application/json").content("{\"name\":\"取消状态校验\",\"status\":\"offShelf\"}"))
           .andExpect(status().isBadRequest());
     }
     String restore = slab ? "{\"ids\":[99880],\"status\":\"warehouse\"}" : "{\"name\":\"状态时间商品\",\"status\":\"warehouse\"}";
     mvc.perform(put(url + (slab ? "/batch-status" : "/99880")).contentType("application/json").content(restore)).andExpect(status().isOk());
-    var restoredEntry = jdbc.queryForMap("SELECT warehouse_entry_type,warehouse_entry_reason,warehouse_entry_detail FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880",kind,client);
+    var restoredEntry = jdbc.queryForMap("SELECT warehouse_entry_type,warehouse_entry_reason,warehouse_entry_detail FROM product_state_activity WHERE kind=? AND business_client_code=? AND record_id=99880",kind,"supply-chain");
     assertThat(restoredEntry.get("warehouse_entry_type")).isEqualTo("recycleRestore");
     assertThat(restoredEntry.get("warehouse_entry_reason")).isNull();
     assertThat(restoredEntry.get("warehouse_entry_detail")).isNull();

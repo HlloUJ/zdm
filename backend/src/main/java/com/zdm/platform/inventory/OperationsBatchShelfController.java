@@ -24,4 +24,9 @@ public class OperationsBatchShelfController {
   public ApiResponse<OperationsBatchShelfService.Result> shelf(@PathVariable String resource, @Valid @RequestBody Request request) {
     return ApiResponse.ok(service.shelf(resource, request.ids()));
   }
+  public record Withdrawal(@NotEmpty List<@NotNull @Positive Long> ids, String reason, String detail) {}
+  @PostMapping("/{resource:finished-products|accessory-products|slabs}/batch-off-shelf")
+  public ApiResponse<OperationsBatchShelfService.Result> withdraw(@PathVariable String resource, @Valid @RequestBody Withdrawal request) {
+    return ApiResponse.ok(service.withdraw(resource, request.ids(), request.reason(), request.detail()));
+  }
 }

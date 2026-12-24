@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-grades")
 public class SlabGradeController extends AdminCrudController<SlabGrade> {
-  private static final String PERMISSION_PREFIX = "admin.product-data-center.slab-grade";
+  private static final String PERMISSION_PREFIX = "supply-chain.product-data-center.slab-grade";
 
   private final SlabGradeService service;
   private final PermissionGuard permissionGuard;

@@ -68,7 +68,7 @@ for (const client of ['supply-chain'] as const) {
 test('craft image retains required validation, preview and cancellation release with native Upload', async ({
   page,
 }) => {
-  await setMockBusinessClient(page, 'admin');
+  await setMockBusinessClient(page, 'supply-chain');
   await page.route('**/api/admin/crafts/images**', (route) =>
     route.fulfill({
       json: {
@@ -116,8 +116,8 @@ test('craft image retains required validation, preview and cancellation release 
   await released;
 });
 
-test('operations slab retains read-only image/video cards and the stored video cover', async ({ page }) => {
-  await setMockBusinessClient(page, 'admin');
+test('supply pricing slab retains read-only image/video cards and the stored video cover', async ({ page }) => {
+  await setMockBusinessClient(page, 'supply-chain');
   const slab = {
     id: 6,
     name: '只读媒体大板',
@@ -137,11 +137,11 @@ test('operations slab retains read-only image/video cards and the stored video c
     videoCoverMediaId: 5,
     videoCoverUrl: image,
   };
-  await page.route('**/api/admin/slabs', (route) => route.fulfill({ json: { code: 0, data: [slab] } }));
-  await page.route('**/api/admin/slabs/6', (route) => route.fulfill({ json: { code: 0, data: slab } }));
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.route('**/api/admin/slabs/pricing', (route) => route.fulfill({ json: { code: 0, data: [slab] } }));
+  await page.route('**/api/admin/slabs/pricing/6', (route) => route.fulfill({ json: { code: 0, data: slab } }));
+  await page.goto(productWarehouseUrl('/supply-chain/slab-pricing'));
   await expect(page.getByRole('button', { name: '发布商品', exact: true })).toHaveCount(0);
-  await page.getByRole('main').locator('.table-actions').getByText('编辑', { exact: true }).click();
+  await page.getByRole('main').locator('.table-actions').getByText('定价', { exact: true }).click();
   const form = page.locator('.slab-publish-page');
   const cards = form.locator('.admin-media-upload.t-upload');
   await expect(cards).toHaveCount(4);

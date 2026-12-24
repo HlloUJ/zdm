@@ -184,7 +184,7 @@ const operations = useOperationPreflight();
 const tableData = ref<VarietyItem[]>([]);
 const listRequest = useContentRequest();
 const loading = listRequest.pending;
-const varietyPermissionPrefix = 'admin.product-data-center.slab-variety';
+const varietyPermissionPrefix = 'supply-chain.product-data-center.slab-variety';
 const loginUser = computed(() => getLoginUser());
 const canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));
 const canEditVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.edit`));

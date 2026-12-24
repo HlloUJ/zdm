@@ -41,8 +41,8 @@ class AccessoryProductPermissionTest {
     when(service.getById(1L)).thenReturn(product("selling"));
     sourceController("selling.edit").update(1L,request);
     verify(service).updateWithDetails(1L,request);
-    controller("selling.edit").update(1L,request);
-    verify(service).updateOperationWithDetails(1L,request,true);
+    assertThatThrownBy(() -> controller("selling.edit").update(1L,request)).isInstanceOf(AccessDeniedException.class);
+    verify(service, never()).updateOperationWithDetails(1L,request,true);
   }
   @Test void globalPublishDoesNotGrantEditOrShelving() {
     AccessoryProduct warehouse = product("warehouse");
@@ -61,8 +61,8 @@ class AccessoryProductPermissionTest {
       reset(service);
       when(service.getById(1L)).thenReturn(product("warehouse"));
       AccessoryProduct request = product("selling");
-      controller(permission).update(1L, request);
-      verify(service).updateOperationWithDetails(1L, request, false);
+      assertThatThrownBy(() -> controller(permission).update(1L, request)).isInstanceOf(AccessDeniedException.class);
+      verify(service, never()).updateOperationWithDetails(1L, request, false);
       verify(service, never()).updateWithDetails(any(), any());
       assertThatThrownBy(() -> controller(permission).update(1L, product("recycle"))).isInstanceOf(AccessDeniedException.class);
     }
@@ -70,8 +70,8 @@ class AccessoryProductPermissionTest {
   @Test void priceCannotEditOtherFieldsOrChangeStatus() {
     when(service.getById(1L)).thenReturn(product("warehouse"));
     AccessoryProduct request = product("warehouse");
-    controller("warehouse.edit").update(1L, request);
-    verify(service).updateOperationWithDetails(1L, request, true);
+    assertThatThrownBy(() -> controller("warehouse.edit").update(1L, request)).isInstanceOf(AccessDeniedException.class);
+    verify(service, never()).updateOperationWithDetails(1L, request, true);
     verify(service, never()).updateWithDetails(any(), any());
     assertThatThrownBy(() -> controller("warehouse.edit").update(1L, product("selling"))).isInstanceOf(AccessDeniedException.class);
     when(service.getById(1L)).thenReturn(product("soldOut"));
@@ -80,8 +80,8 @@ class AccessoryProductPermissionTest {
   @Test void recyclingAndPermanentDeletionRemainDistinct() {
     when(service.getById(1L)).thenReturn(product("recycle"));
     assertThatThrownBy(() -> controller("warehouse.delete").delete(1L)).isInstanceOf(AccessDeniedException.class);
-    controller("recycle.purge").delete(1L);
-    verify(service).removeById(1L);
+    assertThatThrownBy(() -> controller("recycle.purge").delete(1L)).isInstanceOf(AccessDeniedException.class);
+    verify(service, never()).removeById(1L);
   }
   @Test void shelfPermissionControlsListTransitionAndEditCannotShelf() {
     AccessoryProduct existing = product("warehouse");

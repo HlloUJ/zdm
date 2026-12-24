@@ -22,7 +22,6 @@ public abstract class SpecManagedProduct extends ManagedCatalogProduct {
 
   @Override
   public String effectiveState(boolean supply) {
-    if (!supply) { return super.effectiveState(false); }
     boolean available = !Integer.valueOf(0).equals(inventoryQuantity())
         || (getVariants() == null ? oversellWithoutDetails : SupplyAvailability.allowsOversell(getVariants()));
     return SupplyAvailability.state(getSourceStatus(), supplySoldOut, available);

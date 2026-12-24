@@ -7,7 +7,7 @@
         <section class="guide">
           <header>
             <h1 class="form-section-title">指导价设置</h1>
-            <div class="hint">指导价不区分门店级别。门店级别价格请在「门店级别管理」中设置。</div>
+            <div class="hint">指导价不区分门店级别。门店级别价格请在「门店级别价格系数」中设置。</div>
           </header>
           <div v-if="current" class="split" :class="{ single: !showTabRail }">
             <div v-if="showTabRail" class="choices configuration-tabs" role="group" aria-label="指导价类型">
@@ -88,7 +88,7 @@ const tabs = [
   { label: '配件指导价', value: 'accessory' },
   { label: '大板指导价', value: 'slab' },
 ] as const;
-const prefix = 'admin.product-data-center.markup-configuration';
+const prefix = 'supply-chain.product-pricing.guide-price-setting';
 const loginUser = computed(() => getLoginUser());
 const activeType = ref<PriceConfigurationTab>('finished');
 const { visibleTabs, showTabRail } = usePermissionTabs({

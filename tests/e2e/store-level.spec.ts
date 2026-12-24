@@ -26,6 +26,7 @@ test.beforeEach(async ({ page }) => {
       JSON.stringify({
         id: 1,
         name: '韩健',
+        clientCode: location.pathname.startsWith('/supply-chain/') ? 'supply-chain' : 'admin',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
         permissions: ['all'],
@@ -51,22 +52,10 @@ test('manages store levels under tenant store base data', async ({ page }) => {
   const dialog = page.locator('.t-dialog').filter({ hasText: '新增门店级别' });
   await expect(dialog.getByText('级别编码', { exact: true })).toHaveCount(0);
   await expect(dialog.locator('.t-input-number')).toHaveCount(0);
-  await expect(dialog.locator('.t-form__label--required')).toHaveCount(4);
-  await checkPriceLabels(dialog);
+  await expect(dialog.locator('.t-form__label--required')).toHaveCount(1);
+  await expect(dialog.locator('.t-form__label').filter({ hasText: '价格系数' })).toHaveCount(0);
   await dialog.getByPlaceholder('请输入级别名称').fill('4级');
   await dialog.getByRole('button', { name: '确认新增' }).click();
-  for (const type of ['成品', '配件', '大板']) {
-    await expect(dialog.getByText('请输入' + type + '价格系数', { exact: true })).toBeVisible();
-  }
-  for (const type of ['成品','配件','大板']) {
-    await dialog.getByPlaceholder('请输入' + type + '价格系数').fill('1.25');
-  }
-  await dialog
-    .getByRole('button', {
-      name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/,
-      exact: true,
-    })
-    .click();
   await expect(page.getByText('已新增“4级”', { exact: true })).toBeVisible();
 
   await main.getByRole('row').filter({ hasText: '1级' }).first().getByText('编辑', { exact: true }).click();
@@ -149,7 +138,7 @@ for (const all of [false, true]) {
   test((all ? '三项同时调价' : '仅配件调价') + '只需一次确认保存，且仅提交变更系数', async ({ page }) => {
     const coefficients = { finished: 1.1, accessory: 1.2, slab: 2 };
     const record = { id: 11, name: '城市中心店', status: 'disabled', storeCount: 0, coefficients };
-    await page.route('**/api/admin/store-levels', route => route.fulfill({ json: { code: 0, data: [record] } }));
+    await page.route('**/api/admin/store-levels/coefficients', route => route.fulfill({ json: { code: 0, data: [record] } }));
     const requests: string[] = [];
     const writes: unknown[] = [];
     await page.route('**/api/admin/store-levels/11**', route => {
@@ -158,9 +147,9 @@ for (const all of [false, true]) {
       if (request.method() === 'PUT') writes.push(request.postDataJSON());
       return route.fulfill({ json: { code: 0, data: record } });
     });
-    await page.goto('/store-level-management');
+    await page.goto('/supply-chain/store-level-coefficient');
     await page.getByRole('row').filter({ hasText: '城市中心店' }).getByText('编辑').click();
-    const dialog = page.locator('.t-dialog:visible').filter({ hasText: '编辑门店级别' });
+    const dialog = page.locator('.t-dialog:visible').filter({ hasText: '编辑门店级别价格系数' });
     await checkPriceLabels(dialog);
     await expect(page.getByText('待核实', { exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('checkbox')).toHaveCount(0);
@@ -170,7 +159,7 @@ for (const all of [false, true]) {
     await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.zdm-admin-confirm-dialog:visible')).toHaveCount(0);
-    expect(requests).toEqual(['PUT /api/admin/store-levels/11']);
+    expect(requests).toEqual(['PUT /api/admin/store-levels/11/coefficients']);
     expect(writes).toEqual([expect.objectContaining({
       coefficients: all ? { finished: 3, accessory: 3, slab: 3 } : { accessory: 1.65 },
       previousCoefficients: all ? coefficients : { accessory: 1.2 },

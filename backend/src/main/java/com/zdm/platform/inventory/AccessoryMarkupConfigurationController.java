@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/accessory-markup-configurations")
 public class AccessoryMarkupConfigurationController {
-  private static final String LEVEL_VIEW = "admin.tenant.store-level-management.view";
+  private static final String LEVEL_VIEW = "supply-chain.product-pricing.store-level-coefficient.view";
   private final AccessoryMarkupConfigurationService service;
   private final PermissionGuard permissionGuard;
 
@@ -28,9 +28,8 @@ public class AccessoryMarkupConfigurationController {
 
   @GetMapping("/options")
   public ApiResponse<List<AccessoryMarkupConfiguration>> options() {
-    if (!permissionGuard.hasView("admin.accessory-management")) {
-      permissionGuard.requireAnyPermission(LEVEL_VIEW, "admin.accessory-management.create",
-          "admin.accessory-management.edit");
+    if (!CatalogPricingAccess.canRead(permissionGuard, "supply-chain.accessory-pricing")) {
+      permissionGuard.requirePermission(LEVEL_VIEW);
     }
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(true)));
   }

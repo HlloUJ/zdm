@@ -13,8 +13,7 @@ public interface SlabInventoryMapper extends BaseMapper<SlabInventory> {
       LEFT JOIN slab_varieties variety ON variety.id = si.variety_id
       LEFT JOIN slab_origins origin ON origin.id = si.origin_id
       LEFT JOIN suppliers supplier ON supplier.id = si.supplier_id
-      WHERE ((#{supplyChain} = TRUE AND si.source_status <> 'purged')
-        OR (#{supplyChain} = FALSE AND si.operations_deleted = FALSE))
+      WHERE si.source_status <> 'purged'
         AND (#{allData} = TRUE OR si.created_by_account_id = #{accountId})
       ORDER BY si.created_at DESC, si.id DESC
       """)
@@ -27,8 +26,7 @@ public interface SlabInventoryMapper extends BaseMapper<SlabInventory> {
       LEFT JOIN slab_origins origin ON origin.id = si.origin_id
       LEFT JOIN suppliers supplier ON supplier.id = si.supplier_id
       WHERE si.id = #{id}
-        AND ((#{supplyChain} = TRUE AND si.source_status != 'purged')
-          OR (#{supplyChain} = FALSE AND si.operations_deleted = FALSE))
+        AND si.source_status <> 'purged'
         AND (#{allData} = TRUE OR si.created_by_account_id = #{accountId})
       """)
   SlabInventory selectVisibleDetail(Long id, boolean supplyChain, boolean allData, Long accountId);

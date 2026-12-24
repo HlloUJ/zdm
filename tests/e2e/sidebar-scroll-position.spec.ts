@@ -8,7 +8,7 @@ test('preserves sidebar scroll position on navigation, reselect and browser back
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem(
       'zdm-admin-user',
-      JSON.stringify({ id: 1, name: '测试', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
+      JSON.stringify({ clientCode: 'supply-chain', id: 1, name: '测试', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
     );
     localStorage.setItem(
       'zdm-admin-side-menu-expanded',

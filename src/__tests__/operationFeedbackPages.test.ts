@@ -46,7 +46,7 @@ async function pageState(name: string, props: object = {}, client: 'admin' | 'st
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:rest(.*)', component: { render: () => null } }] });
   await router.push('/case');
   const user = getLoginUser();
-  setLoginUser({ ...user, id: 13, name: '测试员工', clientCode: 'admin', storeType: client === 'store' ? 'cityPartner' : undefined, storeId: client === 'store' ? 18 : undefined, tenantId: client === 'store' ? 12 : undefined, roles: ['SUPER_ADMIN'], permissions: ['*'], dataPermission: 'all' });
+  setLoginUser({ ...user, id: 13, name: '测试员工', clientCode: name.includes('GuidePriceSettings') ? 'supply-chain' : 'admin', storeType: client === 'store' ? 'cityPartner' : undefined, storeId: client === 'store' ? 18 : undefined, tenantId: client === 'store' ? 12 : undefined, roles: ['SUPER_ADMIN'], permissions: ['*'], dataPermission: 'all' });
   let state!: Record<string, any>;
   const Host = defineComponent({
     setup(_, ctx) {

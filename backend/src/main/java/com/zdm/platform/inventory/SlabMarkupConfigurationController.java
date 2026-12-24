@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-markup-configurations")
 public class SlabMarkupConfigurationController {
-  private static final String LEVEL_VIEW = "admin.tenant.store-level-management.view";
+  private static final String LEVEL_VIEW = "supply-chain.product-pricing.store-level-coefficient.view";
   private final SlabMarkupConfigurationService service;
   private final PermissionGuard permissionGuard;
 
@@ -30,7 +30,7 @@ public class SlabMarkupConfigurationController {
   @GetMapping("/options")
   public ApiResponse<List<SlabMarkupConfiguration>> options() {
     if (!permissionGuard.hasPermission(LEVEL_VIEW)) {
-      permissionGuard.requireView("admin.slab-management");
+      CatalogPricingAccess.requireList(permissionGuard, "supply-chain.slab-pricing");
     }
     return ApiResponse.ok(permissionGuard.filterData(service.listConfigurations(true)));
   }

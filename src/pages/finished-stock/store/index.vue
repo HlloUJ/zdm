@@ -717,6 +717,7 @@ const { hasBatchActions, selectionColumns, captureSelectionContext } = useListBa
 );
 const storeRowButtons = (row: StoreFinishedProduct): FinishedStockRowAction[] =>
   finishedStockActions[row.effectiveStatus]
+    .filter((action) => action.id !== 'shelf' || !row.sourceUnavailable)
     .filter((action) => can(row.effectiveStatus === 'soldOut' ? 'sold-out' : row.effectiveStatus, action.permission))
     .map((action) => ({ id: action.id, label: action.label }));
 const handleStoreToolbarAction = (action: string) => {

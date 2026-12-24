@@ -275,7 +275,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     CurrentIdentity identity = identityProvider.require();
     LocalDateTime now = LocalDateTime.now();
     SlabOperationLog log = new SlabOperationLog();
-    log.setBusinessClientCode(identity.clientCode());
+    log.setBusinessClientCode("OFF_SHELF".equals(operationType) ? "supply-chain" : identity.clientCode());
     log.setOperatorClientCode(identity.clientCode());
     log.setOperatorIdentityId(identity.identityId());
     log.setProductCreatedByAccountId(slab.getCreatedByAccountId());
@@ -289,7 +289,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     log.setStandardReason(standardReason);
     log.setDetailReason(detailReason);
     Map<String,Object> visibleChanges = new LinkedHashMap<>(changes);
-    if ("supply-chain".equals(identity.clientCode())) {
+    if ("supply-chain".equals(identity.clientCode()) && !"PRICE_UPDATE".equals(operationType)) {
       visibleChanges.keySet().removeIf(key -> key.contains("指导价") || key.contains("价格") || key.endsWith("来源配置ID") || key.contains("加价"));
     }
     if (List.of("UPDATE", "PRICE_UPDATE").contains(operationType)) {
@@ -364,9 +364,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
       List<Object> parameters) {
     List<String> conditions = new ArrayList<>();
     var identity = identityProvider.require();
-    conditions.add("business_client_code=?");
-    parameters.add(identity.clientCode());
-    if ("admin".equals(identity.clientCode())) { conditions.add(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+    conditions.add(ProductLogTypeFilter.visibility(identity.clientCode()));
     if (!com.zdm.platform.security.DataScope.isAll(identity)) {
       conditions.add("product_created_by_account_id = ?");
       parameters.add(identity.accountId());

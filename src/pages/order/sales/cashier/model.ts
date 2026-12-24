@@ -8,6 +8,7 @@ export interface Spec {
   values: string[];
   cents: number | null;
   stock: number | null;
+  allowOversell?: boolean;
   specImageUrl?: string | null;
 }
 
@@ -55,6 +56,7 @@ export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
       specImageUrl: string | null;
       cents: number;
       stock: number | null;
+      allowOversell?: boolean;
     } | null;
   };
   fixedQuantity?: boolean;
@@ -69,7 +71,7 @@ export interface Query {
 const moneyFormat = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 export const money = (cents: number) => moneyFormat.format(cents / 100);
 export const specName = (spec: Spec) => spec.values.join(' / ');
-export const maxQuantity = (spec: Spec) => spec.cents == null ? 0 : spec.stock ?? 1;
+export const maxQuantity = (spec: Spec) => spec.cents == null ? 0 : spec.allowOversell ? 2147483647 : spec.stock ?? 1;
 export const defaultQuery = (): Query => ({ keyword: '' });
 
 export function catalogPicture({ kind, imageUrl, specImageUrl }: Pick<OrderLine, 'kind' | 'imageUrl' | 'specImageUrl'>): Picture {

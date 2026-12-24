@@ -55,7 +55,6 @@ public class FinishedProductGuidePriceService {
     var setting = settingMapper.selectById(1L);
     List<FinishedProductGuidePrice> normalized = requestedPrices.stream()
         .map(price -> {
-          var normalizedPrice = normalize(productId, price);
           var existing = previous.get(price.getSkuId());
           String source = price.getPriceSource() == null
               ? (existing == null || existing.getPriceSource() == null ? "manual" : existing.getPriceSource())
@@ -63,6 +62,7 @@ public class FinishedProductGuidePriceService {
           if (!List.of("auto", "manual").contains(source)) {
             throw new IllegalArgumentException("指导价来源不正确");
           }
+          var normalizedPrice = normalize(productId, price, source, existing);
           if (preserveArchived && existing != null && source.equals(existing.getPriceSource())
               && existing.getPriceCoefficient() != null && existing.getPrice() != null
               && normalizedPrice.getPriceCoefficient().compareTo(existing.getPriceCoefficient()) == 0
@@ -84,7 +84,8 @@ public class FinishedProductGuidePriceService {
     return normalized;
   }
 
-  private FinishedProductGuidePrice normalize(Long productId, FinishedProductGuidePrice price) {
+  private FinishedProductGuidePrice normalize(Long productId, FinishedProductGuidePrice price, String source,
+      FinishedProductGuidePrice existing) {
     if (price.getSkuId() == null || price.getSkuId() <= 0) {
       throw new IllegalArgumentException("SKU ID 不能为空");
     }
@@ -101,8 +102,8 @@ public class FinishedProductGuidePriceService {
     if (value == null || value.signum() < 0) {
       throw FieldValidationException.withHint(field + "price", "指导价系数、成本价和指导价不能为空且不能小于0", "请输入大于或等于0的价格");
     }
-    BigDecimal expected = cost.multiply(coefficient).setScale(2, RoundingMode.HALF_UP);
-    if (value.setScale(2, RoundingMode.HALF_UP).compareTo(expected) != 0) {
+    if (!CatalogPricing.matchesPrice(cost, coefficient, value, source,
+        existing == null ? null : existing.getPriceCoefficient(), existing == null ? null : existing.getPrice())) {
       throw new FieldValidationException(field + "price", "指导价必须等于成本价按指导价系数计算后的结果");
     }
     FinishedProductGuidePrice normalized = new FinishedProductGuidePrice();
@@ -111,7 +112,7 @@ public class FinishedProductGuidePriceService {
     normalized.setVariantLabel(StringUtils.hasText(price.getVariantLabel()) ? price.getVariantLabel().trim() : null);
     normalized.setPriceCoefficient(coefficient.setScale(4, RoundingMode.HALF_UP));
     normalized.setCostPrice(cost.setScale(2, RoundingMode.HALF_UP));
-    normalized.setPrice(expected);
+    normalized.setPrice(value.setScale(2, RoundingMode.HALF_UP));
     return normalized;
   }
 }

@@ -49,7 +49,9 @@ class DataScopeTest {
     var identities = org.mockito.Mockito.mock(CurrentIdentityProvider.class);
     org.mockito.Mockito.when(identities.require()).thenReturn(user);
     var guard = new PermissionGuard(identities);
-    assertThat(guard.hasPermission("admin.product-data-center.slab-origin.edit")).isTrue();
+    assertThat(guard.hasPermission("admin.product-data-center.slab-origin.edit")).isFalse();
+    assertThat(guard.hasPermission("supply-chain.product-data-center.slab-origin.edit")).isFalse();
+    assertThat(guard.hasPermission("admin.product-data-center.category-attribute-template.finished.attributes.view")).isTrue();
     assertThatThrownBy(guard::requireSuperAdmin).isInstanceOf(AccessDeniedException.class);
   }
 }

@@ -21,11 +21,7 @@ public record ProductUpstreamState(String source, String state) {
   }
 
   static List<ProductUpstreamState> forStore(Map<String, Object> product) {
-    if (product.get("total_stock") instanceof Number number && number.intValue() == 0) {
-      return labels((String) product.get("sold_out_supply_state"), (String) product.get("sold_out_operations_state"));
-    }
-    String operations = flag(product.get("operations_deleted")) ? "purged" : (String) product.get("status");
-    return labels((String) product.get("source_status"), operations);
+    return labels((String) product.get("source_status"), null);
   }
 
   static String receiptSummary(boolean reentry) {

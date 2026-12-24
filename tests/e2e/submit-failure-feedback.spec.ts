@@ -34,7 +34,7 @@ test('duplicate variety and missing name share a summary, and editing clears the
   await page.addInitScript(() => {
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem('zdm-admin-user', JSON.stringify({
-      id: 1, name: '韩健', phone: '19900009901', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all',
+      clientCode: 'supply-chain', id: 1, name: '韩健', phone: '19900009901', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all',
     }));
   });
   await installAdminApiMocks(page);

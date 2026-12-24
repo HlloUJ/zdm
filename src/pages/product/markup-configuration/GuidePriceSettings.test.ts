@@ -19,8 +19,8 @@ afterEach(() => {
 async function render(permissions: string[], fetcher: typeof fetch) {
   vi.stubGlobal('fetch', fetcher);
   setLoginUser({
-    ...original, roles: ['ADMIN'], clientCode: 'admin',
-    permissions: permissions.map(key => 'admin.product-data-center.markup-configuration.' + key),
+    ...original, roles: ['ADMIN'], clientCode: 'supply-chain',
+    permissions: permissions.map(key => 'supply-chain.product-pricing.guide-price-setting.' + key),
   });
   const wrapper = mount(GuidePriceSettings, {
     global: {

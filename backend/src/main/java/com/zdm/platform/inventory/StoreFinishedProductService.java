@@ -31,7 +31,9 @@ public class StoreFinishedProductService {
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
       Map<String, String> specGroupIds,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-      CatalogSpecImage specImage) {
+      CatalogSpecImage specImage, boolean allowOversell) {
+    public boolean available() { return (allowOversell || stock != null && stock > 0)
+        && costPrice != null && guidePrice != null && salePrice != null; }
     public SkuPrice {
       specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
@@ -179,8 +181,9 @@ public class StoreFinishedProductService {
         SELECT product.id, product.name, product.sku, product.total_stock,
           product.category_id
         FROM finished_products product
-        WHERE product.status = 'selling' AND product.source_status IN ('selling', 'soldOut')
-          AND product.operations_deleted = FALSE AND product.total_stock > 0
+        WHERE product.source_status = 'selling' AND product.supply_sold_out=FALSE
+          AND EXISTS(SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
+              AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
           AND NOT EXISTS (SELECT 1 FROM store_finished_products selected
             WHERE selected.store_id = ? AND selected.finished_product_id = product.id
 )
@@ -223,9 +226,9 @@ public class StoreFinishedProductService {
     var store = scopes.require();
     Long available = jdbc.queryForObject("""
         SELECT COUNT(*) FROM finished_products product
-        WHERE product.id = ? AND product.status = 'selling'
-          AND product.source_status IN ('selling', 'soldOut')
-          AND product.operations_deleted = FALSE AND product.total_stock > 0
+        WHERE product.id = ? AND product.source_status = 'selling' AND product.supply_sold_out=FALSE
+          AND EXISTS(SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
+              AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
           AND NOT EXISTS (SELECT 1 FROM store_finished_products selected
             WHERE selected.store_id = ? AND selected.finished_product_id = product.id
 )
@@ -239,9 +242,7 @@ public class StoreFinishedProductService {
   /** Read-only shared catalog projection; callers enforce center access and scope. */
   public PoolDetail selectionCenterDetail(Long id) {
     var store = scopes.require();
-    Long available = jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=?"
-        + " AND status='selling' AND operations_deleted=FALSE", Long.class, id);
-    if (available == null || available == 0) { throw new IllegalArgumentException("商品当前不可用"); }
+    if (!StoreSupply.listed(source(id, false))) throw new IllegalArgumentException("商品当前不可用");
     FinishedProduct product = publicProduct(id);
     List<PoolSku> skus = (product.getVariants() == null ? List.<FinishedProductVariant>of()
         : product.getVariants()).stream().map(sku -> new PoolSku(sku.getId(),
@@ -257,7 +258,7 @@ public class StoreFinishedProductService {
     var store = scopes.require();
     var product = productMapper.selectById(id);
     if (product == null || (!fromBasket &&
-        (!"selling".equals(product.getStatus()) || Boolean.TRUE.equals(product.getOperationsDeleted())))) {
+        !StoreSupply.listed(source(id, false)))) {
       throw new IllegalArgumentException("商品当前不可用");
     }
     products.attachCatalogContent(product, fromBasket);
@@ -396,9 +397,11 @@ public class StoreFinishedProductService {
     List<ProductView> selected = new ArrayList<>();
     for (Long productId : productIds) {
       Map<String, Object> source = source(productId, true);
-      if (!StoreSelectionCatalog.operationsSelling(source) || stock(source) <= 0
-          || (!fromCenter && !List.of("selling", "soldOut").contains(source.get("source_status")))) {
-        throw new IllegalArgumentException("所选商品已不在运营端已上架商品池");
+      if (!StoreSupply.listed(source)) throw new IllegalArgumentException("商品当前不可用，无法加入门店。");
+      var current = publicProduct(productId);
+      if (current.getVariants() == null || current.getVariants().isEmpty() || current.getVariants().stream()
+          .anyMatch(v -> partnerPrice(store, current, v.getId()) == null || guidePrice(current, v.getId()) == null)) {
+        throw new OperationBlockedException("请先完善当前门店级别的商品价格配置");
       }
       Long exists = jdbc.queryForObject("""
           SELECT COUNT(*) FROM store_finished_products
@@ -486,7 +489,7 @@ public class StoreFinishedProductService {
   private void checkTransition(CityPartnerStoreScope.Store store, Long id, Map<String,Object> listing,
       Map<String,Object> source, String target) {
     String current = (String) listing.get("status");
-    if (stock(source) == 0) {
+    if (StoreSupply.soldOut(source) && !"recycle".equals(current)) {
       throw new OperationBlockedException("统一库存已售完，不能改变商品状态");
     }
     boolean allowed = switch (current) {
@@ -531,7 +534,9 @@ public class StoreFinishedProductService {
     var recycled = jdbc.queryForList("""
         SELECT listing.finished_product_id, listing.edit_version FROM store_finished_products listing
         JOIN finished_products product ON product.id = listing.finished_product_id
-        WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle' AND product.total_stock > 0
+        WHERE listing.tenant_id = ? AND listing.store_id = ? AND listing.status = 'recycle' AND product.supply_sold_out=FALSE
+          AND EXISTS (SELECT 1 FROM finished_product_variants v WHERE v.finished_product_id=product.id
+            AND v.spec_deleted=FALSE AND (v.stock>0 OR v.allow_oversell=TRUE))
         """, store.tenantId(), store.storeId());
     for (var row : recycled) {
       purge(number(row.get("finished_product_id")), (String) row.get("edit_version"));
@@ -546,7 +551,7 @@ public class StoreFinishedProductService {
   private ProductView purge(CityPartnerStoreScope.Store store, Map<String, Object> listing,
       Map<String, Object> source) {
     String current = (String) listing.get("status");
-    if (!"recycle".equals(current) || stock(source) == 0) {
+    if (!"recycle".equals(current) || StoreSupply.soldOut(source)) {
       throw new IllegalArgumentException("只有本店回收站中的商品可以彻底删除");
     }
     Long productId = number(listing.get("finished_product_id"));
@@ -581,7 +586,7 @@ public class StoreFinishedProductService {
     listing = listing(store, id, true);
     StoreProductEditVersion.verify(listing, expectedVersion);
     String status = (String) listing.get("status");
-    authorize.accept(stock(source) == 0 ? "soldOut" : status);
+    authorize.accept(StoreSupply.effective(source, status));
     requirePriceEditable(listing, source);
     var context = salePrices.context(store.storeId(), List.of(id));
     salePrices.requireCategory(context, categoryId);
@@ -856,7 +861,7 @@ public class StoreFinishedProductService {
     products.withListDetails(productMapper.selectBatchIds(productIds))
         .forEach(product -> productById.put(product.getId(), product));
     Map<Long, Map<String, Object>> sourceById = new LinkedHashMap<>();
-    queryByIds("SELECT * FROM finished_products WHERE id IN (", productIds)
+    queryByIds(StoreSupply.projection("finished") + " WHERE p.id IN (", productIds)
         .forEach(source -> sourceById.put(number(source.get("id")), source));
     Map<Long, String> categoryNames = categoryPaths();
     Map<String, String> attributeNames = attributeNamesForKeys(productById.values().stream()
@@ -918,7 +923,7 @@ public class StoreFinishedProductService {
       Function<FinishedProductVariant, SkuPrice> priceForVariant, boolean forBundle) {
     Long productId = number(listing.get("finished_product_id"));
     String status = (String) listing.get("status");
-    String effective = stock(source) == 0 ? "soldOut" : status;
+    String effective = StoreSupply.effective(source, status);
     var variants = Objects.requireNonNullElse(product.getVariants(), List.<FinishedProductVariant>of());
     var dimensions = product.getSpecDimensions();
     Integer totalStock = product.getTotalStock();
@@ -928,14 +933,18 @@ public class StoreFinishedProductService {
           (dim, values) -> new FinishedSpecDimension(dim.key(), dim.name(), values));
       totalStock = Math.min(stock(source), CatalogSpecChanges.stockOf(variants));
     }
-    List<SkuPrice> prices = variants.stream().map(priceForVariant).toList();
+    List<SkuPrice> prices = variants.stream().map(priceForVariant).filter(sku -> !forBundle || sku.available()).toList();
+    var pending = CatalogSpecChanges.pricing(tasks);
+    boolean ready = prices.stream().anyMatch(sku -> !pending.contains(sku.skuId()) && sku.available());
+    boolean blocked = !StoreSupply.listed(source);
+    if ("selling".equals(effective) && !ready) effective = "warehouse";
     Map<String, String> versionNames = product.getAttributeTemplateSnapshot() == null ? attributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot());
     if (!List.of("warehouse", "selling").contains(effective)) {
       tasks = forBundle ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
     }
     Long storeCategory = number(listing.get("store_category_id"));
     return new ProductView(productId, (String) listing.get("edit_version"), product.getName(), product.getSku(),
-        status, effective, false, null, totalStock, product.getMainImageUrl(),
+        status, effective, blocked, blocked ? StoreSelectionCatalog.unavailableReason(source) : null, totalStock, product.getMainImageUrl(),
         product.getMainImageUrls() == null ? List.of() : product.getMainImageUrls(), product.getVideoUrl(),
         product.getDetail(), product.getCategoryId(), categoryName, product.getAttributeDisplayOrder(),
         product.getAttributes() == null ? List.of() : product.getAttributes(), dimensions,
@@ -980,7 +989,7 @@ public class StoreFinishedProductService {
       BigDecimal operationsGuide, StoreFinishedSalePriceService.Price price) {
     return new SkuPrice(variant.getId(), variant.getVariantLabel(), variant.getStock(), cost,
         operationsGuide, price.amount(), price.mode(), price.coefficient(), variant.getDisplayMode(), variant.getSalesAttributes(),
-        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds(), variant.getSpecImage());
+        variant.getMaterial(), variant.getLengthValue(), variant.getColor(), variant.getSizeValue(), variant.getSpecGroupIds(), variant.getSpecImage(), Boolean.TRUE.equals(variant.getAllowOversell()));
   }
 
   private FinishedProduct publicProduct(Long productId) {
@@ -993,7 +1002,8 @@ public class StoreFinishedProductService {
 
   private void requireReadyToSell(CityPartnerStoreScope.Store store, Long productId,
       Map<String, Object> source) {
-    if (stock(source) <= 0) { throw new OperationBlockedException("统一库存已售完，不能上架"); }
+    if (StoreSupply.soldOut(source)) throw new OperationBlockedException("统一库存已售完，不能上架");
+    if (!StoreSupply.listed(source)) throw new OperationBlockedException("供应链商品未上架，不能上架");
     ProductView view = view(store, listing(store, productId, false), false);
     boolean missingPrices = !CatalogSpecChanges.pricing(view.specChanges()).isEmpty() || view.skus().stream().anyMatch(sku -> sku.salePrice() == null || sku.saleCoefficient() == null);
     var categoryContext = salePrices.context(store.storeId(), List.of(productId));
@@ -1005,7 +1015,7 @@ public class StoreFinishedProductService {
       throw blocked;
     }
     List<SkuPrice> sellableSkus = view.skus().stream()
-        .filter(sku -> sku.stock() != null && sku.stock() > 0).toList();
+        .filter(sku -> sku.allowOversell() || sku.stock() != null && sku.stock() > 0).toList();
     if (sellableSkus.isEmpty() || sellableSkus.stream().anyMatch(sku ->
         sku.costPrice() == null || sku.guidePrice() == null)) {
       throw new OperationBlockedException("请先完善每条可售规格的成本价和指导价");
@@ -1015,7 +1025,7 @@ public class StoreFinishedProductService {
 
   private void requirePriceEditable(Map<String, Object> listing, Map<String, Object> source) {
     if (!List.of("warehouse", "selling").contains(listing.get("status"))
-        || stock(source) == 0) {
+        || StoreSupply.soldOut(source)) {
       throw new IllegalArgumentException("当前商品只能查看价格，不能修改");
     }
   }
@@ -1035,7 +1045,7 @@ public class StoreFinishedProductService {
   }
 
   private Map<String, Object> source(Long id, boolean lock) {
-    List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM finished_products WHERE id = ?"
+    List<Map<String, Object>> rows = jdbc.queryForList(StoreSupply.projection("finished") + " WHERE p.id = ?"
         + (lock ? " FOR UPDATE" : ""), id);
     if (rows.isEmpty()) { throw new IllegalArgumentException("来源商品不存在"); }
     return rows.getFirst();

@@ -67,6 +67,17 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   @Autowired private com.zdm.platform.security.SessionTokenService sessionTokens;
   private String supplyChainToken() { return SupplyChainTestSession.create(jdbcTemplate,authAccounts,sessionTokens); }
 
+  private String supplyReferenceToken(long accountId) {
+    supplyChainToken();
+    usePlatformTestIdentity(accountId);
+    jdbcTemplate.update("UPDATE roles r JOIN account_roles a ON r.id=a.role_id SET r.client_code='supply-chain' WHERE a.account_id=?", accountId);
+    jdbcTemplate.update("UPDATE account_roles SET client_code='supply-chain' WHERE account_id=?",accountId);
+    jdbcTemplate.update("UPDATE employees SET client_code='supply-chain' WHERE account_id=?",accountId);
+    jdbcTemplate.update("UPDATE account_identities SET client_code='supply-chain' WHERE account_id=? AND identity_type='employee'",accountId);
+    Long identity = jdbcTemplate.queryForObject("SELECT id FROM account_identities WHERE account_id=? AND client_code='supply-chain'",Long.class,accountId);
+    return sessionTokens.issue(authAccounts.findByIdentityId(identity));
+  }
+
 
   @BeforeEach
   void exposeAllTerminalFunctionsWithinEachPermissionTest() {
@@ -243,19 +254,23 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(status().isOk()).andReturn();
     long id = mapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
     assertThat(id).isPositive();
-    // Fixture starts with an already published source and an independent operations record.
-    jdbcTemplate.update("UPDATE slab_inventory SET source_status='selling',operations_deleted=FALSE,guide_price=100,guide_price_coefficient=1 WHERE id=?",id);
-    jdbcTemplate.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source,source_configuration_id) SELECT ?,l.id,l.name,c.price_coefficient,100,100*c.price_coefficient,'auto',c.id FROM store_levels l JOIN slab_markup_configurations c ON c.store_level_id=l.id WHERE c.status='enabled'",id);
+    // Establish a complete automatic price baseline before changing only individual sources.
+    jdbcTemplate.update("UPDATE slab_inventory SET guide_price=100,guide_price_coefficient=1,guide_price_source='manual' WHERE id=?",id);
+    mockMvc.perform(put("/api/admin/slabs/pricing/{id}", id)
+            .header("Authorization", "Bearer " + supplyChainToken())
+            .contentType("application/json").content(mapper.writeValueAsBytes(payload)))
+        .andExpect(status().isOk());
+    int baseline = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND operation_type='PRICE_UPDATE'", Integer.class,id);
     try {
       var target = (com.fasterxml.jackson.databind.node.ObjectNode) prices.get(0);
       for (String source : List.of("manual", "auto")) {
         target.put("priceSource", source);
-        mockMvc.perform(put("/api/admin/slabs/{id}", id)
-                .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+        mockMvc.perform(put("/api/admin/slabs/pricing/{id}", id)
+                .header("Authorization", "Bearer " + supplyChainToken())
                 .contentType("application/json").content(mapper.writeValueAsBytes(payload)))
             .andExpect(status().isOk());
         String details = jdbcTemplate.queryForObject(
-            "SELECT change_details FROM slab_operation_logs WHERE slab_id = ? AND operation_type = 'UPDATE' ORDER BY id DESC LIMIT 1",
+            "SELECT change_details FROM slab_operation_logs WHERE slab_id = ? AND operation_type = 'PRICE_UPDATE' ORDER BY id DESC LIMIT 1",
             String.class, id);
         var changes = mapper.readTree(details);
         assertThat(changes.size()).isEqualTo(2);
@@ -271,13 +286,13 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         assertThat(change.path("before").asText()).isEqualTo("manual".equals(source) ? "跟随配置" : "手工价格");
         assertThat(change.path("after").asText()).isEqualTo("manual".equals(source) ? "手工价格" : "跟随配置");
       }
-      mockMvc.perform(put("/api/admin/slabs/{id}", id)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+      mockMvc.perform(put("/api/admin/slabs/pricing/{id}", id)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json").content(mapper.writeValueAsBytes(payload)))
           .andExpect(status().isOk());
       assertThat(jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id = ? AND operation_type = 'UPDATE'",
-          Integer.class, id)).isEqualTo(2);
+          "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id = ? AND operation_type = 'PRICE_UPDATE'",
+          Integer.class, id)).isEqualTo(baseline + 2);
     } finally {
       jdbcTemplate.update("DELETE FROM media_references WHERE business_domain = 'SLAB' AND business_id = ?", id);
       jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", id);
@@ -391,7 +406,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47});
     MvcResult uploadResult = mockMvc.perform(multipart("/api/admin/crafts/images")
             .file(image)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andReturn();
     Integer mediaId = com.jayway.jsonpath.JsonPath.read(
@@ -1286,7 +1301,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   }
 
   @Test
-  void supplyTypeConfigurationIsPlatformOnlyAndReferenceSafe() throws Exception {
+  void supplyTypeConfigurationIsSupplyOnlyAndReferenceSafe() throws Exception {
     String typeName = "供货类型配置测试-" + System.nanoTime();
     String supplierName = "供货类型引用测试-" + System.nanoTime();
     long storeId = 98993L;
@@ -1300,7 +1315,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     try {
       MvcResult result = mockMvc.perform(post("/api/admin/supplier-supply-types")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("""
                   {"name":"%s"}
@@ -1315,14 +1330,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           result.getResponse().getContentAsString(), "$.data.id").toString());
 
       mockMvc.perform(get("/api/admin/supplier-supply-types")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data[0].id").value(createdTypeId))
           .andExpect(jsonPath("$.data[0].referenced").value(false))
           .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty());
 
       mockMvc.perform(patch("/api/admin/supplier-supply-types/{id}/status", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"status\":\"disabled\"}"))
           .andExpect(status().isOk())
@@ -1335,7 +1350,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.message").value("无权执行当前操作"));
 
       mockMvc.perform(patch("/api/admin/supplier-supply-types/{id}/status", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"status\":\"enabled\"}"))
           .andExpect(status().isOk())
@@ -1353,17 +1368,17 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           supplierResult.getResponse().getContentAsString(), "$.data.id").toString());
 
       mockMvc.perform(get("/api/admin/supplier-supply-types")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data[0].id").value(createdTypeId))
           .andExpect(jsonPath("$.data[0].referenced").value(true));
 
       mockMvc.perform(get("/api/admin/supplier-supply-types/{id}/delete-check", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(header().string("X-Zdm-Operation-Blocked", "true"));
       mockMvc.perform(delete("/api/admin/supplier-supply-types/{id}", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.message").value("供货类型“" + typeName + "”已被供应商使用，无法删除"));
 
@@ -1373,11 +1388,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       supplierId = null;
 
       mockMvc.perform(get("/api/admin/supplier-supply-types/{id}/delete-check", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
       mockMvc.perform(delete("/api/admin/supplier-supply-types/{id}", createdTypeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
       createdTypeId = null;
@@ -2044,11 +2059,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         """);
     try {
       mockMvc.perform(get("/api/admin/slab-varieties/1/delete-check")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(header().string("X-Zdm-Operation-Blocked", "true"));
       mockMvc.perform(delete("/api/admin/slab-varieties/1")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value(400))
           .andExpect(jsonPath("$.message")
@@ -2071,7 +2086,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     String textureName = "纹理集成测试-" + System.nanoTime();
     MvcResult textureResult = mockMvc.perform(post("/api/admin/slab-textures")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"name":"%s","status":"enabled","remark":"新增"}
@@ -2084,7 +2099,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         textureResult.getResponse().getContentAsString(), "$.data.id").toString();
 
     MvcResult aliasResult = mockMvc.perform(post("/api/admin/slab-textures/{id}/aliases", textureId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"集成别名\"}"))
         .andExpect(status().isOk())
@@ -2094,28 +2109,28 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         aliasResult.getResponse().getContentAsString(), "$.data.id").toString();
 
     mockMvc.perform(get("/api/admin/slab-textures/{id}/aliases", textureId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[*].name", hasItem("集成别名")));
     mockMvc.perform(put("/api/admin/slab-textures/{id}/aliases/{aliasId}", textureId, aliasId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"集成别名已编辑\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.name").value("集成别名已编辑"));
     mockMvc.perform(post("/api/admin/slab-textures/{id}/aliases", textureId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"细纹\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("别名已存在或与标准纹理重复"));
 
     mockMvc.perform(get("/api/admin/slab-textures/{id}/delete-check", textureId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     mockMvc.perform(delete("/api/admin/slab-textures/{id}", textureId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     assertThat(jdbcTemplate.queryForObject(
@@ -2129,7 +2144,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     String colorName = "测试奶白-" + System.nanoTime();
 
     MvcResult categoryResult = mockMvc.perform(post("/api/admin/slab-colors/categories")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"" + categoryName + "\",\"remark\":\"集成测试\"}"))
         .andExpect(status().isOk())
@@ -2139,7 +2154,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         categoryResult.getResponse().getContentAsString(), "$.data.id").toString();
 
     MvcResult colorResult = mockMvc.perform(post("/api/admin/slab-colors")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"" + colorName + "\",\"categoryId\":" + categoryId
                 + ",\"status\":\"enabled\"}"))
@@ -2151,41 +2166,41 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         colorResult.getResponse().getContentAsString(), "$.data.id").toString();
 
     mockMvc.perform(get("/api/admin/slab-colors")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[*].name", hasItem(colorName)))
         .andExpect(jsonPath("$.data[*].categoryName", hasItem(categoryName)));
 
     mockMvc.perform(get("/api/admin/slab-colors/categories/{id}/delete-check", categoryId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isBadRequest())
         .andExpect(header().string("X-Zdm-Operation-Blocked", "true"));
     mockMvc.perform(delete("/api/admin/slab-colors/categories/{id}", categoryId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("该色系分类已被色系引用，无法删除"));
 
     mockMvc.perform(patch("/api/admin/slab-colors/{id}/status", colorId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"status\":\"disabled\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("disabled"));
 
     mockMvc.perform(get("/api/admin/slab-colors/{id}/delete-check", colorId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     mockMvc.perform(delete("/api/admin/slab-colors/{id}", colorId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     mockMvc.perform(get("/api/admin/slab-colors/categories/{id}/delete-check", categoryId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
     mockMvc.perform(delete("/api/admin/slab-colors/categories/{id}", categoryId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
   }
@@ -2218,7 +2233,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         """
         INSERT INTO roles
           (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, remark)
-        VALUES (?, 1, 1, '色系只读角色', 'SLAB_COLOR_VIEW_ONLY', 'all', 'enabled', 'admin.product-data-center.slab-color.view', '集成测试')
+        VALUES (?, 1, 1, '色系只读角色', 'SLAB_COLOR_VIEW_ONLY', 'all', 'enabled', 'supply-chain.product-data-center.slab-color.view', '集成测试')
         """,
         roleId);
     jdbcTemplate.update(
@@ -2230,8 +2245,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         roleId);
 
     try {
-      String token = TokenAuthenticationFilter.createAccountToken(accountId);
-      usePlatformTestIdentity(accountId);
+      String token = supplyReferenceToken(accountId);
       mockMvc.perform(get("/api/admin/slab-colors").header("Authorization", "Bearer " + token))
           .andExpect(status().isOk());
       mockMvc.perform(get("/api/admin/slab-colors/categories").header("Authorization", "Bearer " + token))
@@ -2249,6 +2263,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     } finally {
       jdbcTemplate.update("DELETE FROM account_roles WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM roles WHERE id = ?", roleId);
+      jdbcTemplate.update("DELETE FROM auth_sessions WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM account_identities WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM employees WHERE id = ?", employeeId);
       jdbcTemplate.update("DELETE FROM accounts WHERE id = ?", accountId);
@@ -2293,7 +2308,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     MvcResult createdResult = mockMvc.perform(post("/api/admin/store-levels")
             .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
             .contentType("application/json")
-            .content("{\"name\":\"4级\",\"status\":\"enabled\",\"remark\":\"新增\",\"coefficients\":{\"finished\":0.50,\"accessory\":1.3,\"slab\":1.20}}"))
+            .content("{\"name\":\"4级\",\"status\":\"enabled\",\"remark\":\"新增\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.code").doesNotExist())
         .andExpect(jsonPath("$.data.name").value("4级"))
@@ -2301,6 +2316,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andReturn();
     String levelId = com.jayway.jsonpath.JsonPath.read(
         createdResult.getResponse().getContentAsString(), "$.data.id").toString();
+    mockMvc.perform(put("/api/admin/store-levels/{id}/coefficients",levelId)
+            .header("Authorization","Bearer " + supplyChainToken())
+            .contentType("application/json")
+            .content("{\"coefficients\":{\"finished\":0.50,\"accessory\":1.3,\"slab\":1.20}}"))
+        .andExpect(status().isOk());
     Long finishedConfigurationId = null;
     Long slabConfigurationId = null;
     Long slabSnapshotId = null;
@@ -2334,7 +2354,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       slabConfigurationId = jdbcTemplate.queryForObject("SELECT id FROM slab_markup_configurations WHERE store_level_id=?", Long.class, levelId);
       for (String type : List.of("finished", "accessory", "slab")) {
         mockMvc.perform(get("/api/admin/" + type + "-markup-configurations/options")
-                .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+                .header("Authorization", "Bearer " + supplyChainToken()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data[*].name", hasItem("4级")));
       }
       mockMvc.perform(get("/api/admin/store-levels/{id}/delete-preview",levelId)
@@ -2494,7 +2514,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(status().isForbidden());
       for (String type : List.of("finished","accessory","slab")) {
         String endpoint = "/api/admin/" + type + "-guide-price-setting";
-        mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mockMvc.perform(get(endpoint).header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         mockMvc.perform(put(endpoint).header("Authorization", "Bearer " + token)
             .contentType("application/json").content("{\"priceCoefficient\":2}")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/admin/" + type + "-markup-configurations").header("Authorization", "Bearer " + token))
@@ -2516,7 +2536,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       MvcResult createdResult = mockMvc.perform(post("/api/admin/store-levels")
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
-              .content("{\"name\":\"本人创建的店铺级别\",\"status\":\"enabled\",\"coefficients\":{\"finished\":1.20,\"accessory\":1.15,\"slab\":1.30}}"))
+              .content("{\"name\":\"本人创建的店铺级别\",\"status\":\"enabled\"}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.createdByName").value("店铺级别只读操作员"))
           .andReturn();
@@ -2526,7 +2546,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       mockMvc.perform(put("/api/admin/store-levels/{id}", createdLevelId)
               .header("Authorization", "Bearer " + token)
               .contentType("application/json")
-              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\",\"coefficients\":{\"finished\":0},\"previousCoefficients\":{\"finished\":1.2}}"))
+              .content("{\"name\":\"本人创建的店铺级别-已编辑\",\"status\":\"enabled\"}"))
           .andExpect(status().isOk());
       jdbcTemplate.update(
           "UPDATE store_levels SET created_by_account_id = 1 WHERE id = ?",
@@ -3005,7 +3025,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     assertThat(gradeTableCount).isEqualTo(1);
 
     MvcResult createdResult = mockMvc.perform(post("/api/admin/slab-grades")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"code\":\"A+\",\"name\":\"超精品料\",\"status\":\"enabled\",\"remark\":\"新增\"}"))
         .andExpect(status().isOk())
@@ -3020,14 +3040,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     try {
       mockMvc.perform(post("/api/admin/slab-grades")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"code\":\"A+\",\"name\":\"另一个名称\",\"status\":\"enabled\"}"))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.message").value("等级已存在"));
 
       mockMvc.perform(put("/api/admin/slab-grades/{id}", gradeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"code\":\"S\",\"name\":\"精品料\",\"status\":\"disabled\",\"remark\":\"编辑\"}"))
           .andExpect(status().isOk())
@@ -3036,14 +3056,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.data.status").value("enabled"));
 
       mockMvc.perform(patch("/api/admin/slab-grades/{id}/status", gradeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"status\":\"disabled\"}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.status").value("disabled"));
 
       MvcResult sortableGradeResult = mockMvc.perform(post("/api/admin/slab-grades")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"code\":\"B\",\"name\":\"标准料\",\"status\":\"enabled\"}"))
           .andExpect(status().isOk())
@@ -3058,18 +3078,18 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .map(String::valueOf)
           .collect(java.util.stream.Collectors.joining(","));
       mockMvc.perform(patch("/api/admin/slab-grades/reorder")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("{\"orderedIds\":[" + orderedIdJson + "]}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data[0].id").value(orderedIds.get(0)));
 
       mockMvc.perform(get("/api/admin/slab-grades/{id}/delete-check", gradeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
       mockMvc.perform(delete("/api/admin/slab-grades/{id}", gradeId)
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(true));
     } finally {
@@ -3106,7 +3126,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         employeeId);
     jdbcTemplate.update(
         """
-        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '等级只读角色', 'SLAB_GRADE_VIEW_TEST', 'all', 'enabled', 'admin.product-data-center.slab-grade.view', 1)
+        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '等级只读角色', 'SLAB_GRADE_VIEW_TEST', 'all', 'enabled', 'supply-chain.product-data-center.slab-grade.view', 1)
         """,
         roleId);
     jdbcTemplate.update(
@@ -3118,8 +3138,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         roleId);
 
     try {
-      String token = TokenAuthenticationFilter.createAccountToken(accountId);
-      usePlatformTestIdentity(accountId);
+      String token = supplyReferenceToken(accountId);
       mockMvc.perform(get("/api/admin/slab-grades").header("Authorization", "Bearer " + token))
           .andExpect(status().isOk());
       mockMvc.perform(post("/api/admin/slab-grades")
@@ -3135,6 +3154,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     } finally {
       jdbcTemplate.update("DELETE FROM account_roles WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM roles WHERE id = ?", roleId);
+      jdbcTemplate.update("DELETE FROM auth_sessions WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM account_identities WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM employees WHERE id = ?", employeeId);
       jdbcTemplate.update("DELETE FROM accounts WHERE id = ?", accountId);
@@ -3177,7 +3197,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     String originName = "产地集成测试-" + System.nanoTime();
     MvcResult createdResult = mockMvc.perform(post("/api/admin/slab-origins")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"name":"%s","status":"enabled","remark":"新增"}
@@ -3190,7 +3210,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         createdResult.getResponse().getContentAsString(), "$.data.id").toString();
 
     mockMvc.perform(post("/api/admin/slab-origins")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"name":" %s ","status":"enabled"}
@@ -3199,7 +3219,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.message").value("产地名称已存在"));
 
     mockMvc.perform(put("/api/admin/slab-origins/{id}", originId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"name":"%s-已编辑","status":"disabled","remark":"编辑"}
@@ -3209,14 +3229,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.status").value("enabled"));
 
     mockMvc.perform(patch("/api/admin/slab-origins/{id}/status", originId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"status\":\"disabled\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("disabled"));
 
     mockMvc.perform(delete("/api/admin/slab-origins/{id}", originId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
   }
@@ -3247,11 +3267,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         employeeId);
     jdbcTemplate.update(
         """
-        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '大板产地自有操作角色', 'SLAB_ORIGIN_SELF_TEST', 'all', 'enabled', 'admin.product-data-center.slab-origin.view,'
-          'admin.product-data-center.slab-origin.create,'
-          'admin.product-data-center.slab-origin.edit,'
-          'admin.product-data-center.slab-origin.toggle-status,'
-          'admin.product-data-center.slab-origin.delete', 1)
+        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '大板产地自有操作角色', 'SLAB_ORIGIN_SELF_TEST', 'all', 'enabled', 'supply-chain.product-data-center.slab-origin.view,'
+          'supply-chain.product-data-center.slab-origin.create,'
+          'supply-chain.product-data-center.slab-origin.edit,'
+          'supply-chain.product-data-center.slab-origin.toggle-status,'
+          'supply-chain.product-data-center.slab-origin.delete', 1)
         """,
         roleId);
     jdbcTemplate.update(
@@ -3267,8 +3287,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         """);
 
     try {
-      String token = TokenAuthenticationFilter.createAccountToken(accountId);
-      usePlatformTestIdentity(accountId);
+      String token = supplyReferenceToken(accountId);
       mockMvc.perform(get("/api/admin/slab-origins").header("Authorization", "Bearer " + token))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data[*].name", hasItem("本人创建的大板产地")))
@@ -3309,6 +3328,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       jdbcTemplate.update("DELETE FROM slab_origins WHERE name = '本人新增的大板产地'");
       jdbcTemplate.update("DELETE FROM account_roles WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM roles WHERE id = ?", roleId);
+      jdbcTemplate.update("DELETE FROM auth_sessions WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM account_identities WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM employees WHERE id = ?", employeeId);
       jdbcTemplate.update("DELETE FROM accounts WHERE id = ?", accountId);
@@ -3323,11 +3343,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         referencedSku);
     try {
       mockMvc.perform(get("/api/admin/slab-origins/1/delete-check")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(header().string("X-Zdm-Operation-Blocked", "true"));
       mockMvc.perform(delete("/api/admin/slab-origins/1")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.message")
               .value("该产地已被大板库存引用，不能删除，请先停用该产地"));
@@ -3361,7 +3381,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         """
         INSERT INTO roles
           (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, remark)
-        VALUES (?, 1, 1, '无产地权限角色', 'NO_SLAB_ORIGIN_PERMISSION', 'all', 'enabled', 'admin.product-data-center.slab-variety.view', '集成测试')
+        VALUES (?, 1, 1, '无产地权限角色', 'NO_SLAB_ORIGIN_PERMISSION', 'all', 'enabled', 'supply-chain.product-data-center.slab-variety.view', '集成测试')
         """,
         roleId);
     jdbcTemplate.update(
@@ -3372,7 +3392,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         accountId,
         roleId);
     try {
-      String token = TokenAuthenticationFilter.createAccountToken(accountId);
+      String token = supplyReferenceToken(accountId);
       mockMvc.perform(get("/api/admin/slab-origins")
               .header("Authorization", "Bearer " + token))
           .andExpect(status().isForbidden());
@@ -3384,6 +3404,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     } finally {
       jdbcTemplate.update("DELETE FROM account_roles WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM roles WHERE id = ?", roleId);
+      jdbcTemplate.update("DELETE FROM auth_sessions WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM account_identities WHERE account_id = ?", accountId);
       jdbcTemplate.update("DELETE FROM employees WHERE id = ?", employeeId);
       jdbcTemplate.update("DELETE FROM accounts WHERE id = ?", accountId);
@@ -3398,7 +3419,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       java.util.concurrent.Callable<MvcResult> create = () -> {
         start.await();
         return mockMvc.perform(post("/api/admin/slab-varieties")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("{\"name\":\"" + name + "\",\"status\":\"enabled\"}")).andReturn();
       };
@@ -3418,7 +3439,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   @Test
   void slabVarietyNameMustBeUniqueWhenCreatingAndEditing() throws Exception {
     mockMvc.perform(post("/api/admin/slab-varieties")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -3432,7 +3453,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     String varietyName = "重名编辑测试品种-" + System.nanoTime();
     MvcResult createdResult = mockMvc.perform(post("/api/admin/slab-varieties")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -3448,7 +3469,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .toString();
 
     mockMvc.perform(put("/api/admin/slab-varieties/{id}", varietyId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -3461,7 +3482,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.message").value("品种名称已存在"));
 
     mockMvc.perform(delete("/api/admin/slab-varieties/{id}", varietyId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk());
   }
 
@@ -3477,7 +3498,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         String.class);
 
     MvcResult createdResult = mockMvc.perform(post("/api/admin/slab-varieties")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L))
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -3495,7 +3516,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .toString();
 
     mockMvc.perform(put("/api/admin/slab-varieties/{id}", varietyId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L))
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -3509,7 +3530,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.status").value("enabled"));
 
     mockMvc.perform(patch("/api/admin/slab-varieties/{id}/status", varietyId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L))
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"status":"disabled"}
@@ -3519,7 +3540,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.status").value("disabled"));
 
     mockMvc.perform(delete("/api/admin/slab-varieties/{id}", varietyId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L)))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
   }
@@ -3550,11 +3571,11 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         employeeId);
     jdbcTemplate.update(
         """
-        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '大板品种自有操作角色', 'SLAB_VARIETY_SELF_TEST', 'all', 'enabled', 'admin.product-data-center.slab-variety.view,'
-          'admin.product-data-center.slab-variety.create,'
-          'admin.product-data-center.slab-variety.edit,'
-          'admin.product-data-center.slab-variety.toggle-status,'
-          'admin.product-data-center.slab-variety.delete', 1)
+        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '大板品种自有操作角色', 'SLAB_VARIETY_SELF_TEST', 'all', 'enabled', 'supply-chain.product-data-center.slab-variety.view,'
+          'supply-chain.product-data-center.slab-variety.create,'
+          'supply-chain.product-data-center.slab-variety.edit,'
+          'supply-chain.product-data-center.slab-variety.toggle-status,'
+          'supply-chain.product-data-center.slab-variety.delete', 1)
         """,
         roleId);
     jdbcTemplate.update(
@@ -3569,8 +3590,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         INSERT INTO slab_varieties (id, name, status, created_by_account_id) VALUES (9031, '本人创建的大板品种', 'enabled', (SELECT MIN(id) FROM accounts WHERE display_name='大板品种自有操作员')), (9032, '他人创建的大板品种', 'enabled', 1)
         """);
 
-    String token = TokenAuthenticationFilter.createAccountToken(accountId);
-    usePlatformTestIdentity(accountId);
+    String token = supplyReferenceToken(accountId);
     mockMvc.perform(get("/api/admin/slab-varieties").header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[*].name", hasItem("本人创建的大板品种")))
@@ -3650,7 +3670,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         employeeId);
     jdbcTemplate.update(
         """
-        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '品种编辑角色', 'SLAB_VARIETY_EDITOR_TEST', 'all', 'enabled', 'admin.product-data-center.slab-variety.view,admin.product-data-center.slab-variety.edit', 1)
+        INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '品种编辑角色', 'SLAB_VARIETY_EDITOR_TEST', 'all', 'enabled', 'supply-chain.product-data-center.slab-variety.view,supply-chain.product-data-center.slab-variety.edit', 1)
         """,
         roleId);
     jdbcTemplate.update(
@@ -3666,8 +3686,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         """,
         accountId);
 
-    String token = TokenAuthenticationFilter.createAccountToken(accountId);
-    usePlatformTestIdentity(accountId);
+    String token = supplyReferenceToken(accountId);
     mockMvc.perform(get("/api/admin/slab-varieties").header("Authorization", "Bearer " + token))
         .andExpect(status().isOk());
     mockMvc.perform(post("/api/admin/slab-varieties")
@@ -3700,7 +3719,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         SET function_permissions = ?
         WHERE id = ?
         """,
-        "admin.product-data-center.slab-variety.view,admin.product-data-center.slab-variety.toggle-status",
+        "supply-chain.product-data-center.slab-variety.view,supply-chain.product-data-center.slab-variety.toggle-status",
         roleId);
     mockMvc.perform(put("/api/admin/slab-varieties/9011")
             .header("Authorization", "Bearer " + token)
@@ -3994,7 +4013,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     MvcResult uploadResult = mockMvc.perform(multipart("/api/admin/crafts/images")
             .file(image)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.code").value(0))
         .andExpect(jsonPath("$.data.url").isNotEmpty())
@@ -4012,7 +4031,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
             .content().contentType("image/png"));
 
     MvcResult createdResult = mockMvc.perform(post("/api/admin/crafts")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L))
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -4035,7 +4054,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .toString();
 
     mockMvc.perform(post("/api/admin/crafts")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -4049,7 +4068,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.message").value("工艺名称已存在"));
 
     mockMvc.perform(post("/api/admin/crafts")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -4063,7 +4082,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(status().isBadRequest());
 
     mockMvc.perform(put("/api/admin/crafts/{id}", craftId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -4082,7 +4101,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.createdByName").value(creatorName));
 
     mockMvc.perform(patch("/api/admin/crafts/{id}/status", craftId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {"status": "disabled"}
@@ -4093,7 +4112,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.createdByName").value(creatorName));
 
     mockMvc.perform(put("/api/admin/crafts/{id}", craftId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+            .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json")
             .content("""
                 {
@@ -4106,7 +4125,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         .andExpect(status().isBadRequest());
 
     mockMvc.perform(delete("/api/admin/crafts/{id}", craftId)
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data").value(true));
   }
@@ -4139,7 +4158,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '工艺查看角色', 'CRAFT_VIEWER_TEST', 'all', 'enabled', ?, 1)
         """,
         roleId,
-        "admin.product-data-center.finished-stock-craft.view");
+        "supply-chain.product-data-center.finished-stock-craft.view");
     jdbcTemplate.update(
         """
         INSERT INTO account_roles (account_id, role_id, client_code, tenant_id, store_id)
@@ -4148,10 +4167,9 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         accountId,
         roleId);
 
-    String token = TokenAuthenticationFilter.createAccountToken(accountId);
+    String token = supplyReferenceToken(accountId);
     Long craftId = jdbcTemplate.queryForObject("SELECT id FROM crafts ORDER BY id LIMIT 1", Long.class);
 
-    usePlatformTestIdentity(accountId);
     mockMvc.perform(get("/api/admin/crafts").header("Authorization", "Bearer " + token))
         .andExpect(status().isOk());
     mockMvc.perform(post("/api/admin/crafts")
@@ -4219,7 +4237,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         INSERT INTO roles (id, tenant_id, store_id, name, code, data_scope, status, function_permissions, created_by_account_id) VALUES (?, 1, 1, '工艺范围测试角色', 'CRAFT_SCOPE_TEST', 'all', 'enabled', ?, 1)
         """,
         roleId,
-        "admin.product-data-center.finished-stock-craft.view");
+        "supply-chain.product-data-center.finished-stock-craft.view");
     jdbcTemplate.update(
         """
         INSERT INTO account_roles (account_id, role_id, client_code, tenant_id, store_id)
@@ -4235,9 +4253,8 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         "INSERT INTO crafts (name, type, status, created_by_account_id) VALUES (?, '边工艺', 'enabled', 1)",
         otherCraftName);
 
-    usePlatformTestIdentity(accountId);
     mockMvc.perform(get("/api/admin/crafts")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(accountId)))
+            .header("Authorization", "Bearer " + supplyReferenceToken(accountId)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[?(@.name == '%s')].createdByName".formatted(ownCraftName))
             .value(hasItem(employeeName)))
@@ -4245,7 +4262,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
             .value(hasItem(jdbcTemplate.queryForObject("SELECT display_name FROM accounts WHERE id=1", String.class))));
 
     mockMvc.perform(get("/api/admin/crafts")
-            .header("Authorization", "Bearer " + TokenAuthenticationFilter.createAccountToken(1L)))
+            .header("Authorization", "Bearer " + supplyChainToken()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[?(@.name == '%s')].createdByName".formatted(ownCraftName))
             .value(hasItem(employeeName)))
@@ -6166,7 +6183,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           String.class, immediatelyListedSlabId)).isEqualTo("selling");
       assertThat(jdbcTemplate.queryForObject(
           "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND business_client_code='admin' AND operation_type='SOURCE_SHELF'",
-          Long.class, immediatelyListedSlabId)).isEqualTo(1L);
+          Long.class, immediatelyListedSlabId)).isZero();
 
       String varietyName = jdbcTemplate.queryForObject(
           "SELECT name FROM slab_varieties WHERE id = 1", String.class);
@@ -6476,7 +6493,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       assertThat(persistedPriceCount).isEqualTo(3);
 
       mockMvc.perform(put("/api/admin/slab-guide-price-setting")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN)
+              .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("""
                   {
@@ -6551,10 +6568,10 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.data").value(true));
       assertThat(jdbcTemplate.queryForObject("SELECT source_status FROM slab_inventory WHERE id=?",String.class,slabId)).isEqualTo("purged");
       mockMvc.perform(post("/api/admin/slabs/{id}/delete",slabId).header("Authorization","Bearer "+TokenAuthenticationFilter.DEV_TOKEN)
-          .contentType("application/json").content("{}")).andExpect(status().isOk());
-      mockMvc.perform(delete("/api/admin/slabs/{id}",slabId).header("Authorization","Bearer "+TokenAuthenticationFilter.DEV_TOKEN)).andExpect(status().isOk());
+          .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+      mockMvc.perform(delete("/api/admin/slabs/{id}",slabId).header("Authorization","Bearer "+TokenAuthenticationFilter.DEV_TOKEN)).andExpect(status().isForbidden());
       assertThat(jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM slab_inventory WHERE id = ? AND operations_deleted AND source_status='purged'", Integer.class, slabId)).isEqualTo(1);
+          "SELECT COUNT(*) FROM slab_inventory WHERE id = ? AND source_status='purged'", Integer.class, slabId)).isEqualTo(1);
       assertThat(jdbcTemplate.queryForObject(
           "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id = ?", Integer.class, slabId)).isGreaterThan(2);
     } finally {
@@ -6616,13 +6633,14 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         "SELECT id FROM slab_inventory WHERE serial_no = ?", Long.class, secondSku);
 
     try {
+      jdbcTemplate.update("UPDATE slab_inventory SET source_status='recycle', stock=1 WHERE id IN (?,?)", firstSlabId,secondSlabId);
       mockMvc.perform(delete("/api/admin/slabs/clear-recycle")
-              .header("Authorization", "Bearer " + TokenAuthenticationFilter.DEV_TOKEN))
+              .header("Authorization", "Bearer " + supplyChainToken()))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data").value(2));
 
       assertThat(jdbcTemplate.queryForObject(
-          "SELECT COUNT(*) FROM slab_inventory WHERE id IN (?, ?) AND operations_deleted=FALSE",
+          "SELECT COUNT(*) FROM slab_inventory WHERE id IN (?, ?) AND source_status<>'purged'",
           Integer.class,
           firstSlabId,
           secondSlabId)).isZero();

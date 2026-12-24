@@ -1057,11 +1057,11 @@ for (const productIndex of [0, 1]) {
   }
 }
 
-test('basket shows only current operations labels below names and retains unavailable product information', async ({ page }) => {
+test('basket shows only current supply-chain labels below names and retains unavailable product information', async ({ page }) => {
   const states = [
-    { state: 'warehouse', text: '该商品已被运营放入仓库', theme: 'warning', variant: 'light' },
-    { state: 'recycle', text: '该商品已被运营放入回收站', theme: 'warning', variant: 'dark' },
-    { state: 'purged', text: '该商品已被运营彻底删除', theme: 'danger', variant: 'dark' },
+    { state: 'warehouse', text: '该商品已被供应链放入仓库', theme: 'warning', variant: 'light' },
+    { state: 'recycle', text: '该商品已被供应链放入回收站', theme: 'warning', variant: 'dark' },
+    { state: 'purged', text: '该商品已被供应链彻底删除', theme: 'danger', variant: 'dark' },
   ] as const;
   let relisted = false;
   await fixture(page, {

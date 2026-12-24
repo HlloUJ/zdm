@@ -95,6 +95,40 @@ export const adminMenuEntries: AdminMenuEntry[] = [
         permissionPrefix: 'supply-chain.accessory-management',
       },
       { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },
+      {
+        label: '成品现货基础数据',
+        value: 'finished-stock-base-data',
+        children: [
+          {
+            label: '工艺管理',
+            path: '/finished-stock-craft',
+            permissionPrefix: 'supply-chain.product-data-center.finished-stock-craft',
+          },
+        ],
+      },
+      {
+        label: '大板基础数据',
+        value: 'slab-base-data-management',
+        children: [
+          { label: '品种管理', path: '/slab-variety', permissionPrefix: 'supply-chain.product-data-center.slab-variety' },
+          { label: '产地管理', path: '/slab-origin', permissionPrefix: 'supply-chain.product-data-center.slab-origin' },
+          { label: '纹理管理', path: '/slab-texture', permissionPrefix: 'supply-chain.product-data-center.slab-texture' },
+          { label: '色系管理', path: '/slab-color', permissionPrefix: 'supply-chain.product-data-center.slab-color' },
+          { label: '等级管理', path: '/slab-grade', permissionPrefix: 'supply-chain.product-data-center.slab-grade' },
+        ],
+      },
+    ],
+  },
+  {
+    label: '商品定价',
+    value: 'supply-chain-pricing',
+    icon: 'money',
+    children: [
+      { label: '成品现货定价', path: '/supply-chain/finished-stock-pricing', permissionPrefix: 'supply-chain.finished-stock-pricing' },
+      { label: '配件定价', path: '/supply-chain/accessory-pricing', permissionPrefix: 'supply-chain.accessory-pricing' },
+      { label: '大板定价', path: '/supply-chain/slab-pricing', permissionPrefix: 'supply-chain.slab-pricing' },
+      { label: '门店级别价格系数', path: '/supply-chain/store-level-coefficient', permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient' },
+      { label: '指导价设置', path: '/markup-configuration', permissionPrefix: 'supply-chain.product-pricing.guide-price-setting' },
     ],
   },
   {
@@ -149,33 +183,6 @@ export const adminMenuEntries: AdminMenuEntry[] = [
             path: '/category-attribute-template',
             permissionPrefix: 'admin.product-data-center.category-attribute-template',
           },
-          {
-            label: '指导价设置',
-            path: '/markup-configuration',
-            permissionPrefix: 'admin.product-data-center.markup-configuration',
-          },
-        ],
-      },
-      {
-        label: '成品现货基础数据',
-        value: 'finished-stock-base-data',
-        children: [
-          {
-            label: '工艺管理',
-            path: '/finished-stock-craft',
-            permissionPrefix: 'admin.product-data-center.finished-stock-craft',
-          },
-        ],
-      },
-      {
-        label: '大板基础数据',
-        value: 'slab-base-data-management',
-        children: [
-          { label: '品种管理', path: '/slab-variety', permissionPrefix: 'admin.product-data-center.slab-variety' },
-          { label: '产地管理', path: '/slab-origin', permissionPrefix: 'admin.product-data-center.slab-origin' },
-          { label: '纹理管理', path: '/slab-texture', permissionPrefix: 'admin.product-data-center.slab-texture' },
-          { label: '色系管理', path: '/slab-color', permissionPrefix: 'admin.product-data-center.slab-color' },
-          { label: '等级管理', path: '/slab-grade', permissionPrefix: 'admin.product-data-center.slab-grade' },
         ],
       },
     ],
@@ -184,7 +191,7 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     label: '供应商供货类型管理',
     path: '/supplier-supply-type-management',
     icon: 'tag',
-    permissionPrefix: 'admin.supplier-supply-type-management',
+    permissionPrefix: 'supply-chain.supplier-supply-type-management',
   },
   {
     label: '供应商管理',

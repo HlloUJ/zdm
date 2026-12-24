@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-colors")
 public class SlabColorController {
-  private static final String PREFIX = "admin.product-data-center.slab-color";
+  private static final String PREFIX = "supply-chain.product-data-center.slab-color";
   private final SlabColorService service;
   private final PermissionGuard permissionGuard;
 

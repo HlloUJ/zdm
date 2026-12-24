@@ -1,3 +1,4 @@
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 import { guideFields, guideRate } from './finishedStockGuidePrice';
 import type { Ref } from 'vue';
@@ -36,7 +37,7 @@ export const useFinishedStockPriceEditor = (
     const cost = decimalNumber(row.cost);
     const price = decimalNumber(row[priceField]);
     if (cost === null || cost === 0 || price === null) return;
-    row[coefficientField] = (price / cost).toFixed(2);
+    row[coefficientField] = supplyRate(price, cost);
   };
   const syncAllSpecPricesByCost = (row: SpecRow) => {
     syncSpecPriceByCoefficient(row, 'guideCoefficient', 'guide');
@@ -44,7 +45,7 @@ export const useFinishedStockPriceEditor = (
       const editor = row.markupPrices[configuration.id];
       const cost = decimalNumber(row.cost);
       const coefficient = decimalNumber(editor?.coefficient);
-      if (editor && cost !== null && coefficient !== null) editor.price = (cost * coefficient).toFixed(2);
+      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, coefficient).toFixed(2);
     });
   };
   const handleSpecCostChange = (row: SpecRow, value: unknown) => {
@@ -65,6 +66,7 @@ export const useFinishedStockPriceEditor = (
     priceField: DecimalField,
     value: unknown,
   ) => {
+    if (coefficientField === 'guideCoefficient') row.exactGuideCoefficient = undefined;
     row[coefficientField] = String(value ?? '');
     if (!isValidSpecPriceNumber(row[coefficientField])) return;
     syncSpecPriceByCoefficient(row, coefficientField, priceField);
@@ -107,32 +109,36 @@ export const useFinishedStockPriceEditor = (
     const configuration = getPriceLevels().find((level) => level.id === levelId);
     if (!configuration?.configurationId || configuration.priceCoefficient == null) return;
     const editor = row.markupPrices[levelId];
-    editor.coefficient = String(configuration.priceCoefficient);
+    editor.coefficient = String(Number(configuration.priceCoefficient.toFixed(2)));
+    editor.exactCoefficient = configuration.priceCoefficient;
     editor.priceSource = 'auto';
     editor.sourceConfigurationId = configuration.configurationId;
-    if (isValidSpecPriceNumber(row.cost)) editor.price = (Number(row.cost) * configuration.priceCoefficient).toFixed(2);
+    if (isValidSpecPriceNumber(row.cost)) editor.price = guideAmount(Number(row.cost), configuration.priceCoefficient).toFixed(2);
   };
   const markSpecPriceManual = (row: SpecRow, levelId: number) => {
     row.markupPrices[levelId].priceSource = 'manual';
+    row.markupPrices[levelId].exactCoefficient = undefined;
     row.markupPrices[levelId].sourceConfigurationId = undefined;
   };
   const handleMarkupCoefficientChange = (row: SpecRow, configurationId: number, value: unknown) => {
     const editor = row.markupPrices[configurationId];
     if (!editor) return;
+    editor.exactCoefficient = undefined;
     editor.coefficient = String(value ?? '');
     if (!isValidSpecPriceNumber(editor.coefficient)) return;
     const cost = decimalNumber(row.cost);
     const coefficient = decimalNumber(editor.coefficient);
-    if (cost !== null && coefficient !== null && coefficient >= 0) editor.price = (cost * coefficient).toFixed(2);
+    if (cost !== null && coefficient !== null && coefficient >= 0) editor.price = guideAmount(cost, coefficient).toFixed(2);
   };
   const handleMarkupPriceChange = (row: SpecRow, configurationId: number, value: unknown) => {
     const editor = row.markupPrices[configurationId];
     if (!editor) return;
+    editor.exactCoefficient = undefined;
     editor.price = String(value ?? '');
     if (!isValidSpecPriceNumber(editor.price)) return;
     const cost = decimalNumber(row.cost);
     const price = decimalNumber(editor.price);
-    if (cost !== null && cost > 0 && price !== null && price >= 0) editor.coefficient = (price / cost).toFixed(2);
+    if (cost !== null && cost > 0 && price !== null && price >= 0) editor.coefficient = supplyRate(price, cost);
   };
   const syncBatchPriceByCoefficient = (coefficientField: DecimalField, priceField: DecimalField) => {
     if (!isValidSpecPriceNumber(batchFillForm.cost) || !isValidSpecPriceNumber(batchFillForm[coefficientField])) return;
@@ -146,17 +152,18 @@ export const useFinishedStockPriceEditor = (
     const cost = decimalNumber(batchFillForm.cost);
     const price = decimalNumber(batchFillForm[priceField]);
     if (cost === null || cost === 0 || price === null) return;
-    batchFillForm[coefficientField] = (price / cost).toFixed(2);
+    batchFillForm[coefficientField] = supplyRate(price, cost);
   };
   const handleBatchMarkupChange = (id: number, field: 'coefficient' | 'price', value: unknown) => {
     const editor = batchMarkupPrices.value[id];
     editor[field] = String(value ?? '');
+    if (!batchFillForm.cost && editor[field]) editor[field === 'price' ? 'coefficient' : 'price'] = '';
     if (!isValidSpecPriceNumber(editor[field]) || !isValidSpecPriceNumber(batchFillForm.cost)) return;
     const cost = decimalNumber(batchFillForm.cost);
     const amount = decimalNumber(editor[field]);
     if (cost === null || amount === null) return;
-    if (field === 'coefficient') editor.price = (cost * amount).toFixed(2);
-    else if (cost > 0) editor.coefficient = (amount / cost).toFixed(2);
+    if (field === 'coefficient') editor.price = guideAmount(cost, amount).toFixed(2);
+    else if (cost > 0) editor.coefficient = supplyRate(amount, cost);
   };
   const handleBatchCostChange = (value: unknown) => {
     batchFillForm.cost = String(value ?? '');
@@ -168,10 +175,12 @@ export const useFinishedStockPriceEditor = (
   };
   const handleBatchCoefficientChange = (coefficientField: DecimalField, priceField: DecimalField, value: unknown) => {
     batchFillForm[coefficientField] = String(value ?? '');
+    if (!batchFillForm.cost && batchFillForm[coefficientField]) batchFillForm[priceField] = '';
     syncBatchPriceByCoefficient(coefficientField, priceField);
   };
   const handleBatchPriceChange = (priceField: DecimalField, coefficientField: DecimalField, value: unknown) => {
     batchFillForm[priceField] = String(value ?? '');
+    if (!batchFillForm.cost && batchFillForm[priceField]) batchFillForm[coefficientField] = '';
     syncBatchCoefficientByPrice(priceField, coefficientField);
   };
   return {

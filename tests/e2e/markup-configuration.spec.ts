@@ -13,7 +13,8 @@ const seedLogin = async (page: import('@playwright/test').Page, permissions: str
         'zdm-admin-user',
         JSON.stringify({
           id: 1,
-          name: '运营管理员',
+          name: '价格测试员',
+          clientCode: location.pathname === '/markup-configuration' || location.pathname.startsWith('/supply-chain/') ? 'supply-chain' : 'admin',
           roles: roleValues,
           permissions: permissionValues,
           dataPermission: 'all',
@@ -212,8 +213,31 @@ test('成品价格配置随级别统一增删、停用和排序，指导价独�
   await page.getByText('大板指导价', {exact:true}).click();
   await checkDecimalEditing(page.locator('.guide-coefficient-input input'));
   await expect(page.getByRole('main').getByRole('table')).toHaveCount(0);
+  await page.goto('/supply-chain/store-level-coefficient');
+  for (const name of ['成品价格系数','配件价格系数','大板价格系数']) {
+    await expect(page.getByRole('columnheader',{name})).toBeVisible();
+  }
+  await expect(page.getByRole('cell', { name: '1.2', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
+  await page.getByRole('row').filter({hasText: '城市中心店'}).getByText('编辑', {exact:true}).click();
+  const coeffDialog = page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别价格系数'});
+  await expect(coeffDialog.getByPlaceholder('请输入级别名称')).toBeDisabled();
+  await expect(coeffDialog.getByPlaceholder('请输入配件价格系数')).toHaveCSS('width',
+    await coeffDialog.getByPlaceholder('请输入成品价格系数').evaluate(el=>getComputedStyle(el).width));
+  await checkDecimalEditing(coeffDialog.getByPlaceholder('请输入成品价格系数'));
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').fill('');
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').fill('-1');
+  await expect(coeffDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').fill('1.234');
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').blur();
+  await expect(coeffDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
+  await expect(coeffDialog.getByText('最多输入两位小数', { exact: true })).toHaveCount(0);
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').fill('0');
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').blur();
+  await expect(coeffDialog.getByText('请输入正确的价格系数', { exact: true })).toHaveCount(0);
+  await coeffDialog.getByPlaceholder('请输入成品价格系数').fill('0.50');
   await page.goto('/store-level-management');
-  for (const name of ['级别名称','成品价格系数','配件价格系数','大板价格系数','关联门店数量']) {
+  for (const name of ['级别名称','关联门店数量']) {
     await expect(page.getByRole('columnheader',{name})).toBeVisible();
   }
   await expect(page.getByRole('columnheader', { name: '序号', exact: true })).toBeVisible();
@@ -252,32 +276,18 @@ test('成品价格配置随级别统一增删、停用和排序，指导价独�
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const createDialog = page.locator('.t-dialog:visible').filter({ has: page.getByText('新增门店级别', { exact: true }) });
   await createDialog.getByPlaceholder('请输入级别名称').fill('社区门店');
-  for (const type of ['成品','配件','大板']) if (type!='成品') await createDialog.getByPlaceholder('请输入'+type+'价格系数').fill('1.50');
-  await expect(createDialog.getByPlaceholder('请输入配件价格系数')).toHaveCSS('width',
-    await createDialog.getByPlaceholder('请输入成品价格系数').evaluate(el=>getComputedStyle(el).width));
-  await checkDecimalEditing(createDialog.getByPlaceholder('请输入成品价格系数'));
-  await createDialog.getByPlaceholder('请输入成品价格系数').fill('-1');
-  await expect(createDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
-  await createDialog.getByPlaceholder('请输入成品价格系数').fill('1.234');
-  await createDialog.getByPlaceholder('请输入成品价格系数').blur();
-  await expect(createDialog.getByPlaceholder('请输入成品价格系数')).toHaveValue('');
-  await expect(createDialog.getByText('最多输入两位小数', { exact: true })).toHaveCount(0);
-  await createDialog.getByPlaceholder('请输入成品价格系数').fill('0');
-  await createDialog.getByPlaceholder('请输入成品价格系数').blur();
-  await expect(createDialog.getByText('请输入正确的价格系数', { exact: true })).toHaveCount(0);
-  await createDialog.getByPlaceholder('请输入成品价格系数').fill('0.50');
+  await expect(createDialog.getByPlaceholder(/价格系数/)).toHaveCount(0);
   const createRequest = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/api/admin/store-levels'),
   );
   await createDialog
     .getByRole('button', { name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/ })
     .click();
-  expect((await createRequest).postDataJSON()).toMatchObject({name:'社区门店', coefficients:{finished:0.5,accessory:1.5,slab:1.5}});
+  expect((await createRequest).postDataJSON()).toMatchObject({name:'社区门店', coefficients:{}});
 
-  // The three coefficient columns now share one order and one status.
   const secondSlabRow = page.getByRole('row').filter({ hasText: '区域合作店' });
   await expect(secondSlabRow.getByRole('cell', { name: '1', exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('cell', { name: '1.2', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /价格系数/ })).toHaveCount(0);
   const slabRow = page.getByRole('row').filter({ hasText: '城市中心店' });
   await expect(slabRow.getByText('启用',{exact:true})).toBeVisible();
   await expect(slabRow.locator('.t-tag').filter({ hasText: '停用' })).toHaveClass(/t-tag--danger/);
@@ -299,7 +309,7 @@ test('成品价格配置随级别统一增删、停用和排序，指导价独�
 });
 
 test('指导价设置直接进入 03 号方案，统一保存权限分别保存三类指导价', async ({ page }) => {
-  const prefix = 'admin.product-data-center.markup-configuration';
+  const prefix = 'supply-chain.product-pricing.guide-price-setting';
   await seedLogin(page, [prefix + '.view', prefix + '.save']);
   const writes: [string, number][] = [];
   const kinds = ['finished', 'accessory', 'slab'];
@@ -332,7 +342,7 @@ test('指导价设置直接进入 03 号方案，统一保存权限分别保存�
 });
 
 test('指导价查看权限覆盖全部页签，级别序号随实际记录跨页连续', async ({ page }) => {
-  await seedLogin(page, ['admin.product-data-center.markup-configuration.view','admin.tenant.store-level-management.view']);
+  await seedLogin(page, ['supply-chain.product-pricing.guide-price-setting.view','admin.tenant.store-level-management.view']);
   await mockMarkupConfigurations(page);
   const records = Array.from({ length: 12 }, (_, index) => ({
     id: 100 + index,
@@ -411,50 +421,44 @@ test('大板隐藏已删除级别历史价格，启用级别缺失价格不预�
       }),
     });
   });
-  await page.route('**/api/admin/slabs', async (route) => {
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        code: 0,
-        message: 'ok',
-        data: [
-          {
-            id: 901,
-            name: '独立价格大板',
-            serialNo: 'SLAB-SNAPSHOT-901',
-            warehouse: '平台仓',
-            publisherType: '平台发布',
-            createdByName: '运营管理员',
-            costPrice: 100,
-            guidePrice: 150,
-            guidePriceCoefficient: 1.5,
-            markupPrices: [
-              {
-                storeLevelId: 99,
-                storeLevelName: '历史门店级别',
-                priceCoefficient: 1.75,
-                costPrice: 100,
-                price: 175,
-                priceSource: 'manual',
-              },
-            ],
-            status: 'warehouse',
-          },
-        ],
-      }),
-    });
-  });
+  const slabFixture = {
+    id: 901,
+    name: '独立价格大板',
+    serialNo: 'SLAB-SNAPSHOT-901',
+    warehouse: '平台仓',
+    publisherType: '平台发布',
+    createdByName: '运营管理员',
+    costPrice: 100,
+    guidePrice: 150,
+    guidePriceCoefficient: 1.5,
+    markupPrices: [
+      {
+        storeLevelId: 99,
+        storeLevelName: '历史门店级别',
+        priceCoefficient: 1.75,
+        costPrice: 100,
+        price: 175,
+        priceSource: 'manual',
+      },
+    ],
+    status: 'warehouse',
+  };
+  await page.route('**/api/admin/slabs/pricing', (route) =>
+    route.fulfill({json: {code: 0, data: [slabFixture]}}));
 
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.route('**/api/admin/slabs/pricing/901', async (route) => {
+    await route.fulfill({json: {code: 0, data: slabFixture}});
+  });
+  await page.goto('/supply-chain/slab-pricing');
   const row = page.getByRole('row', { name: /独立价格大板/ });
-  await row.getByText('编辑', { exact: true }).click();
+  await row.getByText('定价', { exact: true }).click();
   const drawer = page.locator('.slab-publish-page');
   await expect(drawer.getByText('历史门店级别', { exact: false })).toHaveCount(0);
   await expect(drawer.getByText('当前发布模板', { exact: true })).toHaveCount(0);
   await expect(drawer.locator('input[value="175.00"]')).toHaveCount(0);
 
   await page.reload();
-  await row.getByText('编辑', { exact: true }).click();
+  await row.getByText('定价', { exact: true }).click();
   await expect(drawer).toBeVisible();
   const historicalRow = drawer.locator('.price-editor__row').filter({ hasText: '历史门店级别' });
   await expect(historicalRow).toHaveCount(0);
@@ -505,53 +509,47 @@ test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({
       }),
     });
   });
-  await page.route('**/api/admin/slabs', async (route) => {
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        code: 0,
-        message: 'ok',
-        data: [
-          {
-            id: 902,
-            name: '缺失中间级别价格大板',
-            serialNo: 'SLAB-SNAPSHOT-902',
-            warehouse: '平台仓',
-            publisherType: '平台发布',
-            costPrice: 100,
-            guidePrice: 150,
-            guidePriceCoefficient: 1.5,
-            markupPrices: [
-              {
-                storeLevelId: 1,
-                storeLevelName: '1级',
-                priceCoefficient: 1.1,
-                costPrice: 100,
-                price: 110,
-                priceSource: 'auto',
-                sourceConfigurationId: 11,
-              },
-              {
-                storeLevelId: 3,
-                storeLevelName: '3级',
-                priceCoefficient: 1.3,
-                costPrice: 100,
-                price: 130,
-                priceSource: 'auto',
-                sourceConfigurationId: 13,
-              },
-            ],
-            status: 'warehouse',
-          },
-        ],
-      }),
-    });
-  });
+  const slabFixture = {
+    id: 902,
+    name: '缺失中间级别价格大板',
+    serialNo: 'SLAB-SNAPSHOT-902',
+    warehouse: '平台仓',
+    publisherType: '平台发布',
+    costPrice: 100,
+    guidePrice: 150,
+    guidePriceCoefficient: 1.5,
+    markupPrices: [
+      {
+        storeLevelId: 1,
+        storeLevelName: '1级',
+        priceCoefficient: 1.1,
+        costPrice: 100,
+        price: 110,
+        priceSource: 'auto',
+        sourceConfigurationId: 11,
+      },
+      {
+        storeLevelId: 3,
+        storeLevelName: '3级',
+        priceCoefficient: 1.3,
+        costPrice: 100,
+        price: 130,
+        priceSource: 'auto',
+        sourceConfigurationId: 13,
+      },
+    ],
+    status: 'warehouse',
+  };
+  await page.route('**/api/admin/slabs/pricing', (route) =>
+    route.fulfill({json: {code: 0, data: [slabFixture]}}));
 
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.route('**/api/admin/slabs/pricing/902', async (route) => {
+    await route.fulfill({json: {code: 0, data: slabFixture}});
+  });
+  await page.goto('/supply-chain/slab-pricing');
   await page
     .getByRole('row', { name: /缺失中间级别价格大板/ })
-    .getByText('编辑', { exact: true })
+    .getByText('定价', { exact: true })
     .click();
   const drawer = page.locator('.slab-publish-page');
   const rows = drawer.locator('.price-editor__row');
@@ -562,7 +560,7 @@ test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({
 });
 
 for (const scope of ['finished', 'accessory', 'slab'] as const) {
-  test(`${scope} 价格配置新增只显示标准成功提示`, async ({ page }) => {
+  test(`${scope} 门店级别首次配置价格系数的校验和保存提示`, async ({ page }) => {
     await seedLogin(page, ['all'], ['SUPER_ADMIN']);
     const unmocked: string[] = [];
     await page.route('**/api/**', (route) => {
@@ -574,24 +572,24 @@ for (const scope of ['finished', 'accessory', 'slab'] as const) {
     await page.route('**/api/admin/accessory-guide-price-setting', (route) =>
       route.fulfill({ json: { code: 0, data: { id: 3, priceCoefficient: 1.5 } } }),
     );
-    await page.goto('/store-level-management');
-    await page.getByRole('button', { name: '新增', exact: true }).click();
-    const title = '新增门店级别';
-    const dialog = page.locator('.t-dialog:visible').filter({ has: page.getByText(title, { exact: true }) });
+    await page.route('**/api/admin/store-levels/coefficients', route => route.fulfill({json:{code:0,
+      data:[{id:5,name:'社区门店',storeCount:0,status:'enabled',coefficients:{finished:null,accessory:null,slab:null}}]}}));
+    await page.goto('/supply-chain/store-level-coefficient');
+    await page.getByRole('row').filter({hasText:'社区门店'}).getByText('编辑',{exact:true}).click();
+    const dialog = page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别价格系数'});
     await waitForOpenedDialog(dialog);
-    await dialog.getByPlaceholder('请输入级别名称').fill('社区门店');
     for(const [key,type] of Object.entries({finished:'成品',accessory:'配件',slab:'大板'})) {
       if (key!==scope) await dialog.getByPlaceholder('请输入'+type+'价格系数').fill('1.50');
     }
-    await dialog.getByRole('button',{name:'确认新增',exact:true}).click();
+    await dialog.getByRole('button',{name:'确认保存',exact:true}).click();
     const field = dialog.getByPlaceholder('请输入'+{finished:'成品',slab:'大板',accessory:'配件'}[scope]+'价格系数');
     await expect(field).toBeVisible();
     const warning=page.locator('.zdm-admin-feedback');
     await expect(warning).toHaveText('表单校验未通过，请检查标红字段');
     await expect(warning).toHaveCount(0);
     await field.fill('1.50');
-    await dialog.getByRole('button', { name: '确认新增', exact: true }).click();
-    await expect(page.locator('.zdm-admin-feedback')).toHaveText('已新增“社区门店”');
+    await dialog.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(page.locator('.zdm-admin-feedback')).toHaveText('修改成功');
     await expect(page.locator('.zdm-admin-feedback')).toHaveCount(1);
     expect(unmocked).toEqual([]);
   });

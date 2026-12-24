@@ -244,7 +244,7 @@ type ColorItem = Omit<SlabColorRecord, 'status' | 'createdAt'> & { status: Color
 const operations = useOperationPreflight();
 const preparation = useContentRequest();
 operations.onInvalidate(preparation.cancel);
-const permissionPrefix = 'admin.product-data-center.slab-color';
+const permissionPrefix = 'supply-chain.product-data-center.slab-color';
 const loginUser = computed(() => getLoginUser());
 const canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canManageCategories = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.manage-categories`));

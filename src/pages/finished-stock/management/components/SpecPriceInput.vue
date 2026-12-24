@@ -5,6 +5,7 @@
     :auto-width="false"
     :disabled="disabled"
     :model-value="modelValue"
+    v-bind="approximate ? { label: '约' } : {}"
     large-number
     :decimal-places="2"
     theme="normal"
@@ -27,6 +28,7 @@ const props = defineProps<{
   placeholder: string;
   submitted: boolean;
   optional?: boolean;
+  approximate?: boolean;
   disabled?: boolean;
   formLayout?: boolean;
   validationDeferred?: boolean;

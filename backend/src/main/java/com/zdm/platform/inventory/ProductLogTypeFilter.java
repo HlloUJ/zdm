@@ -24,6 +24,18 @@ final class ProductLogTypeFilter {
        OR %s)
       """.formatted(STORE_ACTIONS, OPERATIONS_ARRIVAL).strip();
 
+  // An operator can audit the actual source event and older operations records.
+  // Purchasing does not inherit the dedicated pricing feed.
+  static String visibility(String client) {
+    if ("admin".equals(client)) {
+      return "(business_client_code='supply-chain' OR (business_client_code='admin' AND " + OPERATIONS_ACTIONS + "))";
+    }
+    if ("supply-chain".equals(client)) {
+      return "(business_client_code='supply-chain' AND operation_type<>'PRICE_UPDATE')";
+    }
+    return "1=0";
+  }
+
   private ProductLogTypeFilter() {}
 
   static void add(List<String> conditions, List<Object> arguments, String type) {

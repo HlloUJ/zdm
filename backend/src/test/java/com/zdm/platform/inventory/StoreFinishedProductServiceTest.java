@@ -67,6 +67,9 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99791,1,'下架接口门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO finished_products(id,name,total_stock,status,source_status,operations_deleted) VALUES(99791,'下架接口成品',2,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO store_finished_products(tenant_id,store_id,finished_product_id,status,selected_by_account_id,edit_version) VALUES(1,99791,99791,'selling',1,UUID())");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99791,99791,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99791,99791,99791);
+    jdbc.update("INSERT INTO store_finished_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES(99791,99791,99791,30,'manual',1)");
     var version = jdbc.queryForObject("SELECT edit_version FROM store_finished_products WHERE store_id=99791 AND finished_product_id=99791",String.class);
     for (boolean batch : List.of(false, true)) {
       jdbc.update("UPDATE store_finished_products SET status='selling' WHERE finished_product_id=99791");
@@ -141,28 +144,34 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
   void stateActivityKeepsCreationAndFreezesAutomaticSoldOutTime() {
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99941,1,'状态测试店','cityPartner','enabled')");
     jdbc.update("INSERT INTO finished_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(99941,'状态测试商品','state-store-test',2,'selling','selling',FALSE)");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99941,99941,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99941,99941,99941);
     identity(99941L);
     var selected=products.select(List.of(99941L)).getFirst();
     assertThat(selected.stateOperatedAt()).isNotNull();
     var created=selected.createdAt();
     jdbc.update("UPDATE store_finished_products SET status='selling' WHERE finished_product_id=?",selected.productId());
+    jdbc.update("INSERT INTO store_finished_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES(99941,99941,99941,30,'manual',1)");
     stateActivities.recordStore("store-finished",99941L,selected.productId(),"warehouse","selling",1L,"store",null,null,null);
     var local = products.detail(selected.productId());
     ProductStockState.FINISHED.changing(jdbc, 99941L, 2, 0);
     jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=99941");
+    jdbc.update("UPDATE finished_product_variants SET stock=0 WHERE id=99941");
     var sold = products.detail(selected.productId());
     assertThat(sold.effectiveStatus()).isEqualTo("soldOut");
     assertThat(sold.localStatus()).isEqualTo("selling");
     assertThat(sold.upstreamStates()).isEqualTo(local.upstreamStates());
     jdbc.update("UPDATE finished_products SET source_status='recycle',status='warehouse' WHERE id=99941");
-    assertThat(products.detail(selected.productId()).upstreamStates()).isEqualTo(sold.upstreamStates());
+    assertThat(products.detail(selected.productId()).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","recycle"));
     ProductStockState.FINISHED.changing(jdbc, 99941L, 0, 2);
     jdbc.update("UPDATE finished_products SET total_stock=2 WHERE id=99941");
+    jdbc.update("UPDATE finished_products SET source_status='selling' WHERE id=99941");
+    jdbc.update("UPDATE finished_product_variants SET stock=2 WHERE id=99941");
     var recovered = products.detail(selected.productId());
     assertThat(recovered.effectiveStatus()).isEqualTo("selling");
     assertThat(recovered.stateOperatedAt()).isEqualTo(local.stateOperatedAt());
     assertThat(recovered.createdAt()).isEqualTo(created);
-    assertThat(recovered.upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","recycle"), new ProductUpstreamState("admin","warehouse"));
+    assertThat(recovered.upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"));
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_finished_operation_logs WHERE finished_product_id=? AND operation_type='SOLD_OUT'", Long.class, selected.productId())).isZero();
   }
 
@@ -171,6 +180,8 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
   void businessCreatorFollowsAccountRenameWhileSelectionLogKeepsHistoricalName() throws Exception {
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(99931,1,'创建人测试店','cityPartner','enabled')");
     jdbc.update("INSERT INTO finished_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(99931,'创建人测试商品','creator-test-product',2,'selling','selling',FALSE)");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99931,99931,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99931,99931,99931);
     identity(99931L);
     var selected = products.select(List.of(99931L)).getFirst();
     assertThat(jdbc.queryForObject("SELECT selected_by_account_id FROM store_finished_products WHERE finished_product_id=?", Long.class, selected.productId())).isEqualTo(1L);
@@ -337,7 +348,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThatThrownBy(() -> products.poolDetail(99751L)).isInstanceOf(IllegalArgumentException.class);
     identityWithPermissions(99752L, "store.finished-stock-management.select");
     assertThat(products.poolDetail(99751L).id()).isEqualTo(99751L);
-    jdbc.update("UPDATE finished_products SET status='warehouse' WHERE id=99751");
+    jdbc.update("UPDATE finished_products SET source_status='warehouse' WHERE id=99751");
     assertThatThrownBy(() -> products.poolDetail(99751L)).isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -347,6 +358,8 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,status) VALUES (99871,1,'商品池测试门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO finished_products (id,name,total_stock,status,source_status,operations_deleted) "
         + "VALUES (99871,'候选商品一',2,'selling','selling',FALSE)");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99871,99871,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99871,99871,99871);
     identity(99871L);
 
     sqlSession.clearCache();
@@ -357,6 +370,10 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO finished_products (id,name,total_stock,status,source_status,operations_deleted) "
         + "VALUES (99872,'候选商品二',2,'selling','selling',FALSE),"
         + "(99873,'候选商品三',2,'selling','selling',FALSE)");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99872,99872,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99871,99872,99871);
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99873,99873,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99871,99873,99871);
     sqlSession.clearCache();
     long beforeThree = selectCount();
     assertThat(products.pool()).extracting(StoreFinishedProductService.PoolProduct::id)
@@ -442,6 +459,9 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,status) VALUES (99861,1,'详情权限门店','cityPartner','enabled'),(99862,1,'其他门店','cityPartner','enabled')");
     jdbc.update("INSERT INTO finished_products (id,name,total_stock,status,source_status,operations_deleted) VALUES (99861,'详情权限商品',1,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO store_finished_products (tenant_id,store_id,finished_product_id,status,selected_by_account_id,edit_version) VALUES (1,99861,99861,'warehouse',1,UUID())");
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99861,99861,'在售规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99861,99861,99861);
+    jdbc.update("INSERT INTO store_finished_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES(99861,99861,99861,30,'manual',1)");
     for (String tab : List.of("warehouse", "selling", "soldOut", "recycle")) {
       String scope = switch (tab) {
         case "offShelf" -> "off-shelf";
@@ -451,6 +471,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
       jdbc.update("UPDATE store_finished_products SET status=? WHERE finished_product_id=99861",
           "soldOut".equals(tab) ? "selling" : tab);
       jdbc.update("UPDATE finished_products SET total_stock=? WHERE id=99861", "soldOut".equals(tab) ? 0 : 1);
+      jdbc.update("UPDATE finished_product_variants SET stock=? WHERE id=99861", "soldOut".equals(tab) ? 0 : 1);
       for (String upstream : List.of("source_status", "status")) {
         jdbc.update("UPDATE finished_products SET status='selling',source_status='selling' WHERE id=99861");
         if ("source_status".equals(upstream)) {
@@ -458,13 +479,14 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         } else {
           jdbc.update("UPDATE finished_products SET status='warehouse' WHERE id=99861");
         }
-        identityWithPermissions(99861L, "store.finished-stock-management." + scope + ".view");
+        String effectiveScope = "source_status".equals(upstream) && "selling".equals(scope) ? "warehouse" : scope;
+        identityWithPermissions(99861L, "store.finished-stock-management." + effectiveScope + ".view");
         mvc.perform(get("/api/admin/store-finished-products/99861")).andExpect(status().isForbidden());
         String grant = List.of("warehouse","selling").contains(tab) ? "edit" : "detail";
-        identityWithPermissions(99861L, "store.finished-stock-management." + scope + ".view",
-            "store.finished-stock-management." + scope + "." + grant);
+        identityWithPermissions(99861L, "store.finished-stock-management." + effectiveScope + ".view",
+            "store.finished-stock-management." + effectiveScope + "." + grant);
         mvc.perform(get("/api/admin/store-finished-products/99861")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.sourceUnavailable").value(false));
+            .andExpect(jsonPath("$.data.sourceUnavailable").value("source_status".equals(upstream) || "soldOut".equals(tab)));
         identityWithPermissions(99861L, "store.finished-stock-management.operation-log.view");
         mvc.perform(get("/api/admin/store-finished-products/99861")).andExpect(status().isForbidden());
       }
@@ -504,6 +526,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
   }
 
   @Test
+  @Transactional
   void storeSelectionPricesAndUpstreamStateStayScopedToItsStore() {
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99801,'门店成品测试级别',1)");
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99801,1,'门店成品测试甲','cityPartner',99801,'enabled'),(99802,1,'门店成品测试乙','cityPartner',99801,'enabled')");
@@ -525,6 +548,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(products.detail(listingId).skus().getFirst().salePrice()).isEqualByComparingTo("150");
     jdbc.update("UPDATE finished_product_prices SET price=200 WHERE finished_product_id=99801");
     jdbc.update("UPDATE finished_product_guide_prices SET price=170 WHERE finished_product_id=99801");
+    sqlSession.clearCache();
     var repriced = products.detail(listingId).skus().getFirst();
     assertThat(repriced.costPrice()).isEqualByComparingTo("200");
     assertThat(repriced.guidePrice()).isEqualByComparingTo("170");
@@ -533,24 +557,56 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(products.detail(listingId).skus().getFirst().salePrice()).isEqualByComparingTo("50");
     products.changeStatus(listingId, "selling", null, null);
     jdbc.update("UPDATE finished_products SET source_status='warehouse',source_block_reason='OFF_SHELF' WHERE id=99801");
+    sqlSession.clearCache();
     for (String remote : List.of("warehouse","recycle","purged")) {
       jdbc.update("UPDATE finished_products SET source_status=? WHERE id=99801", remote);
+      sqlSession.clearCache();
       var local = products.detail(listingId);
-      assertThat(local.upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain",remote),new ProductUpstreamState("admin","selling"));
-      assertThat(local.effectiveStatus()).isEqualTo("selling");
+      assertThat(local.upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain",remote));
+      assertThat(local.effectiveStatus()).isEqualTo("warehouse");
       assertThat(local.skus().getFirst().salePrice()).isEqualByComparingTo("50");
     }
     jdbc.update("UPDATE finished_products SET operations_deleted=TRUE,operations_received=TRUE WHERE id=99801");
-    assertThat(products.detail(listingId).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","purged"));
+    sqlSession.clearCache();
+    assertThat(products.detail(listingId).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"));
     jdbc.update("UPDATE finished_products SET operations_deleted=FALSE WHERE id=99801");
+    sqlSession.clearCache();
     assertThat(products.detail(listingId).status()).isEqualTo("selling");
     jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=99801");
+    jdbc.update("UPDATE finished_product_variants SET stock=0 WHERE finished_product_id=99801");
+    sqlSession.clearCache();
     assertThat(products.detail(listingId).effectiveStatus()).isEqualTo("soldOut");
     assertThat(products.logs()).isNotEmpty();
 
     identity(99802L);
     assertThat(products.list()).isEmpty();
     assertThatThrownBy(() -> products.detail(listingId)).isInstanceOf(IllegalArgumentException.class);
+
+    jdbc.update("UPDATE finished_products SET source_status='selling',total_stock=3,source_block_reason=NULL WHERE id=99801");
+    jdbc.update("UPDATE finished_product_variants SET stock=3 WHERE id=99811");
+    jdbc.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(99802,99802,'finished','乙店分类')");
+    sqlSession.clearCache();
+    long second = products.select(List.of(99801L)).getFirst().productId();
+    priceRules.savePriceBatch("finished", List.of(99802L), new BigDecimal("1.50"));
+    products.saveEdit(second, 99802L, List.of(new StoreFinishedProductService.SalePriceInput(99811L, null, "auto", null)));
+    products.changeStatus(second, "selling", null, null);
+    products.changeStatus(second, "offShelf", "价格调整", null);
+    jdbc.update("UPDATE finished_products SET source_status='warehouse' WHERE id=99801");
+    sqlSession.clearCache();
+    assertThat(products.detail(second).effectiveStatus()).isEqualTo("warehouse");
+    identity(99801L);
+    assertThat(products.detail(listingId).effectiveStatus()).isEqualTo("warehouse");
+    jdbc.update("UPDATE finished_products SET source_status='selling' WHERE id=99801");
+    sqlSession.clearCache();
+    assertThat(products.detail(listingId).effectiveStatus()).isEqualTo("selling");
+    jdbc.update("UPDATE finished_product_variants SET stock=0,allow_oversell=TRUE WHERE id=99811");
+    jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=99801");
+    sqlSession.clearCache();
+    assertThat(products.detail(listingId).effectiveStatus()).isEqualTo("selling");
+    assertThat(products.detail(listingId).skus().getFirst().available()).isTrue();
+    identity(99802L);
+    assertThat(products.detail(second).effectiveStatus()).isEqualTo("warehouse");
+    assertThat(products.detail(second).status()).isEqualTo("warehouse");
   }
 
   @Test
@@ -571,6 +627,11 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         """);
     jdbc.update("INSERT INTO finished_product_variants (id,finished_product_id,variant_label,stock,cost_price) VALUES (99841,99831,'规格 A',2,10)");
     jdbc.update("INSERT INTO finished_product_prices (finished_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES (99831,99841,'规格 A',99831,'重选测试级别',1.5,10,15,'manual')");
+    SupplyCatalogFixture.ready(jdbc,"finished",99831,99831,99831);
+    for (long level : jdbc.queryForList("SELECT id FROM store_levels WHERE id<>99831",Long.class)) {
+      SupplyCatalogFixture.ready(jdbc,"finished",99831,99831,level);
+    }
+    jdbc.update("UPDATE stores SET store_level_id=99831 WHERE id=99831");
 
     identity(99831L);
     long historicalId = products.select(List.of(99831L)).getFirst().productId();
@@ -586,7 +647,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(products.list()).extracting(StoreFinishedProductService.ProductView::productId).containsExactly(historicalId);
     assertThat(products.pool()).isEmpty();
     assertThat(products.detail(historicalId).sourceUnavailable()).isFalse();
-    assertThat(products.detail(historicalId).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"),new ProductUpstreamState("admin","warehouse"));
+    assertThat(products.detail(historicalId).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","selling"));
     assertThat(jdbc.queryForObject("SELECT sale_price FROM store_finished_sale_prices WHERE product_id=?", BigDecimal.class, historicalId)).isEqualByComparingTo("12");
     assertThat(products.logs()).extracting(StoreFinishedProductService.LogEntry::operationType)
         .contains("SELECT").doesNotContain("SOURCE_SHELF");
@@ -621,10 +682,10 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99821L,"purged");
     upstreamIdentity("admin");
     jdbc.update("UPDATE finished_products SET status='recycle' WHERE id=99821");
-    lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,99821L);
+    assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,99821L)).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     for (long id : List.of(99821L, 99822L)) {
       identity(id);
-      assertThat(products.detail(99821L).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","purged"));
+      assertThat(products.detail(99821L).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"));
       assertThat(products.logPage("","","","","",1,10).total()).isZero();
       assertThatThrownBy(() -> products.detail(99822L)).isInstanceOf(IllegalArgumentException.class);
       products.changeStatus(99821L,"recycle",null,null);
@@ -642,9 +703,11 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99891,1,'失效甲店','cityPartner',99891,'enabled'),(99892,1,'失效乙店','cityPartner',99891,'enabled')");
     jdbc.update("INSERT INTO finished_products (id,name,sku,total_stock,status,source_status,operations_deleted) VALUES (99891,'原商品','invalidation-test',2,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO finished_product_variants (id,finished_product_id,variant_label,stock,cost_price) VALUES (99891,99891,'原规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99891,99891,99891);
     identity(99891L);
     long first = products.select(List.of(99891L)).getFirst().productId();
     jdbc.update("UPDATE store_finished_products SET status='selling' WHERE finished_product_id=?", first);
+    jdbc.update("INSERT INTO store_finished_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id) VALUES(99891,99891,99891,30,'manual',1)");
     identity(99892L);
     long other = products.select(List.of(99891L)).getFirst().productId();
     var otherVersion = products.detail(other).editVersion();
@@ -679,6 +742,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99893,1,'提示测试门店','cityPartner',99893,'enabled')");
     jdbc.update("INSERT INTO finished_products (id,name,sku,total_stock,status,source_status,operations_deleted) VALUES (99893,'提示原商品','reason-test',2,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO finished_product_variants (id,finished_product_id,variant_label,stock,cost_price) VALUES (99893,99893,'原规格',2,10)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99893,99893,99893);
     identity(99893L);
     long listing = products.select(List.of(99893L)).getFirst().productId();
     upstreamIdentity("supply-chain");
@@ -689,7 +753,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99893L,"recycle");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99893L,"purged");
     identity(99893L);
-    assertThat(products.detail(listing).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"),new ProductUpstreamState("admin","selling"));
+    assertThat(products.detail(listing).upstreamStates()).containsExactly(new ProductUpstreamState("supply-chain","purged"));
     assertThat(products.logPage("","","","","",1,20).total()).isOne();
     assertThat(jdbc.queryForObject("SELECT invalidated_snapshot FROM store_finished_products WHERE finished_product_id=?",String.class,listing)).isNull();
   }
@@ -1263,45 +1327,18 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
         """);
     sqlSession.clearCache();
 
-    upstreamIdentity("admin");
+    upstreamIdentity("supply-chain");
     var service = org.springframework.test.util.AopTestUtils.<FinishedProductService>getUltimateTargetObject(finishedProducts);
     FinishedProduct product = org.springframework.test.util.ReflectionTestUtils.invokeMethod(
         service, "attachDetails", finishedProducts.getById(99601L));
     var request = new FinishedProduct();
-    request.setExpectedSpecRevision(product.getOperationsSpecRevision());
+    request.setExpectedSpecRevision(product.getSpecRevision());
     request.setGuidePrices(product.getGuidePrices().stream().filter(row -> row.getSkuId().equals(99603L)).toList());
     request.setMarkupPrices(product.getMarkupPrices().stream().filter(row -> row.getSkuId().equals(99603L)).toList());
     finishedProducts.updateOperationWithDetails(99601L, request, true);
     assertThat(specChanges.tasks(KIND, 99601, 0)).isEmpty();
-    var log = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("""
-        SELECT change_details FROM finished_operation_logs
-        WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE'
-        """, String.class));
-    var beforeRows = log.at("/销售规格/before");
-    var afterRows = log.at("/销售规格/after");
-    var expectedBeforeSkus = reactivated ? List.of(99601L, 99602L, 99603L) : List.of(99601L, 99602L);
-    assertThat(beforeRows).extracting(row -> row.path("skuId").asLong()).containsExactlyElementsOf(expectedBeforeSkus);
-    assertThat(afterRows).extracting(row -> row.path("skuId").asLong()).containsExactly(99601L, 99602L, 99603L);
-    if (reactivated) {
-      assertThat(beforeRows.get(2).path("specRemoval").asText()).isEqualTo("handled");
-      assertThat(beforeRows.get(2).path("costPrice").asInt()).isEqualTo(22);
-      assertThat(beforeRows.get(2).path("stock").asInt()).isEqualTo(8);
-    }
-    assertThat(afterRows.get(2).has("specRemoval")).isFalse();
-    Map<String, Integer> archivedAmounts = Map.of("指导价", 44, "层级价格", 220);
-    archivedAmounts.forEach((field, amount) -> {
-      var oldPrices = log.at("/" + field + "/before");
-      if (reactivated) {
-        assertThat(oldPrices).anyMatch(row -> row.path("skuId").asLong() == 99603L && row.path("price").asInt() == amount);
-      } else {
-        assertThat(oldPrices).noneMatch(row -> row.path("skuId").asLong() == 99603L);
-      }
-      assertThat(log.at("/" + field + "/after")).anyMatch(row -> row.path("skuId").asLong() == 99603L);
-    });
-
-    assertThat(log.at("/总库存/before").asLong()).isEqualTo(3);
-    assertThat(log.at("/总库存/after").asLong()).isEqualTo(4);
-
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE'",Long.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE sku_id=99603",BigDecimal.class)).isEqualByComparingTo("60");
     identity(99601L);
     var pending = products.detail(listing);
     assertThat(pending.skus().getLast().salePrice()).isNull();
@@ -1311,6 +1348,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(updated.skus().getLast().priceMode()).isEqualTo("auto");
     assertThat(updated.skus().getLast().saleCoefficient()).isEqualByComparingTo("1.50");
     assertThat(updated.skus().getLast().salePrice()).isEqualByComparingTo("450.00");
+    var expectedBeforeSkus = reactivated ? List.of(99601L, 99602L, 99603L) : List.of(99601L, 99602L);
     var storeLog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("""
         SELECT change_details FROM store_finished_operation_logs
         WHERE store_id=99601 AND finished_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
@@ -1491,10 +1529,9 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE store_finished_products SET store_category_id=99603 WHERE store_id=99602 AND finished_product_id=?", second);
     jdbc.update("UPDATE stores SET store_level_id=99611 WHERE id=99602");
 
-    upstreamIdentity("admin");
-    long staleStoreRevision = jdbc.queryForObject("SELECT spec_revision FROM store_finished_products WHERE store_id=99601 AND finished_product_id=?", Long.class, first);
+    upstreamIdentity("supply-chain");
     var editArchived = new FinishedProduct();
-    editArchived.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
+    editArchived.setExpectedSpecRevision(finishedProducts.getById(99601L).getSpecRevision());
     var guide = new FinishedProductGuidePrice();
     guide.setSkuId(99601L);
     guide.setCostPrice(BigDecimal.TEN);
@@ -1512,63 +1549,16 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
       price.setPriceSource("manual");
       return price;
     }).toList());
-    var editedOperations = finishedProducts.updateOperationWithDetails(99601L, editArchived, true);
-    var operationsArchive = editedOperations.getSpecChanges().getFirst();
-    assertThat(operationsArchive.handled()).isFalse();
-    assertThat(operationsArchive.snapshot().at("/guide/price").decimalValue()).isEqualByComparingTo("32");
-    var operationsTier = java.util.stream.StreamSupport.stream(operationsArchive.snapshot().path("tiers").spliterator(), false)
-        .filter(tier -> tier.path("storeLevelId").asLong() == 99601L).findFirst().orElseThrow();
-    assertThat(operationsTier.path("price").decimalValue()).isEqualByComparingTo("150");
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_guide_prices WHERE sku_id=99601",
-        Integer.class)).isZero();
-
-    identity(99601L);
-    var synchronizedStore = products.detail(first);
-    var pendingRemoval = synchronizedStore.specChanges().getFirst();
-    assertThat(synchronizedStore.specRevision()).isGreaterThan(staleStoreRevision);
-    assertThat(pendingRemoval.handled()).isFalse();
-    assertThat(pendingRemoval.snapshot().at("/guide/price").decimalValue()).isEqualByComparingTo("32");
-    assertThat(pendingRemoval.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
-    assertThat(pendingRemoval.snapshot().path("tiers").size()).isOne();
-    assertThat(pendingRemoval.snapshot().at("/tiers/0/storeLevelId").asLong()).isEqualTo(99601L);
-    assertThat(pendingRemoval.snapshot().at("/tiers/0/costPrice").isMissingNode()).isTrue();
-    assertThat(pendingRemoval.snapshot().at("/guide/costPrice").isMissingNode()).isTrue();
-    assertThat(pendingRemoval.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("125");
-    assertThatThrownBy(() -> products.saveEdit(first, null, List.of(), staleStoreRevision, List.of(99601L)))
-        .hasMessage(CatalogSpecChanges.STALE);
-    // Old pending store snapshots may still contain an earlier upstream price.
-    jdbc.update("""
-        UPDATE catalog_spec_tasks SET snapshot=JSON_SET(snapshot,'$.tiers[0].price',100)
-        WHERE product_kind=? AND product_id=99601 AND store_id=99601 AND sku_id=99601
-        """, "finished");
-    assertThat(products.detail(first).specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue())
-        .isEqualByComparingTo("150");
-
-    upstreamIdentity("admin");
-    var request = new FinishedProduct();
-    request.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
-    request.setGuidePrices(List.of());
-    request.setMarkupPrices(List.of());
-    request.setRemovedSkuIds(List.of(99601L));
-    finishedProducts.updateOperationWithDetails(99601L, request, true);
-    var operationsLog = json.readTree(jdbc.queryForObject("""
-        SELECT change_details FROM finished_operation_logs
-        WHERE product_id=99601 AND business_client_code='admin' AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
-        """, String.class));
-    assertThat(operationsLog.at("/销售规格/before/0/specRemoval").asText()).isEqualTo("pending");
-    assertThat(operationsLog.at("/销售规格/after/0/specRemoval").asText()).isEqualTo("handled");
-    assertThat(operationsLog.at("/总库存/before").asLong()).isEqualTo(3);
-    assertThat(operationsLog.at("/总库存/after").asLong()).isEqualTo(1);
-    assertThat(specChanges.tasks(KIND,99601,0)).isEmpty();
-    editArchived.setExpectedSpecRevision(finishedProducts.getById(99601L).getOperationsSpecRevision());
-    assertThatThrownBy(() -> finishedProducts.updateOperationWithDetails(99601L, editArchived, true))
-        .hasMessage(CatalogSpecChanges.STALE);
+    assertThatThrownBy(() -> finishedProducts.updateOperationWithDetails(99601L,editArchived,true))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_product_variants WHERE id=99601 AND spec_deleted=TRUE",Long.class)).isOne();
+    specChanges.finishOperations(KIND,99601,List.of(99603L),List.of());
     identity(99601L);
     var local = products.detail(first);
     assertThat(local.specChanges()).hasSize(2);
     var removed = local.specChanges().stream().filter(t -> t.skuId()==99601).findFirst().orElseThrow();
     assertThat(removed.supplierRemoved()).isTrue();
-    assertThat(removed.operationsRemoved()).isTrue();
+    assertThat(removed.operationsRemoved()).isFalse();
     assertThat(removed.snapshot().path("variant").path("salePrice").decimalValue()).isEqualByComparingTo("125");
     assertThat(removed.snapshot().path("variant").has("costPrice")).isFalse();
     var storeEdit = new StoreFinishedProductService.SalePriceInput(
@@ -1582,7 +1572,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     var result = products.saveEdit(first,null,List.of(),editedStore.specRevision(),List.of(99601L));
     assertThat(result.specChanges()).extracting(CatalogSpecChanges.Task::skuId).containsExactly(99601L, 99603L);
     assertThat(result.specChanges().getFirst().handled()).isTrue();
-    assertThat(result.specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("150");
+    assertThat(result.specChanges().getFirst().snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("100");
     var storeLog = json.readTree(jdbc.queryForObject("""
         SELECT change_details FROM store_finished_operation_logs
         WHERE store_id=99601 AND finished_product_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1
@@ -1607,15 +1597,14 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     assertThat(other.specChanges()).hasSize(2);
     var secondStoreRemoval = other.specChanges().getFirst();
     assertThat(secondStoreRemoval.handled()).isFalse();
-    assertThat(secondStoreRemoval.snapshot().at("/tiers/0/storeLevelId").asLong()).isEqualTo(99611L);
-    assertThat(secondStoreRemoval.snapshot().at("/tiers/0/price").decimalValue()).isEqualByComparingTo("270");
-    assertThat(secondStoreRemoval.snapshot().at("/variant/salePrice").decimalValue()).isEqualByComparingTo("540");
-    assertThat(secondStoreRemoval.snapshot().at("/variant/saleCoefficient").decimalValue()).isEqualByComparingTo("2");
+    // The second store has switched levels. Its former tier must not be exposed.
+    assertThat(secondStoreRemoval.snapshot().at("/tiers")).isEmpty();
+    assertThat(secondStoreRemoval.snapshot().at("/variant/salePrice").isNull()).isTrue();
     var storedArchive = json.readTree(jdbc.queryForObject("""
         SELECT snapshot FROM catalog_spec_tasks
         WHERE product_kind=? AND product_id=99601 AND store_id=99602 AND sku_id=99601
         """, String.class, "finished"));
-    assertThat(storedArchive.at("/variant/salePrice").decimalValue()).isEqualByComparingTo("540");
+    assertThat(storedArchive.at("/variant/salePrice").isNull()).isTrue();
     assertThatThrownBy(() -> products.saveEdit(first,null,List.of(),result.specRevision(),List.of(99603L)))
         .isInstanceOf(IllegalArgumentException.class);
   }
@@ -1723,7 +1712,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     priceRules.savePriceBatch("finished",List.of(99602L),new BigDecimal("1.30"));
     upstreamIdentity("admin");
     jdbc.update("UPDATE finished_products SET status='recycle' WHERE id=99601");
-    lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,99601L);
+    assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,99601L)).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     identity(99601L);
     products.setBatchCategory(listing,99602L,state->assertThat(state).isEqualTo("warehouse"));
     var items=products.detail(listing).skus();
@@ -1764,12 +1753,14 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     var before=products.detail(listing);
     ProductStockState.FINISHED.changing(jdbc,99601L,3,0);
     jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=99601");
+    jdbc.update("UPDATE finished_product_variants SET stock=0 WHERE finished_product_id=99601");
     products.clearRecycle();
     assertThat(products.detail(listing).effectiveStatus()).isEqualTo("soldOut");
     assertThat(products.detail(listing).localStatus()).isEqualTo("recycle");
     assertThat(products.detail(listing).upstreamStates()).isEqualTo(before.upstreamStates());
     ProductStockState.FINISHED.changing(jdbc,99601L,0,1);
     jdbc.update("UPDATE finished_products SET total_stock=1 WHERE id=99601");
+    jdbc.update("UPDATE finished_product_variants SET stock=1 WHERE id=99601");
     assertThat(products.detail(listing).effectiveStatus()).isEqualTo("recycle");
     products.clearRecycle();
     assertThatThrownBy(()->products.detail(listing)).isInstanceOf(IllegalArgumentException.class);
@@ -1782,11 +1773,12 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE finished_products SET sku='可重复编码' WHERE id=99601");
     jdbc.update("INSERT INTO finished_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(99611,'同编码商品','可重复编码',3,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,stock,variant_label,cost_price) VALUES(99611,99611,3,'另一个规格',5)");
+    SupplyCatalogFixture.ready(jdbc,"finished",99601,99611,99601);
     var additional=products.select(List.of(99611L)).getFirst();
     assertThat(additional.productId()).isNotEqualTo(original);
     assertThat(additional.productId()).isEqualTo(99611L);
     assertThat(additional.skus()).extracting(sku->sku.skuId()).containsExactly(99611L);
-    assertThat(additional.skus().getFirst().costPrice()).isNull();
+    assertThat(additional.skus().getFirst().costPrice()).isEqualByComparingTo("7.50");
     assertThat(products.detail(original).skus().getFirst().costPrice()).isEqualByComparingTo("100.00");
   }
 
@@ -1797,6 +1789,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO finished_products(id,name,total_stock,status,source_status,operations_deleted) VALUES(99601,'售价商品',3,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99601,99601,'规格一',2,10),(99602,99601,'规格二',1,20)");
     jdbc.update("INSERT INTO finished_product_prices(finished_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(99601,99601,'规格一',99601,'售价级别',1,10,100,'manual'),(99601,99602,'规格二',99601,'售价级别',1,20,200,'manual')");
+    jdbc.update("INSERT INTO finished_product_guide_prices(finished_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES(99601,99601,'规格一',2,10,20),(99601,99602,'规格二',2,20,40)");
     identity(99601L);
     priceRules.savePriceBatch("finished", List.of(99601L), new BigDecimal("1.50"));
     return products.select(List.of(99601L)).getFirst().productId();
@@ -1950,7 +1943,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
   @Transactional
   void batchRepricesSellingSkusAndPreservesPriceWhenTierPriceIsMissing() throws Exception {
     Long id = salePriceFixture();
-    jdbc.update("INSERT INTO finished_product_guide_prices(finished_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES(99601,99601,'规格一',3,10,30),(99601,99602,'规格二',3,20,60)");
+    jdbc.update("UPDATE finished_product_guide_prices SET price_coefficient=3,price=cost_price*3 WHERE finished_product_id=99601");
     sqlSession.clearCache();
     products.setBatchCategory(id, 99602L, state -> assertThat(state).isEqualTo("warehouse"));
     assertThat(products.detail(id).skus()).allSatisfy(sku -> {
@@ -2087,6 +2080,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO finished_products(id,name,total_stock,status,source_status,operations_deleted) VALUES(99605,'一级关联商品',1,'selling','selling',FALSE)");
     jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99605,99605,'一级规格',1,10)");
     jdbc.update("INSERT INTO finished_product_prices(finished_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(99605,99605,'一级规格',99601,'售价级别',1,10,100,'manual')");
+    SupplyCatalogFixture.ready(jdbc,"finished",99601,99605,99601);
     Long rootListing = products.select(List.of(99605L)).getFirst().productId();
     products.saveEdit(rootListing, root, List.of(new StoreFinishedProductService.SalePriceInput(99605L, null, "auto", null)));
     jdbc.update("UPDATE finished_product_prices SET price=120 WHERE sku_id IN (99601,99605)");
@@ -2184,6 +2178,7 @@ class StoreFinishedProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO product_attributes(id,name,scope,value_type,attribute_role) VALUES(889961,'当前名称','finished','text','sales')");
     jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price,sales_attributes) VALUES(889961,889961,'规格',3,10,JSON_OBJECT('attribute_889961','值'))");
     jdbc.update("INSERT INTO finished_product_guide_prices(finished_product_id,sku_id,variant_label,cost_price,price_coefficient,price) VALUES(889961,889961,'规格',10,2,20)");
+    SupplyCatalogFixture.ready(jdbc,"finished",889961,889961,889961);
     identity(889961L);
     assertThat(products.poolDetail(889961L).attributeNames()).containsEntry("attribute_889961","绑定版本原名");
     var selected=products.select(List.of(889961L)).getFirst();

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-origins")
 public class SlabOriginController extends AdminCrudController<SlabOrigin> {
-  private static final String PERMISSION_PREFIX = "admin.product-data-center.slab-origin";
+  private static final String PERMISSION_PREFIX = "supply-chain.product-data-center.slab-origin";
 
   private final SlabOriginService service;
   private final PermissionGuard permissionGuard;

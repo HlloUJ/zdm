@@ -186,6 +186,18 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n",
           "after": "    const requiredExpandedMenus = [];\n    if (/^\\/store\\/(finished-stock-management|accessory-management|bundle-management)(?:\\/|$)/.test(route.path)) {\n      requiredExpandedMenus.push('store-products');\n"
+        },
+        {
+          "before": "  '/finished-stock-attribute',\n  '/accessory-attribute',\n  '/slab-variety',\n  '/slab-origin',\n",
+          "after": "  '/finished-stock-attribute',\n  '/accessory-attribute',\n]);\nconst supplyProductPaths = new Set([\n  '/slab-variety',\n  '/slab-origin',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');\n    if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');\n    if (\n      route.path === '/product-category' ||\n",
+          "after": "    if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');\n    if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');\n    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n        route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');\n    if (\n      route.path === '/product-category' ||\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -1945,6 +1957,12 @@
           "after": "\n.table-actions {\n",
           "task": "046",
           "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "before": "];\nconst pageSizeOptions = [10, 20, 50];\nconst craftPermissionPrefix = 'admin.product-data-center.finished-stock-craft';\n\nconst tableData = ref<CraftItem[]>([]);\n",
+          "after": "];\nconst pageSizeOptions = [10, 20, 50];\nconst craftPermissionPrefix = 'supply-chain.product-data-center.finished-stock-craft';\n\nconst tableData = ref<CraftItem[]>([]);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -4459,6 +4477,18 @@
           "reason": "2026-10-15 user confirmed decimal draft protection across all three clients; preserve validation, calculations, price-source switching, permissions and APIs.",
           "before": "",
           "after": "import DecimalInput from '@/components/DecimalInput.vue';\n"
+        },
+        {
+          "before": "    :disabled=\"disabled\"\n    :model-value=\"modelValue\"\n    large-number\n    :decimal-places=\"2\"\n",
+          "after": "    :disabled=\"disabled\"\n    :model-value=\"modelValue\"\n    v-bind=\"approximate ? { label: '约' } : {}\"\n    large-number\n    :decimal-places=\"2\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  submitted: boolean;\n  optional?: boolean;\n  disabled?: boolean;\n  formLayout?: boolean;\n",
+          "after": "  submitted: boolean;\n  optional?: boolean;\n  approximate?: boolean;\n  disabled?: boolean;\n  formLayout?: boolean;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -6912,6 +6942,144 @@
           "reason": "成品、配件供应链销售规格可选上传及回显，运营与门店规格图片与文字同行",
           "before": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                        <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n",
           "after": "                      <template v-for=\"field in displaySalesFields\" :key=\"field.key\" #[field.key]=\"{ row }\">\n                        <div class=\"spec-name-cell spec-value-inline\">\n                          <SpecThumbnail :image=\"row.specPhoto\" :field=\"field.key\" :label=\"row[field.key]\" />\n                          <span class=\"readonly-spec-value\">{{ row[field.key] || '-' }}</span>\n                        </div>\n                        <div class=\"spec-removed-label\" v-if=\"row.removedSpec?.handled && field.key === displayLayeredFields.at(-1)\">\n"
+        },
+        {
+          "before": "                        </t-select>\n                      </t-form-item>\n                    </div>\n                    <div class=\"filter-actions\">\n                      <t-button :theme=\"buttonTheme('search')\" @click=\"handleSearch()\">\n",
+          "after": "                        </t-select>\n                      </t-form-item>\n                    <t-form-item v-if=\"pricing\" label=\"商品状态\">\n                      <t-select v-model=\"currentFilter.productStatus\" clearable placeholder=\"请选择商品状态\">\n                        <t-option value=\"\" label=\"全部\" />\n                        <t-option value=\"warehouse\" label=\"仓库中\" />\n                        <t-option value=\"selling\" label=\"已上架\" />\n                      </t-select>\n                    </t-form-item>\n                  </div>\n                    <div class=\"filter-actions\">\n                      <t-button :theme=\"buttonTheme('search')\" @click=\"handleSearch()\">\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                        :spec-changed=\"hasPendingCatalogSpecChanges(row)\"\n                        :product-id=\"row.id\"\n                        :status=\"activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"row.upstreamStates\"\n                      />\n                    </template>\n",
+          "after": "                        :spec-changed=\"hasPendingCatalogSpecChanges(row)\"\n                        :product-id=\"row.id\"\n                        :status=\"pricing || activeTab === 'all' ? row.status : undefined\"\n                        :upstream-states=\"[]\"\n                      />\n                    </template>\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                            <SpecPriceInput\n                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n                              :server-error=\"priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips\"\n                              placeholder=\"请输入系数\"\n",
+          "after": "                            <SpecPriceInput\n                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n                              :approximate=\"approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)\"\n                              :server-error=\"priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips\"\n                              placeholder=\"请输入系数\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n                              :server-error=\"priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips\"\n                            placeholder=\"请输入系数\"\n",
+          "after": "                          <SpecPriceInput\n                            v-model=\"row.guideCoefficient\"\n                            :approximate=\"approximateRate(row.cost, row.guideCoefficient, row.guide)\"\n                              :server-error=\"priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips\"\n                            placeholder=\"请输入系数\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount } from '@/utils/guidePrice';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\nimport { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "const pageSizeOptions = [10, 20, 50];\nconst offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];\nconst productPermissionPrefix = computed(() => `admin.${commodity.moduleKey}`);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "after": "const pageSizeOptions = [10, 20, 50];\nconst offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];\nconst productPermissionPrefix = computed(() => pricing\n  ? 'supply-chain.' + commodity.moduleKey.replace('-management', '-pricing')\n  : 'admin.' + commodity.moduleKey);\nconst pricing = useRoute().meta.pricing === true;\nconst pricingApi = catalogPricing<FinishedProductRecord>(commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products');\nconst canPrice = (action: string, tab: StockTab) =>\n  hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.${finishedScope[status]}.${action}`);\nconst { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({\n  tabs,\n  activeTab,\n  canAccess: (tab) =>\n    hasFinishedAction('view', tab.value) &&\n    (tab.value !== 'all' || hasFinishedAction('view', 'warehouse') || hasFinishedAction('view', 'selling')),\n",
+          "after": "  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.${finishedScope[status]}.${action}`);\nconst { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({\n  tabs: pricing ? (pricingTabs as TabConfig[]) : tabs.filter(tab => tab.value !== 'recycle'),\n  activeTab,\n  canAccess: (tab) => pricing ? canPrice('view', tab.value) :\n    hasFinishedAction('view', tab.value) &&\n    (tab.value !== 'all' || hasFinishedAction('view', 'warehouse') || hasFinishedAction('view', 'selling')),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\nconst defaultFilter = (): FilterState => ({\n  keyword: '',\n  category: '',\n",
+          "after": "\nconst defaultFilter = (): FilterState => ({\n  pricingStatus: '', productStatus: '',\n  keyword: '',\n  category: '',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    firstShelved: record.firstShelved,\n",
+          "after": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    pricingStatus: record.pricingStatus,\n    pricedCount: record.pricedCount,\n    id: record.id,\n    firstShelved: record.firstShelved,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      listFinishedProducts(),\n      listFinishedMarkupConfigurationOptions(),\n      getFinishedGuidePriceSetting(),\n      listFinishedProductTemplateAttributes(),\n    ]);\n",
+          "after": "    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      pricing ? pricingApi.list() : listFinishedProducts(),\n      pricing ? listFinishedMarkupConfigurationOptions() : Promise.resolve([]),\n      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),\n      listFinishedProductTemplateAttributes(),\n    ]);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "});\nconst selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = '编辑商品';\n\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\n\nconst productListPath = computed(() => `/${commodity.moduleKey}`);\nconst handleMenuReselect = (event: Event) => {\n  const detail = (\n",
+          "after": "});\nconst selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = '商品定价';\n\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\n\nconst productListPath = computed(() => pricing ? '/supply-chain/' + commodity.scope.replace('finished', 'finished-stock') + '-pricing' : '/' + commodity.moduleKey);\nconst handleMenuReselect = (event: Event) => {\n  const detail = (\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  document.removeEventListener('visibilitychange', refreshVisibleProductTemplate);\n});\nconst filteredData = computed(() =>\n  filterFinishedStockItems(\n    activeTab.value === 'all'\n      ? dataItems.value.filter((row) => hasFinishedAction('view', row.status))\n      : dataItems.value,\n    activeTab.value,\n    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst paginationTotal = computed(() => filteredData.value.length);\nconst pageData = computed(() => {\n  const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;\n",
+          "after": "  document.removeEventListener('visibilitychange', refreshVisibleProductTemplate);\n});\nconst filteredData = computed(() => {\n  const source = pricing ? dataItems.value.filter(row => inPricingTab(row, activeTab.value)\n      && (!currentAppliedFilter.value.productStatus || row.status === currentAppliedFilter.value.productStatus))\n    : dataItems.value.filter(row => hasFinishedAction('view', row.status));\n  return filterFinishedStockItems(source, pricing ? 'all' : activeTab.value, currentAppliedFilter.value, descending.value);\n});const paginationTotal = computed(() => filteredData.value.length);\nconst pageData = computed(() => {\n  const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  () => pageData.value.some((item) => selectedKeySet.value.has(item.id)) && !pageAllSelected.value,\n);\nconst baseBatchButtons = computed(() => {\n  if (activeTab.value === 'all')\n    return hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n      ? [{ action: 'batchShelf' as const, label: '批量上架', icon: 'upload' }]\n      : [];\n  const map: Record<\n    StockStatus,\n    {\n      action: BatchAction;\n      label: string;\n\n      icon: string;\n      className?: string;\n    }[]\n  > = {\n    warehouse: [{ action: 'batchShelf', label: '批量上架', icon: 'upload' }],\n    selling: [{ action: 'batchOffShelf', label: '批量下架', icon: 'download', className: 'brown-button' }],\n    soldOut: [],\n    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n      { action: 'clearRecycle', label: '清空回收站', icon: 'clear' },\n    ],\n  };\n  const actions = [...map[activeTab.value]];\n  return actions.filter((button) =>\n    button.action === 'batchShelf'\n      ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n      : hasFinishedAction(\n          finishedActionCodes[button.action],\n          button.action === 'batchPurge' ? 'recycle' : activeTab.value,\n        ),\n  );\n});\nconst batchButtons = computed(() =>\n  [\n    ...baseBatchButtons.value,\n    ...(canBatchDelete(activeTab.value, (state, action) => hasFinishedAction(action, state))\n      ? [{ action: 'batchDelete' as const, label: '批量删除', icon: 'delete' }]\n      : []),\n  ].map((button) => ({\n    ...button,\n    batch: ['batchDelete', 'batchShelf', 'batchOffShelf', 'batchRestore', 'batchPurge'].includes(button.action),\n  })),\n);\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst managementToolbarActions = computed<FinishedStockToolbarAction[]>(() =>\n",
+          "after": "  () => pageData.value.some((item) => selectedKeySet.value.has(item.id)) && !pageAllSelected.value,\n);\nconst batchButtons = computed(() => !pricing && activeTab.value === 'selling' && hasFinishedAction('batch-off-shelf', 'selling')\n  ? [{ action: 'batchOffShelf' as BatchAction, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }]\n  : []);\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst managementToolbarActions = computed<FinishedStockToolbarAction[]>(() =>\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n      : stateActivityColumns(activeTab.value, toggleTimeSort)),\n",
+          "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    ...(pricing ? [\n      { colKey: 'progress', title: '已定价规格', width: 120, cell: (_: unknown, { row }: { row: TableRowData }) =>\n        String(row.pricedCount ?? 0) + '/' + String(row.variants?.length ?? 0) },\n      { colKey: 'costRange', title: '成本价', width: 145, cell: (_: unknown, { row }: { row: TableRowData }) => {\n        const costs = (row.variants ?? []).map((v: { costPrice?: number }) => v.costPrice).filter(Number.isFinite);\n        return !costs.length ? '-' : [...new Set([Math.min(...costs), Math.max(...costs)])].join('～');\n      } },\n    ] : []),\n    pricingColumn,\n    ...(pricing || activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n      : stateActivityColumns(activeTab.value, toggleTimeSort)),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });\n  }\n  if (activeTab.value === 'warehouse' || activeTab.value === 'all') {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n",
+          "after": "    base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });\n  }\n  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": ");\nconst tabLabel = (tab: TabConfig) => {\n  const count = countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: StockItem) =>\n  finishedStockActions[row.status].filter((action) => hasFinishedAction(action.permission, row.status));\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] =>\n  rowActions(row).map((action) => ({ id: action.id, label: action.label }));\nconst handleManagementRowButton = (action: string, row: StockItem) => {\n  handleRowAction(action as RowAction, row);\n",
+          "after": ");\nconst tabLabel = (tab: TabConfig) => {\n  const count = pricing ? dataItems.value.filter(row => inPricingTab(row, tab.value)).length : countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] => {\n  if (pricing) return canPrice('price', activeTab.value) ? [{ id: 'edit', label: '定价' }] : [];\n  const actions: FinishedStockRowAction[] = [];\n  if (hasFinishedAction('detail', row.status)) actions.push({ id: 'detail', label: '详情' });\n  if (row.status === 'selling' && hasFinishedAction('off-shelf', row.status)) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n};\nconst handleManagementRowButton = (action: string, row: StockItem) => {\n  handleRowAction(action as RowAction, row);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "const operationLogsVisible = ref(false);\nconst canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n",
+          "after": "const operationLogsVisible = ref(false);\nconst canViewOperationLogs = computed(() =>\n  !pricing && hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.sourceConfigurationId = undefined;\n                }\n",
+          "after": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.exactCoefficient = undefined;\n                  editor.sourceConfigurationId = undefined;\n                }\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = (Number(input.price) / cost).toFixed(2);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = (cost * Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n",
+          "after": "                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n",
+          "after": "  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n    }));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  try {\n    if (reasonState.isBatch) {\n      await Promise.all(\n        selectedKeys.value.map((id) =>\n          updateProductStatus(id, 'offShelf', reasonForm.reason, reasonForm.detail.trim()),\n        ),\n      );\n      selectedKeys.value = [];\n      adminFeedback.success('已批量下架');\n    } else if (reasonState.product) {\n      await updateProductStatus(reasonState.product.id, 'offShelf', reasonForm.reason, reasonForm.detail.trim());\n",
+          "after": "  try {\n    if (reasonState.isBatch) {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      await loadInventoryData();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.success('已批量下架');\n    } else if (reasonState.product) {\n      await updateProductStatus(reasonState.product.id, 'offShelf', reasonForm.reason, reasonForm.detail.trim());\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
+          "after": "  try {\n    await refreshPriceConfigurations();\n    const latest = await pricingApi.detail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -7624,6 +7792,30 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "  quantity: number | null;\n  markupPrices: Record<\n",
           "after": "  quantity: number | null;\n  allowOversell?: boolean;\n  markupPrices: Record<\n"
+        },
+        {
+          "before": "import type { CatalogSpecTask } from '@/services/catalogSpecChanges';\nimport type { CatalogSpecHistory } from '@/services/catalogSpecChanges';\n",
+          "after": "import type { PricingProgress } from '@/services/catalogPricing';\nimport type { CatalogSpecTask } from '@/services/catalogSpecChanges';\nimport type { CatalogSpecHistory } from '@/services/catalogSpecChanges';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "}\nexport interface FilterState {\n  keyword: string;\n  category: string;\n",
+          "after": "}\nexport interface FilterState {\n  pricingStatus?: string;\n  productStatus?: string;\n  keyword: string;\n  category: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  pageSize: number;\n}\nexport interface StockItem extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "after": "  pageSize: number;\n}\nexport interface StockItem extends PricingProgress, WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    {\n      coefficient: string;\n      price: string;\n      priceSource?: 'auto' | 'manual';\n",
+          "after": "    {\n      coefficient: string;\n      exactCoefficient?: number;\n      price: string;\n      priceSource?: 'auto' | 'manual';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -7762,6 +7954,12 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "          stock: stockUnchanged ? stock : editable.stock,\n        };\n",
           "after": "          stock: stockUnchanged ? stock : editable.stock,\n          allowOversell: editable.allowOversell,\n        };\n"
+        },
+        {
+          "before": "        storeLevelName: level.name,\n        costPrice: Number(row.cost),\n        priceCoefficient: Number(price.coefficient),\n        price: Number(price.price),\n        priceSource: price.priceSource,\n",
+          "after": "        storeLevelName: level.name,\n        costPrice: Number(row.cost),\n        priceCoefficient: price.exactCoefficient ?? Number(price.coefficient),\n        price: Number(price.price),\n        priceSource: price.priceSource,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -7798,6 +7996,54 @@
           "reason": "2026-11-02 user confirmed inventoried numeric-input migration and direct checks: integer/decimal input, zero accepted, default no negative, craft two decimals, retain excessive precision and one standard numeric error; preserve business workflows.",
           "before": "      row[field] = '';\n      return;\n    }\n    const value = Number(rawValue);\n    row[field] = Number.isFinite(value) ? value.toFixed(2) : '';\n  };\n  const decimalNumber = (value: string) => {\n    if (!isValidSpecPriceNumber(value)) return null;\n",
           "after": "      row[field] = '';\n      return;\n    }\n    row[field] = normalizeNumeric(rawValue);\n  };\n  const decimalNumber = (value: string) => {\n    if (!isValidSpecPriceNumber(value)) return null;\n"
+        },
+        {
+          "before": "import { guideAmount } from '@/utils/guidePrice';\nimport { guideFields, guideRate } from './finishedStockGuidePrice';\n",
+          "after": "import { supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount } from '@/utils/guidePrice';\nimport { guideFields, guideRate } from './finishedStockGuidePrice';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const price = decimalNumber(row[priceField]);\n    if (cost === null || cost === 0 || price === null) return;\n    row[coefficientField] = (price / cost).toFixed(2);\n  };\n  const syncAllSpecPricesByCost = (row: SpecRow) => {\n",
+          "after": "    const price = decimalNumber(row[priceField]);\n    if (cost === null || cost === 0 || price === null) return;\n    row[coefficientField] = supplyRate(price, cost);\n  };\n  const syncAllSpecPricesByCost = (row: SpecRow) => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      const cost = decimalNumber(row.cost);\n      const coefficient = decimalNumber(editor?.coefficient);\n      if (editor && cost !== null && coefficient !== null) editor.price = (cost * coefficient).toFixed(2);\n    });\n  };\n",
+          "after": "      const cost = decimalNumber(row.cost);\n      const coefficient = decimalNumber(editor?.coefficient);\n      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, coefficient).toFixed(2);\n    });\n  };\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    value: unknown,\n  ) => {\n    row[coefficientField] = String(value ?? '');\n    if (!isValidSpecPriceNumber(row[coefficientField])) return;\n",
+          "after": "    value: unknown,\n  ) => {\n    if (coefficientField === 'guideCoefficient') row.exactGuideCoefficient = undefined;\n    row[coefficientField] = String(value ?? '');\n    if (!isValidSpecPriceNumber(row[coefficientField])) return;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    if (!configuration?.configurationId || configuration.priceCoefficient == null) return;\n    const editor = row.markupPrices[levelId];\n    editor.coefficient = String(configuration.priceCoefficient);\n    editor.priceSource = 'auto';\n    editor.sourceConfigurationId = configuration.configurationId;\n    if (isValidSpecPriceNumber(row.cost)) editor.price = (Number(row.cost) * configuration.priceCoefficient).toFixed(2);\n  };\n  const markSpecPriceManual = (row: SpecRow, levelId: number) => {\n    row.markupPrices[levelId].priceSource = 'manual';\n    row.markupPrices[levelId].sourceConfigurationId = undefined;\n  };\n",
+          "after": "    if (!configuration?.configurationId || configuration.priceCoefficient == null) return;\n    const editor = row.markupPrices[levelId];\n    editor.coefficient = String(Number(configuration.priceCoefficient.toFixed(2)));\n    editor.exactCoefficient = configuration.priceCoefficient;\n    editor.priceSource = 'auto';\n    editor.sourceConfigurationId = configuration.configurationId;\n    if (isValidSpecPriceNumber(row.cost)) editor.price = guideAmount(Number(row.cost), configuration.priceCoefficient).toFixed(2);\n  };\n  const markSpecPriceManual = (row: SpecRow, levelId: number) => {\n    row.markupPrices[levelId].priceSource = 'manual';\n    row.markupPrices[levelId].exactCoefficient = undefined;\n    row.markupPrices[levelId].sourceConfigurationId = undefined;\n  };\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const editor = row.markupPrices[configurationId];\n    if (!editor) return;\n    editor.coefficient = String(value ?? '');\n    if (!isValidSpecPriceNumber(editor.coefficient)) return;\n    const cost = decimalNumber(row.cost);\n    const coefficient = decimalNumber(editor.coefficient);\n    if (cost !== null && coefficient !== null && coefficient >= 0) editor.price = (cost * coefficient).toFixed(2);\n  };\n  const handleMarkupPriceChange = (row: SpecRow, configurationId: number, value: unknown) => {\n    const editor = row.markupPrices[configurationId];\n    if (!editor) return;\n    editor.price = String(value ?? '');\n    if (!isValidSpecPriceNumber(editor.price)) return;\n    const cost = decimalNumber(row.cost);\n    const price = decimalNumber(editor.price);\n    if (cost !== null && cost > 0 && price !== null && price >= 0) editor.coefficient = (price / cost).toFixed(2);\n  };\n  const syncBatchPriceByCoefficient = (coefficientField: DecimalField, priceField: DecimalField) => {\n",
+          "after": "    const editor = row.markupPrices[configurationId];\n    if (!editor) return;\n    editor.exactCoefficient = undefined;\n    editor.coefficient = String(value ?? '');\n    if (!isValidSpecPriceNumber(editor.coefficient)) return;\n    const cost = decimalNumber(row.cost);\n    const coefficient = decimalNumber(editor.coefficient);\n    if (cost !== null && coefficient !== null && coefficient >= 0) editor.price = guideAmount(cost, coefficient).toFixed(2);\n  };\n  const handleMarkupPriceChange = (row: SpecRow, configurationId: number, value: unknown) => {\n    const editor = row.markupPrices[configurationId];\n    if (!editor) return;\n    editor.exactCoefficient = undefined;\n    editor.price = String(value ?? '');\n    if (!isValidSpecPriceNumber(editor.price)) return;\n    const cost = decimalNumber(row.cost);\n    const price = decimalNumber(editor.price);\n    if (cost !== null && cost > 0 && price !== null && price >= 0) editor.coefficient = supplyRate(price, cost);\n  };\n  const syncBatchPriceByCoefficient = (coefficientField: DecimalField, priceField: DecimalField) => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const price = decimalNumber(batchFillForm[priceField]);\n    if (cost === null || cost === 0 || price === null) return;\n    batchFillForm[coefficientField] = (price / cost).toFixed(2);\n  };\n  const handleBatchMarkupChange = (id: number, field: 'coefficient' | 'price', value: unknown) => {\n    const editor = batchMarkupPrices.value[id];\n    editor[field] = String(value ?? '');\n    if (!isValidSpecPriceNumber(editor[field]) || !isValidSpecPriceNumber(batchFillForm.cost)) return;\n    const cost = decimalNumber(batchFillForm.cost);\n    const amount = decimalNumber(editor[field]);\n    if (cost === null || amount === null) return;\n    if (field === 'coefficient') editor.price = (cost * amount).toFixed(2);\n    else if (cost > 0) editor.coefficient = (amount / cost).toFixed(2);\n  };\n  const handleBatchCostChange = (value: unknown) => {\n",
+          "after": "    const price = decimalNumber(batchFillForm[priceField]);\n    if (cost === null || cost === 0 || price === null) return;\n    batchFillForm[coefficientField] = supplyRate(price, cost);\n  };\n  const handleBatchMarkupChange = (id: number, field: 'coefficient' | 'price', value: unknown) => {\n    const editor = batchMarkupPrices.value[id];\n    editor[field] = String(value ?? '');\n    if (!batchFillForm.cost && editor[field]) editor[field === 'price' ? 'coefficient' : 'price'] = '';\n    if (!isValidSpecPriceNumber(editor[field]) || !isValidSpecPriceNumber(batchFillForm.cost)) return;\n    const cost = decimalNumber(batchFillForm.cost);\n    const amount = decimalNumber(editor[field]);\n    if (cost === null || amount === null) return;\n    if (field === 'coefficient') editor.price = guideAmount(cost, amount).toFixed(2);\n    else if (cost > 0) editor.coefficient = supplyRate(amount, cost);\n  };\n  const handleBatchCostChange = (value: unknown) => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const handleBatchCoefficientChange = (coefficientField: DecimalField, priceField: DecimalField, value: unknown) => {\n    batchFillForm[coefficientField] = String(value ?? '');\n    syncBatchPriceByCoefficient(coefficientField, priceField);\n  };\n  const handleBatchPriceChange = (priceField: DecimalField, coefficientField: DecimalField, value: unknown) => {\n    batchFillForm[priceField] = String(value ?? '');\n    syncBatchCoefficientByPrice(priceField, coefficientField);\n  };\n",
+          "after": "  const handleBatchCoefficientChange = (coefficientField: DecimalField, priceField: DecimalField, value: unknown) => {\n    batchFillForm[coefficientField] = String(value ?? '');\n    if (!batchFillForm.cost && batchFillForm[coefficientField]) batchFillForm[priceField] = '';\n    syncBatchPriceByCoefficient(coefficientField, priceField);\n  };\n  const handleBatchPriceChange = (priceField: DecimalField, coefficientField: DecimalField, value: unknown) => {\n    batchFillForm[priceField] = String(value ?? '');\n    if (!batchFillForm.cost && batchFillForm[priceField]) batchFillForm[coefficientField] = '';\n    syncBatchCoefficientByPrice(priceField, coefficientField);\n  };\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -7856,6 +8102,12 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "      quantity: variant?.stock ?? null,\n      removedSpec: task,\n",
           "after": "      quantity: variant?.stock ?? null,\n      allowOversell: variant?.allowOversell === true,\n      removedSpec: task,\n"
+        },
+        {
+          "before": "          configuration.id,\n          {\n            coefficient: coefficient == null ? '' : coefficient.toFixed(4).replace(/0+$/, '').replace(/\\.$/, ''),\n            price: existing ? String(existing.price) : '',\n            priceSource: existing ? (existing.priceSource ?? 'manual') : ('auto' as const),\n",
+          "after": "          configuration.id,\n          {\n            coefficient: coefficient == null ? '' : String(Number(coefficient.toFixed(2))),\n            exactCoefficient: coefficient != null && coefficient !== Number(coefficient.toFixed(2)) ? coefficient : undefined,\n            price: existing ? String(existing.price) : '',\n            priceSource: existing ? (existing.priceSource ?? 'manual') : ('auto' as const),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -10328,6 +10580,12 @@
           "after": "                  <img v-if=\"row.imageUrl\" :src=\"row.imageUrl\" :alt=\"row.name\" />\n                  <img v-else src=\"@/pages/store-services/default-image.png\" draggable=\"false\" alt=\"暂无商品图片\" />\n                </button>\n",
           "task": "046",
           "reason": "未上传图片时展示用户选定的装点猫 01 雾蓝猫头，保留真实图片和原操作"
+        },
+        {
+          "before": "const storeRowButtons = (row: StoreFinishedProduct): FinishedStockRowAction[] =>\n  finishedStockActions[row.effectiveStatus]\n    .filter((action) => can(row.effectiveStatus === 'soldOut' ? 'sold-out' : row.effectiveStatus, action.permission))\n    .map((action) => ({ id: action.id, label: action.label }));\n",
+          "after": "const storeRowButtons = (row: StoreFinishedProduct): FinishedStockRowAction[] =>\n  finishedStockActions[row.effectiveStatus]\n    .filter((action) => action.id !== 'shelf' || !row.sourceUnavailable)\n    .filter((action) => can(row.effectiveStatus === 'soldOut' ? 'sold-out' : row.effectiveStatus, action.permission))\n    .map((action) => ({ id: action.id, label: action.label }));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -14454,6 +14712,42 @@
           "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
           "before": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n            allowOversell: batchOversell.value ?? row.allowOversell,\n          }\n        : row;\n    });\n",
           "after": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n    });\n"
+        },
+        {
+          "before": "                        </t-select>\n                      </t-form-item>\n                    </div>\n                    <div class=\"filter-actions\">\n                      <t-button :theme=\"buttonTheme('search')\" @click=\"handleSearch()\">\n",
+          "after": "                        </t-select>\n                      </t-form-item>\n                    <t-form-item label=\"定价状态\">\n                      <t-select v-model=\"currentFilter.pricingStatus\" clearable placeholder=\"请选择定价状态\">\n                        <t-option value=\"\" label=\"全部\" />\n                        <t-option value=\"pending\" label=\"待定价\" />\n                        <t-option value=\"priced\" label=\"已定价\" />\n                      </t-select>\n                    </t-form-item>\n                  </div>\n                    <div class=\"filter-actions\">\n                      <t-button :theme=\"buttonTheme('search')\" @click=\"handleSearch()\">\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport OversellChoice from './OversellChoice.vue';\nimport SpecPicture from './SpecPicture.vue';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { pricingColumn } from '@/services/catalogPricing';\nimport OversellChoice from './OversellChoice.vue';\nimport SpecPicture from './SpecPicture.vue';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "};\nconst defaultFilter = (): FilterState => ({\n  keyword: '',\n  category: '',\n",
+          "after": "};\nconst defaultFilter = (): FilterState => ({\n  pricingStatus: '', productStatus: '',\n  keyword: '',\n  category: '',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    id: record.id,\n    firstShelved: record.firstShelved,\n",
+          "after": "  const publisherType = normalizePublisherType(record.publisherType);\n  return {\n    pricingStatus: record.pricingStatus,\n    pricedCount: record.pricedCount,\n    id: record.id,\n    firstShelved: record.firstShelved,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst paginationTotal = computed(() => filteredData.value.length);\n",
+          "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst paginationTotal = computed(() => filteredData.value.length);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n",
+          "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    pricingColumn,\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -16787,6 +17081,12 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "const categoryDeleteVisible = ref(false);\nconst categoryDeleteRow = ref<SlabColorCategoryRecord | null>(null);\nconst openCategoryDelete = (row: SlabColorCategoryRecord) => {\n  categoryDeleteRow.value = row;\n  categoryDeleteVisible.value = true;\n};\nconst submitCategoryDelete = async () => {\n  if (!categoryDeleteRow.value) return;\n  const target = categoryDeleteRow.value;\n  try {\n    await deleteSlabColorCategory(target.id);\n    await loadCategories();\n    categoryDeleteVisible.value = false;\n    adminFeedback.deleted(target.name);\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(async () => {\n",
           "after": "const categoryDeleteVisible = ref(false);\nconst categoryDeleteRow = ref<SlabColorCategoryRecord | null>(null);\nconst openCategoryDelete = (row: SlabColorCategoryRecord) => {\n  const key = `category-delete:${row.id}`;\n  return operations.check(key, () => checkSlabColorCategoryDelete(row.id).then(requireCondition), () => {\n    categoryDeleteRow.value = row;\n    categoryDeleteVisible.value = true;\n  });\n};\nconst submitCategoryDelete = async () => {\n  if (!categoryDeleteRow.value) return;\n  const target = categoryDeleteRow.value;\n  await operations.execute(`category-delete:${target.id}`, async (current) => {\n    try {\n      await deleteSlabColorCategory(target.id);\n      if (!current()) return;\n      await loadCategories();\n      if (!current()) return;\n      categoryDeleteVisible.value = false;\n      adminFeedback.deleted(target.name);\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(async () => {\n"
+        },
+        {
+          "before": "const preparation = useContentRequest();\noperations.onInvalidate(preparation.cancel);\nconst permissionPrefix = 'admin.product-data-center.slab-color';\nconst loginUser = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "after": "const preparation = useContentRequest();\noperations.onInvalidate(preparation.cancel);\nconst permissionPrefix = 'supply-chain.product-data-center.slab-color';\nconst loginUser = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -16944,6 +17244,12 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "const confirmType = ref<ConfirmType>('disable');\nconst confirmRow = ref<GradeItem | null>(null);\nconst openConfirm = (row: GradeItem, type: ConfirmType) => {\n  confirmRow.value = row;\n  confirmType.value = type;\n  confirmVisible.value = true;\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  const target = confirmRow.value;\n  const targetName = `${target.code} ${target.name}`;\n  const action = confirmType.value === 'delete' ? '删除' : confirmType.value === 'enable' ? '启用' : '停用';\n  try {\n    if (confirmType.value === 'delete') await deleteSlabGrade(target.id);\n    else await updateSlabGradeStatus(target.id, confirmType.value === 'enable' ? 'enabled' : 'disabled');\n    await loadGrades();\n    confirmVisible.value = false;\n    if (confirmType.value === 'delete') adminFeedback.deleted(targetName);\n    else adminFeedback.actionSuccess({ action, target: targetName });\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(loadGrades);\n",
           "after": "const confirmType = ref<ConfirmType>('disable');\nconst confirmRow = ref<GradeItem | null>(null);\nconst openConfirm = (row: GradeItem, type: ConfirmType) => {\n  const key = `${type}:${row.id}`;\n  const open = () => {\n    confirmRow.value = row;\n    confirmType.value = type;\n    confirmVisible.value = true;\n  };\n  if (type === 'delete') {\n    return operations.check(key, () => checkSlabGradeDelete(row.id).then(requireCondition), open);\n  }\n  operations.select(key);\n  open();\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  const target = confirmRow.value;\n  const targetName = `${target.code} ${target.name}`;\n  const action = confirmType.value === 'delete' ? '删除' : confirmType.value === 'enable' ? '启用' : '停用';\n  const operationType = confirmType.value;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteSlabGrade(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('等级未删除，请刷新后重试');\n      } else await updateSlabGradeStatus(target.id, operationType === 'enable' ? 'enabled' : 'disabled');\n      if (!current()) return;\n      await loadGrades();\n      if (!current()) return;\n      confirmVisible.value = false;\n      if (operationType === 'delete') adminFeedback.deleted(targetName);\n      else adminFeedback.actionSuccess({ action, target: targetName });\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(loadGrades);\n"
+        },
+        {
+          "before": "\nconst operations = useOperationPreflight();\nconst permissionPrefix = 'admin.product-data-center.slab-grade';\nconst loginUser = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "after": "\nconst operations = useOperationPreflight();\nconst permissionPrefix = 'supply-chain.product-data-center.slab-grade';\nconst loginUser = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -18854,6 +19160,168 @@
           "reason": "去除运营编辑页库存，保留供应商及两种编号",
           "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"4\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>",
           "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>"
+        },
+        {
+          "before": "                      </t-select>\n                    </t-form-item>\n                  </div>\n                  <div class=\"filter-actions\">\n",
+          "after": "                      </t-select>\n                    </t-form-item>\n                  <t-form-item v-if=\"pricing\" label=\"商品状态\">\n                      <t-select v-model=\"currentFilter.productStatus\" clearable placeholder=\"请选择商品状态\">\n                        <t-option value=\"\" label=\"全部\" />\n                        <t-option value=\"warehouse\" label=\"仓库中\" />\n                        <t-option value=\"selling\" label=\"已上架\" />\n                      </t-select>\n                    </t-form-item>\n                  </div>\n                  <div class=\"filter-actions\">\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                  v-for=\"button in batchButtons\"\n                  :key=\"button.action\"\n                  :theme=\"buttonTheme(buttonFunctionFor('stock', button.action))\"\n                  :class=\"button.className\"\n                  :disabled=\"saving || (button.action !== 'clearRecycle' && !selectedKeys.length)\"\n                  @click=\"handleBatchAction(button.action)\"\n                >\n",
+          "after": "                  v-for=\"button in batchButtons\"\n                  :key=\"button.action\"\n                  :theme=\"buttonTheme(buttonFunctionFor('stock', button.action === 'batchPrice' ? 'price' : button.action))\"\n                  :class=\"button.className\"\n                  :disabled=\"saving || (!selectedKeys.length)\"\n                  @click=\"handleBatchAction(button.action)\"\n                >\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"activeTab === 'all' ? row.status : undefined\"\n                      :upstream-states=\"row.upstreamStates\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n",
+          "after": "                      :name=\"row.name\"\n                      :product-id=\"row.id\"\n                      :status=\"pricing || activeTab === 'all' ? row.status : undefined\"\n                      :upstream-states=\"[]\"\n                      :slab-code=\"row.code ?? ''\"\n                    />\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "          v-model:active-section=\"productTab\"\n          mode=\"edit\"\n          title=\"编辑商品\"\n          :loading=\"saving\"\n          @confirm=\"handleProductSubmit\"\n",
+          "after": "          v-model:active-section=\"productTab\"\n          mode=\"edit\"\n          title=\"大板定价\"\n          :loading=\"saving\"\n          @confirm=\"handleProductSubmit\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                  <SpecPriceInput\n                    v-model=\"productForm.guideRatio\"\n                    :server-error=\"productErrors.field('guidePriceCoefficient').tips\"\n                    label=\"系数\"\n",
+          "after": "                  <SpecPriceInput\n                    v-model=\"productForm.guideRatio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)\"\n                    :server-error=\"productErrors.field('guidePriceCoefficient').tips\"\n                    label=\"系数\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                  <SpecPriceInput\n                    v-model=\"productForm.markupPrices[item.id].ratio\"\n                    :server-error=\"productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips\"\n                    label=\"系数\"\n",
+          "after": "                  <SpecPriceInput\n                    v-model=\"productForm.markupPrices[item.id].ratio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)\"\n                    :server-error=\"productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips\"\n                    label=\"系数\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    </AdminMediaPreviewDialog>\n\n    <AdminConfirmDialog\n      v-model:visible=\"confirmDialogVisible\"\n",
+          "after": "    </AdminMediaPreviewDialog>\n\n    <AdminDialog\n      v-model:visible=\"batchPriceVisible\" header=\"批量定价\" :confirmation=\"operationConfirmation('保存价格', true)\" width=\"520px\"\n      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      confirm-function=\"submit\" :confirm-btn=\"{ loading: saving }\"\n      @confirm=\"saveBatchPrice\" @cancel=\"batchPriceVisible = false\"\n    >\n      <t-form :data=\"batchDraft\" label-width=\"128px\" colon>\n        <t-form-item label=\"已选大板\">{{ selectedKeys.length }} 片</t-form-item>\n        <t-form-item label=\"定价方式\">\n          <t-radio-group v-model=\"batchMode\" @change=\"clearBatchPrices\">\n            <t-radio-button value=\"amount\">统一金额</t-radio-button>\n            <t-radio-button value=\"coefficient\">统一系数</t-radio-button>\n          </t-radio-group>\n        </t-form-item>\n        <t-form-item v-for=\"field in batchFields\" :key=\"field.key\" :label=\"field.label\"\n          :status=\"batchErrors[field.key] ? 'error' : undefined\" :tips=\"batchErrors[field.key]\">\n          <DecimalInput v-model=\"batchDraft[field.key]\" plain :decimal-places=\"2\"\n            :placeholder=\"'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')\" />\n        </t-form-item>\n        <t-form-item label=\"填写说明\">\n          {{ batchMode === 'amount' ? '金额单位为元。' : '例如填 1.20，按每片的成本价加价 20%。' }}填写的项目改为手工定价，留空的项目保持不变。\n        </t-form-item>\n      </t-form>\n    </AdminDialog>\n    <AdminConfirmDialog\n      v-model:visible=\"confirmDialogVisible\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
+          "after": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "const batchShelfResultVisible = ref(false);\nconst batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n",
+          "after": "const batchShelfResultVisible = ref(false);\nconst batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport DecimalInput from '@/components/DecimalInput.vue';\nimport { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "type SlabTab = SlabStatus | 'all';\ntype RowAction = SlabRowAction;\ntype BatchAction = SlabBatchAction;\ntype ConfirmType =\n  | 'shelf'\n",
+          "after": "type SlabTab = SlabStatus | 'all';\ntype RowAction = SlabRowAction;\ntype BatchAction = SlabBatchAction | 'batchPrice';\ntype ConfirmType =\n  | 'shelf'\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  type?: string;\n};\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "after": "  type?: string;\n};\nconst pricing = useRoute().meta.pricing === true;\nconst pricingApi = catalogPricing<SlabRecord>('slabs');\nconst canPrice = (action: string, tab: SlabTab) =>\n  hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "});\nconst loginUser = computed(() => getLoginUser());\nconst productPermissionPrefix = computed(() => `admin.slab-management`);\nconst slabPermissionScope: Record<SlabTab, string> = {\n  all: 'all',\n",
+          "after": "});\nconst loginUser = computed(() => getLoginUser());\nconst productPermissionPrefix = computed(() => pricing ? 'supply-chain.slab-pricing' : 'admin.slab-management');\nconst slabPermissionScope: Record<SlabTab, string> = {\n  all: 'all',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  hasPermission(loginUser.value, slabPermission(status, action));\nconst canViewOperationLogs = computed(() =>\n  hasPermission(loginUser.value, `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst { visibleTabs: slabTabs, showTabRail: showSlabTabRail } = usePermissionTabs({\n  tabs,\n  activeTab,\n  canAccess: (tab) =>\n    hasSlabAction(tab.value, 'view') &&\n    (tab.value !== 'all' || hasSlabAction('warehouse', 'view') || hasSlabAction('selling', 'view')),\n",
+          "after": "  hasPermission(loginUser.value, slabPermission(status, action));\nconst canViewOperationLogs = computed(() =>\n  !pricing && hasPermission(loginUser.value, `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst { visibleTabs: slabTabs, showTabRail: showSlabTabRail } = usePermissionTabs({\n  tabs: pricing ? (pricingTabs as {value: SlabTab; label: string}[]) : tabs.filter(tab => tab.value !== 'recycle'),\n  activeTab,\n  canAccess: (tab) => pricing ? canPrice('view', tab.value) :\n    hasSlabAction(tab.value, 'view') &&\n    (tab.value !== 'all' || hasSlabAction('warehouse', 'view') || hasSlabAction('selling', 'view')),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const supplier = supplierById(record.supplierId);\n  return {\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n",
+          "after": "  const supplier = supplierById(record.supplierId);\n  return {\n    pricingStatus: record.pricingStatus,\n    pricedCount: record.pricedCount,\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  try {\n    const [records, publishOptionsResult, markupResult, guideSetting] = await Promise.all([\n      listSlabs(),\n      getSlabPublishOptions(),\n      listSlabMarkupConfigurationOptions(),\n      getSlabGuidePriceSetting(),\n    ]);\n    if (generation !== slabLoadGeneration || (current && !current())) return;\n",
+          "after": "  try {\n    const [records, publishOptionsResult, markupResult, guideSetting] = await Promise.all([\n      pricing ? pricingApi.list() : listSlabs(),\n      getSlabPublishOptions(),\n      pricing ? listSlabMarkupConfigurationOptions() : Promise.resolve([]),\n      pricing ? getSlabGuidePriceSetting() : Promise.resolve(undefined),\n    ]);\n    if (generation !== slabLoadGeneration || (current && !current())) return;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n  ];\n  if (activeTab.value === 'warehouse' || activeTab.value === 'all')\n    baseColumns.push({ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 240 });\n  baseColumns.push(\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n      : stateActivityColumns(activeTab.value, toggleTimeSort)),\n",
+          "after": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n    pricingColumn,\n    ...(pricing ? [{ colKey: 'price.cost', title: '成本价', width: 130, cell: (_: unknown, { row }: { row: TableRowData }) => row.price.cost || '-' }] : []),\n  ];\n  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all'))\n    baseColumns.push({ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 240 });\n  baseColumns.push(\n    ...(pricing || activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n      : stateActivityColumns(activeTab.value, toggleTimeSort)),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  () => currentPageIds.value.some((id) => selectedKeySet.value.has(id)) && !pageAllSelected.value,\n);\nconst filteredData = computed(() =>\n  filterSlabItems(\n    activeTab.value === 'all' ? tableData.value.filter((row) => hasSlabAction(row.status, 'view')) : tableData.value,\n    activeTab.value,\n    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst pageData = computed(() => {\n  const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;\n  return filteredData.value.slice(start, start + currentPagination.value.pageSize);\n",
+          "after": "  () => currentPageIds.value.some((id) => selectedKeySet.value.has(id)) && !pageAllSelected.value,\n);\nconst filteredData = computed(() => {\n  const source = pricing ? tableData.value.filter(row => inPricingTab(row, activeTab.value)\n      && (!currentAppliedFilter.value.productStatus || row.status === currentAppliedFilter.value.productStatus))\n    : tableData.value.filter(row => hasSlabAction(row.status, 'view'));\n  return filterSlabItems(source, pricing ? 'all' : activeTab.value, currentAppliedFilter.value, descending.value);\n});const pageData = computed(() => {\n  const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;\n  return filteredData.value.slice(start, start + currentPagination.value.pageSize);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst baseBatchButtons = computed(() =>\n  activeTab.value === 'all'\n    ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n      ? [{ label: '批量上架', action: 'batchShelf' as const, icon: 'upload' }]\n      : []\n    : slabBatchButtons(activeTab.value, (tab, action) =>\n        action === 'batch-shelf'\n          ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n          : hasSlabAction(tab, action),\n      ),\n);\n\nconst batchButtons = computed(() =>\n  [\n    ...baseBatchButtons.value,\n    ...(canBatchDelete(activeTab.value, hasSlabAction)\n      ? [{ action: 'batchDelete' as const, label: '批量删除', icon: 'delete' }]\n      : []),\n  ].map((button) => ({\n    ...button,\n    batch: ['batchDelete', 'batchShelf', 'batchOffShelf', 'batchRestore', 'batchPurge'].includes(button.action),\n  })),\n);\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n",
+          "after": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return canPrice('batch-price', activeTab.value)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n    ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];\n});\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: SlabItem) => slabRowButtons(row.status, hasSlabAction);\nconst handleTabChange = () => {\n  selectedKeys.value = [];\n",
+          "after": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: SlabItem) => {\n  const actions: { label: string; action: RowAction }[] = [];\n  if (pricing) {\n    if (canPrice('price', activeTab.value)) actions.push({ action: 'edit', label: '定价' });\n  } else {\n    if (hasSlabAction(row.status, 'detail')) actions.push({ action: 'detail', label: '详情' });\n    if (row.status === 'selling' && hasSlabAction('selling', 'off-shelf')) actions.push({ action: 'offShelf', label: '下架' });\n  }\n  return actions;\n};\nconst handleTabChange = () => {\n  selectedKeys.value = [];\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const ratio = toNumber(editor?.ratio ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.ratio, 0)) return;\n  editor.price = formatPrice(cost * ratio);\n  clearSalesFieldError(`markupPrices.${configurationId}.price`);\n};\n",
+          "after": "  const ratio = toNumber(editor?.ratio ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.ratio, 0)) return;\n  editor.price = formatPrice(guideAmount(cost, ratio));\n  clearSalesFieldError(`markupPrices.${configurationId}.price`);\n};\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const price = toNumber(editor?.price ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.price, 0) || !cost) return;\n  editor.ratio = formatRatio(price / cost);\n};\nconst calculateGuidePrice = () => {\n",
+          "after": "  const price = toNumber(editor?.price ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.price, 0) || !cost) return;\n  editor.ratio = supplyRate(price, cost);\n};\nconst calculateGuidePrice = () => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guidePrice, 0)) return;\n  if (!cost) return;\n  productForm.guideRatio = formatRatio(price / cost);\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n",
+          "after": "  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guidePrice, 0)) return;\n  if (!cost) return;\n  productForm.guideRatio = supplyRate(price, cost);\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  try {\n    const [latest, options, configurations] = await Promise.all([\n      getSlabDetail(row.id),\n      getSlabPublishOptions(),\n      listSlabMarkupConfigurationOptions(),\n",
+          "after": "  try {\n    const [latest, options, configurations] = await Promise.all([\n      pricingApi.detail(row.id),\n      getSlabPublishOptions(),\n      listSlabMarkupConfigurationOptions(),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  saving.value = true;\n  try {\n    upsertSlabItem(await updateSlab(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "after": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  }, () => undefined);\n};\nconst handleBatchAction = async (action: BatchAction) => {\n  if (saving.value) return;\n  if (action === 'batchDelete') {\n    if (!selectedKeys.value.length) {\n",
+          "after": "  }, () => undefined);\n};\nconst batchPriceVisible = ref(false);\nconst batchMode = ref<'amount' | 'coefficient'>('amount');\nconst batchDraft = ref<Record<string, string | number>>({});\nconst batchErrors = ref<Record<string, string>>({});\nconst batchFields = computed(() => [\n  { key: 'guide', label: '指导价' },\n  ...publishOptions.storeLevels.map(level => ({ key: String(level.id), label: level.label + '合作价' })),\n]);\nconst clearBatchPrices = () => {\n  batchDraft.value = {};\n  batchErrors.value = {};\n};\nconst saveBatchPrice = async () => {\n  if (saving.value || !pricing || !canPrice('batch-price', activeTab.value)) return;\n  batchErrors.value = {};\n  const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());\n  if (!entries.length) {\n    batchErrors.value.guide = '请至少填写一项价格或系数';\n    return;\n  }\n  const levels: Record<string, number> = {};\n  let guide: number | undefined;\n  for (const { key } of entries) {\n    const value = Number(batchDraft.value[key]);\n    if (!Number.isFinite(value) || value < 0 || (key !== 'guide' && value === 0)) {\n      batchErrors.value[key] = key === 'guide' ? '请输入非负数' : '请输入大于0的数字';\n    } else if (key === 'guide') guide = value;\n    else levels[key] = value;\n  }\n  if (Object.keys(batchErrors.value).length) return;\n  const mode = batchMode.value;\n  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id));\n  const failures: string[] = [];\n  saving.value = true;\n  try {\n    for (const row of selected) {\n      try {\n        await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);\n      } catch (error) {\n        failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));\n      }\n    }\n    batchPriceVisible.value = false;\n    selectedKeys.value = [];\n    await loadSlabs();\n    if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));\n    else adminFeedback.success('批量定价成功');\n  } finally {\n    saving.value = false;\n  }\n};\nconst handleBatchAction = async (action: BatchAction) => {\n  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !canPrice('batch-price', activeTab.value)) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n    return;\n  }\n  if (action === 'batchDelete') {\n    if (!selectedKeys.value.length) {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
+          "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -19273,6 +19741,12 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  if (!confirmState.row) return;\n  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n  try {\n    if (confirmState.type === 'delete') {\n      await deleteSlabOrigin(target.id);\n      tableData.value = tableData.value.filter((item) => item.id !== target.id);\n      ensureCurrentPage();\n    } else {\n      const status = toBackendStatus(confirmState.type === 'enable' ? 'normal' : 'disabled');\n      const updated = await updateSlabOriginStatus(target.id, status);\n      const index = tableData.value.findIndex((item) => item.id === target.id);\n      if (index !== -1) tableData.value.splice(index, 1, toOriginItem(updated));\n    }\n    closeConfirmDialog();\n    if (confirmState.type === 'delete') adminFeedback.deleted(target.name);\n    else adminFeedback.actionSuccess({ action, target: target.name });\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(loadOrigins);\n",
           "after": "  if (!confirmState.row) return;\n  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n  const operationType = confirmState.type;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteSlabOrigin(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('产地未删除，请刷新后重试');\n        tableData.value = tableData.value.filter((item) => item.id !== target.id);\n        ensureCurrentPage();\n      } else {\n        const status = toBackendStatus(operationType === 'enable' ? 'normal' : 'disabled');\n        const updated = await updateSlabOriginStatus(target.id, status);\n        if (!current()) return;\n        const index = tableData.value.findIndex((item) => item.id === target.id);\n        if (index !== -1) tableData.value.splice(index, 1, toOriginItem(updated));\n      }\n      closeConfirmDialog();\n      if (operationType === 'delete') adminFeedback.deleted(target.name);\n      else adminFeedback.actionSuccess({ action, target: target.name });\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(loadOrigins);\n"
+        },
+        {
+          "before": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst permissionPrefix = 'admin.product-data-center.slab-origin';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateOrigin = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "after": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst permissionPrefix = 'supply-chain.product-data-center.slab-origin';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateOrigin = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -19594,6 +20068,30 @@
           "reason": "2026-10-15 user explicitly removed off-shelf date filtering, including UI, state and business predicate, from supply-chain and operations slab management; retain timestamps in table, logs, state sorting and other filters.",
           "before": "  offShelvedBy: '',\n  offShelfDateRange: [],\n",
           "after": "  offShelvedBy: '',\n"
+        },
+        {
+          "before": "import type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from '@/services/warehouseEntry';\n",
+          "after": "import type { PricingProgress } from '@/services/catalogPricing';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from '@/services/warehouseEntry';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\nexport interface FilterState {\n  keyword: string;\n  blockNo: string;\n",
+          "after": "\nexport interface FilterState {\n  pricingStatus?: string;\n  productStatus?: string;\n  keyword: string;\n  blockNo: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  type: 'image' | 'video';\n}\nexport interface SlabItem extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "after": "  type: 'image' | 'video';\n}\nexport interface SlabItem extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "export const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];\nexport const makeFilterState = (): FilterState => ({\n  keyword: '',\n  blockNo: '',\n",
+          "after": "export const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];\nexport const makeFilterState = (): FilterState => ({\n  pricingStatus: '', productStatus: '',\n  keyword: '',\n  blockNo: '',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -20945,6 +21443,36 @@
           "reason": "仅去除供应链大板发布页的库存展示，编辑页保持隐藏",
           "before": "                  </t-select>\n                </t-form-item>\n                <t-form-item v-if=\"productMode === 'create'\" label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"true\"\n                    :decimal-places=\"0\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                  />\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\"",
           "after": "                  </t-select>\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\""
+        },
+        {
+          "before": "                          :value=\"item.name\"\n                        />\n                      </t-select>\n                    </t-form-item>\n",
+          "after": "                          :value=\"item.name\"\n                        />\n                      </t-select>\n                    </t-form-item>\n                  <t-form-item label=\"定价状态\">\n                      <t-select v-model=\"currentFilter.pricingStatus\" clearable placeholder=\"请选择定价状态\">\n                        <t-option value=\"\" label=\"全部\" />\n                        <t-option value=\"pending\" label=\"待定价\" />\n                        <t-option value=\"priced\" label=\"已定价\" />\n                      </t-select>\n                    </t-form-item>\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "\n<script setup lang=\"ts\">\nimport { pricingColumn } from '@/services/catalogPricing';\nimport { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const supplier = supplierById(record.supplierId);\n  return {\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n",
+          "after": "  const supplier = supplierById(record.supplierId);\n  return {\n    pricingStatus: record.pricingStatus,\n    pricedCount: record.pricedCount,\n    id: record.id,\n    upstreamStates: record.upstreamStates,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n  ];\n  if (activeTab.value === 'warehouse' || activeTab.value === 'all')\n",
+          "after": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n    pricingColumn,\n  ];\n  if (activeTab.value === 'warehouse' || activeTab.value === 'all')\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst pageData = computed(() => {\n",
+          "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -21401,6 +21929,12 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "const confirmRow = ref<TextureItem | null>(null);\nconst confirmType = ref<ConfirmType>('disable');\nconst openConfirm = (row: TextureItem, type: ConfirmType) => {\n  confirmRow.value = row;\n  confirmType.value = type;\n  confirmVisible.value = true;\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  try {\n    if (confirmType.value === 'delete') {\n      await deleteSlabTexture(confirmRow.value.id);\n      adminFeedback.deleted(confirmRow.value.name);\n    } else {\n      const next = confirmType.value === 'disable' ? 'disabled' : 'enabled';\n      await updateSlabTextureStatus(confirmRow.value.id, next);\n      adminFeedback.actionSuccess({ action: next === 'enabled' ? '启用' : '停用', target: confirmRow.value.name });\n    }\n    confirmVisible.value = false;\n    await loadData();\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(loadData);\n",
           "after": "const confirmRow = ref<TextureItem | null>(null);\nconst confirmType = ref<ConfirmType>('disable');\nconst openConfirm = (row: TextureItem, type: ConfirmType) => {\n  const key = `${type}:${row.id}`;\n  const open = () => {\n    confirmRow.value = row;\n    confirmType.value = type;\n    confirmVisible.value = true;\n  };\n  if (type === 'delete') {\n    return operations.check(key, () => checkSlabTextureDelete(row.id).then(requireCondition), open);\n  }\n  operations.select(key);\n  open();\n};\nconst submitConfirm = async () => {\n  if (!confirmRow.value) return;\n  const target = confirmRow.value;\n  const operationType = confirmType.value;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteSlabTexture(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('纹理未删除，请刷新后重试');\n        adminFeedback.deleted(target.name);\n      } else {\n        const next = operationType === 'disable' ? 'disabled' : 'enabled';\n        await updateSlabTextureStatus(target.id, next);\n        if (!current()) return;\n        adminFeedback.actionSuccess({ action: next === 'enabled' ? '启用' : '停用', target: target.name });\n      }\n      confirmVisible.value = false;\n      await loadData();\n      if (!current()) return;\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(loadData);\n"
+        },
+        {
+          "before": "const preparation = useContentRequest();\noperations.onInvalidate(preparation.cancel);\nconst prefix = 'admin.product-data-center.slab-texture';\nconst user = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(user.value, `${prefix}.create`));\n",
+          "after": "const preparation = useContentRequest();\noperations.onInvalidate(preparation.cancel);\nconst prefix = 'supply-chain.product-data-center.slab-texture';\nconst user = computed(() => getLoginUser());\nconst canCreate = computed(() => hasPermission(user.value, `${prefix}.create`));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -21596,6 +22130,12 @@
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
           "before": "  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n\n  try {\n    if (confirmState.type === 'delete') {\n      await deleteSlabVariety(target.id);\n      tableData.value = tableData.value.filter((item) => item.id !== target.id);\n      ensureCurrentPage();\n    } else {\n      const updated = await updateSlabVarietyStatus(\n        target.id,\n        toBackendStatus(confirmState.type === 'enable' ? 'normal' : 'disabled'),\n      );\n      const targetIndex = tableData.value.findIndex((item) => item.id === target.id);\n      if (targetIndex !== -1) {\n        tableData.value.splice(targetIndex, 1, toVarietyItem(updated));\n      }\n    }\n\n    closeConfirmDialog();\n    if (confirmState.type === 'delete') {\n      adminFeedback.deleted(target.name);\n    } else {\n      adminFeedback.actionSuccess({ action, target: target.name });\n    }\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  }\n};\n\nonMounted(loadVarieties);\n",
           "after": "  const target = confirmState.row;\n  const action = confirmState.type === 'delete' ? '删除' : confirmState.type === 'enable' ? '启用' : '停用';\n\n  const operationType = confirmState.type;\n  await operations.execute(`${operationType}:${target.id}`, async (current) => {\n    try {\n      if (operationType === 'delete') {\n        const deleted = await deleteSlabVariety(target.id);\n        if (!current()) return;\n        if (!deleted) throw new Error('品种未删除，请刷新后重试');\n        tableData.value = tableData.value.filter((item) => item.id !== target.id);\n        ensureCurrentPage();\n      } else {\n        const updated = await updateSlabVarietyStatus(\n          target.id,\n          toBackendStatus(operationType === 'enable' ? 'normal' : 'disabled'),\n        );\n        if (!current()) return;\n        const targetIndex = tableData.value.findIndex((item) => item.id === target.id);\n        if (targetIndex !== -1) {\n          tableData.value.splice(targetIndex, 1, toVarietyItem(updated));\n        }\n      }\n\n      closeConfirmDialog();\n      if (operationType === 'delete') {\n        adminFeedback.deleted(target.name);\n      } else {\n        adminFeedback.actionSuccess({ action, target: target.name });\n      }\n    } catch (error) {\n      if (!current()) return;\n      adminFeedback.error(getSafeErrorMessage(error, '操作失败'));\n    }\n  });\n};\n\nonMounted(loadVarieties);\n"
+        },
+        {
+          "before": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst varietyPermissionPrefix = 'admin.product-data-center.slab-variety';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));\n",
+          "after": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst varietyPermissionPrefix = 'supply-chain.product-data-center.slab-variety';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -22286,6 +22826,66 @@
           "stage": "before-migrations",
           "before": "  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? editablePrices(row).filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n",
           "after": "  if ((await formRef.value?.validate()) !== true) return rejectFormSubmission(formRef.value);\n  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? formPrices.value.filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n    if (row) payload.previousCoefficients![key] = row.coefficients?.[key] ?? undefined;\n"
+        },
+        {
+          "before": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      width=\"480px\"\n      :header=\"editingId ? '编辑门店级别' : '新增门店级别'\"\n      :confirm-btn=\"{ loading: submitLevelPending }\"\n      @confirm=\"submitLevelOnce\"\n",
+          "after": "      dialog-class-name=\"zdm-admin-dialog zdm-admin-single-form\"\n      width=\"480px\"\n      :header=\"pricing ? '编辑门店级别价格系数' : editingId ? '编辑门店级别' : '新增门店级别'\"\n      :confirm-btn=\"{ loading: submitLevelPending }\"\n      @confirm=\"submitLevelOnce\"\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"128px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"!!editingId && !canEdit\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in formPrices\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !canEdit\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n        /></t-form-item>\n",
+          "after": "      <t-form ref=\"formRef\" :data=\"formData\" :rules=\"formRules\" label-width=\"128px\" colon>\n        <t-form-item label=\"级别名称\" name=\"name\"\n          ><t-input v-model=\"formData.name\" :disabled=\"pricing || (!!editingId && !canEdit)\" clearable placeholder=\"请输入级别名称\"\n        /></t-form-item>\n        <t-form-item v-for=\"item in pricing ? formPrices : []\" :key=\"item.key\" :label=\"item.label + '价格系数'\" :name=\"item.key\" required-mark>\n          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n            :disabled=\"!!editingId && !canEdit\"\n            :placeholder=\"'请输入' + item.label + '价格系数'\" />\n        </t-form-item>\n        <t-form-item v-if=\"!pricing\" label=\"备注\" name=\"remark\"\n          ><t-textarea v-model=\"formData.remark\" :disabled=\"!!editingId && !canEdit\" placeholder=\"请输入备注\" :maxlength=\"100\" :autosize=\"{}\"\n        /></t-form-item>\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  deleteStoreLevel,\n  listStoreLevels,\n  previewStoreLevelDisable,\n  previewStoreLevelDelete,\n",
+          "after": "  deleteStoreLevel,\n  listStoreLevels,\n  listStoreLevelCoefficients,\n  updateStoreLevelCoefficients,\n  previewStoreLevelDisable,\n  previewStoreLevelDelete,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "type LevelItem = Omit<StoreLevelRecord, 'status' | 'createdAt'> & { status: LevelStatus; createdAt: string };\nconst operations = useOperationPreflight();\nconst permissionPrefix = 'admin.tenant.store-level-management';\nconst loginUser = computed(() => getLoginUser());\nconst prices = [\n",
+          "after": "type LevelItem = Omit<StoreLevelRecord, 'status' | 'createdAt'> & { status: LevelStatus; createdAt: string };\nconst operations = useOperationPreflight();\nimport { useRoute } from 'vue-router';\nconst pricing = useRoute().name === 'supplyLevelCoefficients';\nconst permissionPrefix = pricing ? 'supply-chain.product-pricing.store-level-coefficient' : 'admin.tenant.store-level-management';\nconst loginUser = computed(() => getLoginUser());\nconst prices = [\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\n",
+          "after": "  original.value.coefficients?.[key] !== undefined));\nconst deletion = ref<PriceImpact>();\nconst canCreate = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.create`));\nconst canEdit = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));\nconst canSort = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.sort`));\nconst canToggle = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.toggle-status`));\nconst canDelete = computed(() => !pricing && hasPermission(loginUser.value, `${permissionPrefix}.delete`));\nconst listRequest = useContentRequest();\nconst loading = listRequest.pending;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  ...prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })),\n  { colKey: 'storeCount', title: '关联门店数量', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n",
+          "after": "  { colKey: 'index', title: '序号', width: 88, align: 'left' },\n  { colKey: 'name', title: '级别名称', minWidth: 220, align: 'left' },\n  ...(pricing ? prices.map(({key, label}) => ({ colKey: key, title: label + '价格系数', width: 135 })) : []),\n  { colKey: 'storeCount', title: '关联门店数量', width: 130 },\n  { colKey: 'status', title: '状态', width: 120 },\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const request = listRequest.start();\n  try {\n    const records = (await listStoreLevels()).map(toLevelItem);\n    if (!request.current()) return;\n    tableData.value = records;\n",
+          "after": "  const request = listRequest.start();\n  try {\n    const records = (await (pricing ? listStoreLevelCoefficients() : listStoreLevels())).map(toLevelItem);\n    if (!request.current()) return;\n    tableData.value = records;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n};\nfor (const { key, label } of prices) {\n  formRules[key] = [\n    { validator: (v) => (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },\n",
+          "after": "  return value == null || value === '' ? before != null : before == null || Number(value) !== before;\n};\nfor (const { key, label } of pricing ? prices : []) {\n  formRules[key] = [\n    { validator: (v) => (v != null && v !== ''), message: '请输入' + label + '价格系数', type: 'error' },\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = row ? formPrices.value.filter(({ key }) => priceChanged(key)) : prices;\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n",
+          "after": "  const payload: StoreLevelPayload = { name: formData.name.trim(), status: 'enabled', remark: formData.remark.trim(), coefficients: {}, previousCoefficients: {} };\n  const row = original.value;\n  const changes = pricing && row ? formPrices.value.filter(({ key }) => priceChanged(key)) : [];\n  for (const {key} of changes) {\n    payload.coefficients[key] = Number(formData[key]);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
+          "after": "  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value && pricing) await updateStoreLevelCoefficients(editingId.value, payload);\n    else if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -22681,6 +23281,12 @@
           "reason": "按已确认的业务操作与弹窗标题命名规范明确动作、对象和步骤",
           "before": "      :visible=\"Boolean(deleting)\"\n      header=\"删除供货类型\"\n      :confirm-btn=\"{ loading: saving }\"\n",
           "after": "      :visible=\"Boolean(deleting)\"\n      header=\"是否删除供货类型？\"\n      :confirm-btn=\"{ loading: saving }\"\n"
+        },
+        {
+          "before": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `admin.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n",
+          "after": "} from '@/services/suppliers';\nconst operations = useOperationPreflight();\nconst can = (action: string) => hasPermission(getLoginUser(), `supply-chain.supplier-supply-type-management.${action}`);\nconst rows = ref<SupplierSupplyTypeRecord[]>([]);\nconst page = ref(1);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -23553,12 +24159,32 @@
           "reason": "直接使用已选定的 03 号指导价设置页面，移除迁移期路由判断",
           "before": "      // Keep the combined editor available until level pricing moves into store-level management.\n      component: () => storeLevelModule.menus.some(menu => menu.pages.some(page =>\n        page.value === 'admin.tenant.store-level-management' &&\n        page.actions.some(action => action.value.startsWith('admin.product-data-center.markup-configuration.')),\n      ))\n        ? import('@/pages/product/markup-configuration/GuidePriceSettings.vue')\n        : import('@/pages/product/markup-configuration/index.vue'),\n",
           "after": "      component: () => import('@/pages/product/markup-configuration/GuidePriceSettings.vue'),\n"
+        },
+        {
+          "before": "      name: 'supplierSupplyTypeManagement',\n      component: () => import('@/pages/supplier/supply-type/index.vue'),\n    },\n    {\n",
+          "after": "      name: 'supplierSupplyTypeManagement',\n      component: () => import('@/pages/supplier/supply-type/index.vue'),\n    },\n    {\n      path: '/supply-chain/finished-stock-pricing',\n      name: 'finishedStockPricing',\n      component: () => import('@/pages/finished-stock/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.finished-stock-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/accessory-pricing',\n      name: 'accessoryPricing',\n      component: () => import('@/modules/accessory/routes').then((m) => m.AccessoryManagement),\n      meta: { permissionPrefix: 'supply-chain.accessory-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/slab-pricing',\n      name: 'slabPricing',\n      component: () => import('@/pages/slab/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.slab-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/store-level-coefficient',\n      name: 'supplyLevelCoefficients',\n      component: () => import('@/pages/store-level/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient', pricing: true },\n    },\n    {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
     "src/services/adminPermissions.test.ts": {
       "content": "c2b730d19068e429232c04b7cd9ad0cb4db1dfc266254c36739c247b65a19316",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "before": "    const user = { ...createUser(['all']), dataPermission: 'self' as const };\n    expect(isSuperAdmin(user)).toBe(false);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(true);\n    expect(hasMenuPermission(user, 'admin.supplier-supply-type-management')).toBe(true);\n  });\n\n",
+          "after": "    const user = { ...createUser(['all']), dataPermission: 'self' as const };\n    expect(isSuperAdmin(user)).toBe(false);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);\n    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n    expect(hasMenuPermission(user, 'admin.supplier-supply-type-management')).toBe(false);\n  });\n\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const user = { ...createUser([]), roles: ['SUPER_ADMIN'] };\n    expect(isSuperAdmin(user)).toBe(true);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(true);\n  });\n});\n",
+          "after": "    const user = { ...createUser([]), roles: ['SUPER_ADMIN'] };\n    expect(isSuperAdmin(user)).toBe(true);\n    expect(hasPermission(user, 'admin.supplier-supply-type-management.edit')).toBe(false);\n    expect(hasPermission(user, 'admin.tenant.store-level-management.edit')).toBe(true);\n    expect(hasPermission({ ...user, clientCode: 'supply-chain' }, 'supply-chain.supplier-supply-type-management.edit')).toBe(true);\n  });\n});\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        }
+      ]
     },
     "src/services/adminPermissions.ts": {
       "content": "7e7603f317a8814cb9c6872c2d0bb220ee7d034c8bdb4a2655e2ffb9f4e48edf",
@@ -23673,6 +24299,24 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'admin.tenant.store-category-management') {\n",
           "after": "  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');\n  if (prefix === 'admin.tenant.store-category-management') {\n"
+        },
+        {
+          "before": "      },\n      { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },\n    ],\n  },\n",
+          "after": "      },\n      { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },\n      {\n        label: '成品现货基础数据',\n        value: 'finished-stock-base-data',\n        children: [\n          {\n            label: '工艺管理',\n            path: '/finished-stock-craft',\n            permissionPrefix: 'supply-chain.product-data-center.finished-stock-craft',\n          },\n        ],\n      },\n      {\n        label: '大板基础数据',\n        value: 'slab-base-data-management',\n        children: [\n          { label: '品种管理', path: '/slab-variety', permissionPrefix: 'supply-chain.product-data-center.slab-variety' },\n          { label: '产地管理', path: '/slab-origin', permissionPrefix: 'supply-chain.product-data-center.slab-origin' },\n          { label: '纹理管理', path: '/slab-texture', permissionPrefix: 'supply-chain.product-data-center.slab-texture' },\n          { label: '色系管理', path: '/slab-color', permissionPrefix: 'supply-chain.product-data-center.slab-color' },\n          { label: '等级管理', path: '/slab-grade', permissionPrefix: 'supply-chain.product-data-center.slab-grade' },\n        ],\n      },\n    ],\n  },\n  {\n    label: '商品定价',\n    value: 'supply-chain-pricing',\n    icon: 'money',\n    children: [\n      { label: '成品现货定价', path: '/supply-chain/finished-stock-pricing', permissionPrefix: 'supply-chain.finished-stock-pricing' },\n      { label: '配件定价', path: '/supply-chain/accessory-pricing', permissionPrefix: 'supply-chain.accessory-pricing' },\n      { label: '大板定价', path: '/supply-chain/slab-pricing', permissionPrefix: 'supply-chain.slab-pricing' },\n      { label: '门店级别价格系数', path: '/supply-chain/store-level-coefficient', permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient' },\n      { label: '指导价设置', path: '/markup-configuration', permissionPrefix: 'supply-chain.product-pricing.guide-price-setting' },\n    ],\n  },\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "            permissionPrefix: 'admin.product-data-center.category-attribute-template',\n          },\n          {\n            label: '指导价设置',\n            path: '/markup-configuration',\n            permissionPrefix: 'admin.product-data-center.markup-configuration',\n          },\n        ],\n      },\n      {\n        label: '成品现货基础数据',\n        value: 'finished-stock-base-data',\n        children: [\n          {\n            label: '工艺管理',\n            path: '/finished-stock-craft',\n            permissionPrefix: 'admin.product-data-center.finished-stock-craft',\n          },\n        ],\n      },\n      {\n        label: '大板基础数据',\n        value: 'slab-base-data-management',\n        children: [\n          { label: '品种管理', path: '/slab-variety', permissionPrefix: 'admin.product-data-center.slab-variety' },\n          { label: '产地管理', path: '/slab-origin', permissionPrefix: 'admin.product-data-center.slab-origin' },\n          { label: '纹理管理', path: '/slab-texture', permissionPrefix: 'admin.product-data-center.slab-texture' },\n          { label: '色系管理', path: '/slab-color', permissionPrefix: 'admin.product-data-center.slab-color' },\n          { label: '等级管理', path: '/slab-grade', permissionPrefix: 'admin.product-data-center.slab-grade' },\n        ],\n      },\n",
+          "after": "            permissionPrefix: 'admin.product-data-center.category-attribute-template',\n          },\n        ],\n      },\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    path: '/supplier-supply-type-management',\n    icon: 'tag',\n    permissionPrefix: 'admin.supplier-supply-type-management',\n  },\n  {\n",
+          "after": "    path: '/supplier-supply-type-management',\n    icon: 'tag',\n    permissionPrefix: 'supply-chain.supplier-supply-type-management',\n  },\n  {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -23974,6 +24618,18 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "  stock: number;\n}\n",
           "after": "  stock: number;\n  allowOversell?: boolean;\n}\n"
+        },
+        {
+          "before": "import type { CatalogSpecHistory } from './catalogSpecChanges';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\n",
+          "after": "import type { PricingProgress } from '@/services/catalogPricing';\nimport type { CatalogSpecHistory } from './catalogSpecChanges';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "}\n\nexport interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "after": "}\n\nexport interface FinishedProductRecord extends PricingProgress, WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -24257,6 +24913,90 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "      for (const scope of ['sold-out', 'recycle']) {\n        expect(source).toContain(`supply-chain.${module}.${scope}.detail`);\n        expect(operations).toContain(`admin.${module}.${scope}.detail`);\n",
           "after": "      for (const scope of ['sold-out', 'recycle']) {\n        expect(source.includes(`supply-chain.${module}.${scope}.detail`)).toBe(\n          module === 'slab-management' || scope === 'recycle',\n        );\n        expect(operations).toContain(`admin.${module}.${scope}.detail`);\n"
+        },
+        {
+          "before": "  it('uses six level actions and a single pair of guide permissions for all commodities', () => {\n    const level = 'admin.tenant.store-level-management';\n    const guide = 'admin.product-data-center.markup-configuration';\n    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog);\n    const normalize = (permissions: string[]) => normalizeFunctionCatalogPermissions(fullFunctionCatalog, permissions);\n",
+          "after": "  it('uses six level actions and a single pair of guide permissions for all commodities', () => {\n    const level = 'admin.tenant.store-level-management';\n    const guide = 'supply-chain.product-pricing.guide-price-setting';\n    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog);\n    const normalize = (permissions: string[]) => normalizeFunctionCatalogPermissions(fullFunctionCatalog, permissions);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    }\n    expect(normalize([guide + '.save']).sort()).toEqual([guide + '.save', guide + '.view']);\n    const old = (type: string) => ['view', 'edit', 'guide-price.edit'].map((action) => guide + '.' + type + '.' + action);\n    const partial = [level + '.edit', ...old('finished'), ...old('slab')];\n    expect(normalize(partial)).toEqual([]);\n    expect(normalize([...partial, ...old('accessory')]).sort())\n      .toEqual([guide + '.save', guide + '.view', level + '.edit', level + '.view']);\n  });\n\n",
+          "after": "    }\n    expect(normalize([guide + '.save']).sort()).toEqual([guide + '.save', guide + '.view']);\n    const old = (type: string) => ['view', 'edit', 'guide-price.edit'].map((action) => 'admin.product-data-center.markup-configuration.' + type + '.' + action);\n    const partial = [level + '.edit', ...old('finished'), ...old('slab')];\n    expect(normalize(partial)).toEqual([]);\n    expect(normalize([...partial, ...old('accessory')]).sort())\n      .toEqual([level + '.edit', level + '.view']);\n  });\n\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      'store.price-configuration',\n      'admin.product-data-center',\n      'admin.supplier-supply-type-management',\n      'supply-chain.products',\n      'admin.supplier-management',\n      'admin.tenant.store-category-management',\n",
+          "after": "      'store.price-configuration',\n      'admin.product-data-center',\n      'supply-chain.products',\n      'supply-chain.product-pricing',\n      'supply-chain.supplier-supply-type-management',\n      'admin.supplier-management',\n      'admin.tenant.store-category-management',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    const operations = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'));\n    const source = getFunctionCatalogPermissionValues(terminalFunctionTrees['supply-chain']);\n    expect(operations).toContain('admin.product-data-center.markup-configuration.save');\n    expect(operations).not.toContain('admin.supplier-management.view');\n    expect(source).toContain('admin.supplier-management.create');\n    expect(source).not.toContain('admin.supplier-supply-type-management.create');\n    for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {\n      const sourcePage = terminalFunctionTrees['supply-chain']\n",
+          "after": "    const operations = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'));\n    const source = getFunctionCatalogPermissionValues(terminalFunctionTrees['supply-chain']);\n    expect(operations).not.toContain('supply-chain.product-pricing.guide-price-setting.save');\n    expect(source).toContain('supply-chain.product-pricing.guide-price-setting.save');\n    expect(operations).not.toContain('admin.supplier-management.view');\n    expect(source).toContain('admin.supplier-management.create');\n    expect(source).toContain('supply-chain.supplier-supply-type-management.create');\n    for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {\n      const sourcePage = terminalFunctionTrees['supply-chain']\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      for (const scope of ['warehouse', 'selling']) {\n        expect(source).toContain(`supply-chain.${module}.${scope}.edit`);\n        expect(operations).toContain(`admin.${module}.${scope}.edit`);\n      }\n      for (const scope of ['sold-out', 'recycle']) {\n",
+          "after": "      for (const scope of ['warehouse', 'selling']) {\n        expect(source).toContain(`supply-chain.${module}.${scope}.edit`);\n        expect(operations).not.toContain(`admin.${module}.${scope}.edit`);\n        expect(operations).toContain(`admin.${module}.${scope}.detail`);\n      }\n      for (const scope of ['sold-out', 'recycle']) {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "          module === 'slab-management' || scope === 'recycle',\n        );\n        expect(operations).toContain(`admin.${module}.${scope}.detail`);\n      }\n      expect(source.some((value) => value.startsWith(`supply-chain.${module}.`) && value.endsWith('.price'))).toBe(\n",
+          "after": "          module === 'slab-management' || scope === 'recycle',\n        );\n        expect(operations.includes(`admin.${module}.${scope}.detail`)).toBe(scope === 'sold-out');\n      }\n      expect(source.some((value) => value.startsWith(`supply-chain.${module}.`) && value.endsWith('.price'))).toBe(\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  });\n\n  it('keeps the shared supply type dictionary configuration on the platform only', () => {\n    const action = 'admin.supplier-supply-type-management.create';\n    const menu = fullFunctionCatalog\n      .find((module) => module.value === 'admin.supplier-supply-type-management')\n      ?.menus.find((entry) => entry.value === 'admin.supplier-supply-type-management.menu');\n    expect(menu).toMatchObject({ direct: true });\n    expect(menu?.pages[0]?.actions.map((action) => [action.label, action.value])).toEqual([\n      ['查看', 'admin.supplier-supply-type-management.view'],\n      ['新增', 'admin.supplier-supply-type-management.create'],\n      ['编辑', 'admin.supplier-supply-type-management.edit'],\n      ['停用/启用', 'admin.supplier-supply-type-management.toggle-status'],\n      ['删除', 'admin.supplier-supply-type-management.delete'],\n    ]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).toContain(action);\n    for (const terminal of ['store', 'supplier'] as const) {\n      expect(getFunctionCatalogPermissionValues(terminalFunctionTrees[terminal])).not.toContain(action);\n",
+          "after": "  });\n\n  it('keeps the shared supply type dictionary configuration on the supply chain only', () => {\n    const action = 'supply-chain.supplier-supply-type-management.create';\n    const menu = fullFunctionCatalog\n      .find((module) => module.value === 'supply-chain.supplier-supply-type-management')\n      ?.menus.find((entry) => entry.value === 'supply-chain.supplier-supply-type-management.menu');\n    expect(menu).toMatchObject({ direct: true });\n    expect(menu?.pages[0]?.actions.map((action) => [action.label, action.value])).toEqual([\n      ['查看', 'supply-chain.supplier-supply-type-management.view'],\n      ['新增', 'supply-chain.supplier-supply-type-management.create'],\n      ['编辑', 'supply-chain.supplier-supply-type-management.edit'],\n      ['停用/启用', 'supply-chain.supplier-supply-type-management.toggle-status'],\n      ['删除', 'supply-chain.supplier-supply-type-management.delete'],\n    ]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).not.toContain(action);\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees['supply-chain'])).toContain(action);\n    for (const terminal of ['store', 'supplier'] as const) {\n      expect(getFunctionCatalogPermissionValues(terminalFunctionTrees[terminal])).not.toContain(action);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    expect(operationValues).toContain('admin.slab-management.warehouse.view');\n    expect(operationValues).not.toContain('admin.slab-management.off-shelf.detail');\n    expect(operationValues).toContain('admin.slab-management.recycle.detail');\n    expect(operationValues).toContain('admin.tenant.tenant-management.unarchived.view');\n    expect(operationValues).toContain('admin.tenant.store-level-management.view');\n    expect(operationValues).toContain('admin.product-data-center.markup-configuration.view');\n    expect(operationValues).not.toContain('admin.tenant.store-category-management.finished.view');\n\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('store'))).not.toContain(\n      'admin.product-data-center.markup-configuration.view',\n    );\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('supplier'))).not.toContain(\n      'admin.product-data-center.markup-configuration.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(\n      'admin.product-data-center.markup-configuration.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.supplier)).not.toContain(\n      'admin.product-data-center.markup-configuration.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(\n",
+          "after": "    expect(operationValues).toContain('admin.slab-management.warehouse.view');\n    expect(operationValues).not.toContain('admin.slab-management.off-shelf.detail');\n    expect(operationValues).not.toContain('admin.slab-management.recycle.detail');\n    expect(operationValues).toContain('admin.tenant.tenant-management.unarchived.view');\n    expect(operationValues).toContain('admin.tenant.store-level-management.view');\n    expect(operationValues).not.toContain('supply-chain.product-pricing.guide-price-setting.view');\n    expect(operationValues).not.toContain('admin.tenant.store-category-management.finished.view');\n\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('store'))).not.toContain(\n      'supply-chain.product-pricing.guide-price-setting.view',\n    );\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('supplier'))).not.toContain(\n      'supply-chain.product-pricing.guide-price-setting.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(\n      'supply-chain.product-pricing.guide-price-setting.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.supplier)).not.toContain(\n      'supply-chain.product-pricing.guide-price-setting.view',\n    );\n    expect(getFunctionCatalogPermissionValues(terminalFunctionTrees.store)).not.toContain(\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        [\n          ['查看', 'admin.finished-stock-management.warehouse.view'],\n          ['上架', 'admin.finished-stock-management.warehouse.shelf'],\n          ['编辑', 'admin.finished-stock-management.warehouse.edit'],\n          ['删除', 'admin.finished-stock-management.warehouse.delete'],\n        ],\n      ],\n",
+          "after": "        [\n          ['查看', 'admin.finished-stock-management.warehouse.view'],\n            ['详情', 'admin.finished-stock-management.warehouse.detail'],\n        ],\n      ],\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        [\n          ['查看', 'admin.finished-stock-management.selling.view'],\n          ['下架', 'admin.finished-stock-management.selling.off-shelf'],\n          ['编辑', 'admin.finished-stock-management.selling.edit'],\n          ['删除', 'admin.finished-stock-management.selling.delete'],\n        ],\n      ],\n",
+          "after": "        [\n          ['查看', 'admin.finished-stock-management.selling.view'],\n            ['详情', 'admin.finished-stock-management.selling.detail'],\n            ['下架', 'admin.finished-stock-management.selling.off-shelf'],\n        ],\n      ],\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        ],\n      ],\n      [\n        '回收站',\n        'admin.finished-stock-management.recycle',\n        [\n          ['查看', 'admin.finished-stock-management.recycle.view'],\n          ['清空回收站', 'admin.finished-stock-management.recycle.clear'],\n          ['详情', 'admin.finished-stock-management.recycle.detail'],\n          ['放回仓库', 'admin.finished-stock-management.recycle.restore'],\n          ['彻底删除', 'admin.finished-stock-management.recycle.purge'],\n        ],\n      ],\n    ]);\n    expect(page.tabs.slice(1).flatMap((tab) => tab.actions)).toHaveLength(15);\n    expect(page.actions).toEqual([{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }]);\n    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>\n      value.startsWith('admin.finished-stock-management.'),\n    );\n    expect(values).toHaveLength(17);\n    expect(new Set(values).size).toBe(17);\n    expect(page.tabs.flatMap((tab) => tab.actions).some((action) => ['查询', '重置'].includes(action.label))).toBe(\n      false,\n",
+          "after": "        ],\n      ],\n    ]);\n    expect(page.tabs.slice(1).flatMap((tab) => tab.actions)).toHaveLength(7);\n    expect(page.actions).toEqual([{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }]);\n    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>\n      value.startsWith('admin.finished-stock-management.'),\n    );\n    expect(values).toHaveLength(9);\n    expect(new Set(values).size).toBe(9);\n    expect(page.tabs.flatMap((tab) => tab.actions).some((action) => ['查询', '重置'].includes(action.label))).toBe(\n      false,\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    expect(\n      normalizeFunctionCatalogPermissions(fullFunctionCatalog, ['admin.finished-stock-management.selling.edit']),\n    ).toEqual(['admin.finished-stock-management.selling.view', 'admin.finished-stock-management.selling.edit']);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).toEqual(\n      expect.arrayContaining(values),\n",
+          "after": "    expect(\n      normalizeFunctionCatalogPermissions(fullFunctionCatalog, ['admin.finished-stock-management.selling.edit']),\n    ).toEqual([]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).toEqual(\n      expect.arrayContaining(values),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\ndescribe('supplier supply type catalog', () => {\n  it('registers exactly the page actions and excludes business terminals', () => {\n    const module = fullFunctionCatalog.find((item) => item.value === 'admin.supplier-supply-type-management');\n    expect(module?.menus[0].direct).toBe(true);\n    expect(module?.menus[0].pages[0].tabs).toEqual([]);\n    expect(module?.menus[0].pages[0].actions).toEqual([\n      { label: '查看', value: 'admin.supplier-supply-type-management.view' },\n      { label: '新增', value: 'admin.supplier-supply-type-management.create' },\n      { label: '编辑', value: 'admin.supplier-supply-type-management.edit' },\n      { label: '停用/启用', value: 'admin.supplier-supply-type-management.toggle-status' },\n      { label: '删除', value: 'admin.supplier-supply-type-management.delete' },\n    ]);\n    for (const tree of Object.values(terminalFunctionTrees)) {\n      expect(tree.some((item) => item.value === module?.value)).toBe(false);\n    }\n",
+          "after": "\ndescribe('supplier supply type catalog', () => {\n  it('registers exactly the page actions and excludes other clients', () => {\n    const module = fullFunctionCatalog.find((item) => item.value === 'supply-chain.supplier-supply-type-management');\n    expect(module?.menus[0].direct).toBe(true);\n    expect(module?.menus[0].pages[0].tabs).toEqual([]);\n    expect(module?.menus[0].pages[0].actions).toEqual([\n      { label: '查看', value: 'supply-chain.supplier-supply-type-management.view' },\n      { label: '新增', value: 'supply-chain.supplier-supply-type-management.create' },\n      { label: '编辑', value: 'supply-chain.supplier-supply-type-management.edit' },\n      { label: '停用/启用', value: 'supply-chain.supplier-supply-type-management.toggle-status' },\n      { label: '删除', value: 'supply-chain.supplier-supply-type-management.delete' },\n    ]);\n    expect(terminalFunctionTrees['supply-chain'].some((item) => item.value === module?.value)).toBe(true);\n    for (const tree of [terminalFunctionTrees.store, terminalFunctionTrees.supplier, filterFunctionCatalogByAudience('admin')]) {\n      expect(tree.some((item) => item.value === module?.value)).toBe(false);\n    }\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\ndescribe('slab operations details', () => {\n  it('registers edit for active stock and detail for read-only stock without expanding terminal grants', () => {\n    const page = fullFunctionCatalog\n      .flatMap((module) => module.menus)\n      .flatMap((menu) => menu.pages)\n      .find((item) => item.value === 'admin.slab-management')!;\n    expect(page.tabs.map((tab) => tab.label)).toEqual(['全部', '仓库中', '已上架', '已售完', '回收站']);\n    expect(page.tabs.slice(1, 3).map((tab) => tab.actions.map((action) => action.label))).toEqual([\n      ['查看', '上架', '编辑', '删除'],\n      ['查看', '下架', '编辑', '删除'],\n    ]);\n    for (const tab of page.tabs.filter((tab) => !tab.value.endsWith('.all'))) {\n      const active = tab.value.endsWith('.warehouse') || tab.value.endsWith('.selling');\n      expect(tab.actions.filter((action) => action.value.endsWith(active ? '.edit' : '.detail'))).toEqual([\n        { label: active ? '编辑' : '详情', value: `${tab.value}.${active ? 'edit' : 'detail'}` },\n      ]);\n      expect(tab.actions.some((action) => ['查询', '重置'].includes(action.label))).toBe(false);\n",
+          "after": "\ndescribe('slab operations details', () => {\n  it('registers oversight details and withdrawal without expanding terminal grants', () => {\n    const page = fullFunctionCatalog\n      .flatMap((module) => module.menus)\n      .flatMap((menu) => menu.pages)\n      .find((item) => item.value === 'admin.slab-management')!;\n    expect(page.tabs.map((tab) => tab.label)).toEqual(['全部', '仓库中', '已上架', '已售完']);\n    expect(page.tabs.slice(1, 3).map((tab) => tab.actions.map((action) => action.label))).toEqual([\n      ['查看', '详情'],\n      ['查看', '详情', '下架'],\n    ]);\n    for (const tab of page.tabs.filter((tab) => !tab.value.endsWith('.all'))) {\n      expect(tab.actions.filter((action) => action.value.endsWith('.detail'))).toEqual([\n        { label: '详情', value: `${tab.value}.detail` },\n      ]);\n      expect(tab.actions.some((action) => ['查询', '重置'].includes(action.label))).toBe(false);\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -24444,6 +25184,36 @@
           "reason": "组合套装管理 V1.2 正式接入并沿用商品详情权限。",
           "before": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => [\n  { label: '查看', value: `${scope}.view` },\n",
           "after": "\nconst withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [\n  { label: '查看', value: `${scope}.view` },\n"
+        },
+        {
+          "before": "  storeCustomerManagement,\n} from './functionCatalogStoreData';\nimport { supplyChainProducts, supplyTypeModule } from './functionCatalogSupplyData';\nimport { expandLegacyScopedPermission } from './functionPermissionCompatibility';\n\n",
+          "after": "  storeCustomerManagement,\n} from './functionCatalogStoreData';\nimport { productPricing, supplyChainProducts, supplyTypeModule } from './functionCatalogSupplyData';\nimport { expandLegacyScopedPermission } from './functionPermissionCompatibility';\n\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      'admin.product-data-center.attribute-value.menu',\n      'admin.product-data-center.category-attribute-template.menu',\n      'admin.product-data-center.markup-configuration.menu',\n    ]);\n    const commonMenus = module.menus.filter((menu) => commonValues.has(menu.value));\n    const craftMenu = module.menus.find((menu) => menu.value === 'admin.product-data-center.finished-stock-craft.menu');\n    const slabMenu = module.menus.find((menu) => menu.value === 'admin.product-data-center.slab-base-data.menu');\n    const slabManagementMenu = module.menus.find((menu) => menu.value === 'admin.slab-management.menu');\n\n    return {\n      ...module,\n      label: '商品管理',\n      menus: [\n        {\n          label: '成品现货管理',\n          value: 'admin.finished-stock-management.menu',\n          direct: false,\n          pages: [\n            {\n              label: '成品现货管理页',\n              value: 'admin.finished-stock-management',\n              audiences: ['admin'],\n              actions: [{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }],\n              tabs: [\n                {\n                  label: '仓库中',\n                  value: 'admin.finished-stock-management.warehouse',\n                  actions: [\n                    { label: '查看', value: 'admin.finished-stock-management.warehouse.view' },\n                    { label: '上架', value: 'admin.finished-stock-management.warehouse.shelf' },\n                    { label: '编辑', value: 'admin.finished-stock-management.warehouse.edit' },\n                    { label: '删除', value: 'admin.finished-stock-management.warehouse.delete' },\n                  ],\n                },\n                {\n                  label: '已上架',\n                  value: 'admin.finished-stock-management.selling',\n                  actions: [\n                    { label: '查看', value: 'admin.finished-stock-management.selling.view' },\n                    { label: '下架', value: 'admin.finished-stock-management.selling.off-shelf' },\n                    { label: '编辑', value: 'admin.finished-stock-management.selling.edit' },\n                    { label: '删除', value: 'admin.finished-stock-management.selling.delete' },\n                  ],\n                },\n                {\n                  label: '已售完',\n                  value: 'admin.finished-stock-management.sold-out',\n                  actions: [\n                    { label: '查看', value: 'admin.finished-stock-management.sold-out.view' },\n                    { label: '详情', value: 'admin.finished-stock-management.sold-out.detail' },\n                  ],\n                },\n                {\n                  label: '回收站',\n                  value: 'admin.finished-stock-management.recycle',\n                  actions: [\n                    { label: '查看', value: 'admin.finished-stock-management.recycle.view' },\n                    { label: '清空回收站', value: 'admin.finished-stock-management.recycle.clear' },\n                    { label: '详情', value: 'admin.finished-stock-management.recycle.detail' },\n                    { label: '放回仓库', value: 'admin.finished-stock-management.recycle.restore' },\n                    { label: '彻底删除', value: 'admin.finished-stock-management.recycle.purge' },\n                  ],\n                },\n              ],\n            },\n          ],\n        },\n        {\n          label: '配件管理',\n          value: 'admin.accessory-management.menu',\n          direct: false,\n          pages: [\n            {\n              label: '配件管理页',\n              value: 'admin.accessory-management',\n              audiences: ['admin'],\n              actions: [{ label: '操作日志', value: 'admin.accessory-management.operation-log.view' }],\n              tabs: [\n                {\n                  label: '仓库中',\n                  value: 'admin.accessory-management.warehouse',\n                  actions: [\n                    { label: '查看', value: 'admin.accessory-management.warehouse.view' },\n                    { label: '上架', value: 'admin.accessory-management.warehouse.shelf' },\n                    { label: '编辑', value: 'admin.accessory-management.warehouse.edit' },\n                    { label: '删除', value: 'admin.accessory-management.warehouse.delete' },\n                  ],\n                },\n                {\n                  label: '已上架',\n                  value: 'admin.accessory-management.selling',\n                  actions: [\n                    { label: '查看', value: 'admin.accessory-management.selling.view' },\n                    { label: '下架', value: 'admin.accessory-management.selling.off-shelf' },\n                    { label: '编辑', value: 'admin.accessory-management.selling.edit' },\n                    { label: '删除', value: 'admin.accessory-management.selling.delete' },\n                  ],\n                },\n                {\n                  label: '已售完',\n                  value: 'admin.accessory-management.sold-out',\n                  actions: [\n                    { label: '查看', value: 'admin.accessory-management.sold-out.view' },\n                    { label: '详情', value: 'admin.accessory-management.sold-out.detail' },\n                  ],\n                },\n                {\n                  label: '回收站',\n                  value: 'admin.accessory-management.recycle',\n                  actions: [\n                    { label: '查看', value: 'admin.accessory-management.recycle.view' },\n                    { label: '清空回收站', value: 'admin.accessory-management.recycle.clear' },\n                    { label: '详情', value: 'admin.accessory-management.recycle.detail' },\n                    { label: '放回仓库', value: 'admin.accessory-management.recycle.restore' },\n                    { label: '彻底删除', value: 'admin.accessory-management.recycle.purge' },\n                  ],\n                },\n              ],\n            },\n          ],\n        },\n        ...(slabManagementMenu ? [slabManagementMenu] : []),\n        {\n          label: '商品公共基础数据',\n",
+          "after": "      'admin.product-data-center.attribute-value.menu',\n      'admin.product-data-center.category-attribute-template.menu',\n    ]);\n    const commonMenus = module.menus.filter((menu) => commonValues.has(menu.value));\n    return {\n      ...module,\n      label: '商品管理',\n      menus: [\n        ...[\n          ['finished-stock-management', '成品现货管理'],\n          ['accessory-management', '配件管理'],\n          ['slab-management', '大板管理'],\n        ].map(([key, label]) => {\n          const prefix = 'admin.' + key;\n          return {\n            label, value: prefix + '.menu', direct: false,\n            pages: [{\n              label: label + '页', value: prefix,\n              actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],\n              tabs: [['warehouse', '仓库中'], ['selling', '已上架'], ['sold-out', '已售完']].map(([state, tab]) => ({\n                label: tab, value: prefix + '.' + state,\n                actions: [\n                  { label: '详情', value: prefix + '.' + state + '.detail' },\n                  ...(state === 'selling' ? [{ label: '下架', value: prefix + '.selling.off-shelf' }] : []),\n                ],\n              })),\n            }],\n          };\n        }),\n        {\n          label: '商品公共基础数据',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "          pages: commonMenus.flatMap((menu) => menu.pages.map((page) => ({ ...page, thirdMenuLabel: menu.label }))),\n        },\n        ...(craftMenu\n          ? [\n              {\n                ...craftMenu,\n                label: '成品现货基础数据',\n                pages: craftMenu.pages.map((page) => ({ ...page, thirdMenuLabel: '工艺管理' })),\n              },\n            ]\n          : []),\n        ...(slabMenu ? [{ ...slabMenu, label: '大板基础数据' }] : []),\n      ],\n    };\n",
+          "after": "          pages: commonMenus.flatMap((menu) => menu.pages.map((page) => ({ ...page, thirdMenuLabel: menu.label }))),\n        },\n      ],\n    };\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  'store.price-configuration',\n  'admin.product-data-center',\n  'admin.supplier-supply-type-management',\n  'supply-chain.products',\n  'admin.supplier-management',\n  'admin.tenant.store-category-management',\n",
+          "after": "  'store.price-configuration',\n  'admin.product-data-center',\n  'supply-chain.products',\n  'supply-chain.product-pricing',\n  'supply-chain.supplier-supply-type-management',\n  'admin.supplier-management',\n  'admin.tenant.store-category-management',\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "          ...verifiedFunctionCatalog,\n          supplyChainProducts,\n          supplyTypeModule,\n        ]),\n",
+          "after": "          ...verifiedFunctionCatalog,\n          supplyChainProducts,\n          productPricing,\n          supplyTypeModule,\n        ]),\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -24710,6 +25480,18 @@
           "reason": "供应链成品现货、配件按规格允许超卖，已售完可编辑并手动恢复，回收站逐件反馈",
           "before": "            },\n            { label: '已售完', value: `${prefix}.sold-out`, actions: actions('sold-out', [['detail', '详情']]) },\n            {\n",
           "after": "            },\n            {\n              label: '已售完',\n              value: `${prefix}.sold-out`,\n              actions: actions('sold-out', key === 'slab-management' ? [['detail', '详情']] : [\n                ['edit', '编辑'],\n                ['restore', '放回仓库'],\n                ['shelf', '上架'],\n              ]),\n            },\n            {\n"
+        },
+        {
+          "before": "  label: '商品管理',\n  value: 'supply-chain.products',\n  audiences: ['supply-chain'],\n  menus: (['finished-stock-management', 'accessory-management', 'slab-management'] as const).map((key) => {\n    const prefix = `supply-chain.${key}`;\n    const actions = (tab: string, entries: [string, string][]): FunctionAction[] =>\n      entries.map(([value, label]) => ({ label, value: `${prefix}.${tab}.${value}` }));\n",
+          "after": "  label: '商品管理',\n  value: 'supply-chain.products',\n  audiences: ['supply-chain'],\n  menus: [...(['finished-stock-management', 'accessory-management', 'slab-management'] as const).map((key): FunctionModule['menus'][number] => {\n    const prefix = `supply-chain.${key}`;\n    const actions = (tab: string, entries: [string, string][]): FunctionAction[] =>\n      entries.map(([value, label]) => ({ label, value: `${prefix}.${tab}.${value}` }));\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      ],\n    };\n  }),\n};\nexport const supplyTypeModule: FunctionModule = {\n  label: '供应商供货类型管理',\n  value: 'admin.supplier-supply-type-management',\n  audiences: ['admin'],\n  menus: [\n    {\n      value: 'admin.supplier-supply-type-management.menu',\n      direct: true,\n      pages: [\n        {\n          label: '供应商供货类型管理',\n          value: 'admin.supplier-supply-type-management',\n          tabs: [],\n          actions: [\n            ['create', '新增'],\n            ['edit', '编辑'],\n            ['toggle-status', '停用/启用'],\n            ['delete', '删除'],\n          ].map(([action, label]) => ({ label, value: `admin.supplier-supply-type-management.${action}` })),\n        },\n      ],\n    },\n  ],\n};\n",
+          "after": "      ],\n    };\n  }),\n      {\n        label: '成品现货基础数据',\n        value: 'supply-chain.product-data-center.finished-stock-craft.menu',\n        direct: false,\n        pages: [\n          {\n            label: '成品现货工艺管理页',\n            thirdMenuLabel: '工艺管理',\n            value: 'supply-chain.product-data-center.finished-stock-craft',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.finished-stock-craft.create' },\n              { label: '编辑', value: 'supply-chain.product-data-center.finished-stock-craft.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.finished-stock-craft.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.finished-stock-craft.delete' },\n            ],\n            tabs: [],\n          },\n        ],\n      },\n      {\n        label: '大板基础数据',\n        value: 'supply-chain.product-data-center.slab-base-data.menu',\n        direct: false,\n        pages: [\n          {\n            label: '品种管理页',\n            value: 'supply-chain.product-data-center.slab-variety',\n            thirdMenuLabel: '品种管理',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.slab-variety.create' },\n              { label: '编辑', value: 'supply-chain.product-data-center.slab-variety.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-variety.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.slab-variety.delete' },\n            ],\n            tabs: [],\n          },\n          {\n            label: '产地管理页',\n            value: 'supply-chain.product-data-center.slab-origin',\n            thirdMenuLabel: '产地管理',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.slab-origin.create' },\n              { label: '编辑', value: 'supply-chain.product-data-center.slab-origin.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-origin.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.slab-origin.delete' },\n            ],\n            tabs: [],\n          },\n          {\n            label: '纹理管理页',\n            value: 'supply-chain.product-data-center.slab-texture',\n            thirdMenuLabel: '纹理管理',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.slab-texture.create' },\n              { label: '别名', value: 'supply-chain.product-data-center.slab-texture.manage-aliases' },\n              { label: '编辑', value: 'supply-chain.product-data-center.slab-texture.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-texture.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.slab-texture.delete' },\n            ],\n            tabs: [],\n          },\n          {\n            label: '色系管理页',\n            value: 'supply-chain.product-data-center.slab-color',\n            thirdMenuLabel: '色系管理',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.slab-color.create' },\n              { label: '色系分类管理', value: 'supply-chain.product-data-center.slab-color.manage-categories' },\n              { label: '编辑', value: 'supply-chain.product-data-center.slab-color.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-color.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.slab-color.delete' },\n            ],\n            tabs: [],\n          },\n          {\n            label: '等级管理页',\n            value: 'supply-chain.product-data-center.slab-grade',\n            thirdMenuLabel: '等级管理',\n            actions: [\n              { label: '新增', value: 'supply-chain.product-data-center.slab-grade.create' },\n              { label: '排序', value: 'supply-chain.product-data-center.slab-grade.sort' },\n              { label: '编辑', value: 'supply-chain.product-data-center.slab-grade.edit' },\n              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-grade.toggle-status' },\n              { label: '删除', value: 'supply-chain.product-data-center.slab-grade.delete' },\n            ],\n            tabs: [],\n          },\n        ],\n      },\n  ],\n};\nexport const supplyTypeModule: FunctionModule = {\n  label: '供应商供货类型管理',\n  value: 'supply-chain.supplier-supply-type-management',\n  audiences: ['supply-chain'],\n  menus: [\n    {\n      value: 'supply-chain.supplier-supply-type-management.menu',\n      direct: true,\n      pages: [\n        {\n          label: '供应商供货类型管理',\n          value: 'supply-chain.supplier-supply-type-management',\n          tabs: [],\n          actions: [\n            ['create', '新增'],\n            ['edit', '编辑'],\n            ['toggle-status', '停用/启用'],\n            ['delete', '删除'],\n          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),\n        },\n      ],\n    },\n  ],\n};\n\nexport const productPricing: FunctionModule = {\n  label: '商品定价',\n  value: 'supply-chain.product-pricing',\n  audiences: ['supply-chain'],\n  menus: [\n    ...[\n      ['finished-stock-pricing', '成品现货定价'],\n      ['accessory-pricing', '配件定价'],\n      ['slab-pricing', '大板定价'],\n    ].map(([key, label]) => {\n      const prefix = 'supply-chain.' + key;\n      return {\n        value: prefix + '.menu', label, direct: false,\n        pages: [{\n          label: label + '页', value: prefix, actions: [],\n          tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({\n            label: tab, value: prefix + '.' + status,\n            actions: [\n              ...(key === 'slab-pricing' ? [{ label: '批量定价', value: prefix + '.' + status + '.batch-price' }] : []),\n              { label: '定价', value: prefix + '.' + status + '.price' },\n            ],\n          })),\n        }],\n      };\n    }),\n    ...[['store-level-coefficient', '门店级别价格系数', 'edit', '编辑'], ['guide-price-setting', '指导价设置', 'save', '保存']]\n      .map(([key, label, action, button]) => {\n        const prefix = 'supply-chain.product-pricing.' + key;\n        return {\n          label, value: prefix + '.menu', direct: false,\n          pages: [{ label: label + '页', value: prefix, tabs: [], actions: [{ label: button, value: prefix + '.' + action }] }],\n        };\n      }),\n  ],\n};\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -24740,6 +25522,12 @@
           "after": "  delete: 'delete',\n};\n\nexport const expandLegacyScopedPermission = (permission: string) => {\n  const productGlobal = expandLegacyProductGlobalPermission(permission);\n  if (productGlobal) return productGlobal;\n  const categorySortPrefix = ['finished', 'accessory']\n    .map((scope) => `admin.product-data-center.category.${scope}`)\n    .find((prefix) => permission === `${prefix}.move-up` || permission === `${prefix}.move-down`);\n  if (categorySortPrefix) return [`${categorySortPrefix}.sort`];\n",
           "stage": "before-migrations",
           "reason": "用户授权V1.4：发布/商品中心提升页面全局，全部仅查看，保留状态权限；无上架权限隐藏字段且新增入库/编辑保留状态。"
+        },
+        {
+          "before": "export const expandLegacyScopedPermission = (permission: string) => {\n  permission = canonicalBatchPermission(permission);\n  const productGlobal = expandLegacyProductGlobalPermission(permission);\n  if (productGlobal) return productGlobal;\n",
+          "after": "export const expandLegacyScopedPermission = (permission: string) => {\n  permission = canonicalBatchPermission(permission);\n  if (/^admin\\.(finished-stock|accessory|slab)-management\\.(?:warehouse|selling|sold-out|recycle)\\.(?:shelf|edit|price|delete|purge|restore|clear)$/.test(permission)) {\n    return [];\n  }\n  const productGlobal = expandLegacyProductGlobalPermission(permission);\n  if (productGlobal) return productGlobal;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -25129,6 +25917,18 @@
           "reason": "任务 029 供应链验收反馈，商品编辑与现有上下架操作分开。",
           "before": "  return releaseTemporaryMedia('/admin/slabs/images', mediaId);\n}\n\nexport function updateSlab(id: number, payload: SlabPayload) {\n  return request<SlabRecord>(`/admin/slabs/${id}`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n",
           "after": "  return releaseTemporaryMedia('/admin/slabs/images', mediaId);\n}\n\nexport function updateSlab(id: number, payload: Omit<SlabPayload, 'status'> & { status?: SlabStatus }) {\n  return request<SlabRecord>(`/admin/slabs/${id}`, {\n    method: 'PUT',\n    body: JSON.stringify(payload),\n"
+        },
+        {
+          "before": "import type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\n",
+          "after": "import type { PricingProgress } from '@/services/catalogPricing';\nimport type { ProductUpstreamState } from '@/services/productUpstreamStates';\nimport type { WarehouseEntryInformation } from './warehouseEntry';\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "}\n\nexport interface SlabRecord extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "after": "}\n\nexport interface SlabRecord extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },
@@ -25237,7 +26037,15 @@
     },
     "src/services/storeLevels.ts": {
       "content": "2998bb28b818a242040df7f906058c1c0b3d0f47dc88153c025c1dcc8c472657",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "before": "export const previewStoreLevelDelete = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/delete-preview`);\nexport const deleteStoreLevel = (id: number) => request<boolean>(`/admin/store-levels/${id}`, { method: 'DELETE' });\n",
+          "after": "export const previewStoreLevelDelete = (id: number) => request<PriceImpact>(`/admin/store-levels/${id}/delete-preview`);\nexport const deleteStoreLevel = (id: number) => request<boolean>(`/admin/store-levels/${id}`, { method: 'DELETE' });\n\nexport const listStoreLevelCoefficients = () => request<StoreLevelRecord[]>('/admin/store-levels/coefficients');\nexport const updateStoreLevelCoefficients = (id: number, { coefficients, previousCoefficients }: StoreLevelPayload) =>\n  request<StoreLevelRecord>('/admin/store-levels/' + id + '/coefficients', {\n    method: 'PUT', body: JSON.stringify({ coefficients, previousCoefficients }),\n  });\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        }
+      ]
     },
     "src/services/storePriceRules.ts": {
       "content": "3afe7111c20c200fbb1984a9f6fd4ca1e39ab56e3ec1c277eb9378f60a830711",
@@ -26282,6 +27090,12 @@
           "before": "<t-icon v-else name=\"delete\" aria-hidden=\"true\" />",
           "after": "<t-icon name=\"delete\" aria-hidden=\"true\" />",
           "stage": "before-migrations"
+        },
+        {
+          "before": "                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'admin', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n                    <t-tag v-if=\"p.soldOut\" theme=\"warning\" variant=\"light\">已售完</t-tag>\n",
+          "after": "                  <div class=\"basket-product-info\">\n                    <div class=\"product-name\">{{ p.name }}</div>\n                    <ProductUpstreamTags v-if=\"p.operationsUnavailableState\" :states=\"[{ source: 'supply-chain', state: p.operationsUnavailableState }]\" />\n                    <t-tag v-if=\"p.addedToStore\" theme=\"primary\" variant=\"light\">已加入门店</t-tag>\n                    <t-tag v-if=\"p.soldOut\" theme=\"warning\" variant=\"light\">已售完</t-tag>\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },

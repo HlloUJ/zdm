@@ -26,6 +26,9 @@ const legacyAttributeActionMap: Record<string, string> = {
 
 export const expandLegacyScopedPermission = (permission: string) => {
   permission = canonicalBatchPermission(permission);
+  if (/^admin\.(finished-stock|accessory|slab)-management\.(?:warehouse|selling|sold-out|recycle)\.(?:shelf|edit|price|delete|purge|restore|clear)$/.test(permission)) {
+    return [];
+  }
   const productGlobal = expandLegacyProductGlobalPermission(permission);
   if (productGlobal) return productGlobal;
   const categorySortPrefix = ['finished', 'accessory']

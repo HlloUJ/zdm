@@ -86,7 +86,7 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
 
   @Override
   public String effectiveState(boolean supply) {
-    if (supply && "recycle".equals(getSourceStatus())) { return "recycle"; }
+    if ("recycle".equals(getSourceStatus())) { return "recycle"; }
     return super.effectiveState(supply);
   }
 

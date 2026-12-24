@@ -24,7 +24,7 @@
       </span>
       <span class="cashier-specs__price">
         <span class="number cashier-specs__amount">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>
-        <span v-if="spec.stock === 0"> 不可售</span>
+        <span v-if="spec.stock === 0 && !spec.allowOversell"> 不可售</span>
       </span>
     </li>
   </ul>

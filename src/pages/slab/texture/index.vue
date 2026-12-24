@@ -213,7 +213,7 @@ type ConfirmType = 'enable' | 'disable' | 'delete';
 const operations = useOperationPreflight();
 const preparation = useContentRequest();
 operations.onInvalidate(preparation.cancel);
-const prefix = 'admin.product-data-center.slab-texture';
+const prefix = 'supply-chain.product-data-center.slab-texture';
 const user = computed(() => getLoginUser());
 const canCreate = computed(() => hasPermission(user.value, `${prefix}.create`));
 const canEdit = computed(() => hasPermission(user.value, `${prefix}.edit`));

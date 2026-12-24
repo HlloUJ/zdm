@@ -97,6 +97,13 @@ for (const [client, path, resource] of surfaces) {
       await page.goto(`${path}?tab=${tab}`);
       const main = page.getByRole('main');
       const button = main.getByRole('button', { name: '批量删除', exact: true });
+      if (client === 'admin') {
+        await expect(main.locator('tbody tr')).toHaveCount(3);
+        await expect(button).toHaveCount(0);
+        await expect(main.getByText('删除',{exact:true})).toHaveCount(0);
+        await expect(main.locator('thead .t-checkbox')).toHaveCount(0);
+        return;
+      }
       await expect(button).toBeDisabled();
       await expect(main.locator('tbody tr')).toHaveCount(3);
       await main.locator('thead .t-checkbox__input').click();
@@ -184,9 +191,9 @@ for (const [client, path, resource] of surfaces) {
     const main = page.getByRole('main');
     await expect(main.locator('tbody tr')).toHaveCount(2);
     await expect(main.getByRole('button', { name: '批量删除', exact: true })).toHaveCount(0);
-    await expect(
-      main.locator('tbody tr').filter({ hasText: '受限商品0' }).getByText('删除', { exact: true }),
-    ).toBeVisible();
+    const deletion = main.locator('tbody tr').filter({ hasText: '受限商品0' }).getByText('删除', { exact: true });
+    if (client === 'admin') await expect(deletion).toHaveCount(0);
+    else await expect(deletion).toBeVisible();
     await expect(
       main.locator('tbody tr').filter({ hasText: '受限商品1' }).getByText('删除', { exact: true }),
     ).toHaveCount(0);
@@ -205,6 +212,7 @@ for (const scenario of ['unknown-result', 'refresh-failure', 'duplicate-confirm'
         JSON.stringify({
           id: 1,
           name: '异常验证',
+          clientCode: 'supply-chain',
           roles: ['SUPER_ADMIN'],
           permissions: ['all'],
           dataPermission: 'all',
@@ -228,7 +236,7 @@ for (const scenario of ['unknown-result', 'refresh-failure', 'duplicate-confirm'
                   id: 71,
                   name: '异常测试商品',
                   status: 'warehouse',
-                  sourceStatus: 'selling',
+                  sourceStatus: 'warehouse',
                   totalStock: 2,
                   attributes: [],
                   variants: [],
@@ -250,7 +258,7 @@ for (const scenario of ['unknown-result', 'refresh-failure', 'duplicate-confirm'
         ? route.fulfill({ status: 500, json: { code: 500, message: '响应中断' } })
         : route.fulfill({ json: { code: 0, data: { total: 1, successCount: 1, failureCount: 0, failures: [] } } });
     });
-    await page.goto('/finished-stock-management?tab=warehouse');
+    await page.goto('/supply-chain/finished-stock-management?tab=warehouse');
     const main = page.getByRole('main');
     await expect(main.getByText('异常测试商品', { exact: true })).toBeVisible();
     await main.locator('thead .t-checkbox__input').click();

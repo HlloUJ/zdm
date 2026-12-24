@@ -1,3 +1,4 @@
+import type { PricingProgress } from '@/services/catalogPricing';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from './warehouseEntry';
 import { ApiError, request } from './http';
@@ -30,7 +31,7 @@ export interface SlabOffShelfRecord {
   offShelvedByAccountId?: number;
 }
 
-export interface SlabRecord extends WarehouseEntryInformation {
+export interface SlabRecord extends PricingProgress, WarehouseEntryInformation {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 

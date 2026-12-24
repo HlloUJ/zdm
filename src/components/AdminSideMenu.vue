@@ -147,6 +147,8 @@ const baseInfoPaths = new Set([
   '/accessory-category',
   '/finished-stock-attribute',
   '/accessory-attribute',
+]);
+const supplyProductPaths = new Set([
   '/slab-variety',
   '/slab-origin',
   '/slab-texture',
@@ -172,6 +174,9 @@ watch(
     if (tenantManagementPaths.has(route.path)) requiredExpandedMenus.push('tenant-management');
     if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');
     if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');
+    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');
+    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||
+        route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');
     if (
       route.path === '/product-category' ||
       route.path === '/product-attribute' ||

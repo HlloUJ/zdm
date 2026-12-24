@@ -1,3 +1,4 @@
+import type { PricingProgress } from '@/services/catalogPricing';
 import type { CatalogSpecTask } from '@/services/catalogSpecChanges';
 import type { CatalogSpecHistory } from '@/services/catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
@@ -55,6 +56,8 @@ export interface TabConfig {
   count?: number;
 }
 export interface FilterState {
+  pricingStatus?: string;
+  productStatus?: string;
   keyword: string;
   category: string;
   supplier: string;
@@ -63,7 +66,7 @@ export interface PaginationState {
   current: number;
   pageSize: number;
 }
-export interface StockItem extends WarehouseEntryInformation, CatalogSpecHistory {
+export interface StockItem extends PricingProgress, WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
@@ -156,6 +159,7 @@ export interface SpecRow extends TableRowData {
     number,
     {
       coefficient: string;
+      exactCoefficient?: number;
       price: string;
       priceSource?: 'auto' | 'manual';
       sourceConfigurationId?: number;

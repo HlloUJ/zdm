@@ -6,8 +6,9 @@ import { installAdminApiMocks as installAccessoryApiMocks } from './accessory-ap
 import { expectOfficialLayout } from './filter-layout-assertions';
 
 // Accessory route wrappers reuse these exact existing query implementations.
-// Include all three new routes in the same viewport/overlap assertions.
+// Include catalog, pricing and store routes in the same viewport/overlap assertions.
 const sharedQuerySources: Record<string, string> = {
+  '/supply-chain/accessory-pricing': 'src/pages/finished-stock/management/index.vue',
   '/accessory-management': 'src/pages/finished-stock/management/index.vue',
   '/supply-chain/accessory-management': 'src/pages/finished-stock/supply-chain/index.vue',
   '/store/accessory-management': 'src/pages/finished-stock/store/index.vue',
@@ -29,7 +30,10 @@ for (const route of routes) {
   test(`shared query layout preserves desktop and adapts without overlap on ${route}`, async ({ page }) => {
     await page.addInitScript((route) => {
       const store = route.startsWith('/store/') || route === '/store-category-management';
-      const clientCode = route.includes('supply-chain') || route === '/supplier-management' ? 'supply-chain' : 'admin';
+      const clientCode = route.includes('supply-chain') || [
+        '/supplier-management', '/supplier-supply-type-management', '/finished-stock-craft', '/slab-origin',
+        '/slab-variety', '/slab-grade', '/slab-texture', '/slab-color', '/markup-configuration',
+      ].includes(route) ? 'supply-chain' : 'admin';
       localStorage.setItem('zdm-admin-token', 'dev-token');
       localStorage.setItem(
         'zdm-admin-user',
@@ -44,7 +48,7 @@ for (const route of routes) {
         }),
       );
     }, route);
-    if (route.includes('accessory-management')) await installAccessoryApiMocks(page);
+    if (route.includes('accessory-management') || route.includes('accessory-pricing')) await installAccessoryApiMocks(page);
     else await installAdminApiMocks(page);
     await page.goto(productWarehouseUrl(route));
     const forms = page.locator('.t-form.zdm-admin-filter-form:visible');

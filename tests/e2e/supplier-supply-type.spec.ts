@@ -6,7 +6,7 @@ test('confirms status changes, reports feedback, and formats creation time', asy
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem(
       'zdm-admin-user',
-      JSON.stringify({ id: 1, name: '韩健', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
+      JSON.stringify({ clientCode: 'supply-chain', id: 1, name: '韩健', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
     );
   });
   await installAdminApiMocks(page);

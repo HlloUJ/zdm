@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 1,
+        clientCode: 'supply-chain', id: 1,
         name: '韩健',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
@@ -75,11 +75,11 @@ test('hides texture operations without operation permissions', async ({ page }) 
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 22,
+        clientCode: 'supply-chain', id: 22,
         name: '纹理只读管理员',
         phone: '15926620022',
         roles: ['SLAB_TEXTURE_VIEWER'],
-        permissions: ['admin.product-data-center.slab-texture.view'],
+        permissions: ['supply-chain.product-data-center.slab-texture.view'],
         dataPermission: 'all',
       }),
     ),

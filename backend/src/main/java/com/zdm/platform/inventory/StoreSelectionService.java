@@ -185,7 +185,7 @@ public class StoreSelectionService {
   private static String code(String reason) {
     if (reason.contains("已加入门店")) { return "ALREADY_IN_STORE"; }
     if (reason.contains("售完")) { return "SOLD_OUT"; }
-    if (reason.startsWith("该商品已被运营")) { return "SOURCE_UNAVAILABLE"; }
+    if (reason.startsWith("该商品已被供应链") || reason.startsWith("该商品已被运营")) { return "SOURCE_UNAVAILABLE"; }
     if (reason.contains("权限")) { return "NO_TYPE_PERMISSION"; }
     if (reason.contains("价格")) { return "PRICE_INCOMPLETE"; }
     return "ITEM_UNAVAILABLE";

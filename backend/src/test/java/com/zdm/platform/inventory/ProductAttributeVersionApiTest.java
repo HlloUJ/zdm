@@ -156,7 +156,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
         SELECT CONCAT(store_id,':',task_state,':',handled) FROM catalog_spec_tasks
         WHERE product_kind=? AND product_id=? ORDER BY store_id,sku_id
         """, String.class, scope, id);
-    assertThat(states).containsExactly("0:removed:1", "0:removed:1", "99014:removed:1", "99014:removed:1");
+    assertThat(states).containsExactly("99014:removed:1", "99014:removed:1");
     var storeSnapshot = json.readTree(jdbc.queryForObject("""
         SELECT snapshot FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=99014 AND sku_id=?
         """, String.class, scope, id, sku));
