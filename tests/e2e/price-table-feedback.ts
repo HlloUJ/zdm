@@ -75,7 +75,8 @@ export async function expectSupplySpecTableWidths(table: Locator) {
   await expectSpecTableFillsContainer(table);
   await expectOversellColumnFits(table);
   const available = await table.locator('.t-table__content').evaluate((content) => content.clientWidth);
-  const switchWidth = await table.getByRole('columnheader', { name: '允许超卖' }).evaluate((th) => th.offsetWidth);
+  const switchWidth = await table.getByRole('columnheader', { name: '允许超卖' })
+    .evaluate((th) => Math.round(th.getBoundingClientRect().width));
   const overflow = Math.max(0, intrinsic - available);
   expect(intrinsic - switchWidth).toBeLessThanOrEqual(available);
   const tableEdges = () =>
