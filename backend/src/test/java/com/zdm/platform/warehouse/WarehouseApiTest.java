@@ -1,0 +1,342 @@
+package com.zdm.platform.warehouse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zdm.platform.SupplyChainTestSession;
+import com.zdm.platform.auth.AuthAccountMapper;
+import com.zdm.platform.security.SessionTokenService;
+import com.zdm.platform.support.MySqlTestDatabase;
+import com.zdm.platform.support.SpringContainerTestSupport;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+@Transactional
+class WarehouseApiTest extends SpringContainerTestSupport {
+  private static final String PATH = "/api/admin/warehouses";
+  private static final String PREFIX = "supply-chain.warehouse-management.";
+  private static final String VIEW = PREFIX + "view";
+  private static final String WITHOUT_DELETE = String.join(",", VIEW, PREFIX + "create", PREFIX + "edit", PREFIX + "toggle-status");
+  private static final String ALL = WITHOUT_DELETE + "," + PREFIX + "delete";
+  private static final String PROFILE = """
+      {"name":" 广州中心仓 ","code":" GZ-01 ","regionCode":"440113","region":"广东省广州市番禺区",
+       "detailAddress":" 南村镇工业路1号 ","manager":"李经理",
+       "contactPhone":"020-12345678","remark":"南门","createdByAccountId":99,
+       "createdAt":"2001-01-01T00:00:00","status":"disabled","storeId":99,"tenantId":99}
+      """;
+  @Container
+  private static final MySQLContainer<?> MYSQL = MySqlTestDatabase.create()
+      .withDatabaseName("zdm_warehouse_test").withUsername("test").withPassword("test");
+
+  @DynamicPropertySource
+  static void database(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+    registry.add("spring.datasource.username", MYSQL::getUsername);
+    registry.add("spring.datasource.password", MYSQL::getPassword);
+    registry.add("zdm.media.storage-path", () -> System.getProperty("java.io.tmpdir") + "/zdm-warehouse-test");
+  }
+
+  @Autowired private MockMvc mvc;
+  @Autowired private SqlSessionTemplate sqlSession;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private ObjectMapper json;
+  @Autowired private AuthAccountMapper accounts;
+  @Autowired private SessionTokenService sessions;
+  private String token;
+
+  @BeforeEach
+  void login() {
+    token = "Bearer " + SupplyChainTestSession.create(jdbc, accounts, sessions);
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL);
+  }
+
+  private JsonNode create() throws Exception {
+    var response = mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("广州中心仓"))
+        .andExpect(jsonPath("$.data.code").value("GZ-01"))
+        .andExpect(jsonPath("$.data.regionCode").value("440113"))
+        .andExpect(jsonPath("$.data.region").value("广东省广州市番禺区"))
+        .andExpect(jsonPath("$.data.detailAddress").value("南村镇工业路1号"))
+        .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区南村镇工业路1号"))
+        .andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1))
+        .andExpect(jsonPath("$.data.createdByName").value(jdbc.queryForObject(
+            "SELECT display_name FROM accounts WHERE id=1", String.class)))
+        .andReturn().getResponse();
+    var data = json.readTree(response.getContentAsByteArray()).get("data");
+    assertThat(data.path("createdAt").asText()).isNotBlank().doesNotStartWith("2001");
+    return data;
+  }
+
+  @Test
+  void profileAndStatusCannotOverwriteEachOtherOrCreationMetadata() throws Exception {
+    JsonNode first = create();
+    String item = PATH + "/" + first.get("id").asLong();
+    mvc.perform(get(item + "/status-check").header("Authorization", token))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("enabled"));
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "code"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(org.hamcrest.Matchers.containsInAnyOrder(
+            "仓库名称已存在", "仓库编号已存在")));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"disabled\",\"address\":\"忽略\"}")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.address").value("广东省广州市番禺区南村镇工业路1号"));
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", "").replace("disabled", "enabled").replace("李经理", "张经理")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.manager").value("张经理"))
+        .andExpect(jsonPath("$.data.remark").value(""))
+        .andExpect(jsonPath("$.data.status").value("disabled"))
+        .andExpect(jsonPath("$.data.createdAt").value(first.get("createdAt").asText()))
+        .andExpect(jsonPath("$.data.createdByAccountId").value(1));
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"enabled\"}")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("enabled"))
+        .andExpect(jsonPath("$.data.manager").value("张经理"));
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南村镇工业路1号", " "))).andExpect(status().isBadRequest());
+    mvc.perform(patch(item + "/status").header("Authorization", token).contentType("application/json")
+        .content("{\"status\":\"unknown\"}")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void regionStreetAndContactsAreRequiredOnCreateAndEditAndRemarksCanUse200Characters() throws Exception {
+    var form = json.readValue(PROFILE, com.fasterxml.jackson.databind.node.ObjectNode.class);
+    form.put("regionCode", "4401").put("detailAddress", " ").put("manager", "  ").put("contactPhone", "");
+    form.put("remark", "字".repeat(201));
+    String tooLong = json.writeValueAsString(form);
+    JsonNode created = create();
+    String item = PATH + "/" + created.get("id").asLong();
+    for (var request : java.util.List.of(post(PATH), post(PATH + "/profile-check"))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(tooLong))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "name", "code", "regionCode", "detailAddress", "manager", "contactPhone", "remark")));
+    }
+    for (var request : java.util.List.of(put(item), post(PATH + "/profile-check").param("id", created.get("id").asText()))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(tooLong))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "regionCode", "detailAddress", "manager", "contactPhone", "remark")));
+    }
+    String full = "仓".repeat(200);
+    mvc.perform(put(item).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", full).replace("440113", "440605")
+            .replace("广东省广州市番禺区", "广东省佛山市南海区").replace("南村镇工业路1号", "桂城街道2号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.address").value("广东省佛山市南海区桂城街道2号"));
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].remark").value(full))
+        .andExpect(jsonPath("$.data[0].regionCode").value("440605"))
+        .andExpect(jsonPath("$.data[0].detailAddress").value("桂城街道2号"));
+  }
+
+  @Test
+  void profileChecksNeverWriteAndEditsCombineBothConflictsWithMissingFields() throws Exception {
+    String check = PATH + "/profile-check";
+    mvc.perform(post(check).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(true));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_warehouses", Integer.class)).isZero();
+    String id = create().get("id").asText();
+    mvc.perform(post(check).param("id", id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("南门", "不应写入"))).andExpect(status().isOk());
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('佛山仓','FS','地址',1),('深圳仓','SZ','地址',1)
+        """);
+    String mixed = """
+        {"code":" SZ ","name":" 佛山仓 ","regionCode":"","region":"","manager":" ","contactPhone":""}
+        """;
+    for (var request : java.util.List.of(put(PATH + "/" + id), post(check).param("id", id))) {
+      mvc.perform(request.header("Authorization", token).contentType("application/json").content(mixed))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "name", "code", "regionCode", "detailAddress", "manager", "contactPhone")))
+          .andExpect(jsonPath("$.fieldErrors[*].message").value(org.hamcrest.Matchers.containsInAnyOrder(
+              "仓库名称已存在", "仓库编号已存在", "请选择省市区", "请输入详细地址", "请输入仓库负责人", "请输入联系电话")));
+    }
+    mvc.perform(put(PATH + "/" + id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("广州中心仓", "佛山仓").replace("GZ-01", "SZ")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder("name", "code")));
+    mvc.perform(post(check).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace(" GZ-01 ", " ")))
+        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors[*].message")
+            .value(org.hamcrest.Matchers.containsInAnyOrder("请输入仓库编号", "仓库名称已存在")));
+    assertThat(jdbc.queryForObject("SELECT remark FROM supply_warehouses WHERE id=?", String.class, id))
+        .isEqualTo("南门");
+  }
+
+  @Test
+  void oldAddressIsReadableWithoutGuessingTheRegionAndCanBeCompletedOnEdit() throws Exception {
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('旧仓','OLD','原地址南门3号',1)
+        """);
+    long id = jdbc.queryForObject("SELECT id FROM supply_warehouses WHERE code='OLD'", Long.class);
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].address").value("原地址南门3号"))
+        .andExpect(jsonPath("$.data[0].detailAddress").value("原地址南门3号"))
+        .andExpect(jsonPath("$.data[0].regionCode").doesNotExist());
+    mvc.perform(put(PATH + "/" + id).header("Authorization", token).contentType("application/json")
+        .content(PROFILE.replace("GZ-01", "OLD").replace("南村镇工业路1号", "原地址南门3号")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.address").value("广东省广州市番禺区原地址南门3号"));
+  }
+
+  @Test
+  void checksNamesOnCreateAndRenameIncludingDisabledRowsAndExcludesTheCurrentId() throws Exception {
+    long first = create().get("id").asLong();
+    jdbc.update("UPDATE supply_warehouses SET status='disabled' WHERE id=?", first);
+    String other = PROFILE.replace("GZ-01", "GZ-02");
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(other))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "name"))
+        .andExpect(jsonPath("$.message").value("仓库名称已存在"));
+    String unique = other.replace("广州中心仓", "佛山中心仓");
+    var response = mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(unique))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    String second = PATH + "/" + json.readTree(response.getContentAsByteArray()).at("/data/id").asLong();
+    mvc.perform(put(second).header("Authorization", token).contentType("application/json").content(other))
+        .andExpect(status().isBadRequest()).andExpect(header().string("X-Zdm-Invalid-Field", "name"));
+    mvc.perform(put(second).header("Authorization", token).contentType("application/json").content(unique))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value("佛山中心仓"));
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void concurrentCreatesWithTheSameNameOnlyPersistOnce() throws Exception {
+    var ready = new CountDownLatch(2);
+    try (var workers = Executors.newFixedThreadPool(2)) {
+      var calls = java.util.List.of("RACE-1", "RACE-2").stream().map(code -> workers.submit(() -> {
+        ready.countDown();
+        assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+        return mvc.perform(post(PATH).header("Authorization", token).contentType("application/json")
+            .content(PROFILE.replace("广州中心仓", "并发仓").replace("GZ-01", code))).andReturn().getResponse();
+      })).toList();
+      var first = calls.get(0).get(15, TimeUnit.SECONDS);
+      var second = calls.get(1).get(15, TimeUnit.SECONDS);
+      assertThat(java.util.List.of(first.getStatus(), second.getStatus())).containsExactlyInAnyOrder(200, 400);
+      assertThat((first.getStatus() == 400 ? first : second).getHeader("X-Zdm-Invalid-Field")).isEqualTo("name");
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM supply_warehouses WHERE name='并发仓'", Integer.class)).isOne();
+    } finally {
+      jdbc.update("DELETE FROM supply_warehouses WHERE code IN ('RACE-1','RACE-2')");
+    }
+  }
+
+  @Test
+  void deletionRechecksPermissionAndOnlyRemovesTheChosenIdEvenForIdenticalLegacyNames() throws Exception {
+    long id = create().get("id").asLong();
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id)
+        VALUES ('广州中心仓','OLD-01','原地址',1)
+        """);
+    String item = PATH + "/" + id;
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.code").value("GZ-01"));
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", WITHOUT_DELETE);
+    sqlSession.clearCache();
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", ALL);
+    sqlSession.clearCache();
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data").value(true));
+    mvc.perform(delete(item).header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(item + "/delete-check").header("Authorization", token)).andExpect(status().isBadRequest());
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("OLD-01")));
+  }
+
+  @Test
+  void sortsByCreationTimeThenIdAndScopesBothReadsAndWrites() throws Exception {
+    create();
+    jdbc.update("""
+        INSERT INTO supply_warehouses (name,code,address,created_by_account_id,created_at) VALUES
+        ('仓B','B','佛山',2,'2021-01-01'),('仓C','C','广州',1,'2021-01-01'),('仓D','D','广州',1,'2020-01-01')
+        """);
+    long other = jdbc.queryForObject("SELECT id FROM supply_warehouses WHERE code='B'", Long.class);
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("GZ-01", "C", "B", "D")));
+    // JDBC fixture changes share the test transaction with MyBatis. Start each changed
+    // permission scenario with a fresh session cache, as in separate HTTP requests.
+    jdbc.update("UPDATE employees SET data_permission='self' WHERE id=990000");
+    sqlSession.clearCache();
+    assertThat(sessions.authenticate(token.substring(7)).dataPermission()).isEqualTo("self");
+    mvc.perform(get(PATH).param("createdByAccountId", "2").header("Authorization", token)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[*].code").value(org.hamcrest.Matchers.contains("GZ-01", "C", "D")));
+    mvc.perform(get(PATH + "/" + other + "/status-check").header("Authorization", token))
+        .andExpect(status().isForbidden());
+    mvc.perform(get(PATH + "/" + other + "/delete-check").header("Authorization", token))
+        .andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/" + other).header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(put(PATH + "/" + other).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(PATH + "/profile-check").param("id", Long.toString(other)).header("Authorization", token)
+        .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+    mvc.perform(patch(PATH + "/" + other + "/status").header("Authorization", token)
+        .contentType("application/json").content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+    assertThat(jdbc.queryForObject("SELECT status FROM supply_warehouses WHERE id=?", String.class, other))
+        .isEqualTo("enabled");
+  }
+
+  @Test
+  void requiresSupplyChainTerminalAndRoleGrants() throws Exception {
+    var admin = accounts.findLatestEnabledByAccountId(1L);
+    assertThat(admin.getClientCode()).isEqualTo("admin");
+    assertThat(admin.getIdentityType()).isEqualTo("platform_admin");
+    String adminToken = "Bearer " + sessions.issue(admin);
+    mvc.perform(get(PATH).header("Authorization", adminToken)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", adminToken)).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", VIEW);
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isOk());
+    mvc.perform(get(PATH + "/1/status-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(get(PATH + "/1/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(post(PATH).header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    mvc.perform(post(PATH + "/profile-check").header("Authorization", token)
+        .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+    jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'", ALL);
+    jdbc.update("UPDATE roles SET function_permissions=? WHERE id=990000", VIEW);
+    sqlSession.clearCache();
+    mvc.perform(post(PATH + "/profile-check").param("id", "1").header("Authorization", token)
+        .contentType("application/json").content(PROFILE)).andExpect(status().isForbidden());
+    mvc.perform(get(PATH + "/1/delete-check").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").header("Authorization", token)).andExpect(status().isForbidden());
+    mvc.perform(put(PATH + "/1").header("Authorization", token).contentType("application/json").content(PROFILE))
+        .andExpect(status().isForbidden());
+    mvc.perform(patch(PATH + "/1/status").header("Authorization", token)
+        .contentType("application/json").content("{\"status\":\"disabled\"}")).andExpect(status().isForbidden());
+    jdbc.update("UPDATE roles SET function_permissions='' WHERE id=990000");
+    sqlSession.clearCache();
+    mvc.perform(get(PATH).header("Authorization", token)).andExpect(status().isForbidden());
+  }
+}

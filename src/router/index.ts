@@ -25,6 +25,11 @@ const router = createRouter({
       component: () => import('@/pages/supplier/supply-type/index.vue'),
     },
     {
+      path: '/supply-chain/warehouse-management',
+      name: 'supplyChainWarehouse',
+      component: () => import('@/pages/warehouse/index.vue'),
+    },
+    {
       path: '/supply-chain/finished-stock-management',
       name: 'supplyChainFinishedStock',
       component: () => import('@/pages/finished-stock/supply-chain/index.vue'),

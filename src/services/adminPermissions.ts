@@ -98,6 +98,12 @@ export const adminMenuEntries: AdminMenuEntry[] = [
     ],
   },
   {
+    label: '仓库管理',
+    path: '/supply-chain/warehouse-management',
+    icon: 'building',
+    permissionPrefix: 'supply-chain.warehouse-management',
+  },
+  {
     label: '租户与门店',
     value: 'tenant-management',
     icon: 'usergroup',
