@@ -114,7 +114,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     Long scan = uploadSlabMedia("optional-scan.png", "image/png");
     Long design = uploadSlabMedia("optional-design.png", "image/png");
     String payload = """
-        {"name":"可选编号测试","serialNo":"  ","status":"warehouse",
+        {"name":"可选编号测试","serialNo":"  ","blockNo":"  HL-001  ","status":"warehouse",
          "mainImageMediaId":%d,"scanImageMediaId":%d,"designImageMediaId":%d}
         """.formatted(main, scan, design);
     var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -127,6 +127,16 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     payload = mapper.writeValueAsString(pricePayload);
     java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
     try {
+      for (var invalid : List.of(pricePayload.deepCopy().put("blockNo", "  "),
+          pricePayload.deepCopy().put("blockNo", "x".repeat(101)),
+          pricePayload.deepCopy().put("stock", 0), pricePayload.deepCopy().put("stock", 2))) {
+        mockMvc.perform(post("/api/admin/slabs")
+                .header("Authorization", "Bearer " + supplyChainToken())
+                .contentType("application/json").content(mapper.writeValueAsBytes(invalid)))
+            .andExpect(status().isBadRequest())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("X-Zdm-Invalid-Field", invalid.has("stock") ? "stock" : "blockNo"));
+      }
       for (int i = 0; i < 2; i++) {
         MvcResult result = mockMvc.perform(post("/api/admin/slabs")
                 .header("Authorization", "Bearer " + supplyChainToken())
@@ -140,6 +150,8 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
             String.class, id);
         var details = mapper.readTree(snapshot);
         assertThat(details.path("大板名称").path("after").asText()).isEqualTo("可选编号测试");
+        assertThat(details.path("荒料编号").path("after").asText()).isEqualTo("HL-001");
+        assertThat(jdbcTemplate.queryForObject("SELECT stock FROM slab_inventory WHERE id=?", Integer.class, id)).isEqualTo(1);
         assertThat(details.has("大板编号")).isTrue();
         assertThat(details.path("大板编号").path("after").isNull()).isTrue();
         assertThat(details.path("1:1主图").path("after").asLong()).isEqualTo(main);
@@ -168,14 +180,27 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       mockMvc.perform(put("/api/admin/slabs/{id}", id)
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json").content(mapper.writeValueAsBytes(stockBody)))
-          .andExpect(status().isOk()).andExpect(jsonPath("$.data.stock").value(9));
-      assertThat(jdbcTemplate.queryForObject("SELECT stock FROM slab_inventory WHERE id=?", Integer.class, id)).isEqualTo(9);
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("大板库存不能通过编辑商品修改"));
+      stockBody.remove("stock");
+      stockBody.remove("blockNo");
+      mockMvc.perform(put("/api/admin/slabs/{id}", id)
+              .header("Authorization", "Bearer " + supplyChainToken())
+              .contentType("application/json").content(mapper.writeValueAsBytes(stockBody)))
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("请输入荒料编号"));
+      stockBody.put("blockNo", " HL-002 ");
+      mockMvc.perform(put("/api/admin/slabs/{id}", id)
+              .header("Authorization", "Bearer " + supplyChainToken())
+              .contentType("application/json").content(mapper.writeValueAsBytes(stockBody)))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.data.stock").value(1))
+          .andExpect(jsonPath("$.data.blockNo").value("HL-002"));
+      assertThat(jdbcTemplate.queryForObject("SELECT stock FROM slab_inventory WHERE id=?", Integer.class, id)).isEqualTo(1);
       var stockChanges = mapper.readTree(jdbcTemplate.queryForObject(
           "SELECT change_details FROM slab_operation_logs WHERE slab_id=? AND operation_type='UPDATE' ORDER BY id DESC LIMIT 1", String.class, id));
       assertThat(stockChanges.path("面积").path("before").decimalValue()).isEqualByComparingTo("6");
       assertThat(stockChanges.path("面积").path("after").decimalValue()).isEqualByComparingTo("5.4");
-      assertThat(stockChanges.path("库存").path("before").asInt()).isEqualTo(1);
-      assertThat(stockChanges.path("库存").path("after").asInt()).isEqualTo(9);
+      assertThat(stockChanges.has("库存")).isFalse();
+      assertThat(stockChanges.path("荒料编号").path("before").asText()).isEqualTo("HL-001");
+      assertThat(stockChanges.path("荒料编号").path("after").asText()).isEqualTo("HL-002");
       Long logCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=?", Long.class, id);
       mockMvc.perform(put("/api/admin/slabs/{id}", id)
               .header("Authorization", "Bearer " + supplyChainToken())
@@ -200,7 +225,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
   void slabPriceSourceChangesAreLoggedWithoutChangingAmounts() throws Exception {
     var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
     var payload = mapper.createObjectNode();
-    payload.put("name", "价格来源日志测试").put("status", "warehouse").put("costPrice",100).put("guidePrice",100).put("guidePriceCoefficient",1);
+    payload.put("blockNo", "HL-LOG").put("name", "价格来源日志测试").put("status", "warehouse").put("costPrice",100).put("guidePrice",100).put("guidePriceCoefficient",1);
     payload.put("mainImageMediaId", uploadSlabMedia("source-main.png", "image/png"));
     payload.put("scanImageMediaId", uploadSlabMedia("source-scan.png", "image/png"));
     payload.put("designImageMediaId", uploadSlabMedia("source-design.png", "image/png"));
@@ -6022,6 +6047,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
 
     Long slabId = null;
     Long immediatelyListedSlabId = null;
+    Long duplicateSerialSlabId = null;
     Long interfaceSlabId = null;
     Long deletedInterfaceSlabId = null;
     try {
@@ -6046,6 +6072,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("""
                   {
                     "name":"大板发布选项测试",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s",
                     "supplierId":%d,
                     "mainImageMediaId":%d,
@@ -6120,9 +6147,9 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("""
-                  {"name":"立即上架大板","serialNo":"%s-immediate","supplierId":%d,
+                  {"name":"立即上架大板","blockNo":"HL-PUBLISH","serialNo":"%s-immediate","supplierId":%d,
                    "varietyId":1,"originId":1,"textureId":%d,"colorId":%d,"gradeId":%d,
-                   "lengthMm":3200,"widthMm":1800,"thicknessMm":18,"stock":2,"costPrice":100,
+                   "lengthMm":3200,"widthMm":1800,"thicknessMm":18,"stock":1,"costPrice":100,
                    "mainImageMediaId":%d,"scanImageMediaId":%d,"designImageMediaId":%d,"status":"selling"}
                   """.formatted(serialNo, supplierId, textureId, colorId, gradeId,
                       mainImageMediaId, scanImageMediaId, designImageMediaId)))
@@ -6192,12 +6219,13 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.data.records[0].changeDetails", containsString("\"mediaType\":\"image\"")))
           .andExpect(jsonPath("$.data.records[0].changeDetails", containsString("\"mediaType\":\"video\"")));
 
-      mockMvc.perform(post("/api/admin/slabs")
+      MvcResult duplicate = mockMvc.perform(post("/api/admin/slabs")
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("""
                   {
                     "name":"重复编码大板",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s",
                     "mainImageMediaId":%d,
                     "scanImageMediaId":%d,
@@ -6205,8 +6233,13 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
                     "status":"warehouse"
                   }
                   """.formatted(serialNo, mainImageMediaId, scanImageMediaId, designImageMediaId)))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.message").value("大板编号已存在"));
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.blockNo").value("HL-PUBLISH"))
+          .andExpect(jsonPath("$.data.serialNo").value(serialNo))
+          .andExpect(jsonPath("$.data.stock").value(1)).andReturn();
+      duplicateSerialSlabId = Long.valueOf(com.jayway.jsonpath.JsonPath.read(
+          duplicate.getResponse().getContentAsString(), "$.data.id").toString());
+      assertThat(duplicateSerialSlabId).isPositive().isNotEqualTo(slabId);
 
       MvcResult interfaceSlabResult = mockMvc.perform(post("/api/admin/slabs")
               .header("Authorization", "Bearer " + supplyChainToken())
@@ -6214,6 +6247,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("""
                   {
                     "name":"接口获取大板",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s-interface",
                     "publisherType":"接口获取",
                     "supplierId":%d,
@@ -6265,6 +6299,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("""
                   {
                     "name":"待删除接口大板",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s-deleted-interface",
                     "publisherType":"接口获取",
                     "supplierId":%d,
@@ -6482,6 +6517,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("""
                   {
                     "name":"大板发布选项测试",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s",
                     "mainImageMediaId":%d,
                     "scanImageMediaId":%d,
@@ -6529,6 +6565,12 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
             slabId);
         jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", slabId);
         jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", slabId);
+      }
+      if (duplicateSerialSlabId != null) {
+        jdbcTemplate.update("DELETE FROM media_references WHERE business_domain = 'SLAB' AND business_id = ?", duplicateSerialSlabId);
+        jdbcTemplate.update("DELETE FROM slab_prices WHERE slab_id = ?", duplicateSerialSlabId);
+        jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", duplicateSerialSlabId);
+        jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", duplicateSerialSlabId);
       }
       if (immediatelyListedSlabId != null) {
         jdbcTemplate.update("DELETE FROM slab_prices WHERE slab_id = ?", immediatelyListedSlabId);
@@ -6675,6 +6717,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
               .content("""
                   {
                     "name":"其他用户大板-已编辑",
+                    "blockNo":"HL-PUBLISH",
                     "serialNo":"%s",
                     "mainImageMediaId":%d,
                     "scanImageMediaId":%d,

@@ -6,7 +6,14 @@ import com.zdm.platform.media.MediaAssetService;
 import com.zdm.platform.media.MediaStorageService;
 import com.zdm.platform.media.MediaUploadResponse;
 import com.zdm.platform.security.PermissionGuard;
+import com.zdm.platform.common.OperationBlockedException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import org.springframework.security.access.AccessDeniedException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -155,7 +162,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
       throw new IllegalArgumentException("大板不存在或已被删除");
     }
     permissionGuard.requireData(existing);
-    String scope = statusScope(existing.getSourceStatus());
+    String scope = statusScope(existing.effectiveState(true));
     permissionGuard.requirePermission(permission(scope, "edit"));
     if (!List.of("warehouse", "selling").contains(scope)) {
       throw new IllegalArgumentException("当前状态不能修改成本价");
@@ -199,6 +206,34 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
     }
     service.checkAction(request.ids(), action);
     return ApiResponse.ok(true);
+  }
+
+  public record RecoveryRequest(@NotEmpty List<@NotNull @Positive Long> ids, boolean allowSoldOut) {}
+
+  @PostMapping("/source-recovery")
+  public ApiResponse<OperationsBatchShelfService.Result> recover(@Valid @RequestBody RecoveryRequest request) {
+    if (!isSupplyChain()) { throw new AccessDeniedException("此操作属于供应链协同系统"); }
+    permissionGuard.requireAnyPermission(prefix() + ".view", permission("recycle", "view"));
+    requireStatusTransition("recycle", "warehouse");
+    permissionGuard.requireDataPermission();
+    var ids = new LinkedHashSet<>(request.ids());
+    var failed = new ArrayList<OperationsBatchShelfService.Failure>();
+    for (Long id : ids) {
+      try {
+        String destination = service.restoreFromRecycle(id, request.allowSoldOut());
+        if ("soldOut".equals(destination)) {
+          failed.add(new OperationsBatchShelfService.Failure(id, "MOVED_TO_SOLD_OUT",
+              "库存为 0，已移出回收站，转入“已售完”。"));
+        }
+      } catch (OperationBlockedException error) {
+        failed.add(new OperationsBatchShelfService.Failure(id, "VALIDATION_FAILED", error.getMessage()));
+      } catch (AccessDeniedException | IllegalArgumentException error) {
+        failed.add(new OperationsBatchShelfService.Failure(id, "NOT_ACCESSIBLE", "商品不存在或无权操作"));
+      } catch (RuntimeException error) {
+        failed.add(new OperationsBatchShelfService.Failure(id, "EXECUTION_FAILED", "系统异常，操作失败。请刷新列表核实后重试。"));
+      }
+    }
+    return ApiResponse.ok(new OperationsBatchShelfService.Result(ids.size(), ids.size() - failed.size(), failed.size(), failed));
   }
 
   @PutMapping("/batch-status")

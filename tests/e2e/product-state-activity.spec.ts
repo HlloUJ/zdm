@@ -218,7 +218,7 @@ for (const surface of surfaces) {
         effectiveStatus: 'recycle',
         sourceStatus: surface.client === 'supply-chain' ? 'recycle' : 'selling',
         sourceUnavailable: false,
-        stock: 2,
+        stock: surface.kind === 'slab' ? 1 : 2,
         totalStock: 2,
         stateOperatorName: '旧操作人',
         stateOperatedAt: '2026-10-01T01:00:00.000000Z',
@@ -251,7 +251,13 @@ for (const surface of surfaces) {
         if (request.method() !== 'GET') {
           const payload = request.postDataJSON();
           const ids: number[] = payload.ids ?? [Number(path.split('/').find((part) => /^80[12]$/.test(part)))];
-          const target = payload.target ?? payload.status;
+          const supplySlab = surface.client === 'supply-chain' && surface.kind === 'slab';
+          if (supplySlab) {
+            expect(path).toBe('/api/admin/slabs/source-recovery');
+            expect(payload.allowSoldOut).toBe(batch);
+            expect([...ids].sort()).toEqual(batch ? [801, 802] : [801]);
+          }
+          const target = supplySlab ? 'warehouse' : payload.target ?? payload.status;
           expect(target).toBe('warehouse');
           mutations++;
           for (const record of records.filter((item) => ids.includes(item.id))) {
@@ -266,9 +272,11 @@ for (const surface of surfaces) {
               data:
                 surface.client === 'store'
                   ? records.filter((item) => ids.includes(item.id))
-                  : surface.kind === 'slab'
-                    ? true
-                    : records.find((item) => ids.includes(item.id)),
+                  : supplySlab
+                    ? { total: ids.length, successCount: ids.length, failureCount: 0, failures: [] }
+                    : surface.kind === 'slab'
+                      ? true
+                      : records.find((item) => ids.includes(item.id)),
             },
           });
         }
@@ -293,6 +301,9 @@ for (const surface of surfaces) {
           .click();
       }
       await clickOpenedDialogConfirmation(page.locator('.t-dialog:visible'), /^确认/);
+      if (batch && surface.client === 'supply-chain' && surface.kind === 'slab') {
+        await expect(page.getByText('已放回仓库 2 片大板', { exact: true })).toBeVisible();
+      }
       await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
       await main.locator('.t-tabs__nav-item').filter({ hasText: '仓库中' }).click();
       for (const id of batch ? [801, 802] : [801]) {

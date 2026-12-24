@@ -433,6 +433,28 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"warehouse", "selling", "recycle"})
+  void zeroStockIsReadOnlyAndRecycleTakesPrecedenceOnSupplyOnly(String source) throws Exception {
+    fixture("warehouse", source, false, 1L);
+    jdbc.update("UPDATE slab_inventory SET stock=0 WHERE id=99601");
+    identity("supply-chain", "all", "all");
+    String state = "recycle".equals(source) ? "recycle" : "soldOut";
+    mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.effectiveStatus").value(state));
+    mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
+            .content("{\"costPrice\":99}")).andExpect(status().isBadRequest());
+    mvc.perform(put("/api/admin/slabs/99601").contentType("application/json")
+            .content("{\"name\":\"不得恢复\",\"stock\":1,\"blockNo\":\"HL-001\"}"))
+        .andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT stock FROM slab_inventory WHERE id=99601", Integer.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_inventory WHERE id=99601", BigDecimal.class))
+        .isEqualByComparingTo("10");
+    identity("admin", "all", "all");
+    mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.effectiveStatus").value("soldOut"));
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"warehouse", "selling", "soldOut", "recycle"})
   void detailRequiresTheActualTabPermission(String state) throws Exception {
     fixture(state, "selling", false, 1L);
@@ -567,7 +589,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
         """);
     identity("supply-chain", "all", "supply-chain.slab-management.selling.edit", "supply-chain.slab-management.selling.off-shelf");
     String details = """
-        "name":"调整后的大板","serialNo":"SLAB-COLLAB","costPrice":10,
+        "name":"调整后的大板","blockNo":"HL-COLLAB","serialNo":"SLAB-COLLAB","costPrice":10,
         "mainImageMediaId":99701,"scanImageMediaId":99702,"designImageMediaId":99703
         """;
     mvc.perform(put("/api/admin/slabs/99601").contentType("application/json")

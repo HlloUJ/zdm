@@ -55,7 +55,7 @@ test('发布直接进入三段整页表单，导航固定且返回保留列表�
   });
   expect(frame).toEqual({ width: '110px', height: '110px', radius: '3px', border: 'dashed' });
   const sales = form.locator('#slab-product-sales');
-  await expect(sales.locator('.t-form__label')).toHaveText([/成本价/, /供应商/, /库存/, /大板编号/, /上架/]);
+  await expect(sales.locator('.t-form__label')).toHaveText([/成本价/, /供应商/, /荒料编号/, /大板编号/, /上架/]);
   await expect(sales.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
   await checkDecimalEditing(sales.locator('.t-form-item__cost input'));
   await expect(sales.locator('.price-editor')).toHaveCount(0);
@@ -109,7 +109,7 @@ test('缺少必填媒体时回到图文描述并保留已填内容', async ({ pa
     ['width', '请输入宽度'],
     ['height', '请输入高度'],
     ['supplier', '请选择供应商'],
-    ['stock', '请输入库存'],
+    ['blockNo', '请输入荒料编号'],
   ]) {
     const item = form.locator(`.t-form-item__${field}`);
     await expect(item.locator('.t-form__controls')).toHaveClass(/t-is-error/);
@@ -135,6 +135,10 @@ test('供应链编辑复用发布页三段表单并回填数据', async ({ page 
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   await dialog.getByRole('link', { name: '销售信息', exact: true }).click();
   await expect(dialog.locator('.t-form-item__cost input')).toHaveValue('6800.00');
+  await expect(dialog.locator('.t-form-item__stock')).toHaveCount(0);
+  await expect(dialog.locator('#slab-product-sales')).not.toContainText('库存');
+  await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toBeEditable();
+  await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toHaveValue('HL-26038');
   await expect(dialog.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
   await expect(dialog.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
@@ -237,30 +241,63 @@ test('发布尺寸实时计算只读面积，误差位于下一行', async ({ pa
   await expect(area).toHaveValue('');
 });
 
-test('供应链大板库存允许零值输入并规范化整数及保留清空校验', async ({ page }) => {
+test('供应链发布大板时不展示库存且荒料编号不能只包含空格', async ({ page }) => {
   await page.getByRole('button', { name: '发布商品', exact: true }).click();
-  const item = page.locator('.slab-publish-page .t-form-item__stock');
-  const stock = item.getByPlaceholder('请输入库存', { exact: true });
-  await stock.click();
-  await stock.pressSequentially('0');
-  await expect(stock).toHaveValue('0');
-  await stock.pressSequentially('10');
-  await expect(stock).toHaveValue('010');
-  await stock.blur();
-  await expect(stock).toHaveValue('10');
-  const rejected = await stock.evaluate((element) => {
-    const input = element as HTMLInputElement;
-    input.select();
-    const data = new DataTransfer();
-    data.setData('text/plain', '0');
-    return !input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
-  });
-  expect(rejected).toBe(true);
-  await expect(stock).toHaveValue('0');
-  await stock.fill('1');
-  await stock.press('ArrowDown');
-  await expect(stock).toHaveValue('0');
-  await stock.fill('');
+  const sales = page.locator('.slab-publish-page #slab-product-sales');
+  await expect(sales.locator('.t-form-item__stock')).toHaveCount(0);
+  await expect(sales.getByPlaceholder('请输入库存')).toHaveCount(0);
+  const block = page.locator('.slab-publish-page .t-form-item__blockNo');
+  await block.getByRole('textbox').fill('   ');
   await page.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-  await expect(item.getByText('请输入库存', { exact: true })).toBeVisible();
+  await expect(block.getByText('请输入荒料编号', { exact: true })).toBeVisible();
+  await block.getByRole('textbox').fill('HL-100');
+  await expect(block.getByText('请输入荒料编号', { exact: true })).toHaveCount(0);
+  await expect(sales).not.toContainText('库存');
+});
+
+test('供应链回收站逐片放回，库存为零的转入已售完且不计入成功数', async ({ page }) => {
+  const rows = [1, 0].map((stock, index) => ({
+    id: 6201 + index,
+    name: stock ? '可放回大板' : '已出库大板',
+    serialNo: 'SAME',
+    blockNo: 'HL-062',
+    status: 'warehouse',
+    sourceStatus: 'recycle',
+    effectiveStatus: 'recycle',
+    stock,
+  }));
+  const requests: unknown[] = [];
+  await page.route('**/api/admin/slabs', (route) => route.fulfill({ json: { code: 0, data: rows } }));
+  await page.route('**/api/admin/slabs/action-check', (route) => route.fulfill({ json: { code: 0, data: true } }));
+  await page.route('**/api/admin/slabs/source-recovery', (route) => {
+    requests.push(route.request().postDataJSON());
+    for (const item of rows) item.sourceStatus = item.effectiveStatus = item.stock ? 'warehouse' : 'soldOut';
+    return route.fulfill({ json: { code: 0, data: {
+      total: 2,
+      successCount: 1,
+      failureCount: 1,
+      failures: [{ id: 6202, code: 'MOVED_TO_SOLD_OUT', reason: '库存为 0，已移出回收站，转入“已售完”。' }],
+    } } });
+  });
+  await page.reload();
+  const main = page.getByRole('main');
+  await main.getByText('回收站（2）', { exact: true }).click();
+  await main.getByRole('row', { name: /已出库大板/ }).getByText('放回仓库', { exact: true }).click();
+  const confirm = page.locator('.t-dialog:visible');
+  await expect(confirm).toContainText('无法放回仓库，是否转入“已售完”？');
+  await confirm.getByRole('button', { name: '取消', exact: true }).click();
+  expect(requests).toHaveLength(0);
+  await main.locator('thead .t-checkbox').first().click();
+  await main.getByRole('button', { name: '批量放回仓库', exact: true }).click();
+  await expect(confirm).toContainText('库存为 0 的大板将转入“已售完”');
+  await confirm.getByRole('button', { name: /确认批量放回/ }).click();
+  const result = page.locator('.t-dialog:visible').filter({ hasText: '批量放回仓库结果' });
+  await expect(result).toContainText(/已放回仓库\s*1\s*件，未放回仓库\s*1\s*件/);
+  await expect(result.getByRole('row').filter({ hasText: '转入“已售完”' })).toContainText('6202');
+  expect(requests).toEqual([{ ids: expect.arrayContaining([6201, 6202]), allowSoldOut: true }]);
+  await result.getByRole('button', { name: '确认', exact: true }).click();
+  await expect(main.getByText('回收站（0）', { exact: true })).toBeVisible();
+  await main.getByText('已售完（1）', { exact: true }).click();
+  const soldOut = main.getByRole('row', { name: /已出库大板/ });
+  await expect(soldOut.locator('.table-actions .t-link')).toHaveText(['详情']);
 });

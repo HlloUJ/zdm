@@ -1,10 +1,8 @@
-import type { Ref } from 'vue';
 import type { FormRule } from 'tdesign-vue-next';
 import type { CornerFieldKey, MeasurementField } from './slabPageModel';
 
 export const createSlabFormRules = (
   invalidMeasurementFields: Set<MeasurementField>,
-  stockHasLeadingZero: Ref<boolean>,
   cornerFields: { key: CornerFieldKey; label: string }[],
 ) => {
   const isValidMeasurement = (value: unknown, required: boolean) => {
@@ -27,58 +25,20 @@ export const createSlabFormRules = (
   };
   const salesRules: Record<string, FormRule[]> = {
     supplier: requiredSalesFieldRules('请选择供应商'),
-    stock: [
-      { required: true, message: '请输入库存', type: 'error', trigger: 'submit' },
+    blockNo: [
       {
         validator: (value) => Boolean(String(value ?? '').trim()),
-        message: '请输入库存',
-        type: 'error',
-        trigger: 'blur',
-      },
-      {
-        validator: (value) => !String(value ?? '').trim() || String(value).trim() !== '0',
-        message: '库存不能为0',
-        type: 'error',
-        trigger: 'blur',
-      },
-      {
-        validator: (value) => {
-          const normalizedValue = String(value ?? '').trim();
-          return (
-            !normalizedValue ||
-            normalizedValue === '0' ||
-            (!stockHasLeadingZero.value && /^[1-9]\d*$/.test(normalizedValue))
-          );
-        },
-        message: '请输入正确的库存',
-        type: 'error',
-        trigger: 'blur',
-      },
-      {
-        validator: (value) => !String(value ?? '').trim() || String(value).trim() !== '0',
-        message: '库存不能为0',
+        message: '请输入荒料编号',
         type: 'error',
         trigger: 'submit',
       },
       {
-        validator: (value) => {
-          const normalizedValue = String(value ?? '').trim();
-          return (
-            !normalizedValue ||
-            normalizedValue === '0' ||
-            (!stockHasLeadingZero.value && /^[1-9]\d*$/.test(normalizedValue))
-          );
-        },
-        message: '请输入正确的库存',
+        validator: (value) => String(value ?? '').trim().length <= 100,
+        message: '荒料编号不能超过100个字符',
         type: 'error',
         trigger: 'submit',
       },
     ],
-  };
-  const stockInputProps = {
-    onPaste: ({ e, pasteValue }: { e: ClipboardEvent; pasteValue: string }) => {
-      if (!/^\d+$/.test(pasteValue)) e.preventDefault();
-    },
   };
   const productRules: Record<string, FormRule[]> = {
     variety: [{ required: true, message: '请选择品种', type: 'error', trigger: 'submit' }],
@@ -136,5 +96,5 @@ export const createSlabFormRules = (
       cornerFields.map((item) => [item.key, [createOptionalMeasurementRule(item.key, item.label)]]),
     ),
   };
-  return { isValidMeasurement, isValidSalesNumber, salesRules, stockInputProps, productRules };
+  return { isValidMeasurement, isValidSalesNumber, salesRules, productRules };
 };

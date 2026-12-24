@@ -22,7 +22,9 @@ export const filterSlabItems = (
   filter: FilterState,
   descending = true,
 ) => {
+  const blockNumber = filter.blockNo.trim().toLowerCase();
   const matchedItems = items.filter((item) => {
+    if (blockNumber && !(item.blockNo ?? '').toLowerCase().includes(blockNumber)) return false;
     const statusMatched = activeTab === 'all' ? isAllProductStatus(item.status) : item.status === activeTab;
     const keyword = filter.keyword.trim().toLowerCase();
     const keywordMatched =
