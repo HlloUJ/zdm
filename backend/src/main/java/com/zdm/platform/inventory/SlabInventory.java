@@ -79,8 +79,19 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
 
   @TableField(updateStrategy = FieldStrategy.ALWAYS)
   private String serialNo;
+  private String blockNo;
+
+  public String getBlockNo() { return blockNo; }
+  public void setBlockNo(String blockNo) { this.blockNo = blockNo; }
+
+  @Override
+  public String effectiveState(boolean supply) {
+    if (supply && "recycle".equals(getSourceStatus())) { return "recycle"; }
+    return super.effectiveState(supply);
+  }
 
   @jakarta.validation.constraints.PositiveOrZero(message = "库存不能为负数")
+  @TableField(updateStrategy = FieldStrategy.NEVER)
   private Integer stock;
 
   public Integer getStock() { return stock; }

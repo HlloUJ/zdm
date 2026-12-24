@@ -74,6 +74,7 @@ export interface FinishedProductVariant {
   color?: string;
   sizeValue?: string;
   stock: number;
+  allowOversell?: boolean;
 }
 
 export interface DeletedSpecDraft extends Omit<FinishedProductVariant,

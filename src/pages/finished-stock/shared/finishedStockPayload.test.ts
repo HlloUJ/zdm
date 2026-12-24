@@ -103,7 +103,11 @@ describe('legacy values in a version-bound source product', () => {
     const unchanged = buildFinishedProductPayload({
       ...context, previousProduct, originalSpecRows: [original], specRows: [{ ...original, cost: '10.00' }],
     });
-    expect(unchanged.variants[0]).toMatchObject({ id: 8, stock: 0, variantLabel: '原规格' });
+    expect(unchanged.variants[0]).toMatchObject({ id: 8, stock: 0, variantLabel: '原规格', allowOversell: false });
+    const enabled = buildFinishedProductPayload({
+      ...context, previousProduct, originalSpecRows: [original], specRows: [{ ...original, allowOversell: true }],
+    });
+    expect(enabled.variants[0]).toMatchObject({ id: 8, stock: 0, allowOversell: true });
     expect(unchanged.variants[0]?.costPrice).toBeUndefined();
     const updated = buildFinishedProductPayload({
       ...context, previousProduct, originalSpecRows: [original],

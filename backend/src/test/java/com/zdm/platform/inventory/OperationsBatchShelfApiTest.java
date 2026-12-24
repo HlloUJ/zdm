@@ -88,12 +88,12 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     ObjectNode payload=json.createObjectNode();
     payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
-      payload.put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
+      payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",2).put("costPrice",10).put("guidePriceCoefficient",2).put("guidePrice",20);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",10).put("guidePriceCoefficient",2).put("guidePrice",20);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");

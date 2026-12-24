@@ -83,6 +83,10 @@ public class AccessoryProductVariant extends BaseEntity implements CatalogSpecVa
 
   @Min(0)
   private Integer stock;
+  private Boolean allowOversell;
+
+  public Boolean getAllowOversell() { return allowOversell; }
+  public void setAllowOversell(Boolean value) { allowOversell = value; }
 
   public Long getAccessoryProductId() { return accessoryProductId; }
   public void setAccessoryProductId(Long accessoryProductId) { this.accessoryProductId = accessoryProductId; }

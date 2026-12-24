@@ -151,6 +151,7 @@ export interface SpecRow extends TableRowData {
   guidePriceSource?: 'auto' | 'manual';
   exactGuideCoefficient?: number;
   quantity: number | null;
+  allowOversell?: boolean;
   markupPrices: Record<
     number,
     {

@@ -20,6 +20,7 @@ export interface CatalogSpecTask {
       color?: string;
       sizeValue?: string;
       stock?: number | null;
+      allowOversell?: boolean;
       costPrice?: number | null;
       priceMode?: 'auto' | 'manual';
       salePrice?: number | null;

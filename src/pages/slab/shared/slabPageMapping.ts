@@ -34,6 +34,7 @@ export const fillSlabProductForm = (
     supplier: row.supplierId ? row.tenant : '',
     cost: row.price.cost,
     stock: row.stock == null ? '' : String(row.stock),
+    blockNo: row.blockNo ?? '',
     sku: row.sku,
     guideRatio:
       row.guidePriceCoefficient != null

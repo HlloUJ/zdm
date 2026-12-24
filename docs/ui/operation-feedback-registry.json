@@ -304,7 +304,7 @@
       "actions": {}
     },
     "src/components/OperationsBatchShelfResult.vue": {
-      "script": "71419bd915c523359fc80e1a099db085657a8d54a9e05bbba8027a5a64be7ea6",
+      "script": "d30cb011afc0ff6b875911ff850ba13fc3a75ea07d66e22f3785e420a92d67fd",
       "actions": {
         "close → emit('update:visible', false)": "view",
         "confirm → emit('update:visible', false)": "view",
@@ -591,7 +591,7 @@
       }
     },
     "src/pages/finished-stock/management/components/FinishedSalesLogTable.vue": {
-      "script": "5561f0185ab9aff252e3111f1d57ceed1c8b4b9f4e915f1ac1cf55028a088741",
+      "script": "e124d0f0ad14ec80714d17c2c13be01ad2e6edda3fac435c735e5b8824e6880f",
       "actions": {}
     },
     "src/pages/finished-stock/management/components/HistoricalRichText.vue": {
@@ -791,7 +791,7 @@
       }
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
-      "script": "726f2009e1ddfd4041614d002e154d5c818aa91a4c9958e580184081eb7cf474",
+      "script": "b6b4c9b8c508e8dc8ec10e090cecec60a05d9f7cebe031e524115b3a05f47eeb",
       "actions": {
         "blur → !lockedLayeredValueIds.has(value.id) && normalizeSpecAttribute(group, value)": "form",
         "blur → normalizeBatchAttribute(field)": "form",
@@ -821,7 +821,18 @@
         "click → closeSpecDialog": "view",
         "click → confirmCreateSpec": "form",
         "click → deleteSpec(row.id)": "form",
-        "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+        "click → handleBatchAction(action.id as BatchAction)": {
+          "type": "dispatch",
+          "branches": {
+            "publish": "form",
+            "batchShelf": "@perItem",
+            "batchDelete": "@perItem",
+            "batchOffShelf": "form",
+            "batchRestore": "@perItem",
+            "batchPurge": "@concurrent",
+            "clearRecycle": "@perItem"
+          }
+        },
         "click → handleManagementRowButton(action.id, row)": "@stockRow",
         "click → handleReset()": "query",
         "click → handleSearch()": "query",
@@ -851,7 +862,20 @@
         "confirm → confirmCategory": "form",
         "confirm → confirmCategorySwitchWarning": "form",
         "confirm → confirmSpecModeChange": "form",
-        "confirm → handleConfirm": "@productConfirm",
+        "confirm → handleConfirm": {
+          "type": "dispatch",
+          "branches": {
+            "shelf": "single",
+            "delete": "single",
+            "restore": "single",
+            "purge": "single",
+            "batchShelf": "@perItem",
+            "batchDelete": "@perItem",
+            "batchRestore": "@perItem",
+            "batchPurge": "@concurrent",
+            "clearRecycle": "@perItem"
+          }
+        },
         "confirm → submitReasonOnce": "@sourceReason",
         "dragend → draggedSpecField = null": "view",
         "dragend → draggedSpecValue = null": "view",
@@ -1322,7 +1346,7 @@
       }
     },
     "src/pages/slab/supply-chain/index.vue": {
-      "script": "ee33f627efd27ee86ad9366794b34adad093b51e12561c5b963cf756182466a7",
+      "script": "8c1258edcdd3dd74333a3524ab81b31319ba7a0c4b010abb8cac261ebe5b68ad",
       "actions": {
         "blur → handleMeasurementBlur('height')": "form",
         "blur → handleMeasurementBlur('length')": "form",
@@ -1337,6 +1361,7 @@
         "change → clearProductFieldError('origin')": "view",
         "change → clearProductFieldError('textureId')": "view",
         "change → clearProductFieldError('variety')": "view",
+        "change → clearSalesFieldError('blockNo')": "view",
         "change → clearSalesFieldError('sku')": "view",
         "change → clearSalesFieldError('supplier')": "view",
         "change → handleCostChange": "view",
@@ -1345,10 +1370,20 @@
         "change → handleMeasurementChange('tolerance')": "view",
         "change → handleMeasurementChange('width')": "view",
         "change → handleMeasurementChange(item.key)": "view",
-        "change → handleStockChange": "view",
         "change → handleTabChange": "view",
         "change → toggleCurrentPage": "form",
-        "click → handleBatchAction(button.action)": "@slabToolbar",
+        "click → handleBatchAction(button.action)": {
+          "type": "dispatch",
+          "branches": {
+            "publish": "form",
+            "batchShelf": "@perItem",
+            "batchDelete": "@perItem",
+            "batchOffShelf": "form",
+            "batchRestore": "@perItem",
+            "batchPurge": "@transaction",
+            "clearRecycle": "@transaction"
+          }
+        },
         "click → handleReset": "query",
         "click → handleRowAction(action.action, row)": "@stockRow",
         "click → handleSearch": "query",
@@ -1365,11 +1400,25 @@
         "close → closeReasonDialog": "view",
         "close → uploadPreviewDialogVisible = false": "form",
         "confirm → closeOffShelfHistory": "view",
-        "confirm → handleConfirmSubmit": "@slabConfirm",
+        "confirm → handleConfirmSubmit": {
+          "type": "dispatch",
+          "branches": {
+            "shelf": "single",
+            "delete": "single",
+            "restore": "single",
+            "purge": "single",
+            "batchShelf": "@perItem",
+            "batchDelete": "@perItem",
+            "batchRestore": "@perItem",
+            "batchPurge": "@transaction",
+            "clearRecycle": "@transaction",
+            "price": "form"
+          }
+        },
         "confirm → handleProductSubmit": "form",
         "confirm → handleReasonSubmitOnce": "@slabReason",
+        "enter → handleSearch": "query",
         "filter-change → updateOperationLogFilter": "query",
-        "keydown → handleStockKeydown": "view",
         "keydown → openTableImage(row)": "view",
         "open-detail → openOperationLogDetailById": "view",
         "page-change → changeOperationLogPage": "query",
@@ -2061,6 +2110,13 @@
         "mouseleave → !list && (menu = false)": "view"
       },
       "script": "1dcd4ebf2f055962e03017beac2b74cb980d6387b40503b0a50c41ac660b419b"
+    },
+    "src/pages/finished-stock/supply-chain/OversellChoice.vue": {
+      "script": "a1470764045b68f07f1641eb1a6377309691b393d08794946ba9d1def3e08388",
+      "actions": {
+        "change → change": "form",
+        "keydown → toggle": "form"
+      }
     }
   },
   "dependencies": {
@@ -2074,18 +2130,18 @@
     "backend/src/main/java/com/zdm/platform/common/FieldValidationException.java": "bf6fd57c2e444aefce98dd6ad6b5df3fadfb31ac09e82b1c5f5c0ae455f95eae",
     "backend/src/main/java/com/zdm/platform/common/GlobalExceptionHandler.java": "5f921b51049d36b99e27fa640f7d37403a0b637a8159659ad2e4f67ab52c07c8",
     "backend/src/main/java/com/zdm/platform/common/OperationBlockedException.java": "df4d8aa778d6fd95b305b016eefb9174d60030e583727175d52ceb4c3cf80e0b",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "c94adb11306de8f5532cf2f75836a490ff9519a0bbfda199fb5480973a0130ea",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryLifecycleService.java": "6661cb63741bd7b859dfb3e0a551f69721fc27c6e4e06dbca859bf31f5eeed0c",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationController.java": "e62a8111fe16327ab0c059c28d7507cf082158f8df292748ec8f920d43446b4d",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryMarkupConfigurationService.java": "2275b2cd7c2f6f381666ae0b3a275fe2924b278dc6707fe43789a434070eb0d6",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "dbeca372611e8f1c449489d76975bfd4f214ff0cbe0aff8d9518942a40d02d52",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductController.java": "5c82c0ee16fe4624fe755cf7cd9e5e39011f748cbf7416a7c84dd99bf2b4e717",
     "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java": "2117edff831147dc8bd32ab7127d33bf049e011216d23c2a13f746de33e441c4",
-    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "54a7f9e75e8c0ad4ff0a2c8b0f6eab6a27407e8b6792b2b4887ed079d77d6f90",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java": "59da8d78734943907879d613b76b3de0694f4a0fdbd4dba7c340e803c10b855e",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationController.java": "0449c42b137f5468cc037a956a206b94c4debb72af3e8796fd0f7d825ef32d63",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedMarkupConfigurationService.java": "15c7adf01f624289b55a07be369f1a0e63341d6d4529f5fe807d11affdc609b8",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "64a5983a988fbaf44caa4027593221c151f231d1015f46896d5fac6bb0648c00",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductController.java": "8638ce822c3521f04694632c6cb70334e3ddecd0260a051c95d33c75451a4ba1",
     "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java": "7fb668ab7de92b5ac4235550b539bbe83b481059fb11e5b95470eae187ded867",
-    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "538be08aebbf58b568c838bae15d39922cae48bd4f316e7be7f84a47a683d4dc",
-    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "137afd7c3c4fa4d1746537a04622d3b634e307387fc43ed23c783ed58dab9af6",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java": "949b523171a40c38ef4d27e6ce37fe4248c4667b25168aefb47d0661e4b109b3",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductLifecycleService.java": "12a86b625384275030925b958f94a7846cf0bf636b393c5a29d7d4726ceb4517",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorController.java": "f576f83c530efea43504ce5bb27350907216f04db427b1e5582e658e7c938feb",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorMapper.java": "aa9b751447de9bfd1a15016ece8f4f23dcf3e2a8a5a8ac90f6bac30ea2f91bcd",
     "backend/src/main/java/com/zdm/platform/inventory/SlabColorService.java": "8514fb8a13c5c74d0d1f2e0b16782974d6f54c602794ae8b405d28387f58e111",
@@ -2093,7 +2149,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeMapper.java": "fb48836f63f7fead46cfebe362e5ae00e59d6446621358703b38f67a3fb79154",
     "backend/src/main/java/com/zdm/platform/inventory/SlabGradeService.java": "879479b9e9fb5f8701949a57448de696affe8d90c817ad87e643d81899561485",
     "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryReferenceService.java": "f3cd395e4d14c6297f8dac2f955b766b28cb67c4e9d471c1c981153fe40aadd4",
-    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "2bcc3113698c0c348ac9c764ebd42590ce2db8ef1cbcb56c8d3a957752d8b74b",
+    "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java": "2965eee20e256b6e75cb3cf2930387fa523c9a4ac934506bf741860235f9659a",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginController.java": "7f002b7825ec4a8d0bf1d1a86dcb3a575ff7f6c3da1db97b7ef8dc55c9e17f51",
     "backend/src/main/java/com/zdm/platform/inventory/SlabOriginService.java": "40533b0d192f4e3d3921bf5ac093e6e5fa95583e504b539afe3dd56d67f5f594",
     "backend/src/main/java/com/zdm/platform/inventory/SlabPriceService.java": "dbd409898812348d154e61c21872fd4d8e49cd63eb5b4ad7bbe0182c746b390e",
@@ -2133,12 +2189,12 @@
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
     "src/router/index.ts": "b435d01d81a4db3abbd96922159e6f641dece8a653430938a27877636c43b55f",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
-    "src/services/accessoryProducts.ts": "64bf1592952973b716c3d6d66d65c1aa7aed675734c5b91f517fe92e0f6cd862",
+    "src/services/accessoryProducts.ts": "645055b750ead4e5089b82d702441d7a85f3a2a76c63dc00cd03ab04935cfe1a",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
-    "src/services/finishedProducts.ts": "a673b6223ebc25439905f28f6cc2c73cc24ae89129ff04ca8139152800cf9f05",
+    "src/services/finishedProducts.ts": "ff8b16be39be0cf485c495dd1e8b98981eeeb1aa1eb5d2d4b381f73abeb44306",
     "src/services/http.ts": "d4b29b3401bd7de96f3b381c8b831086948789236508bb9c36d0cbcda89b64c0",
     "src/services/operationsBatchShelf.ts": "ae1b265db98eaef6a2e1ad36062f44a0ce1c3e1447692ae914b8f95ad2bdabf8",
-    "src/services/productAllBatchShelf.ts": "39ceb2e00289be1e7ec2b700c60b332df62b2c5db8d283e18a8abe032e15280e",
+    "src/services/productAllBatchShelf.ts": "6124bc169a7cf2020df8a08d5d9fc7bbbb32141d39b5484c39d0e9d4c0b64425",
     "src/services/productBatchDelete.ts": "bfb5b32d7e8d4194366a3fa2089c13deb4867ba659cf63170b42ff31ddcdac01",
     "src/services/productCategories.ts": "ddc032c2427d3a5fffa0170d177b0d7815a1c05b2c42ec7adfaebf929c5cf5b3",
     "src/services/slabColors.ts": "ff06c7b43bac424f3887c93b448888d0743f9019b47e0fe4e263d4134e94c3f3",
@@ -2162,9 +2218,19 @@
     "src/utils/serverFieldValidation.ts": "66263892a7ddb482f2ce3c4d8b499d8173aa86b168c16c7b56a7514ebcac11fc",
     "src/services/productUpstreamStates.ts": "cd5aa336259d5add8ac9f5231bb6b7b16704fdb06835e2f6b70312cdf185ef90",
     "src/utils/fitSingleLineText.ts": "edbb95360fc06fd7413aaa9d1cd9534056c0c69c76612b1465b4ade454afe9f9",
-    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "1b1dfc79328a435a1aa2cd57f4285717a1485ddf640fa2277fd509580475eee5",
-    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "d99088bccd1b04b957261e4150205f8c2a5074954196772a84251bd71be0d59f",
-    "src/services/catalogSpecChanges.ts": "4697892f63447d3b1d5900269beaff1947c396100f52a99a229d68333f19f71f"
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecChanges.java": "ccac5f520092fb0d2bb3107e7f33a1619827e362d4fef445b7e8dcb1064345bd",
+    "backend/src/main/java/com/zdm/platform/inventory/SpecManagedProduct.java": "bece7a1827e85196505abe5bf1ad43c44a74cf6a1c6feafed2637e5810b27762",
+    "src/services/catalogSpecChanges.ts": "9ad3610f208772fe59f66978cb65db1ba0edcbdb925629dade8d43f2ce81f1c4",
+    "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductVariant.java": "91c9fd6bb42b5c9945dd232bc0816b2cdd4fed2f05cdaa29a1faf10a69b7842a",
+    "backend/src/main/java/com/zdm/platform/inventory/CatalogSpecVariant.java": "743e0fae3b284861b88d3636db1f33191da35b259c8f94d3d4974c9be0a862af",
+    "backend/src/main/java/com/zdm/platform/inventory/FinishedProductVariant.java": "db0243df59654343b4c7053f1300c54a1f29d9e03097aefcf6f0e4aa305bee0a",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfController.java": "71b9856a34219a229f94814712bff16eb4c29ed8ebc5fadd0f382bacd69338e0",
+    "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfService.java": "77aa8c1ed02e069ebee2c444f8bdcdd9b4a23adcfe1d9f5da6d7b893807d2603",
+    "src/pages/finished-stock/shared/finishedStockActions.ts": "776a594105c7b35730e7fa3373797a92da20a607c4e15410de710db3abd97998",
+    "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "1854acd4ee4e920d9384662d9670c0a2f932bd4a363ce8373b9bf7bbfbad106d",
+    "src/pages/finished-stock/shared/finishedStockPayload.ts": "0f888aaa9ff848499125c1a4bc205159da7511ee833d59781f61eafca967da61",
+    "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d669215c319defd48fb1e633cf6f806eda9767bb259236c3cf5ceab6922b8965",
+    "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "e1a8573e01f46110c7bc0f782feecb8c399892050f440ab7e891970377d46f8c"
   },
   "approvedChanges": {
     "src/pages/store-bundles/editor/CatalogSearch.vue": {
@@ -5173,7 +5239,7 @@
     },
     "src/pages/finished-stock/supply-chain/index.vue": {
       "baseSha256": "e1587ec2d5c209a426f8bfe9c584eb6a421289c0ef3ca40651b955330d06e1da",
-      "patchCount": 323,
+      "patchCount": 357,
       "patches": [
         {
           "stage": "before-migrations",
@@ -6591,6 +6657,142 @@
         {
           "before": "  imagePreviewVisible.value = true;\n};\nconst listPicture = (row: SpecRow, field: string) => {\n  const target = row.removedSpec ? undefined : row;\n  const photo = row.specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!target || !formPageVisible.value || saving.value) return false;\n    const current = specRows.value.find(item => item.id === target.id);\n    if (!current || (field !== 'specText' && field !== confirmedImageField.value)) return false;\n    current.specPhoto = image;\n    return true;\n  };\n  return {\n    src, label, readonly: !target || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!target || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n",
           "after": "  imagePreviewVisible.value = true;\n};\n// Use the same row boundaries as the table, including sparse and read-only rows.\nconst imageCells = computed(() => {\n  const cells = new Map<number, SpecRow[]>();\n  const colKey = confirmedImageField.value;\n  if (!colKey) return cells;\n  const rows = salesSpecRows.value;\n  for (let rowIndex = 0; rowIndex < rows.length;) {\n    const { rowspan = 1 } = specRowspanAndColspan.value({ rowIndex, col: { colKey } });\n    const members = rows.slice(rowIndex, rowIndex + rowspan).filter((row) => !row.removedSpec);\n    if (members.length) cells.set(rows[rowIndex].id, members);\n    rowIndex += Math.max(1, rowspan);\n  }\n  return cells;\n});\nconst listPicture = (row: SpecRow, field: string) => {\n  const targets = row.removedSpec ? [] : field === 'specText' ? [row] : imageCells.value.get(row.id) ?? [];\n  const photo = row.specPhoto ?? targets.find((member) => member.specPhoto?.field === field)?.specPhoto;\n  const label = String(row[field] || '商品规格');\n  const src = photo?.field === field ? photo.url ?? '' : '';\n  const apply = (image?: SpecRow['specPhoto']) => {\n    if (!targets.length || !formPageVisible.value || saving.value) return false;\n    const current = new Set(specRows.value);\n    if (targets.some((member) => !current.has(member))) return false;\n    if (field !== 'specText' && field !== confirmedImageField.value) return false;\n    for (const member of targets) member.specPhoto = image;\n    return true;\n  };\n  return {\n    src, label, readonly: !targets.length || saving.value || specImageUploading.value > 0,\n    onPreview: () => previewSpecImage(src, label),\n    onRemove: () => apply(),\n    upload: async (file: File) => {\n      if (!targets.length || specImageUploading.value || saving.value) return;\n      specImageUploading.value += 1;\n      try {\n"
+        },
+        {
+          "before": "                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.quantity ?? '-' }}</span>\n                        <div v-else class=\"quantity-editor\">\n",
+          "after": "                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                      </template>\n                      <template #allowOversell=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.allowOversell ? '是' : '否' }}</span>\n                        <OversellChoice v-else v-model=\"row.allowOversell\" :label=\"row.specText || [row.color, row.size].join(' ')\" />\n                      </template>\n                      <template #quantity=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.quantity ?? '-' }}</span>\n                        <div v-else class=\"quantity-editor\">\n"
+        },
+        {
+          "before": "                            :tips=\"\n                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)\n                                ? String(row.quantity ?? '').trim()\n                                  ? '请输入大于0的整数'\n                                  : '请输入数量'\n                                : undefined\n                            \"\n",
+          "after": "                            :tips=\"\n                              specSubmitted && !isValidSourceSpecQuantity(row, editingProduct)\n                                ? String(row.quantity ?? '').trim()\n                                  ? row.allowOversell ? '请输入非负整数' : '请输入大于0的整数'\n                                  : '请输入数量'\n                                : undefined\n                            \"\n"
+        },
+        {
+          "before": "                v-model=\"batchFillForm.quantity\"\n                :decimal-places=\"0\"\n                :status=\"\n                  batchFillSubmitted &&\n                  batchFillForm.quantity != null &&\n                  !isPositiveIntegerQuantity(batchFillForm.quantity)\n                    ? 'error'\n                    : undefined\n                \"\n                :tips=\"\n                  batchFillSubmitted &&\n                  batchFillForm.quantity != null &&\n                  !isPositiveIntegerQuantity(batchFillForm.quantity)\n                    ? '请输入大于0的整数'\n                    : undefined\n                \"\n                placeholder=\"请输入数量\"\n                theme=\"normal\"\n                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n",
+          "after": "                v-model=\"batchFillForm.quantity\"\n                :decimal-places=\"0\"\n                :status=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? 'error'\n                    : undefined\n                \"\n                :tips=\"\n                  batchFillSubmitted && !batchQuantityValid\n                    ? batchFillForm.quantity === 0 ? '所选规格均允许超卖时，数量才可填 0' : '请输入非负整数'\n                    : undefined\n                \"\n                placeholder=\"请输入数量\"\n                theme=\"normal\"\n                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item label=\"允许超卖\">\n              <OversellChoice v-model=\"batchOversell\" batch />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n"
+        },
+        {
+          "before": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"confirmAction\"\n      object-type=\"商品\"\n      :object-name=\"confirmState.product?.name\"\n      @confirm=\"handleConfirm\"\n",
+          "after": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"redirectSold ? '转入已售完' : confirmAction\"\n      :title=\"redirectSold ? '无法放回仓库，是否转入“已售完”？' : undefined\"\n      object-type=\"商品\"\n      :object-name=\"confirmState.product?.name\"\n      @confirm=\"handleConfirm\"\n"
+        },
+        {
+          "before": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n    />\n  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n",
+          "after": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n      :recycle-restore=\"recycleRestoreResult\"\n    />\n  </div>\n</template>\n\n<script setup lang=\"ts\">\nimport OversellChoice from './OversellChoice.vue';\nimport SpecPicture from './SpecPicture.vue';\nimport { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\n"
+        },
+        {
+          "before": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport defaultImage from '@/pages/store-services/default-image.png';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除'>('上架');\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n",
+          "after": "import { batchRequestError } from '@/services/productBatchFeedback';\nimport defaultImage from '@/pages/store-services/default-image.png';\nimport OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { recoverSupplyProducts, shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除' | '放回仓库'>('上架');\nconst recycleRestoreResult = ref(false);\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n"
+        },
+        {
+          "before": "import { formConfirmationText } from '@/components/foundation/actions/confirmation';\nimport { operationConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\nimport { isPositiveIntegerQuantity } from '@/utils/quantityInput';\nimport { rejectFormSubmission } from '@/utils/submitValidation';\nimport { fieldFeedback, requiredFieldFeedback, useFormFeedback } from '@/utils/formValidation';\nimport {\n",
+          "after": "import { formConfirmationText } from '@/components/foundation/actions/confirmation';\nimport { operationConfirmation, dialogButtonProps } from '@/components/foundation/actions/confirmation';\nimport { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';\nimport { rejectFormSubmission } from '@/utils/submitValidation';\nimport { fieldFeedback, requiredFieldFeedback, useFormFeedback } from '@/utils/formValidation';\nimport {\n"
+        },
+        {
+          "before": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n",
+          "after": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\n"
+        },
+        {
+          "before": "import type { PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport AdminTopNav from '@/components/AdminTopNav.vue';\nimport { finishedStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\n",
+          "after": "import type { PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\nimport AdminTopNav from '@/components/AdminTopNav.vue';\nimport { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\n"
+        },
+        {
+          "before": "  product: null,\n  content: '',\n});\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n",
+          "after": "  product: null,\n  content: '',\n});\nconst redirectSold = computed(() =>\n  confirmState.type === 'restore' && confirmState.product?.status === 'recycle' &&\n  !supplyProductAvailable(confirmState.product),\n);\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n"
+        },
+        {
+          "before": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n    isExternalSupplier: Boolean(record.supplierId),\n",
+          "after": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n    isExternalSupplier: Boolean(record.supplierId),\n"
+        },
+        {
+          "before": "      { action: 'publish', label: '发布商品', icon: 'add' },\n      { action: 'batchOffShelf', label: '批量下架', icon: 'download', className: 'brown-button' },\n    ],\n    soldOut: [],\n    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n      { action: 'clearRecycle', label: '清空回收站', icon: 'clear' },\n    ],\n  };\n  return map[activeTab.value].filter((button) => hasFinishedAction(finishedActionCodes[button.action]));\n});\nconst batchButtons = computed(() =>\n  [\n",
+          "after": "      { action: 'publish', label: '发布商品', icon: 'add' },\n      { action: 'batchOffShelf', label: '批量下架', icon: 'download', className: 'brown-button' },\n    ],\n    soldOut: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchShelf', label: '批量上架', icon: 'upload' },\n    ],\n    recycle: [\n      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },\n      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },\n      { action: 'clearRecycle', label: '清空回收站', icon: 'clear' },\n    ],\n  };\n  return map[activeTab.value].filter((button) =>\n    activeTab.value === 'soldOut'\n      ? hasFinishedAction(button.action === 'batchShelf' ? 'shelf' : 'restore', 'soldOut')\n      : hasFinishedAction(finishedActionCodes[button.action]),\n  );\n});\nconst batchButtons = computed(() =>\n  [\n"
+        },
+        {
+          "before": "  all: 208,\n  warehouse: 190,\n  selling: 208,\n  soldOut: 104,\n  recycle: 208,\n};\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n",
+          "after": "  all: 208,\n  warehouse: 190,\n  selling: 208,\n  soldOut: 188,\n  recycle: 208,\n};\nconst columns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n"
+        },
+        {
+          "before": "  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', align: 'left', fixed: 'right' },\n",
+          "after": "  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n  ];\n  const tailColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'operation', title: '操作', align: 'left', fixed: 'right' },\n"
+        },
+        {
+          "before": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: StockItem) =>\n  finishedStockActions[row.status].filter((action) => hasFinishedAction(action.permission, row.status));\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] =>\n  rowActions(row).map((action) => ({ id: action.id, label: action.label }));\nconst handleManagementRowButton = (action: string, row: StockItem) => {\n",
+          "after": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: StockItem) =>\n  supplyStockActions(row.status, supplyProductAvailable(row)).filter((action) =>\n    hasFinishedAction(action.permission, row.status),\n  );\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] =>\n  rowActions(row).map((action) => ({ id: action.id, label: action.label }));\nconst handleManagementRowButton = (action: string, row: StockItem) => {\n"
+        },
+        {
+          "before": "    adminFeedback.warning('请先选择商品');\n    return;\n  }\n  if (action === 'batchDelete') {\n    openConfirm('batchDelete', null, `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`);\n    return;\n",
+          "after": "    adminFeedback.warning('请先选择商品');\n    return;\n  }\n  if (activeTab.value === 'soldOut' && (action === 'batchRestore' || action === 'batchShelf')) {\n    const count = selectedKeys.value.length;\n    const question = action === 'batchRestore' ? `是否将选中的 ${count} 件商品放回仓库？` : `是否上架选中的 ${count} 件商品？`;\n    openConfirm(action, null, question + '未通过校验的商品仍留在“已售完”，其他商品正常处理。');\n    return;\n  }\n  if (action === 'batchDelete') {\n    openConfirm('batchDelete', null, `是否批量删除所选${commodity.label}？删除成功的商品将进入回收站。`);\n    return;\n"
+        },
+        {
+          "before": "    return;\n  }\n  if (action === 'batchRestore') {\n    openConfirm('batchRestore', null, `是否将所选${commodity.label}放回仓库？`);\n    return;\n  }\n  if (action === 'batchPurge') {\n",
+          "after": "    return;\n  }\n  if (action === 'batchRestore') {\n    openConfirm('batchRestore', null,\n      `是否将选中的 ${selectedKeys.value.length} 件商品放回仓库？所有规格库存均为 0 且均不允许超卖的商品将转入“已售完”。`,\n    );\n    return;\n  }\n  if (action === 'batchPurge') {\n"
+        },
+        {
+          "before": "const handleRowAction = async (action: RowAction, row: StockItem) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'detail') {\n    void openProductDetail(row);\n    return;\n  }\n  if (action === 'edit') {\n",
+          "after": "const handleRowAction = async (action: RowAction, row: StockItem) => {\n  operations.select(`${action}:${row.id}`);\n  if (action === 'detail') {\n    if (row.status === 'recycle') void openRecycleDetail(row);\n    return;\n  }\n  if (action === 'edit') {\n"
+        },
+        {
+          "before": "    return;\n  }\n  if (action === 'restore') {\n    openConfirm('restore', row, `是否放回仓库“${row.name}”？`);\n    return;\n  }\n  if (action === 'delete') {\n",
+          "after": "    return;\n  }\n  if (action === 'restore') {\n    openConfirm('restore', row, row.status === 'recycle' && !supplyProductAvailable(row)\n      ? `“${row.name}”的所有规格库存均为 0，且均不允许超卖。确认后，商品将移出回收站，转入“已售完”。`\n      : `是否将商品“${row.name}”放回仓库？`);\n    return;\n  }\n  if (action === 'delete') {\n"
+        },
+        {
+          "before": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n",
+          "after": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchOversell = ref<boolean>();\nconst batchQuantityValid = computed(() =>\n  validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value, batchOversell.value),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n"
+        },
+        {
+          "before": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n",
+          "after": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchOversell.value = undefined;\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n"
+        },
+        {
+          "before": "    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (batchFillForm.quantity != null && !isPositiveIntegerQuantity(batchFillForm.quantity)) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (\n",
+          "after": "    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (\n"
+        },
+        {
+          "before": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n    });\n",
+          "after": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n            allowOversell: batchOversell.value ?? row.allowOversell,\n          }\n        : row;\n    });\n"
+        },
+        {
+          "before": "  saving.value = true;\n  try {\n    const payload = buildProductPayloadFromForm();\n    if (formPageMode.value === 'edit' && editingProduct.value) {\n      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      upsertStockItem(updated);\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n",
+          "after": "  saving.value = true;\n  try {\n    const payload = buildProductPayloadFromForm();\n    let canRecover = false;\n    if (formPageMode.value === 'edit' && editingProduct.value) {\n      const updated = await editFinishedProduct(editingProduct.value.id, payload);\n      const saved = upsertStockItem(updated);\n      canRecover = saved.status === 'soldOut' && rowActions(saved).some((action) => action.id !== 'edit');\n    } else {\n      const created = await createFinishedProduct({\n        ...payload,\n"
+        },
+        {
+          "before": "    formPageVisible.value = false;\n    if (isCreate) {\n      adminFeedback.created(payload.name);\n    } else {\n      adminFeedback.actionSuccess({ action: '修改' });\n    }\n",
+          "after": "    formPageVisible.value = false;\n    if (isCreate) {\n      adminFeedback.created(payload.name);\n    } else if (canRecover) {\n      adminFeedback.success('已保存，商品仍在“已售完”。可在列表中手动操作。');\n    } else {\n      adminFeedback.actionSuccess({ action: '修改' });\n    }\n"
+        },
+        {
+          "before": "      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    openFormPage('edit', toStockItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n",
+          "after": "      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    const product = toStockItem(latest);\n    if (product.status !== row.status || !rowActions(product).some((action) => action.id === 'edit')) {\n      adminFeedback.warning('商品状态或权限已变化，请刷新列表核对。');\n      return;\n    }\n    openFormPage('edit', product);\n  } catch (error) {\n    if (!request.current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n"
+        },
+        {
+          "before": "};\nconst detailRequest = useContentRequest();\nconst detailIndicator = detailRequest.indicator;\nconst openProductDetail = async (row: StockItem) => {\n  const request = detailRequest.start();\n  try {\n    const latest = (await listFinishedProducts()).find((product) => product.id === row.id);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    detailProduct.value = toStockItem(latest);\n",
+          "after": "};\nconst detailRequest = useContentRequest();\nconst detailIndicator = detailRequest.indicator;\nconst openRecycleDetail = async (row: StockItem) => {\n  const request = detailRequest.start();\n  try {\n    const latest = (await listFinishedProducts()).find((product) => product.id === row.id);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    if (latest.effectiveStatus !== 'recycle' || !hasFinishedAction('detail', 'recycle')) {\n      adminFeedback.warning('商品状态或权限已变化，请刷新列表核对。');\n      return;\n    }\n    detailProduct.value = toStockItem(latest);\n"
+        },
+        {
+          "before": "  );\n  upsertStockItem(updated);\n};\nconst handleConfirm = async () => {\n  if (saving.value) return;\n  const type = confirmState.type;\n",
+          "after": "  );\n  upsertStockItem(updated);\n};\nconst refreshAfterBatch = async () => {\n  await loadInventoryData();\n  currentPagination.value.current = Math.min(\n    currentPagination.value.current,\n    Math.max(1, Math.ceil(filteredData.value.length / currentPagination.value.pageSize)),\n  );\n};\n\nconst recoverProducts = async (source: 'soldOut' | 'recycle', target: 'warehouse' | 'selling', product: StockItem | null) => {\n  const ids = product ? [product.id] : [...selectedKeys.value];\n  const result = await recoverSupplyProducts(\n    commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products', ids, source, target,\n  );\n  selectedKeys.value = [];\n  ids.forEach((id) => delete shelfErrors[id]);\n  closeConfirmDialog();\n  const operation = target === 'selling' ? '上架' : '放回仓库';\n  const failure = result.failures[0];\n  if (product) {\n    if (!failure) adminFeedback.success(`已${operation}`);\n    else if (failure.code === 'MOVED_TO_SOLD_OUT') adminFeedback.warning('未放回仓库。' + failure.reason);\n    else if (failure.code === 'UNKNOWN') adminFeedback.warning(failure.reason);\n    else adminFeedback.error(`未${operation}。${failure.reason}`);\n  } else if (source === 'recycle' && !failure) {\n    adminFeedback.success(`已放回仓库 ${result.successCount} 件商品`);\n  } else {\n    recycleRestoreResult.value = source === 'recycle';\n    batchOperation.value = operation;\n    allBatchResult.value = result;\n    allBatchResultVisible.value = true;\n  }\n  await refreshAfterBatch();\n};\n\nconst handleConfirm = async () => {\n  if (saving.value) return;\n  const type = confirmState.type;\n"
+        },
+        {
+          "before": "  let recycleCount = 0;\n  saving.value = true;\n  try {\n    if (type === 'shelf' && product) {\n      await updateProductStatus(product.id, 'selling');\n    } else if (type === 'delete' && product) {\n      await updateProductStatus(product.id, 'recycle');\n    } else if (type === 'restore' && product) {\n      await updateProductStatus(product.id, 'warehouse');\n    } else if (type === 'purge' && product) {\n      await deleteFinishedProduct(product.id);\n      dataItems.value = dataItems.value.filter((item) => item.id !== product.id);\n",
+          "after": "  let recycleCount = 0;\n  saving.value = true;\n  try {\n    recycleRestoreResult.value = false;\n    const source = product?.status ?? activeTab.value;\n    if ((source === 'soldOut' && ['shelf', 'batchShelf', 'restore', 'batchRestore'].includes(type))\n      || (source === 'recycle' && (type === 'restore' || type === 'batchRestore'))) {\n      await recoverProducts(source, type === 'shelf' || type === 'batchShelf' ? 'selling' : 'warehouse', product);\n      return;\n    }\n    if (type === 'shelf' && product) {\n      await updateProductStatus(product.id, 'selling');\n    } else if (type === 'delete' && product) {\n      await updateProductStatus(product.id, 'recycle');\n    } else if (type === 'purge' && product) {\n      await deleteFinishedProduct(product.id);\n      dataItems.value = dataItems.value.filter((item) => item.id !== product.id);\n"
+        },
+        {
+          "before": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await loadInventoryData();\n      currentPagination.value.current = Math.min(\n        currentPagination.value.current,\n        Math.max(1, Math.ceil(filteredData.value.length / currentPagination.value.pageSize)),\n      );\n      return;\n    } else if (type === 'batchRestore') {\n      await Promise.all(selectedKeys.value.map((id) => updateProductStatus(id, 'warehouse')));\n      selectedKeys.value = [];\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n",
+          "after": "      ids.forEach((id) => delete shelfErrors[id]);\n      closeConfirmDialog();\n      allBatchResultVisible.value = true;\n      await refreshAfterBatch();\n      return;\n    } else if (type === 'batchPurge') {\n      await Promise.all(selectedKeys.value.map((id) => deleteFinishedProduct(id)));\n      const selected = new Set(selectedKeys.value);\n"
+        },
+        {
+          "before": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item label=\"允许超卖\">\n              <OversellChoice v-model=\"batchOversell\" batch />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n",
+          "after": "                :min=\"0\"\n              />\n            </t-form-item>\n            <t-form-item\n              v-for=\"field in batchEditableSalesFields\"\n              :key=\"field.key\"\n"
+        },
+        {
+          "before": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchOversell = ref<boolean>();\nconst batchQuantityValid = computed(() =>\n  validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value, batchOversell.value),\n);\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n",
+          "after": "const canViewOperationLogs = computed(() =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst batchQuantityValid = computed(() => validBatchQuantity(batchFillForm.quantity, batchFillMatchedRows.value));\nconst openPriceDrawer = () => {\n  resetBatchFillState();\n  priceDrawerVisible.value = true;\n"
+        },
+        {
+          "before": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchOversell.value = undefined;\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n",
+          "after": "  priceDrawerVisible.value = false;\n};\nconst resetBatchFillState = () => {\n  batchFillSubmitted.value = false;\n  batchSalesAttributes.value = Object.fromEntries(salesAttributeFields.value.map((field) => [field.key, '']));\n  batchFilterFields.value.forEach((field) => {\n"
+        },
+        {
+          "before": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n            allowOversell: batchOversell.value ?? row.allowOversell,\n          }\n        : row;\n    });\n",
+          "after": "                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n        : row;\n    });\n"
         }
       ]
     },
@@ -8137,7 +8339,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 152,
+      "patchCount": 162,
       "patches": [
         {
           "stage": "before-migrations",
@@ -8793,6 +8995,46 @@
         {
           "before": "  }\n};\nconst closePriceDrawer = () => {\n  priceDrawerVisible.value = false;\n  priceDrawerRowId.value = null;\n  priceDrawerFormRef.value?.clearValidate();\n};\nconst saveBatchPrice = async () => {\n  if (priceDrawerReadonly.value || saving.value) return;\n  drawerPriceSubmitted.value = true;\n  const hasInvalidPrice = batchPriceRows.some(\n    (row, index) => !isValidSalesNumber(row.price, 0) || (index > 0 && !isValidSalesNumber(row.ratio, 0)),\n  );\n  if (hasInvalidPrice) {\n    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });\n    return rejectFormSubmission(priceDrawerFormRef.value);\n  }\n  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);\n  if (target) {\n    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n",
           "after": "  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n"
+        },
+        {
+          "before": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n",
+          "after": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"荒料编号\">\n                      <t-input\n                        v-model=\"currentFilter.blockNo\"\n                        clearable\n                        placeholder=\"请输入荒料编号\"\n                        @enter=\"handleSearch\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n"
+        },
+        {
+          "before": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n",
+          "after": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n"
+        },
+        {
+          "before": "              label-width=\"100px\"\n              colon\n            >\n              <t-descriptions bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>\n              </t-descriptions>\n              <div class=\"section-title\">价格设置</div>\n",
+          "after": "              label-width=\"100px\"\n              colon\n            >\n              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"4\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>\n              </t-descriptions>\n              <div class=\"section-title\">价格设置</div>\n"
+        },
+        {
+          "before": "const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');\nconst uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst stockHasLeadingZero = ref(false);\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n",
+          "after": "const operationLogStatusLabel = (value?: string | null) => (value ? operationStatusLabels[value] || value : '—');\nconst uploadPreviews = reactive<Partial<Record<UploadItemKey, AdminMediaValue>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n"
+        },
+        {
+          "before": "    sourceMessage: record.sourceMessage,\n    operationsSnapshotMissing: record.operationsSnapshotMissing,\n    stock: record.stock,\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceMessage: record.sourceMessage,\n    operationsSnapshotMissing: record.operationsSnapshotMissing,\n    stock: record.stock,\n    blockNo: record.blockNo ?? '',\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "before": "const guidePriceFieldName = computed(() => 'guidePrice');\nconst { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  stockHasLeadingZero,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n",
+          "after": "const guidePriceFieldName = computed(() => 'guidePrice');\nconst { isValidMeasurement, isValidSalesNumber, salesRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n"
+        },
+        {
+          "before": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n",
+          "after": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n"
+        },
+        {
+          "before": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  stockHasLeadingZero.value = false;\n  fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n",
+          "after": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n"
+        },
+        {
+          "before": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n",
+          "after": "</script>\n\n<style scoped src=\"../shared/index.css\"></style>\n\n<style scoped>\n@media (max-width: 1400px) {\n  .ops-slab-summary :deep(.t-descriptions__body .t-descriptions__label) {\n    width: 11%;\n  }\n}\n</style>\n"
+        },
+        {
+          "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"4\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"库存\">{{ productForm.stock ?? '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>",
+          "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"大板编号\">{{ productForm.sku || '-' }}</t-descriptions-item>"
         }
       ]
     },
@@ -8897,7 +9139,7 @@
     },
     "src/pages/slab/supply-chain/index.vue": {
       "baseSha256": "0181b2543f11c694d882f3f565779c2f0b3c3a3332a24d2277acbf6009ce93d6",
-      "patchCount": 90,
+      "patchCount": 112,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9323,6 +9565,94 @@
         {
           "before": "  }\n};\nconst closePriceDrawer = () => {\n  priceDrawerVisible.value = false;\n  priceDrawerRowId.value = null;\n  priceDrawerFormRef.value?.clearValidate();\n};\nconst saveBatchPrice = async () => {\n  if (priceDrawerReadonly.value || saving.value) return;\n  drawerPriceSubmitted.value = true;\n  const hasInvalidPrice = !isValidSalesNumber(batchPriceRows[0]?.price ?? '', 0);\n  if (hasInvalidPrice) {\n    await priceDrawerFormRef.value?.validate({ trigger: 'all', showErrorMessage: true });\n    return rejectFormSubmission(priceDrawerRoot.value);\n  }\n  const target = tableData.value.find((item) => item.id === priceDrawerRowId.value);\n  if (target) {\n    openConfirm('savePrice', target, `是否保存大板“${target.name}”的价格？`);\n  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n",
           "after": "  }\n};\noperations.onInvalidate(closeConfirmDialog);\n\n"
+        },
+        {
+          "before": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n",
+          "after": "                        clearable\n                        data-query-search-scope=\"大板名称/ID/编号\"\n                        placeholder=\"请输入大板名称/ID/编号\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"荒料编号\">\n                      <t-input\n                        v-model=\"currentFilter.blockNo\"\n                        clearable\n                        placeholder=\"请输入荒料编号\"\n                        @enter=\"handleSearch\"\n                      />\n                    </t-form-item>\n                    <t-form-item label=\"品种\">\n"
+        },
+        {
+          "before": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n",
+          "after": "                      :slab-code=\"row.code ?? ''\"\n                    />\n                  </template>\n                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n"
+        },
+        {
+          "before": "                    />\n                  </t-select>\n                </t-form-item>\n                <t-form-item label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"readonlyProductFields\"\n                    :decimal-places=\"0\"\n                    :input-props=\"stockInputProps\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                    @change=\"handleStockChange\"\n                    @keydown=\"handleStockKeydown\"\n                  />\n                </t-form-item>\n                <t-form-item label=\"大板编号\" name=\"sku\" v-bind=\"productErrors.field('serialNo')\">\n",
+          "after": "                    />\n                  </t-select>\n                </t-form-item>\n                <t-form-item v-if=\"productMode === 'create'\" label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"true\"\n                    :decimal-places=\"0\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                  />\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\"\n                  v-bind=\"productErrors.field('blockNo')\"\n                  required-mark\n                >\n                  <t-input\n                    v-model=\"productForm.blockNo\"\n                    :disabled=\"readonlyProductFields\"\n                    placeholder=\"请输入荒料编号\"\n                    @change=\"clearSalesFieldError('blockNo')\"\n                  />\n                </t-form-item>\n                <t-form-item label=\"大板编号\" name=\"sku\" v-bind=\"productErrors.field('serialNo')\">\n"
+        },
+        {
+          "before": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"confirmAction\"\n      object-type=\"大板\"\n      :object-name=\"confirmState.row?.name\"\n      @confirm=\"handleConfirmSubmit\"\n",
+          "after": "      v-model:visible=\"confirmDialogVisible\"\n      :loading=\"saving\"\n      :function=\"buttonFunctionFor('stock', confirmState.type)\"\n      :action=\"redirectSold ? '转入已售完' : confirmAction\"\n      :title=\"redirectSold ? '无法放回仓库，是否转入“已售完”？' : undefined\"\n      object-type=\"大板\"\n      :object-name=\"confirmState.row?.name\"\n      @confirm=\"handleConfirmSubmit\"\n"
+        },
+        {
+          "before": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n      object-type=\"大板\"\n    />\n  </div>\n",
+          "after": "      v-model:visible=\"allBatchResultVisible\"\n      :result=\"allBatchResult\"\n      :operation=\"batchOperation\"\n      :recycle-restore=\"batchOperation === '放回仓库'\"\n      object-type=\"大板\"\n    />\n  </div>\n"
+        },
+        {
+          "before": "import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除'>('上架');\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\n",
+          "after": "import OperationsBatchShelfResult from '@/components/OperationsBatchShelfResult.vue';\nimport { shelfProductsFromAll } from '@/services/productAllBatchShelf';\nimport type { BatchShelfResult } from '@/services/operationsBatchShelf';\nconst batchOperation = ref<'上架' | '删除' | '放回仓库'>('上架');\nconst allBatchResultVisible = ref(false);\nconst allBatchResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\n"
+        },
+        {
+          "before": "  listSlabs,\n  getSlabDetail,\n  removeSlab,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n",
+          "after": "  listSlabs,\n  getSlabDetail,\n  removeSlab,\n  restoreSupplySlabs,\n  releaseTemporarySlabMedia,\n  uploadSlabImage,\n  updateSlab,\n"
+        },
+        {
+          "before": "const pendingUploadedMediaIds = new Set<number>();\nconst uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst stockHasLeadingZero = ref(false);\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n",
+          "after": "const pendingUploadedMediaIds = new Set<number>();\nconst uploadErrors = reactive<Partial<Record<UploadItemKey, boolean>>>({});\nconst invalidMeasurementFields = reactive(new Set<MeasurementField>());\nconst uploadPreviewDialogVisible = ref(false);\nconst uploadPreviewTitle = ref('');\nconst uploadPreviewUrl = ref('');\n"
+        },
+        {
+          "before": "    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n    stock: record.stock,\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceStatus: record.sourceStatus,\n    sourceMessage: record.sourceMessage,\n    stock: record.stock,\n    blockNo: record.blockNo ?? '',\n    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "before": "  row: null,\n  content: '',\n});\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n",
+          "after": "  row: null,\n  content: '',\n});\nconst redirectSold = computed(() => confirmState.type === 'restore' && confirmState.row?.stock === 0);\nconst confirmAction = computed(() => {\n  const actionMap: Record<ConfirmType, string> = {\n    shelf: '上架',\n"
+        },
+        {
+          "before": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, stockInputProps, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  stockHasLeadingZero,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n",
+          "after": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n  cornerFields,\n);\n// Fixed pixel widths; update only when the tab action buttons change.\n"
+        },
+        {
+          "before": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n",
+          "after": "    { colKey: 'select', title: 'selectTitle', width: 48, align: 'center' },\n    { colKey: 'image', title: '商品主图', width: 96 },\n    { colKey: 'slab', title: '大板名称/ID/编号', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'blockNo', title: '荒料编号', width: 140, ellipsis: true },\n    { colKey: 'variety', title: '品种', width: 140 },\n    { colKey: 'origin', title: '产地', width: 110 },\n    { colKey: 'texture', title: '纹理', width: 110 },\n"
+        },
+        {
+          "before": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  stockHasLeadingZero.value = false;\n  if (row) fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n",
+          "after": "  uploadPreviewUrl.value = '';\n  uploadPreviewType.value = 'image';\n  invalidMeasurementFields.clear();\n  if (row) fillProductForm(row);\n  if (row?.image) {\n    uploadPreviews.main = { name: '商品主图', mediaId: row.mainImageMediaId, url: row.image };\n"
+        },
+        {
+          "before": "};\nconst clearSalesFieldError = (field: string) => {\n  salesFormRef.value?.clearValidate([field]);\n};\nconst handleStockChange = (value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n  const normalizedValue = String(value ?? '').trim();\n  stockHasLeadingZero.value = /^0\\d+/.test(normalizedValue);\n  clearSalesFieldError('stock');\n};\nconst handleStockKeydown = (\n  _value?: unknown,\n  context?: {\n    e?: KeyboardEvent;\n  },\n) => {\n  const event = context?.e;\n  if (!event || event.ctrlKey || event.metaKey || event.altKey) return;\n  const allowedKeys = ['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];\n  if (/^\\d$/.test(event.key) || allowedKeys.includes(event.key)) return;\n  event.preventDefault();\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "after": "};\nconst clearSalesFieldError = (field: string) => {\n  salesFormRef.value?.clearValidate([field]);\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n"
+        },
+        {
+          "before": "const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  ...(!readonlyProductFields.value ? {\n    serialNo: productForm.sku,\n    mainImageMediaId: uploadPreviews.main?.mediaId,\n    scanImageMediaId: uploadPreviews.scan?.mediaId,\n    designImageMediaId: uploadPreviews.design?.mediaId,\n",
+          "after": "const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  ...(!readonlyProductFields.value ? {\n    serialNo: productForm.sku,\n    blockNo: productForm.blockNo,\n    mainImageMediaId: uploadPreviews.main?.mediaId,\n    scanImageMediaId: uploadPreviews.scan?.mediaId,\n    designImageMediaId: uploadPreviews.design?.mediaId,\n"
+        },
+        {
+          "before": "  if (hasInvalidBaseInformation) {\n    return rejectProductForm();\n  }\n  const normalizedStock = String(productForm.stock ?? '').trim();\n  const hasInvalidSalesPrice = false;\n  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    stockHasLeadingZero.value ||\n    !/^[1-9]\\d*$/.test(normalizedStock) ||\n    hasInvalidSalesPrice ||\n    hasInvalidGuidePrice;\n  if (hasInvalidSalesInformation) {\n",
+          "after": "  if (hasInvalidBaseInformation) {\n    return rejectProductForm();\n  }\n  const hasInvalidSalesPrice = false;\n  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n    hasInvalidSalesPrice ||\n    hasInvalidGuidePrice;\n  if (hasInvalidSalesInformation) {\n"
+        },
+        {
+          "before": "  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n    originId: originIdByName(productForm.origin),\n",
+          "after": "  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: Omit<SlabPayload, 'status'> = {\n    ...(productMode.value === 'create' ? { stock: 1 } : {}),\n    blockNo: productForm.blockNo.trim(),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n    originId: originIdByName(productForm.origin),\n"
+        },
+        {
+          "before": "      adminFeedback.warning('请先选择大板');\n      return;\n    }\n    if (!(await canStartAction([...selectedKeys.value], 'restore'))) return;\n    openConfirm('batchRestore', null, '是否批量放回到仓库？');\n    return;\n  }\n  if (action === 'batchPurge') {\n",
+          "after": "      adminFeedback.warning('请先选择大板');\n      return;\n    }\n    openConfirm(\n      'batchRestore',\n      null,\n      `是否将选中的 ${selectedKeys.value.length} 片大板放回仓库？库存为 0 的大板将转入“已售完”。`,\n    );\n    return;\n  }\n  if (action === 'batchPurge') {\n"
+        },
+        {
+          "before": "  if (action === 'delete') {\n    openConfirm('delete', row, `删除后大板将进入回收站，是否删除大板“${row.name}”？`);\n  }\n  if (action === 'restore') openConfirm('restore', row, `是否放回仓库“${row.name}”？`);\n  if (action === 'purge') openConfirm('purge', row, `彻底删除后无法恢复，是否彻底删除大板“${row.name}”？`);\n  if (action === 'offShelf') openReasonDialog('offShelf', row);\n};\n",
+          "after": "  if (action === 'delete') {\n    openConfirm('delete', row, `删除后大板将进入回收站，是否删除大板“${row.name}”？`);\n  }\n  if (action === 'restore') {\n    openConfirm(\n      'restore',\n      row,\n      row.stock === 0\n        ? `“${row.name}”的库存为 0。确认后，大板将移出回收站，转入“已售完”。`\n        : `是否放回仓库“${row.name}”？`,\n    );\n  }\n  if (action === 'purge') openConfirm('purge', row, `彻底删除后无法恢复，是否彻底删除大板“${row.name}”？`);\n  if (action === 'offShelf') openReasonDialog('offShelf', row);\n};\n"
+        },
+        {
+          "before": "  const type = confirmState.type;\n  const row = confirmState.row;\n  const selectedCount = selectedKeys.value.length;\n  const recycleIds = tableData.value.filter((item) => item.status === 'recycle').map((item) => item.id);\n  const selectedIdsBeforeWrite = [...selectedKeys.value];\n  saving.value = true;\n  try {\n    if (type === 'shelf' && row) await updateSlabStatus(row.id, 'selling');\n    if (type === 'delete' && row) {\n      await removeSlab(row.id);\n    }\n    if (type === 'restore' && row) await updateSlabStatus(row.id, 'warehouse');\n    if (type === 'batchRestore') {\n      await updateSelectedSlabStatuses('warehouse');\n    }\n    if (type === 'batchShelf' || type === 'batchDelete') {\n      const ids = [...selectedKeys.value];\n",
+          "after": "  const type = confirmState.type;\n  const row = confirmState.row;\n  const selectedCount = selectedKeys.value.length;\n  let clearedCount = 0;\n  saving.value = true;\n  try {\n    if (type === 'shelf' && row) await updateSlabStatus(row.id, 'selling');\n    if (type === 'delete' && row) {\n      await removeSlab(row.id);\n    }\n    if (type === 'restore' || type === 'batchRestore') {\n      if (type === 'restore' && !row) return;\n      const ids = row ? [row.id] : [...selectedKeys.value];\n      const result = await restoreSupplySlabs(ids, type === 'batchRestore' || row?.stock === 0);\n      selectedKeys.value = [];\n      closeConfirmDialog();\n      if (row) {\n        const failure = result.failures[0];\n        if (!failure) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });\n        else if (failure.code === 'MOVED_TO_SOLD_OUT') adminFeedback.warning('未放回仓库。' + failure.reason);\n        else if (failure.code === 'UNKNOWN') adminFeedback.warning(failure.reason);\n        else adminFeedback.error(failure.reason);\n      } else if (!result.failures.length) {\n        adminFeedback.success(`已放回仓库 ${result.successCount} 片大板`);\n      } else {\n        batchOperation.value = '放回仓库';\n        allBatchResult.value = result;\n        allBatchResultVisible.value = true;\n      }\n      await loadSlabs();\n      ensureCurrentPage();\n      return;\n    }\n    if (type === 'batchShelf' || type === 'batchDelete') {\n      const ids = [...selectedKeys.value];\n"
+        },
+        {
+          "before": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      await clearRecycleSlabs();\n      tableData.value = tableData.value.filter((item) => item.status !== 'recycle');\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'restore' && row) adminFeedback.actionSuccess({ action: '放回仓库', target: row.name });\n    else if (type === 'batchRestore') {\n      adminFeedback.actionSuccess({ action: '批量放回到仓库', target: `${selectedCount} 个大板` });\n    } else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${recycleIds.length} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf' || type === 'restore')) await refreshSlabItems([row.id]);\n    else if (type === 'batchRestore') await refreshSlabItems(selectedIdsBeforeWrite);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n",
+          "after": "      tableData.value = tableData.value.filter((item) => !deletedIds.has(item.id));\n    }\n    if (type === 'clearRecycle') {\n      clearedCount = await clearRecycleSlabs();\n      await loadSlabs();\n    }\n    selectedKeys.value = [];\n    ensureCurrentPage();\n    closeConfirmDialog();\n    if (type === 'delete' && row) adminFeedback.deleted(row.name);\n    else if (type === 'shelf' && row) adminFeedback.actionSuccess({ action: '上架', target: row.name });\n    else if (type === 'purge' && row) {\n      adminFeedback.actionSuccess({ action: '彻底删除', target: row.name });\n    } else if (type === 'batchPurge') {\n      adminFeedback.actionSuccess({ action: '批量彻底删除', target: `${selectedCount} 个大板` });\n    } else if (type === 'clearRecycle') {\n      adminFeedback.actionSuccess({ action: '清空回收站', target: `${clearedCount} 个大板` });\n    }\n    if (row && (type === 'delete' || type === 'shelf')) await refreshSlabItems([row.id]);\n  } catch (error) {\n    await loadSlabs();\n    const isBatchAction = type === 'batchShelf' || type === 'batchRestore' || type === 'batchPurge';\n"
+        },
+        {
+          "before": "                  </t-select>\n                </t-form-item>\n                <t-form-item v-if=\"productMode === 'create'\" label=\"库存\" name=\"stock\" required-mark>\n                  <DecimalInput\n                    v-model=\"productForm.stock\"\n                    large-number\n                    :disabled=\"true\"\n                    :decimal-places=\"0\"\n                    theme=\"normal\"\n                    placeholder=\"请输入库存\"\n                  />\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\"",
+          "after": "                  </t-select>\n                </t-form-item>\n                <t-form-item\n                  label=\"荒料编号\"\n                  name=\"blockNo\""
         }
       ]
     },
@@ -11024,7 +11354,7 @@
     },
     "src/components/OperationsBatchShelfResult.vue": {
       "baseSha256": "3c2082913c3c3edafe65b212b0c744a7c70d0fae6d3a37d7f3b8044a6b461fdd",
-      "patchCount": 2,
+      "patchCount": 5,
       "patches": [
         {
           "before": "    :visible=\"visible\"\n    :header=\"`批量${operation}结果`\"\n    width=\"max-content\"\n",
@@ -11033,6 +11363,18 @@
         {
           "before": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n});\n",
           "after": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n  objectType: '商品',\n});\n"
+        },
+        {
+          "before": "  >\n    <t-typography-paragraph\n      >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n",
+          "after": "  >\n    <t-typography-paragraph v-if=\"recycleRestore\">\n      共操作 {{ result.total }} 件商品，已放回仓库 <strong>{{ result.successCount }}</strong> 件，未放回仓库\n      <t-typography-text :theme=\"result.failureCount ? 'warning' : 'default'\" strong>{{ result.failureCount }}</t-typography-text>\n      件<template v-if=\"unknown\">，结果待确认 {{ unknown }} 件</template>。\n    </t-typography-paragraph>\n    <t-typography-paragraph v-else-if=\"unknown\">\n      共操作 {{ result.total }} 件商品，结果待确认 {{ unknown }} 件。\n    </t-typography-paragraph>\n    <t-typography-paragraph v-else\n      >成功{{ operation }}{{ result.successCount }}件，失败{{ result.failureCount }}件。</t-typography-paragraph\n"
+        },
+        {
+          "before": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' }>(), {\n  operation: '上架',\n",
+          "after": "import { groupShelfFailures, type BatchShelfResult } from '@/services/operationsBatchShelf';\nconst props = withDefaults(defineProps<{ visible: boolean; result: BatchShelfResult; objectType?: '商品' | '大板'; operation?: '上架' | '删除' | '设置分类' | '放回仓库'; recycleRestore?: boolean }>(), {\n  operation: '上架',\n"
+        },
+        {
+          "before": "const rows = computed(() => groupShelfFailures(props.result.failures));\nconst columns = [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: '失败原因' },\n];\n</script>\n",
+          "after": "const rows = computed(() => groupShelfFailures(props.result.failures));\nconst unknown = computed(() => props.result.failures.filter((item) => item.code === 'UNKNOWN').length);\nconst columns = computed(() => [\n  { colKey: 'productIds', title: '商品ID' },\n  { colKey: 'reason', title: unknown.value ? '原因及处理提示' : props.recycleRestore ? '未放回仓库原因' : '失败原因' },\n]);\n</script>\n"
         }
       ]
     },
@@ -11383,9 +11725,21 @@
         {
           "before": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n  );\n",
           "after": "    dimensions.value.findIndex((d) => d.key === col.colKey),\n    (index) => {\n      if (!props.supplyEdit || !isSupplyChain.value) return;\n      const row = rows.value[index];\n      const other = otherBySku.value.get(row.skuId)?.specImage;\n      const here = row.specImage?.field === col.colKey ? row.specImage?.mediaId : undefined;\n      const there = other?.field === col.colKey ? other?.mediaId : undefined;\n      return here || there ? JSON.stringify([here, there, rowState(row)]) : undefined;\n    },\n  );\n"
+        },
+        {
+          "before": "        quantity: variant.stock,\n        sale: variant,\n",
+          "after": "        quantity: variant.stock,\n        allowOversell: variant.allowOversell,\n        sale: variant,\n"
+        },
+        {
+          "before": "    : []),\n  ...extraFields.value.map((key) => ({ colKey: key, title: attributeName(key) })),\n",
+          "after": "    : []),\n  ...(!props.priceOnly && isSupplyChain.value && variants.value.some((variant) => variant.allowOversell != null)\n    ? [{\n        colKey: 'allowOversell',\n        title: '允许超卖',\n        cell: (_h: unknown, { row }: { row: TableRowData }) => row.allowOversell == null ? '—' : row.allowOversell ? '是' : '否',\n      }]\n    : []),\n  ...extraFields.value.map((key) => ({ colKey: key, title: attributeName(key) })),\n"
+        },
+        {
+          "before": "  if (key === 'quantity') return variant.stock;\n  if (key === 'sale') return [variant.saleCoefficient, variant.salePrice, variant.priceMode];\n",
+          "after": "  if (key === 'quantity') return variant.stock;\n  if (key === 'allowOversell') return variant.allowOversell;\n  if (key === 'sale') return [variant.saleCoefficient, variant.salePrice, variant.priceMode];\n"
         }
       ],
-      "patchCount": 12
+      "patchCount": 15
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
@@ -14615,6 +14969,120 @@
         }
       },
       "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "2739d8a6093c8436c80ad85348c9966839bf2b9113cfb2a26ccdb838dc6a19a5",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "2edec9536fa5da2c53b94e637d83cf93bcba59e56ef1d6848b14d737ec0a049c",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "f3557ad9d7f26bbffd97ade64c3eb5c4af435be3a017bdb9c8da8b56975b1058",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "2edec9536fa5da2c53b94e637d83cf93bcba59e56ef1d6848b14d737ec0a049c",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
     }
   ]
 }

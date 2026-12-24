@@ -41,7 +41,15 @@ export const supplyChainProducts: FunctionModule = {
                 ['delete', '删除'],
               ]),
             },
-            { label: '已售完', value: `${prefix}.sold-out`, actions: actions('sold-out', [['detail', '详情']]) },
+            {
+              label: '已售完',
+              value: `${prefix}.sold-out`,
+              actions: actions('sold-out', key === 'slab-management' ? [['detail', '详情']] : [
+                ['edit', '编辑'],
+                ['restore', '放回仓库'],
+                ['shelf', '上架'],
+              ]),
+            },
             {
               label: '回收站',
               value: `${prefix}.recycle`,

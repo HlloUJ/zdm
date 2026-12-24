@@ -93,16 +93,27 @@ public class AccessoryLifecycleService {
   public void checkSourceTransition(Kind kind, Long id, String target) {
     requireSupplyChain();
     var row = lock(kind, id);
-    validateSourceTransition(kind, id, row, target);
+    validateSourceTransition(kind, id, row, target, current(kind, id, row), true);
   }
 
-  private void validateSourceTransition(Kind kind, Long id, Map<String,Object> row, String target) {
-    String source = (String) row.get("source_status");
-    if (soldOut(kind, row)) { throw new OperationBlockedException("统一库存已售完，不能改变商品状态"); }
+  private SupplyAvailability.Current current(Kind kind, Long id, Map<String,Object> row) {
+    return kind == Kind.SLAB
+        ? new SupplyAvailability.Current((String) row.get("source_status"), !soldOut(kind, row))
+        : SupplyAvailability.current(jdbc, kind.table, id, row);
+  }
+
+  private void validateSourceTransition(Kind kind, Long id, Map<String,Object> row, String target,
+      SupplyAvailability.Current current, boolean recovery) {
+    String source = current.source();
+    if (("purged".equals(target) && soldOut(kind, row))
+        || (!current.available() && (kind == Kind.SLAB || !"recycle".equals(source)))) {
+      throw new OperationBlockedException("统一库存已售完，不能改变商品状态");
+    }
     boolean allowed = switch (source) {
       case "warehouse" -> List.of("selling", "recycle").contains(target);
       case "selling" -> List.of("offShelf", "recycle").contains(target);
       case "recycle" -> List.of("warehouse", "purged").contains(target);
+      case "soldOut" -> recovery && kind != Kind.SLAB && List.of("warehouse", "selling").contains(target);
       default -> false;
     };
     if (!allowed) { throw new OperationBlockedException("当前供应链状态不允许此操作"); }
@@ -115,20 +126,33 @@ public class AccessoryLifecycleService {
   }
   @Transactional
   public boolean sourceTransition(Kind kind, Long id, String target, String reason, String detail) {
-    return sourceTransition(kind, id, target, reason, detail, true);
+    return sourceTransition(kind, id, target, reason, detail, true, null).purge();
   }
 
   @Transactional
   public void shelfDuringCreation(Kind kind, Long id) {
-    sourceTransition(kind, id, "selling", null, null, false);
+    sourceTransition(kind, id, "selling", null, null, false, null);
   }
 
-  private boolean sourceTransition(Kind kind, Long id, String target, String reason, String detail, boolean recordSourceLog) {
+  String recover(Long id, String expected, String target) {
+    return sourceTransition(Kind.ACCESSORY, id, target, null, null, true, expected).destination();
+  }
+
+  private SupplyAvailability.Change sourceTransition(Kind kind, Long id, String target, String reason, String detail,
+      boolean recordSourceLog, String expected) {
     requireSupplyChain();
-    var row=lock(kind,id);
-    String source=(String)row.get("source_status");
-    String nextState = "offShelf".equals(target) ? "warehouse" : target;
-    validateSourceTransition(kind, id, row, target);
+    var row = lock(kind, id);
+    var current = current(kind, id, row);
+    String source = current.source();
+    if (expected != null && !expected.equals(source)) {
+      throw new OperationBlockedException("商品状态已变化，请刷新列表核对。");
+    }
+    if ("soldOut".equals(expected) && !current.available()) {
+      throw new OperationBlockedException("所有规格库存均为 0，且均不允许超卖。商品仍在“已售完”。");
+    }
+    validateSourceTransition(kind, id, row, target, current, expected != null);
+    boolean redirect = "warehouse".equals(target) && !current.available();
+    String nextState = redirect ? "soldOut" : "offShelf".equals(target) ? "warehouse" : target;
     if("offShelf".equals(target) && (reason==null || reason.isBlank())) { throw new FieldValidationException("reason", "请选择下架原因"); }
     if(reason!=null && reason.length()>80 || detail!=null && detail.length()>500) { throw new IllegalArgumentException("下架说明超出长度限制"); }
     boolean publish="selling".equals(target);
@@ -143,6 +167,9 @@ public class AccessoryLifecycleService {
       jdbc.update("UPDATE "+kind.table+" SET source_status=? WHERE id=?",target,id);
     } else {
       jdbc.update("UPDATE "+kind.table+" SET source_status=?,source_block_reason=? WHERE id=?",nextState,blockReason,id);
+    }
+    if (kind != Kind.SLAB && (redirect || "soldOut".equals(source) || "recycle".equals(source))) {
+      jdbc.update("UPDATE " + kind.table + " SET supply_sold_out=? WHERE id=?", redirect, id);
     }
     if("offShelf".equals(target)) {
       if(kind==Kind.SLAB) { jdbc.update("INSERT INTO slab_off_shelf_records (slab_id,business_client_code,standard_reason,detail_reason,off_shelved_at,off_shelved_by_name,off_shelved_by_account_id) VALUES (?,'supply-chain',?,?,NOW(),?,?)",id,reason,detail,identities.require().displayName(),identities.require().accountId()); }
@@ -159,6 +186,7 @@ public class AccessoryLifecycleService {
     }
     String type=switch(target) { case "selling" -> "SHELF"; case "offShelf" -> "OFF_SHELF"; case "warehouse" -> kind == Kind.ACCESSORY ? "RESTORE" : "RESTORE_WAREHOUSE"; case "purged" -> "PURGE"; default -> "DELETE_TO_RECYCLE"; };
     String label=kind==Kind.ACCESSORY ? switch(target) { case "selling" -> "上架商品"; case "offShelf" -> "下架商品"; case "warehouse" -> "放回仓库"; case "purged" -> "彻底删除商品"; default -> "删除至回收站"; } : null;
+    if (redirect) { label = "转入已售完"; }
     Map<String,Object> sourceChanges=new LinkedHashMap<>();
     if(reason!=null) { sourceChanges.put("下架原因",Map.of("before","","after",reason)); }
     if(detail!=null) { sourceChanges.put("详细说明",Map.of("before","","after",detail)); }
@@ -177,11 +205,11 @@ public class AccessoryLifecycleService {
       }
     }
     sqlSession.clearCache();
-    return "purged".equals(target) && deleted(row);
+    return new SupplyAvailability.Change(nextState, "purged".equals(target) && deleted(row));
   }
 
   private void validateSourceReady(Kind kind,Long id,Map<String,Object> row) {
-    if(!(row.get(kind==Kind.SLAB?"stock":"total_stock") instanceof Number stock) || stock.intValue()<=0) { throw new OperationBlockedException("请完善库存后再上架"); }
+    if(kind == Kind.SLAB && (!(row.get("stock") instanceof Number stock) || stock.intValue()<=0)) { throw new OperationBlockedException("请完善库存后再上架"); }
     List<String> required=kind==Kind.SLAB ? List.of("supplier_id","variety_id","origin_id","texture_id","color_id","grade_id","length_mm","width_mm","thickness_mm","main_image_media_id","scan_image_media_id","design_image_media_id") : List.of("supplier_id","category_id","name","detail","main_image_media_id","video_media_id");
     if(required.stream().anyMatch(key -> row.get(key)==null || row.get(key).toString().isBlank())) { throw new OperationBlockedException("请完善商品信息后再上架"); }
     var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE",id);

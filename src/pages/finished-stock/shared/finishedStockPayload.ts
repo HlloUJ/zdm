@@ -97,7 +97,11 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
       const photo = row.specPhoto
         ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } }
         : hadSpecImages ? { specImage: null } : {};
-      const editable = { costPrice: Number(row.cost), stock: Number(row.quantity || 0) };
+      const editable = {
+        costPrice: Number(row.cost),
+        stock: Number(row.quantity || 0),
+        allowOversell: row.allowOversell ?? previous?.allowOversell ?? false,
+      };
       if (context.previousProduct?.firstShelved && previous) {
         const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
         const original = context.originalSpecRows?.find((item) => item.skuId === id);
@@ -117,6 +121,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
           ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
           costPrice: costUnchanged ? costPrice : editable.costPrice,
           stock: stockUnchanged ? stock : editable.stock,
+          allowOversell: editable.allowOversell,
         };
       }
       const peers = context.removalPeerSkuIds?.(row);

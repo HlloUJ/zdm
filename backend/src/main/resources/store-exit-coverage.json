@@ -144,6 +144,7 @@
     "accessory_product_variants": {
       "columns": [
         "accessory_product_id",
+        "allow_oversell",
         "color",
         "cost_price",
         "created_at",
@@ -193,6 +194,7 @@
         "spec_dimensions",
         "status",
         "supplier_id",
+        "supply_sold_out",
         "template_revision",
         "template_version_id",
         "total_stock",
@@ -443,6 +445,7 @@
     },
     "finished_product_variants": {
       "columns": [
+        "allow_oversell",
         "color",
         "cost_price",
         "created_at",
@@ -493,6 +496,7 @@
         "spec_dimensions",
         "status",
         "supplier_id",
+        "supply_sold_out",
         "template_revision",
         "template_version_id",
         "total_stock",
@@ -804,6 +808,7 @@
     "slab_inventory": {
       "columns": [
         "area_square_meter",
+        "block_no",
         "color_id",
         "corner1_length_mm",
         "corner1_width_mm",

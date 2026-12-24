@@ -36,6 +36,7 @@ export const useFinishedStockSpecRows = (
   };
   const createBaseSpecRow = (partial: Partial<SpecRow>): SpecRow => ({
     id: createDraftId(),
+    allowOversell: false,
     mode: getSpecMode(),
     specText: '',
     specImage: false,
@@ -78,6 +79,7 @@ export const useFinishedStockSpecRows = (
               ? 'manual'
               : 'auto',
           quantity: variant.stock,
+          allowOversell: variant.allowOversell === true,
           skuId: variant.id,
           specGroupIds: variant.specGroupIds,
           specPhoto: variant.specImage ?? undefined,
@@ -115,6 +117,7 @@ export const useFinishedStockSpecRows = (
       mode: variant?.displayMode ?? (snapshot?.dimensions?.length ? 'layered' : 'single'),
       cost: variant?.costPrice == null ? '' : String(variant.costPrice),
       quantity: variant?.stock ?? null,
+      allowOversell: variant?.allowOversell === true,
       removedSpec: task,
     });
   };

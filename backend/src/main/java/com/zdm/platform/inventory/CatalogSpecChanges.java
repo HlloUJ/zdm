@@ -141,6 +141,7 @@ public class CatalogSpecChanges {
     return submitted.stream().anyMatch(row -> {
       var before = old.get(row.getId());
       return before != null && (!Objects.equals(before.getStock(), row.getStock())
+          || !Objects.equals(before.getAllowOversell(), row.getAllowOversell())
           || !Objects.equals(before.getVariantLabel(), row.getVariantLabel())
           || !attributes(before).equals(attributes(row))
           || !sameCost(before.getCostPrice(), row.getCostPrice()));
