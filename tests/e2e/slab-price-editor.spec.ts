@@ -63,7 +63,6 @@ async function setup(
           textures: [],
           colorCategories: [],
           grades: [],
-          suppliers: [],
           varieties: [],
           origins: [],
           storeLevels: levelEnabled ? [{ id: 4, label: '4级合伙人', status: 'enabled' }] : [],
@@ -140,7 +139,6 @@ for (const canViewPrice of [true, false]) {
             textures: [],
             colorCategories: [],
             grades: [],
-            suppliers: [],
             varieties: [],
             origins: [],
             storeLevels: [],
@@ -424,7 +422,6 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
     textureId: 31,
     colorId: 41,
     gradeId: 51,
-    supplierId: 61,
     supplierName: '只读供应商',
     serialNo: 'READONLY-SLAB',
     blockNo: 'HL-008',
@@ -450,7 +447,6 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
             },
           ],
           grades: [{ id: 51, label: 'A', description: '只读等级', status: 'enabled' }],
-          suppliers: [{ id: 61, label: '只读供应商', status: 'enabled' }],
           varieties: [{ id: 11, label: '只读品种', status: 'enabled' }],
           origins: [{ id: 21, label: '只读产地', status: 'enabled' }],
           storeLevels: [{ id: 4, label: '4级合伙人', status: 'enabled' }],
@@ -472,14 +468,14 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
   const sales = editor.locator('#slab-product-sales');
   await expect(sales.locator('.t-descriptions')).toHaveCount(1);
   await expect(sales.locator('.t-descriptions')).not.toContainText('库存');
-  await expect(sales.locator('.t-descriptions__label')).toHaveText(['供应商', '荒料编号', '大板编号']);
+  await expect(sales.locator('.t-descriptions__label')).toHaveText(['荒料编号', '大板编号']);
   await expect(sales.locator('.t-descriptions input')).toHaveCount(0);
   await expect(sales.locator('.t-descriptions').getByText('*', { exact: true })).toHaveCount(0);
   await expect(sales.locator('.price-required-star')).toHaveCount(2);
   for (const field of ['supplier', 'stock', 'blockNo', 'sku']) {
     await expect(sales.locator(`.t-form-item__${field} input`)).toHaveCount(0);
   }
-  await expect(sales.getByText('只读供应商', { exact: true })).toBeVisible();
+  await expect(sales.getByText('只读供应商', { exact: true })).toHaveCount(0);
   await expect(sales.getByText('HL-008', { exact: true })).toBeVisible();
   await expect(sales.getByText('READONLY-SLAB', { exact: true })).toBeVisible();
   await expect(level.getByPlaceholder('请输入系数', { exact: true })).toBeEditable();

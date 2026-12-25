@@ -393,8 +393,6 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
         + "VALUES (99861,1,'列表测试门店','cityPartner',99861,'enabled')");
     jdbc.update("INSERT INTO roles (id,tenant_id,store_id,client_code,name,code,status) "
         + "VALUES (99861,1,99861,'admin','列表角色','STORE_LIST_TEST','enabled')");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) "
-        + "VALUES (99861,'列表供应商','platform',0)");
     jdbc.update("INSERT INTO product_categories (id,name,scope) VALUES (99861,'列表分类','accessory')");
     jdbc.update("INSERT INTO product_categories (id,name,scope,parent_id) VALUES (99860,'上级分类','accessory',NULL)");
     jdbc.update("UPDATE product_categories SET parent_id=99860 WHERE id=99861");
@@ -432,8 +430,8 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
   private void insertListProduct(long id) {
     long skuId = id + 10;
     jdbc.update("INSERT INTO accessory_products "
-        + "(id,name,sku,supplier_id,category_id,total_stock,status,source_status,operations_deleted) "
-        + "VALUES (?,'列表商品',?,99861,99861,2,'selling','selling',FALSE)", id, "list-" + id);
+        + "(id,name,sku,category_id,total_stock,status,source_status,operations_deleted) "
+        + "VALUES (?,'列表商品',?,99861,2,'selling','selling',FALSE)", id, "list-" + id);
     jdbc.update("INSERT INTO accessory_product_variants "
         + "(id,accessory_product_id,variant_label,stock,cost_price) "
         + "VALUES (?,?,'规格 A',2,60)", skuId, id);
@@ -614,15 +612,14 @@ class StoreAccessoryProductServiceTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99831,'重选测试级别',1)");
     jdbc.update("INSERT INTO stores (id,tenant_id,name,type,store_level_id,status) VALUES (99831,1,'重选测试门店','cityPartner',99831,'enabled')");
     jdbc.update("INSERT INTO roles (id,tenant_id,store_id,client_code,name,code,status) VALUES (99831,1,99831,'admin','重选测试角色','STORE_RESELECT_TEST','enabled')");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99831,'重选测试供应商','platform',0)");
     jdbc.update("INSERT INTO product_categories (id,name,scope) VALUES (99831,'重选测试分类','accessory')");
     jdbc.update("INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code) VALUES (99831,UUID(),'reselect-test','image','image/png','supply-chain')");
     jdbc.update("INSERT INTO accessory_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     jdbc.update("""
         INSERT INTO accessory_products
-          (id,name,sku,supplier_id,category_id,detail,main_image_media_id,video_media_id,
+          (id,name,sku,category_id,detail,main_image_media_id,video_media_id,
            total_stock,status,source_status,operations_deleted)
-        VALUES (99831,'重选测试商品','store-reselect-test',99831,99831,'详情',99831,99831,
+        VALUES (99831,'重选测试商品','store-reselect-test',99831,'详情',99831,99831,
           2,'selling','selling',FALSE)
         """);
     jdbc.update("INSERT INTO accessory_product_variants (id,accessory_product_id,variant_label,stock,cost_price) VALUES (99841,99831,'规格 A',2,10)");

@@ -10,7 +10,6 @@ import type { ProductForm, SpecRow, StockItem } from './finishedStockPageModel';
 
 const form = {
   name: '测试商品',
-  supplier: '测试供应商',
   detail: '<p>详情</p>',
   shelfNow: 'later',
 } as ProductForm;
@@ -71,7 +70,7 @@ describe('finished stock form validation across clients', () => {
       ...validSupplyInput,
       mainImageMediaId: undefined,
       videoMediaId: undefined,
-      form: { ...form, name: '', detail: '', supplier: '', material: '' },
+      form: { ...form, name: '', detail: '', material: '' },
       specRows: [],
       attributeFields: [{ key: 'material', label: '材质', required: true }],
     };
@@ -83,7 +82,6 @@ describe('finished stock form validation across clients', () => {
         '请输入宝贝详情',
         '请输入商品名称',
         '请填写材质',
-        '请选择供应商',
         '请创建销售规格',
       ]),
     );

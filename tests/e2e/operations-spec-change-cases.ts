@@ -19,7 +19,7 @@ export function registerOperationsSpecChangeCase(
     }));
     const product = {
       ...productAttributeVersionFixture({categoryId:5, attributes:[], variants, specDimensions:[]}),
-      id:1, name:'两种尺寸的商品', categoryId:5, supplierId:2, status:'warehouse', sourceStatus:'warehouse',
+      id:1, name:'两种尺寸的商品', categoryId:5, status:'warehouse', sourceStatus:'warehouse',
       totalStock:2, variants, guidePrices:[], markupPrices:[],
     };
     const endpoint = '**/api/admin/' + api;
@@ -69,7 +69,7 @@ export function registerOperationsSpecChangeCase(
       const { variants, specDimensions, removed } = makeFixture();
       const product = {
         ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
-        id: 1, name: '同名规格测试商品', categoryId: 5, supplierId: 2, status: 'warehouse',
+        id: 1, name: '同名规格测试商品', categoryId: 5, status: 'warehouse',
         sourceStatus: 'selling', firstShelved: true, totalStock: 2, variants, specDimensions, specChanges: removed.map(task => ({...task, handled: true})),
         guidePrices: variants.map((row) => ({ skuId: row.id, price: 60, priceCoefficient: 2, costPrice: 30 })),
       };
@@ -128,7 +128,7 @@ export function registerOperationsSpecChangeCase(
     let saved = false;
     const product = () => ({
       ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
-      id: 1, name: '供应链规格删除测试商品', categoryId: 5, supplierId: 2,
+      id: 1, name: '供应链规格删除测试商品', categoryId: 5,
       status: 'warehouse', sourceStatus: 'selling', totalStock: 2, firstShelved: true,
       attributes: [], variants, specDimensions, markupPrices: [],
       detail: '<div data-w-e-type="video"><video src="/api/open/media/centered-video" style="text-align: center"></video></div>',

@@ -98,7 +98,7 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     Map<String, Object> row = jdbcTemplate.queryForMap("SELECT slab.*, CASE WHEN slab.publisher_type='接口获取' THEN '外部系统' ELSE creator.display_name END AS created_by_name FROM slab_inventory slab LEFT JOIN accounts creator ON creator.id=slab.created_by_account_id WHERE slab.id=?", id);
     Map<String, Object> values = new LinkedHashMap<>();
     String[][] fields = {
-      {"大板名称","name"},{"荒料编号","block_no"},{"大板编号","serial_no"},{"供应商ID","supplier_id"},
+      {"大板名称","name"},{"荒料编号","block_no"},{"大板编号","serial_no"},
       {"品种ID","variety_id"},{"产地ID","origin_id"},{"纹理ID","texture_id"},{"色系ID","color_id"},{"等级ID","grade_id"},
       {"长度","length_mm"},{"宽度","width_mm"},{"高度","thickness_mm"},{"面积","area_square_meter"},{"误差","tolerance_mm"},
       {"1:1主图","main_image_media_id"},{"扫描图","scan_image_media_id"},{"设计图","design_image_media_id"},

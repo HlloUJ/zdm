@@ -100,12 +100,6 @@ public class FinishedProduct extends SpecManagedProduct implements com.zdm.platf
   public boolean isSourceUnavailable() { return false; }
 
   private Long categoryId;
-  private Long supplierId;
-  @TableField(exist = false)
-  private String supplierName;
-  @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
-  public String getSupplierName() { return supplierName; }
-  public void setSupplierName(String value) { supplierName = value; }
 
   @NotBlank
   private String name;
@@ -173,14 +167,6 @@ public class FinishedProduct extends SpecManagedProduct implements com.zdm.platf
 
   public void setCategoryId(Long categoryId) {
     this.categoryId = categoryId;
-  }
-
-  public Long getSupplierId() {
-    return supplierId;
-  }
-
-  public void setSupplierId(Long supplierId) {
-    this.supplierId = supplierId;
   }
 
   public String getName() {
