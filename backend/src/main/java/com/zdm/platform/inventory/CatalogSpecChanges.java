@@ -326,10 +326,10 @@ public class CatalogSpecChanges {
     var parameters = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
         .addValue("kind", kind.key).addValue("products", products).addValue("storeLevel", storeLevel);
     Map<Long, List<SelectionSpec>> result = new HashMap<>();
-    // The two SELECTs are disjoint: pending removals use the last effective operations snapshot.
+    // Only live, priced supply variants may enter a new selection.
     named.query("""
         SELECT v.%1$s AS product_id,v.id AS sku_id,v.sku_order,NULL AS sku_removed_at,
-          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'displayMode',v.display_mode,
+          JSON_OBJECT('variantLabel',v.variant_label,'stock',v.stock,'allowOversell',v.allow_oversell,'displayMode',v.display_mode,
             'salesAttributes',v.sales_attributes,'specGroupIds',v.spec_group_ids,'material',v.material,
             'lengthValue',v.length_value,'color',v.color,'sizeValue',v.size_value) AS variant,
           price.price AS partner_price,NULL AS archive,NULL AS spec_group_ids
@@ -340,22 +340,12 @@ public class CatalogSpecChanges {
           WHERE t.product_kind=:kind AND t.product_id=v.%1$s AND t.store_id=0 AND t.sku_id=v.id
             AND (t.task_state='removed' OR t.handled=FALSE)
         )
-        UNION ALL
-        SELECT t.product_id,t.sku_id,v.sku_order,CAST(UNIX_TIMESTAMP(v.updated_at)*1000 AS UNSIGNED),
-          NULL,NULL,%4$s,v.spec_group_ids
-        FROM catalog_spec_tasks t
-        LEFT JOIN %2$s v ON v.%1$s=t.product_id AND v.id=t.sku_id
-        WHERE t.product_kind=:kind AND t.product_id IN (:products) AND %5$s
         ORDER BY product_id,sku_order,sku_id
-        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices",
-        RETAINED_OPERATIONS_ARCHIVE, PENDING_OPERATIONS_REMOVAL), parameters, row -> {
-      var archive = archivedSnapshot(row.getString("archive"), null, row.getString("spec_group_ids"));
-      var variant = archive == null ? readSnapshot(row.getString("variant")) : archive.path("variant");
+        """.formatted(kind.productKey(), kind.variants(), kind.key + "_product_prices"), parameters, row -> {
+      var variant = readSnapshot(row.getString("variant"));
       if (variant == null || !variant.isObject()) return;
-      includeLegacyOrder(archive, row);
-      var price = archive == null ? row.getBigDecimal("partner_price") : archivedPartnerPrice(archive, storeLevel);
       result.computeIfAbsent(row.getLong("product_id"), ignored -> new ArrayList<>())
-          .add(new SelectionSpec(row.getLong("sku_id"), variant, archive, price));
+          .add(new SelectionSpec(row.getLong("sku_id"), variant, null, row.getBigDecimal("partner_price")));
     });
     return result;
   }
@@ -1018,6 +1008,21 @@ public class CatalogSpecChanges {
     row.remove(List.of("id", kind.key + "ProductId", "createdAt", "updatedAt"));
     row.set("variantLabel", task.snapshot().path("variant").get("variantLabel"));
     return row;
+  }
+
+  // store_id=0 retains the original SKU readiness marker. No operations approval is required.
+  void releasePriced(Kind kind, Collection<Long> products) {
+    var ids = products == null ? jdbc.queryForList("""
+        SELECT DISTINCT t.product_id FROM catalog_spec_tasks t
+        JOIN %s p ON p.id=t.product_id AND p.source_status<>'purged'
+        WHERE t.product_kind=? AND t.store_id=0 AND t.task_state='pricing' AND t.handled=FALSE
+        ORDER BY t.product_id
+        """.formatted(kind.products()), Long.class, kind.key) : products;
+    var available = CatalogPricing.progress(jdbc, kind.key, ids);
+    for (long id : ids) {
+      var current = available.get(id);
+      if (current != null && !current.priced().isEmpty()) finishOperations(kind, id, current.priced(), List.of());
+    }
   }
 
   void finishOperations(Kind kind, long product, Collection<Long> priced, Collection<Long> removed) {

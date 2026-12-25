@@ -187,7 +187,7 @@ export const buildFinishedOperationsPricePayload = (
         storeLevelId: level.id,
         storeLevelName: level.name,
         costPrice: Number(row.cost),
-        priceCoefficient: Number(price.coefficient),
+        priceCoefficient: price.exactCoefficient ?? Number(price.coefficient),
         price: Number(price.price),
         priceSource: price.priceSource,
         sourceConfigurationId: price.sourceConfigurationId,

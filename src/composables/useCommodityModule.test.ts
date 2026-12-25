@@ -60,7 +60,7 @@ describe('commodity module isolation', () => {
     const pricePage = fullFunctionCatalog
       .flatMap((m) => m.menus)
       .flatMap((m) => m.pages)
-      .find((p) => p.value === 'admin.product-data-center.markup-configuration')!;
+      .find((p) => p.value === 'supply-chain.product-pricing.guide-price-setting')!;
     expect(pricePage.tabs).toEqual([]);
     expect(pricePage.actions.map((action) => action.label)).toEqual(['查看', '保存']);
   });

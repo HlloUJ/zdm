@@ -30,7 +30,7 @@ for (const route of [
   test(`${route} ordinary create form uses native 480px dialog and equal available control widths`, async ({
     page,
   }) => {
-    if (route === '/supplier-management') await setMockBusinessClient(page, 'supply-chain');
+    if (['/supplier-management','/slab-variety','/slab-grade','/finished-stock-craft'].includes(route)) await setMockBusinessClient(page, 'supply-chain');
     await page.goto(route);
     await page.getByRole('button', { name: '新增', exact: true }).click();
     const dialog = page.locator('.t-dialog:visible');

@@ -20,7 +20,7 @@ for (const [client, path, resource] of surfaces) {
     name: `选择规则商品${status}`,
     status,
     effectiveStatus: status,
-    sourceStatus: client === 'supply-chain' ? status : 'selling',
+    sourceStatus: client === 'store' ? 'selling' : status,
     sourceUnavailable: false,
     totalStock: 2,
     stock: 2,
@@ -59,7 +59,7 @@ for (const [client, path, resource] of surfaces) {
                   ? ['edit', 'restore', 'shelf'].map((action) => `${prefix}.sold-out.${action}`)
                   : []),
                 ...(localStorage.getItem('selection-test-granted') === 'yes'
-                  ? [`${prefix}.warehouse.delete`, `${prefix}.recycle.clear`]
+                  ? client === 'admin' ? [`${prefix}.selling.batch-off-shelf`] : [`${prefix}.warehouse.delete`, `${prefix}.recycle.clear`]
                   : []),
               ],
             }),
@@ -81,7 +81,7 @@ for (const [client, path, resource] of surfaces) {
   });
 
   stockTest.describe(path, () => {
-    for (const tab of ['all', 'warehouse', 'selling', 'soldOut', 'recycle']) {
+    for (const tab of ['all', 'warehouse', 'selling', 'soldOut', ...(client === 'admin' ? [] : ['recycle'])]) {
       stockTest(`hides selection without a batch permission on ${tab}`, async ({ page, inventory: main }) => {
         await page.goto(`${path}?tab=${tab}`);
         await expect(main.getByText(`选择规则商品${tab === 'all' ? 'warehouse' : tab}`, { exact: true })).toBeVisible();
@@ -109,14 +109,14 @@ for (const [client, path, resource] of surfaces) {
       });
     }
 
-    stockTest('granting warehouse deletion enables selection and changing tabs clears it', async ({ page, inventory: main }) => {
-      await page.goto(`${path}?tab=warehouse`);
-      await expect(main.getByText('选择规则商品warehouse', { exact: true })).toBeVisible();
+    stockTest('granting a batch permission enables selection and changing tabs clears it', async ({ page, inventory: main }) => {
+      await page.goto(`${path}?tab=${client === 'admin' ? 'selling' : 'warehouse'}`);
+      await expect(main.getByText(client === 'admin' ? '选择规则商品selling' : '选择规则商品warehouse', { exact: true })).toBeVisible();
       const tableSelection = main.locator('thead, tbody').getByRole('checkbox');
       await expect(tableSelection).toHaveCount(0);
       await page.evaluate(() => localStorage.setItem('selection-test-granted', 'yes'));
-      await page.goto(`${path}?tab=warehouse`);
-      const batchDelete = main.getByRole('button', { name: '批量删除', exact: true });
+      await page.goto(`${path}?tab=${client === 'admin' ? 'selling' : 'warehouse'}`);
+      const batchDelete = main.getByRole('button', { name: client === 'admin' ? '批量下架' : '批量删除', exact: true });
       await expect(batchDelete).toBeDisabled();
       await expect(tableSelection).toHaveCount(2);
       await main.locator('tbody .t-checkbox__input').click();
@@ -125,13 +125,13 @@ for (const [client, path, resource] of surfaces) {
       await expect(main.getByText('已选 1 项', { exact: true })).toBeVisible();
       await main
         .locator('.t-tabs__nav-item')
-        .filter({ hasText: /^已上架/ })
+        .filter({ hasText: client === 'admin' ? /^仓库中/ : /^已上架/ })
         .click();
       await expect(tableSelection).toHaveCount(0);
       await expect(main.getByText('已选 1 项', { exact: true })).toHaveCount(0);
       await main
         .locator('.t-tabs__nav-item')
-        .filter({ hasText: /^仓库中/ })
+        .filter({ hasText: client === 'admin' ? /^已上架/ : /^仓库中/ })
         .click();
       await expect(batchDelete).toBeDisabled();
     });
@@ -154,12 +154,16 @@ for (const [client, path, resource] of surfaces) {
 
       stockTest('hides selection on all and recycle and honors a revoked permission after reload', async ({ page, inventory: main }) => {
         const tableSelection = main.locator('thead, tbody').getByRole('checkbox');
-        for (const tab of ['all', 'recycle']) {
+        for (const tab of ['all', client === 'admin' ? 'warehouse' : 'recycle']) {
           await page.goto(`${path}?tab=${tab}`);
           await expect(main.getByText(`选择规则商品${tab === 'all' ? 'warehouse' : tab}`, { exact: true })).toBeVisible();
           await expect(tableSelection).toHaveCount(0);
         }
-        await expect(main.getByRole('button', { name: '清空回收站', exact: true })).toBeEnabled();
+        const clear = main.getByRole('button', { name: '清空回收站', exact: true });
+        if (client === 'admin') {
+          await expect(clear).toHaveCount(0);
+          await expect(main.locator('.t-tabs__nav-item').filter({hasText:'回收站'})).toHaveCount(0);
+        } else await expect(clear).toBeEnabled();
         await page.evaluate(() => localStorage.removeItem('selection-test-granted'));
         await page.goto(`${path}?tab=warehouse`);
         await expect(main.getByText('选择规则商品warehouse', { exact: true })).toBeVisible();

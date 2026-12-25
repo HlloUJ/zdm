@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 1,
+        clientCode: 'supply-chain', id: 1,
         name: '韩健',
         phone: '19900009901',
         roles: ['SUPER_ADMIN'],
@@ -23,9 +23,9 @@ test.beforeEach(async ({ page }) => {
 test('manages colors and their categories from one menu page', async ({ page }) => {
   await page.goto('/slab-color');
   const main = page.getByRole('main');
-  const slabBaseDataMenu = page.locator('.menu-level-two').filter({ hasText: '大板基础数据' });
-
-  await expect(slabBaseDataMenu.locator('.menu-level-three-item')).toHaveText([
+  const baseDataMenu = page.locator('.menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseDataMenu.locator('.menu-level-three-item')).toHaveText([
+    '工艺管理',
     '品种管理',
     '产地管理',
     '纹理管理',
@@ -71,20 +71,19 @@ test('hides color operations and category configuration without operation permis
     window.localStorage.setItem(
       'zdm-admin-user',
       JSON.stringify({
-        id: 23,
+        clientCode: 'supply-chain', id: 23,
         name: '色系只读管理员',
         phone: '15926620023',
         roles: ['SLAB_COLOR_VIEWER'],
-        permissions: ['admin.product-data-center.slab-color.view'],
+        permissions: ['supply-chain.product-data-center.slab-color.view'],
         dataPermission: 'all',
       }),
     ),
   );
   await page.goto('/slab-color');
   const main = page.getByRole('main');
-  const slabBaseDataMenu = page.locator('.menu-level-two').filter({ hasText: '大板基础数据' });
-
-  await expect(slabBaseDataMenu.locator('.menu-level-three-item')).toHaveText(['色系管理']);
+  const baseDataMenu = page.locator('.menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseDataMenu.locator('.menu-level-three-item')).toHaveText(['色系管理']);
   await expect(main.getByText('奶白', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
   await expect(main.getByRole('button', { name: '色系分类管理', exact: true })).toHaveCount(0);

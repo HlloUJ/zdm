@@ -9,7 +9,7 @@ import {
   storePriceConfiguration,
   storeCustomerManagement,
 } from './functionCatalogStoreData';
-import { supplyChainProducts, supplyWarehouseModule, supplyTypeModule } from './functionCatalogSupplyData';
+import { productPricing, supplyChainProducts, supplyWarehouseModule, supplyTypeModule } from './functionCatalogSupplyData';
 import { expandLegacyScopedPermission } from './functionPermissionCompatibility';
 
 export type TerminalType = 'store' | 'supplier' | 'supply-chain';
@@ -124,142 +124,39 @@ const applyConfirmedNavigationStructure = (modules: FunctionModule[]): FunctionM
       'admin.product-data-center.attribute.menu',
       'admin.product-data-center.attribute-value.menu',
       'admin.product-data-center.category-attribute-template.menu',
-      'admin.product-data-center.markup-configuration.menu',
     ]);
     const commonMenus = module.menus.filter((menu) => commonValues.has(menu.value));
-    const craftMenu = module.menus.find((menu) => menu.value === 'admin.product-data-center.finished-stock-craft.menu');
-    const slabMenu = module.menus.find((menu) => menu.value === 'admin.product-data-center.slab-base-data.menu');
-    const slabManagementMenu = module.menus.find((menu) => menu.value === 'admin.slab-management.menu');
-
     return {
       ...module,
       label: '商品管理',
       menus: [
-        {
-          label: '成品现货管理',
-          value: 'admin.finished-stock-management.menu',
-          direct: false,
-          pages: [
-            {
-              label: '成品现货管理页',
-              value: 'admin.finished-stock-management',
-              audiences: ['admin'],
-              actions: [{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }],
-              tabs: [
-                {
-                  label: '仓库中',
-                  value: 'admin.finished-stock-management.warehouse',
-                  actions: [
-                    { label: '查看', value: 'admin.finished-stock-management.warehouse.view' },
-                    { label: '上架', value: 'admin.finished-stock-management.warehouse.shelf' },
-                    { label: '编辑', value: 'admin.finished-stock-management.warehouse.edit' },
-                    { label: '删除', value: 'admin.finished-stock-management.warehouse.delete' },
-                  ],
-                },
-                {
-                  label: '已上架',
-                  value: 'admin.finished-stock-management.selling',
-                  actions: [
-                    { label: '查看', value: 'admin.finished-stock-management.selling.view' },
-                    { label: '下架', value: 'admin.finished-stock-management.selling.off-shelf' },
-                    { label: '编辑', value: 'admin.finished-stock-management.selling.edit' },
-                    { label: '删除', value: 'admin.finished-stock-management.selling.delete' },
-                  ],
-                },
-                {
-                  label: '已售完',
-                  value: 'admin.finished-stock-management.sold-out',
-                  actions: [
-                    { label: '查看', value: 'admin.finished-stock-management.sold-out.view' },
-                    { label: '详情', value: 'admin.finished-stock-management.sold-out.detail' },
-                  ],
-                },
-                {
-                  label: '回收站',
-                  value: 'admin.finished-stock-management.recycle',
-                  actions: [
-                    { label: '查看', value: 'admin.finished-stock-management.recycle.view' },
-                    { label: '清空回收站', value: 'admin.finished-stock-management.recycle.clear' },
-                    { label: '详情', value: 'admin.finished-stock-management.recycle.detail' },
-                    { label: '放回仓库', value: 'admin.finished-stock-management.recycle.restore' },
-                    { label: '彻底删除', value: 'admin.finished-stock-management.recycle.purge' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          label: '配件管理',
-          value: 'admin.accessory-management.menu',
-          direct: false,
-          pages: [
-            {
-              label: '配件管理页',
-              value: 'admin.accessory-management',
-              audiences: ['admin'],
-              actions: [{ label: '操作日志', value: 'admin.accessory-management.operation-log.view' }],
-              tabs: [
-                {
-                  label: '仓库中',
-                  value: 'admin.accessory-management.warehouse',
-                  actions: [
-                    { label: '查看', value: 'admin.accessory-management.warehouse.view' },
-                    { label: '上架', value: 'admin.accessory-management.warehouse.shelf' },
-                    { label: '编辑', value: 'admin.accessory-management.warehouse.edit' },
-                    { label: '删除', value: 'admin.accessory-management.warehouse.delete' },
-                  ],
-                },
-                {
-                  label: '已上架',
-                  value: 'admin.accessory-management.selling',
-                  actions: [
-                    { label: '查看', value: 'admin.accessory-management.selling.view' },
-                    { label: '下架', value: 'admin.accessory-management.selling.off-shelf' },
-                    { label: '编辑', value: 'admin.accessory-management.selling.edit' },
-                    { label: '删除', value: 'admin.accessory-management.selling.delete' },
-                  ],
-                },
-                {
-                  label: '已售完',
-                  value: 'admin.accessory-management.sold-out',
-                  actions: [
-                    { label: '查看', value: 'admin.accessory-management.sold-out.view' },
-                    { label: '详情', value: 'admin.accessory-management.sold-out.detail' },
-                  ],
-                },
-                {
-                  label: '回收站',
-                  value: 'admin.accessory-management.recycle',
-                  actions: [
-                    { label: '查看', value: 'admin.accessory-management.recycle.view' },
-                    { label: '清空回收站', value: 'admin.accessory-management.recycle.clear' },
-                    { label: '详情', value: 'admin.accessory-management.recycle.detail' },
-                    { label: '放回仓库', value: 'admin.accessory-management.recycle.restore' },
-                    { label: '彻底删除', value: 'admin.accessory-management.recycle.purge' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        ...(slabManagementMenu ? [slabManagementMenu] : []),
+        ...[
+          ['finished-stock-management', '成品现货管理'],
+          ['accessory-management', '配件管理'],
+          ['slab-management', '大板管理'],
+        ].map(([key, label]) => {
+          const prefix = 'admin.' + key;
+          return {
+            label, value: prefix + '.menu', direct: false,
+            pages: [{
+              label: label + '页', value: prefix,
+              actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],
+              tabs: [['warehouse', '仓库中'], ['selling', '已上架'], ['sold-out', '已售完']].map(([state, tab]) => ({
+                label: tab, value: prefix + '.' + state,
+                actions: [
+                  { label: '详情', value: prefix + '.' + state + '.detail' },
+                  ...(state === 'selling' ? [{ label: '下架', value: prefix + '.selling.off-shelf' }] : []),
+                ],
+              })),
+            }],
+          };
+        }),
         {
           label: '商品公共基础数据',
           value: 'admin.product-data-center.common-base-data.menu',
           direct: false,
           pages: commonMenus.flatMap((menu) => menu.pages.map((page) => ({ ...page, thirdMenuLabel: menu.label }))),
         },
-        ...(craftMenu
-          ? [
-              {
-                ...craftMenu,
-                label: '成品现货基础数据',
-                pages: craftMenu.pages.map((page) => ({ ...page, thirdMenuLabel: '工艺管理' })),
-              },
-            ]
-          : []),
-        ...(slabMenu ? [{ ...slabMenu, label: '大板基础数据' }] : []),
       ],
     };
   });
@@ -271,9 +168,10 @@ const navigationModuleOrder = [
   'store.order-management',
   'store.price-configuration',
   'admin.product-data-center',
-  'admin.supplier-supply-type-management',
   'supply-chain.products',
+  'supply-chain.product-pricing',
   'supply-chain.warehouse-management',
+  'supply-chain.supplier-supply-type-management',
   'admin.supplier-management',
   'admin.tenant.store-category-management',
   'admin.permission-management',
@@ -338,6 +236,7 @@ export const fullFunctionCatalog = withDefaultViewPermissions(
           storePriceConfiguration,
           ...verifiedFunctionCatalog,
           supplyChainProducts,
+          productPricing,
           supplyWarehouseModule,
           supplyTypeModule,
         ]),

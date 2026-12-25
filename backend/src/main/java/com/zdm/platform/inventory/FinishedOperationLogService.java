@@ -63,7 +63,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     values.put("商家编码", product.getSku());
     values.put("供应商", name("suppliers", product.getSupplierId()));
     values.put("总库存", product.getTotalStock());
-    values.put("状态", supplyChain ? product.effectiveState(true) : product.getStatus());
+    values.put("状态", product.effectiveState(true));
     values.put("发布类型", product.getPublisherType());
     values.put("创建人", product.getCreatedByName());
     values.put("创建时间", product.getCreatedAt());
@@ -218,7 +218,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     var identity = identities.require();
     FinishedOperationLog log = new FinishedOperationLog();
     log.setProductCreatedByAccountId(product.getCreatedByAccountId());
-    log.setBusinessClientCode(identity.clientCode());
+    log.setBusinessClientCode("OFF_SHELF".equals(type) ? "supply-chain" : identity.clientCode());
     log.setOperatorClientCode(identity.clientCode());
     log.setOperatorIdentityId(identity.identityId());
     log.setProductId(product.getId());
@@ -380,9 +380,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     List<String> conditions = new ArrayList<>();
     List<Object> args = new ArrayList<>();
     var identity = identities.require();
-    conditions.add("business_client_code=?");
-    args.add(identity.clientCode());
-    if ("admin".equals(identity.clientCode())) { conditions.add(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+    conditions.add(ProductLogTypeFilter.visibility(identity.clientCode()));
     if (!com.zdm.platform.security.DataScope.isAll(identity)) {
       conditions.add("product_created_by_account_id = ?");
       args.add(identity.accountId());
@@ -407,14 +405,13 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
   public FinishedOperationLog detail(Long id) {
     var identity = identities.require();
     var query = lambdaQuery().eq(FinishedOperationLog::getId, id)
-        .eq(FinishedOperationLog::getBusinessClientCode, identity.clientCode());
-    if ("admin".equals(identity.clientCode())) { query.apply(ProductLogTypeFilter.OPERATIONS_ACTIONS); }
+        .apply(ProductLogTypeFilter.visibility(identity.clientCode()));
     FinishedOperationLog log = query.one();
     if (log == null) { throw new IllegalArgumentException("操作日志不存在"); }
     com.zdm.platform.security.DataScope.requireAccess(identity, log.getProductCreatedByAccountId());
     try {
       ObjectNode changes = log.getChangeDetails() == null ? json.createObjectNode() : (ObjectNode) json.readTree(log.getChangeDetails());
-      if ("admin".equals(identity.clientCode()) && "UPDATE".equals(log.getOperationType())) {
+      if ("admin".equals(log.getBusinessClientCode()) && "UPDATE".equals(log.getOperationType())) {
         CatalogSpecChanges.completePreviouslyRemovedLog(jdbc, json, CatalogSpecChanges.Kind.FINISHED, false, id, changes);
       }
       resolveLegacyCategory(changes, log.getProductId());
@@ -442,7 +439,7 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
           ((ObjectNode) item).set("resource", json.valueToTree(history.view(mediaId, types.isEmpty() ? "image" : types.getFirst())));
         }
       }
-      if ("supply-chain".equals(identity.clientCode()) && "UPDATE".equals(log.getOperationType())) {
+      if ("supply-chain".equals(log.getBusinessClientCode()) && "UPDATE".equals(log.getOperationType())) {
         CatalogSpecImageLog.resolve(changes.path("销售规格"), json, history);
       }
       log.setChangeDetails(json.writeValueAsString(changes));

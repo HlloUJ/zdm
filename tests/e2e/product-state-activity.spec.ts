@@ -28,9 +28,9 @@ const states = ['warehouse', 'selling', 'soldOut', 'recycle'];
 const titles = ['仓库中', '已上架', '已售完', '回收站'];
 const actorTitles = ['入库人', '上架人', '', '移入人'];
 const originType = (client: string) =>
-  client === 'supply-chain' ? 'createEntry' : client === 'admin' ? 'sourceShelfEntry' : 'productCenterSelect';
+  client === 'store' ? 'productCenterSelect' : 'createEntry';
 const originLabel = (client: string) =>
-  client === 'supply-chain' ? '创建入库' : client === 'admin' ? '供应链上架入库' : '选品中心选入';
+  client === 'store' ? '选品中心选入' : '创建入库';
 const timeTitles = ['入库时间', '上架时间', '售完时间', '移入时间'];
 
 for (const surface of surfaces) {
@@ -53,7 +53,7 @@ for (const surface of surfaces) {
         }),
       );
     }, surface);
-    const records = states.flatMap((state, index) =>
+    const records = (surface.client === 'admin' ? states.slice(0, 3) : states).flatMap((state, index) =>
       [0, 1].map((recent) => ({
         id: index * 2 + recent + 100,
         productId: index * 2 + recent + 100,
@@ -61,7 +61,7 @@ for (const surface of surfaces) {
         sku: `ACT-${index}-${recent}`,
         serialNo: `ACT-${index}-${recent}`,
         status: state,
-        sourceStatus: surface.client === 'supply-chain' ? state : 'selling',
+        sourceStatus: surface.client !== 'store' ? state : 'selling',
         effectiveStatus: state,
         sourceUnavailable: false,
         stock: 2,
@@ -107,7 +107,7 @@ for (const surface of surfaces) {
     );
     await page.goto(productWarehouseUrl(surface.path));
     const main = page.getByRole('main');
-    for (let index = 0; index < states.length; index++) {
+    for (let index = 0; index < (surface.client === 'admin' ? 3 : states.length); index++) {
       await main.locator('.t-tabs__nav-item').filter({ hasText: titles[index] }).click();
       await expect(main.getByRole('columnheader', { name: timeTitles[index], exact: true })).toBeVisible();
       if (surface.client === 'store' && states[index] !== 'warehouse') {
@@ -125,7 +125,9 @@ for (const surface of surfaces) {
         expect(entryIndex).toBeGreaterThanOrEqual(0);
         const expected = surface.client === 'store'
           ? ['warehouseEntry', 'storeCategory', 'salePrice', 'stateOperatedAt']
-          : ['warehouseEntry', 'stateOperatorName', 'stateOperatedAt'];
+          : surface.kind === 'slab'
+              ? ['warehouseEntry', 'stateOperatorName', 'stateOperatedAt']
+              : ['warehouseEntry', 'pricingStatus', 'stateOperatorName', 'stateOperatedAt'];
         expect(columnKeys.slice(entryIndex, entryIndex + expected.length)).toEqual(expected);
       }
       const timeHeader = main.getByRole('columnheader', { name: timeTitles[index], exact: true });
@@ -183,11 +185,15 @@ for (const surface of surfaces) {
         await expect(rows.first()).not.toContainText('状态操作员');
       }
     }
+    if (surface.client === 'admin') {
+      await expect(main.locator('.t-tabs__nav-item').filter({hasText:'回收站'})).toHaveCount(0);
+      await expect(main.getByText(/^(批量)?放回仓库$/)).toHaveCount(0);
+    }
     expect(unmocked).toEqual([]);
   });
 }
 
-for (const surface of surfaces) {
+for (const surface of surfaces.filter(item => item.client !== 'admin')) {
   for (const batch of [false, true]) {
     test(`${surface.path} ${batch ? 'batch' : 'single'} restore immediately shows server actor and time`, async ({
       page,
@@ -328,7 +334,7 @@ for (const surface of surfaces) {
 }
 
 for (const surface of surfaces) {
-  test(`${surface.path} deletes selling directly to recycle without an intermediate down-shelf request`, async ({
+  test(`${surface.path} ${surface.client === 'admin' ? 'cannot delete a selling item' : 'deletes selling directly to recycle without an intermediate down-shelf request'}`, async ({
     page,
   }) => {
     await installStateMocks(page, surface.kind);
@@ -405,6 +411,12 @@ for (const surface of surfaces) {
     const main = page.getByRole('main');
     await expect(main.locator('.t-tabs__nav-item').filter({ hasText: '已下架' })).toHaveCount(0);
     await main.locator('.t-tabs__nav-item').filter({ hasText: '已上架' }).click();
+    if (surface.client === 'admin') {
+      await expect(main.locator('tbody tr').filter({hasText:'直接删除商品'})).toBeVisible();
+      await expect(main.getByText(/^(批量)?删除$/)).toHaveCount(0);
+      expect(writes).toBe(0);
+      return;
+    }
     await main.locator('tbody tr').filter({ hasText: '直接删除商品' }).getByText('删除', { exact: true }).click();
     const [deleted] = await Promise.all([
       page.waitForResponse((response) => response.request() === deleteRequest),
@@ -443,7 +455,7 @@ for (const surface of surfaces) {
       sku: `ENTRY-${index}`,
       serialNo: `ENTRY-${index}`,
       status: 'warehouse',
-      sourceStatus: surface.client === 'supply-chain' ? 'warehouse' : 'selling',
+      sourceStatus: surface.client !== 'store' ? 'warehouse' : 'selling',
       effectiveStatus: 'warehouse',
       stock: 2,
       totalStock: 2,

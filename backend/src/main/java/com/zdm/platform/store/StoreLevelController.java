@@ -33,6 +33,30 @@ public class StoreLevelController {
     return ApiResponse.ok(permissionGuard.filterData(service.managementLevels()));
   }
 
+  private static final String COEFFICIENTS = "supply-chain.product-pricing.store-level-coefficient";
+
+  @GetMapping("/coefficients")
+  public ApiResponse<List<StoreLevel>> coefficients() {
+    permissionGuard.requirePermission(COEFFICIENTS + ".view");
+    permissionGuard.requireDataPermission();
+    return ApiResponse.ok(permissionGuard.filterData(service.managementLevels()));
+  }
+
+  @PutMapping("/{id}/coefficients")
+  public ApiResponse<StoreLevel> coefficients(@PathVariable Long id, @RequestBody StoreLevel changes) {
+    permissionGuard.requirePermission(COEFFICIENTS + ".view");
+    permissionGuard.requirePermission(COEFFICIENTS + ".edit");
+    permissionGuard.requireDataPermission();
+    return ApiResponse.ok(service.updateCoefficients(id, changes));
+  }
+
+  private void rejectPricing(StoreLevel payload) {
+    if (payload.coefficients != null && !payload.coefficients.isEmpty()
+        || payload.previousCoefficients != null && !payload.previousCoefficients.isEmpty()) {
+      throw new org.springframework.security.access.AccessDeniedException("价格系数由供应链维护");
+    }
+  }
+
   @GetMapping("/pricing-options")
   public ApiResponse<List<StoreLevel>> pricingOptions() {
     permissionGuard.requireView(PERMISSION_PREFIX);
@@ -42,6 +66,7 @@ public class StoreLevelController {
   @PostMapping
   public ApiResponse<StoreLevel> create(@Valid @RequestBody StoreLevel level) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".create");
+    rejectPricing(level);
     return ApiResponse.ok(service.createLevel(level));
   }
 
@@ -49,6 +74,7 @@ public class StoreLevelController {
   public ApiResponse<StoreLevel> update(
       @PathVariable Long id, @Valid @RequestBody StoreLevel payload) {
     permissionGuard.requirePermission(PERMISSION_PREFIX + ".edit");
+    rejectPricing(payload);
     StoreLevel updated = service.updateLevel(id, payload);
     if (updated == null) {
       throw new IllegalArgumentException("门店级别不存在");

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-textures")
 public class SlabTextureController {
-  private static final String PREFIX = "admin.product-data-center.slab-texture";
+  private static final String PREFIX = "supply-chain.product-data-center.slab-texture";
   private final SlabTextureService service;
   private final PermissionGuard permissionGuard;
 

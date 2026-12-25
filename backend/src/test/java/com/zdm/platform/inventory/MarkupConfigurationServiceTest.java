@@ -63,7 +63,7 @@ class MarkupConfigurationServiceTest {
 
     assertThatThrownBy(() -> service.listConfigurations(false))
         .isInstanceOf(AccessDeniedException.class)
-        .hasMessage("仅运营管理平台可以维护加价配置");
+        .hasMessage("仅供应链端可以维护加价配置");
     verifyNoInteractions(mapper);
   }
 

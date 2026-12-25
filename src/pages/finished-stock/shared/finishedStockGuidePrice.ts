@@ -1,3 +1,4 @@
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 import { isValidSpecPriceNumber } from '../management/priceValidation';
 import type { BatchFillForm, SpecRow } from './finishedStockPageModel';
@@ -22,7 +23,7 @@ export function batchGuideFields(row: SpecRow, input: BatchFillForm) {
   const manual = Boolean(input.guideCoefficient || input.guide);
   const ratio =
     input.guideCoefficient ||
-    (input.guide && Number(cost) > 0 ? (Number(input.guide) / Number(cost)).toFixed(2) : row.guideCoefficient);
+    (input.guide && Number(cost) > 0 ? supplyRate(Number(input.guide), Number(cost)) : row.guideCoefficient);
   const rate = manual ? Number(ratio) : guideRate(row);
   return {
     guidePriceSource: manual ? ('manual' as const) : row.guidePriceSource,

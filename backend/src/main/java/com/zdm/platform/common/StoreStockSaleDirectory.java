@@ -7,7 +7,11 @@ import java.util.Set;
 /** Store-scoped readings of products and priced specifications for sales consumers. */
 public interface StoreStockSaleDirectory {
   enum Kind { FINISHED, ACCESSORY }
-  record Sku(Long id, String label, Integer stock, BigDecimal unitPrice, String imageUrl) {}
+  record Sku(Long id, String label, Integer stock, BigDecimal unitPrice, String imageUrl, boolean allowOversell) {
+    public Sku(Long id, String label, Integer stock, BigDecimal unitPrice, String imageUrl) {
+      this(id, label, stock, unitPrice, imageUrl, false);
+    }
+  }
   record Product(long id, String name, String category, String imageUrl, List<Sku> skus) {}
 
   enum ListingState { SELLING, OFF_SHELF, WAREHOUSE, RECYCLE }

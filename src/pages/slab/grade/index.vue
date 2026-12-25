@@ -175,7 +175,7 @@ type ConfirmType = 'enable' | 'disable' | 'delete';
 type GradeItem = Omit<SlabGradeRecord, 'status' | 'createdAt'> & { status: GradeStatus; createdAt: string };
 
 const operations = useOperationPreflight();
-const permissionPrefix = 'admin.product-data-center.slab-grade';
+const permissionPrefix = 'supply-chain.product-data-center.slab-grade';
 const loginUser = computed(() => getLoginUser());
 const canCreate = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canSort = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.sort`));

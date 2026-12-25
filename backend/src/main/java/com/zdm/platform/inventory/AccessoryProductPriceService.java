@@ -110,20 +110,27 @@ public class AccessoryProductPriceService {
         throw new IllegalArgumentException("每个配件规格都必须填写全部门店级别的价格");
       }
       prices.forEach(price -> {
-        AccessoryProductPrice result = normalize(productId, skuId, price, levelNames);
         AccessoryProductPrice existing = existingPrices.stream().filter(item ->
             skuId.equals(item.getSkuId()) && price.getStoreLevelId().equals(item.getStoreLevelId()))
             .findFirst().orElse(null);
+        AccessoryProductPrice result = normalize(productId, skuId, price, levelNames);
         if (preserveArchived && existing != null
             && (price.getPriceSource() == null || price.getPriceSource().equals(existing.getPriceSource()))
             && existing.getPriceCoefficient() != null && existing.getPrice() != null
             && result.getPriceCoefficient().compareTo(existing.getPriceCoefficient()) == 0
             && result.getPrice().compareTo(existing.getPrice()) == 0) {
-          normalized.add(existing);
+          result = existing;
         } else {
           applySource(result, price, existing, configurations.get(price.getStoreLevelId()));
-          normalized.add(result);
         }
+        // Older requests can omit the source. Validate the actual mode that will be stored.
+        if (!CatalogPricing.matchesPrice(price.getCostPrice(), price.getPriceCoefficient(), price.getPrice(),
+            result.getPriceSource(), existing == null ? null : existing.getPriceCoefficient(),
+            existing == null ? null : existing.getPrice())) {
+          throw new FieldValidationException("skus." + skuId + ".markupPrices." + price.getStoreLevelId() + ".price",
+              "价格必须等于成本价按价格系数计算后的结果");
+        }
+        normalized.add(result);
       });
     });
     return normalized;
@@ -147,10 +154,6 @@ public class AccessoryProductPriceService {
     if (value == null || value.signum() < 0) {
       throw FieldValidationException.withHint(field + "price", "价格系数、成本价和价格不能为空且不能小于0", "请输入大于或等于0的价格");
     }
-    BigDecimal expected = cost.multiply(coefficient).setScale(2, RoundingMode.HALF_UP);
-    if (value.setScale(2, RoundingMode.HALF_UP).compareTo(expected) != 0) {
-      throw new FieldValidationException(field + "price", "价格必须等于成本价按价格系数计算后的结果");
-    }
     AccessoryProductPrice normalized = new AccessoryProductPrice();
     normalized.setAccessoryProductId(productId);
     normalized.setSkuId(skuId);
@@ -159,7 +162,7 @@ public class AccessoryProductPriceService {
     normalized.setStoreLevelName(levelNames.get(price.getStoreLevelId()));
     normalized.setPriceCoefficient(coefficient.setScale(4, RoundingMode.HALF_UP));
     normalized.setCostPrice(cost.setScale(2, RoundingMode.HALF_UP));
-    normalized.setPrice(expected);
+    normalized.setPrice(value.setScale(2, RoundingMode.HALF_UP));
     return normalized;
   }
 

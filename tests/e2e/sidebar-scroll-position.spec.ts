@@ -8,16 +8,14 @@ test('preserves sidebar scroll position on navigation, reselect and browser back
     localStorage.setItem('zdm-admin-token', 'dev-token');
     localStorage.setItem(
       'zdm-admin-user',
-      JSON.stringify({ id: 1, name: '测试', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
+      JSON.stringify({ clientCode: 'supply-chain', id: 1, name: '测试', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all' }),
     );
     localStorage.setItem(
       'zdm-admin-side-menu-expanded',
       JSON.stringify([
-        'product-management',
-        'product-common-base-data',
+        'supply-chain-products',
         'slab-base-data-management',
-        'finished-stock-base-data',
-        'tenant-management',
+        'supply-chain-pricing',
         'permission-management',
       ]),
     );
@@ -26,7 +24,9 @@ test('preserves sidebar scroll position on navigation, reselect and browser back
   await page.goto('/slab-color');
   const sidebar = page.locator('.side-nav');
   const target = sidebar.locator('[data-menu-path="/slab-grade"]');
-  await target.scrollIntoViewIfNeeded();
+  // The last base-data item can already be visible with the merged group.
+  await target.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(target).toBeInViewport({ ratio: 1 });
   const readPosition = () =>
     sidebar.evaluate((element) => ({
       top: element.scrollTop,

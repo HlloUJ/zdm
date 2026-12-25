@@ -827,7 +827,7 @@ const moreIndicator = useDelayedLoading(() => Boolean(browseBusy.value && produc
                   <img v-else src="@/pages/store-services/default-image.png" draggable="false" class="basket-thumbnail" alt="暂无商品图片" />
                   <div class="basket-product-info">
                     <div class="product-name">{{ p.name }}</div>
-                    <ProductUpstreamTags v-if="p.operationsUnavailableState" :states="[{ source: 'admin', state: p.operationsUnavailableState }]" />
+                    <ProductUpstreamTags v-if="p.operationsUnavailableState" :states="[{ source: 'supply-chain', state: p.operationsUnavailableState }]" />
                     <t-tag v-if="p.addedToStore" theme="primary" variant="light">已加入门店</t-tag>
                     <t-tag v-if="p.soldOut" theme="warning" variant="light">已售完</t-tag>
                     <t-tag v-if="!canMaintain(p)" theme="default" variant="light">{{ permissionLabel(p) }}</t-tag>

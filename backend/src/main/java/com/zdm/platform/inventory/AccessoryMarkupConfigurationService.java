@@ -158,7 +158,7 @@ public class AccessoryMarkupConfigurationService {
   private CurrentIdentity requirePlatformScope() {
     CurrentIdentity identity = identityProvider.require();
     if (identity.tenantId() != null || identity.storeId() != null) {
-      throw new AccessDeniedException("仅运营管理平台可以维护配件价格层级");
+      throw new AccessDeniedException("仅供应链端可以维护配件价格层级");
     }
     return identity;
   }

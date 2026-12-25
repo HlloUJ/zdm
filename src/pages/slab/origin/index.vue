@@ -178,7 +178,7 @@ const operations = useOperationPreflight();
 const tableData = ref<OriginItem[]>([]);
 const listRequest = useContentRequest();
 const loading = listRequest.pending;
-const permissionPrefix = 'admin.product-data-center.slab-origin';
+const permissionPrefix = 'supply-chain.product-data-center.slab-origin';
 const loginUser = computed(() => getLoginUser());
 const canCreateOrigin = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.create`));
 const canEditOrigin = computed(() => hasPermission(loginUser.value, `${permissionPrefix}.edit`));

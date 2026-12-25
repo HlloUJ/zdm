@@ -65,7 +65,7 @@
   },
   {
     "prefix": "admin.supplier-supply-type-management",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.finished-stock-management.create",
@@ -85,11 +85,11 @@
   },
   {
     "prefix": "admin.finished-stock-management.warehouse.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.finished-stock-management.selling.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.finished-stock-management.off-shelf.edit",
@@ -113,11 +113,11 @@
   },
   {
     "prefix": "admin.slab-management.warehouse.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.slab-management.selling.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.slab-management.off-shelf.edit",
@@ -197,11 +197,11 @@
   },
   {
     "prefix": "admin.accessory-management.warehouse.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.accessory-management.selling.edit",
-    "scope": "admin-only"
+    "scope": "removed"
   },
   {
     "prefix": "admin.accessory-management.off-shelf.edit",
@@ -210,5 +210,121 @@
   {
     "prefix": "store.order-management",
     "scope": "store-only"
+  },
+  {
+    "prefix": "admin.product-data-center.markup-configuration",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.finished-stock-craft",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-variety",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-origin",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-texture",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-color",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-grade",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.product-data-center.slab-base-data",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.recycle",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.warehouse.shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.warehouse.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.selling.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.warehouse.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.finished-stock-management.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.recycle",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.warehouse.shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.warehouse.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.selling.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.warehouse.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.accessory-management.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.recycle",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.warehouse.shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.warehouse.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.selling.delete",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.warehouse.batch-shelf",
+    "scope": "removed"
+  },
+  {
+    "prefix": "admin.slab-management.delete",
+    "scope": "removed"
   }
 ]

@@ -107,7 +107,14 @@
                           <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
                         </t-select>
                       </t-form-item>
-                    </div>
+                    <t-form-item v-if="pricing" label="商品状态">
+                      <t-select v-model="currentFilter.productStatus" clearable placeholder="请选择商品状态">
+                        <t-option value="" label="全部" />
+                        <t-option value="warehouse" label="仓库中" />
+                        <t-option value="selling" label="已上架" />
+                      </t-select>
+                    </t-form-item>
+                  </div>
                     <div class="filter-actions">
                       <t-button :theme="buttonTheme('search')" @click="handleSearch()">
                         <template #icon><t-icon name="search" /></template>查询
@@ -191,8 +198,8 @@
                         :name="row.name"
                         :spec-changed="hasPendingCatalogSpecChanges(row)"
                         :product-id="row.id"
-                        :status="activeTab === 'all' ? row.status : undefined"
-                        :upstream-states="row.upstreamStates"
+                        :status="pricing || activeTab === 'all' ? row.status : undefined"
+                        :upstream-states="[]"
                       />
                     </template>
                     <template #supplier="{ row }">
@@ -339,6 +346,7 @@
                           <div v-else class="price-pair with-source">
                             <SpecPriceInput
                               v-model="row.markupPrices[configuration.id].coefficient"
+                              :approximate="approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips"
                               placeholder="请输入系数"
                               label="系数"
@@ -373,6 +381,7 @@
                         <div v-else class="price-pair with-source">
                           <SpecPriceInput
                             v-model="row.guideCoefficient"
+                            :approximate="approximateRate(row.cost, row.guideCoefficient, row.guide)"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips"
                             placeholder="请输入系数"
                             label="系数"
@@ -626,6 +635,9 @@
 </template>
 
 <script setup lang="ts">
+import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import { guideAmount } from '@/utils/guidePrice';
+import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
 import { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';
@@ -763,7 +775,13 @@ const tabs: TabConfig[] = [
 ];
 const pageSizeOptions = [10, 20, 50];
 const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];
-const productPermissionPrefix = computed(() => `admin.${commodity.moduleKey}`);
+const productPermissionPrefix = computed(() => pricing
+  ? 'supply-chain.' + commodity.moduleKey.replace('-management', '-pricing')
+  : 'admin.' + commodity.moduleKey);
+const pricing = useRoute().meta.pricing === true;
+const pricingApi = catalogPricing<FinishedProductRecord>(commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products');
+const canPrice = (action: string, tab: StockTab) =>
+  hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);
 const activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
@@ -782,9 +800,9 @@ const finishedScope: Record<StockTab, string> = {
 const hasFinishedAction = (action: string, status = activeTab.value) =>
   hasPermission(getLoginUser(), `${productPermissionPrefix.value}.${finishedScope[status]}.${action}`);
 const { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({
-  tabs,
+  tabs: pricing ? (pricingTabs as TabConfig[]) : tabs.filter(tab => tab.value !== 'recycle'),
   activeTab,
-  canAccess: (tab) =>
+  canAccess: (tab) => pricing ? canPrice('view', tab.value) :
     hasFinishedAction('view', tab.value) &&
     (tab.value !== 'all' || hasFinishedAction('view', 'warehouse') || hasFinishedAction('view', 'selling')),
 });
@@ -1007,6 +1025,7 @@ const categoryCascaderOptions = computed<CategoryCascaderOption[]>(() => {
 });
 
 const defaultFilter = (): FilterState => ({
+  pricingStatus: '', productStatus: '',
   keyword: '',
   category: '',
   supplier: '',
@@ -1162,6 +1181,8 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
   const status = normalizeStatus(record.effectiveStatus ?? record.status);
   const publisherType = normalizePublisherType(record.publisherType);
   return {
+    pricingStatus: record.pricingStatus,
+    pricedCount: record.pricedCount,
     id: record.id,
     firstShelved: record.firstShelved,
     specRevision: record.specRevision,
@@ -1187,7 +1208,7 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
     categoryId: record.categoryId,
     supplierId: record.supplierId,
     category: categoryPathById(record.categoryId),
-    stock: status === 'soldOut' ? 0 : (record.totalStock ?? 0),
+    stock: record.totalStock ?? 0,
     supplier: record.supplierName ?? supplierNameById(record.supplierId),
     publisherType,
     isExternalSupplier: Boolean(record.supplierId),
@@ -1245,9 +1266,9 @@ const loadInventoryData = async (current?: () => boolean) => {
   try {
     const [options, products, markupResult, guideSetting, bindings] = await Promise.all([
       listFinishedProductFormOptions(),
-      listFinishedProducts(),
-      listFinishedMarkupConfigurationOptions(),
-      getFinishedGuidePriceSetting(),
+      pricing ? pricingApi.list() : listFinishedProducts(),
+      pricing ? listFinishedMarkupConfigurationOptions() : Promise.resolve([]),
+      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),
       listFinishedProductTemplateAttributes(),
     ]);
     if (generation !== inventoryLoadGeneration || (current && !current())) return;
@@ -1280,11 +1301,11 @@ watch(activeTab, (tab) => {
   paginations[tab].current = 1;
 });
 const selectedKeySet = computed(() => new Set(selectedKeys.value));
-const formPageTitle = '编辑商品';
+const formPageTitle = '商品定价';
 
 const totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));
 
-const productListPath = computed(() => `/${commodity.moduleKey}`);
+const productListPath = computed(() => pricing ? '/supply-chain/' + commodity.scope.replace('finished', 'finished-stock') + '-pricing' : '/' + commodity.moduleKey);
 const handleMenuReselect = (event: Event) => {
   const detail = (
     event as CustomEvent<{
@@ -1306,17 +1327,12 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshVisibleProductTemplate);
   document.removeEventListener('visibilitychange', refreshVisibleProductTemplate);
 });
-const filteredData = computed(() =>
-  filterFinishedStockItems(
-    activeTab.value === 'all'
-      ? dataItems.value.filter((row) => hasFinishedAction('view', row.status))
-      : dataItems.value,
-    activeTab.value,
-    currentAppliedFilter.value,
-    descending.value,
-  ),
-);
-const paginationTotal = computed(() => filteredData.value.length);
+const filteredData = computed(() => {
+  const source = pricing ? dataItems.value.filter(row => inPricingTab(row, activeTab.value)
+      && (!currentAppliedFilter.value.productStatus || row.status === currentAppliedFilter.value.productStatus))
+    : dataItems.value.filter(row => hasFinishedAction('view', row.status));
+  return filterFinishedStockItems(source, pricing ? 'all' : activeTab.value, currentAppliedFilter.value, descending.value);
+});const paginationTotal = computed(() => filteredData.value.length);
 const pageData = computed(() => {
   const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;
   return filteredData.value.slice(start, start + currentPagination.value.pageSize);
@@ -1334,51 +1350,9 @@ const pageAllSelected = computed(
 const pagePartiallySelected = computed(
   () => pageData.value.some((item) => selectedKeySet.value.has(item.id)) && !pageAllSelected.value,
 );
-const baseBatchButtons = computed(() => {
-  if (activeTab.value === 'all')
-    return hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)
-      ? [{ action: 'batchShelf' as const, label: '批量上架', icon: 'upload' }]
-      : [];
-  const map: Record<
-    StockStatus,
-    {
-      action: BatchAction;
-      label: string;
-
-      icon: string;
-      className?: string;
-    }[]
-  > = {
-    warehouse: [{ action: 'batchShelf', label: '批量上架', icon: 'upload' }],
-    selling: [{ action: 'batchOffShelf', label: '批量下架', icon: 'download', className: 'brown-button' }],
-    soldOut: [],
-    recycle: [
-      { action: 'batchRestore', label: '批量放回仓库', icon: 'rollback' },
-      { action: 'batchPurge', label: '批量彻底删除', icon: 'delete', className: 'deep-danger-button' },
-      { action: 'clearRecycle', label: '清空回收站', icon: 'clear' },
-    ],
-  };
-  const actions = [...map[activeTab.value]];
-  return actions.filter((button) =>
-    button.action === 'batchShelf'
-      ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)
-      : hasFinishedAction(
-          finishedActionCodes[button.action],
-          button.action === 'batchPurge' ? 'recycle' : activeTab.value,
-        ),
-  );
-});
-const batchButtons = computed(() =>
-  [
-    ...baseBatchButtons.value,
-    ...(canBatchDelete(activeTab.value, (state, action) => hasFinishedAction(action, state))
-      ? [{ action: 'batchDelete' as const, label: '批量删除', icon: 'delete' }]
-      : []),
-  ].map((button) => ({
-    ...button,
-    batch: ['batchDelete', 'batchShelf', 'batchOffShelf', 'batchRestore', 'batchPurge'].includes(button.action),
-  })),
-);
+const batchButtons = computed(() => !pricing && activeTab.value === 'selling' && hasFinishedAction('batch-off-shelf', 'selling')
+  ? [{ action: 'batchOffShelf' as BatchAction, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }]
+  : []);
 const { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);
 const managementToolbarActions = computed<FinishedStockToolbarAction[]>(() =>
   batchButtons.value.map((button) => ({
@@ -1403,14 +1377,23 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'supplier', title: '供应商', width: 180 },
-    ...(activeTab.value === 'all'
+    ...(pricing ? [
+      { colKey: 'progress', title: '已定价规格', width: 120, cell: (_: unknown, { row }: { row: TableRowData }) =>
+        String(row.pricedCount ?? 0) + '/' + String(row.variants?.length ?? 0) },
+      { colKey: 'costRange', title: '成本价', width: 145, cell: (_: unknown, { row }: { row: TableRowData }) => {
+        const costs = (row.variants ?? []).map((v: { costPrice?: number }) => v.costPrice).filter(Number.isFinite);
+        return !costs.length ? '-' : [...new Set([Math.min(...costs), Math.max(...costs)])].join('～');
+      } },
+    ] : []),
+    pricingColumn,
+    ...(pricing || activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)
       : stateActivityColumns(activeTab.value, toggleTimeSort)),
   ];
   if (hasBatchActions.value) {
     base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });
   }
-  if (activeTab.value === 'warehouse' || activeTab.value === 'all') {
+  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {
     base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {
       colKey: 'warehouseEntry',
       title: '入库类型 / 详细说明',
@@ -1548,13 +1531,16 @@ const batchFillMatchedRows = computed(() =>
   ),
 );
 const tabLabel = (tab: TabConfig) => {
-  const count = countByStatus.value[tab.value];
+  const count = pricing ? dataItems.value.filter(row => inPricingTab(row, tab.value)).length : countByStatus.value[tab.value];
   return `${tab.label}（${count}）`;
 };
-const rowActions = (row: StockItem) =>
-  finishedStockActions[row.status].filter((action) => hasFinishedAction(action.permission, row.status));
-const managementRowButtons = (row: StockItem): FinishedStockRowAction[] =>
-  rowActions(row).map((action) => ({ id: action.id, label: action.label }));
+const managementRowButtons = (row: StockItem): FinishedStockRowAction[] => {
+  if (pricing) return canPrice('price', activeTab.value) ? [{ id: 'edit', label: '定价' }] : [];
+  const actions: FinishedStockRowAction[] = [];
+  if (hasFinishedAction('detail', row.status)) actions.push({ id: 'detail', label: '详情' });
+  if (row.status === 'selling' && hasFinishedAction('off-shelf', row.status)) actions.push({ id: 'offShelf', label: '下架' });
+  return actions;
+};
 const handleManagementRowButton = (action: string, row: StockItem) => {
   handleRowAction(action as RowAction, row);
 };
@@ -1744,7 +1730,7 @@ const {
 
 const operationLogsVisible = ref(false);
 const canViewOperationLogs = computed(() =>
-  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),
+  !pricing && hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),
 );
 const openPriceDrawer = () => {
   resetBatchFillState();
@@ -1808,15 +1794,16 @@ const savePriceDrawer = () => {
                 const editor = { ...original };
                 if (input.coefficient || input.price) {
                   editor.priceSource = 'manual';
+                  editor.exactCoefficient = undefined;
                   editor.sourceConfigurationId = undefined;
                 }
                 if (input.coefficient) editor.coefficient = input.coefficient;
                 if (input.price) {
                   editor.price = input.price;
                   if (!input.coefficient && cost !== null && cost > 0)
-                    editor.coefficient = (Number(input.price) / cost).toFixed(2);
+                    editor.coefficient = supplyRate(Number(input.price), cost);
                 } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {
-                  editor.price = (cost * Number(editor.coefficient)).toFixed(2);
+                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);
                 }
                 return [level.id, editor];
               }),
@@ -1934,9 +1921,9 @@ const submitProductForm = async () => {
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
-    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {
+    upsertStockItem(await pricingApi.save(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
-      expectedSpecRevision: editingProduct.value.operationsSpecRevision,
+      expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
     }));
     resetRemovedSpecs();
@@ -1973,13 +1960,10 @@ const submitReason = async () => {
   saving.value = true;
   try {
     if (reasonState.isBatch) {
-      await Promise.all(
-        selectedKeys.value.map((id) =>
-          updateProductStatus(id, 'offShelf', reasonForm.reason, reasonForm.detail.trim()),
-        ),
-      );
-      selectedKeys.value = [];
-      adminFeedback.success('已批量下架');
+      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());
+      await loadInventoryData();
+      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));
+      else adminFeedback.success('已批量下架');
     } else if (reasonState.product) {
       await updateProductStatus(reasonState.product.id, 'offShelf', reasonForm.reason, reasonForm.detail.trim());
       adminFeedback.success('商品已下架');
@@ -2014,7 +1998,7 @@ const openProductEditor = async (row: StockItem) => {
   const request = preparation.start();
   try {
     await refreshPriceConfigurations();
-    const latest = await getFinishedProductDetail(row.id);
+    const latest = await pricingApi.detail(row.id);
     if (!request.current()) return;
     if (!latest) {
       adminFeedback.error('商品不存在，请刷新列表');

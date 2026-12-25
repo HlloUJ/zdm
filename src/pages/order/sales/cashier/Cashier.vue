@@ -260,7 +260,7 @@ async function updateLine(id: string) {
         line.imageUrl = update.imageUrl;
         line.specImageUrl = update.specImageUrl;
         line.picture = catalogPicture(line);
-        line.quantityLimit = update.stock ?? line.quantityLimit;
+        line.quantityLimit = update.allowOversell ? 2147483647 : update.stock ?? line.quantityLimit;
       }
     }
     delete line.issue;

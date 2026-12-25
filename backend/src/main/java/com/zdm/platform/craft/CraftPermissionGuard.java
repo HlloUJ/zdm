@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CraftPermissionGuard {
-  public static final String PREFIX = "admin.product-data-center.finished-stock-craft";
+  public static final String PREFIX = "supply-chain.product-data-center.finished-stock-craft";
 
   private final PermissionGuard permissionGuard;
 

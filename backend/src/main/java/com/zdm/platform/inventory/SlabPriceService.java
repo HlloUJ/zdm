@@ -78,6 +78,10 @@ public class SlabPriceService {
 
   @Transactional
   public void replacePrices(Long slabId, List<SlabPrice> requestedPrices) {
+    saveLevels(slabId, requestedPrices, true);
+  }
+
+  void saveLevels(Long slabId, List<SlabPrice> requestedPrices, boolean requireAll) {
     List<SlabPrice> existingPrices = listPrices(slabId);
     Map<Long, SlabPrice> existingByLevel = existingPrices.stream()
         .collect(Collectors.toMap(SlabPrice::getStoreLevelId, price -> price));
@@ -97,7 +101,7 @@ public class SlabPriceService {
     }
     Set<Long> actualIds = requestedPrices.stream().map(SlabPrice::getStoreLevelId)
         .collect(Collectors.toSet());
-    if (!actualIds.equals(expectedIds) || actualIds.size() != requestedPrices.size()) {
+    if ((requireAll && !actualIds.equals(expectedIds)) || actualIds.size() != requestedPrices.size()) {
       throw new IllegalArgumentException("必须填写全部展示的门店级别价格");
     }
     List<SlabPrice> normalized = new ArrayList<>();
@@ -138,10 +142,6 @@ public class SlabPriceService {
     if (value == null || value.signum() < 0) {
       throw FieldValidationException.withHint(tier + "price", "价格系数必须大于0，成本价和价格不能为空且不能小于0", "请输入大于或等于0的价格");
     }
-    BigDecimal expected = cost.multiply(coefficient).setScale(2, RoundingMode.HALF_UP);
-    if (value.setScale(2, RoundingMode.HALF_UP).compareTo(expected) != 0) {
-      throw new FieldValidationException(tier + "price", "价格必须等于成本价按价格系数计算后的结果");
-    }
     SlabPrice normalized = new SlabPrice();
     normalized.setId(existing == null ? null : existing.getId());
     normalized.setSlabId(slabId);
@@ -149,8 +149,12 @@ public class SlabPriceService {
     normalized.setStoreLevelName(levelNames.get(price.getStoreLevelId()));
     normalized.setPriceCoefficient(coefficient.setScale(4, RoundingMode.HALF_UP));
     normalized.setCostPrice(cost.setScale(2, RoundingMode.HALF_UP));
-    normalized.setPrice(expected);
+    normalized.setPrice(value.setScale(2, RoundingMode.HALF_UP));
     applyPriceSource(normalized, price, existing, configuration);
+    if (!CatalogPricing.matchesPrice(cost, coefficient, value, normalized.getPriceSource(),
+        existing == null ? null : existing.getPriceCoefficient(), existing == null ? null : existing.getPrice())) {
+      throw new FieldValidationException(tier + "price", "价格必须等于成本价按价格系数计算后的结果");
+    }
     if (coefficient.signum() == 0 && !"auto".equals(normalized.getPriceSource())) {
       throw FieldValidationException.withHint(tier + "priceCoefficient", "价格系数必须大于0，成本价和价格不能为空且不能小于0", "价格系数必须大于0");
     }

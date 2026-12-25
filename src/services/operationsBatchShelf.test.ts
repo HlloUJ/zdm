@@ -16,7 +16,7 @@ describe('operations batch shelf results and grants', () => {
     ]);
   });
   for (const module of ['finished-stock-management', 'accessory-management', 'slab-management']) {
-    it(`${module} registers one state grant shared by single and batch shelf`, () => {
+    it(`${module} rejects legacy publication and shares the withdrawal grant`, () => {
       const prefix = `admin.${module}`;
       const page = fullFunctionCatalog
         .flatMap((m) => m.menus)
@@ -24,18 +24,16 @@ describe('operations batch shelf results and grants', () => {
         .find((p) => p.value === prefix)!;
       expect(page.actions.filter((a) => a.value === `${prefix}.batch-shelf`)).toHaveLength(0);
       expect(page.tabs.flatMap((t) => t.actions).some((a) => a.value.endsWith('.batch-shelf'))).toBe(false);
-      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [`${prefix}.batch-shelf`])).toEqual([
-        `${prefix}.warehouse.view`,
-        `${prefix}.warehouse.shelf`,
-      ]);
-      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [`${prefix}.warehouse.batch-shelf`])).toEqual([
-        `${prefix}.warehouse.view`,
-        `${prefix}.warehouse.shelf`,
+      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [`${prefix}.batch-shelf`])).toEqual([]);
+      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [`${prefix}.warehouse.batch-shelf`])).toEqual([]);
+      expect(normalizeFunctionCatalogPermissions(fullFunctionCatalog, [`${prefix}.selling.batch-off-shelf`])).toEqual([
+        `${prefix}.selling.view`,
+        `${prefix}.selling.off-shelf`,
       ]);
       const previous = getLoginUser();
       try {
         setLoginUser({ ...previous, permissions: [`${prefix}.batch-shelf`] });
-        expect(getLoginUser().permissions).toEqual([`${prefix}.warehouse.view`, `${prefix}.warehouse.shelf`]);
+        expect(getLoginUser().permissions).toEqual([]);
       } finally {
         setLoginUser(previous);
       }

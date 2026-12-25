@@ -73,6 +73,8 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO finished_product_prices(finished_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES(69901,69901,'白色',69901,'选品级别',1,17,100,'manual')");
     jdbc.update("INSERT INTO finished_product_guide_prices(finished_product_id,sku_id,variant_label,price_coefficient,cost_price,price) VALUES(69901,69901,'白色',1,17,300)");
     jdbc.update("INSERT INTO accessory_products(id,name,sku,total_stock,status,source_status,operations_deleted) VALUES(69901,'只读配件','center-accessory',5,'selling','selling',FALSE)");
+    jdbc.update("INSERT INTO accessory_product_variants(id,accessory_product_id,variant_label,stock,cost_price) VALUES(69901,69901,'白色',5,17)");
+    SupplyCatalogFixture.ready(jdbc,"accessory",69901,69901,69901);
     identity();mvc.perform(get("/api/admin/store-product-center/context")).andExpect(status().isForbidden());
     identity(StoreSelectionCatalog.FINISHED_PERMISSION);
     mvc.perform(get("/api/admin/store-product-center/context")).andExpect(status().isOk()).andExpect(jsonPath("$.data.key").value("1:69901:1")).andExpect(jsonPath("$.data.maintain.accessory").value(false));
@@ -152,37 +154,27 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     var detail = get(base + "/products/{type}/{id}", kind.key, id).param("context", context);
     mvc.perform(list).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.records[0].priceMin").value(100))
-        .andExpect(jsonPath("$.data.records[0].priceMax").value(225))
+        .andExpect(jsonPath("$.data.records[0].priceMax").value(100))
         .andExpect(jsonPath("$.data.records[0].canAdd").value(true));
-    var beforeConfirmation = mvc.perform(detail).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.information.totalStock").value(11))
-        .andExpect(jsonPath("$.data.information.skus.length()").value(2))
+    mvc.perform(detail).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.information.totalStock").value(5))
+        .andExpect(jsonPath("$.data.information.skus.length()").value(1))
         .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id))
-        .andExpect(jsonPath("$.data.information.skus[1].skuId").value(removedSku))
-        .andExpect(jsonPath("$.data.information.skus[1].displayMode").value(mode))
-        .andExpect(jsonPath("$.data.information.skus[1].partnerPrice").value(225))
-        .andExpect(jsonPath("$.data.information.skus[1].stock").value(6))
-        .andExpect(jsonPath("$.data.information.skus[1].supplierRemoved").doesNotExist())
-        .andExpect(jsonPath("$.data.information.skus[1].operationsRemoved").doesNotExist())
-        .andExpect(jsonPath("$.data.information.skus[1].costPrice").doesNotExist())
-        .andExpect(jsonPath("$.data.information.skus[1].tiers").doesNotExist());
-    if (layered) {
-      beforeConfirmation.andExpect(jsonPath("$.data.information.skus[1].salesAttributes.size").value("小"))
-          .andExpect(jsonPath("$.data.information.specDimensions[0].values[1]").value("小"));
-    }
+        .andExpect(jsonPath("$.data.information.skus[0].costPrice").doesNotExist())
+        .andExpect(jsonPath("$.data.information.skus[0].tiers").doesNotExist())
+        .andExpect(jsonPath("$.data.information.skus[1]").doesNotExist());
     assertThat((List<?>) catalog.detail(context, kind.key, id).information().get("skus")).hasSize(1);
     assertThat(service.add(context, kind.key, id)).isTrue();
     mvc.perform(get(base + "/selection").param("context", context).param("type", kind.key))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.records[0].priceMax").value(225));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.records[0].priceMax").value(100));
 
     transaction.executeWithoutResult(status -> {
       jdbc.update("UPDATE " + skuTable + " SET spec_deleted=FALSE,deleted_snapshot=NULL WHERE id=?", removedSku);
       specChanges.sourceSaved(kind, id, Set.of(removedSku), Set.of(), true, true, false, snapshot, List.of());
     });
     mvc.perform(detail).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.information.skus.length()").value(2))
-        .andExpect(jsonPath("$.data.information.skus[1].partnerPrice").value(225))
-        .andExpect(jsonPath("$.data.information.skus[1].supplierRemoved").doesNotExist());
+        .andExpect(jsonPath("$.data.information.skus.length()").value(1))
+        .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id));
     assertThat((List<?>) catalog.detail(context, kind.key, id).information().get("skus")).hasSize(1);
 
     var secondRemoval = snapshot.deepCopy();
@@ -190,9 +182,9 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     transaction.executeWithoutResult(status ->
         specChanges.sourceSaved(kind, id, Set.of(), Set.of(removedSku), true, true, false, secondRemoval, List.of()));
     mvc.perform(detail).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.information.totalStock").value(11))
-        .andExpect(jsonPath("$.data.information.skus[1].skuId").value(removedSku))
-        .andExpect(jsonPath("$.data.information.skus[1].stock").value(6));
+        .andExpect(jsonPath("$.data.information.totalStock").value(5))
+        .andExpect(jsonPath("$.data.information.skus.length()").value(1))
+        .andExpect(jsonPath("$.data.information.skus[0].skuId").value(id));
     transaction.executeWithoutResult(status ->
         specChanges.finishOperations(kind, id, List.of(), List.of(removedSku)));
     mvc.perform(list).andExpect(status().isOk())
@@ -207,7 +199,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
 
   @ParameterizedTest
   @EnumSource(CatalogSpecChanges.Kind.class)
-  void catalogUsesOperationsTabAndPublishedSpecifications(CatalogSpecChanges.Kind kind) throws Exception {
+  void catalogUsesSourceTabAndPublishedSpecifications(CatalogSpecChanges.Kind kind) throws Exception {
     String type = kind.key;
     long id = kind == CatalogSpecChanges.Kind.FINISHED ? 69911L : 69912L;
     long pendingSku = id + 100;
@@ -261,10 +253,10 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.information.skus[1].skuId").value(pendingSku));
 
     jdbc.update("UPDATE " + kind.products() + " SET source_status='warehouse' WHERE id=?", id);
-    mvc.perform(list).andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.total").value(1))
-        .andExpect(jsonPath("$.data.records[0].canAdd").value(true));
-    mvc.perform(detail).andExpect(status().isOk());
+    mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+    mvc.perform(detail).andExpect(status().isBadRequest());
+    jdbc.update("UPDATE " + kind.products() + " SET source_status='selling',status='warehouse',operations_deleted=TRUE WHERE id=?",id);
+    mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.records[0].canAdd").value(true));
     mvc.perform(post(base + "/selection").contentType("application/json")
         .content("""
             {"context":"%s","type":"%s","productId":%d}
@@ -278,6 +270,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.information.categoryName").value(name + " / 末级"));
 
     jdbc.update("UPDATE " + kind.products() + " SET source_status='selling',total_stock=0 WHERE id=?", id);
+    jdbc.update("UPDATE "+kind.key+"_product_variants SET stock=0 WHERE "+kind.key+"_product_id=?",id);
     mvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     mvc.perform(detail).andExpect(status().isBadRequest());
   }
@@ -335,7 +328,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
       specChanges.sourceSaved(kind, id, Set.of(), Set.of(last), true, true, false, before, List.of());
       jdbc.update("UPDATE " + kind.products() + " SET total_stock=3 WHERE id=?", id);
     });
-    assertEffectiveRows(detail, originalIds, originalPrices);
+    assertEffectiveRows(detail, originalIds.subList(0, 3), originalPrices.subList(0, 3));
     transaction.executeWithoutResult(status -> specChanges.finishOperations(kind, id, List.of(), List.of(last)));
     assertEffectiveRows(detail, originalIds.subList(0, 3), originalPrices.subList(0, 3));
 
@@ -346,7 +339,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
       jdbc.update(priceInsert, id, replacement, "选项2 / 100.00", id, name, 5, 5000);
       specChanges.sourceSaved(kind, id, Set.of(replacement), Set.of(old), true, true, false, before, List.of());
     });
-    assertEffectiveRows(detail, originalIds.subList(0, 3), originalPrices.subList(0, 3));
+    assertEffectiveRows(detail, originalIds.subList(0, 2), originalPrices.subList(0, 2));
 
     transaction.executeWithoutResult(status ->
         specChanges.finishOperations(kind, id, List.of(replacement), List.of(old)));
@@ -376,10 +369,10 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
 
   private void savePricesOnly(CatalogSpecChanges.Kind kind, long id, List<Long> skuIds, List<Integer> prices)
       throws Exception {
-    var operator = new CurrentIdentity(1L, 1L, 1L, 1L, "admin", null, null, "运营定价", "all",
+    var operator = new CurrentIdentity(1L, 1L, 1L, 1L, "supply-chain", null, null, "供应链定价", "all",
         List.of("OPERATOR"), List.of("all"));
     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(operator, null, List.of()));
-    long revision = jdbc.queryForObject("SELECT operations_spec_revision FROM " + kind.products() + " WHERE id=?",
+    long revision = jdbc.queryForObject("SELECT spec_revision FROM " + kind.products() + " WHERE id=?",
         Long.class, id);
     var request = json.createObjectNode().put("expectedSpecRevision", revision);
     var guides = request.putArray("guidePrices");
@@ -405,7 +398,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
   }
 
 
-  @Test void basketReadsLiveOperationsStateMediaAndTierPriceAndJoinsEachItemIndependently() throws Exception {
+  @Test void basketReadsLiveSourceStateMediaAndTierPriceAndJoinsEachItemIndependently() throws Exception {
     long storeId = 69761L;
     String context = "1:69761:1";
     String base = "/api/admin/store-product-center";
@@ -419,11 +412,12 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
       String key = type + "_product_id";
       for (long id = 69761; id <= 69764; id++) {
         jdbc.update("INSERT INTO " + type + "_products(id,name,sku,total_stock,status,source_status,operations_deleted,main_image_media_id)"
-            + " VALUES(?,?,?,5,'selling','warehouse',FALSE,69761)", id, type + id, "selection-basket-" + type + id);
+            + " VALUES(?,?,?,5,'warehouse','selling',FALSE,69761)", id, type + id, "selection-basket-" + type + id);
         jdbc.update("INSERT INTO " + type + "_product_variants(id," + key + ",variant_label,stock,cost_price)"
             + " VALUES(?,?,'白色',5,17)",id,id);
         jdbc.update("INSERT INTO " + type + "_product_prices(" + key + ",sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)"
             + " VALUES(?,?,'白色',69761,'选品清单级别',1,17,2000,'manual'),(?,?,'白色',69762,'其他级别',1,17,8000,'manual')",id,id,id,id);
+      SupplyCatalogFixture.ready(jdbc,type,storeId,id,69761);
         assertThat(service.add(context,type,id)).isTrue();
       }
       // Unconfirmed additions and removed SKUs can still have tier prices in storage.
@@ -437,8 +431,7 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
       for (int index = 0; index < 3; index++) {
         long id = 69761L + index;
         String state = List.of("warehouse","recycle","purged").get(index);
-        jdbc.update("UPDATE " + type + "_products SET status=?, operations_deleted=? WHERE id=?",
-            "purged".equals(state) ? "recycle" : state, "purged".equals(state), id);
+      jdbc.update("UPDATE " + type + "_products SET source_status=? WHERE id=?",state,id);
         jdbc.update("UPDATE " + type + "_product_prices SET price=2200 WHERE " + key + "=? AND sku_id=? AND store_level_id=?", id, id, storeId);
         var record = scopedBasketRow(base,context,type,id);
         assertThat(record.path("operationsUnavailableState").asText()).isEqualTo(state);
@@ -487,10 +480,10 @@ class StoreSelectionApiTest extends SpringContainerTestSupport {
     assertThat(joined.failureCount()).isEqualTo(6);
     assertThat(joined.failures()).extracting(StoreSelectionService.Failure::code).containsOnly("SOURCE_UNAVAILABLE");
     assertThat(joined.failures()).extracting(StoreSelectionService.Failure::reason).containsOnly(
-        "该商品已被运营放入仓库，无法加入门店。","该商品已被运营放入回收站，无法加入门店。","该商品已被运营彻底删除，无法加入门店。");
+        "该商品已被供应链放入仓库，无法加入门店。","该商品已被供应链放入回收站，无法加入门店。","该商品已被供应链彻底删除，无法加入门店。");
     for (String type : List.of("finished","accessory")) {
       assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM store_" + type + "_products WHERE store_id=? AND status='warehouse'",Long.class,storeId)).isEqualTo(1);
-      jdbc.update("UPDATE " + type + "_products SET status='selling',operations_deleted=FALSE WHERE id BETWEEN 69761 AND 69763");
+      jdbc.update("UPDATE " + type + "_products SET source_status='selling',operations_deleted=TRUE WHERE id BETWEEN 69761 AND 69763");
       var restored = scopedBasketRow(base,context,type,69761);
       assertThat(restored.path("operationsUnavailableState").isNull()).isTrue();
       assertThat(restored.path("canAdd").asBoolean()).isTrue();

@@ -1,9 +1,12 @@
+import type { PricingProgress } from '@/services/catalogPricing';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { WarehouseEntryInformation } from '@/services/warehouseEntry';
 import type { SlabOffShelfRecord, SlabOperationType, SlabPrice, SlabPublisherType, SlabStatus } from '@/services/slabs';
 import type { OperationLogPriceTierRow } from './operationLogPriceTiers';
 
 export interface FilterState {
+  pricingStatus?: string;
+  productStatus?: string;
   keyword: string;
   blockNo: string;
   variety: string;
@@ -55,7 +58,7 @@ export interface DetailMediaItem {
   coverUrl?: string;
   type: 'image' | 'video';
 }
-export interface SlabItem extends WarehouseEntryInformation {
+export interface SlabItem extends PricingProgress, WarehouseEntryInformation {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 
@@ -178,6 +181,7 @@ export const pageSizeOptions = [10, 20, 50];
 export const externalDeleteReasons = ['图片不清晰', '资料不完整', '规格填写异常', '价格信息缺失', '其他'];
 export const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];
 export const makeFilterState = (): FilterState => ({
+  pricingStatus: '', productStatus: '',
   keyword: '',
   blockNo: '',
   variety: '',

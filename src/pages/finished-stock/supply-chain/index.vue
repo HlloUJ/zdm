@@ -103,7 +103,14 @@
                           <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
                         </t-select>
                       </t-form-item>
-                    </div>
+                    <t-form-item label="定价状态">
+                      <t-select v-model="currentFilter.pricingStatus" clearable placeholder="请选择定价状态">
+                        <t-option value="" label="全部" />
+                        <t-option value="pending" label="待定价" />
+                        <t-option value="priced" label="已定价" />
+                      </t-select>
+                    </t-form-item>
+                  </div>
                     <div class="filter-actions">
                       <t-button :theme="buttonTheme('search')" @click="handleSearch()">
                         <template #icon><t-icon name="search" /></template>查询
@@ -1102,6 +1109,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricingColumn } from '@/services/catalogPricing';
 import OversellChoice from './OversellChoice.vue';
 import SpecPicture from './SpecPicture.vue';
 import { useServerFields, useBoundServerFields } from '@/utils/serverFieldValidation';
@@ -1534,6 +1542,7 @@ const categoryPathIds = (categoryId?: number) => {
   return path;
 };
 const defaultFilter = (): FilterState => ({
+  pricingStatus: '', productStatus: '',
   keyword: '',
   category: '',
   supplier: '',
@@ -1828,6 +1837,8 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
   const status = normalizeStatus(record.effectiveStatus ?? record.sourceStatus);
   const publisherType = normalizePublisherType(record.publisherType);
   return {
+    pricingStatus: record.pricingStatus,
+    pricedCount: record.pricedCount,
     id: record.id,
     firstShelved: record.firstShelved,
     specRevision: record.specRevision,
@@ -1973,7 +1984,7 @@ const filteredData = computed(() =>
     activeTab.value,
     currentAppliedFilter.value,
     descending.value,
-  ),
+  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),
 );
 const paginationTotal = computed(() => filteredData.value.length);
 const pageData = computed(() => {
@@ -2070,6 +2081,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
     { colKey: 'supplier', title: '供应商', width: 180 },
+    pricingColumn,
     ...(activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)
       : stateActivityColumns(activeTab.value, toggleTimeSort)),

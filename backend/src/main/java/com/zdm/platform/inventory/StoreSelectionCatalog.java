@@ -109,7 +109,7 @@ public class StoreSelectionCatalog {
     validType(type);
     return "SELECT '" + type + "' AS product_type,p.id,p.name,"
         + (includeCategory ? "p.category_id," : "") + "p.created_at,p.total_stock,p.main_image_media_id,"
-        + "p.status,p.operations_deleted,"
+        + "p.source_status,p.supply_sold_out," + StoreSupply.available(type, "p") + " AS available_sku,"
         + "EXISTS(SELECT 1 FROM store_" + type + "_products l WHERE l.store_id=:store AND l."
         + type + "_product_id=p.id) AS added_to_store, s.id AS selection_id,s.added_at FROM " + type + "_products p"
         + " LEFT JOIN store_selection_items s ON s.store_id=:store AND s.account_id=:account"
@@ -142,9 +142,9 @@ public class StoreSelectionCatalog {
     } else {
       source = sourceSelect("finished", false) + " UNION ALL " + sourceSelect("accessory", false);
     }
-    // Match the operations tab's effective state, which treats zero stock as sold out.
+    // Apply source availability before pagination.
     String sql = "SELECT * FROM (" + source
-        + ") catalog WHERE status='selling' AND operations_deleted=FALSE AND total_stock<>0";
+        + ") catalog WHERE source_status='selling' AND supply_sold_out=FALSE AND available_sku=TRUE";
     if (keyword != null && !keyword.isBlank()) {
       // LOCATE is literal substring search: '%' and '_' are not wildcard operators.
       sql += " AND LOCATE(:keyword,name)>0"; args.put("keyword", keyword.trim());
@@ -245,27 +245,27 @@ public class StoreSelectionCatalog {
 
   static String operationsUnavailableState(Map<String, Object> row) {
     if (row == null) return null;
-    if (flag(row.get("operations_deleted"))) return "purged";
-    String state = (String) row.get("status");
+    String state = (String) row.get("source_status");
     return "warehouse".equals(state) || "recycle".equals(state) || "purged".equals(state) ? state : null;
   }
 
   static String unavailableReason(Map<String, Object> row) {
+    if (row != null && StoreSupply.soldOut(row)) return "该商品已售完，无法加入门店。";
     String state = operationsUnavailableState(row);
     if (state == null) return "商品当前不可用，无法加入门店。";
     return switch (state) {
-      case "warehouse" -> "该商品已被运营放入仓库，无法加入门店。";
-      case "recycle" -> "该商品已被运营放入回收站，无法加入门店。";
-      default -> "该商品已被运营彻底删除，无法加入门店。";
+      case "warehouse" -> "该商品已被供应链放入仓库，无法加入门店。";
+      case "recycle" -> "该商品已被供应链放入回收站，无法加入门店。";
+      default -> "该商品已被供应链彻底删除，无法加入门店。";
     };
   }
 
   static boolean operationsSelling(Map<String, Object> row) {
-    return row != null && "selling".equals(row.get("status")) && !flag(row.get("operations_deleted"));
+    return StoreSupply.listed(row);
   }
 
   private static boolean visibleInCatalog(Map<String, Object> row) {
-    return operationsSelling(row) && number(row.get("total_stock")) != 0;
+    return StoreSupply.listed(row);
   }
 
   private Map<String, Object> information(Map<String, Object> row) {
@@ -432,6 +432,7 @@ public class StoreSelectionCatalog {
     sku.put("skuId", spec.skuId());
     sku.put("label", variant.path("variantLabel").asText(""));
     sku.put("stock", stock.isNumber() ? stock.intValue() : null);
+    sku.put("allowOversell", variant.path("allowOversell").asBoolean());
     sku.put("partnerPrice", spec.partnerPrice());
     sku.put("displayMode", variant.path("displayMode").asText("single"));
     sku.put("salesAttributes", attributes.isObject() ? attributes : Map.of());
@@ -464,10 +465,10 @@ public class StoreSelectionCatalog {
     String type = (String) row.get("product_type");
     List<String> reasons = new ArrayList<>();
     boolean added = flag(row.get("added_to_store"));
-    boolean sold = number(row.get("total_stock")) <= 0;
+    boolean sold = StoreSupply.soldOut(row);
     String unavailable = operationsUnavailableState(row);
     if (added) { reasons.add("该商品已加入门店，请勿重复添加。"); }
-    if (!operationsSelling(row) && unavailable == null) { reasons.add(unavailableReason(row)); }
+    if (!sold && !operationsSelling(row) && unavailable == null) { reasons.add(unavailableReason(row)); }
     if (sold) { reasons.add("该商品已售完，无法加入门店。"); }
     if (!canMaintain(type)) { reasons.add("无" + ("finished".equals(type) ? "成品现货" : "配件") + "维护权限"); }
     if (incomplete) { reasons.add("请先完善当前门店级别的商品价格配置"); }

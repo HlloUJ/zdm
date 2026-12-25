@@ -4,7 +4,7 @@ export const supplyChainProducts: FunctionModule = {
   label: '商品管理',
   value: 'supply-chain.products',
   audiences: ['supply-chain'],
-  menus: (['finished-stock-management', 'accessory-management', 'slab-management'] as const).map((key) => {
+  menus: [...(['finished-stock-management', 'accessory-management', 'slab-management'] as const).map((key): FunctionModule['menus'][number] => {
     const prefix = `supply-chain.${key}`;
     const actions = (tab: string, entries: [string, string][]): FunctionAction[] =>
       entries.map(([value, label]) => ({ label, value: `${prefix}.${tab}.${value}` }));
@@ -65,29 +65,148 @@ export const supplyChainProducts: FunctionModule = {
       ],
     };
   }),
+      {
+        label: '基础数据管理',
+        value: 'supply-chain.product-data-center.slab-base-data.menu',
+        direct: false,
+        pages: [
+          {
+            label: '成品现货工艺管理页',
+            thirdMenuLabel: '工艺管理',
+            value: 'supply-chain.product-data-center.finished-stock-craft',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.finished-stock-craft.create' },
+              { label: '编辑', value: 'supply-chain.product-data-center.finished-stock-craft.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.finished-stock-craft.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.finished-stock-craft.delete' },
+            ],
+            tabs: [],
+          },
+          {
+            label: '品种管理页',
+            value: 'supply-chain.product-data-center.slab-variety',
+            thirdMenuLabel: '品种管理',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.slab-variety.create' },
+              { label: '编辑', value: 'supply-chain.product-data-center.slab-variety.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-variety.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.slab-variety.delete' },
+            ],
+            tabs: [],
+          },
+          {
+            label: '产地管理页',
+            value: 'supply-chain.product-data-center.slab-origin',
+            thirdMenuLabel: '产地管理',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.slab-origin.create' },
+              { label: '编辑', value: 'supply-chain.product-data-center.slab-origin.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-origin.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.slab-origin.delete' },
+            ],
+            tabs: [],
+          },
+          {
+            label: '纹理管理页',
+            value: 'supply-chain.product-data-center.slab-texture',
+            thirdMenuLabel: '纹理管理',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.slab-texture.create' },
+              { label: '别名', value: 'supply-chain.product-data-center.slab-texture.manage-aliases' },
+              { label: '编辑', value: 'supply-chain.product-data-center.slab-texture.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-texture.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.slab-texture.delete' },
+            ],
+            tabs: [],
+          },
+          {
+            label: '色系管理页',
+            value: 'supply-chain.product-data-center.slab-color',
+            thirdMenuLabel: '色系管理',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.slab-color.create' },
+              { label: '色系分类管理', value: 'supply-chain.product-data-center.slab-color.manage-categories' },
+              { label: '编辑', value: 'supply-chain.product-data-center.slab-color.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-color.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.slab-color.delete' },
+            ],
+            tabs: [],
+          },
+          {
+            label: '等级管理页',
+            value: 'supply-chain.product-data-center.slab-grade',
+            thirdMenuLabel: '等级管理',
+            actions: [
+              { label: '新增', value: 'supply-chain.product-data-center.slab-grade.create' },
+              { label: '排序', value: 'supply-chain.product-data-center.slab-grade.sort' },
+              { label: '编辑', value: 'supply-chain.product-data-center.slab-grade.edit' },
+              { label: '停用/启用', value: 'supply-chain.product-data-center.slab-grade.toggle-status' },
+              { label: '删除', value: 'supply-chain.product-data-center.slab-grade.delete' },
+            ],
+            tabs: [],
+          },
+        ],
+      },
+  ],
 };
 export const supplyTypeModule: FunctionModule = {
   label: '供应商供货类型管理',
-  value: 'admin.supplier-supply-type-management',
-  audiences: ['admin'],
+  value: 'supply-chain.supplier-supply-type-management',
+  audiences: ['supply-chain'],
   menus: [
     {
-      value: 'admin.supplier-supply-type-management.menu',
+      value: 'supply-chain.supplier-supply-type-management.menu',
       direct: true,
       pages: [
         {
           label: '供应商供货类型管理',
-          value: 'admin.supplier-supply-type-management',
+          value: 'supply-chain.supplier-supply-type-management',
           tabs: [],
           actions: [
             ['create', '新增'],
             ['edit', '编辑'],
             ['toggle-status', '停用/启用'],
             ['delete', '删除'],
-          ].map(([action, label]) => ({ label, value: `admin.supplier-supply-type-management.${action}` })),
+          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),
         },
       ],
     },
+  ],
+};
+
+export const productPricing: FunctionModule = {
+  label: '商品定价',
+  value: 'supply-chain.product-pricing',
+  audiences: ['supply-chain'],
+  menus: [
+    ...[
+      ['finished-stock-pricing', '成品现货定价'],
+      ['accessory-pricing', '配件定价'],
+      ['slab-pricing', '大板定价'],
+    ].map(([key, label]) => {
+      const prefix = 'supply-chain.' + key;
+      return {
+        value: prefix + '.menu', label, direct: false,
+        pages: [{
+          label: label + '页', value: prefix, actions: [],
+          tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({
+            label: tab, value: prefix + '.' + status,
+            actions: [
+              ...(key === 'slab-pricing' ? [{ label: '批量定价', value: prefix + '.' + status + '.batch-price' }] : []),
+              { label: '定价', value: prefix + '.' + status + '.price' },
+            ],
+          })),
+        }],
+      };
+    }),
+    ...[['store-level-coefficient', '门店级别价格系数', 'edit', '编辑'], ['guide-price-setting', '指导价设置', 'save', '保存']]
+      .map(([key, label, action, button]) => {
+        const prefix = 'supply-chain.product-pricing.' + key;
+        return {
+          label, value: prefix + '.menu', direct: false,
+          pages: [{ label: label + '页', value: prefix, tabs: [], actions: [{ label: button, value: prefix + '.' + action }] }],
+        };
+      }),
   ],
 };
 

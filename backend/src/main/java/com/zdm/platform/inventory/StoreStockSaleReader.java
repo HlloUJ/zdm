@@ -1,7 +1,6 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.StoreStockSaleDirectory;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -29,7 +28,7 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
     String type = kind.name().toLowerCase(Locale.ROOT);
     String query = """
         SELECT p.id FROM store_%1$s_products l JOIN %1$s_products p ON p.id=l.%1$s_product_id
-        WHERE l.tenant_id=? AND l.store_id=? AND l.status='selling'
+        WHERE l.tenant_id=? AND l.store_id=? AND l.status='selling' AND p.source_status='selling' AND p.supply_sold_out=FALSE
           AND (LOCATE(?, p.name)>0 OR LOCATE(?, CAST(p.id AS CHAR))>0)
         ORDER BY l.created_at DESC, p.id DESC
         """.formatted(type);
@@ -54,19 +53,19 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
     return switch (kind) {
       case FINISHED -> finished.bundleListings(productIds).stream()
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
-              listedSkus(p.skus().stream()
+              p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
-                      imageUrl(s.specImage())))
-                  .toList(), p.specChanges())),
-              state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
+                      imageUrl(s.specImage()), s.allowOversell()))
+                  .toList()),
+              state(p.effectiveStatus(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
       case ACCESSORY -> accessories.bundleListings(productIds).stream()
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
-              listedSkus(p.skus().stream()
+              p.skus().stream()
                   .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
-                      imageUrl(s.specImage())))
-                  .toList(), p.specChanges())),
-              state(p.status(), p.warehouseEntryType(), p.returnedToWarehouse())))
+                      imageUrl(s.specImage()), s.allowOversell()))
+                  .toList()),
+              state(p.effectiveStatus(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
     };
   }
@@ -74,22 +73,5 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
   // The store catalog has already resolved the SKU photo under the current store's scope.
   private static String imageUrl(CatalogSpecImage image) {
     return image == null ? null : image.url();
-  }
-
-  private static List<Sku> listedSkus(List<Sku> live, List<CatalogSpecChanges.Task> changes) {
-    var byId = new LinkedHashMap<Long, Sku>();
-    for (Sku sku : live) byId.put(sku.id(), sku);
-    // Until this store removes the SKU, use the same saved quantity and price as its editor.
-    for (var task : CatalogSpecChanges.pendingRemovals(changes)) {
-      if (task.snapshot() == null) continue;
-      var variant = task.snapshot().path("variant");
-      if (!variant.isObject()) continue;
-      var stock = variant.path("stock");
-      int quantity = stock.canConvertToExactIntegral() && stock.canConvertToInt() ? stock.intValue() : 0;
-      byId.putIfAbsent(task.skuId(), new Sku(task.skuId(), variant.path("variantLabel").asText(null),
-          quantity, CatalogSpecChanges.decimal(variant.path("salePrice")),
-          variant.path("specImage").path("url").asText(null)));
-    }
-    return List.copyOf(byId.values());
   }
 }

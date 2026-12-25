@@ -13,13 +13,27 @@ public abstract class ManagedCatalogProduct extends BaseEntity implements StateA
   @TableField(exist = false)
   private boolean supplyPresentation;
 
+  @TableField(exist = false)
+  private String pricingStatus;
+  @TableField(exist = false)
+  private int pricedCount;
+
+  void pricing(boolean complete, int count) {
+    pricingStatus = complete ? "priced" : "pending";
+    pricedCount = count;
+  }
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public String getPricingStatus() { return pricingStatus; }
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public int getPricedCount() { return pricedCount; }
+
   protected abstract Integer inventoryQuantity();
   public abstract Long getSupplierId();
   public abstract void setSupplierName(String value);
 
   public String effectiveState(boolean supply) {
     if (Integer.valueOf(0).equals(inventoryQuantity())) { return "soldOut"; }
-    return supply ? getSourceStatus() : getStatus();
+    return getSourceStatus();
   }
   void presentFor(String client) { supplyPresentation = "supply-chain".equals(client); }
 
@@ -28,7 +42,7 @@ public abstract class ManagedCatalogProduct extends BaseEntity implements StateA
   public void setSoldOutSupplyState(String value) { soldOutSupplyState = value; }
 
   @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-  public String getLocalStatus() { return supplyPresentation ? getSourceStatus() : getStatus(); }
+  public String getLocalStatus() { return getSourceStatus(); }
 
   @JsonProperty(access = JsonProperty.Access.READ_ONLY)
   public String getEffectiveStatus() { return effectiveState(supplyPresentation); }

@@ -53,11 +53,11 @@ class DataScopeApiTest extends SpringContainerTestSupport {
   record Catalog(String route, String table, String prefix, String extraColumns, String extraValues) {}
   static Stream<Catalog> catalogs() {
     return Stream.of(
-        new Catalog("slab-origins", "slab_origins", "admin.product-data-center.slab-origin", "", ""),
-        new Catalog("slab-varieties", "slab_varieties", "admin.product-data-center.slab-variety", "", ""),
-        new Catalog("slab-textures", "slab_textures", "admin.product-data-center.slab-texture", "", ""),
-        new Catalog("slab-grades", "slab_grades", "admin.product-data-center.slab-grade", ",code,sort_order", ",'ZX',100"),
-        new Catalog("crafts", "crafts", "admin.product-data-center.finished-stock-craft", ",type", ",'finished'"),
+        new Catalog("slab-origins", "slab_origins", "supply-chain.product-data-center.slab-origin", "", ""),
+        new Catalog("slab-varieties", "slab_varieties", "supply-chain.product-data-center.slab-variety", "", ""),
+        new Catalog("slab-textures", "slab_textures", "supply-chain.product-data-center.slab-texture", "", ""),
+        new Catalog("slab-grades", "slab_grades", "supply-chain.product-data-center.slab-grade", ",code,sort_order", ",'ZX',100"),
+        new Catalog("crafts", "crafts", "supply-chain.product-data-center.finished-stock-craft", ",type", ",'finished'"),
         new Catalog("store-levels", "store_levels", "admin.tenant.store-level-management", ",sort_order", ",100"),
         new Catalog("product-attributes", "product_attributes", "admin.product-data-center.attribute.shared", ",scope,value_type", ",'shared','select'")
     );
@@ -99,7 +99,8 @@ class DataScopeApiTest extends SpringContainerTestSupport {
   }
 
   void identity(String scope, boolean superAdmin, String... permissions) {
-    var user = new CurrentIdentity(1L, 11L, 1L, 1L, "admin", null, null, "同名操作员", scope,
+    String client = java.util.Arrays.stream(permissions).anyMatch(p -> p.startsWith("supply-chain.")) ? "supply-chain" : "admin";
+    var user = new CurrentIdentity(1L, 11L, 1L, 1L, client, null, null, "同名操作员", scope,
         superAdmin ? List.of("SUPER_ADMIN") : List.of("OPERATOR"), List.of(permissions));
     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, List.of()));
   }
@@ -128,13 +129,13 @@ class DataScopeApiTest extends SpringContainerTestSupport {
     mvc.perform(patch(url+"/990022/status").contentType("application/json").content("{\"status\":\"disabled\"}"))
         .andExpect(status().isOk());
     mvc.perform(delete(url+"/990022")).andExpect(status().isForbidden());
-    identity("self", true);
+    identity("self", true,c.prefix()+".view");
     mvc.perform(patch(url+"/990022/status").contentType("application/json").content("{\"status\":\"enabled\"}"))
         .andExpect(status().isOk());
   }
 
   @Test void creationIgnoresForgedCreatorAndOwnDataRemainsEditable() throws Exception {
-    String prefix="admin.product-data-center.slab-origin";
+    String prefix="supply-chain.product-data-center.slab-origin";
     identity("self", false, prefix+".view",prefix+".create",prefix+".edit",prefix+".delete");
     var result=mvc.perform(post("/api/admin/slab-origins").contentType("application/json")
         .content("{\"name\":\"防伪归属\",\"status\":\"enabled\",\"createdByAccountId\":22}"))
@@ -166,7 +167,8 @@ class DataScopeApiTest extends SpringContainerTestSupport {
 
   @Test void mixedCreatorBatchIsRejectedWithoutPartialDeletionAndClearOnlyDeletesOwnRows() throws Exception {
     jdbc.update("INSERT INTO slab_inventory (id,name,status,created_by_account_id) VALUES (990011,'自有回收大板','recycle',11),(990022,'他人回收大板','recycle',22)");
-    identity("self", false, "admin.slab-management.recycle.batch-purge", "admin.slab-management.recycle.clear");
+    jdbc.update("UPDATE slab_inventory SET source_status='recycle',stock=1 WHERE id IN (990011,990022)");
+    identity("self", false, "supply-chain.slab-management.recycle.batch-purge", "supply-chain.slab-management.recycle.clear");
     mvc.perform(delete("/api/admin/slabs/batch-purge").contentType("application/json").content("[990011,990022]"))
         .andExpect(status().isForbidden());
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_inventory WHERE id IN (990011,990022)",Integer.class)).isEqualTo(2);

@@ -29,7 +29,7 @@ describe('approved batch permission consolidation', () => {
           `${prefix}.recycle.batch-purge`,
         ]);
         expect(grants).toEqual(
-          expect.arrayContaining([
+          client === 'admin' ? [] : expect.arrayContaining([
             `${prefix}.warehouse.shelf`,
             `${prefix}.warehouse.view`,
             `${prefix}.recycle.purge`,
@@ -45,11 +45,11 @@ describe('approved batch permission consolidation', () => {
     const base = {
       ...getLoginUser(),
       roles: ['OPERATOR'],
-      clientCode: 'admin' as const,
+      clientCode: 'supply-chain' as const,
       tenantId: undefined,
       storeId: undefined,
     };
-    const prefix = 'admin.finished-stock-management';
+    const prefix = 'supply-chain.finished-stock-management';
     for (const states of [[], ['warehouse'], ['selling'], ['warehouse', 'selling']]) {
       const user = { ...base, permissions: states.map((state) => `${prefix}.${state}.delete`) };
       const can = (state: string, action: string) => hasPermission(user, `${prefix}.${state}.${action}`);

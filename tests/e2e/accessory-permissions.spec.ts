@@ -120,7 +120,8 @@ test('log-only access does not expose unauthorized warehouse content', async ({ 
 
 for (const [status, scope] of [
   ['soldOut', 'sold-out'],
-  ['recycle', 'recycle'],
+  ['warehouse', 'warehouse'],
+  ['selling', 'selling'],
 ]) {
   test(`operations ${status} opens read-only complete details and preserves list`, async ({ page }, testInfo) => {
     await setup(page, [prefix + scope + '.view', prefix + scope + '.detail']);
@@ -133,9 +134,9 @@ for (const [status, scope] of [
       status,
       categoryId: 2,
       supplierId: 2,
-      sourceStatus: status === 'selling' ? 'offShelf' : 'selling',
-      sourceUnavailable: status === 'selling',
-      sourceMessage: status === 'selling' ? '该商品已被供应链下架' : null,
+      sourceStatus: status, effectiveStatus: status,
+      sourceUnavailable: false,
+      sourceMessage: null,
       publisherType: '平台发布',
       totalStock: 6,
       createdByName: '验收人员',
@@ -167,19 +168,8 @@ for (const [status, scope] of [
     });
     await page.goto(productWarehouseUrl('/accessory-management'));
     const main = page.getByRole('main');
-    if (status === 'selling') {
-      const overlay = main.locator('.source-unavailable-overlay');
-      await expect(overlay).toContainText('该商品已被供应链下架');
-      await expect(overlay.getByRole('button', { name: '彻底删除', exact: true })).toHaveCount(0);
-      const rowBox = await main.locator('tr.source-unavailable').boundingBox();
-      const overlayBox = await overlay.boundingBox();
-      const containerBox = await main.locator('.source-overlay-container').boundingBox();
-      expect(Math.abs(overlayBox!.width - Math.min(rowBox!.width, containerBox!.width))).toBeLessThan(2);
-      expect(Math.abs(overlayBox!.height - rowBox!.height)).toBeLessThan(2);
-      await overlay.getByRole('button', { name: '详情', exact: true }).click();
-    } else {
-      await main.getByText('详情', { exact: true }).click();
-    }
+    await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+    await main.getByText('详情', { exact: true }).click();
     const drawer = page.locator('.t-drawer:visible');
     await expect(drawer.getByText('完整图文资料', { exact: true })).toBeVisible();
     await expect(page.locator('.t-drawer--open .t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
@@ -235,7 +225,7 @@ for (const [status, scope] of [
   });
 }
 
-test('operations role catalog exposes detail permission for all five finished stock statuses', async ({ page }) => {
+test('operations role catalog exposes detail permission for the three supervised states', async ({ page }) => {
   await setup(page, ['all']);
   await page.route(/\/api\/admin\/roles(?:\?.*)?$/, (route) =>
     route.fulfill({
@@ -266,57 +256,43 @@ test('operations role catalog exposes detail permission for all five finished st
   const firstIndex = await first.evaluate((el) => Array.from(el.parentElement!.children).indexOf(el));
   await expect(rows.nth(firstIndex + 1).locator('.permission-tab-text')).toHaveText('全部');
   await expect(rows.nth(firstIndex + 1).getByRole('checkbox', { name: '查看', exact: true })).not.toBeChecked();
-  const statusNames = ['仓库中', '已上架', '已售完', '回收站'];
+  const statusNames = ['仓库中', '已上架', '已售完'];
   for (const [index, label] of statusNames.entries()) {
     const statusRow = rows.nth(firstIndex + index + 2);
     await expect(statusRow.locator('.permission-tab-text')).toHaveText(label);
-    await expect(statusRow.getByText(index < 2 ? '编辑' : '详情', { exact: true })).toBeVisible();
+    await expect(statusRow.getByText('详情', { exact: true })).toBeVisible();
   }
   const listed = rows.nth(firstIndex + 3);
   await expect(listed.getByRole('checkbox', { name: '查看', exact: true })).toBeChecked();
-  await expect(listed.getByRole('checkbox', { name: '编辑', exact: true })).not.toBeChecked();
+  await expect(listed.getByRole('checkbox', { name: '编辑', exact: true })).toHaveCount(0);
+  await expect(listed.getByRole('checkbox', { name: '详情', exact: true })).toBeChecked();
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
 });
 
-for (const sourceStatus of ['selling', 'recycle', 'warehouse', 'purged']) {
-  test(`source availability ${sourceStatus} shows the current label and keeps local editing available`, async ({
-    page,
-  }, testInfo) => {
-    await setup(page, [prefix + 'selling.view', prefix + 'selling.edit', prefix + 'recycle.purge']);
-    const product = {
-      id: 72,
-      name: '来源状态验收商品',
-      status: 'selling',
-      sourceStatus,
-      upstreamStates: [{ source: 'supply-chain', state: sourceStatus }],
-      sourceUnavailable: false,
-      sourceMessage:
-        sourceStatus === 'purged'
-          ? '该商品已被供应链彻底删除'
-          : sourceStatus === 'recycle'
-            ? '该商品已被供应链删除至回收站'
-            : '该商品已被供应链下架',
-      totalStock: 6,
-      detail: '<p>保留商品资料</p>',
-      attributes: [],
-      variants: [{ id: 82, variantLabel: '标准规格', stock: 6, costPrice: 88 }],
-      guidePrices: [],
-      markupPrices: [],
-    };
-    await page.route('**/api/admin/accessory-products', (route) =>
-      route.fulfill({ json: { code: 0, message: 'ok', data: [product] } }),
-    );
-    await page.route('**/api/admin/accessory-products/72', (route) =>
-      route.fulfill({ json: { code: 0, message: 'ok', data: product } }),
-    );
-    await page.goto(productWarehouseUrl('/accessory-management'));
+for (const sourceStatus of ['selling', 'warehouse', 'soldOut', 'recycle']) {
+  test(`supervision follows the source status ${sourceStatus} without edit or purge`, async ({ page }) => {
+    const scope = sourceStatus === 'soldOut' ? 'sold-out' : sourceStatus;
+    await setup(page, [prefix + 'warehouse.view', prefix + scope + '.view', prefix + scope + '.detail',
+      prefix + 'selling.edit', prefix + 'recycle.purge']);
+    const product = { id: 72, name: '来源状态验收商品', status: 'warehouse', sourceStatus,
+      effectiveStatus: sourceStatus, totalStock: sourceStatus === 'soldOut' ? 0 : 6,
+      detail: '<p>保留商品资料</p>', attributes: [], variants: [], guidePrices: [], markupPrices: [] };
+    await page.route('**/api/admin/accessory-products', route =>
+      route.fulfill({ json: {code: 0, data: [product]} }));
+    await page.route('**/api/admin/accessory-products/72', route =>
+      route.fulfill({ json: {code: 0, data: product} }));
+    await page.goto(`/accessory-management?tab=${sourceStatus}`);
     const main = page.getByRole('main');
-    const labels: Record<string,string> = { selling: '供应链已上架该商品', warehouse: '该商品已被供应链放入仓库', recycle: '该商品已被供应链放入回收站', purged: '该商品已被供应链彻底删除' };
-    await expect(main.getByText(labels[sourceStatus], { exact: true })).toBeVisible();
+    await expect(main.locator('thead')).toBeVisible();
+    await expect(main.getByText('回收站', {exact:true})).toHaveCount(0);
     await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
-    await expect(main.locator('.table-actions').getByText('彻底删除', { exact: true })).toHaveCount(0);
-    await main.getByText('编辑', { exact: true }).click();
-    await expect(main.getByText('编辑商品',{exact:true}).first()).toBeVisible();
+    await expect(main.locator('.table-actions').getByText(/^(编辑|上架|彻底删除|删除)$/)).toHaveCount(0);
+    if (sourceStatus === 'recycle') {
+      await expect(main.getByText(product.name)).toHaveCount(0);
+    } else {
+      await main.getByText('详情', {exact:true}).click();
+      await expect(page.locator('.t-drawer:visible')).toContainText('保留商品资料');
+    }
   });
 }
 
@@ -362,7 +338,6 @@ test('operations purge logs display actual previous state to permanently deleted
 for (const [client, retryFailure] of [
   ['supply-chain', false],
   ['supply-chain', true],
-  ['admin', false],
 ] as const) {
   test(`batch shelf processes all ${client} selections and clears selection retry=${retryFailure}`, async ({
     page,
@@ -372,7 +347,7 @@ for (const [client, retryFailure] of [
       id,
       name: `批量上架验收${id}`,
       status: 'warehouse',
-      sourceStatus: client === 'supply-chain' ? 'warehouse' : 'selling',
+      sourceStatus: 'warehouse',
       sourceUnavailable: false,
       categoryId: 2,
       supplierId: 2,
@@ -393,7 +368,7 @@ for (const [client, retryFailure] of [
     );
     let batchRequests = 0;
     await page.route(
-      `**/api/admin/accessory-products/${client === 'admin' ? 'batch-shelf' : 'all-batch-shelf'}`,
+      `**/api/admin/accessory-products/all-batch-shelf`,
       async (route) => {
         batchRequests++;
         const ids = route.request().postDataJSON().ids as number[];
@@ -411,8 +386,7 @@ for (const [client, retryFailure] of [
             continue;
           }
           const product = products.find((item) => item.id === id)!;
-          if (client === 'supply-chain') product.sourceStatus = 'selling';
-          else product.status = 'selling';
+          product.sourceStatus = 'selling';
         }
         return route.fulfill({
           json: {
@@ -428,7 +402,7 @@ for (const [client, retryFailure] of [
       },
     );
     await page.goto(
-      productWarehouseUrl(client === 'admin' ? '/accessory-management' : '/supply-chain/accessory-management'),
+      productWarehouseUrl('/supply-chain/accessory-management'),
     );
     const main = page.getByRole('main');
     await expect(main.getByText('批量上架验收83', { exact: true })).toBeVisible();
@@ -464,13 +438,13 @@ for (const [client, retryFailure] of [
   });
 }
 
-test('operations incomplete shelf warns before confirmation without updating products', async ({ page }) => {
-  await setup(page, [prefix + 'warehouse.view', prefix + 'warehouse.shelf']);
+test('supply-chain incomplete shelf warns before confirmation without updating products', async ({ page }) => {
+  await setup(page, ['supply-chain.accessory-management.warehouse.view', 'supply-chain.accessory-management.warehouse.shelf'], 'supply-chain');
   const product = {
     id: 991,
     name: '价格待补齐商品',
     status: 'warehouse',
-    sourceStatus: 'selling',
+    sourceStatus: 'warehouse',
     totalStock: 1,
     variants: [],
     attributes: [],
@@ -481,35 +455,35 @@ test('operations incomplete shelf warns before confirmation without updating pro
     updates++;
     return route.fulfill({ json: { code: 0, data: product } });
   });
-  await page.route('**/api/admin/accessory-products/991/shelf-check', (route) =>
+  await page.route('**/api/admin/accessory-products/991/source-shelf-check', (route) =>
     route.fulfill({ status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' }, json: { code: 400, message: '请完善全部配件价格后再上架' } }),
   );
-  await page.goto(productWarehouseUrl('/accessory-management'));
+  await page.goto(productWarehouseUrl('/supply-chain/accessory-management'));
   await page.locator('tbody tr').filter({ hasText: product.name }).getByText('上架', { exact: true }).click();
   await expect(page.getByText('请完善全部配件价格后再上架', { exact: true })).toBeVisible();
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   expect(updates).toBe(0);
 });
 
-test('operations batch shelf continues after failure and shows grouped failures and clears selection', async ({
+test('supply-chain batch shelf continues after failure and shows grouped failures and clears selection', async ({
   page,
 }) => {
-  await setup(page, [prefix + 'warehouse.view', prefix + 'warehouse.batch-shelf']);
+  await setup(page, ['supply-chain.accessory-management.warehouse.view', 'supply-chain.accessory-management.batch-shelf'], 'supply-chain');
   const products = [991, 992, 993].map((id) => ({
     id,
     name: `批量验收商品${id}`,
     status: 'warehouse',
-    sourceStatus: 'selling',
+    sourceStatus: 'warehouse',
     totalStock: 1,
     variants: [],
     attributes: [],
   }));
   await page.route('**/api/admin/accessory-products', (route) => route.fulfill({ json: { code: 0, data: products } }));
   const updates: number[] = [];
-  await page.route('**/api/admin/accessory-products/batch-shelf', (route) => {
+  await page.route('**/api/admin/accessory-products/all-batch-shelf', (route) => {
     const ids = route.request().postDataJSON().ids as number[];
     updates.push(...ids);
-    products.filter((item) => item.id !== 992).forEach((item) => (item.status = 'selling'));
+    products.filter((item) => item.id !== 992).forEach((item) => (item.sourceStatus = 'selling'));
     return route.fulfill({
       json: {
         code: 0,
@@ -522,7 +496,7 @@ test('operations batch shelf continues after failure and shows grouped failures 
       },
     });
   });
-  await page.goto(productWarehouseUrl('/accessory-management'));
+  await page.goto(productWarehouseUrl('/supply-chain/accessory-management'));
   await expect(page.locator('tbody tr')).toHaveCount(3);
   await page.locator('thead .t-checkbox').click();
   await page.getByRole('button', { name: '批量上架', exact: true }).click();

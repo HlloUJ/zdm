@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectReadonlySpecPicture, expectPendingSpecRemovalStyle, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
+import { expectReadonlySpecPicture, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
-import { productWarehouseUrl } from './product-test-navigation';
 import {
-  expectRecreatedSpecGroupRemoval, expectSameNameRemovalKeepsOriginalRows,
   recreatedSpecGroupFixture, sameNameSpecRemovalFixture,
 } from './same-name-spec-removal';
 
@@ -12,39 +10,96 @@ export function registerOperationsSpecChangeCase(
   api: string,
   installMocks: (page: Page, client: string) => Promise<void>,
 ) {
-  for (const [title, makeFixture, verify] of [
-    ['operations keeps a locally removed row when the original group still has a same-name peer',
-      () => sameNameSpecRemovalFixture(false), expectSameNameRemovalKeepsOriginalRows],
-    ['operations keeps the later removal while its earlier-deleted peer still awaits confirmation',
-      () => sameNameSpecRemovalFixture(true), expectSameNameRemovalKeepsOriginalRows],
-    ['operations keeps a pending old group separate from the recreated group and hides it on local deletion',
-      recreatedSpecGroupFixture, expectRecreatedSpecGroupRemoval],
+  const pricingPath = '/supply-chain' + pagePath.replace('-management', '-pricing');
+  test('供应链批量手填金额保留原值，单改系数按成本计算', async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
+    await installMocks(page, 'supply-chain');
+    const variants = [1000,1300].map((costPrice, index) => ({
+      id:index+11, variantLabel:'尺寸'+index, displayMode:'single' as const, stock:1, costPrice,
+    }));
+    const product = {
+      ...productAttributeVersionFixture({categoryId:5, attributes:[], variants, specDimensions:[]}),
+      id:1, name:'两种尺寸的商品', categoryId:5, supplierId:2, status:'warehouse', sourceStatus:'warehouse',
+      totalStock:2, variants, guidePrices:[], markupPrices:[],
+    };
+    const endpoint = '**/api/admin/' + api;
+    await page.route(endpoint + '/price-level-options', route =>
+      route.fulfill({json:{code:0,data:[{id:1,name:'一级价格'}]}}));
+    await page.route(endpoint + '/pricing', route => route.fulfill({json:{code:0,data:[product]}}));
+    await page.route(endpoint + '/pricing/1', route => {
+      if (route.request().method()==='PUT') Object.assign(product,route.request().postDataJSON());
+      return route.fulfill({json:{code:0,data:product}});
+    });
+    await page.goto(pricingPath);
+    const edit = page.getByText('定价',{exact:true}).first();
+    await edit.click();
+    await page.getByRole('button',{name:'批量填写',exact:true}).click();
+    const drawer = page.locator('.t-drawer--open');
+    const prices = drawer.getByPlaceholder('请输入价格',{exact:true});
+    await expect(prices).toHaveCount(2);
+    for (const price of await prices.all()) await price.fill('1500');
+    await drawer.getByRole('button',{name:'确认保存'}).click();
+    const row = page.locator('.inline-removed-spec-table tbody tr').last();
+    await expect(row.getByText('约',{exact:true})).toHaveCount(2);
+    const save = page.locator('.form-submit-bar').getByRole('button',{name:'确认保存'});
+    await save.click();
+    await expect(edit).toBeVisible();
+    for (const rows of [product.guidePrices, product.markupPrices]) {
+      expect(rows).toMatchObject([{price:1500,priceCoefficient:1.5},{price:1500,priceCoefficient:1.15}]);
+    }
+    await edit.click();
+    await expect(row.getByText('约',{exact:true})).toHaveCount(2);
+    await row.getByPlaceholder('请输入系数',{exact:true}).first().fill('1.2');
+    await expect(row.getByPlaceholder('请输入价格',{exact:true}).first()).toHaveValue('1560.00');
+    await expect(row.getByText('约',{exact:true})).toHaveCount(1);
+    await save.click();
+    await expect(edit).toBeVisible();
+    expect(product.markupPrices).toMatchObject([{price:1500},{price:1500,priceCoefficient:1.15}]);
+    expect(product.guidePrices).toMatchObject([{price:1500},{price:1560,priceCoefficient:1.2}]);
+  });
+
+  for (const [title, makeFixture] of [
+    ['pricing keeps only live SKUs when a removed group has a same-name peer', () => sameNameSpecRemovalFixture(false)],
+    ['pricing excludes both sequential removals', () => sameNameSpecRemovalFixture(true)],
+    ['pricing cannot attach an old price to a recreated group', recreatedSpecGroupFixture],
   ] as const) {
     test(title, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-      await installMocks(page, 'admin');
-      const { variants, specDimensions, removed, survivingValue } = makeFixture();
+      await installMocks(page, 'supply-chain');
+      const { variants, specDimensions, removed } = makeFixture();
       const product = {
         ...productAttributeVersionFixture({ categoryId: 5, attributes: [], variants, specDimensions }),
         id: 1, name: '同名规格测试商品', categoryId: 5, supplierId: 2, status: 'warehouse',
-        sourceStatus: 'selling', firstShelved: true, totalStock: 2, variants, specDimensions, specChanges: removed,
+        sourceStatus: 'selling', firstShelved: true, totalStock: 2, variants, specDimensions, specChanges: removed.map(task => ({...task, handled: true})),
         guidePrices: variants.map((row) => ({ skuId: row.id, price: 60, priceCoefficient: 2, costPrice: 30 })),
       };
       const endpoint = '**/api/admin/' + api;
       const ok = (data: unknown) => ({ code: 0, data });
       await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
-      await page.route(endpoint, (route) => route.fulfill({ json: ok([product]) }));
-      await page.route(endpoint + '/1', (route) => route.fulfill({ json: ok(product) }));
-      await page.goto(productWarehouseUrl(pagePath));
-      await page.getByText('编辑', { exact: true }).first().click();
-      await verify(page, survivingValue);
+      await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([product]) }));
+      let savedIds: number[] = [];
+      await page.route(endpoint + '/pricing/1', (route) => {
+        if (route.request().method() === 'PUT') {
+          savedIds = route.request().postDataJSON().guidePrices.map((price: {skuId: number}) => price.skuId);
+        }
+        return route.fulfill({ json: ok(product) });
+      });
+      await page.goto(pricingPath);
+      await page.getByText('定价', { exact: true }).first().click();
+      const table = page.locator('.inline-removed-spec-table');
+      await expect(table.locator('tbody tr:not(.supplier-removed)')).toHaveCount(variants.length);
+      await expect(table.locator('tr.supplier-removed input')).toHaveCount(0);
+      await expect(table.locator('.spec-removal-pending')).toHaveCount(0);
+      await expect(table.getByRole('group', {name:'已删除规格操作'})).toHaveCount(0);
+      await page.getByRole('button', {name:'确认保存', exact:true}).click();
+      await expect.poll(() => savedIds).toEqual(variants.map(variant => variant.id));
     });
   }
 
-  test('operations saves inline removed specifications with edited prices', async ({ page }) => {
+  test('supply pricing saves active specs only and keeps deleted prices out of the retry', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 820 });
     await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
-    await installMocks(page, 'admin');
+    await installMocks(page, 'supply-chain');
     const endpoint = '**/api/admin/' + api;
     const ok = (data: unknown) => ({ code: 0, message: 'ok', data });
     await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
@@ -81,19 +136,16 @@ export function registerOperationsSpecChangeCase(
         skuId: row.id, price: saved && row.id === 11 ? 28 : 20, priceCoefficient: saved && row.id === 11 ? 2.8 : 2,
         costPrice: 10, priceSource: 'manual',
       })),
-      specChanges: [
-        { ...removed, handled: saved },
-        ...(!saved ? [{ skuId: 13, state: 'pricing' }] : []),
-      ],
-      operationsSpecRevision: saved ? 5 : 4,
+      specChanges: [{ ...removed, handled: true, supplierRemoved: true }],
+      specRevision: saved ? 5 : 4,
     });
-    await page.route(endpoint, (route) => route.fulfill({ json: ok([product()]) }));
-    await page.route(endpoint + '/1', async (route) => {
+    await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([product()]) }));
+    await page.route(endpoint + '/pricing/1', async (route) => {
       if (route.request().method() === 'PUT') {
         attempts++;
         expect(route.request().postDataJSON()).toEqual(expect.objectContaining({
           expectedSpecRevision: 4,
-          removedSkuIds: [12],
+          removedSkuIds: [],
           guidePrices: [expect.objectContaining({ skuId: 11, price: 28 }), expect.objectContaining({ skuId: 13, price: 20 })],
         }));
         if (attempts === 1) {
@@ -104,26 +156,11 @@ export function registerOperationsSpecChangeCase(
       return route.fulfill({ json: ok(product()) });
     });
 
-    await page.goto(productWarehouseUrl(pagePath));
-    const edit = page.getByText('编辑', { exact: true }).first();
+    await page.goto(pricingPath);
+    const edit = page.getByText('定价', { exact: true }).first();
     const table = page.locator('.inline-removed-spec-table');
     const historical = table.locator('tr.supplier-removed');
     const footer = page.locator('.form-submit-bar');
-    const stage = async () => {
-      await historical.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-      await historical.hover();
-      const popup = page.locator('.spec-removal-popup > .t-popup__content');
-      await expect(popup).toBeVisible();
-      const [tableBox, popupBox] = await Promise.all([
-        table.locator('.t-table__content').boundingBox(),
-        popup.boundingBox(),
-      ]);
-      expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(tableBox!.y + tableBox!.height + 1);
-      await page.getByRole('group', { name: '已删除规格操作' }).getByRole('button', { name: '删除', exact: true }).click();
-      await expect(historical).toHaveCount(0);
-      await expect(page.locator('.t-popconfirm:visible')).toHaveCount(0);
-    };
-
     await edit.click();
     const videoPreview = page.locator('.historical-rich-text').getByRole('button', { name: '点击播放视频', exact: true });
     await expect(videoPreview).toHaveAttribute('data-product-video-align', 'center');
@@ -132,38 +169,34 @@ export function registerOperationsSpecChangeCase(
       videoPreview.locator('..').boundingBox(),
     ]);
     expect(Math.abs(buttonBox!.x + buttonBox!.width / 2 - videoBlockBox!.x - videoBlockBox!.width / 2)).toBeLessThanOrEqual(1);
-    await expect(table.locator('tbody tr').nth(1)).toHaveClass(/supplier-removed/);
-    const archivedPrice = historical.getByPlaceholder('请输入价格', { exact: true });
-    await expect(archivedPrice).toHaveValue('25.00');
-    await archivedPrice.fill('30');
-    await archivedPrice.blur();
-    await expect(archivedPrice).toHaveValue('30.00');
-    await expectPendingSpecRemovalStyle(historical, table.locator('tbody tr').first());
-    await expect(historical.getByText('已删除', { exact: true })).toHaveCount(0);
+    await expect(historical).toHaveCount(0);
+    await expect(table.locator('tbody tr')).toHaveCount(2);
+    await expect(table.getByText('1.5米',{exact:true})).toHaveCount(0);
+    await expect(table.getByRole('group', {name:'已删除规格操作'})).toHaveCount(0);
     await expectReadonlySpecPicture(table, '1.4米');
     await expectSpecTableTextFits(table.getByText(longTitle, { exact: true }));
-    await expectSpecTableTextFits(historical.getByText(longValue, { exact: true }));
+    await expectSpecTableTextFits(table.getByText(longValue, { exact: true }).first());
     await expect.poll(() => table.locator('.t-table__content').evaluate(
       (element) => element.scrollWidth - element.clientWidth,
     )).toBeGreaterThan(0);
     await page.setViewportSize({ width: 1920, height: 820 });
     await expectSpecTableFitsContent(table);
     await page.setViewportSize({ width: 1200, height: 820 });
-    await stage();
+    await expect(historical).toHaveCount(0);
     expect(attempts).toBe(0);
     await footer.getByRole('button', { name: '取消', exact: true }).click();
 
     await edit.click();
-    await expect(historical).toHaveCount(1);
+    await expect(historical).toHaveCount(0);
     await table.getByRole('row').filter({ hasText: '1.4米' }).getByPlaceholder('请输入价格', { exact: true }).fill('28');
-    await stage();
+    await expect(historical).toHaveCount(0);
     expect(attempts).toBe(0);
     const save = footer.getByRole('button', { name: '确认保存', exact: true });
     await save.click();
     await expect(page.getByText('请稍后再保存规格', { exact: true })).toBeVisible();
     await expect(historical).toHaveCount(0);
     await save.click();
-    await expect(page.getByText('保存成功', { exact: true })).toBeVisible();
+    await expect(page.locator('.zdm-admin-feedback').filter({hasText:'修改成功'})).toBeVisible();
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
     await edit.click();
     const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });

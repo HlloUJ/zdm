@@ -127,12 +127,12 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
   // references until a coefficient and cost actually exist.
   private List<Snapshot> snapshots(Long levelId, String name) {
     return jdbcTemplate.query("""
-        SELECT s.id, s.name, s.serial_no, s.status, s.publisher_type, s.created_by_account_id,
+        SELECT s.id, s.name, s.serial_no, s.source_status AS status, s.publisher_type, s.created_by_account_id,
                s.cost_price, s.guide_price, s.guide_price_coefficient,
                p.price_coefficient, p.price, COALESCE(p.price_source, 'auto') AS price_source
         FROM slab_inventory s
         LEFT JOIN slab_prices p ON p.slab_id = s.id AND p.store_level_id = ?
-        WHERE s.operations_deleted = FALSE
+        WHERE s.source_status<>'purged'
         ORDER BY s.id FOR UPDATE
         """, (rs, index) -> {
           var slab = new SlabInventory();
@@ -192,7 +192,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
         LEFT JOIN slab_prices price
           ON price.slab_id = inventory.id AND price.store_level_id = configuration.store_level_id
         WHERE inventory.cost_price IS NOT NULL AND price.id IS NULL
-          AND inventory.operations_deleted = FALSE
+          AND inventory.source_status<>'purged'
         """,
         configuration.getId());
   }
@@ -210,7 +210,7 @@ public class SlabPriceConfigurationSyncService implements StoreLevelPriceSynchro
         WHERE price.source_configuration_id = ?
           AND price.price_source = 'auto'
           AND inventory.cost_price IS NOT NULL
-          AND inventory.operations_deleted = FALSE
+          AND inventory.source_status<>'purged'
         """,
         configuration.getPriceCoefficient(),
         configuration.getPriceCoefficient(),

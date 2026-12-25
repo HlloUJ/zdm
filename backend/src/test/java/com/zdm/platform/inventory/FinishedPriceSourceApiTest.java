@@ -40,6 +40,11 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
   @Autowired private FinishedPriceConfigurationSyncService sync;
   @Autowired private FinishedMarkupConfigurationMapper configurations;
   @Autowired private com.zdm.platform.store.StoreLevelService storeLevels;
+  @Autowired private com.zdm.platform.auth.AuthAccountMapper authAccounts;
+  @Autowired private com.zdm.platform.security.SessionTokenService sessions;
+  private String pricingToken() {
+    return "Bearer " + com.zdm.platform.SupplyChainTestSession.create(jdbc,authAccounts,sessions);
+  }
   private final String token = "Bearer " + TokenAuthenticationFilter.createAccountToken(1L);
   @DynamicPropertySource static void datasource(DynamicPropertyRegistry registry) {
     registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
@@ -49,7 +54,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void deletingInvalidOperationsRecordAfterSourceRecoveryCreatesFreshWarehouseRecord() {
+  void retiredOperationsPurgeCannotAlterRecoveredSourceOrPrices() {
     jdbc.update("UPDATE store_levels SET status='disabled'");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,3) ON DUPLICATE KEY UPDATE price_coefficient=3");
     jdbc.update("""
@@ -62,12 +67,12 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     authenticateDirectService();
     jdbc.update("UPDATE finished_products SET total_stock=1 WHERE id=99408");
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED, 99408L))
-        .hasMessageContaining("本端回收站");
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     jdbc.update("UPDATE finished_products SET status='recycle' WHERE id=99408");
-    lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED, 99408L);
-    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM finished_products WHERE id=99408", Boolean.class)).isTrue();
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED, 99408L)).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM finished_products WHERE id=99408", Boolean.class)).isFalse();
     assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE finished_product_id=99408", BigDecimal.class)).isEqualByComparingTo("999");
-    assertThat(jdbc.queryForList("SELECT operation_type FROM finished_operation_logs WHERE product_id=99408 AND business_client_code='admin' ORDER BY id", String.class)).containsExactly("PURGE");
+    assertThat(jdbc.queryForList("SELECT operation_type FROM finished_operation_logs WHERE product_id=99408 AND business_client_code='admin' ORDER BY id", String.class)).isEmpty();
   }
 
   @Test
@@ -156,7 +161,12 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
 
   @Test
+  @org.springframework.transaction.annotation.Transactional
   void recordsSupplyShelfAndKeepsRepublishedOperationsState() {
+    jdbc.update("UPDATE stores SET store_level_id=NULL");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
+    jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(99202,'上架级别',1)");
+    jdbc.update("INSERT INTO finished_markup_configurations(id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES(99202,'上架级别',99202,2,'enabled',FALSE,1)");
     jdbc.update("UPDATE store_levels SET status='disabled'");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,3) ON DUPLICATE KEY UPDATE price_coefficient=3");
     jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99202,'上架日志供应商','platform',0)");
@@ -179,10 +189,10 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
         "供应链人员","all",List.of("SUPER_ADMIN"),List.of("all"));
     org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
         new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(identity,null,List.of()));
+    lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,99202L);
     lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99202L,"selling");
-    Long firstId=jdbc.queryForObject("SELECT id FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='admin'",Long.class);
-    assertThat(jdbc.queryForObject("SELECT operation_type FROM finished_operation_logs WHERE id=?",String.class,firstId)).isEqualTo("SOURCE_SHELF");
-    assertThat(jdbc.queryForObject("SELECT operation_summary FROM finished_operation_logs WHERE id=?",String.class,firstId)).isEqualTo(FinishedOperationLogService.SOURCE_SHELF_SUMMARY);
+    Long firstId=jdbc.queryForObject("SELECT id FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain' AND operation_type='SHELF'",Long.class);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='admin'",Long.class)).isZero();
     assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE finished_product_id=99202",BigDecimal.class)).isEqualByComparingTo("30");
     assertThat(jdbc.queryForObject("SELECT operation_type FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain'",String.class)).isEqualTo("SHELF");
     jdbc.update("UPDATE finished_products SET status='selling' WHERE id=99202");
@@ -199,15 +209,12 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT operations_invalidated_at FROM finished_products WHERE id=99202", java.sql.Timestamp.class)).isNull();
     assertThat(jdbc.queryForObject("SELECT status FROM finished_products WHERE id=99202", String.class)).isEqualTo("selling");
     assertThat(jdbc.queryForObject("SELECT price FROM finished_product_guide_prices WHERE finished_product_id=99202", BigDecimal.class)).isEqualByComparingTo("123");
-    jdbc.update("UPDATE finished_operation_logs SET operation_type='SOURCE_SYNC',before_status='warehouse',operation_summary='旧入仓文案' WHERE id=?",firstId);
     authenticateDirectService();
-    assertThat(logs.listPage("上架日志商品","SOURCE_SHELF",null,null,null,1,20).records()).singleElement()
-        .satisfies(log -> assertThat(log.getOperationSummary()).isEqualTo("旧入仓文案"));
+    assertThat(logs.listPage("上架日志商品","SHELF",null,null,null,1,20).records()).hasSize(2);
     assertThat(logs.detail(firstId).getBeforeStatus()).isEqualTo("warehouse");
-    assertThat(logs.detail(firstId).getAfterStatus()).isEqualTo("warehouse");
-    org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
-        new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(identity,null,List.of()));
-    long expectedOperationsLogs = 1;
+    assertThat(logs.detail(firstId).getAfterStatus()).isEqualTo("selling");
+    authenticateSupplyChain();
+    long expectedOperationsLogs = 0;
     for (String target : List.of("offShelf", "recycle", "warehouse", "selling", "recycle", "purged")) {
       lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99202L,target,"调整",null);
       assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='admin'",Long.class))
@@ -217,7 +224,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     }
     assertThat(jdbc.queryForList("SELECT operation_type FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='supply-chain' ORDER BY id",String.class))
         .containsExactly("SHELF", "OFF_SHELF", "SHELF", "OFF_SHELF", "DELETE_TO_RECYCLE", "RESTORE", "SHELF", "DELETE_TO_RECYCLE", "PURGE");
-    assertThat(jdbc.queryForObject("SELECT operation_type FROM finished_operation_logs WHERE product_id=99202 AND business_client_code='admin' ORDER BY id DESC LIMIT 1",String.class)).isEqualTo("SOURCE_SYNC");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=99202",String.class)).isEqualTo("purged");
   }
 
   @Test
@@ -266,12 +273,12 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
           """, client);
     }
     authenticateDirectService();
-    assertThat(logs.listPage("删除日志边界",null,null,null,null,1,1).total()).isEqualTo(1);
-    assertThat(logs.listPage("删除日志边界",null,null,null,null,2,1).records()).isEmpty();
+    assertThat(logs.listPage("删除日志边界",null,null,null,null,1,1).total()).isEqualTo(2);
+    assertThat(logs.listPage("删除日志边界",null,null,null,null,2,1).records()).hasSize(1);
     var historical = logs.listPage("删除日志边界","SOURCE_DELETE",null,null,null,1,20);
     assertThat(historical.total()).isZero();
     assertThat(historical.records()).isEmpty();
-    assertThat(logs.listPage("删除日志边界","DELETE_TO_RECYCLE",null,null,null,1,20).total()).isEqualTo(1);
+    assertThat(logs.listPage("删除日志边界","DELETE_TO_RECYCLE",null,null,null,1,20).total()).isEqualTo(2);
     var identity = new com.zdm.platform.security.CurrentIdentity(1L,1L,1L,null,"supply-chain",null,null,
         "供应链人员","all",List.of("SUPER_ADMIN"),List.of("all"));
     org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
@@ -315,7 +322,9 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
-  void sourceShelfAllowsMissingAndDisabledPartnerConfigurations() {
+  void sourceShelfRejectsMissingPricesAndUsesDisabledLevels() {
+    jdbc.update("UPDATE stores SET store_level_id=NULL");
+    jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("UPDATE store_levels SET status='disabled'");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,3) ON DUPLICATE KEY UPDATE price_coefficient=3");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99401,'已配置级别',1),(99402,'未配置级别',2),(99403,'停用配置级别',3)");
@@ -344,10 +353,15 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> lifecycle.checkSourceTransition(ProductLifecycleService.Kind.FINISHED,99401L,"selling"))
         .hasMessageContaining("请完善成本价后再上架");
     jdbc.update("UPDATE finished_product_variants SET cost_price=10 WHERE id=99411");
+    lifecycle.reprice(ProductLifecycleService.Kind.FINISHED,99401L);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99401L,"selling"))
+        .hasMessageContaining("商品定价未完成");
+    assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=99401",String.class)).isEqualTo("warehouse");
+    jdbc.update("DELETE FROM store_levels WHERE id=99402");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.FINISHED,99401L,"selling");
     assertThat(jdbc.queryForObject("SELECT source_status FROM finished_products WHERE id=99401",String.class)).isEqualTo("selling");
     assertThat(jdbc.queryForObject("SELECT status FROM finished_products WHERE id=99401",String.class)).isEqualTo("warehouse");
-    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM finished_products WHERE id=99401",Boolean.class)).isFalse();
+    assertThat(jdbc.queryForObject("SELECT operations_deleted FROM finished_products WHERE id=99401",Boolean.class)).isTrue();
     var generated = prices.listPrices(99401L);
     assertThat(generated).hasSize(4).allSatisfy(price -> assertThat(price.getPriceSource()).isEqualTo("auto"));
     for (long level : List.of(99401L, 99403L)) {
@@ -360,7 +374,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     }
     assertThat(jdbc.queryForList("SELECT price FROM finished_product_guide_prices WHERE finished_product_id=99401 ORDER BY sku_id",BigDecimal.class))
         .containsExactly(new BigDecimal("30.00"),new BigDecimal("60.00"));
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99401 AND business_client_code='admin' AND operation_type='SOURCE_SHELF'",Long.class)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_operation_logs WHERE product_id=99401 AND business_client_code='admin' AND operation_type='SOURCE_SHELF'",Long.class)).isZero();
   }
 
   @Test
@@ -511,7 +525,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     long id = 99620L;
     prepareLevelPriceFixture(id,"enabled","selling");
     try {
-      jdbc.update("UPDATE finished_product_guide_prices SET cost_price=9999999999.99 WHERE sku_id=?",id+3);
+      jdbc.update("UPDATE finished_product_variants SET cost_price=9999999999.99 WHERE id=?",id+3);
       saveLevelCoefficient(id, "2", 500);
       assertThat(jdbc.queryForObject("SELECT price_coefficient FROM finished_markup_configurations WHERE id=?",BigDecimal.class,id))
           .isEqualByComparingTo("1.8");
@@ -530,7 +544,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
   private void saveLevelCoefficient(long id, String value, int expectedStatus) throws Exception {
     BigDecimal coefficient = jdbc.queryForObject("SELECT price_coefficient FROM finished_markup_configurations WHERE id=?", BigDecimal.class, id);
-    mvc.perform(put("/api/admin/store-levels/{id}",id).header("Authorization",token)
+    mvc.perform(put("/api/admin/store-levels/{id}/coefficients",id).header("Authorization",pricingToken())
         .contentType("application/json").content("{\"name\":\"重新启用价格级别"+id+"\",\"coefficients\":{\"finished\":"+value+
             "},\"previousCoefficients\":{\"finished\":"+coefficient+"}}"))
         .andExpect(status().is(expectedStatus));
@@ -583,7 +597,7 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
 
   private void updateCoefficient(int value) throws Exception {
     BigDecimal prior = jdbc.queryForObject("SELECT price_coefficient FROM finished_markup_configurations WHERE id=99101", BigDecimal.class);
-    mvc.perform(put("/api/admin/store-levels/99101").header("Authorization", token)
+    mvc.perform(put("/api/admin/store-levels/99101/coefficients").header("Authorization",pricingToken())
         .contentType("application/json").content("{\"name\":\"来源测试级别\",\"coefficients\":{\"finished\":" + value
             + "},\"previousCoefficients\":{\"finished\":" + prior + "}}"))
         .andExpect(status().isOk());

@@ -60,6 +60,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
     registry.add("spring.datasource.password", MYSQL::getPassword);
   }
 
+  @Autowired private org.mybatis.spring.SqlSessionTemplate sqlSession;
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private StoreExitCoverage exitCoverage;
@@ -296,6 +297,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
           INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
           VALUES(?,?,?,100,'manual',1)
           """.formatted(type), STORE, product, sku);
+      com.zdm.platform.inventory.SupplyCatalogFixture.ready(jdbc,type,STORE,product,960021L);
       jdbc.update("""
           INSERT INTO media_assets(id,public_id,storage_key,media_type,mime_type,owner_client_code)
           VALUES(960024,UUID(),'cashier-spec','image','image/png','supply-chain')
@@ -382,6 +384,10 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
       jdbc.update("DELETE FROM media_assets WHERE id=960024");
       jdbc.update("DELETE FROM store_" + type + "_sale_prices WHERE sku_id=?", sku);
       jdbc.update("DELETE FROM store_" + type + "_products WHERE " + type + "_product_id=?", product);
+      jdbc.update("DELETE FROM " + type + "_product_prices WHERE sku_id=?",sku);
+      jdbc.update("DELETE FROM " + type + "_product_guide_prices WHERE sku_id=?",sku);
+      jdbc.update("UPDATE stores SET store_level_id=NULL WHERE store_level_id=960021 AND id=?",STORE);
+      jdbc.update("DELETE FROM store_levels WHERE id=960021");
       jdbc.update("DELETE FROM " + type + "_product_variants WHERE id=?", sku);
       jdbc.update("DELETE FROM " + type + "_products WHERE id=?", product);
       jdbc.update("DELETE FROM store_categories WHERE id=?", category);
@@ -426,6 +432,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
       urls[i] = "/api/open/media/" + publicId;
       addSpecPhoto(domain, product, media, "specSku:" + sku + ":attribute_59");
     }
+    com.zdm.platform.inventory.SupplyCatalogFixture.ready(jdbc,type,STORE,product,960021L);
     assertStoreAndCashierPhotos(type, product, urls);
 
     // The same second-layer value can have a photo under one parent and no photo under another.
@@ -478,7 +485,7 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory"})
   @org.springframework.transaction.annotation.Transactional
-  void cashierSellsRetainedSpecsUsingOnlyTheCurrentStoresStockAndPrice(String type) throws Exception {
+  void cashierKeepsRemovedSpecsOnlyInHistoryAndSellsTheRemainingPricedSpec(String type) throws Exception {
     String context = "1:96001:96001";
     String key = type + ":960031";
     String path = BASE + "/cashier/catalog";
@@ -512,15 +519,9 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         VALUES(960034,'service',960033,'安装',1,0),(960034,?,960031,'门店保留商品',1,1)
         """, type);
     mvc.perform(get(path).param("context", context).param("keyword", "门店保留商品"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].id").value(key))
-        .andExpect(jsonPath("$.data.products[0].specs.length()").value(1))
-        .andExpect(jsonPath("$.data.products[0].specs[0].values[0]").value("本店双盆"))
-        .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(4))
-        .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(13000));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
     mvc.perform(get(path).param("context", context).param("product", "service:960033"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings[0].specs[0].id").value(key + ":960032"))
-        .andExpect(jsonPath("$.data.pairings[0].specs[0].stock").value(4))
-        .andExpect(jsonPath("$.data.pairings[0].specs[0].cents").value(13000));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings").isEmpty());
     String line = """
         {"product":"%s","spec":"%s:960032","cents":13000,"quantity":4}
         """.formatted(key, key);
@@ -534,26 +535,58 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
         """;
     jdbc.update(setStock, 0, type);
     mvc.perform(get(path).param("context", context).param("product", key))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].specs[0].stock").value(0));
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
         .andExpect(status().isBadRequest());
     jdbc.update(setStock, 4, type);
+    jdbc.update("UPDATE " + type + "_products SET total_stock=4,source_status='selling' WHERE id=960031");
+    jdbc.update("""
+        INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price)
+        VALUES(960035,960031,'黑色',4,10)
+        """.formatted(type,type));
+    jdbc.update("""
+        INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+        VALUES(96001,960031,960035,130,'manual',1),(96002,960031,960035,230,'manual',1)
+        """.formatted(type));
+    com.zdm.platform.inventory.SupplyCatalogFixture.ready(jdbc,type,STORE,960031,960021L);
+    jdbc.update("INSERT INTO store_levels(id,name,sort_order) VALUES(960022,'新增加盟店',2)");
+    jdbc.update("UPDATE stores SET store_level_id=960022 WHERE id=?",OTHER_STORE);
+    sqlSession.clearCache();
     identity(OTHER_STORE, "admin", "all", "all");
     mvc.perform(get(path).param("context", "1:96002:96001").param("product", key))
         .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder("1:96002:96001", line)))
         .andExpect(status().isBadRequest());
+    com.zdm.platform.inventory.SupplyCatalogFixture.ready(jdbc,type,OTHER_STORE,960031,960022L);
+    sqlSession.clearCache();
+    mvc.perform(get(path).param("context", "1:96002:96001").param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].specs.length()").value(1))
+        .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(23000));
     identity(STORE, "admin", "all", "all");
+    mvc.perform(get(path).param("context", context).param("keyword", "门店保留商品"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products[0].id").value(key))
+        .andExpect(jsonPath("$.data.products[0].specs.length()").value(1))
+        .andExpect(jsonPath("$.data.products[0].specs[0].id").value(key + ":960035"))
+        .andExpect(jsonPath("$.data.products[0].specs[0].stock").value(4))
+        .andExpect(jsonPath("$.data.products[0].specs[0].cents").value(13000));
+    mvc.perform(get(path).param("context", context).param("product", "service:960033"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings[0].specs[0].id").value(key + ":960035"))
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].stock").value(4))
+        .andExpect(jsonPath("$.data.pairings[0].specs[0].cents").value(13000));
     mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line)))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post(BASE).contentType("application/json").content(cashierOrder(context, line.replace(":960032",":960035"))))
         .andExpect(status().isOk());
     assertEquals(1, jdbc.queryForObject("""
         SELECT COUNT(*) FROM store_sales_order_lines
-        WHERE source_type=? AND source_product_id=960031 AND source_sku_id=960032
-          AND specification='本店双盆' AND unit_price=130 AND quantity=4 AND line_amount=520
+        WHERE source_type=? AND source_product_id=960031 AND source_sku_id=960035
+          AND unit_price=130 AND quantity=4 AND line_amount=520
         """, Integer.class, type));
+    assertEquals(1, jdbc.queryForObject("""
+        SELECT COUNT(*) FROM catalog_spec_tasks WHERE product_kind=? AND product_id=960031 AND store_id=96001
+          AND sku_id=960032 AND handled=FALSE AND JSON_EXTRACT(snapshot,'$.variant.stock')=4
+        """,Integer.class,type));
     jdbc.update("UPDATE catalog_spec_tasks SET handled=TRUE WHERE product_kind=? AND product_id=960031 AND store_id=96001", type);
-    mvc.perform(get(path).param("context", context).param("product", "service:960033"))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.data.pairings").isEmpty());
     String nextRequest = cashierOrder(context, line).replace("0bea3683", "0bea3684");
     mvc.perform(post(BASE).contentType("application/json").content(nextRequest))
         .andExpect(status().isBadRequest());

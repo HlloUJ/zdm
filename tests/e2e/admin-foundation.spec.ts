@@ -104,7 +104,7 @@ test('uses the official TDesign pagination controls on routed list pages', async
   ];
 
   for (const route of routes) {
-    await setMockBusinessClient(page, route === '/supplier-management' ? 'supply-chain' : 'admin');
+    await setMockBusinessClient(page, ['/supplier-management','/supplier-supply-type-management','/markup-configuration','/finished-stock-craft','/slab-variety','/slab-origin','/slab-grade','/slab-color','/slab-texture'].includes(route) ? 'supply-chain' : 'admin');
     await page.goto(productWarehouseUrl(route));
     const pagination = page.locator('.zdm-admin-pagination:visible .t-pagination');
     await expect(pagination).toBeVisible();
@@ -167,7 +167,8 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
       body: JSON.stringify({ code: 0, message: 'ok', data: [] }),
     });
   });
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   const keywordInput = page.locator('.slab-keyword-filter').getByPlaceholder('请输入大板名称/ID/编号', { exact: true });
   expect((await page.locator('.slab-keyword-filter').boundingBox())!.width).toBeGreaterThan(200);
   await expect(page.locator('.filter-fields .t-form__label')).toHaveText([
@@ -179,6 +180,7 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
     '色系：',
     '等级：',
     '供应商：',
+    '定价状态：',
   ]);
   const filterGap = await page.locator('.filter-fields').evaluate((element) => {
     const styles = getComputedStyle(element);
@@ -248,7 +250,7 @@ for (const client of ['admin', 'supply-chain'] as const) {
           .click();
         const fields = page.locator('.filter-fields');
         const items = fields.locator('.t-form__item');
-        await expect(items).toHaveCount(8);
+        await expect(items).toHaveCount(client === 'supply-chain' ? 9 : 8);
         const boxes = await items.evaluateAll((elements) =>
           elements.map((el) => {
             const { x, y, width } = el.getBoundingClientRect();
@@ -398,6 +400,7 @@ test('orders the requested management lists by creation time descending', async 
       }),
     );
 
+    await setMockBusinessClient(page, ['/finished-stock-craft','/slab-variety'].includes(item.path) ? 'supply-chain' : 'admin');
     await page.goto(productWarehouseUrl(item.path));
     await expect(page.getByRole('main').locator('tbody tr').first()).toContainText(item.newerName);
   }
@@ -560,7 +563,7 @@ for (const route of [
 ]) {
   test(`uses consistent label and condition spacing across list filters: ${route}`, async ({ page }) => {
     await page.setViewportSize({ width: 1393, height: 868 });
-    await setMockBusinessClient(page, route === '/supplier-management' ? 'supply-chain' : 'admin');
+    await setMockBusinessClient(page, ['/supplier-management','/supplier-supply-type-management','/markup-configuration','/finished-stock-craft','/slab-variety','/slab-origin','/slab-grade','/slab-color','/slab-texture'].includes(route) ? 'supply-chain' : 'admin');
     await page.goto(productWarehouseUrl(route));
     if (route === '/markup-configuration') {
       await expect(page.getByRole('main').locator('.guide-setting-form')).toBeVisible();
@@ -632,7 +635,8 @@ test('resets category browsing and keeps the four-level filter popup stable', as
 
 test('keeps slab filters inside the card across status tabs', async ({ page }) => {
   await page.setViewportSize({ width: 1393, height: 868 });
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   for (const tab of ['仓库中', '已上架', '已售完', '回收站']) {
     await page
       .locator('.status-tabs')
@@ -657,6 +661,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
         '色系：',
         '等级：',
         '供应商：',
+        '定价状态：',
       ]);
     } else {
       await expect(fields.locator('.t-form__label')).toHaveText([
@@ -668,6 +673,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
         '色系：',
         '等级：',
         '供应商：',
+        '定价状态：',
       ]);
     }
   }
@@ -705,7 +711,7 @@ test('shows warehouse actor and retained down-shelf reason instead of creator me
     .getByText(/^仓库中（[0-9]+）$/)
     .click();
   const headers = await page.locator('thead th').allTextContents();
-  expect(headers.join('|')).toContain('入库类型 / 详细说明|入库人|入库时间');
+  expect(headers.join('|')).toContain('入库类型 / 详细说明|定价状态|入库人|入库时间');
   expect(headers.join('|')).not.toContain('创建人');
   expect(headers.join('|')).not.toContain('创建时间');
   const row = page.locator('tbody tr').filter({ hasText: '下架展示测试商品' });
@@ -718,7 +724,7 @@ test('does not add empty-cell padding to the finished stock horizontal scroll wi
   await page.setViewportSize({ width: 1393, height: 868 });
   await page.route('**/api/admin/finished-products', (route) => route.fulfill({ json: { code: 0, data: [] } }));
   await page.goto(productWarehouseUrl('/finished-stock-management'));
-  for (const tab of ['仓库中', '已上架', '已售完', '回收站']) {
+  for (const tab of ['仓库中', '已上架', '已售完']) {
     await page.locator('.status-tabs').getByText(`${tab}（0）`, { exact: true }).click();
     const table = page.locator('.finished-stock-table');
     await expect(table.getByText('暂无数据')).toBeVisible();
@@ -794,6 +800,7 @@ test('craft width and both query bounds use two-decimal numeric input without du
       },
     }),
   );
+  await setMockBusinessClient(page, 'supply-chain');
   await page.goto('/finished-stock-craft');
   const bounds = page.locator('.width-range input');
   await expect(bounds).toHaveCount(2);

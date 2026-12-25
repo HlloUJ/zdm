@@ -147,12 +147,14 @@ const baseInfoPaths = new Set([
   '/accessory-category',
   '/finished-stock-attribute',
   '/accessory-attribute',
+]);
+const supplyBaseDataPaths = new Set([
+  '/finished-stock-craft',
   '/slab-variety',
   '/slab-origin',
   '/slab-texture',
   '/slab-color',
   '/slab-grade',
-  '/finished-stock-craft',
 ]);
 
 const tenantManagementPaths = new Set(['/tenant-management', '/tenant-store-management', '/store-level-management']);
@@ -172,6 +174,11 @@ watch(
     if (tenantManagementPaths.has(route.path)) requiredExpandedMenus.push('tenant-management');
     if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');
     if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');
+    if (supplyBaseDataPaths.has(route.path)) {
+      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');
+    }
+    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||
+        route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');
     if (
       route.path === '/product-category' ||
       route.path === '/product-attribute' ||
@@ -179,16 +186,6 @@ watch(
       route.path === '/category-attribute-template'
     ) {
       requiredExpandedMenus.push('product-common-base-data');
-    }
-    if (route.path === '/finished-stock-craft') requiredExpandedMenus.push('finished-stock-base-data');
-    if (
-      route.path === '/slab-variety' ||
-      route.path === '/slab-origin' ||
-      route.path === '/slab-texture' ||
-      route.path === '/slab-color' ||
-      route.path === '/slab-grade'
-    ) {
-      requiredExpandedMenus.push('slab-base-data-management');
     }
     if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');
 

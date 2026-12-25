@@ -101,7 +101,7 @@ public class ProductAllBatchShelfService {
       default -> throw new IllegalArgumentException("商品模块不正确");
     };
     if (store) { scopes.require(); }
-    else if (!("supply-chain".equals(guard.identity().clientCode()) || deleting && "admin".equals(guard.identity().clientCode()))) { throw new AccessDeniedException("此操作属于供应链协同系统"); }
+    else if (!("supply-chain".equals(guard.identity().clientCode()))) { throw new AccessDeniedException("此操作属于供应链协同系统"); }
     String prefix=(store?"store.":guard.identity().clientCode()+".")+kind;
     if (deleting) { guard.requireAnyPermission(prefix + ".warehouse.delete", prefix + ".selling.delete"); }
     else { guard.requirePermission(prefix + ".warehouse.shelf"); }
@@ -149,12 +149,10 @@ public class ProductAllBatchShelfService {
     requireStateView(prefix,state); requireAction(prefix,state,deleting);
     switch(resource) {
       case "finished-products" -> {
-        if (supply) { finished.sourceTransition(id, deleting ? "recycle" : "selling", null, null); }
-        else { FinishedProduct request = new FinishedProduct(); request.setStatus(deleting ? "recycle" : "selling"); finished.updateOperationWithDetails(id, request, false); }
+        finished.sourceTransition(id, deleting ? "recycle" : "selling", null, null);
       }
       case "accessory-products" -> {
-        if (supply) { accessory.sourceTransition(id, deleting ? "recycle" : "selling", null, null); }
-        else { AccessoryProduct request = new AccessoryProduct(); request.setStatus(deleting ? "recycle" : "selling"); accessory.updateOperationWithDetails(id, request, false); }
+        accessory.sourceTransition(id, deleting ? "recycle" : "selling", null, null);
       }
       case "slabs" -> { if (deleting) { slabs.deleteFromManagement(id,null,null); } else { slabs.updateStatuses(List.of(id),"selling",null,null); } }
       default -> throw new IllegalArgumentException("商品模块不正确");
@@ -167,7 +165,7 @@ public class ProductAllBatchShelfService {
     // Match single-item shelving: source, category rules, then listing. Deletion does not lock pricing.
     var sourceIds=jdbc.queryForList("SELECT "+kind+"_product_id FROM store_"+kind+"_products WHERE "+kind+"_product_id=? AND tenant_id=? AND store_id=?",Long.class,id,store.tenantId(),store.storeId());
     if(sourceIds.isEmpty()) { throw new AccessDeniedException("商品不存在或无权操作"); }
-    var stocks=jdbc.queryForList("SELECT total_stock FROM "+kind+"_products WHERE id=? FOR UPDATE",Integer.class,sourceIds.getFirst());
+    var stocks=jdbc.queryForList(StoreSupply.projection(kind) + " WHERE p.id=? FOR UPDATE",sourceIds.getFirst());
     if (!deleting) {
       if (isAccessory) { accessorySalePrices.lockCategories(store.storeId()); }
       else { finishedSalePrices.lockCategories(store.storeId()); }
@@ -175,7 +173,7 @@ public class ProductAllBatchShelfService {
     var states=jdbc.queryForList("SELECT status FROM store_"+kind+"_products WHERE "+kind+"_product_id=? AND tenant_id=? AND store_id=? FOR UPDATE",String.class,id,store.tenantId(),store.storeId());
     if(states.isEmpty() || stocks.isEmpty()) { throw new AccessDeniedException("商品不存在或无权操作"); }
     String state=states.getFirst();
-    if(stocks.getFirst()!=null && stocks.getFirst()==0) { state="soldOut"; }
+    state = StoreSupply.effective(stocks.getFirst(),state);
     requireStateView(prefix,state); requireAction(prefix,state,deleting);
     if(isAccessory) { storeAccessory.changeStatus(id,deleting ? "recycle" : "selling",null,null,version); }
     else { storeFinished.changeStatus(id,deleting ? "recycle" : "selling",null,null,version); }

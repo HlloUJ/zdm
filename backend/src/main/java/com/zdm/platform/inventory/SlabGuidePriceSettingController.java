@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/slab-guide-price-setting")
 public class SlabGuidePriceSettingController {
-  private static final String PREFIX = "admin.product-data-center.markup-configuration";
+  private static final String PREFIX = "supply-chain.product-pricing.guide-price-setting";
   private final SlabGuidePriceSettingService service;
   private final PermissionGuard permissionGuard;
 
@@ -26,7 +26,7 @@ public class SlabGuidePriceSettingController {
   @GetMapping
   public ApiResponse<SlabGuidePriceSetting> get() {
     if (!permissionGuard.hasPermission(PREFIX + ".view")) {
-      permissionGuard.requireView("admin.slab-management");
+      CatalogPricingAccess.requireList(permissionGuard, "supply-chain.slab-pricing");
     }
     return ApiResponse.ok(service.getSetting());
   }

@@ -20,7 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Coordinates source availability and the independent operations record in one transaction. */
+/** One source transition for supply and authorized supervisory withdrawals. */
 @Service
 public class AccessoryLifecycleService {
   public enum Kind {
@@ -69,15 +69,11 @@ public class AccessoryLifecycleService {
       default -> "上游商品不可用";
     };
   }
-  public void requireOperational(String source, Boolean deleted) {
-    if (Boolean.TRUE.equals(deleted)) { throw new OperationBlockedException("运营商品已被彻底删除"); }
+  // Fail closed for old callers. Legacy operation records are historical only.
+  public boolean purgeOperations(Kind kind, Long id) {
+    throw new AccessDeniedException("运营端不再单独删除商品");
   }
-  public void requireAccessoryOperational(AccessoryProduct product) {
-    requireOperational(product.getSourceStatus(), product.getOperationsDeleted());
-  }
-  public void requireSlabOperational(SlabInventory item) {
-    requireOperational(item.getSourceStatus(), item.getOperationsDeleted());
-  }
+
   public Map<String,Object> lock(Kind kind, Long id) {
     var rows=jdbc.queryForList("SELECT * FROM "+kind.table+" WHERE id=? FOR UPDATE", id);
     if (rows.isEmpty()) { throw new IllegalArgumentException("商品不存在或已被彻底删除"); }
@@ -85,13 +81,14 @@ public class AccessoryLifecycleService {
     DataScope.requireAccess(identities.require(), row.get("created_by_account_id") instanceof Number n ? n.longValue() : null);
     return row;
   }
-  private boolean deleted(Map<String,Object> row) {
-    Object value=row.get("operations_deleted");
-    return Boolean.TRUE.equals(value) || value instanceof Number n && n.intValue()!=0;
+  private void requireSourceAction(String target) {
+    if ("admin".equals(identities.require().clientCode()) && "offShelf".equals(target)) return;
+    requireSupplyChain();
   }
+
   @Transactional
   public void checkSourceTransition(Kind kind, Long id, String target) {
-    requireSupplyChain();
+    requireSourceAction(target);
     var row = lock(kind, id);
     validateSourceTransition(kind, id, row, target, current(kind, id, row), true);
   }
@@ -117,7 +114,10 @@ public class AccessoryLifecycleService {
       default -> false;
     };
     if (!allowed) { throw new OperationBlockedException("当前供应链状态不允许此操作"); }
-    if ("selling".equals(target)) { validateSourceReady(kind, id, row); }
+    if ("selling".equals(target)) {
+      validateSourceReady(kind, id, row);
+      CatalogPricing.requireReady(jdbc, kind.config, id);
+    }
   }
 
   @Transactional
@@ -140,7 +140,7 @@ public class AccessoryLifecycleService {
 
   private SupplyAvailability.Change sourceTransition(Kind kind, Long id, String target, String reason, String detail,
       boolean recordSourceLog, String expected) {
-    requireSupplyChain();
+    requireSourceAction(target);
     var row = lock(kind, id);
     var current = current(kind, id, row);
     String source = current.source();
@@ -156,7 +156,6 @@ public class AccessoryLifecycleService {
     if("offShelf".equals(target) && (reason==null || reason.isBlank())) { throw new FieldValidationException("reason", "请选择下架原因"); }
     if(reason!=null && reason.length()>80 || detail!=null && detail.length()>500) { throw new IllegalArgumentException("下架说明超出长度限制"); }
     boolean publish="selling".equals(target);
-    boolean recreate=publish && deleted(row);
     String blockReason = switch (target) {
       case "offShelf" -> "OFF_SHELF";
       case "recycle" -> "DELETE_TO_RECYCLE";
@@ -177,35 +176,18 @@ public class AccessoryLifecycleService {
     if (publish && kind == Kind.ACCESSORY) {
       jdbc.update("UPDATE accessory_products SET first_shelved=TRUE WHERE id=? AND first_shelved=FALSE", id);
     }
-    if(recreate) {
-      jdbc.update("UPDATE "+kind.table+" SET operations_deleted=FALSE, operations_received=TRUE, status='warehouse' WHERE id=?", id);
-      if (kind == Kind.SLAB) {
-        jdbc.update("DELETE FROM slab_off_shelf_records WHERE slab_id=? AND business_client_code='admin'", id);
-      }
-      reprice(kind,id);
-    }
     String type=switch(target) { case "selling" -> "SHELF"; case "offShelf" -> "OFF_SHELF"; case "warehouse" -> kind == Kind.ACCESSORY ? "RESTORE" : "RESTORE_WAREHOUSE"; case "purged" -> "PURGE"; default -> "DELETE_TO_RECYCLE"; };
     String label=kind==Kind.ACCESSORY ? switch(target) { case "selling" -> "上架商品"; case "offShelf" -> "下架商品"; case "warehouse" -> "放回仓库"; case "purged" -> "彻底删除商品"; default -> "删除至回收站"; } : null;
     if (redirect) { label = "转入已售完"; }
     Map<String,Object> sourceChanges=new LinkedHashMap<>();
     if(reason!=null) { sourceChanges.put("下架原因",Map.of("before","","after",reason)); }
     if(detail!=null) { sourceChanges.put("详细说明",Map.of("before","","after",detail)); }
-    if (recordSourceLog) { record(kind,row,"supply-chain",type,label,source,nextState,sourceChanges); }
-    if (recreate) {
-      boolean reentry = ProductUpstreamState.flag(row.get("operations_received"));
-      sqlSession.clearCache();
-      if (kind == Kind.ACCESSORY) {
-        if (reentry) { arrivalLogs.recordReentry(id, source); }
-        else { arrivalLogs.record(id, source); }
-      } else {
-        var changes = new LinkedHashMap<String, Object>(slabLogs.arrivalSnapshot(id));
-        changes.put("来源状态", Map.of("before", source, "after", nextState));
-        record(kind, row, "admin", reentry ? "REENTRY" : "SOURCE_SHELF",
-            ProductUpstreamState.receiptSummary(reentry), null, "warehouse", changes);
-      }
+    if (recordSourceLog) {
+      if (!isSupplyChain()) sourceChanges.put("下架指令", Map.of("before", "", "after", "运营端"));
+      record(kind,row,"supply-chain",type,label,source,nextState,sourceChanges);
     }
     sqlSession.clearCache();
-    return new SupplyAvailability.Change(nextState, "purged".equals(target) && deleted(row));
+    return new SupplyAvailability.Change(nextState, "purged".equals(target));
   }
 
   private void validateSourceReady(Kind kind,Long id,Map<String,Object> row) {
@@ -215,25 +197,6 @@ public class AccessoryLifecycleService {
     var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE",id);
     if(variants.isEmpty() || variants.stream().anyMatch(v -> !(v.get("cost_price") instanceof BigDecimal cost) || cost.signum()<0)) { throw new OperationBlockedException("请完善成本价后再上架"); }
   }
-  @Transactional
-  public boolean purgeOperations(Kind kind, Long id) {
-    if (isSupplyChain()) { throw new AccessDeniedException("此操作属于运营管理平台"); }
-    var row=lock(kind,id);
-    if (deleted(row)) { throw new IllegalArgumentException("运营商品已被彻底删除"); }
-    if (!"recycle".equals(row.get("status")) || soldOut(kind, row)) {
-      throw new OperationBlockedException("只有本端回收站中的商品可以彻底删除");
-    }
-    record(kind, row, "admin", "PURGE", kind == Kind.ACCESSORY ? "彻底删除运营商品" : null,
-        "recycle", "purged", Map.of());
-    if (kind == Kind.ACCESSORY) {
-      jdbc.update("DELETE FROM catalog_spec_tasks WHERE product_kind=? AND product_id=? AND store_id=0 AND task_state='removed'","accessory",id);
-    }
-    // Retained stores still price their own SKUs against these tier and guide prices.
-    jdbc.update("UPDATE "+kind.table+" SET operations_deleted=TRUE, operations_received=TRUE WHERE id=?", id);
-    sqlSession.clearCache();
-    return true;
-  }
-
   private boolean soldOut(Kind kind, Map<String,Object> row) {
     return row.get(kind == Kind.SLAB ? "stock" : "total_stock") instanceof Number stock && stock.intValue() == 0;
   }
@@ -253,7 +216,7 @@ public class AccessoryLifecycleService {
   @Transactional
   public void reprice(Kind kind, Long id, java.util.Set<Long> changedSkus) {
     var row=lock(kind,id);
-    if(deleted(row)) { return; }
+    if ("purged".equals(row.get("source_status"))) return;
     var before=priceSnapshot(kind,id);
     var guideRows=jdbc.queryForList("SELECT price_coefficient FROM "+kind.config+"_guide_price_settings WHERE id=1");
     BigDecimal guide=guideRows.isEmpty() ? null : (BigDecimal)guideRows.getFirst().get("price_coefficient");
@@ -273,6 +236,7 @@ public class AccessoryLifecycleService {
         jdbc.update("DELETE FROM accessory_product_guide_prices WHERE accessory_product_id=? AND sku_id=?",args);
       }
       BigDecimal cost=(BigDecimal)variant.get("cost_price");
+      if (cost == null && "warehouse".equals(row.get("source_status")) && kind != Kind.SLAB) continue;
       if(cost==null || cost.signum()<0) { throw new IllegalArgumentException("请完善商品成本价"); }
       if(kind==Kind.ACCESSORY) {
         var previousGuide = before.stream().filter(value -> !value.containsKey("store_level_id")
@@ -289,7 +253,7 @@ public class AccessoryLifecycleService {
             .filter(value -> kind != Kind.ACCESSORY || java.util.Objects.equals(value.get("sku_id"), variant.get("sku_id")))
             .findFirst().orElse(Map.of());
         BigDecimal coefficient = (BigDecimal)(configured ? level.get("price_coefficient") : previous.get("price_coefficient"));
-        // Missing configuration leaves this tier for manual entry in operations.
+        // Missing configuration leaves this tier for manual pricing.
         if (coefficient == null) { continue; }
         var price=new LinkedHashMap<String,Object>();
         price.put(kind.priceKey,id); price.put("store_level_id",level.get("id")); price.put("store_level_name",level.get("name"));
@@ -303,7 +267,7 @@ public class AccessoryLifecycleService {
     BigDecimal cost=variants.isEmpty() ? null : (BigDecimal)variants.getFirst().get("cost_price");
     BigDecimal guidePrice=guide==null || cost==null ? null : amount(cost,guide);
     if (kind == Kind.ACCESSORY) {
-      var savedGuide = jdbc.queryForList("SELECT g.price FROM accessory_product_guide_prices g JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? ORDER BY v.sku_order,v.id LIMIT 1", BigDecimal.class, id);
+      var savedGuide = jdbc.queryForList("SELECT g.price FROM accessory_product_guide_prices g JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? AND v.spec_deleted=FALSE ORDER BY v.sku_order,v.id LIMIT 1", BigDecimal.class, id);
       guidePrice = savedGuide.isEmpty() ? null : savedGuide.getFirst();
     }
     jdbc.update("UPDATE "+kind.table+" SET guide_price=?"+(kind==Kind.SLAB?",guide_price_coefficient=?":"")+" WHERE id=?",kind==Kind.SLAB?new Object[]{guidePrice,guide,id}:new Object[]{guidePrice,id});
@@ -322,7 +286,7 @@ public class AccessoryLifecycleService {
     log.put("operation_type",type);
     log.put("operation_summary",summary != null ? summary : SlabOperationLogService.operationSummary(type, before, changes));
     log.put("before_status",before);log.put("after_status",after);
-    log.put("operation_source",business.equals(actor.clientCode())?"MANUAL":"SUPPLY_CHAIN");log.put("operated_at",java.time.LocalDateTime.now());
+    log.put("operation_source","MANUAL");log.put("operated_at",java.time.LocalDateTime.now());
     try { log.put("change_details",json.writeValueAsString(changes)); } catch(JsonProcessingException error) { throw new IllegalStateException("日志序列化失败",error); }
     stateActivities.record(kind==Kind.ACCESSORY?"accessory":"slab",business,((Number)row.get("id")).longValue(),before,after,actor.accountId(),actor.clientCode(),type,(String)log.get("standard_reason"),(String)log.get("detail_reason"));
     Number logId = new SimpleJdbcInsert(jdbc).withTableName(kind.logs).usingColumns(log.keySet().toArray(String[]::new)).usingGeneratedKeyColumns("id").executeAndReturnKey(log);

@@ -19,7 +19,7 @@ async function setup(
       'zdm-admin-user',
       JSON.stringify({
         id: 1,
-        clientCode: 'admin',
+        clientCode: 'supply-chain',
         name: '大板价格测试',
         roles: ['SUPER_ADMIN'],
         permissions: ['all'],
@@ -54,7 +54,7 @@ async function setup(
       : [],
     saves: [] as SlabPayload[],
   };
-  await page.route('**/api/admin/slabs', (route) => route.fulfill({ json: { code: 0, data: [state.product] } }));
+  await page.route('**/api/admin/slabs/pricing', (route) => route.fulfill({ json: { code: 0, data: [state.product] } }));
   await page.route('**/api/admin/slabs/form-options', (route) =>
     route.fulfill({
       json: {
@@ -74,19 +74,19 @@ async function setup(
   await page.route('**/api/admin/slab-markup-configurations/options', (route) =>
     route.fulfill({ json: { code: 0, data: state.configurations } }),
   );
-  await page.route('**/api/admin/slabs/99601', (route) => {
+  await page.route('**/api/admin/slabs/pricing/99601', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { code: 0, data: state.product } });
     const payload = route.request().postDataJSON() as SlabPayload;
     state.saves.push(payload);
     return route.fulfill({ json: { code: 0, data: { ...state.product, ...payload } } });
   });
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.goto('/supply-chain/slab-pricing');
   await expect(page.getByRole('main').getByText('四级价格大板', { exact: true })).toBeVisible();
   return state;
 }
 
 async function openEditor(page: Page) {
-  await page.getByRole('main').locator('.table-actions').getByText('编辑', { exact: true }).click();
+  await page.getByRole('main').locator('.table-actions').getByText('定价', { exact: true }).click();
   const editor = page.locator('.slab-publish-page');
   await expect(editor).toBeVisible();
   return { editor, level: editor.locator('.price-editor__row').filter({ hasText: '4级合伙人' }) };
@@ -370,6 +370,40 @@ test('历史大板指导价保留手工价，确认恢复跟随后重新计算�
   expect(state.saves[1]).toMatchObject({ guidePriceSource: 'manual', guidePriceCoefficient: 3, guidePrice: 1350 });
 });
 
+test('大板手填金额优先于反算系数，改另一栏及重新打开不覆盖', async ({page}) => {
+  const state = await setup(page, 'enabled', [{
+    storeLevelId:4, storeLevelName:'4级合伙人', priceSource:'manual',
+    costPrice:1300, price:1560, priceCoefficient:1.2,
+  }]);
+  state.product.costPrice = 1300;
+  const {editor,level} = await openEditor(page);
+  const guide = editor.locator('.price-editor__row').filter({hasText:'指导价'});
+  for (const row of [guide,level]) {
+    await row.getByPlaceholder('请输入价格',{exact:true}).fill('1500');
+    await row.getByPlaceholder('请输入价格',{exact:true}).blur();
+    await expect(row.getByPlaceholder('请输入系数',{exact:true})).toHaveValue('1.15');
+    await expect(row.getByText('约',{exact:true})).toBeVisible();
+  }
+  const save = editor.getByRole('button',{name:'确认保存',exact:true});
+  await save.click();
+  await expect(editor).toBeHidden();
+  expect(state.saves[0]).toMatchObject({
+    guidePrice:1500, guidePriceCoefficient:1.15, guidePriceSource:'manual',
+    markupPrices:[{price:1500,priceCoefficient:1.15,priceSource:'manual'}],
+  });
+  Object.assign(state.product,state.saves[0]);
+  await openEditor(page);
+  await expect(level.getByPlaceholder('请输入价格',{exact:true})).toHaveValue('1500.00');
+  await expect(level.getByText('约',{exact:true})).toBeVisible();
+  await guide.getByPlaceholder('请输入系数',{exact:true}).fill('1.20');
+  await guide.getByPlaceholder('请输入系数',{exact:true}).fill('1.15');
+  await expect(guide.getByPlaceholder('请输入价格',{exact:true})).toHaveValue('1495.00');
+  await expect(guide.getByText('约',{exact:true})).toHaveCount(0);
+  await save.click();
+  await expect(editor).toBeHidden();
+  expect(state.saves[1]).toMatchObject({guidePrice:1495,markupPrices:[{price:1500,priceCoefficient:1.15}]});
+});
+
 test('大板价格与系数删除末位后可继续输入小数', async ({ page }) => {
   await setup(page, 'enabled');
   const { editor, level } = await openEditor(page);
@@ -380,7 +414,7 @@ test('大板价格与系数删除末位后可继续输入小数', async ({ page 
   }
 });
 
-test('运营编辑大板的只读信息使用无必填星号表格，保留价格编辑和原数据提交', async ({ page }) => {
+test('供应链大板定价的只读信息使用无必填星号表格，保留价格编辑和原数据提交', async ({ page }) => {
   const state = await setup(page, 'enabled');
   Object.assign(state.product, {
     varietyId: 11,
@@ -465,6 +499,40 @@ test('运营编辑大板的只读信息使用无必填星号表格，保留价�
 });
 
 test('operations records a new tier by name and strikes only the removed price tier', async ({ page }) => {
-  await setup(page);
+  await installAdminApiMocks(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('zdm-admin-token', 'dev-token');
+    localStorage.setItem('zdm-admin-user', JSON.stringify({
+      id:1, clientCode:'admin', name:'大板监督测试', roles:['SUPER_ADMIN'], permissions:['all'], dataPermission:'all',
+    }));
+  });
+  await page.goto('/slab-management?tab=warehouse');
   await checkPriceTierLogs(page, 'slabs');
 });
+
+for (const [mode, label, suffix, amount] of [
+  ['amount', '统一金额', '金额', 1500],
+  ['coefficient', '统一系数', '系数', 1.20],
+] as const) {
+  test('两片不同成本大板批量定价，留空的指导价不提交 ' + label, async ({page}) => {
+    const state = await setup(page, 'enabled');
+    const rows = [state.product, {...state.product, id:99602, name:'第二片大板', costPrice:1200}];
+    const saves: unknown[] = [];
+    await page.route('**/api/admin/slabs/pricing', route => route.fulfill({json:{code:0, data:rows}}));
+    await page.route('**/api/admin/slabs/pricing/*/batch', route => {
+      saves.push([route.request().url().split('/').at(-2), route.request().postDataJSON()]);
+      return route.fulfill({json:{code:0, data:true}});
+    });
+    await page.reload();
+    const main = page.getByRole('main');
+    await expect(main.getByText('第二片大板',{exact:true})).toBeVisible();
+    await main.locator('thead .t-checkbox__input').first().click();
+    await main.getByRole('button',{name:/批量定价/}).click();
+    const dialog = page.locator('.t-dialog:visible').filter({hasText:'批量定价'});
+    await dialog.getByText(label, {exact:true}).click();
+    await dialog.getByPlaceholder('请输入4级合伙人合作价' + suffix).fill(String(amount));
+    await dialog.getByRole('button',{name:'确认批量保存价格'}).click();
+    await expect(page.getByText('批量定价成功',{exact:true})).toBeVisible();
+    expect(saves).toEqual(rows.map(row => [String(row.id),{mode, cost:row.costPrice, levels:{4:amount}}]));
+  });
+}

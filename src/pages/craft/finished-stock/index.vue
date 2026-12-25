@@ -283,7 +283,7 @@ const craftTypeOptions = [
   { label: '拼接工艺', value: '拼接工艺' },
 ];
 const pageSizeOptions = [10, 20, 50];
-const craftPermissionPrefix = 'admin.product-data-center.finished-stock-craft';
+const craftPermissionPrefix = 'supply-chain.product-data-center.finished-stock-craft';
 
 const tableData = ref<CraftItem[]>([]);
 const listRequest = useContentRequest();

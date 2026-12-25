@@ -21,6 +21,15 @@ public final class SupplyChainTestSession {
       for(String action:List.of("restore","batch-restore","purge","batch-purge","clear")) permissions.add(prefix+".recycle."+action);
     }
     for(String action:List.of("view","create","edit","delete","toggle-status")) permissions.add("admin.supplier-management."+action);
+    for (String action : List.of("view","edit")) permissions.add("supply-chain.product-pricing.store-level-coefficient." + action);
+    for (String action : List.of("view","save")) permissions.add("supply-chain.product-pricing.guide-price-setting." + action);
+    for (String module : List.of("slab-variety","slab-origin","slab-texture","slab-color","slab-grade","finished-stock-craft")) {
+      for (String action : List.of("view","create","edit","delete","toggle-status","sort","manage-categories","manage-aliases")) {
+        permissions.add("supply-chain.product-data-center."+module+"."+action);
+      }
+    }
+    for (String action : List.of("view","create","edit","delete","toggle-status")) permissions.add("supply-chain.supplier-supply-type-management."+action);
+    for (String action : List.of("view","price","batch-price")) permissions.add("supply-chain.slab-pricing.all."+action);
     String grants=String.join(",",permissions);
     jdbc.update("UPDATE terminal_function_policies SET function_permissions=? WHERE terminal='supply-chain'",grants);
     jdbc.update("INSERT INTO employees (id, account_id, client_code, status, data_permission) VALUES (990000, 1, 'supply-chain', 'enabled', 'all') ON DUPLICATE KEY UPDATE status='enabled' ");

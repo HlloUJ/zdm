@@ -13,14 +13,14 @@ for (const scenario of ['short', 'long', 'plain', 'narrow'] as const) {
         JSON.stringify({
           id: 1,
           name: '结果布局测试',
-          clientCode: 'admin',
+          clientCode: 'supply-chain',
           roles: ['OPERATOR'],
           dataPermission: 'all',
           permissions: [
-            'admin.finished-stock-management.all.view',
-            'admin.finished-stock-management.warehouse.view',
-            'admin.finished-stock-management.selling.view',
-            'admin.finished-stock-management.batch-shelf',
+            'supply-chain.finished-stock-management.all.view',
+            'supply-chain.finished-stock-management.warehouse.view',
+            'supply-chain.finished-stock-management.selling.view',
+            'supply-chain.finished-stock-management.batch-shelf',
           ],
         }),
       );
@@ -29,7 +29,7 @@ for (const scenario of ['short', 'long', 'plain', 'narrow'] as const) {
       id: 71,
       name: '布局验证商品',
       status: 'warehouse',
-      sourceStatus: 'selling',
+      sourceStatus: 'warehouse',
       sourceUnavailable: false,
       totalStock: 2,
       stock: 2,
@@ -50,7 +50,7 @@ for (const scenario of ['short', 'long', 'plain', 'narrow'] as const) {
         ? `缺少指导价配置，无法上架。${'LongUnbrokenResult'.repeat(500)}`
         : '已处于上架状态，不能重复上架';
     let requests = 0;
-    await page.route('**/api/admin/finished-products/batch-shelf', (route) => {
+    await page.route('**/api/admin/finished-products/all-batch-shelf', (route) => {
       requests++;
       return route.fulfill({
         json: {
@@ -64,7 +64,7 @@ for (const scenario of ['short', 'long', 'plain', 'narrow'] as const) {
         },
       });
     });
-    await page.goto('/finished-stock-management?tab=all');
+    await page.goto('/supply-chain/finished-stock-management?tab=all');
     const main = page.getByRole('main');
     await expect(main.getByRole('row').filter({ hasText: product.name })).toBeVisible();
     await main.locator('thead .t-checkbox__input').click();

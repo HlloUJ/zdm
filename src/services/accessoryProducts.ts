@@ -1,3 +1,4 @@
+import type { PricingProgress } from '@/services/catalogPricing';
 import type { CatalogSpecHistory } from './catalogSpecChanges';
 import type { ProductUpstreamState } from '@/services/productUpstreamStates';
 import type { BatchShelfResult } from './operationsBatchShelf';
@@ -68,7 +69,7 @@ export interface FinishedProductVariant {
   allowOversell?: boolean;
 }
 
-export interface FinishedProductRecord extends WarehouseEntryInformation, CatalogSpecHistory {
+export interface FinishedProductRecord extends PricingProgress, WarehouseEntryInformation, CatalogSpecHistory {
   stateOperatorName?: string;
   stateOperatedAt?: string;
 

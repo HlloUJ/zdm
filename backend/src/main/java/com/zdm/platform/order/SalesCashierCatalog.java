@@ -43,7 +43,10 @@ public class SalesCashierCatalog {
     }
   }
 
-  record Spec(String id, List<String> values, Long cents, Integer stock, String specImageUrl) {
+  record Spec(String id, List<String> values, Long cents, Integer stock, String specImageUrl, boolean allowOversell) {
+    Spec(String id, List<String> values, Long cents, Integer stock, String specImageUrl) {
+      this(id, values, cents, stock, specImageUrl, false);
+    }
     String description() {
       return String.join(" / ", values);
     }
@@ -140,7 +143,7 @@ public class SalesCashierCatalog {
         String id = new ProductKey(type, product.id()).value();
         put(result, new Product(id, Long.toString(product.id()), label, product.name(),
             product.category(), product.imageUrl(), null, product.skus().stream()
-                .filter(spec -> spec.id() != null && (!orderOnly || stockSpecAvailable(spec.stock(), spec.unitPrice())))
+                .filter(spec -> spec.id() != null && (!orderOnly || stockSpecAvailable(spec.stock(), spec.unitPrice()) || spec.allowOversell() && priceAvailable(spec.unitPrice())))
                 .map(spec -> sku(id, spec)).toList()));
       }
     }
@@ -148,7 +151,10 @@ public class SalesCashierCatalog {
 
   // Unlike search, this read must retain the reason a selected line cannot be ordered.
   record Selection(String name, String imageUrl, String unavailable, boolean deleted, Map<String, SelectedSpec> specs) {}
-  record SelectedSpec(String description, BigDecimal price, Integer stock, String specImageUrl) {
+  record SelectedSpec(String description, BigDecimal price, Integer stock, String specImageUrl, boolean allowOversell) {
+    SelectedSpec(String description, BigDecimal price, Integer stock, String specImageUrl) {
+      this(description, price, stock, specImageUrl, false);
+    }
     Long cents() {
       return priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
     }
@@ -171,7 +177,7 @@ public class SalesCashierCatalog {
           for (var variant : product.skus()) {
             if (variant.id() == null) continue;
             var spec = sku(id, variant);
-            specs.put(spec.id(), new SelectedSpec(spec.description(), variant.unitPrice(), variant.stock(), spec.specImageUrl()));
+            specs.put(spec.id(), new SelectedSpec(spec.description(), variant.unitPrice(), variant.stock(), spec.specImageUrl(), variant.allowOversell()));
           }
           result.put(id, new Selection(product.name(), product.imageUrl(), reason, false, specs));
         }
@@ -211,7 +217,7 @@ public class SalesCashierCatalog {
     String name = label == null || label.isBlank() ? "默认规格" : label;
     Long cents = priceAvailable(price) ? price.movePointRight(2).longValueExact() : null;
     return new Spec(product + ":" + sku.id(), List.of(name), cents,
-        stockSpecAvailable(sku.stock(), price) ? sku.stock() : 0, sku.imageUrl());
+        stockSpecAvailable(sku.stock(), price) ? sku.stock() : 0, sku.imageUrl(), sku.allowOversell() && priceAvailable(price));
   }
 
   private static boolean stockSpecAvailable(Integer stock, BigDecimal price) {

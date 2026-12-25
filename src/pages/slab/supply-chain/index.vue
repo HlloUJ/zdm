@@ -81,6 +81,13 @@
                         />
                       </t-select>
                     </t-form-item>
+                  <t-form-item label="定价状态">
+                      <t-select v-model="currentFilter.pricingStatus" clearable placeholder="请选择定价状态">
+                        <t-option value="" label="全部" />
+                        <t-option value="pending" label="待定价" />
+                        <t-option value="priced" label="已定价" />
+                      </t-select>
+                    </t-form-item>
                   </div>
                   <div class="filter-actions">
                     <t-button :theme="buttonTheme('search')" @click="handleSearch">
@@ -904,6 +911,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricingColumn } from '@/services/catalogPricing';
 import { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';
 import { useDialogLoading } from '@/composables/useDialogLoading';
@@ -1295,6 +1303,8 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
   const variety = varietyById(record.varietyId);
   const supplier = supplierById(record.supplierId);
   return {
+    pricingStatus: record.pricingStatus,
+    pricedCount: record.pricedCount,
     id: record.id,
     upstreamStates: record.upstreamStates,
     sourceStatus: record.sourceStatus,
@@ -1500,6 +1510,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'grade', title: '等级', width: 160 },
     { colKey: 'size', title: '尺寸', width: 170 },
     { colKey: 'tenant', title: '供应商', width: 180 },
+    pricingColumn,
   ];
   if (activeTab.value === 'warehouse' || activeTab.value === 'all')
     baseColumns.push({ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 240 });
@@ -1542,7 +1553,7 @@ const filteredData = computed(() =>
     activeTab.value,
     currentAppliedFilter.value,
     descending.value,
-  ),
+  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),
 );
 const pageData = computed(() => {
   const start = (currentPagination.value.current - 1) * currentPagination.value.pageSize;

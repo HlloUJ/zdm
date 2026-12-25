@@ -50,13 +50,13 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
   @org.junit.jupiter.api.Test
   @org.springframework.transaction.annotation.Transactional
   void slabGuideFollowsOnlyAfterOptInAndKeepsTierPrices() {
-    authenticate("admin");
+    authenticate("supply-chain");
     jdbc.update("""
         INSERT INTO slab_inventory(id,name,serial_no,status,source_status,operations_deleted,stock,cost_price,
                                    guide_price_coefficient,guide_price,guide_price_source) VALUES
         (998901,'历史','old-07','warehouse','selling',FALSE,1,450,6,2700,'manual'),
         (998902,'缺失','missing-07','warehouse','selling',FALSE,1,10.25,NULL,NULL,'manual'),
-        (998903,'删除','deleted-07','warehouse','selling',TRUE,1,10,6,60,'auto')
+        (998903,'删除','deleted-07','warehouse','purged',TRUE,1,10,6,60,'auto')
         """);
     slabSettings.saveSetting(new BigDecimal("2"));
     var stored = slabs.getById(998901L);
@@ -79,7 +79,7 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
       return price;
     }).toList());
     slab.setGuidePriceSource("auto");
-    assertThatThrownBy(() -> slabs.updateWithPrices(998901L, slab))
+    assertThatThrownBy(() -> slabs.price(998901L, slab))
         .hasMessageContaining("跟随配置指导价必须使用当前有效系数");
     assertThat(slabs.getById(998901L).getGuidePriceSource()).isEqualTo("manual");
     assertThat(jdbc.queryForObject(
@@ -87,14 +87,14 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
         String.class)).isEqualTo("manual:6.0000:2700.00");
     slab.setGuidePriceCoefficient(new BigDecimal("2"));
     slab.setGuidePrice(new BigDecimal("900"));
-    assertThat(slabs.updateWithPrices(998901L, slab).getGuidePriceSource()).isEqualTo("auto");
+    assertThat(slabs.price(998901L, slab).getGuidePriceSource()).isEqualTo("auto");
     var tiers = jdbc.queryForList("SELECT * FROM slab_prices WHERE slab_id=998901 ORDER BY id");
     slabSettings.saveSetting(new BigDecimal("2.50"));
     assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("1125");
     assertThat(slabs.getById(998902L).getGuidePrice()).isEqualByComparingTo("25.63");
     assertThat(jdbc.queryForList("SELECT * FROM slab_prices WHERE slab_id=998901 ORDER BY id")).isEqualTo(tiers);
     slab.setGuidePriceSource("manual");
-    slabs.updateWithPrices(998901L, slab);
+    slabs.price(998901L, slab);
     slabSettings.saveSetting(new BigDecimal("3"));
     assertThat(slabs.getById(998901L).getGuidePrice()).isEqualByComparingTo("900");
     authenticate("supply-chain");
@@ -120,7 +120,7 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
   @org.springframework.transaction.annotation.Transactional
   void configurationRefreshesOnlyAutoAndBackfillsMissingWithoutTouchingManual(String prefix) {
     seed(prefix);
-    authenticate("admin");
+    authenticate("supply-chain");
     if (prefix.equals("finished")) finishedSettings.saveSetting(new BigDecimal("4"));
     else accessorySettings.saveSetting(new BigDecimal("4"));
     assertThat(jdbc.queryForObject("SELECT price FROM " + prefix + "_product_guide_prices WHERE sku_id=998911",BigDecimal.class)).isEqualByComparingTo("40");
@@ -128,7 +128,7 @@ class GuidePriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT price_source FROM " + prefix + "_product_guide_prices WHERE sku_id=998912",String.class)).isEqualTo("manual");
     assertThat(jdbc.queryForObject("SELECT price FROM " + prefix + "_product_guide_prices WHERE sku_id=998913",BigDecimal.class)).isEqualByComparingTo("40");
     assertThat(jdbc.queryForObject("SELECT guide_price FROM " + prefix + "_products WHERE id=998901",BigDecimal.class)).isEqualByComparingTo("40");
-    jdbc.update("UPDATE " + prefix + "_products SET operations_deleted=TRUE WHERE id=998901");
+    jdbc.update("UPDATE " + prefix + "_products SET source_status='purged' WHERE id=998901");
     sync.sync(prefix.equals("finished") ? GuidePriceConfigurationSyncService.Commodity.FINISHED : GuidePriceConfigurationSyncService.Commodity.ACCESSORY, new BigDecimal("5"));
     assertThat(jdbc.queryForObject("SELECT price FROM " + prefix + "_product_guide_prices WHERE sku_id=998911",BigDecimal.class)).isEqualByComparingTo("40");
   }

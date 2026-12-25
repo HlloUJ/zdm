@@ -16,6 +16,15 @@ export const guideCoefficient = (
   return toNumber(ratio);
 };
 
+function partnerCoefficient(saved: SlabItem, form: ProductForm, level: number) {
+  const original = saved.markupPrices?.find(price => price.storeLevelId === level);
+  const editor = form.markupPrices[level];
+  const rate = toNumber(editor.ratio);
+  if (original?.priceCoefficient != null && Number(original.price) === toNumber(editor.price) &&
+      formatRatio(Number(original.priceCoefficient)) === formatRatio(rate)) return Number(original.priceCoefficient);
+  return rate;
+}
+
 export function buildSlabPriceUpdate(
   editingItem: SlabItem,
   productForm: ProductForm,
@@ -34,7 +43,7 @@ export function buildSlabPriceUpdate(
       productForm.guidePrice, editingItem, guidePriceSettingCoefficient),
     markupPrices: salesPriceRows.map((item) => ({
       storeLevelId: item.id,
-      priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),
+      priceCoefficient: partnerCoefficient(editingItem, productForm, item.id),
       costPrice: cost,
       price: toNumber(productForm.markupPrices[item.id].price),
       priceSource: productForm.markupPrices[item.id].priceSource,

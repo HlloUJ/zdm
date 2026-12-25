@@ -54,7 +54,7 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     level.setSortOrder(nextSortOrder());
     level.setCreatedByAccountId(identityProvider.require().accountId());
     save(level);
-    pricing.save(level, true);
+    pricing.created(level);
     return level;
   }
 
@@ -71,7 +71,6 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     payload.setCreatedByAccountId(existing.getCreatedByAccountId());
     normalizeAndValidate(payload, id);
     updateById(payload);
-    pricing.save(payload, false);
     if (!existing.getName().equals(payload.getName())) {
       for (String type : List.of("finished", "accessory", "slab")) {
         jdbcTemplate.update("UPDATE " + type + "_markup_configurations SET name=? WHERE store_level_id=?",
@@ -152,6 +151,20 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
     return pricing.deletionImpact(id);
   }
 
+  @Transactional
+  public StoreLevel updateCoefficients(Long id, StoreLevel changes) {
+    lockLevel(id);
+    var level = getById(id);
+    if (level == null) throw new IllegalArgumentException("门店级别不存在");
+    guard.requireData(level);
+    level.coefficients = changes.coefficients;
+    level.previousCoefficients = changes.previousCoefficients;
+    pricing.save(level, false);
+    level.coefficients = new java.util.LinkedHashMap<>();
+    pricing.describe(level);
+    return level;
+  }
+
   public List<StoreLevel> managementLevels() {
     var levels = listLevels();
     levels.forEach(pricing::describe);
@@ -200,7 +213,9 @@ public class StoreLevelService extends CreatorAwareService<StoreLevelMapper, Sto
 
   @Override
   public List<StoreLevelPricingDirectory.Level> listOperationalPricingLevels() {
-    return listOperationalPricing().stream().map(this::toPricingLevel).toList();
+    // Price completeness includes every level even when no stores are assigned yet.
+    return jdbcTemplate.query("SELECT id,name,sort_order FROM store_levels ORDER BY sort_order,id",
+        (row, index) -> new StoreLevelPricingDirectory.Level(row.getLong("id"), row.getString("name"), row.getInt("sort_order")));
   }
 
 

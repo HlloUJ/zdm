@@ -123,8 +123,7 @@ test('uses the same action-specific confirmation foundation across modules', asy
       body: JSON.stringify({ code: 0, message: 'ok', data: [] }),
     });
   });
-  await setMockBusinessClient(page, 'admin');
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   const slabRow = page.getByRole('row', { name: /雪花白大板 06/ });
   await slabRow.getByText('删除', { exact: true }).click();
   await expectUnifiedConfirmDialog(page, {
@@ -239,7 +238,8 @@ test('warns immediately instead of opening confirmation when a slab is not ready
     });
   });
 
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   const row = page.getByRole('row', { name: /接口新建-雅士白大板-待维护销售信息/ });
   await row.getByText('上架', { exact: true }).click();
 
@@ -507,7 +507,8 @@ test('moves an imported supply chain slab to recycle and exposes an immutable op
 });
 
 test('permanently deletes one or multiple slabs from the recycle tab after confirmation', async ({ page }) => {
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   await page.getByText('回收站（2）', { exact: true }).click();
 
   const singleRow = page.getByRole('row', { name: /回收站大板 07/ });
@@ -549,7 +550,8 @@ test('shows recycled slab prices without allowing edits', async ({ page }) => {
       body: JSON.stringify({ code: 0, message: 'ok', data: [] }),
     });
   });
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   await page.getByText('回收站（2）', { exact: true }).click();
 
   const recycleRow = page.getByRole('row', { name: /回收站大板 07/ });
@@ -572,7 +574,7 @@ test('restores the guide price coefficient from the slab independent price', asy
       }),
     });
   });
-  await page.route('**/api/admin/slabs', async (route) => {
+  await page.route('**/api/admin/slabs/pricing', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await route.fulfill({
       contentType: 'application/json',
@@ -603,7 +605,7 @@ test('restores the guide price coefficient from the slab independent price', asy
     });
   });
 
-  await page.route('**/api/admin/slabs/32', (route) =>
+  await page.route('**/api/admin/slabs/pricing/32', (route) =>
     route.fulfill({
       json: {
         code: 0,
@@ -629,9 +631,10 @@ test('restores the guide price coefficient from the slab independent price', asy
     }),
   );
 
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto('/supply-chain/slab-pricing');
   const slabRow = page.getByRole('row', { name: /宝格丽黑大板/ });
-  await slabRow.getByText('编辑', { exact: true }).click();
+  await slabRow.getByText('定价', { exact: true }).click();
 
   const guideRow = page.locator('.slab-publish-page .price-editor__row').filter({ hasText: '指导价' });
   const guideInputs = guideRow.getByRole('textbox');
@@ -648,7 +651,7 @@ test('shows only assigned slab tabs and operations', async ({ page }) => {
         name: '回收站查看员',
         phone: '15926626949',
         roles: ['SLAB_RECYCLE_VIEWER'],
-        permissions: ['admin.slab-management.recycle.view', 'admin.slab-management.recycle.detail'],
+        clientCode: 'supply-chain', permissions: ['supply-chain.slab-management.recycle.view', 'supply-chain.slab-management.recycle.detail'],
         dataPermission: 'all',
       }),
     );
@@ -660,7 +663,7 @@ test('shows only assigned slab tabs and operations', async ({ page }) => {
     });
   });
 
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   await expect(page.locator('.status-tabs')).toHaveCount(0);
   await expect(page.getByRole('row', { name: /回收站大板 07/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /雪花白大板 06/ })).toHaveCount(0);
@@ -670,7 +673,8 @@ test('shows only assigned slab tabs and operations', async ({ page }) => {
 });
 
 test('places clear recycle after batch purge and permanently deletes every recycled slab', async ({ page }) => {
-  await page.goto(productWarehouseUrl('/slab-management'));
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   await page.getByText('回收站（2）', { exact: true }).click();
 
   expect((await page.locator('.toolbar-buttons button').allTextContents()).map((text) => text.trim())).toEqual([
@@ -808,7 +812,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   );
 
   let statusPayload: unknown;
-  await page.route('**/api/admin/slabs/batch-status', async (route) => {
+  await page.route('**/api/admin/slabs/batch-off-shelf', async (route) => {
     statusPayload = route.request().postDataJSON();
     slabStatus = 'warehouse';
     offShelfRecords.unshift({
@@ -822,7 +826,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     });
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ code: 0, message: 'ok', data: true }),
+      body: JSON.stringify({ code: 0, message: 'ok', data: {total:1, successCount:1, failureCount:0, failures:[]} }),
     });
   });
 
@@ -859,8 +863,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     .poll(() => statusPayload)
     .toEqual({
       ids: [61],
-      status: 'warehouse',
-      operation: 'offShelf',
       reason: '库存异常',
       detail: latestDetailReason,
     });
@@ -878,7 +880,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(filterCard.getByText('等级', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('供应商', { exact: true })).toBeVisible();
   expect((await page.locator('.slab-list-layout thead th').allTextContents()).map((text) => text.trim())).toEqual([
-    '',
     '商品主图',
     '大板名称/ID/编号',
     '荒料编号',
@@ -889,6 +890,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     '等级',
     '尺寸',
     '供应商',
+    '定价状态',
     '入库类型 / 详细说明',
     '入库人',
     '入库时间',
@@ -910,14 +912,8 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     page.locator('.t-popup__content:visible').getByText(`库存异常；${latestDetailReason}`, { exact: true }),
   ).toBeVisible();
   expect((await offShelfRow.locator('.table-actions .t-link').allTextContents()).map((text) => text.trim())).toEqual([
-    '上架',
-    '编辑',
-    '删除',
+    '详情',
   ]);
-  // Read-only detail remains covered from the retained recycle entry.
-  slabStatus = 'recycle';
-  await page.reload();
-  await page.locator('.status-tabs .t-tabs__nav-item').filter({ hasText: '回收站' }).click();
   await offShelfRow.getByText('详情', { exact: true }).click();
   const detailDrawer = page.locator('.t-drawer').filter({ hasText: '大板详情' });
   await expect(detailDrawer).toBeVisible();
@@ -1204,6 +1200,7 @@ test('shows object-specific success copy in craft, slab variety, attribute, and 
   ];
 
   for (const item of cases) {
+    await setMockBusinessClient(page, item.path.startsWith('/product-attribute') ? 'admin' : 'supply-chain');
     await page.goto(productWarehouseUrl(item.path));
     const row = page.locator('tbody tr').filter({ hasText: item.target });
     await row.getByText('停用', { exact: true }).click();
@@ -1292,7 +1289,7 @@ test('shows the duplicate store name error on the edit form', async ({ page }) =
 
 for (const item of deletionCases) {
   test(`shows 已删除加名称 after deleting ${item.target}`, async ({ page }) => {
-    if (item.path === '/supplier-management') await setMockBusinessClient(page, 'supply-chain');
+    if (['/supplier-management','/finished-stock-craft','/slab-variety'].includes(item.path)) await setMockBusinessClient(page, 'supply-chain');
     await page.goto(productWarehouseUrl(item.path));
     const row = page.locator('tbody tr').filter({ hasText: item.targetPattern ?? item.target });
     const targetName = item.targetPattern

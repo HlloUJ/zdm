@@ -143,18 +143,37 @@ class BundleApiTest extends SpringContainerTestSupport {
     mvc.perform(get(path).param("pageSize","15")).andExpect(status().isBadRequest());
     mvc.perform(get(path).param("page","0")).andExpect(status().isBadRequest());
   }
+  private void pricedMember(String type, long store, long product) {
+    db.update("""
+        INSERT INTO %1$s_product_variants(id,%1$s_product_id,variant_label,stock,cost_price)
+        SELECT id,id,'在售规格',total_stock,10 FROM %1$s_products WHERE id=?
+        AND NOT EXISTS (SELECT 1 FROM %1$s_product_variants WHERE id=?)
+        """.formatted(type),product,product);
+    com.zdm.platform.inventory.SupplyCatalogFixture.ready(db,type,store,product,68800);
+    db.update("""
+        INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+        VALUES(?,?,?,100,'manual',1)
+        """.formatted(type),store,product,product);
+  }
+
   @Test void productMembersUseTheirOwnStoreListingAcrossUpstreamPurgeAndReselection() {
     long a=68101, b=68102, source=68109;
-    db.update("INSERT INTO finished_products(id,name,total_stock,source_status,status,operations_deleted) VALUES(?,'两店商品',2,'purged','recycle',TRUE)",source);
+    db.update("INSERT INTO finished_products(id,name,total_stock,source_status,status,operations_deleted) VALUES(?,'两店商品',2,'selling','recycle',TRUE)",source);
     for (long store : List.of(a,b)) {
       db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')",store,"成员门店"+store);
       db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",store,source);
       db.update("INSERT INTO store_services(id,tenant_id,store_id,name,price,created_by_account_id,creator_name) VALUES(?,1,?,'搭配服务',1,1,'店员')",store,store);
+      pricedMember("finished",store,source);
       login(store,BundleOperations.MANAGE);
       String context=StoreSelectionCatalog.key(operations.store());
       long bundle=operations.save(context,null,List.of(new BundleOperations.Input("finished:"+source,BigDecimal.valueOf(2)),member(store)));
       operations.change(context,bundle,"shelf");
     }
+    db.update("UPDATE finished_products SET source_status='purged' WHERE id=?",source);
+    assertThat(catalogIds(true)).doesNotContain("finished:"+source);
+    assertThat(reader.search(operations.store(),"selling","","",1,10).bundles().getFirst().members())
+        .anyMatch(member -> member.product().id().equals("finished:"+source) && !"已上架".equals(member.product().sourceStatus()));
+    db.update("UPDATE finished_products SET source_status='selling' WHERE id=?",source);
     db.update("UPDATE store_finished_products SET status='recycle' WHERE store_id=? AND finished_product_id=?",b,source);
     login(b,BundleOperations.MANAGE);
     var scope=operations.store();
@@ -180,6 +199,8 @@ class BundleApiTest extends SpringContainerTestSupport {
     assertThat(reader.suggest(scope,"selling","门店当前")).isEmpty();
     assertThat(controller.catalog(false,old.id()).data().bundle().members().getFirst()).isEqualTo(deleted);
     db.update("INSERT INTO store_finished_products(edit_version,tenant_id,store_id,finished_product_id,status,selected_by_account_id) VALUES(UUID(),1,?,?,'selling',1)",b,source);
+    assertThat(catalogIds(true)).doesNotContain("finished:"+source);
+    pricedMember("finished",b,source);
     var after=reader.search(scope,"selling","","",1,10).bundles().getFirst();
     assertThat(after.id()).isEqualTo(old.id());
     assertThat(after.members().stream().filter(m->m.product().id().equals("finished:"+source)).findFirst().orElseThrow().product().sourceStatus()).isEqualTo("已上架");
@@ -220,6 +241,8 @@ class BundleApiTest extends SpringContainerTestSupport {
     login(store, BundleOperations.MANAGE);
     var scope = operations.store();
     var context = StoreSelectionCatalog.key(scope);
+    for (long product : List.of(68201L,68202L,68203L)) pricedMember("finished",store,product);
+    pricedMember("accessory",store,68201L);
     var finished = new BundleOperations.Input("finished:68201", BigDecimal.valueOf(2));
     var accessory = new BundleOperations.Input("accessory:68201", BigDecimal.ONE);
     var warehouse = new BundleOperations.Input("finished:68202", BigDecimal.ONE);
@@ -272,6 +295,7 @@ class BundleApiTest extends SpringContainerTestSupport {
         VALUES (68711,?,'当前规格',2,10,FALSE),(68712,?,'旧规格',1,10,TRUE)
         """, accessory, accessory);
     for (long id : List.of(store, other)) {
+      com.zdm.platform.inventory.SupplyCatalogFixture.ready(db,"accessory",id,accessory,68800);
       db.update("""
           INSERT INTO store_accessory_products(edit_version,tenant_id,store_id,accessory_product_id,status,
             selected_by_account_id,store_category_id)
@@ -307,6 +331,7 @@ class BundleApiTest extends SpringContainerTestSupport {
           .andExpect(jsonPath("$.data.information.specChanges[0].handled").value(id == other))
           .andExpect(jsonPath("$.data.information.specChanges[0].snapshot.variant.salePrice").value(id == store ? 130 : 230));
     }
+    db.update("UPDATE accessory_product_variants SET stock=0 WHERE accessory_product_id=?",accessory);
     db.update("UPDATE accessory_products SET total_stock=0 WHERE id=?", accessory);
     login(store, BundleOperations.MANAGE, "store.accessory-management.sold-out.view", "store.accessory-management.sold-out.detail");
     assertThat(accessoryProducts.detail(accessory).specChanges()).isEmpty();
@@ -336,6 +361,7 @@ class BundleApiTest extends SpringContainerTestSupport {
         """.formatted(type, type), firstSku, product, lastSku, product, addedSku, product);
     for (long id : List.of(store, other)) {
       db.update("INSERT INTO stores(id,tenant_id,name,type,status) VALUES(?,1,?,'cityPartner','enabled')", id, "规格确认门店" + id);
+      com.zdm.platform.inventory.SupplyCatalogFixture.ready(db,type,id,product,68800);
       db.update("INSERT INTO store_categories(id,store_id,scope,name) VALUES(?,?,?,'门店分类')", id, id, type);
       db.update("""
           INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id,store_category_id)

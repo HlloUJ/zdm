@@ -88,7 +88,7 @@ class CatalogIdMigrationTest {
         assertThat(db.queryForList("SELECT variant_label FROM " + kind + "_product_variants WHERE " + kind + "_product_id=? ORDER BY sku_order,id",
             String.class,product)).containsExactly("规格","第二规格");
         db.update("UPDATE " + kind + "_product_guide_prices SET price_source='auto' WHERE " + kind + "_product_id=?",product);
-        new GuidePriceConfigurationSyncService(db).sync(GuidePriceConfigurationSyncService.Commodity.valueOf(kind.toUpperCase(java.util.Locale.ROOT)),java.math.BigDecimal.valueOf(2));
+        new GuidePriceConfigurationSyncService(db, org.mockito.Mockito.mock(CatalogSpecChanges.class)).sync(GuidePriceConfigurationSyncService.Commodity.valueOf(kind.toUpperCase(java.util.Locale.ROOT)),java.math.BigDecimal.valueOf(2));
         assertThat(db.queryForObject("SELECT guide_price FROM " + kind + "_products WHERE id=?",Integer.class,product)).isEqualTo(20);
         assertThat(db.queryForObject("SELECT product_id FROM " + kind + "_operation_logs WHERE product_name='已彻底删除'",Long.class)).isEqualTo(old-1);
       }

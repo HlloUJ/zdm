@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/supplier-supply-types")
 public class SupplierSupplyTypeController {
-  private static final String PREFIX = "admin.supplier-supply-type-management";
+  private static final String PREFIX = "supply-chain.supplier-supply-type-management";
   private final SupplierSupplyTypeService service;
   private final PermissionGuard permissionGuard;
 

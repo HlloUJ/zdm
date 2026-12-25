@@ -72,6 +72,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT IGNORE INTO slab_grades(id,code,name) VALUES(99590,'BATCH','批量等级')");
     jdbc.update("INSERT IGNORE INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99090,'批量供应商','platform',0,1)");
     jdbc.update("INSERT IGNORE INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99090,1),(99090,2),(99090,3)");
+    jdbc.update("INSERT INTO slab_guide_price_settings(id,price_coefficient) VALUES(1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     for (String kind : List.of("finished", "accessory")) {
       jdbc.update("INSERT IGNORE INTO product_categories(id,name,scope,created_by_account_id) VALUES(?, '批量分类',?,1)", "finished".equals(kind) ? 99091 : 99092, kind);
       jdbc.update("INSERT INTO " + kind + "_guide_price_settings(id,price_coefficient) VALUES(1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
@@ -103,7 +104,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",10).put("guidePriceCoefficient",2).put("guidePrice",20);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",10);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");
@@ -114,9 +115,6 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     JsonNode data=json.readTree(response.getContentAsByteArray());
     assertThat(data.path("code").asInt()).as(data.toString()).isZero();
     long id = data.path("data").path("id").asLong();
-    if ("slabs".equals(resource)) {
-      jdbc.update("UPDATE slab_inventory SET guide_price=20,guide_price_coefficient=2 WHERE id=?",id);
-    }
     return id;
   }
 
@@ -191,9 +189,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
   private long storeReady(String resource) throws Exception {
     String sourceResource=resource.substring(6),kind=sourceResource.replace("-products","");
     long source=ready(sourceResource);
-    operator(sourceResource);
-    var shelf=operations.shelf(sourceResource,List.of(source));
-    assertThat(shelf.successCount()).as(shelf.toString()).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT source_status FROM "+table(sourceResource)+" WHERE id=?",String.class,source)).isEqualTo("selling");
     jdbc.update("INSERT INTO stores(id,tenant_id,name,type,status,store_level_id) VALUES(99591,1,'批量门店','cityPartner','enabled',99590) ON DUPLICATE KEY UPDATE store_level_id=99590");
     storeIdentity(1,99591,List.of("all"));
     long listing="finished".equals(kind)?storeFinished.select(List.of(source)).getFirst().productId():storeAccessory.select(List.of(source)).getFirst().productId();
@@ -236,7 +232,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     String table=table(resource),state=store?"status":"source_status";
     jdbc.update("UPDATE "+table+" SET "+state+"='selling' WHERE "+productKey(resource)+"=?",selling);
     if (store) {
-      jdbc.update("UPDATE "+table(resource.substring(6))+" SET source_status='warehouse',source_block_reason='OFF_SHELF' WHERE id=?",good);
+      jdbc.update("UPDATE "+table(resource.substring(6))+" SET operations_deleted=TRUE,status='warehouse' WHERE id=?",good);
       jdbc.update("UPDATE "+table+" SET store_category_id=NULL WHERE "+productKey(resource)+"=?",bad);
     } else {
       jdbc.update("UPDATE "+table+" SET "+("slabs".equals(resource)?"stock":"total_stock")+"=0 WHERE "+productKey(resource)+"=?",bad);
@@ -341,16 +337,16 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT "+state+" FROM "+table(resource)+" WHERE "+productKey(resource)+"=?",String.class,last)).isEqualTo("recycle");
   }
   @ParameterizedTest @ValueSource(strings={"finished-products","accessory-products","slabs"})
-  void operationDeleteUsesOwnStateAndDoesNotDeleteSource(String resource) throws Exception {
+  void legacyOperationDeleteCannotDeleteSource(String resource) throws Exception {
     long first=ready(resource),selling=ready(resource),last=ready(resource);
     jdbc.update("UPDATE "+table(resource)+" SET status='selling' WHERE "+productKey(resource)+"=?",selling);
     String p=prefix(resource);identity("admin","all",List.of(p+".warehouse.view",p+".selling.view",p+".warehouse.delete"));
-    var result=batches.delete(resource,List.of(first,selling,last),versions(resource,first,selling,last));
-    assertThat(result.successCount()).as(result.toString()).isEqualTo(2);
-    assertThat(result.failures()).extracting(OperationsBatchShelfService.Failure::id).containsExactly(selling);
-    assertThat(jdbc.queryForObject("SELECT status FROM "+table(resource)+" WHERE "+productKey(resource)+"=?",String.class,first)).isEqualTo("recycle");
-    assertThat(jdbc.queryForObject("SELECT source_status FROM "+table(resource)+" WHERE "+productKey(resource)+"=?",String.class,first)).isEqualTo("selling");
-    assertThat(jdbc.queryForObject("SELECT status FROM "+table(resource)+" WHERE "+productKey(resource)+"=?",String.class,selling)).isEqualTo("selling");
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+        () -> batches.delete(resource,List.of(first,selling,last),versions(resource,first,selling,last)))
+        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    for (long product : List.of(first,selling,last)) {
+      assertThat(jdbc.queryForObject("SELECT source_status FROM "+table(resource)+" WHERE id=?",String.class,product)).isEqualTo("selling");
+    }
   }
   @ParameterizedTest @ValueSource(strings={"store-finished-products","store-accessory-products"})
   void deleteCannotCrossStoreAndDoesNotExposeSource(String resource) throws Exception {

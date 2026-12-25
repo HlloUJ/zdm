@@ -35,7 +35,7 @@ public class AccessoryProductOptionsController {
 
   @GetMapping("/form-options")
   public ApiResponse<Options> options() {
-    guard.requireView(("supply-chain".equals(guard.identity().clientCode())?"supply-chain.":"admin.")+"accessory-management");
+    if (!CatalogPricingAccess.canRead(guard, "supply-chain.accessory-pricing")) guard.requireView(("supply-chain".equals(guard.identity().clientCode())?"supply-chain.":"admin.")+"accessory-management");
     guard.requireDataPermission();
     return ApiResponse.ok(new Options(catalog.accessoryCategories(), catalog.accessoryAttributes(), suppliers.suppliers()));
   }

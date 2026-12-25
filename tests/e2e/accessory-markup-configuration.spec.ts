@@ -10,7 +10,8 @@ const seedLogin = async (page: import('@playwright/test').Page, permissions: str
         'zdm-admin-user',
         JSON.stringify({
           id: 1,
-          name: '运营管理员',
+          name: '价格测试员',
+          clientCode: location.pathname === '/markup-configuration' || location.pathname.startsWith('/supply-chain/') ? 'supply-chain' : 'admin',
           roles: roleValues,
           permissions: permissionValues,
           dataPermission: 'all',
@@ -214,8 +215,31 @@ test('配件价格配置随级别统一增删、停用和排序，指导价独�
   await page.getByText('大板指导价', {exact:true}).click();
   await checkDecimalEditing(page.locator('.guide-coefficient-input input'));
   await expect(page.getByRole('main').getByRole('table')).toHaveCount(0);
+  await page.goto('/supply-chain/store-level-coefficient');
+  for (const name of ['成品价格系数','配件价格系数','大板价格系数']) {
+    await expect(page.getByRole('columnheader',{name})).toBeVisible();
+  }
+  await expect(page.getByRole('cell', { name: '1.2', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
+  await page.getByRole('row').filter({hasText: '城市中心店'}).getByText('编辑', {exact:true}).click();
+  const coeffDialog = page.locator('.t-dialog:visible').filter({hasText:'编辑门店级别价格系数'});
+  await expect(coeffDialog.getByPlaceholder('请输入级别名称')).toBeDisabled();
+  await expect(coeffDialog.getByPlaceholder('请输入配件价格系数')).toHaveCSS('width',
+    await coeffDialog.getByPlaceholder('请输入成品价格系数').evaluate(el=>getComputedStyle(el).width));
+  await checkDecimalEditing(coeffDialog.getByPlaceholder('请输入配件价格系数'));
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').fill('');
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').fill('-1');
+  await expect(coeffDialog.getByPlaceholder('请输入配件价格系数')).toHaveValue('');
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').fill('1.234');
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').blur();
+  await expect(coeffDialog.getByPlaceholder('请输入配件价格系数')).toHaveValue('');
+  await expect(coeffDialog.getByText('最多输入两位小数', { exact: true })).toHaveCount(0);
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').fill('0');
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').blur();
+  await expect(coeffDialog.getByText('请输入正确的价格系数', { exact: true })).toHaveCount(0);
+  await coeffDialog.getByPlaceholder('请输入配件价格系数').fill('0.50');
   await page.goto('/store-level-management');
-  for (const name of ['级别名称','成品价格系数','配件价格系数','大板价格系数','关联门店数量']) {
+  for (const name of ['级别名称','关联门店数量']) {
     await expect(page.getByRole('columnheader',{name})).toBeVisible();
   }
   await expect(page.getByRole('columnheader', { name: '序号', exact: true })).toBeVisible();
@@ -254,32 +278,18 @@ test('配件价格配置随级别统一增删、停用和排序，指导价独�
   await page.getByRole('button', { name: '新增', exact: true }).click();
   const createDialog = page.locator('.t-dialog:visible').filter({ has: page.getByText('新增门店级别', { exact: true }) });
   await createDialog.getByPlaceholder('请输入级别名称').fill('社区门店');
-  for (const type of ['成品','配件','大板']) if (type!='配件') await createDialog.getByPlaceholder('请输入'+type+'价格系数').fill('1.50');
-  await expect(createDialog.getByPlaceholder('请输入配件价格系数')).toHaveCSS('width',
-    await createDialog.getByPlaceholder('请输入成品价格系数').evaluate(el=>getComputedStyle(el).width));
-  await checkDecimalEditing(createDialog.getByPlaceholder('请输入配件价格系数'));
-  await createDialog.getByPlaceholder('请输入配件价格系数').fill('-1');
-  await expect(createDialog.getByPlaceholder('请输入配件价格系数')).toHaveValue('');
-  await createDialog.getByPlaceholder('请输入配件价格系数').fill('1.234');
-  await createDialog.getByPlaceholder('请输入配件价格系数').blur();
-  await expect(createDialog.getByPlaceholder('请输入配件价格系数')).toHaveValue('');
-  await expect(createDialog.getByText('最多输入两位小数', { exact: true })).toHaveCount(0);
-  await createDialog.getByPlaceholder('请输入配件价格系数').fill('0');
-  await createDialog.getByPlaceholder('请输入配件价格系数').blur();
-  await expect(createDialog.getByText('请输入正确的价格系数', { exact: true })).toHaveCount(0);
-  await createDialog.getByPlaceholder('请输入配件价格系数').fill('0.50');
+  await expect(createDialog.getByPlaceholder(/价格系数/)).toHaveCount(0);
   const createRequest = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/api/admin/store-levels'),
   );
   await createDialog
     .getByRole('button', { name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/ })
     .click();
-  expect((await createRequest).postDataJSON()).toMatchObject({name:'社区门店', coefficients:{finished:1.5,accessory:0.5,slab:1.5}});
+  expect((await createRequest).postDataJSON()).toMatchObject({name:'社区门店', coefficients:{}});
 
-  // The three coefficient columns now share one order and one status.
   const secondSlabRow = page.getByRole('row').filter({ hasText: '区域合作店' });
   await expect(secondSlabRow.getByRole('cell', { name: '1', exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('cell', { name: '1.2', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /价格系数/ })).toHaveCount(0);
   const slabRow = page.getByRole('row').filter({ hasText: '城市中心店' });
   await expect(slabRow.getByText('启用',{exact:true})).toBeVisible();
   await expect(slabRow.locator('.t-tag').filter({ hasText: '停用' })).toHaveClass(/t-tag--danger/);
@@ -301,7 +311,7 @@ test('配件价格配置随级别统一增删、停用和排序，指导价独�
 });
 
 test('指导价只读权限覆盖三类商品', async ({ page }) => {
-  await seedLogin(page, ['admin.product-data-center.markup-configuration.view']);
+  await seedLogin(page, ['supply-chain.product-pricing.guide-price-setting.view']);
   await mockMarkupConfigurations(page);
   await page.goto(productWarehouseUrl('/markup-configuration'));
 

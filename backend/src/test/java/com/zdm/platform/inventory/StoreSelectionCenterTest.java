@@ -43,7 +43,7 @@ class StoreSelectionCenterTest {
   void setup() throws Exception {
     var datasource = new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
     jdbc = org.mockito.Mockito.spy(new JdbcTemplate(datasource));
-    for (String table : List.of("store_selection_batch_items", "store_selection_batches", "store_selection_items", "store_finished_products", "store_accessory_products", "finished_products", "accessory_products", "product_categories", "stores", "accounts")) {
+    for (String table : List.of("catalog_spec_tasks", "finished_product_variants", "accessory_product_variants", "store_selection_batch_items", "store_selection_batches", "store_selection_items", "store_finished_products", "store_accessory_products", "finished_products", "accessory_products", "product_categories", "stores", "accounts")) {
       jdbc.execute("DROP TABLE IF EXISTS " + table);
     }
     String migration = Files.readString(Path.of("src/main/resources/db/migration/V173__store_selection_center.sql"));
@@ -56,8 +56,12 @@ class StoreSelectionCenterTest {
     jdbc.execute("CREATE TABLE product_categories(id BIGINT,parent_id BIGINT,scope VARCHAR(16),name VARCHAR(60),tenant_id BIGINT,sort_order INT,deleted_at DATETIME)");
     jdbc.update("INSERT INTO product_categories(id,parent_id,scope,name,tenant_id,sort_order) VALUES(1,NULL,'finished','桌',NULL,0),(2,1,'finished','餐桌',NULL,0),(3,2,'finished','岩板餐桌',NULL,0),(4,3,'finished','白色',NULL,0),(5,NULL,'accessory','桌脚',NULL,0)");
     for (String type : List.of("finished", "accessory")) {
-      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6), main_image_media_id BIGINT)");
+      jdbc.execute("CREATE TABLE " + type + "_products(id BIGINT PRIMARY KEY,name VARCHAR(100),category_id BIGINT,created_at DATETIME(6),total_stock INT,source_status VARCHAR(16),status VARCHAR(16),operations_deleted BOOLEAN,operations_invalidated_at DATETIME(6), main_image_media_id BIGINT,supply_sold_out BOOLEAN DEFAULT FALSE)");
       jdbc.execute("CREATE TABLE store_" + type + "_products(store_id BIGINT," + type + "_product_id BIGINT,selection_generation BIGINT DEFAULT 0,status VARCHAR(16),PRIMARY KEY(store_id," + type + "_product_id))");
+    }
+    jdbc.execute("CREATE TABLE catalog_spec_tasks(product_kind VARCHAR(20),product_id BIGINT,store_id BIGINT,sku_id BIGINT,task_state VARCHAR(20),handled BOOLEAN)");
+    for (String type : List.of("finished","accessory")) {
+      jdbc.execute("CREATE TABLE " + type + "_product_variants(id BIGINT PRIMARY KEY, " + type + "_product_id BIGINT,stock INT,allow_oversell BOOLEAN DEFAULT FALSE,spec_deleted BOOLEAN DEFAULT FALSE)");
     }
     seed("finished", 1, "餐桌", 4, "2026-01-01 00:00:00");
     seed("accessory", 1, "桌脚", 5, "2026-02-01 00:00:00");
@@ -276,7 +280,8 @@ class StoreSelectionCenterTest {
     return new StoreFinishedProductService.PoolDetail(id,"餐桌","",10,null,List.of(),null,"","餐桌",Map.of(),List.of(),List.of(),List.of(new StoreFinishedProductService.PoolSku(1L,"白色",10,new BigDecimal("99"),new BigDecimal("20"),"single",Map.of(),null,null,null,null)),Map.of(),"门店级别");
   }
   private void seed(String type,long id,String name,long category,String time) {
-    jdbc.update("INSERT INTO " + type + "_products VALUES(?,?,?,?,10,'selling','selling',FALSE,NULL,NULL)",id,name,category,time);
+    jdbc.update("INSERT INTO " + type + "_products VALUES(?,?,?,?,10,'selling','selling',FALSE,NULL,NULL,FALSE)",id,name,category,time);
+    jdbc.update("INSERT INTO " + type + "_product_variants(id," + type + "_product_id,stock) VALUES(?,?,10)",id,id);
   }
   private String context() { return StoreSelectionCatalog.key(identity.get()); }
   private void employee(long account,long store) { identity.set(new CityPartnerStoreScope.Store(1L,store,1L,account,"员工")); }
@@ -333,6 +338,7 @@ class StoreSelectionCenterTest {
     assertThat(catalog.displayDetail(context(),"finished",1L).information().get("skus").toString()).doesNotContain("guidePrice");
     assertThat(service.add(context(), "finished", 1L)).isTrue();
     jdbc.update("UPDATE finished_products SET total_stock=0 WHERE id=1");
+    jdbc.update("UPDATE finished_product_variants SET stock=0 WHERE id=1");
     assertThat(catalog.products(context(), "餐桌", List.of(), List.of(), null, null, 1, 20).total()).isZero();
     assertThatThrownBy(() -> catalog.displayDetail(context(), "finished", 1L))
         .hasMessage("商品当前不可用");
@@ -372,7 +378,7 @@ class StoreSelectionCenterTest {
   @Test void partialFailureReplayAndRecycleCountAsAdded() {
     seed("finished",2,"餐椅",4,"2026-03-01 00:00:00");
     service.add(context(),"finished",1L);service.add(context(),"finished",2L);
-    jdbc.update("UPDATE finished_products SET status='warehouse' WHERE id=2");
+    jdbc.update("UPDATE finished_products SET source_status='warehouse' WHERE id=2");
     var result=service.join(context(),"partial-request-0001");
     assertThat(result.total()).isEqualTo(2);assertThat(result.successCount()).isEqualTo(1);assertThat(result.failureCount()).isEqualTo(1);
     assertThat(result.failures().getFirst().code()).isEqualTo("SOURCE_UNAVAILABLE");
@@ -490,6 +496,7 @@ class StoreSelectionCenterTest {
     assertThat(catalog.selection(context(),"finished",1,50).records()).hasSize(50);
     assertThat(service.add(context(),"finished",last.id())).isTrue();
     jdbc.update("UPDATE accessory_products SET total_stock=0 WHERE id=2");
+    jdbc.update("UPDATE accessory_product_variants SET stock=0 WHERE id=2");
     var joined = service.join(context(),"mixed-pages-request-01");
     assertThat(joined.total()).isEqualTo(53);
     assertThat(joined.successCount()).isEqualTo(52);

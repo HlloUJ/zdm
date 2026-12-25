@@ -53,14 +53,14 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
       throw new org.springframework.security.access.AccessDeniedException("无权访问当前功能");
     }
     permissionGuard.requireView(PERMISSION_PREFIX);
-    permissionGuard.requireAnyPermission(permission("warehouse", "edit"), permission("selling", "edit"),
+    permissionGuard.requireAnyPermission(permission("warehouse", "detail"), permission("selling", "detail"),
         permission("sold-out", "detail"), permission("recycle", "detail"));
     permissionGuard.requireDataPermission();
     AccessoryProduct product = service.visibleDetail(id);
     if (product == null) { throw new IllegalArgumentException("配件不存在或不可访问"); }
     String status = scope(product.effectiveState(false));
     permissionGuard.requireAnyPermission(PERMISSION_PREFIX + ".view", permission(status, "view"));
-    permissionGuard.requirePermission(permission(status, List.of("warehouse", "selling").contains(status) ? "edit" : "detail"));
+    permissionGuard.requirePermission(permission(status, "detail"));
     return ApiResponse.ok(service.withDetails(product));
   }
 
@@ -87,14 +87,14 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
 
   @GetMapping("/attribute-template-options")
   public ApiResponse<List<AccessoryProductService.AttributeTemplateOption>> attributeTemplateOptions() {
-    permissionGuard.requireView(prefix());
+    if (!CatalogPricingAccess.canRead(permissionGuard, PRICING)) permissionGuard.requireView(prefix());
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(service.attributeTemplateOptions());
   }
 
   @GetMapping("/price-level-options")
   public ApiResponse<List<StoreLevelPricingDirectory.Level>> priceLevelOptions() {
-    permissionGuard.requireView(prefix());
+    if (!CatalogPricingAccess.canRead(permissionGuard, PRICING)) permissionGuard.requireView(prefix());
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(storeLevelDirectory.listOperationalPricingLevels());
   }
@@ -119,6 +119,7 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
     permissionGuard.requireView(prefix());
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(permissionGuard.filterData(service.listWithDetails()).stream()
+        .filter(product -> isSupplyChain() || !"recycle".equals(product.getSourceStatus()))
         .filter(product -> permissionGuard.hasPermission(prefix() + ".view")
             || permissionGuard.hasPermission(permission(scope(product.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices)
@@ -145,19 +146,6 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
     permissionGuard.requireAnyPermission(permission(scope(product.effectiveState(true)), "shelf"),
         permission(scope(product.effectiveState(true)), "batch-shelf"));
     service.checkSourceShelf(id);
-    return ApiResponse.ok(true);
-  }
-
-  @PostMapping("/{id}/shelf-check")
-  public ApiResponse<Boolean> checkShelf(@PathVariable Long id) {
-    if (!"admin".equals(permissionGuard.identity().clientCode())) { throw new org.springframework.security.access.AccessDeniedException("此操作属于运营管理平台"); }
-    permissionGuard.requireDataPermission();
-    AccessoryProduct product = service.getById(id);
-    if (product == null) { throw new IllegalArgumentException("配件不存在或已被删除"); }
-    permissionGuard.requireData(product);
-    permissionGuard.requireAnyPermission(permission(scope(product.effectiveState(false)), "shelf"),
-        permission(scope(product.effectiveState(false)), "batch-shelf"));
-    service.checkOperationsShelf(id);
     return ApiResponse.ok(true);
   }
 
@@ -217,20 +205,12 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
           ? service.updateWithDetails(id, product, true)
           : service.updateWithDetails(id, product)));
     }
-    if (Boolean.TRUE.equals(existing.getOperationsDeleted())) {
-      throw new IllegalArgumentException("运营商品已被彻底删除，不能执行此操作");
+    if (!"admin".equals(permissionGuard.identity().clientCode()) || editForm || !"offShelf".equals(product.getOperation())) {
+      throw new org.springframework.security.access.AccessDeniedException("运营端仅允许执行下架");
     }
-    String source = scope(existing.effectiveState(false));
-    if (!java.util.Objects.equals(existing.getStatus(), product.getStatus())) {
-      String action = transitionAction(existing.getStatus(), product.getStatus());
-      permissionGuard.requireAnyPermission(permission(source, action), permission(source, "batch-" + action));
-      return ApiResponse.ok(service.updateOperationWithDetails(id, product, false));
-    }
-    if (!"warehouse".equals(source) && !"selling".equals(source)) {
-      throw new org.springframework.security.access.AccessDeniedException("当前状态不允许编辑商品");
-    }
-    permissionGuard.requirePermission(permission(source, "edit"));
-    return ApiResponse.ok(service.updateOperationWithDetails(id, product, true));
+    permissionGuard.requirePermission(permission("selling", "view"));
+    permissionGuard.requirePermission(permission("selling", "off-shelf"));
+    return ApiResponse.ok(service.sourceTransition(id, "offShelf", product.getOffShelfReason(), product.getOffShelfDetail()));
   }
 
   public record SourceCostEntry(Long skuId, BigDecimal costPrice) {}
@@ -272,6 +252,7 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
 
   @DeleteMapping("/recycle")
   public ApiResponse<OperationsBatchShelfService.Result> clearRecycle() {
+    if (!isSupplyChain()) throw new org.springframework.security.access.AccessDeniedException("此操作属于供应链协同系统");
     permissionGuard.requirePermission(permission("recycle", "clear"));
     permissionGuard.requireDataPermission();
     return ApiResponse.ok(service.clearRecycle());
@@ -280,6 +261,7 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
   @Override
   @DeleteMapping("/{id}")
   public ApiResponse<Boolean> delete(@PathVariable Long id) {
+    if (!isSupplyChain()) throw new org.springframework.security.access.AccessDeniedException("此操作属于供应链协同系统");
     permissionGuard.requireAnyPermission(prefix() + ".delete",
         permission("recycle", "purge"), permission("recycle", "batch-purge"), permission("recycle", "clear"));
     permissionGuard.requireDataPermission();
@@ -290,6 +272,37 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
     permissionGuard.requireData(product);
     return ApiResponse.ok(service.removeById(id));
   }
+  private static final String PRICING = "supply-chain.accessory-pricing";
+
+  @GetMapping("/pricing")
+  public ApiResponse<List<AccessoryProduct>> prices() {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var products = permissionGuard.filterData(service.listWithDetails()).stream()
+        .filter(item -> CatalogPricingAccess.visible(permissionGuard, PRICING, item)).toList();
+    products.forEach(item -> item.presentSupplyChanges(List.of()));
+    return ApiResponse.ok(products);
+  }
+
+  @GetMapping("/pricing/{id}")
+  public ApiResponse<AccessoryProduct> priceDetail(@PathVariable Long id) {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.withDetails(service.visibleDetail(id));
+    if (!CatalogPricingAccess.visible(permissionGuard, PRICING, item)) {
+      throw new org.springframework.security.access.AccessDeniedException("无权访问当前商品");
+    }
+    item.presentSupplyChanges(List.of());
+    return ApiResponse.ok(item);
+  }
+
+  @PutMapping("/pricing/{id}")
+  @org.springframework.transaction.annotation.Transactional
+  public ApiResponse<AccessoryProduct> savePrice(@PathVariable Long id, @RequestBody AccessoryProduct payload) {
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.lockPricing(id);
+    CatalogPricingAccess.requireWrite(permissionGuard, PRICING, item, "price");
+    return ApiResponse.ok(service.updateOperationWithDetails(id, payload, true));
+  }
+
   private boolean isSupplyChain() { return "supply-chain".equals(permissionGuard.identity().clientCode()); }
   private AccessoryProduct visiblePrices(AccessoryProduct product) {
     if (isSupplyChain() && product != null) {
@@ -319,6 +332,7 @@ public class AccessoryProductController extends AdminCrudController<AccessoryPro
   }
 
   private void requireProductFormPermission() {
+    if (!isSupplyChain()) throw new org.springframework.security.access.AccessDeniedException("此操作属于供应链协同系统");
     if (isSupplyChain() && permissionGuard.hasPermission(permission("sold-out", "edit"))) { return; }
     permissionGuard.requireAnyPermission(prefix() + ".create", prefix() + ".edit",
         prefix() + ".publish",
