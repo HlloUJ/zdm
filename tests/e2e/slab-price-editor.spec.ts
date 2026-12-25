@@ -382,8 +382,9 @@ test('大板手填金额优先于反算系数，改另一栏及重新打开不�
     await row.getByPlaceholder('请输入价格',{exact:true}).fill('1500');
     await row.getByPlaceholder('请输入价格',{exact:true}).blur();
     await expect(row.getByPlaceholder('请输入系数',{exact:true})).toHaveValue('1.15');
-    await expect(row.getByText('约',{exact:true})).toBeVisible();
   }
+  await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
+  await expect(level.getByText('约', { exact: true })).toBeVisible();
   const save = editor.getByRole('button',{name:'确认保存',exact:true});
   await save.click();
   await expect(editor).toBeHidden();
@@ -393,6 +394,9 @@ test('大板手填金额优先于反算系数，改另一栏及重新打开不�
   });
   Object.assign(state.product,state.saves[0]);
   await openEditor(page);
+  await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
+  await expect(guide.getByPlaceholder('请输入系数')).toHaveValue('1.15');
+  await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
   await expect(level.getByPlaceholder('请输入价格',{exact:true})).toHaveValue('1500.00');
   await expect(level.getByText('约',{exact:true})).toBeVisible();
   await guide.getByPlaceholder('请输入系数',{exact:true}).fill('1.20');
@@ -402,6 +406,26 @@ test('大板手填金额优先于反算系数，改另一栏及重新打开不�
   await save.click();
   await expect(editor).toBeHidden();
   expect(state.saves[1]).toMatchObject({guidePrice:1495,markupPrices:[{price:1500,priceCoefficient:1.15}]});
+});
+
+test('大板指导价反算系数舍入为零时仍保存手填金额', async ({ page }) => {
+  const state = await setup(page, 'enabled', [], false);
+  Object.assign(state.product, { costPrice: 2000, guidePriceCoefficient: 3, guidePrice: 6000 });
+  const { editor } = await openEditor(page);
+  const guide = editor.locator('.price-editor__row').filter({ hasText: '指导价' });
+  const price = guide.getByPlaceholder('请输入价格');
+  await price.fill('2');
+  await price.blur();
+  await expect(guide.getByPlaceholder('请输入系数')).toHaveValue('0.00');
+  await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
+  await editor.getByRole('button', { name: '确认保存' }).click();
+  await expect(editor).toBeHidden();
+  expect(state.saves[0]).toMatchObject({ costPrice: 2000, guidePrice: 2, guidePriceCoefficient: 0, guidePriceSource: 'manual' });
+  Object.assign(state.product, state.saves[0]);
+  await openEditor(page);
+  await expect(price).toHaveValue('2.00');
+  await expect(guide.getByPlaceholder('请输入系数')).toHaveValue('0.00');
+  await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
 });
 
 test('大板价格与系数删除末位后可继续输入小数', async ({ page }) => {

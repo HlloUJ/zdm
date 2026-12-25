@@ -7098,6 +7098,12 @@
           "after": "  try {\n    await refreshPriceConfigurations();\n    const latest = await pricingApi.detail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                            v-model=\"row.guideCoefficient\"\n                            :approximate=\"approximateRate(row.cost, row.guideCoefficient, row.guide)\"\n",
+          "after": "                            v-model=\"row.guideCoefficient\"\n",
+          "task": "068",
+          "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
         }
       ]
     },
@@ -19340,6 +19346,12 @@
           "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                    v-model=\"productForm.guideRatio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)\"\n",
+          "after": "                    v-model=\"productForm.guideRatio\"\n",
+          "task": "068",
+          "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
         }
       ],
       "approvedPlaceholderPatches": [

@@ -347,7 +347,6 @@
                   <span>指导价</span>
                   <SpecPriceInput
                     v-model="productForm.guideRatio"
-                    :approximate="approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)"
                     :server-error="productErrors.field('guidePriceCoefficient').tips"
                     label="系数"
                     placeholder="请输入系数"

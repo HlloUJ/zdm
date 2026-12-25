@@ -40,7 +40,15 @@ export function registerOperationsSpecChangeCase(
     for (const price of await prices.all()) await price.fill('1500');
     await drawer.getByRole('button',{name:'确认保存'}).click();
     const row = page.locator('.inline-removed-spec-table tbody tr').last();
-    await expect(row.getByText('约',{exact:true})).toHaveCount(2);
+    const guide = row.locator('.price-pair').first();
+    const level = row.locator('.price-pair').last();
+    const expectManualPrices = async () => {
+      await expect(guide.getByPlaceholder('请输入系数')).toHaveValue('1.15');
+      await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
+      await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
+      await expect(level.getByText('约', { exact: true })).toBeVisible();
+    };
+    await expectManualPrices();
     const save = page.locator('.form-submit-bar').getByRole('button',{name:'确认保存'});
     await save.click();
     await expect(edit).toBeVisible();
@@ -48,10 +56,11 @@ export function registerOperationsSpecChangeCase(
       expect(rows).toMatchObject([{price:1500,priceCoefficient:1.5},{price:1500,priceCoefficient:1.15}]);
     }
     await edit.click();
-    await expect(row.getByText('约',{exact:true})).toHaveCount(2);
-    await row.getByPlaceholder('请输入系数',{exact:true}).first().fill('1.2');
-    await expect(row.getByPlaceholder('请输入价格',{exact:true}).first()).toHaveValue('1560.00');
-    await expect(row.getByText('约',{exact:true})).toHaveCount(1);
+    await expectManualPrices();
+    await guide.getByPlaceholder('请输入系数').fill('1.2');
+    await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1560.00');
+    await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
+    await expect(level.getByText('约', { exact: true })).toBeVisible();
     await save.click();
     await expect(edit).toBeVisible();
     expect(product.markupPrices).toMatchObject([{price:1500},{price:1500,priceCoefficient:1.15}]);
