@@ -2,7 +2,7 @@ import { waitForOpenedDialog } from './dialog-confirmation';
 import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { fileURLToPath } from 'node:url';
-import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
+import { expectProductBaseAlignment, registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
 import { checkSpecImageLogs } from './spec-image-logs';
@@ -117,11 +117,14 @@ test('shows finished stock actions without inventory movements', async ({ page }
   await page.locator('.list-controls:visible').getByPlaceholder('请输入商品名称/ID', { exact: true }).click();
 
   await expect(page.getByText(/仓库中/)).toBeVisible();
-  await expect(page.getByText('供应商', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '供应商', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '仓库', exact: true })).toBeVisible();
+  await expect(page.getByText('平台自营', { exact: true })).toHaveCount(0);
   await expect(page.getByText('租户', { exact: true })).toHaveCount(0);
   await expect(page.getByText('门店', { exact: true })).toHaveCount(0);
   const firstProductRow = page.locator('tbody tr').filter({ hasText: 'ID：' }).first();
   await expect(firstProductRow).toBeVisible();
+  await expect(firstProductRow).toContainText('平台仓');
   await expect(page.getByRole('columnheader', { name: '入库人', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '入库时间', exact: true })).toBeVisible();
   await expect(firstProductRow.getByText('历史记录未记录', { exact: true })).toHaveCount(2);
@@ -219,7 +222,7 @@ test('matches slab tab counts and selects a fourth-level category in columns', a
   await expect(nameField.getByText('请输入商品名称', { exact: true })).toBeVisible();
   await nameField.getByRole('textbox').fill('字段提示回归商品');
   await expect(nameField.getByText('请输入商品名称', { exact: true })).toHaveCount(0);
-  await expect(page.locator('.supplier-form').getByText('请选择供应商', { exact: true })).toBeVisible();
+  await expect(page.getByPlaceholder('请选择供应商', { exact: true })).toHaveCount(0);
   await expect(page.getByText('请输入宝贝详情', { exact: true })).toBeVisible();
   await expect(page.getByText('请创建销售规格', { exact: true })).toBeVisible();
   await expect(page.getByText('请选择E2E 共享属性', { exact: true })).toBeVisible();
@@ -640,8 +643,7 @@ test('shows every publish section and navigates anchors without losing form inpu
   await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
   await nameInput.fill('');
   await expect(nameInput.locator('..')).toHaveClass(/t-is-error/);
-  await expect(form.locator('.supplier-form .t-input')).toHaveClass(/t-is-error/);
-  await expect(form.locator('.supplier-form').getByText('请选择供应商', { exact: true })).toBeVisible();
+  await expect(form.getByText('请选择供应商', { exact: true })).toHaveCount(0);
   const requiredAttribute = form.locator('.product-attributes-grid .t-form__item').filter({ hasText: 'E2E 共享属性' });
   const optionalAttribute = form
     .locator('.product-attributes-grid .t-form__item')
@@ -910,7 +912,6 @@ test('uses published bindings for new products and keeps unpublished historical 
           }),
           id: 1,
           categoryId: 5,
-          supplierId: 2,
           name: '历史模板商品',
           attributeTemplateSnapshot: [
             {
@@ -956,10 +957,12 @@ test('uses published bindings for new products and keeps unpublished historical 
     await picker.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: '确认，下一步' }).click();
   await expect(page.locator('.product-attributes-grid .t-form__item')).toHaveCount(0);
+  await expectProductBaseAlignment(page);
   await expect(page.locator('#finished-product-sales')).not.toContainText('当前分类未配置销售属性');
   await page.getByRole('button', { name: '返回列表', exact: true }).click();
   await page.getByText('编辑', { exact: true }).first().click();
   await expect(page.locator('.product-attributes-grid .t-form__item')).toHaveCount(1);
+  await expectProductBaseAlignment(page);
   await expect(page.locator('.product-attributes-grid').getByRole('textbox')).toHaveValue('历史商品值');
   const table = page.locator('.spec-table-block');
   await expect(table.getByRole('columnheader', { name: 'E2E 成品现货专属属性', exact: true })).toBeVisible();
@@ -1169,7 +1172,6 @@ test('supply-chain product edit omits all prices', async ({ page }) => {
     sku: 'COST-72',
     status: 'warehouse',
     categoryId: 5,
-    supplierId: 2,
     mainImageMediaId: 1,
     mainImageMediaIds: [1],
     mainImageUrls: ['/test-product.png'],
@@ -1294,7 +1296,6 @@ test('supply-chain edit saves selling product information without a shelf field 
     status: 'selling',
     sourceStatus: 'selling',
     categoryId: 5,
-    supplierId: 2,
     mainImageMediaId: 1,
     videoMediaId: 2,
     detail: '<p>商品详情</p>',
@@ -2160,7 +2161,6 @@ async function openSpecConversionFixture(
     }),
     id: 95,
     categoryId: 5,
-    supplierId: 2,
     name: '规格转换商品',
     status: versionOptions?.status ?? 'warehouse',
     sourceStatus: versionOptions?.status ?? 'warehouse',
@@ -2676,7 +2676,6 @@ for (const failSecond of [false, true]) {
       stateOperatorName: '旧操作人',
       stateOperatedAt: '2026-10-01T01:00:00.000000Z',
       categoryId: 5,
-      supplierId: 2,
       totalStock: 1,
       attributes: [],
       variants: [{ id: id * 10, variantLabel: '单规格', displayMode: 'single', stock: 1, costPrice: 10 }],
@@ -2797,7 +2796,6 @@ test('empty publish reports every existing field once and locates the cover; edi
     '请上传视频',
     '请输入宝贝详情',
     '请输入商品名称',
-    '请选择供应商',
     '请创建销售规格',
   ]) {
     await expect(form.getByText(message, { exact: true })).toHaveCount(1);
@@ -2876,11 +2874,7 @@ for (const submittedBeforeCreation of [false, true]) {
     for (const name of ['成品现货', '餐桌', '石材餐桌', '奢石餐桌'])
       await picker.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: '确认，下一步' }).click();
-    const supplierLabel = page.locator('.supplier-form .t-form__label');
-    await expect(supplierLabel).toHaveClass(/t-form__label--required/);
-    expect(
-      await supplierLabel.locator('label').evaluate((element) => getComputedStyle(element, '::before').content),
-    ).toContain('*');
+    await expect(page.locator('.form-shell .t-form__label').filter({ hasText: '供应商' })).toHaveCount(0);
     const submit = page
       .locator('.form-shell .form-submit-bar')
       .getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true });
@@ -2976,7 +2970,7 @@ for (const submittedBeforeCreation of [false, true]) {
 }
 
 for (const client of ['supply-chain']) {
-  test(`${client} supplier title has a native required prefix without marking the query supplier`, async ({ page }) => {
+  test(`${client} independent product list and publish form have no supplier controls`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('zdm-admin-token', 'dev-token'));
     await installFinishedMocks(page, client);
     await page.goto(
@@ -2985,21 +2979,16 @@ for (const client of ['supply-chain']) {
       ),
     );
     const queryLabel = page.locator('.zdm-admin-filter-form .t-form__label').filter({ hasText: '供应商' });
-    await expect(queryLabel).not.toHaveClass(/t-form__label--required/);
+    await expect(queryLabel).toHaveCount(0);
     await page.getByRole('button', { name: '发布商品', exact: true }).click();
     const picker = page.getByTestId('finished-category-picker');
     for (const name of ['成品现货', '餐桌', '石材餐桌', '奢石餐桌'])
       await picker.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: '确认，下一步' }).click();
-    const label = page.locator('.supplier-form .t-form__label');
-    await expect(label).toHaveClass(/t-form__label--required/);
-    const mark = await label.locator('label').evaluate((element) => ({
-      content: getComputedStyle(element, '::before').content,
-      color: getComputedStyle(element, '::before').color,
-      expected: getComputedStyle(element).getPropertyValue('--td-error-color'),
-    }));
-    expect(mark.content).toContain('*');
-    expect(mark.color).not.toBe('rgba(0, 0, 0, 0)');
+    const form = page.locator('.form-shell');
+    await expect(form).toBeVisible();
+    await expect(form.getByPlaceholder('请选择供应商')).toHaveCount(0);
+    await expect(form.locator('.t-form__label').filter({ hasText: '供应商' })).toHaveCount(0);
   });
 }
 
@@ -3019,7 +3008,6 @@ test('supply pricing batch drawer uses native footer and cancel keeps specificat
     id: 1,
     name: '抽屉规范测试商品',
     categoryId: 5,
-    supplierId: 2,
     status: 'warehouse',
     sourceStatus: 'selling',
     totalStock: 1,
@@ -3145,7 +3133,6 @@ test('supply pricing retains readonly specifications without creation or editing
     id: 1,
     name: '运营规格只读回归商品',
     categoryId: 5,
-    supplierId: 2,
     status: 'warehouse',
     sourceStatus: 'selling',
     totalStock: 1,

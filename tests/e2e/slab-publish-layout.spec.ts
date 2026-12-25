@@ -54,7 +54,7 @@ test('发布直接进入三段整页表单，导航固定且返回保留列表�
   });
   expect(frame).toEqual({ width: '110px', height: '110px', radius: '3px', border: 'dashed' });
   const sales = form.locator('#slab-product-sales');
-  await expect(sales.locator('.t-form__label')).toHaveText([/供应商/, /荒料编号/, /大板编号/]);
+  await expect(sales.locator('.t-form__label')).toHaveText([/荒料编号/, /大板编号/]);
   await expect(sales.locator('.t-form-item__cost')).toHaveCount(0);
   await expect(sales.getByRole('switch')).toHaveCount(0);
   await expect(sales.locator('.price-editor')).toHaveCount(0);
@@ -79,18 +79,18 @@ test('缺少必填媒体时回到图文描述并保留已填内容', async ({ pa
   const form = page.locator('.slab-publish-page');
   await form.getByRole('link', { name: '销售信息', exact: true }).click();
   await form.locator('.t-form-item__sku').getByRole('textbox').fill('KEEP-SLAB-01');
-  const originalSupplierOffset = await form
-    .locator('.t-form-item__supplier')
+  const originalBlockOffset = await form
+    .locator('.t-form-item__blockNo')
     .evaluate((element) => element.getBoundingClientRect().top - element.closest('form')!.getBoundingClientRect().top);
   await form.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect(form.locator('.t-form-item__cost')).toHaveCount(0);
   expect(
     await form
-      .locator('.t-form-item__supplier')
+      .locator('.t-form-item__blockNo')
       .evaluate(
         (element) => element.getBoundingClientRect().top - element.closest('form')!.getBoundingClientRect().top,
       ),
-  ).toBe(originalSupplierOffset);
+  ).toBe(originalBlockOffset);
   await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
   await expect(form.getByRole('link', { name: '图文描述', exact: true })).toHaveAttribute('aria-current', 'location');
   await expect(form.locator('.admin-media-upload--invalid').first()).toBeInViewport();
@@ -104,7 +104,6 @@ test('缺少必填媒体时回到图文描述并保留已填内容', async ({ pa
     ['length', '请输入长度'],
     ['width', '请输入宽度'],
     ['height', '请输入高度'],
-    ['supplier', '请选择供应商'],
     ['blockNo', '请输入荒料编号'],
   ]) {
     const item = form.locator(`.t-form-item__${field}`);

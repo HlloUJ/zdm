@@ -378,7 +378,6 @@ const finishedProducts = [
   {
     id: 1,
     categoryId: 2,
-    supplierId: 2,
     name: '意式轻奢岩板餐桌',
     sku: 'FP-20260727-001',
     publisherType: 'platform',
@@ -420,7 +419,6 @@ const slabVarieties = [
 const slabs = [
   {
     id: 6,
-    supplierId: 1,
     varietyId: 1,
     name: '雪花白大板 06',
     serialNo: 'SLAB-E2E-006',
@@ -439,7 +437,6 @@ const slabs = [
   },
   {
     id: 7,
-    supplierId: 1,
     varietyId: 1,
     name: '回收站大板 07',
     serialNo: 'SLAB-E2E-007',
@@ -456,7 +453,6 @@ const slabs = [
   },
   {
     id: 8,
-    supplierId: 1,
     varietyId: 1,
     name: '回收站大板 08',
     serialNo: 'SLAB-E2E-008',
@@ -736,15 +732,6 @@ export async function installAdminApiMocks(page: Page) {
           description: item.name,
           status: item.status,
         })),
-      suppliers: suppliers
-        .filter(
-          (item) =>
-            item.status === 'enabled' &&
-            item.supplyTypes.some(
-              (type) => type.status === 'enabled' && (type.code === 'slab' || type.name.trim() === '大板'),
-            ),
-        )
-        .map((item) => ({ id: item.id, label: item.name, status: item.status })),
       storeLevels: storeLevels
         .filter((item) => item.status === 'enabled')
         .map((item) => ({ id: item.id, label: item.name, status: item.status })),

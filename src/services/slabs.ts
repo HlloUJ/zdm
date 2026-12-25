@@ -46,7 +46,6 @@ export interface SlabRecord extends PricingProgress, WarehouseEntryInformation {
   sourceOffShelfRecords?: SlabOffShelfRecord[];
   stock?: number;
   id: number;
-  supplierId?: number;
   varietyId?: number;
   originId?: number;
   textureId?: number;
@@ -71,7 +70,6 @@ export interface SlabRecord extends PricingProgress, WarehouseEntryInformation {
   createdByAccountId?: number;
   originName?: string;
   varietyName?: string;
-  supplierName?: string;
   lengthMm?: number;
   widthMm?: number;
   thicknessMm?: number;
@@ -98,7 +96,6 @@ export interface SlabRecord extends PricingProgress, WarehouseEntryInformation {
 
 export interface SlabPayload {
   stock?: number;
-  supplierId?: number;
   varietyId?: number;
   originId?: number;
   textureId?: number;
@@ -152,7 +149,6 @@ export interface SlabPublishOptions {
   textures: SlabPublishOption[];
   colorCategories: SlabPublishColorCategoryOption[];
   grades: SlabPublishOption[];
-  suppliers: SlabPublishOption[];
   storeLevels: SlabPublishOption[];
 }
 

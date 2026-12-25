@@ -8,7 +8,6 @@ public record SlabPublishOptions(
     List<SlabPublishOption> textures,
     List<SlabPublishColorCategoryOption> colorCategories,
     List<SlabPublishOption> grades,
-    List<SlabPublishOption> suppliers,
     List<SlabPublishOption> storeLevels) {
   public SlabPublishOptions {
     varieties = List.copyOf(varieties);
@@ -16,7 +15,6 @@ public record SlabPublishOptions(
     textures = List.copyOf(textures);
     colorCategories = List.copyOf(colorCategories);
     grades = List.copyOf(grades);
-    suppliers = List.copyOf(suppliers);
     storeLevels = List.copyOf(storeLevels);
   }
 }

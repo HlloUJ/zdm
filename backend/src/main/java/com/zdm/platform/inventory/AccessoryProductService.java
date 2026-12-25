@@ -119,7 +119,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       products.forEach(p -> p.presentSupplyChanges(history.getOrDefault(p.getId(), List.of())));
     }
     CatalogPricing.attach(jdbcTemplate, SPEC_KIND.key, products);
-    return stateActivities.attach("accessory","supply-chain",supplierNames.attach(listDetails.attach(products)));
+    return stateActivities.attach("accessory","supply-chain",listDetails.attach(products));
   }
 
   AccessoryProduct lockPricing(Long id) {
@@ -271,7 +271,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
       CatalogSpecChanges.validateSavedVariants(existing.getVariants(),product.getVariants(),existing.getSpecDimensions(),product.getSpecDimensions());
     }
     SupplyAvailability.normalize(product.getVariants(), existing.getVariants());
-    writeValidator.validateAndNormalize(product, existing.getSupplierId());
+    writeValidator.validateAndNormalize(product);
     specChanges.restoreReferencedSkus(SPEC_KIND, id, existing.getVariants(), product.getVariants(), existing.getSpecDimensions());
     boolean updatedSku = (existing.isFirstShelved()
         && CatalogSpecChanges.updatedExistingSku(existing.getVariants(), product.getVariants()))
@@ -543,14 +543,10 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     mediaReferenceService.replace(MEDIA_DOMAIN, product.getId(), media);
   }
 
-  @org.springframework.beans.factory.annotation.Autowired
-  private CatalogSupplierNames supplierNames;
-
   private AccessoryProduct attachDetails(AccessoryProduct product) {
     if (product == null) {
       return null;
     }
-    supplierNames.attach(List.of(product));
     attachCatalogContent(product);
     product.setMarkupPrices(priceService.listPrices(product.getId()));
     product.setGuidePrices(guidePriceService.listPrices(product.getId()));

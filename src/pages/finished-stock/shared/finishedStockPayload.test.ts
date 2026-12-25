@@ -10,7 +10,6 @@ describe('legacy values in a version-bound source product', () => {
     totalStock: 1,
     form: {
       name: '商品',
-      supplier: '供应商',
       brand: '',
       model: '',
       style: '',
@@ -54,6 +53,7 @@ describe('legacy values in a version-bound source product', () => {
   });
   it('keeps a stored empty entry and does not manufacture a formerly absent SKU field', () => {
     const payload = buildFinishedProductPayload(context);
+    expect(payload).not.toHaveProperty('supplierId');
     expect(payload.attributes).toEqual([{ attributeId: 53, attributeName: '旧数字', value: '' }]);
     expect(payload.variants[0]?.salesAttributes).toEqual({});
   });

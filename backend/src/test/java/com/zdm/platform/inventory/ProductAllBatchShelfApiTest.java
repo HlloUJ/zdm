@@ -71,8 +71,6 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT IGNORE INTO slab_color_categories(id,name) VALUES(99590,'批量色系分类')");
     jdbc.update("INSERT IGNORE INTO slab_colors(id,category_id,name) VALUES(99590,99590,'批量色系')");
     jdbc.update("INSERT IGNORE INTO slab_grades(id,code,name) VALUES(99590,'BATCH','批量等级')");
-    jdbc.update("INSERT IGNORE INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99090,'批量供应商','platform',0,1)");
-    jdbc.update("INSERT IGNORE INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99090,1),(99090,2),(99090,3)");
     jdbc.update("INSERT INTO slab_guide_price_settings(id,price_coefficient) VALUES(1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     for (String kind : List.of("finished", "accessory")) {
       jdbc.update("INSERT IGNORE INTO product_categories(id,name,scope,created_by_account_id) VALUES(?, '批量分类',?,1)", "finished".equals(kind) ? 99091 : 99092, kind);
@@ -98,7 +96,7 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
   private long ready(String resource, int quantity, boolean allowOversell) throws Exception {
     identity("supply-chain","all",List.of("all"));
     ObjectNode payload=json.createObjectNode();
-    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
+    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
       payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {

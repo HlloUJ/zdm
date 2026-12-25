@@ -93,16 +93,6 @@
                             />
                           </template> </t-select-input
                       ></t-form-item>
-                      <t-form-item label="供应商">
-                        <t-select
-                          :value="currentFilter.supplier"
-                          clearable
-                          placeholder="请选择供应商"
-                          @change="updateManagementListFilter('supplier', String($event || ''))"
-                        >
-                          <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
-                        </t-select>
-                      </t-form-item>
                     <t-form-item label="定价状态">
                       <t-select v-model="currentFilter.pricingStatus" clearable placeholder="请选择定价状态">
                         <t-option value="" label="全部" />
@@ -196,12 +186,9 @@
                         :status="activeTab === 'all' ? row.status : undefined"
                       />
                     </template>
-                    <template #supplier="{ row }">
-                      <div class="tenant-cell">
-                        <span>{{ row.supplier }}</span>
-                        <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->
-                        <span class="store-text">平台仓</span>
-                      </div>
+                    <template #warehouse>
+                      <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->
+                      <span class="store-text">平台仓</span>
                     </template>
                     <template #createdAt="{ row }">{{ formatDateTime(row.createdAt) }}</template>
                     <template #warehouseEntry="{ row }"><WarehouseEntryInformation :entry="row" /></template>
@@ -387,18 +374,6 @@
                   </t-form>
                 </div>
               </section>
-              <t-form class="supplier-form" :data="productForm" label-width="100px" colon>
-                <t-form-item label="供应商" required-mark>
-                  <t-select
-                    v-bind="productFieldErrors.field('supplierId', requiredFieldFeedback(productForm.supplier, '供应商', submitAttempted, true))"
-                    v-model="productForm.supplier"
-                    clearable
-                    placeholder="请选择供应商"
-                  >
-                    <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
-                  </t-select>
-                </t-form-item>
-              </t-form>
             </AdminSectionCard>
 
             <AdminSectionCard id="finished-product-sales" class="form-section" aria-label="销售信息">
@@ -1199,7 +1174,6 @@ import { type ProductCategoryRecord } from '@/services/productCategories';
 import { type FinishedProductTemplateAttribute } from '@/services/finishedProducts';
 const { listFinishedProductTemplateAttributes } = commodity.products;
 import { type ProductAttributeRecord } from '@/services/productAttributes';
-import { type SupplierRecord } from '@/services/suppliers';
 import ProductDetail from '../management/components/ProductDetail.vue';
 import FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
@@ -1426,7 +1400,6 @@ const refreshVisibleProductTemplate = () => {
     });
 };
 watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });
-const productSuppliers = ref<SupplierRecord[]>([]);
 const dataItems = ref<StockItem[]>([]);
 const shelfErrors = reactive<Record<number, string>>({});
 const categoryCascaderOptions = computed<CategoryCascaderOption[]>(() => {
@@ -1503,7 +1476,6 @@ const defaultFilter = (): FilterState => ({
   pricingStatus: '', productStatus: '',
   keyword: '',
   category: '',
-  supplier: '',
 });
 const filters = reactive<Record<StockTab, FilterState>>({
   all: defaultFilter(),
@@ -1527,7 +1499,6 @@ const paginations = reactive<Record<StockTab, PaginationState>>({
   recycle: { current: 1, pageSize: 10 },
 });
 const createEmptyProductForm = (): ProductForm => ({
-  supplier: '',
   name: '',
   brand: '',
   model: '',
@@ -1749,14 +1720,6 @@ const confirmAction = computed(() => {
   };
   return actionMap[confirmState.type];
 });
-const isFinishedSupplyType = (type: SupplierRecord['supplyTypes'][number]) =>
-  type.status !== 'disabled' &&
-  (type.code === commodity.scope || type.name === commodity.shortLabel || type.name === commodity.label);
-const supplierOptions = computed(() => {
-  return productSuppliers.value
-    .filter((supplier) => supplier.status !== 'disabled' && supplier.supplyTypes.some(isFinishedSupplyType))
-    .map((supplier) => supplier.name);
-});
 const countByStatus = computed<Record<StockTab, number>>(() => ({
   all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))
     .length,
@@ -1779,13 +1742,6 @@ const categoryPathById = (categoryId?: number) => {
   }
   return names.length ? names.join(' / ') : '未分类';
 };
-const supplierNameById = (supplierId?: number) =>
-  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');
-const supplierIdByName = (name: string) =>
-  productSuppliers.value.find((supplier) => supplier.name === name && supplier.status !== 'disabled')?.id ??
-  productSuppliers.value.find(
-    (supplier) => supplier.supplyTypes.some(isFinishedSupplyType) && supplier.status !== 'disabled',
-  )?.id;
 const formatPriceRange = (guidePrice?: number) => {
   const value = Number(guidePrice ?? 0);
   return value > 0 ? `￥${value.toFixed(2)}` : '-';
@@ -1819,12 +1775,9 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
     attributeTemplateSnapshot: record.attributeTemplateSnapshot,
     attributeDisplayOrder: record.attributeDisplayOrder,
     categoryId: record.categoryId,
-    supplierId: record.supplierId,
     category: categoryPathById(record.categoryId),
     stock: record.totalStock ?? 0,
-    supplier: record.supplierName ?? supplierNameById(record.supplierId),
     publisherType,
-    isExternalSupplier: Boolean(record.supplierId),
     guidePrice: record.guidePrice,
     guidePrices: record.guidePrices,
     markupPrices: record.markupPrices,
@@ -1851,7 +1804,6 @@ const toProductPayload = (
     templateVersionId: nextItem.templateVersionId,
     templateRevision: nextItem.templateRevision,
     categoryId: nextItem.categoryId,
-    supplierId: nextItem.supplierId,
     name: nextItem.name,
     sku: nextItem.code,
     mainImageMediaId: nextItem.mainImageMediaId!,
@@ -1884,7 +1836,6 @@ const loadInventoryData = async () => {
     productCategories.value = options.categories;
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
-    productSuppliers.value = options.suppliers;
     dataItems.value = products.map(toStockItem);
     selectedKeys.value = [];
   } catch (error) {
@@ -2036,7 +1987,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const base: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
-    { colKey: 'supplier', title: '供应商', width: 180 },
+    { colKey: 'warehouse', title: '仓库', width: 180 },
     pricingColumn,
     ...(activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)
@@ -2046,7 +1997,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });
   }
   if (activeTab.value === 'warehouse' || activeTab.value === 'all') {
-    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {
+    base.splice(base.findIndex((column) => column.colKey === 'warehouse') + 1, 0, {
       colKey: 'warehouseEntry',
       title: '入库类型 / 详细说明',
       minWidth: 240,
@@ -2181,7 +2132,7 @@ const handleManagementRowButton = (action: string, row: StockItem) => {
 const handleTabChange = () => {
   selectedKeys.value = [];
 };
-const updateManagementListFilter = (field: 'keyword' | 'supplier', value: string) => {
+const updateManagementListFilter = (field: 'keyword', value: string) => {
   currentFilter.value[field] = value;
 };
 const handleSearch = () => {
@@ -2457,7 +2408,6 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
     productForm.name = row.name;
     productForm.merchantCode = row.code;
     productForm.totalStock = row.stock;
-    productForm.supplier = row.supplier;
     productForm.detail = row.detail;
     row.attributes.forEach((attribute) => {
       productForm[`attribute_${attribute.attributeId}`] = attribute.value;
@@ -2909,7 +2859,6 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     form: productForm,
     specRows: specRows.value,
     categoryId: selectedCategoryId.value,
-    supplierId: supplierIdByName(productForm.supplier),
     mainImageMediaId: mainImageMedia.value!.mediaId!,
     mainImageMediaIds: mainImages.value.map((image) => image.mediaId!),
     videoMediaId: videoMedia.value!.mediaId!,
@@ -2961,7 +2910,6 @@ const productFieldErrors = useBoundServerFields(formPageVisible, productFormRoot
   ...(formPageMode.value === 'create' ? { categoryId: selectedCategoryId.value } : {}),
   name: productForm.name,
   detail: productForm.detail,
-  supplierId: productForm.supplier,
   mainImageMediaIds: mainImageSlots.value.map(item => item?.mediaId),
   videoMediaId: videoMedia.value?.mediaId,
   variants: specRows.value,

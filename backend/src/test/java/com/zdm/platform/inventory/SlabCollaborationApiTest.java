@@ -299,14 +299,13 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO slab_markup_configurations (id,store_level_id,name,price_coefficient,sort_order,status,legacy_seeded) VALUES (99609,99609,'停用四级',1.4,1,'enabled',false)");
     fixture("warehouse", "warehouse", true, 1L);
     jdbc.update("INSERT INTO slab_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99609,'上架测试供应商','platform',0)");
     jdbc.update("INSERT INTO slab_color_categories (id,name) VALUES (99609,'上架测试色系')");
     jdbc.update("INSERT INTO slab_colors (id,category_id,name) VALUES (99609,99609,'上架测试颜色')");
     jdbc.update("INSERT INTO slab_grades (id,code,name) VALUES (99609,'TEST','上架测试等级')");
     for (long mediaId : List.of(99701L, 99702L, 99703L)) {
       jdbc.update("INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code,status) VALUES (?,UUID(),?,'image','image/png','supply-chain','active')", mediaId, "disabled-level-" + mediaId);
     }
-    jdbc.update("UPDATE slab_inventory SET supplier_id=(SELECT MIN(id) FROM suppliers),variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=(SELECT MIN(id) FROM slab_colors),grade_id=(SELECT MIN(id) FROM slab_grades),length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703 WHERE id=99601");
+    jdbc.update("UPDATE slab_inventory SET variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=(SELECT MIN(id) FROM slab_colors),grade_id=(SELECT MIN(id) FROM slab_grades),length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703 WHERE id=99601");
     if (historicalPrice) {
       jdbc.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source,source_configuration_id) VALUES (99601,99609,'停用四级',1.2,10,12,'auto',99609)");
     }
@@ -336,15 +335,13 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     fixture("warehouse", "warehouse", true, 1L);
     jdbc.update("DELETE FROM slab_guide_price_settings");
     jdbc.update("DELETE FROM slab_markup_configurations");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99609,'上架测试供应商','platform',0)");
-    jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id,supply_type_id) VALUES (99609,1)");
     jdbc.update("INSERT INTO slab_color_categories (id,name) VALUES (99609,'上架测试色系')");
     jdbc.update("INSERT INTO slab_colors (id,category_id,name) VALUES (99609,99609,'上架测试颜色')");
     jdbc.update("INSERT INTO slab_grades (id,code,name) VALUES (99609,'TEST','上架测试等级')");
     for (long mediaId : List.of(99701L, 99702L, 99703L)) {
       jdbc.update("INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code,status) VALUES (?,UUID(),?,'image','image/png','supply-chain','active')", mediaId, "unpriced-slab-" + mediaId);
     }
-    jdbc.update("UPDATE slab_inventory SET supplier_id=99609,variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=(SELECT MIN(id) FROM slab_colors),grade_id=(SELECT MIN(id) FROM slab_grades),length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703 WHERE id=99601");
+    jdbc.update("UPDATE slab_inventory SET variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=(SELECT MIN(id) FROM slab_colors),grade_id=(SELECT MIN(id) FROM slab_grades),length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703 WHERE id=99601");
     identity("supply-chain", "all", "all");
     assertThatThrownBy(() -> lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "selling"))
         .hasMessageContaining("商品定价未完成");
@@ -530,15 +527,13 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     jdbc.update("UPDATE stores SET store_level_id=NULL");
     jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO slab_guide_price_settings (id,price_coefficient) VALUES (1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
-    jdbc.update("INSERT INTO suppliers (id,name,status,owner_scope,owner_id) VALUES (99609,'失效回归供应商','enabled','platform',0)");
-    jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id,supply_type_id) VALUES (99609,1)");
     jdbc.update("INSERT INTO slab_color_categories (id,name) VALUES (99609,'失效回归色系')");
     jdbc.update("INSERT INTO slab_colors (id,category_id,name) VALUES (99609,99609,'失效回归颜色')");
     jdbc.update("INSERT INTO slab_grades (id,code,name) VALUES (99609,'TEST','失效回归等级')");
     for (long mediaId : List.of(99701L, 99702L, 99703L)) {
       jdbc.update("INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code,status) VALUES (?,UUID(),?,'image','image/png','supply-chain','active')", mediaId, "invalid-slab-" + mediaId);
     }
-    jdbc.update("UPDATE slab_inventory SET supplier_id=99609,variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=99609,grade_id=99609,length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703,guide_price=20 WHERE id=99601");
+    jdbc.update("UPDATE slab_inventory SET variety_id=(SELECT MIN(id) FROM slab_varieties),origin_id=(SELECT MIN(id) FROM slab_origins),texture_id=(SELECT MIN(id) FROM slab_textures),color_id=99609,grade_id=99609,length_mm=2000,width_mm=1800,thickness_mm=20,main_image_media_id=99701,scan_image_media_id=99702,design_image_media_id=99703,guide_price=20 WHERE id=99601");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99609,'失效价格级别',1,'enabled')");
     jdbc.update("INSERT INTO slab_markup_configurations (id,store_level_id,name,price_coefficient,sort_order,status,legacy_seeded) VALUES (99609,99609,'失效价格配置',1.4,1,'enabled',false)");
     jdbc.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source) VALUES (99601,99609,'失效价格级别',9,10,90,'manual')");

@@ -566,9 +566,8 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     // Loaded under the business lock and data scope check: these are existing references,
     // not newly selected uploads owned by the current operating client.
     validateMedia(inventory, inventory);
-    referenceCatalog.validateShelfReferences(inventory);
-    if (inventory.getSupplierId() == null
-        || inventory.getVarietyId() == null
+    referenceCatalog.validateSelectableReferences(inventory, null);
+    if (inventory.getVarietyId() == null
         || inventory.getOriginId() == null
         || inventory.getTextureId() == null
         || inventory.getColorId() == null

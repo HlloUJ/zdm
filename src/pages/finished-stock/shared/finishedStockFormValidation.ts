@@ -124,7 +124,6 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
       tab: 'base',
       message: `请填写${missingAttribute?.label ?? '必填商品属性'}`,
     },
-    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },
     { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },
     { valid: specRows.length > 0, tab: 'sales', message: input.editingProduct ? '至少保留一个规格' : '请创建销售规格' },
     {

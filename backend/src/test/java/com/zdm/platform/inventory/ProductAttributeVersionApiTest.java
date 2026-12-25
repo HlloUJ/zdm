@@ -54,8 +54,6 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
   private ObjectNode fixture(String scope) throws Exception {
     identity("supply-chain");
     jdbc.update("INSERT INTO product_categories(id,name,scope,created_by_account_id) VALUES(99010,'版本类目',?,1)",scope);
-    jdbc.update("INSERT INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99010,'版本供应商','platform',0,1)");
-    jdbc.update("INSERT INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99010,?)","finished".equals(scope)?2:3);
     jdbc.update("UPDATE stores SET store_level_id=NULL");
     jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO product_attributes(id,scope,name,value_type,attribute_role) VALUES(53,'shared','历史数字','number','product'),(57,'shared','历史销售名称','select','sales')");
@@ -64,7 +62,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
          {"attributeId":57,"name":"历史销售名称","attributeRole":"sales","valueType":"select","requiredFlag":true,"sortOrder":2,"options":[{"value":"旧选项"}]}]
         """);
     var p=(ObjectNode)json.readTree("""
-        {"categoryId":99010,"supplierId":99010,"name":"版本商品","detail":"<p>版本资料</p>","status":"warehouse",
+        {"categoryId":99010,"name":"版本商品","detail":"<p>版本资料</p>","status":"warehouse",
          "templateVersionId":99011,"templateRevision":2,"attributeDisplayOrder":{"product":["53"],"sales":["attribute_57"]},
          "attributes":[{"attributeId":53,"attributeName":"历史数字","value":"12"}],
          "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_57":"旧选项"},"stock":3}]}

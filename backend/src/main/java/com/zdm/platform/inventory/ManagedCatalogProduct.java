@@ -36,8 +36,6 @@ public abstract class ManagedCatalogProduct extends BaseEntity implements StateA
   public int getPricedCount() { return pricedCount; }
 
   protected abstract Integer inventoryQuantity();
-  public abstract Long getSupplierId();
-  public abstract void setSupplierName(String value);
 
   public String effectiveState(boolean supply) {
     if (Integer.valueOf(0).equals(inventoryQuantity())) { return "soldOut"; }

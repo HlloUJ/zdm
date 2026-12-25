@@ -14,7 +14,6 @@ export interface FilterState {
   texture: string;
   color: string;
   grade: string;
-  supplier: string;
 }
 export interface OperationLogFilterState {
   keyword: string;
@@ -71,7 +70,6 @@ export interface SlabItem extends PricingProgress, WarehouseEntryInformation {
   blockNo?: string;
   sourceOffShelfRecords?: SlabOffShelfRecord[];
   id: number;
-  supplierId?: number;
   varietyId?: number;
   originId?: number;
   textureId?: number;
@@ -94,7 +92,6 @@ export interface SlabItem extends PricingProgress, WarehouseEntryInformation {
   texture: string;
   color: string;
   grade: string;
-  tenant: string;
   store: string;
   publisherType: SlabPublisherType;
   createdByName: string;
@@ -139,7 +136,6 @@ export interface ProductForm {
   corner3Width: string;
   corner4Length: string;
   corner4Width: string;
-  supplier: string;
   cost: string;
   stock: string;
   blockNo: string;
@@ -189,7 +185,6 @@ export const makeFilterState = (): FilterState => ({
   texture: '',
   color: '',
   grade: '',
-  supplier: '',
 });
 export const makeProductForm = (): ProductForm => ({
   variety: '',
@@ -209,7 +204,6 @@ export const makeProductForm = (): ProductForm => ({
   corner3Width: '',
   corner4Length: '',
   corner4Width: '',
-  supplier: '',
   cost: '',
   stock: '1',
   blockNo: '',

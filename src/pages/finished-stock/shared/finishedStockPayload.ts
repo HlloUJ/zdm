@@ -17,7 +17,6 @@ interface ProductPayloadContext {
   form: ProductForm;
   specRows: SpecRow[];
   categoryId?: number;
-  supplierId?: number;
   mainImageMediaId: number;
   mainImageMediaIds: number[];
   videoMediaId: number;
@@ -62,7 +61,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
   return {
     ...(deletedSpecDrafts?.length ? { deletedSpecDrafts } : {}),
     categoryId: context.categoryId,
-    supplierId: context.supplierId,
     name: context.form.name.trim(),
     sku: context.form.merchantCode.trim(),
     mainImageMediaId: context.mainImageMediaId,
