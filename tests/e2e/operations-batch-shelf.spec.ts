@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickOpenedDialogConfirmation } from './dialog-confirmation';
+import { clickOpenedDialogConfirmation, waitForOpenedDialog } from './dialog-confirmation';
 import { installAdminApiMocks } from './admin-api-mocks';
 import { installAdminApiMocks as installAccessoryApiMocks } from './accessory-api-mocks';
 const surfaces = [
@@ -84,8 +84,9 @@ for (const surface of surfaces)
       await main.locator('thead .t-checkbox__input').click();
       await main.getByRole('button', {name:'批量下架', exact:true}).click();
       const dialog = page.locator('.t-dialog:visible');
+      await waitForOpenedDialog(dialog);
       await dialog.locator('.t-select').click();
-      await page.getByText('价格调整',{exact:true}).last().click();
+      await page.locator('.t-select-option:visible').getByText('价格调整', { exact: true }).click();
       await clickOpenedDialogConfirmation(dialog,'确认批量下架');
       if (partial) await expect(page.locator('.zdm-admin-feedback')).toContainText('72 商品状态已变化');
       await expect(main.getByText('批量商品71',{exact:true})).toHaveCount(0);
