@@ -43,10 +43,12 @@ export function registerOperationsSpecChangeCase(
     const guide = row.locator('.price-pair').first();
     const level = row.locator('.price-pair').last();
     const expectManualPrices = async () => {
-      await expect(guide.getByPlaceholder('请输入系数')).toHaveValue('1.15');
-      await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
-      await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
-      await expect(level.getByText('约', { exact: true })).toBeVisible();
+      await expect(row.locator('.price-pair')).toHaveCount(2);
+      for (const cell of [guide, level]) {
+        await expect(cell.getByPlaceholder('请输入系数')).toHaveValue('1.15');
+        await expect(cell.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
+        await expect(cell.getByText('约', { exact: true })).toHaveCount(0);
+      }
     };
     await expectManualPrices();
     const save = page.locator('.form-submit-bar').getByRole('button',{name:'确认保存'});
@@ -60,11 +62,29 @@ export function registerOperationsSpecChangeCase(
     await guide.getByPlaceholder('请输入系数').fill('1.2');
     await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1560.00');
     await expect(guide.getByText('约', { exact: true })).toHaveCount(0);
-    await expect(level.getByText('约', { exact: true })).toBeVisible();
+    await expect(level.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
+    await expect(level.getByText('约', { exact: true })).toHaveCount(0);
     await save.click();
     await expect(edit).toBeVisible();
     expect(product.markupPrices).toMatchObject([{price:1500},{price:1500,priceCoefficient:1.15}]);
     expect(product.guidePrices).toMatchObject([{price:1500},{price:1560,priceCoefficient:1.2}]);
+    await edit.click();
+    const price = level.getByPlaceholder('请输入价格');
+    const coefficient = level.getByPlaceholder('请输入系数');
+    await price.fill('2');
+    await price.blur();
+    await expect(coefficient).toHaveValue('0.00');
+    await expect(level.getByText('约', { exact: true })).toHaveCount(0);
+    await save.click();
+    await expect(edit).toBeVisible();
+    expect(product.markupPrices).toMatchObject([{ price: 1500 }, { price: 2, priceCoefficient: 0, priceSource: 'manual' }]);
+    await edit.click();
+    await expect(price).toHaveValue('2.00');
+    await expect(coefficient).toHaveValue('0.00');
+    await expect(level.getByText('约', { exact: true })).toHaveCount(0);
+    await coefficient.fill('1.25');
+    await expect(price).toHaveValue('1625.00');
+    await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1560.00');
   });
 
   for (const [title, makeFixture] of [

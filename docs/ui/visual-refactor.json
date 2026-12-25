@@ -4507,6 +4507,18 @@
           "after": "  submitted: boolean;\n  optional?: boolean;\n  approximate?: boolean;\n  disabled?: boolean;\n  formLayout?: boolean;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    :model-value=\"modelValue\"\n    v-bind=\"approximate ? { label: '约' } : {}\"\n",
+          "after": "    :model-value=\"modelValue\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "  optional?: boolean;\n  approximate?: boolean;\n  disabled?: boolean;\n",
+          "after": "  optional?: boolean;\n  disabled?: boolean;\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -7104,6 +7116,18 @@
           "after": "                            v-model=\"row.guideCoefficient\"\n",
           "task": "068",
           "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n                              :approximate=\"approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ]
     },
@@ -19352,6 +19376,18 @@
           "after": "                    v-model=\"productForm.guideRatio\"\n",
           "task": "068",
           "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ],
       "approvedPlaceholderPatches": [
