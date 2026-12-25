@@ -228,13 +228,28 @@ try {
   await choosePage(2).click();
   assert.deepEqual(await ids(), order.slice(10, 20));
   assert.equal(await page.locator('[data-product="100028"]').count(), 2);
-  await choosePage(1).click();
-  assert.deepEqual(await ids(), order.slice(0, 10));
   async function chooseSize(size) {
     await pagination.locator('.t-select').click();
-    await page.locator('.t-select-option:visible').filter({ hasText: String(size) }).first().click();
+    const options = page.locator('.t-select-option:visible');
+    // The native popup can reveal its options on different animation frames.
+    await options.nth(2).waitFor();
+    assert.deepEqual(await options.allInnerTexts(), ['10 条/页', '20 条/页', '50 条/页']);
+    await options.filter({ hasText: String(size) + ' 条/页' }).click();
+    await options.first().waitFor({ state: 'hidden' });
     await settle();
+    assert.equal(await pagination.locator('.t-pagination__select input').inputValue(), size + ' 条/页');
   }
+  async function checkPage(current, size) {
+    assert.equal(await pagination.locator('.t-pagination__number.t-is-current').innerText(), String(current));
+    assert.deepEqual(await ids(), order.slice((current - 1) * size, current * size));
+  }
+  await chooseSize(20);
+  await checkPage(2, 20);
+  await choosePage(10).click();
+  await chooseSize(50);
+  await checkPage(4, 50);
+  await choosePage(1).click();
+  await checkPage(1, 50);
   await chooseSize(20);
   assert.deepEqual(await ids(), order.slice(0, 20));
   assert.equal(await page.locator('.sheet-value').count(), 20 * (1 + lastField));
@@ -317,7 +332,12 @@ try {
       const index = td.cellIndex;
       const header = grid.querySelector('.t-table__affixed-header-elm thead tr');
       const rows = [...grid.querySelectorAll('tbody tr')];
-      const isGray = cell => getComputedStyle(cell).backgroundColor === 'rgb(243, 243, 243)';
+      const tint = getComputedStyle(td).backgroundColor;
+      const pixel = document.createElement('canvas').getContext('2d');
+      pixel.fillStyle = tint;
+      pixel.fillRect(0, 0, 1, 1);
+      if (pixel.getImageData(0, 0, 1, 1).data.join() !== '248,248,248,255') return false;
+      const isGray = cell => getComputedStyle(cell).backgroundColor === tint;
       return isGray(header.cells[index]) && [...td.parentElement.cells].every(isGray) &&
         rows.every(tr => isGray(tr.cells[index])) &&
         rows.filter(tr => isGray(tr.cells[0])).length === 1 &&
@@ -403,6 +423,10 @@ try {
   assert.ok(await active(199, lastField));
   await page.keyboard.press('ArrowRight');
   assert.ok(await active(199, lastField));
+  await chooseSize(20);
+  await checkPage(4, 20);
+  await chooseSize(50);
+  await checkPage(4, 50);
   await choosePage(1).click();
   await settle();
   await expanded.evaluate(el => el.scrollTop = el.scrollHeight);
@@ -436,7 +460,18 @@ try {
   assert.equal(await page.locator('.grid-box .t-table__affixed-header-elm').count(), 0);
   assert.equal(await page.locator('[data-active-row], [data-active-column]').count(), 0);
   console.log('鼠标、方向键与 Tab 的浅灰色行列高亮、跨页跟随和退出还原正常');
-  await page.locator('[aria-label="查看商品详情 861205"]').click();
+  const detailLink = page.locator('[aria-label="查看商品详情 861205"]');
+  const restingColor = await detailLink.evaluate(el => getComputedStyle(el).color);
+  await detailLink.hover();
+  const hover = await detailLink.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+    const css = getComputedStyle(el);
+    return { color: css.color, decoration: css.textDecorationLine, after: getComputedStyle(el, '::after').content };
+  });
+  assert.notEqual(hover.color, restingColor);
+  assert.equal(hover.decoration, 'none');
+  assert.equal(hover.after, 'none');
+  await detailLink.click();
   await detailView.waitFor();
   await page.waitForFunction(() => document.querySelector('.t-drawer__body .product-detail').getBoundingClientRect().right <= innerWidth);
   const detail = await detailView.innerText();
@@ -496,7 +531,7 @@ try {
   await page.locator('.sheet-search input').focus();
   await page.setViewportSize(viewport);
   await settle();
-  console.log('排序、缩略图、页内全屏、单规格商品详情、双向滚动和三种视口正常');
+  console.log('分页保持或回退页码、详情悬停变色无下划线、单规格详情及双向滚动正常');
   await search.fill('米色洞石');
   assert.equal(await all.count(), 3);
   await search.fill('100062');

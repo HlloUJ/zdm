@@ -51,7 +51,8 @@ const missingRows = computed(() => hits.value.filter(row => missing(saved.value[
 const visible = computed(() => mode.value === 'specs' ? missingRows.value : hits.value);
 const firstRow = computed(() => (current.value - 1) * pageSize.value);
 const pageRows = computed(() => visible.value.slice(firstRow.value, firstRow.value + pageSize.value));
-watch([query, mode, pageSize], () => { current.value = 1; });
+// AdminPagination keeps the current page when possible and clamps it on a size change.
+watch([query, mode], () => { current.value = 1; });
 watch(() => visible.value.length, count => {
   current.value = Math.min(current.value, Math.max(1, Math.ceil(count / pageSize.value)));
 });
@@ -287,7 +288,7 @@ onUnmounted(() => {
                       </div>
                     </template>
                     <template #actions="{ row }">
-                      <t-link size="small" theme="primary" :aria-label="'查看商品详情 ' + row.sku.id"
+                      <t-link size="small" :theme="buttonTheme('view')" hover="color" :aria-label="'查看商品详情 ' + row.sku.id"
                         @click="detail = sheetProductDetail(row, rows)">详情</t-link>
                     </template>
                   </t-table>
@@ -359,10 +360,11 @@ onUnmounted(() => {
 .grid-box :deep(.t-table__content::-webkit-scrollbar),
 .grid-box :deep(.t-table__affixed-header-elm::-webkit-scrollbar),
 .grid-box :deep(.t-table__scroll-bar-divider) { display: none; }
-/* Match the table's existing row hover, including the intersecting cell. */
+/* Subtler than the editable fields, with the same tint at the intersection. */
+.grid-box :deep(.t-table--hoverable tbody tr:hover),
 .sheet-board.expanded .grid-box :deep([data-active-row] > td),
 .sheet-board.expanded .grid-box :deep([data-active-column]) {
-  background-color: var(--td-bg-color-container-hover);
+  background-color: color-mix(in srgb, var(--td-bg-color-container-hover) 60%, var(--td-bg-color-container));
 }
 .grid-box :deep(.sheet-text:has(.sheet-value.blank)) {
   outline: 1px solid var(--td-error-color);
