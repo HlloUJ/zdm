@@ -66,9 +66,15 @@ public class MediaHistoryService {
         """, Long.class);
   }
 
+  private static final List<Integer> VIDEO_RETRY_MINUTES = List.of(5, 30, 120);
+  // A null deadline means stop only after a failed attempt.
+  private static final String VIDEO_DUE = """
+      (a.media_type <> 'video' OR a.history_preview_failures=0 OR a.history_preview_retry_at<=CURRENT_TIMESTAMP)
+      """;
+
   public List<Long> pendingPreviews() {
     return jdbc.queryForList("""
-        SELECT a.id FROM media_assets a WHERE (a.status <> 'deleted' OR (a.history_preview_state='ready'
+        SELECT a.id FROM media_assets a WHERE __DUE__ AND (a.status <> 'deleted' OR (a.history_preview_state='ready'
           AND EXISTS (SELECT 1 FROM media_assets p WHERE p.id=a.history_preview_media_id AND p.status<>'deleted')))
           AND EXISTS (SELECT 1 FROM media_references r WHERE r.media_id=a.id AND r.reference_kind='HISTORY'
             AND __SCOPE__ AND (a.history_preview_state IS NULL OR a.history_preview_state <> 'ready'
@@ -77,7 +83,7 @@ public class MediaHistoryService {
                   AND p.business_domain=r.business_domain AND p.business_id=r.business_id AND p.product_store_scope=r.product_store_scope
                   AND p.field_key=CONCAT(r.field_key,':preview') AND p.reference_kind='PREVIEW'))))
         ORDER BY a.updated_at, a.id LIMIT 100
-        """.replace("__SCOPE__", previewReferences.eligibleHistorySql()), Long.class);
+        """.replace("__DUE__", VIDEO_DUE).replace("__SCOPE__", previewReferences.eligibleHistorySql()), Long.class);
   }
 
   @Transactional
@@ -89,68 +95,113 @@ public class MediaHistoryService {
     if (source == null) { return; }
     boolean reuse = "ready".equals(source.getHistoryPreviewState());
     if ("deleted".equals(source.getStatus()) && !reuse) { return; }
-    try {
-      MediaAsset preview;
-      if (reuse) {
-        preview = assets.selectByIdForUpdate(source.getHistoryPreviewMediaId());
-        if (preview == null || "deleted".equals(preview.getStatus())) { return; }
-      } else {
-        MediaAsset input = source;
-        if ("video".equals(source.getMediaType())) {
-          List<Long> covers = jdbc.queryForList("SELECT id FROM media_assets WHERE derived_from_media_id=? AND media_type='image' AND status<>'deleted' ORDER BY id LIMIT 1", Long.class, mediaId);
-          if (covers.isEmpty()) {
-            throw new IllegalArgumentException("视频缺少可用封面，原文件继续保护");
-          }
-          input = assets.selectByIdForUpdate(covers.getFirst());
-        }
-        MediaStorageService.StoredMedia stored = storage.createHistoryPreview(input.getStorageKey());
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-          org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-              new org.springframework.transaction.support.TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                  if (status == STATUS_ROLLED_BACK) { storage.delete(stored.storageKey()); }
-                }
-              });
-        }
-        preview = new MediaAsset();
-        preview.setPublicId(stored.publicId());
-        preview.setStorageKey(stored.storageKey());
-        preview.setMediaType("image");
-        preview.setMimeType(stored.mimeType());
-        preview.setFileSize(stored.fileSize());
-        preview.setOriginalName(source.getOriginalName() + "-历史预览.jpg");
-        preview.setAccessLevel(source.getAccessLevel());
-        preview.setOwnerClientCode(source.getOwnerClientCode());
-        preview.setTenantId(source.getTenantId());
-        preview.setStoreId(source.getStoreId());
-        preview.setCreatedByAccountId(source.getCreatedByAccountId());
-        preview.setStatus("active");
-        preview.setUnreferencedSince(LocalDateTime.now());
-        try { assets.insert(preview); }
-        catch (RuntimeException exception) { storage.delete(stored.storageKey()); throw exception; }
+    boolean video = "video".equals(source.getMediaType());
+    int failures = 0;
+    MediaAsset preview;
+    if (reuse) {
+      preview = assets.selectByIdForUpdate(source.getHistoryPreviewMediaId());
+      if (preview == null || "deleted".equals(preview.getStatus())) { return; }
+    } else {
+      List<String> covers = List.of();
+      if (video) {
+        // Recheck under the row lock: another worker may have already failed this candidate.
+        List<Integer> due = jdbc.queryForList(
+            "SELECT a.history_preview_failures FROM media_assets a WHERE a.id=? AND " + VIDEO_DUE + " FOR UPDATE",
+            Integer.class, mediaId);
+        if (due.isEmpty()) { return; }
+        failures = due.getFirst();
+        covers = jdbc.queryForList("""
+            SELECT storage_key FROM media_assets WHERE derived_from_media_id=? AND media_type='image'
+              AND status<>'deleted' ORDER BY id FOR UPDATE
+            """, String.class, mediaId);
       }
-      List<Object> arguments = new java.util.ArrayList<>(); arguments.add(preview.getId()); arguments.add(mediaId); arguments.addAll(references);
-      jdbc.update("""
-          INSERT INTO media_references
-            (media_id,business_domain,business_id,field_key,owner_client_code,tenant_id,store_id,reference_kind)
-          SELECT ?,business_domain,business_id,CONCAT(field_key,':preview'),owner_client_code,tenant_id,store_id,'PREVIEW'
-          FROM media_references WHERE media_id=? AND reference_kind='HISTORY' AND id IN (
-          """ + String.join(",", java.util.Collections.nCopies(references.size(), "?"))
-          + ") ON DUPLICATE KEY UPDATE media_id=VALUES(media_id)", arguments.toArray());
-      if (retention.count(preview.getId(), "PREVIEW") > 0) {
-        jdbc.update("UPDATE media_assets SET unreferenced_since=NULL WHERE id=?", preview.getId());
-      } else { retention.released(preview.getId()); }
-      source.setHistoryPreviewMediaId(preview.getId());
-      source.setHistoryPreviewState("ready");
-      source.setHistoryPreviewError(null);
-    } catch (RuntimeException exception) {
-      if (!reuse) { source.setHistoryPreviewState("failed"); }
-      String message = exception.getMessage() == null ? "历史预览生成失败" : exception.getMessage();
-      source.setHistoryPreviewError(message.substring(0, Math.min(500, message.length())));
+      MediaStorageService.StoredMedia stored;
+      try {
+        stored = video ? storage.createVideoHistoryPreview(source.getStorageKey(), covers)
+            : storage.createHistoryPreview(source.getStorageKey());
+      } catch (RuntimeException exception) {
+        recordFailure(source, exception, video, failures);
+        return;
+      }
+      if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+              @Override
+              public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) { storage.delete(stored.storageKey()); }
+              }
+            });
+      }
+      preview = new MediaAsset();
+      preview.setPublicId(stored.publicId());
+      preview.setStorageKey(stored.storageKey());
+      preview.setMediaType("image");
+      preview.setMimeType(stored.mimeType());
+      preview.setFileSize(stored.fileSize());
+      String name = source.getOriginalName();
+      String suffix = "-历史预览.jpg";
+      if (name != null && name.codePointCount(0, name.length()) > 255 - suffix.length()) {
+        name = name.substring(0, name.offsetByCodePoints(0, 255 - suffix.length()));
+      }
+      preview.setOriginalName(name + suffix);
+      preview.setAccessLevel(source.getAccessLevel());
+      preview.setOwnerClientCode(source.getOwnerClientCode());
+      preview.setTenantId(source.getTenantId());
+      preview.setStoreId(source.getStoreId());
+      preview.setCreatedByAccountId(source.getCreatedByAccountId());
+      preview.setStatus("active");
+      preview.setUnreferencedSince(LocalDateTime.now());
     }
+    // Keep the source lock and failure report, but never commit an orphan on a failed link.
+    var transaction = org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus();
+    Object point = transaction.createSavepoint();
+    try {
+      if (!reuse) { assets.insert(preview); }
+      attachPreview(preview, mediaId, references);
+    } catch (RuntimeException ex) {
+      transaction.rollbackToSavepoint(point);
+      if (!reuse) { storage.delete(preview.getStorageKey()); }
+      recordFailure(source, ex, video && !reuse, failures);
+      return;
+    } finally {
+      transaction.releaseSavepoint(point);
+    }
+    source.setHistoryPreviewMediaId(preview.getId());
+    source.setHistoryPreviewState("ready");
+    source.setHistoryPreviewError(null);
+    if (video) { assets.resetVideoPreviewRetries(mediaId); }
     source.setUpdatedAt(LocalDateTime.now());
     assets.updateById(source);
+  }
+
+  private void attachPreview(MediaAsset preview, Long mediaId, List<Long> references) {
+    List<Object> arguments = new java.util.ArrayList<>(); arguments.add(preview.getId()); arguments.add(mediaId); arguments.addAll(references);
+    jdbc.update("""
+        INSERT INTO media_references
+          (media_id,business_domain,business_id,field_key,owner_client_code,tenant_id,store_id,reference_kind)
+        SELECT ?,business_domain,business_id,CONCAT(field_key,':preview'),owner_client_code,tenant_id,store_id,'PREVIEW'
+        FROM media_references WHERE media_id=? AND reference_kind='HISTORY' AND id IN (
+        """ + String.join(",", java.util.Collections.nCopies(references.size(), "?"))
+        + ") ON DUPLICATE KEY UPDATE media_id=VALUES(media_id)", arguments.toArray());
+    if (retention.count(preview.getId(), "PREVIEW") > 0) {
+      jdbc.update("UPDATE media_assets SET unreferenced_since=NULL WHERE id=?", preview.getId());
+    } else { retention.released(preview.getId()); }
+  }
+
+  private void recordFailure(MediaAsset source, RuntimeException exception, boolean retryVideo, int failures) {
+    if (!"ready".equals(source.getHistoryPreviewState())) { source.setHistoryPreviewState("failed"); }
+    String message = exception.getMessage() == null ? "历史预览生成失败" : exception.getMessage();
+    source.setHistoryPreviewError(message.substring(0, Math.min(500, message.length())));
+    source.setUpdatedAt(LocalDateTime.now());
+    assets.updateById(source);
+    if (retryVideo) {
+      Integer delay = failures < VIDEO_RETRY_MINUTES.size() ? VIDEO_RETRY_MINUTES.get(failures) : null;
+      jdbc.update("""
+          UPDATE media_assets SET history_preview_failures=?,
+            history_preview_retry_at=TIMESTAMPADD(MINUTE, ?, CURRENT_TIMESTAMP)
+          WHERE id=?
+          """, failures + 1, delay, source.getId());
+    }
   }
 
   @Transactional

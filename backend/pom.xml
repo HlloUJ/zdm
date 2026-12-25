@@ -19,6 +19,7 @@
 
   <properties>
     <java.version>21</java.version>
+    <jave.nativebin.version>4.2.0</jave.nativebin.version>
     <mybatis-plus.version>3.5.9</mybatis-plus.version>
     <springdoc.version>2.6.0</springdoc.version>
     <zdm.test.forks>2</zdm.test.forks>
@@ -26,6 +27,19 @@
   </properties>
 
   <dependencies>
+    <!-- Bundle the CLI for both supported Linux container architectures. -->
+    <dependency>
+      <groupId>ws.schild</groupId>
+      <artifactId>jave-nativebin-linux-arm64</artifactId>
+      <version>${jave.nativebin.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>ws.schild</groupId>
+      <artifactId>jave-nativebin-linux64</artifactId>
+      <version>${jave.nativebin.version}</version>
+      <scope>runtime</scope>
+    </dependency>
     <dependency>
       <groupId>com.twelvemonkeys.imageio</groupId>
       <artifactId>imageio-webp</artifactId>
