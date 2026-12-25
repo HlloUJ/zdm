@@ -290,6 +290,41 @@ try {
   await settle();
   const expanded = page.locator('.sheet-board.expanded');
   const toolbar = expanded.locator('.zdm-admin-list-layout__toolbar');
+  const fixedHeader = expanded.locator('.t-table__affixed-header-elm');
+  async function checkHeader(level) {
+    const aligned = await fixedHeader.evaluate((header, name) => {
+      const toolbar = document.querySelector('.zdm-admin-list-layout__toolbar').getBoundingClientRect();
+      const body = document.querySelector('.grid-box .t-table__content');
+      const cells = body.querySelector('tbody tr').cells;
+      const titles = [...header.querySelectorAll('th')];
+      const title = titles.find(th => th.innerText.trim() === name);
+      const box = title.getBoundingClientRect();
+      return Math.abs(header.getBoundingClientRect().top - toolbar.bottom) < 1 &&
+        header.scrollLeft === body.scrollLeft && getComputedStyle(header).scrollbarWidth === 'none' &&
+        title.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 2)) &&
+        titles.length === cells.length && titles.every((th, i) => {
+          const head = th.getBoundingClientRect();
+          const cell = cells[i].getBoundingClientRect();
+          return Math.abs(head.left - cell.left) < 1 && Math.abs(head.right - cell.right) < 1;
+        });
+    }, level + '级门店');
+    assert.ok(aligned, level + '级表头应在工具栏下完整显示，所有列与数据对齐');
+  }
+  async function checkHighlight(row, column) {
+    const valid = await field(row, column).evaluate(el => {
+      const grid = el.closest('.grid-box');
+      const td = el.closest('td');
+      const index = td.cellIndex;
+      const header = grid.querySelector('.t-table__affixed-header-elm thead tr');
+      const rows = [...grid.querySelectorAll('tbody tr')];
+      const isGray = cell => getComputedStyle(cell).backgroundColor === 'rgb(243, 243, 243)';
+      return isGray(header.cells[index]) && [...td.parentElement.cells].every(isGray) &&
+        rows.every(tr => isGray(tr.cells[index])) &&
+        rows.filter(tr => isGray(tr.cells[0])).length === 1 &&
+        [...header.cells].filter(isGray).length === 1;
+    });
+    assert.ok(valid, '浅灰色应仅跟随当前行列 ' + row + '/' + column);
+  }
   for (const size of [20, 50]) {
     await chooseSize(size);
     assert.deepEqual(await ids(), order.slice(0, size));
@@ -301,12 +336,48 @@ try {
     }));
     await settle();
     assert.equal((await toolbar.boundingBox()).y, 0);
+    await checkHeader('A');
     for (const target of [search, filters.nth(1), save, toggle, field(size - 1, 12), pagination]) {
       assert.ok(await hitTarget(target), '全屏滚动后控件被遮挡 ' + target);
     }
   }
   await page.mouse.move(3, 3);
-  await page.screenshot({ path: file('checks/06-sticky.png'), animations: 'disabled' });
+  // Start the scrolled preview at a complete row, with the last row and pager still visible.
+  await expanded.evaluate(el => {
+    const rowHeight = el.querySelector('.t-table__content tbody tr').getBoundingClientRect().height;
+    el.scrollTop -= el.scrollTop % rowHeight;
+  });
+  await settle();
+  await field(43, 6).hover();
+  await checkHighlight(43, 6);
+  await field(43, 6).click();
+  await page.keyboard.press('ArrowDown');
+  await checkHighlight(44, 6);
+  await page.keyboard.press('ArrowRight');
+  await checkHighlight(44, 7);
+  await page.keyboard.press('Tab');
+  await checkHighlight(44, 8);
+  await field(47, 7).hover();
+  await checkHighlight(47, 7);
+  assert.ok(await field(47, 7).evaluate(el => getComputedStyle(el.closest('td')).outlineStyle === 'solid'));
+  await page.mouse.move(3, 3);
+  await checkHighlight(44, 8);
+  await page.screenshot({ path: file('06-sticky.png'), animations: 'disabled' });
+  await field(49, 12).click();
+  await page.mouse.move(3, 3);
+  for (let i = 12; i < lastField; i++) await page.keyboard.press('ArrowRight');
+  await settle();
+  assert.ok(await active(49, lastField) && await hitTarget(field(49, lastField)));
+  await checkHeader('J');
+  await checkHighlight(49, lastField);
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await active(50, lastField));
+  await checkHighlight(50, lastField);
+  await page.keyboard.press('ArrowUp');
+  await settle();
+  assert.ok(await active(49, lastField));
+  await checkHighlight(49, lastField);
+  await checkHeader('J');
   const seen = await ids();
   const products = new Set();
   for (let index = 1; index <= 4; index++) {
@@ -325,7 +396,9 @@ try {
   await expanded.evaluate(el => el.scrollTop = el.scrollHeight);
   await sheetScroll.evaluate(el => el.scrollLeft = el.scrollWidth);
   await settle();
+  await checkHeader('J');
   await field(199, lastField).click();
+  await checkHighlight(199, lastField);
   await page.keyboard.press('ArrowDown');
   assert.ok(await active(199, lastField));
   await page.keyboard.press('ArrowRight');
@@ -334,12 +407,20 @@ try {
   await settle();
   await expanded.evaluate(el => el.scrollTop = el.scrollHeight);
   await field(49, 2).click();
-  for (let row = 48; row >= 0; row--) await page.keyboard.press('ArrowUp');
+  for (let row = 48; row >= 0; row--) {
+    await page.keyboard.press('ArrowUp');
+    if (row === 25) {
+      await settle();
+      await checkHeader('A');
+      assert.ok((await field(row, 2).boundingBox()).y >= (await fixedHeader.boundingBox()).y +
+        (await fixedHeader.boundingBox()).height, '向上录入时表头遮挡单元格');
+    }
+  }
   assert.ok(await active(0, 2) && await hitTarget(field(0, 2)), '吸顶栏遮挡当前录入项');
   await chooseSize(10);
   assert.deepEqual(await ids(), order.slice(0, 10));
   assert.equal(await expanded.evaluate(el => el.scrollTop), 0);
-  console.log('200 个规格分四页，10 级门店，首尾定位、全屏纵向滚动、工具栏吸顶和末级价格恢复正常');
+  console.log('200 个规格分四页，10 级门店，首尾定位、全屏纵向滚动、工具栏与表头吸顶、横向列对齐和末级价格恢复正常');
   await page.locator('.number .price-source-badge').nth(1).click();
   await page.getByText('是否切换为手工价格？').waitFor();
   await page.keyboard.press('Escape');
@@ -352,6 +433,9 @@ try {
   assert.ok(await page.locator('.sheet-board.expanded').isVisible());
   await toggle.click();
   await page.getByRole('button', { name: '全屏显示' }).waitFor();
+  assert.equal(await page.locator('.grid-box .t-table__affixed-header-elm').count(), 0);
+  assert.equal(await page.locator('[data-active-row], [data-active-column]').count(), 0);
+  console.log('鼠标、方向键与 Tab 的浅灰色行列高亮、跨页跟随和退出还原正常');
   await page.locator('[aria-label="查看商品详情 861205"]').click();
   await detailView.waitFor();
   await page.waitForFunction(() => document.querySelector('.t-drawer__body .product-detail').getBoundingClientRect().right <= innerWidth);

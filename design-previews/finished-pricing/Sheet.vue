@@ -33,6 +33,11 @@ function previewImage({ url }: { url: string }) {
 const board = ref<HTMLElement>();
 const sheetFrame = ref<HTMLElement>();
 const tableHeight = ref(640);
+const toolbarHeight = ref(0);
+const headerAffix = computed(() => fullscreen.value && {
+  container: () => board.value!,
+  offsetTop: toolbarHeight.value,
+});
 const current = ref(1);
 const pageSize = ref(10);
 
@@ -73,6 +78,41 @@ function save() {
   for (const r of pending) saved.value[r.sku.id] = copyPrices(r.prices);
   MessagePlugin.success('已在预览中保存 ' + pending.length + ' 个规格的修改');
 }
+// Keep one highlight across the body and affixed header without rerendering the price editors.
+let highlighted: HTMLTableCellElement | null = null;
+function highlightCell(target?: EventTarget | null) {
+  const cell = fullscreen.value && target instanceof Element
+    ? target.closest<HTMLTableCellElement>('tbody td.sheet-text') : null;
+  if (highlighted === cell) return;
+  const previous = highlighted?.cellIndex;
+  const column = cell?.cellIndex;
+  highlighted?.parentElement?.removeAttribute('data-active-row');
+  cell?.parentElement?.setAttribute('data-active-row', '');
+  if (column !== previous) {
+    sheetFrame.value?.querySelectorAll('tr').forEach(tr => {
+      if (previous !== undefined) tr.cells[previous]?.removeAttribute('data-active-column');
+      if (column !== undefined) tr.cells[column]?.setAttribute('data-active-column', '');
+    });
+  }
+  highlighted = cell;
+}
+function followPointer(event?: PointerEvent) {
+  if (!fullscreen.value) return;
+  const editor = document.activeElement?.matches('.sheet-value') ? document.activeElement : null;
+  // Scrolling a focused cell into view can move another cell under a stationary pointer.
+  if (editor && event?.type === 'pointerover') return;
+  const hovered = event?.target instanceof Element ? event.target.closest('td.sheet-text') : null;
+  highlightCell(hovered ?? editor);
+}
+watch([fullscreen, pageRows], () => highlightCell());
+
+// Arrow-key navigation can scroll the table while the pointer is outside it.
+function syncHeader({ e }: { e: Event }) {
+  if (!fullscreen.value || !(e.target instanceof HTMLElement)) return;
+  const header = sheetFrame.value?.querySelector<HTMLElement>('.t-table__affixed-header-elm');
+  if (header && header.scrollLeft !== e.target.scrollLeft) header.scrollLeft = e.target.scrollLeft;
+}
+
 async function move(row: number, column: number) {
   if (row < 0 || column < 0 || row >= visible.value.length || column >= fieldCount) return;
   const page = Math.floor(row / pageSize.value) + 1;
@@ -90,15 +130,18 @@ async function move(row: number, column: number) {
   if (grid && pinnedEnd) {
     cell.style.scrollMarginInlineStart = (pinnedEnd - grid.getBoundingClientRect().left) + 'px';
     cell.style.scrollMarginInlineEnd = '56px';
-    const toolbar = board.value?.querySelector('.zdm-admin-list-layout__toolbar');
-    cell.style.scrollMarginBlockStart = fullscreen.value && toolbar
-      ? toolbar.getBoundingClientRect().height + 'px' : '40px';
+    const headerHeight = grid.querySelector('.t-table__affixed-header-elm')?.getBoundingClientRect().height ?? 0;
+    cell.style.scrollMarginBlockStart = fullscreen.value ? (toolbarHeight.value + headerHeight) + 'px' : '40px';
   }
   cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function measure() {
-  if (!sheetFrame.value || fullscreen.value) return;
+  if (!sheetFrame.value) return;
+  if (fullscreen.value) {
+    toolbarHeight.value = board.value?.querySelector('.zdm-admin-list-layout__toolbar')?.getBoundingClientRect().height ?? 0;
+    return;
+  }
   const rect = sheetFrame.value.getBoundingClientRect();
   const pager = board.value?.querySelector('.zdm-admin-list-layout__pagination')?.getBoundingClientRect().height ?? 64;
   const available = Math.max(180, window.innerHeight - rect.top - pager - 56);
@@ -137,6 +180,8 @@ let observer: ResizeObserver;
 onMounted(() => {
   measure();
   observer = new ResizeObserver(measure);
+  const toolbar = board.value?.querySelector('.zdm-admin-list-layout__toolbar');
+  if (toolbar) observer.observe(toolbar);
   if (board.value) observer.observe(board.value);
   if (sheetFrame.value) observer.observe(sheetFrame.value);
   window.addEventListener('resize', measure);
@@ -184,9 +229,14 @@ onUnmounted(() => {
                 </AdminListToolbar>
               </template>
               <template #table>
-                <div ref="sheetFrame" class="grid-box" :style="{ minHeight: !fullscreen && visible.length > pageSize ? tableHeight + 'px' : undefined }">
+                <div ref="sheetFrame" class="grid-box"
+                  @pointerover="followPointer" @pointermove="followPointer" @pointerleave="followPointer()"
+                  @focusin="highlightCell($event.target)" @focusout="highlightCell($event.relatedTarget)"
+                  @keydown.capture="highlightCell($event.target)"
+                  :style="{ minHeight: !fullscreen && visible.length > pageSize ? tableHeight + 'px' : undefined }">
                   <t-table row-key="sku.id" :data="pageRows" :columns="columns"
-                    bordered hover size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
+                    :header-affixed-top="headerAffix" @scroll-x="syncHeader"
+                    bordered :hover="!fullscreen" size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
                     empty="没有符合条件的规格">
                     <template #photo="{ row }">
                       <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
@@ -297,10 +347,23 @@ onUnmounted(() => {
 .sheet-search { width: clamp(252px, 20vw, 348px); margin-right: 12px; }
 .unsaved { color: var(--td-brand-color); margin-right: 8px; }
 .grid-box { min-width: 0; font-variant-numeric: tabular-nums; }
+/* With hidden scrollbars the affixed header needs its full height, including the bottom rule. */
+.sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm-wrap) { overflow: visible; }
+.sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm) {
+  box-sizing: content-box;
+  border-inline-end: 1px solid var(--td-component-border);
+  scrollbar-width: none;
+}
 .sheet-board.expanded, .grid-box :deep(.t-table__content) { scrollbar-width: none; }
 .sheet-board.expanded::-webkit-scrollbar,
 .grid-box :deep(.t-table__content::-webkit-scrollbar),
+.grid-box :deep(.t-table__affixed-header-elm::-webkit-scrollbar),
 .grid-box :deep(.t-table__scroll-bar-divider) { display: none; }
+/* Match the table's existing row hover, including the intersecting cell. */
+.sheet-board.expanded .grid-box :deep([data-active-row] > td),
+.sheet-board.expanded .grid-box :deep([data-active-column]) {
+  background-color: var(--td-bg-color-container-hover);
+}
 .grid-box :deep(.sheet-text:has(.sheet-value.blank)) {
   outline: 1px solid var(--td-error-color);
   outline-offset: -1px;
