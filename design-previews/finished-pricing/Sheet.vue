@@ -98,7 +98,7 @@ function save() {
 // Keep one highlight across the body and affixed header without rerendering the price editors.
 let highlighted: HTMLTableCellElement | null = null;
 function highlightCell(target?: EventTarget | null) {
-  const cell = fullscreen.value && target instanceof Element
+  const cell = target instanceof Element
     ? target.closest<HTMLTableCellElement>('tbody td.sheet-text') : null;
   if (highlighted === cell) return;
   const previous = highlighted?.cellIndex;
@@ -114,7 +114,6 @@ function highlightCell(target?: EventTarget | null) {
   highlighted = cell;
 }
 function followPointer(event?: PointerEvent) {
-  if (!fullscreen.value) return;
   const editor = document.activeElement?.matches('.sheet-value') ? document.activeElement : null;
   // Scrolling a focused cell into view can move another cell under a stationary pointer.
   if (editor && event?.type === 'pointerover') return;
@@ -255,7 +254,7 @@ onUnmounted(() => {
                   <t-table row-key="sku.id" :data="pageRows" :columns="columns"
                     :header-affixed-top="headerAffix" @scroll-x="syncHeader"
                     :row-class-name="props.look === '09' ? productBreak : undefined"
-                    :bordered="!props.look || props.look === '10'" :hover="!fullscreen" size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
+                    :bordered="!props.look || props.look === '10'" size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
                     empty="没有符合条件的规格">
                     <template #photo="{ row }">
                       <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
@@ -380,9 +379,8 @@ onUnmounted(() => {
 .grid-box :deep(.t-table__affixed-header-elm::-webkit-scrollbar),
 .grid-box :deep(.t-table__scroll-bar-divider) { display: none; }
 /* Keep the same gray across the row, column, header and intersection. */
-.grid-box :deep(.t-table--hoverable tbody tr:hover),
-.sheet-board.expanded .grid-box :deep([data-active-row] > td),
-.sheet-board.expanded .grid-box :deep([data-active-column]) {
+.sheet-board .grid-box :deep([data-active-row] > td),
+.sheet-board .grid-box :deep([data-active-column]) {
   background-color: var(--td-bg-color-container-hover);
 }
 .sheet-board:not([data-look]) .grid-box :deep(.sheet-text:has(.sheet-value.blank)) {

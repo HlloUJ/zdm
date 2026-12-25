@@ -48,3 +48,9 @@ await mkdir(resolve(dir, 'review'), { recursive: true });
 const outputName = looks ? 'review/looks.html' : sheet ? 'review/06.html' : 'review/index.html';
 await writeFile(resolve(dir, outputName), html);
 console.log('已生成独立预览', outputName);
+if (looks) {
+  const selected = html.replace('表格样式对比', '07 轻线留白')
+    .replace('<div id="app">', '<div id="app" data-preview="07">');
+  await writeFile(resolve(dir, 'review/07.html'), selected);
+  console.log('已生成独立预览', 'review/07.html');
+}

@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 const file = name => fileURLToPath(new URL('review/' + name, import.meta.url));
 const source = new URL('review/looks.html', import.meta.url).href;
 const versions = [
-  ['07', '轻线留白', '缺价处标一个圆点'],
+  ['07', '轻线留白', '缺价用浅杏色提示'],
   ['08', '金额优先', '只给空值铺浅色底'],
   ['09', '同款分组', '同款规格共用底色'],
   ['10', '紧凑表格', '空值下方加短虚线'],
@@ -51,6 +51,52 @@ try {
         && grid.querySelectorAll('tr[data-active-row]').length === 1;
     }), '行、列和表头应同时恢复原浅灰色');
   };
+  const emptyStyle = () => page.locator('.sheet-value.blank').evaluateAll(fields =>
+    fields.map(field => ({
+      fill: getComputedStyle(field).backgroundColor,
+      text: getComputedStyle(field, '::before').color,
+      mark: getComputedStyle(field.parentElement, '::after').content,
+    })));
+  const sourceStyles = () => board.locator('.price-source-badge').evaluateAll(items => items.map(item => {
+    const style = getComputedStyle(item);
+    return [item.innerText, style.backgroundColor, style.color, style.font, style.borderRadius, style.width, style.height];
+  }));
+  const selected = new URL('07.html', source).href;
+  await page.goto(selected);
+  await field(0, 3).waitFor();
+  await page.mouse.move(0, 0);
+  await settle();
+  assert.equal(await board.getAttribute('data-look'), '07');
+  assert.equal(await nav.count(), 0);
+  const hints = await emptyStyle();
+  assert.ok(hints.length === 9 && hints.every(style => style.mark === 'none'));
+  const badges = await sourceStyles();
+  assert.ok(badges.some(([name]) => name === '手') && badges.some(([name]) => name === '跟'));
+  assert.ok(badges.every(([name, bg]) => (name === '跟') === (bg === 'rgba(0, 0, 0, 0)')));
+  const selectedImage = await page.screenshot({ animations: 'disabled' });
+  await field(3, 5).hover();
+  await checkHighlight(3, 5);
+  await page.screenshot({ path: file('07-hover.png'), animations: 'disabled' });
+  await field(3, 5).click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await checkHighlight(4, 6);
+  assert.ok(await field(3, 1).evaluate(el => getComputedStyle(el.closest('td')).backgroundColor !== 'rgb(243, 243, 243)'));
+  await page.keyboard.press('ArrowRight');
+  await checkHighlight(4, 7);
+  await field(1, 2).hover();
+  await checkHighlight(1, 2);
+  await page.mouse.move(0, 0);
+  await checkHighlight(4, 7);
+  await page.locator('.sheet-search input').click();
+  assert.equal(await board.locator('[data-active-column], [data-active-row]').count(), 0);
+  await board.locator('.t-table__content').evaluate(el => el.scrollLeft = el.scrollWidth);
+  await field(2, 20).hover();
+  await checkHighlight(2, 20);
+  await page.mouse.move(0, 0);
+  assert.equal(await board.locator('[data-active-column], [data-active-row]').count(), 0);
+  console.log('07 独立预览、普通模式下键盘与鼠标交替、移出恢复、末列定位正常');
+
   const strips = [];
   for (const [id, name, note] of versions) {
     await page.goto('about:blank'); // Hash changes intentionally keep drafts and filters.
@@ -73,14 +119,17 @@ try {
       return { x: first.x, y: first.y, width: right - first.x, height: bottom - first.y };
     });
     assert.ok(await page.locator('.zdm-admin-pagination').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
-    await page.screenshot({ path: file(id + '.png'), animations: 'disabled' });
+    const image = await page.screenshot({ path: file(id + '.png'), animations: 'disabled' });
+    if (id === '07') assert.ok(image.equals(selectedImage), '07 独立预览应与对比入口的 07 图稿一致');
+    if (id === '07' || id === '08') {
+      assert.deepEqual(await emptyStyle(), hints, '指导价、系数和拿货价的空值提示应一致');
+      assert.deepEqual(await sourceStyles(), badges, '07 和 08 的指导价与门店价跟随和手工按钮样式应一致');
+    }
     if (id === '10') assert.ok(await page.locator('.grid-box .t-table__content').evaluate(el => el.scrollHeight === el.clientHeight));
     if (id === '09') assert.equal(await page.locator('tr.tinted-product').count(), 5);
     if (id === '11') assert.equal(await first.innerText(), '待填 B');
     await field(1, 4).hover();
-    await settle();
-    assert.ok(await field(1, 4).evaluate(el =>
-      Array.from(el.closest('tr').cells).every(td => getComputedStyle(td).backgroundColor === 'rgb(243, 243, 243)')));
+    await checkHighlight(1, 4);
     await filters.last().click();
     await page.mouse.move(0, 0);
     await settle();
@@ -130,7 +179,7 @@ try {
     }
     await page.keyboard.press('Escape');
     await page.locator('.sheet-board:not(.expanded)').waitFor();
-    console.log(id, name, '常规与缺价筛选、整行悬停、全屏行列高亮、键盘录入和退出通过');
+    console.log(id, name, '缺价筛选、普通及全屏行列高亮、键盘录入和退出通过');
   }
 
   await page.goto(source);
