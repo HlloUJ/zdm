@@ -1,0 +1,24 @@
+{
+  "id": "catalog-pricing-07",
+  "source": "ca427674 design-previews/finished-pricing/review/07.html",
+  "routes": [
+    "/supply-chain/finished-stock-pricing",
+    "/supply-chain/accessory-pricing"
+  ],
+  "scope": "src/pages/finished-stock/pricing",
+  "components": [
+    "AdminListLayout",
+    "AdminListToolbar",
+    "AdminPagination",
+    "PriceSourceToggle",
+    "AdminMediaPreviewDialog",
+    "TDesign Table/Drawer/Descriptions"
+  ],
+  "layout": [
+    "定价表共用 07 单行工具栏和按规格展开的轻线表格，按商品名称/商品ID/规格ID搜索",
+    "指导价和门店价格在单元格内编辑，缺值使用选定的暖色占位，跟随及手工标识沿用选定样式",
+    "页内全屏，表头与操作栏吸顶，焦点和指针联动行列，缩略图和详情保留独立入口",
+    "商品详情使用选定的自适应只读抽屉，仅展示当前规格，销售信息排除已展示的规格维度"
+  ],
+  "limits": "仅供应链端成品现货和配件定价。沿用各品类原有路由、权限、配置及操作日志。分次保存与上架完整性校验分开，未提交的价格保持不变。"
+}

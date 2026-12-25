@@ -613,6 +613,50 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
   }
 
   @Test
+  void pricingSheetOnlyReplacesSubmittedSkuLevelPairs() throws Exception {
+    var product = sourceFixture("平台发布", "warehouse", false, true);
+    long id = product.path("id").asLong(), sku = product.path("variants").get(0).path("id").asLong();
+    String url = "/api/admin/finished-products/pricing/{id}";
+    var changes = json.createObjectNode().put("expectedSpecRevision", product.path("specRevision").asLong());
+    var price = json.createObjectNode().put("skuId", sku).put("costPrice", 10).put("priceCoefficient", 2)
+        .put("price", 20).put("priceSource", "manual");
+    changes.putArray("guidePrices").add(price);
+    identityFor("supply-chain", "all", "warehouse.view", "warehouse.edit");
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes)))
+        .andExpect(status().isForbidden());
+    fullIdentity("supply-chain");
+    JsonNode first = data(mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes))));
+    assertThat(first.path("pricingStatus").asText()).isEqualTo("pending");
+    assertThat(first.path("guidePrices").get(0).path("price").asInt()).isEqualTo(20);
+    assertThat(first.path("markupPrices").size()).isOne();
+    mvc.perform(get("/api/admin/finished-products/{id}/source-shelf-check", id)).andExpect(status().isBadRequest());
+
+    jdbc.update("INSERT INTO finished_product_variants(id,finished_product_id,variant_label,stock,cost_price) VALUES(99553,?,'另一规格',2,10)", id);
+    jdbc.update("""
+        INSERT INTO finished_product_prices
+          (finished_product_id,sku_id,variant_label,store_level_id,store_level_name,price_coefficient,cost_price,price,price_source)
+          VALUES (?,99553,'另一规格',99552,'日志缺价级别',1.8,10,18,'manual')
+        """, id);
+    sqlSession.clearCache();
+    changes.remove("guidePrices");
+    var tiers = changes.putArray("markupPrices");
+    tiers.add(price.deepCopy().put("storeLevelId", 99552));
+    tiers.add(price.deepCopy().put("skuId", 99553).put("storeLevelId", 99549).put("priceCoefficient", 0).put("price", 0));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      var result = data(mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes))));
+      assertThat(result.path("markupPrices").size()).isEqualTo(4);
+      assertThat(result.path("guidePrices").size()).isOne();
+      assertThat(result.path("pricedCount").asInt()).isOne();
+      assertThat(result.path("pricingStatus").asText()).isEqualTo("pending");
+    }
+    assertThat(jdbc.queryForList("SELECT price FROM finished_product_prices WHERE finished_product_id=? ORDER BY price", Integer.class, id))
+        .containsExactly(0, 15, 18, 20);
+    tiers.add(tiers.get(0).deepCopy());
+    mvc.perform(put(url, id).contentType("application/json").content(json.writeValueAsBytes(changes)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void warehouseAllowsMissingGuideAndCostEditButCannotPublish() throws Exception {
     var created = sourceFixture("平台发布","warehouse",false);
     long id=created.path("id").asLong(), skuId=created.path("variants").get(0).path("id").asLong();

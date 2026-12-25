@@ -1823,6 +1823,16 @@ for (const coefficient of [1.8, 0, undefined]) {
       await expect(missingLevel.getByText('请输入价格', { exact: true })).toHaveCount(1);
       await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
       expect(saves).toHaveLength(0);
+
+      // A single completed level is enough, even with another empty SKU.
+      await missingLevel.getByPlaceholder('请输入价格', { exact: true }).fill('3000');
+      await missingLevel.getByPlaceholder('请输入价格', { exact: true }).blur();
+      await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+      await expect(editor).not.toBeVisible();
+      expect(saves).toHaveLength(1);
+      expect(saves[0]).toMatchObject({ guidePrices: [], markupPrices: [
+        { skuId: 902, storeLevelId: 4, price: 3000, priceCoefficient: 1.5, priceSource: 'manual' },
+      ] });
       return;
     }
     await expect(missingLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue(

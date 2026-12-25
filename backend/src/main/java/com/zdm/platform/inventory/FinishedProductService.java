@@ -379,27 +379,38 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
     Map<String,Object> before = operationLogs.snapshot(existing, false);
     CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(), existing.getSpecRevision());
     var costs = sourceCosts(existing);
-    var guides = request.getGuidePrices();
-    var tiers = request.getMarkupPrices();
-    if (guides == null || tiers == null || guides.isEmpty() || !request.getRemovedSkuIds().isEmpty()) {
-      throw new IllegalArgumentException("请完善价格");
+    // Pricing is sparse. A missing guide or level is not a request to clear it.
+    var guides = request.getGuidePrices() == null ? List.<FinishedProductGuidePrice>of() : request.getGuidePrices();
+    var tiers = request.getMarkupPrices() == null ? List.<FinishedProductPrice>of() : request.getMarkupPrices();
+    if ((guides.isEmpty() && tiers.isEmpty()) || !request.getRemovedSkuIds().isEmpty()) {
+      throw new IllegalArgumentException("请填写要保存的价格");
     }
     var priced = guides.stream().map(FinishedProductGuidePrice::getSkuId).collect(java.util.stream.Collectors.toSet());
-    if (guides.size() != priced.size() || !costs.keySet().containsAll(priced)
-        || !tiers.stream().map(FinishedProductPrice::getSkuId).collect(java.util.stream.Collectors.toSet()).equals(priced)) {
+    tiers.forEach(price -> priced.add(price.getSkuId()));
+    if (!costs.keySet().containsAll(priced)) {
       throw new IllegalArgumentException(CatalogSpecChanges.STALE);
     }
     guides.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
     tiers.forEach(price -> requireSourceCost(costs.get(price.getSkuId()), price.getCostPrice()));
     existing.setVariants(existing.getVariants().stream().filter(v -> priced.contains(v.getId())).toList());
-    existing.setGuidePrices(guides);
-    existing.setMarkupPrices(tiers);
-    writeValidator.validatePrices(existing);
-    priceService.replacePrices(id, tiers);
-    guidePriceService.replacePrices(id, guides);
-    priceService.requireCompletePrices(id, existing.getVariants());
-    jdbcTemplate.update("UPDATE finished_products SET guide_price=(SELECT g.price FROM finished_product_guide_prices g "
-        + "JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? AND v.spec_deleted=FALSE ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
+    // A cost change requires a complete recalculation. Only an unchanged cost can
+    // safely retain the guide or other level prices from the previous snapshot.
+    boolean costChanged = existing.getVariants().stream().anyMatch(v ->
+        v.getCostPrice() == null || v.getCostPrice().compareTo(costs.get(v.getId())) != 0);
+    if (costChanged) {
+      existing.setGuidePrices(guides);
+      existing.setMarkupPrices(tiers);
+      writeValidator.validatePrices(existing);
+      priceService.replacePrices(id, tiers);
+      priceService.requireCompletePrices(id, existing.getVariants());
+    } else if (!tiers.isEmpty()) {
+      priceService.saveChangedPrices(id, tiers);
+    }
+    if (!guides.isEmpty()) {
+      guidePriceService.replacePrices(id, guides);
+      jdbcTemplate.update("UPDATE finished_products SET guide_price=(SELECT g.price FROM finished_product_guide_prices g "
+          + "JOIN finished_product_variants v ON v.id=g.sku_id WHERE g.finished_product_id=? AND v.spec_deleted=FALSE ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
+    }
     specChanges.releasePriced(SPEC_KIND, List.of(id));
     FinishedProduct updated = attachDetails(getById(id));
     CatalogPricing.attach(jdbcTemplate, SPEC_KIND.key, List.of(updated));

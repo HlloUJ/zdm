@@ -35,7 +35,21 @@
             ></template
           ></AdminListToolbar
         >
-        <template v-if="!formPageVisible && finishedTabs.length">
+        <PricingSheet
+          v-if="pricing && finishedTabs.length"
+          :products="dataItems"
+          :levels="productPriceLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :labels="detailAttributeNames"
+          :loading="contentLoading || preparation.indicator.value"
+          :hidden="formPageVisible"
+          :can-view="canViewSheetProduct"
+          :can-edit="canEditSheetProduct"
+          :save-product="pricingApi.save"
+          @saved="upsertStockItem"
+          @price="openProductEditor"
+        />
+        <template v-if="!pricing && !formPageVisible && finishedTabs.length">
           <AdminListLayout v-if="finishedTabs.length" class="finished-list-layout">
             <template #toolbar>
               <div class="list-controls">
@@ -637,6 +651,8 @@
 <script setup lang="ts">
 import { approximateRate, supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
+import PricingSheet from '../pricing/PricingSheet.vue';
+import { partialBatchPrices } from '../pricing/sheet-data';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
@@ -782,6 +798,11 @@ const pricing = useRoute().meta.pricing === true;
 const pricingApi = catalogPricing<FinishedProductRecord>(commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products');
 const canPrice = (action: string, tab: StockTab) =>
   hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);
+// The sheet combines the authorised pricing tabs. View and write must come from the same tab.
+const sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>
+  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));
+const canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);
+const canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);
 const activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
@@ -1264,14 +1285,16 @@ const loadInventoryData = async (current?: () => boolean) => {
   if (!finishedTabs.value.length) return;
   loading.value = true;
   try {
-    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([
+    const [options, products, markupResult, guideSetting, bindings, levels] = await Promise.all([
       listFinishedProductFormOptions(),
       pricing ? pricingApi.list() : listFinishedProducts(),
       pricing ? listFinishedMarkupConfigurationOptions() : Promise.resolve([]),
       pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),
       listFinishedProductTemplateAttributes(),
+      pricing ? listFinishedProductPriceLevelOptions() : Promise.resolve([]),
     ]);
     if (generation !== inventoryLoadGeneration || (current && !current())) return;
+    if (pricing) enabledPriceLevels.value = levels;
     productCategories.value = options.categories;
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
@@ -1288,6 +1311,15 @@ const loadInventoryData = async (current?: () => boolean) => {
     if (generation === inventoryLoadGeneration) loading.value = false;
   }
 };
+watch(getLoginUser, () => {
+  if (!pricing) return;
+  dataItems.value = [];
+  enabledPriceLevels.value = [];
+  markupConfigurations.value = [];
+  guidePriceSettingCoefficient.value = undefined;
+  if (formPageVisible.value) closeFormPage();
+  void loadInventoryData();
+});
 const categoryFilterVisible = ref(false);
 const currentFilter = computed(() => filters[activeTab.value]);
 const handleCategoryFilterChange = (value: unknown) => {
@@ -1915,17 +1947,36 @@ const submitProductForm = async () => {
     : specRows.value;
   const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];
   const removalOnly = removals.length > 0 && !rows.length;
-  submitAttempted.value = !removalOnly;
-  const issues = removalOnly ? [] : validateProductForm(rows);
+  // The existing per-product batch editor can leave other SKU/level pairs empty, too.
+  const partial = pricing && rows.some(row => !isOperationsSpecPriceComplete(row, priceLevelIds));
+  const edited = partial ? rows.filter(changedPrice) : rows;
+  const validPair = (rate: string, amount: string, source?: string) =>
+    (!amount && (!rate || source === 'auto')) || (isValidSpecPriceNumber(rate) && isValidSpecPriceNumber(amount));
+  const validPartial = partial && edited.length > 0 && edited.every(row =>
+    validPair(row.guideCoefficient, row.guide, row.guidePriceSource)
+    && priceLevelIds.every(id => {
+      const pair = row.markupPrices[id];
+      return validPair(pair.coefficient, pair.price, pair.priceSource);
+    }));
+  submitAttempted.value = !removalOnly && !validPartial;
+  const issues = removalOnly || validPartial ? [] : validateProductForm(rows);
   if (issues.length) return rejectProductForm(issues);
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
-    upsertStockItem(await pricingApi.save(editingProduct.value.id, {
+    const payload = {
       ...buildOperationsPricePayload(rows),
       expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
-    }));
+    };
+    if (partial) {
+      Object.assign(payload, partialBatchPrices(editingProduct.value, edited, payload));
+      if (!removalOnly && !payload.guidePrices?.length && !payload.markupPrices?.length) {
+        adminFeedback.info('没有需要保存的修改');
+        return;
+      }
+    }
+    upsertStockItem(await pricingApi.save(editingProduct.value.id, payload));
     resetRemovedSpecs();
     formPageVisible.value = false;
     if (removals.length) adminFeedback.success('保存成功');

@@ -7094,6 +7094,48 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "before": "          ></AdminListToolbar\n        >\n        <template v-if=\"!formPageVisible && finishedTabs.length\">\n          <AdminListLayout v-if=\"finishedTabs.length\" class=\"finished-list-layout\">\n            <template #toolbar>\n",
+          "after": "          ></AdminListToolbar\n        >\n        <PricingSheet\n          v-if=\"pricing && finishedTabs.length\"\n          :products=\"dataItems\"\n          :levels=\"productPriceLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :labels=\"detailAttributeNames\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :hidden=\"formPageVisible\"\n          :can-view=\"canViewSheetProduct\"\n          :can-edit=\"canEditSheetProduct\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertStockItem\"\n          @price=\"openProductEditor\"\n        />\n        <template v-if=\"!pricing && !formPageVisible && finishedTabs.length\">\n          <AdminListLayout v-if=\"finishedTabs.length\" class=\"finished-list-layout\">\n            <template #toolbar>\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount } from '@/utils/guidePrice';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\n",
+          "after": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount } from '@/utils/guidePrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { partialBatchPrices } from '../pricing/sheet-data';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "const canPrice = (action: string, tab: StockTab) =>\n  hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "after": "const canPrice = (action: string, tab: StockTab) =>\n  hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);\n// The sheet combines the authorised pricing tabs. View and write must come from the same tab.\nconst sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>\n  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));\nconst canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);\nconst canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      pricing ? pricingApi.list() : listFinishedProducts(),\n",
+          "after": "  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings, levels] = await Promise.all([\n      listFinishedProductFormOptions(),\n      pricing ? pricingApi.list() : listFinishedProducts(),\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n",
+          "after": "      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),\n      listFinishedProductTemplateAttributes(),\n      pricing ? listFinishedProductPriceLevelOptions() : Promise.resolve([]),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    if (pricing) enabledPriceLevels.value = levels;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "  }\n};\nconst categoryFilterVisible = ref(false);\nconst currentFilter = computed(() => filters[activeTab.value]);\n",
+          "after": "  }\n};\nwatch(getLoginUser, () => {\n  if (!pricing) return;\n  dataItems.value = [];\n  enabledPriceLevels.value = [];\n  markupConfigurations.value = [];\n  guidePriceSettingCoefficient.value = undefined;\n  if (formPageVisible.value) closeFormPage();\n  void loadInventoryData();\n});\nconst categoryFilterVisible = ref(false);\nconst currentFilter = computed(() => filters[activeTab.value]);\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
+          "before": "  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];\n  const removalOnly = removals.length > 0 && !rows.length;\n  submitAttempted.value = !removalOnly;\n  const issues = removalOnly ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n    }));\n    resetRemovedSpecs();\n    formPageVisible.value = false;\n",
+          "after": "  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];\n  const removalOnly = removals.length > 0 && !rows.length;\n  // The existing per-product batch editor can leave other SKU/level pairs empty, too.\n  const partial = pricing && rows.some(row => !isOperationsSpecPriceComplete(row, priceLevelIds));\n  const edited = partial ? rows.filter(changedPrice) : rows;\n  const validPair = (rate: string, amount: string, source?: string) =>\n    (!amount && (!rate || source === 'auto')) || (isValidSpecPriceNumber(rate) && isValidSpecPriceNumber(amount));\n  const validPartial = partial && edited.length > 0 && edited.every(row =>\n    validPair(row.guideCoefficient, row.guide, row.guidePriceSource)\n    && priceLevelIds.every(id => {\n      const pair = row.markupPrices[id];\n      return validPair(pair.coefficient, pair.price, pair.priceSource);\n    }));\n  submitAttempted.value = !removalOnly && !validPartial;\n  const issues = removalOnly || validPartial ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    const payload = {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n    };\n    if (partial) {\n      Object.assign(payload, partialBatchPrices(editingProduct.value, edited, payload));\n      if (!removalOnly && !payload.guidePrices?.length && !payload.markupPrices?.length) {\n        adminFeedback.info('没有需要保存的修改');\n        return;\n      }\n    }\n    upsertStockItem(await pricingApi.save(editingProduct.value.id, payload));\n    resetRemovedSpecs();\n    formPageVisible.value = false;\n",
+          "task": "070",
+          "reason": "成品现货及配件定价共用 07 规格表、只读详情，按权限分次保存价格"
+        },
+        {
           "before": "  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
           "after": "  try {\n    await refreshPriceConfigurations();\n    const latest = await pricingApi.detail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
           "task": "064",

@@ -2,7 +2,7 @@
 
 ## 07 成品现货定价与商品详情整合预览
 
-[打开 07 定价页](review/07.html) · [列表首屏](review/07.png) · [从列表查看商品详情](review/07-with-detail.png)
+打开 07 定价页（构建后打开 `review/07.html`） · [列表首屏](review/07.png) · [从列表查看商品详情](review/07-with-detail.png)
 
 本轮选定的商品详情为 `0e0efff155cb974400129e3edb62e88cf8b7ac4c` 的自适应版（`adaptive`）。该提交保留选定详情、07 列表及其原始图稿。当前整合版供整体评审，使用本地模拟数据。
 
@@ -21,7 +21,7 @@ node design-previews/finished-pricing/detail-render.mjs
 
 ## 07 商品详情随分类排版
 
-[切换五个分类样例](review/adaptive.html) · [默认预览图](review/07-adaptive.png) · [茶几 1 个维度](review/07-adaptive-short.png) · [餐桌 2 个维度](review/07-adaptive-medium.png) · [浴室柜 3 个维度](review/07-adaptive-long.png)
+切换五个分类样例（构建后打开 `review/adaptive.html`） · [默认预览图](review/07-adaptive.png) · [茶几 1 个维度](review/07-adaptive-short.png) · [餐桌 2 个维度](review/07-adaptive-medium.png) · [浴室柜 3 个维度](review/07-adaptive-long.png)
 
 本轮基于 `b86f4a7a` 的自适应详情调整。顶部的分类切换只供评审，五个样例共用同一种布局。关闭抽屉可从定价表任意行打开当前规格。原 A 至 E 方案单独保留。
 
@@ -43,7 +43,7 @@ node design-previews/finished-pricing/detail-render.mjs
 
 ## 07 商品详情五版对比
 
-[打开详情并切换方案](review/details.html) · [五版同尺寸对比](review/07-details.png) · [返回 07 定价表](review/07.html)
+打开详情并切换方案（构建后打开 `review/details.html`） · [五版同尺寸对比](review/07-details.png) · 返回 07 定价表（构建后打开 `review/07.html`）
 
 基于 `946684c1` 的 07 版。对比入口默认打开首行的商品详情，顶部 A 至 E 只用于看稿。关闭后可以换一行点“详情”，再用同一条规格比较五种布局。07 独立入口已使用选定的自适应详情。
 
@@ -69,7 +69,7 @@ node design-previews/finished-pricing/sheet-looks-render.mjs
 
 ## 07 轻线留白调整稿
 
-[独立预览](review/07.html) · [普通模式](review/07.png) · [普通模式行列高亮](review/07-hover.png)
+独立预览（构建后打开 `review/07.html`） · [普通模式](review/07.png) · [普通模式行列高亮](review/07-hover.png)
 
 本轮从 `d5de6577` 的 07 版继续调整。该提交保存了修改前的展示源码、依赖锁定文件及原图。独立入口与对比页的 07 使用相同的 `Sheet.vue`、`SheetCell.vue`、`sheet-looks.css` 和 `sheet-data.ts`。使用下方 `--looks` 命令同时生成两种入口。
 
@@ -79,7 +79,7 @@ node design-previews/finished-pricing/sheet-looks-render.mjs
 
 ## 07 至 11 定价表样式对比
 
-[打开交互预览](review/looks.html) · [对比相同的三条缺价规格](review/looks.png) · [08 全屏行列高亮](review/08-hover.png)
+打开交互预览（构建后打开 `review/looks.html`） · [对比相同的三条缺价规格](review/looks.png) · [08 全屏行列高亮](review/08-hover.png)
 
 基于 `566927c8` 的 06 版。保留导航、字段顺序、行内编辑、跟随与手工切换、详情、分页和全屏定位。普通和全屏模式下的行、列及交叉格均使用 `--td-bg-color-container-hover`（浅色主题 #F3F3F3）。在 06 原版中保留整格红框用于比较。新方案只改变本页的视觉呈现，空值仍有占位文字，均可部分保存。焦点仍用蓝框，未保存的字段保留浅蓝底。
 
@@ -104,7 +104,7 @@ node design-previews/finished-pricing/sheet-looks-render.mjs
 
 ## 06 规格平铺定价
 
-直接打开 [定价表离线预览](review/06.html)。本轮同步增加了普通模式行列高亮。[普通页面](review/06.png) 和 [页内全屏](review/06-full.png) 为同一份交互页面的两种状态。
+直接打开 定价表离线预览（构建后打开 `review/06.html`）。本轮同步增加了普通模式行列高亮。[普通页面](review/06.png) 和 [页内全屏](review/06-full.png) 为同一份交互页面的两种状态。
 
 - 预览使用 52 个模拟商品、200 个规格和 A 至 J 十个示例门店级别，其中 24 个规格缺少门店拿货价。保留原 12 个规格，另有 47 个商品各 4 个尺寸。G 至 J 级的示例系数依次为 2.40、2.50、2.60、2.70。商品按创建时间倒序排列，同一商品的规格排在一起，组内按规格创建时间倒序。每行重复显示商品名、商品ID、规格和规格ID。缩略图优先取规格图，缺图时用商品首图。图片复用项目 selection-grid/assets 中的 01、02、04、05、06、08、13 至 18 号素材。
 - 页面占满后台内容区，表格按内容自动计算列宽。左侧信息使用 12px 次级文字，仅规格名称和尺寸采用主色加粗。横向滚动时固定前三列和右侧操作列。操作列宽 56px，详情链接两侧各预留 16px。详情使用公共查看主题，悬停时仅变色，点击打开当前规格的商品详情。
