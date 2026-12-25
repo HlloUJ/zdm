@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { build } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
+const sheet = process.argv.includes('--sheet');
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(dir, '../..');
 const read = file => readFile(resolve(dir, file), 'utf8');
@@ -32,15 +33,17 @@ const result = await build({
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     write: false, cssCodeSplit: false, reportCompressedSize: false,
-    lib: { entry: resolve(dir, 'main.ts'), name: 'PricingPreview', formats: ['iife'] },
+    lib: { entry: resolve(dir, sheet ? 'sheet-entry.ts' : 'main.ts'), name: 'PricingPreview', formats: ['iife'] },
   },
 });
 const output = (Array.isArray(result) ? result[0] : result).output;
 const css = output.find(file => file.fileName.endsWith('.css')).source;
 const js = output.find(file => file.type === 'chunk').code;
 const html = (await read('page.html'))
+  .replace('五版设计预览', sheet ? '规格平铺 · 06 设计预览' : '五版设计预览')
   .replace('/* PREVIEW_STYLES */', () => css.replace(/<\/style/gi, '<\\/style'))
   .replace('/* PREVIEW_APP */', () => js.replace(/<\/script/gi, '<\\/script'));
 await mkdir(resolve(dir, 'review'), { recursive: true });
-await writeFile(resolve(dir, 'review/index.html'), html);
-console.log('已生成独立预览 review/index.html');
+const outputName = sheet ? 'review/06.html' : 'review/index.html';
+await writeFile(resolve(dir, outputName), html);
+console.log('已生成独立预览', outputName);

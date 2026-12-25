@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { ref, onMounted, watch } from 'vue';
+import { display } from './sheet-data';
+const props = defineProps<{ value: string; label: string; column: number; row: number; dirty: boolean; columns: number; rows: number }>();
+const emit = defineEmits<{ write: [value: string]; move: [r: number, c: number] }>();
+const element = ref<HTMLElement>();
+let lastGood = '';
+const paint = () => {
+  if (element.value && document.activeElement !== element.value) element.value.textContent = display(props.value);
+};
+onMounted(paint);
+watch(() => props.value, paint);
+
+function start() {
+  const cell = element.value!;
+  lastGood = props.value;
+  cell.textContent = props.value;
+  const selection = window.getSelection();
+  selection?.selectAllChildren(cell);
+}
+function point(event: MouseEvent) {
+  if (event.button === 0 && document.activeElement !== element.value) {
+    event.preventDefault();
+    element.value!.focus();
+  }
+}
+function input() {
+  const cell = element.value!;
+  const raw = (cell.textContent ?? '').trim().replace(/,/g, '');
+  if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(raw)) {
+    cell.textContent = lastGood;
+    window.getSelection()?.collapse(cell, cell.childNodes.length);
+    return;
+  }
+  lastGood = raw;
+  emit('write', raw === '.' || !raw ? '' : Number(raw).toFixed(2));
+}
+function finish() {
+  if (element.value) element.value.textContent = display(props.value);
+}
+function key(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  let dc = 0, dr = 0;
+  if (event.key === 'Enter') dr = event.shiftKey ? -1 : 1;
+  else if (event.key === 'ArrowUp') dr = -1;
+  else if (event.key === 'ArrowDown') dr = 1;
+  else if (event.key === 'ArrowLeft') dc = -1;
+  else if (event.key === 'ArrowRight') dc = 1;
+  else if (event.key === 'Tab') {
+    const next = props.row * props.columns + props.column + (event.shiftKey ? -1 : 1);
+    if (next < 0 || next >= props.rows * props.columns) return;
+    event.preventDefault();
+    emit('move', Math.floor(next / props.columns), next % props.columns);
+    return;
+  }
+  else return;
+  event.preventDefault();
+  emit('move', props.row + dr, props.column + dc);
+}
+</script>
+
+<template>
+  <span ref="element" class="sheet-value" role="textbox" contenteditable="plaintext-only" inputmode="decimal"
+    :spellcheck="false" :aria-label="label + (value === '' ? '，未填写' : '')" tabindex="0"
+    :data-field="column" :data-row="row" :class="{ blank: value === '', dirty }"
+    @mousedown="point" @focus="start" @blur="finish" @input="input" @keydown="key" />
+</template>
+
+<style scoped>
+.sheet-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--td-comp-paddingLR-m);
+  white-space: nowrap;
+  overflow: hidden;
+  outline: none;
+  color: var(--td-text-color-primary);
+  caret-color: var(--td-brand-color);
+  cursor: text;
+  scroll-margin-block-start: 80px;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-value:hover { background: var(--td-bg-color-container-hover); }
+.sheet-value.dirty { background: var(--td-brand-color-light); color: var(--td-brand-color-active); }
+.sheet-value.blank { outline: 1px solid var(--td-error-color); outline-offset: -1px; }
+.sheet-value:focus { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
+@media(max-width: 1450px) {
+  .sheet-value { padding-inline: var(--td-comp-paddingLR-s); }
+}
+</style>
