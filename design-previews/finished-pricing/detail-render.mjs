@@ -135,12 +135,14 @@ try {
   assert.ok(await page.locator('.sheet-board.expanded').isVisible());
   await page.keyboard.press('Escape');
   await page.locator('.sheet-board:not(.expanded)').waitFor();
-  await page.goto(url('07.html').href);
+  await page.goto(url('details.html?page#A').href);
+  await content.waitFor();
+  await close();
   await show('861205');
   await check('A', '861205', ['黑色交叉', '1600 × 800 mm'], 'spec');
   await close();
   assert.deepEqual([...errors], []);
-  console.log('窄屏、全屏和 07 单独入口正常');
+  console.log('窄屏、全屏和 A 至 E 原稿入口正常');
 
   // Arrange the unmodified drawer captures on one review sheet at a uniform scale.
   await page.setViewportSize({ width: 1420, height: 1280 });

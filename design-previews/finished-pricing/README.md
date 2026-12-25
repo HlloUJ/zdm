@@ -1,10 +1,29 @@
 # 070 成品现货定价页面效果图
 
+## 07 成品现货定价与商品详情整合预览
+
+[打开 07 定价页](review/07.html) · [列表首屏](review/07.png) · [从列表查看商品详情](review/07-with-detail.png)
+
+本轮选定的商品详情为 `0e0efff155cb974400129e3edb62e88cf8b7ac4c` 的自适应版（`adaptive`）。该提交保留选定详情、07 列表及其原始图稿。当前整合版供整体评审，使用本地模拟数据。
+
+- 进入 `review/07.html` 时显示定价表。点击任意行的“详情”，右侧展示该行的规格图片或商品首图、规格、基础信息、销售信息与图文描述。销售信息仅列未参与生成规格的属性。详情内没有选稿控件。
+- `review/looks.html#07` 的 07 使用相同详情。`review/adaptive.html` 保留分类样例切换，`review/details.html` 保留 A 至 E 旧版对照。
+- 整合图使用普通模式、全部规格、第一页每页 10 条、无搜索及未保存输入，打开第二行商品 100086、规格 861205。可换到一体盆 751081 查看无规格图时的商品首图，翻到第二页查看茶几 283405 的单维度规格。
+- 入口为 `sheet-entry.ts` 和 `Sheet.vue`。直接复用 `SheetProductDetail.vue`、`SheetDetailFields.vue`、`category-examples.ts`、`sheet-data.ts`、`SheetCell.vue` 和 `sheet-looks.css`。图片取自 `../selection-grid/assets`，沿用 `src/styles/index.css` 和 TDesign 的系统字体、图标与组件。项目根目录 `package-lock.json` 锁定 Vue 3.5.39、TDesign Vue Next 1.20.2、TDesign Icons Vue Next 0.4.4 和 Vite 8.1.2。
+- 在项目根目录运行下列命令生成离线入口和图稿。渲染使用 Chromium 151.0.7922.34，简体中文，1745 × 860 CSS 像素，DPR 1，缩放 100%。
+
+```sh
+node design-previews/finished-pricing/build.mjs --looks
+node design-previews/finished-pricing/adaptive-render.mjs
+node design-previews/finished-pricing/sheet-looks-render.mjs
+node design-previews/finished-pricing/detail-render.mjs
+```
+
 ## 07 商品详情随分类排版
 
 [切换五个分类样例](review/adaptive.html) · [默认预览图](review/07-adaptive.png) · [茶几 1 个维度](review/07-adaptive-short.png) · [餐桌 2 个维度](review/07-adaptive-medium.png) · [浴室柜 3 个维度](review/07-adaptive-long.png)
 
-本轮基于 `b86f4a7a` 的自适应详情调整。顶部的分类切换只供评审，五个样例共用同一种布局。关闭抽屉可从定价表任意行打开当前规格。原 A 至 E 方案及 07 独立入口保持原样。
+本轮基于 `b86f4a7a` 的自适应详情调整。顶部的分类切换只供评审，五个样例共用同一种布局。关闭抽屉可从定价表任意行打开当前规格。原 A 至 E 方案单独保留。
 
 - 图片右侧展示商品名、商品 ID、规格 ID 和当前规格的 1 至 3 个维度。维度按样例配置的字段和顺序从当前规格读取。优先显示规格图，缺图用商品首图，点击可放大同一张图。
 - 基础信息包含商品分类、供应商及分类配置的商品属性。销售信息只展示未参与生成当前规格的销售属性，按属性标识排除已选维度，保留其余字段的原始顺序。项数仅统计剩余字段，没有剩余字段时隐藏该分区。图文描述排在最后。
@@ -26,7 +45,7 @@
 
 [打开详情并切换方案](review/details.html) · [五版同尺寸对比](review/07-details.png) · [返回 07 定价表](review/07.html)
 
-基于 `946684c1` 的 07 版。对比入口默认打开首行的商品详情，顶部 A 至 E 只用于看稿。关闭后可以换一行点“详情”，再用同一条规格比较五种布局。07 独立入口暂用 A，待选稿。
+基于 `946684c1` 的 07 版。对比入口默认打开首行的商品详情，顶部 A 至 E 只用于看稿。关闭后可以换一行点“详情”，再用同一条规格比较五种布局。07 独立入口已使用选定的自适应详情。
 
 | 方案 | 抽屉宽度 | 查看重点 |
 | --- | --- | --- |

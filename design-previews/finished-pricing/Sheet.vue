@@ -30,9 +30,12 @@ const fullscreen = ref(false);
 const specLabels = { feature: '款式', dimension: '尺寸' };
 const detail = ref<ReturnType<typeof sheetProductDetail>>();
 const detailId = ref(detailLooks.find(item => location.hash === '#' + item.id)?.id ?? 'A');
-const detailLook = computed(() => props.categoryReview ? { id: 'adaptive' as const, width: 872 }
+// Only the A–E comparison entry retains the earlier drawer layouts.
+const detailLook = computed(() => props.look === '07' && (!props.reviewDetail || props.categoryReview)
+  ? { id: 'adaptive' as const, width: 872 }
   : detailLooks.find(item => item.id === detailId.value) ?? detailLooks[0]);
-const fields = computed(() => props.categoryReview && detail.value ? categoryFields(detail.value, specLabels) : undefined);
+const fields = computed(() => detailLook.value.id === 'adaptive' && detail.value
+  ? categoryFields(detail.value, specLabels) : undefined);
 function showExample(category: string) {
   const sample = categoryExamples.find(item => item.category === category);
   if (!sample) return;

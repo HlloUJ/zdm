@@ -153,6 +153,67 @@ try {
   await page.goto(url('adaptive.html?page#432913').href);
   await check('432913', 18, '台面开孔数量');
   assert.equal(await choices.count(), 0);
+  const sheet = page.locator('.sheet-board[data-look="07"]');
+  const openRow = async (sku, basicCount, sample) => {
+    await sheet.locator('[aria-label="查看商品详情 ' + sku + '"]').click();
+    await check(sku, basicCount, sample);
+    assert.equal(await content.locator('[data-detail="adaptive"]').count(), 1);
+    assert.equal(await drawer.locator('.detail-review').count(), 0);
+    assert.equal((await panel.boundingBox()).width, 872);
+  };
+  const closeRow = async () => {
+    await page.keyboard.press('Escape');
+    await content.waitFor({ state: 'detached' });
+    await settle();
+  };
+  await page.goto(url('07.html').href);
+  await sheet.locator('[data-spec]').first().waitFor();
+  assert.equal(await drawer.count(), 0);
+  assert.equal(await sheet.locator('[data-spec]').count(), 10);
+  await openRow('861205', 8, '黑色交叉');
+  await page.screenshot({ path: file('07-with-detail.png'), animations: 'disabled' });
+  await zoom('861205', '规格图片');
+  await drawer.locator('.t-drawer__close-btn').click();
+  await content.waitFor({ state: 'detached' });
+  await settle();
+
+  const grid = sheet.locator('.grid-box .t-table__content');
+  const position = () => grid.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  await grid.evaluate(el => el.scrollTo(el.scrollWidth, el.scrollHeight));
+  await settle();
+  const original = await position();
+  assert.ok(original.every(value => value > 0));
+  await openRow('432913', 18, '转角对纹');
+  await closeRow();
+  assert.deepEqual(await position(), original);
+
+  const search = sheet.locator('.sheet-search input');
+  await search.fill('100075');
+  await sheet.locator('.t-radio-button').last().click();
+  const ids = () => sheet.locator('[data-spec]').evaluateAll(nodes => nodes.map(node => node.dataset.spec));
+  assert.deepEqual(await ids(), ['751081', '751074']);
+  const amount = sheet.locator('[data-row="0"][data-field="2"]');
+  await amount.click();
+  await page.keyboard.type('1593');
+  await page.keyboard.press('Tab');
+  await sheet.locator('.toggle-screen').click();
+  await sheet.locator('.sheet-layout').waitFor();
+  await openRow('751081', 6, '520 × 320 × 120 mm');
+  await zoom('751081', '商品首图');
+  await closeRow();
+  assert.ok(await page.locator('.sheet-board.expanded').isVisible());
+  assert.equal(await search.inputValue(), '100075');
+  assert.deepEqual(await ids(), ['751081', '751074']);
+  assert.equal(await amount.innerText(), '1,593.00');
+  assert.equal(await sheet.locator('.unsaved').innerText(), '1 个规格未保存');
+  await page.keyboard.press('Escape');
+  await page.locator('.sheet-board:not(.expanded)').waitFor();
+  assert.equal(await amount.innerText(), '1,593.00');
+
+  await page.goto(url('looks.html#07').href);
+  await openRow('861207', 8, '香槟金 U 形');
+  await closeRow();
+  console.log('07 独立页和对比页均使用选定详情，原滚动位置、搜索、缺价筛选、全屏与未保存价格保留');
   assert.deepEqual([...errors], []);
   console.log('窄屏、全屏换行查看当前规格、复制及独立入口通过，无脚本与外部请求错误');
 } finally {
