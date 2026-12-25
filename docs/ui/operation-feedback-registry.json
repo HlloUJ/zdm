@@ -1328,6 +1328,57 @@
         "toggle → toggleGuidePriceSource": "form"
       }
     },
+    "src/pages/slab/pricing/PricingSheet.vue": {
+      "script": "f786e935fb4fc6b70249c4fdf83816830273317bbbaaaa6289074e087a429213",
+      "actions": {
+        "change → (checked: boolean) => select([row.product.id], checked)": "view",
+        "change → (checked: boolean) => select(pageIds, checked)": "view",
+        "click → detail = row": "view",
+        "click → openBatch": "form",
+        "click → openEditor(row)": "form",
+        "click → preview = photo(row.product)": "view",
+        "click → save": "@perItem",
+        "click → toggle": "view",
+        "close → detail = undefined": "view",
+        "focusin → highlightCell($event.target)": "view",
+        "focusout → highlightCell($event.relatedTarget)": "view",
+        "keydown → highlightCell($event.target)": "view",
+        "leave → restoreBlank(row, 'guide')": "form",
+        "leave → restoreBlank(row, level.key)": "form",
+        "move → move": "view",
+        "pointerleave → followPointer()": "view",
+        "pointermove → followPointer": "view",
+        "pointerover → followPointer": "view",
+        "preview → preview = $event": "view",
+        "scroll-x → syncHeader": "view",
+        "toggle → togglePrice(row, 'guide', guideRate)": "form",
+        "toggle → togglePrice(row, level.key, level.priceCoefficient)": "form",
+        "update:visible → v => { if (!v) preview = undefined }": "view",
+        "write → edit(row, 'guide', 'amount', $event)": "form",
+        "write → edit(row, level.key, input.field, $event)": "form"
+      }
+    },
+    "src/pages/slab/pricing/SheetCell.vue": {
+      "script": "4bf3e552ebcfed155cd1e1f42d2c286839e37e24156bb312632019164ff99b5c",
+      "actions": {
+        "blur → finish": "form",
+        "focus → start": "form",
+        "input → input": "form",
+        "keydown → key": "form",
+        "mousedown → point": "form"
+      }
+    },
+    "src/pages/slab/pricing/SheetDetailFields.vue": {
+      "script": "5678949e59704d77c692e88e7dd07668ed38a9d31afd61ed72ce6e73d1139b7b",
+      "actions": {}
+    },
+    "src/pages/slab/pricing/SheetProductDetail.vue": {
+      "script": "dfd7eceeefdd7fdf6bcde57ff4d0bdefdd3e7beaf38c95187cd6b8051096f3e1",
+      "actions": {
+        "click → $emit('preview', cover)": "view",
+        "click → $emit('preview', item)": "view"
+      }
+    },
     "src/pages/slab/origin/index.vue": {
       "script": "2f4bd3d29741efa0ed6e2c9c7676761e91f6cad9dac7d253999a817b7b0cb4e4",
       "actions": {
@@ -8928,7 +8979,7 @@
         },
         {
           "before": "\n      <main class=\"page\">\n        <AdminListLayout v-show=\"!isProductFormPage\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
-          "after": "\n      <main class=\"page\">\n        <AdminListLayout v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n"
+          "after": "\n      <main class=\"page\" :class=\"{ 'zdm-admin-responsive-page': pricing }\">\n        <PricingSheet\n          v-if=\"pricing && slabTabs.length\"\n          v-model:selected=\"selectedKeys\"\n          :products=\"tableData\"\n          :levels=\"sheetLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :hidden=\"productDialogVisible\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :busy=\"loading || saving || preparation.pending.value || batchPriceVisible\"\n          :can-view=\"canViewSlab\"\n          :can-edit=\"canEditSlab\"\n          :can-batch=\"canBatchSlab\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertSlabItem\"\n          @price=\"openProductEditor\"\n          @batch=\"handleBatchAction('batchPrice')\"\n        />\n        <AdminListLayout v-if=\"!pricing\" v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n"
         },
         {
           "before": "                  :theme=\"buttonTheme(buttonFunctionFor('stock', button.action))\"\n                  :class=\"button.className\"\n                  :disabled=\"saving || (!['publish', 'clearRecycle'].includes(button.action) && !selectedKeys.length)\"\n                  @click=\"handleBatchAction(button.action)\"\n                >\n",
@@ -9064,7 +9115,7 @@
         },
         {
           "before": "    Object.assign(publishOptions, options);\n    markupConfigurations.value = configurations;\n    openProductDialog('edit', toSlabItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n",
-          "after": "    Object.assign(publishOptions, options);\n    markupConfigurations.value = configurations;\n    openProductDialog(toSlabItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n"
+          "after": "    Object.assign(publishOptions, options);\n    markupConfigurations.value = configurations;\n    openProductDialog(upsertSlabItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n"
         },
         {
           "before": "  detailPriceRows.value = [];\n};\nconst openPriceDrawer = (row: SlabItem) => {\n  drawerPriceSubmitted.value = false;\n  drawerPriceSession.value += 1;\n  priceDrawerRowId.value = row.id;\n  priceDrawerVisible.value = true;\n  try {\n    fillPriceRows(row);\n  } catch (error) {\n    adminFeedback.actionError({ action: '加载价格数据', error, fallback: '请稍后重试', target: row.name });\n  }\n  nextTick(() => priceDrawerFormRef.value?.clearValidate());\n};\nconst resetProductForm = () => {\n  Object.assign(productForm, makeProductForm());\n",
@@ -9096,7 +9147,7 @@
         },
         {
           "before": "  ])),\n }), productErrorLocation);\nconst mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };\nconst handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  if (productMode.value === 'view') {\n    closeProductDialog();\n    return;\n  }\n  if (productMode.value === 'edit') {\n    const editingItem = tableData.value.find((item) => item.id === editingRowId.value);\n    if (!editingItem) return;\n    const validPrices =\n      isValidSalesNumber(productForm.cost, 0) &&\n      isValidSalesNumber(productForm.guideRatio, 0) &&\n      isValidSalesNumber(productForm.guidePrice, 0) &&\n      salesPriceRows.value.every((item) => {\n        const price = productForm.markupPrices[item.id];\n        return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);\n      });\n    if (!validPrices) {\n      return rejectProductForm();\n    }\n    const cost = toNumber(productForm.cost);\n    const payload: SlabPayload = {\n      name: editingItem.name,\n      serialNo: editingItem.code,\n      status: editingItem.status,\n      costPrice: cost,\n      guidePrice: toNumber(productForm.guidePrice),\n      guidePriceSource: productForm.guidePriceSource,\n      guidePriceCoefficient: guideCoefficient(productForm.guidePriceSource, productForm.guideRatio,\n        productForm.guidePrice, editingItem, guidePriceSettingCoefficient.value),\n      markupPrices: salesPriceRows.value.map((item) => ({\n        storeLevelId: item.id,\n        priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),\n        costPrice: cost,\n        price: toNumber(productForm.markupPrices[item.id].price),\n        priceSource: productForm.markupPrices[item.id].priceSource,\n        sourceConfigurationId: productForm.markupPrices[item.id].sourceConfigurationId,\n      })),\n    };\n    const reportFieldError = productErrors.begin();\n    saving.value = true;\n    try {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n      closeProductDialog();\n      adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n    } catch (error) {\n      if (await reportFieldError(error)) return;\n      adminFeedback.actionError({ action: '保存', error, fallback: '请稍后重试', target: editingItem.name });\n    } finally {\n      saving.value = false;\n    }\n    return;\n  }\n  await Promise.all([\n    productFormRef.value?.validate({ trigger: 'all', showErrorMessage: true }),\n    salesFormRef.value?.validate({ trigger: 'all', showErrorMessage: true }),\n  ]);\n  const missingRequiredUploads = uploadItems.filter((item) => item.required && !uploadPreviews[item.key]);\n  uploadItems.forEach((item) => {\n    uploadErrors[item.key] = missingRequiredUploads.some((missingItem) => missingItem.key === item.key);\n  });\n  if (missingRequiredUploads.length > 0) {\n    return rejectProductForm();\n  }\n  const hasInvalidBaseInformation =\n    !productForm.variety ||\n    !productForm.origin ||\n    productForm.textureId == null ||\n    productForm.colorId == null ||\n    productForm.gradeId == null ||\n    !String(productForm.length ?? '').trim() ||\n    !String(productForm.width ?? '').trim() ||\n    !String(productForm.height ?? '').trim() ||\n    !isValidMeasurement(productForm.length, true) ||\n    !isValidMeasurement(productForm.width, true) ||\n    !isValidMeasurement(productForm.height, true) ||\n    !isValidMeasurement(productForm.tolerance, false) ||\n    cornerFields.some((item) => !isValidMeasurement(productForm[item.key], false)) ||\n    invalidMeasurementFields.size > 0;\n  if (hasInvalidBaseInformation) {\n    return rejectProductForm();\n  }\n  if (productMode.value === 'create' && guidePriceSettingCoefficient.value == null) {\n    focusProductSection('sales');\n    adminFeedback.warning('请先配置大板指导价默认价格系数');\n    return;\n  }\n  const normalizedStock = String(productForm.stock ?? '').trim();\n  const hasInvalidSalesPrice = salesPriceRows.value.some((item) => {\n    const editor = productForm.markupPrices[item.id];\n    return !editor || !isValidSalesNumber(editor.ratio, 0) || !isValidSalesNumber(editor.price, 0);\n  });\n  const hasInvalidGuidePrice =\n    !isValidSalesNumber(productForm.guideRatio, 0) || !isValidSalesNumber(productForm.guidePrice, 0);\n  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    stockHasLeadingZero.value ||\n    !/^[1-9]\\d*$/.test(normalizedStock) ||\n    hasInvalidSalesPrice ||\n    hasInvalidGuidePrice;\n  if (hasInvalidSalesInformation) {\n    return rejectProductForm();\n  }\n  const targetName = `${productForm.variety}大板`;\n  const editingItem =\n    editingRowId.value == null ? undefined : tableData.value.find((item) => item.id === editingRowId.value);\n  const lengthMm = toNumber(productForm.length);\n  const widthMm = toNumber(productForm.width);\n  const thicknessMm = toNumber(productForm.height);\n  const payload: SlabPayload = {\n    stock: Number(normalizedStock),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n    originId: originIdByName(productForm.origin),\n    textureId: productForm.textureId,\n    colorId: productForm.colorId,\n    gradeId: productForm.gradeId,\n    name: targetName,\n    serialNo: productForm.sku.trim(),\n    warehouse: editingItem?.store && editingItem.store !== '-' ? editingItem.store : '平台仓',\n    publisherType: editingItem?.publisherType || '平台发布',\n    mainImageMediaId: uploadPreviews.main?.mediaId,\n    scanImageMediaId: uploadPreviews.scan?.mediaId,\n    designImageMediaId: uploadPreviews.design?.mediaId,\n    videoMediaId: uploadPreviews.video?.videoMediaId,\n    videoCoverMediaId: uploadPreviews.video?.coverMediaId,\n    lengthMm,\n    widthMm,\n    thicknessMm,\n    toleranceMm: productForm.tolerance ? toNumber(productForm.tolerance) : undefined,\n    corner1LengthMm: productForm.corner1Length ? toNumber(productForm.corner1Length) : undefined,\n    corner1WidthMm: productForm.corner1Width ? toNumber(productForm.corner1Width) : undefined,\n    corner2LengthMm: productForm.corner2Length ? toNumber(productForm.corner2Length) : undefined,\n    corner2WidthMm: productForm.corner2Width ? toNumber(productForm.corner2Width) : undefined,\n    corner3LengthMm: productForm.corner3Length ? toNumber(productForm.corner3Length) : undefined,\n    corner3WidthMm: productForm.corner3Width ? toNumber(productForm.corner3Width) : undefined,\n    corner4LengthMm: productForm.corner4Length ? toNumber(productForm.corner4Length) : undefined,\n    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,\n    areaSquareMeter: productAreaSquareMeter.value,\n    costPrice: toNumber(productForm.cost),\n    guidePrice: toNumber(productForm.guidePrice),\n    guidePriceSource: productForm.guidePriceSource,\n    guidePriceCoefficient: Number(toNumber(productForm.guideRatio).toFixed(4)),\n    markupPrices: salesPriceRows.value.map((item) => ({\n      storeLevelId: item.id,\n      priceCoefficient: Number(toNumber(productForm.markupPrices[item.id].ratio).toFixed(4)),\n      costPrice: toNumber(productForm.cost),\n      price: toNumber(productForm.markupPrices[item.id].price),\n      priceSource: productForm.markupPrices[item.id].priceSource,\n      sourceConfigurationId: productForm.markupPrices[item.id].sourceConfigurationId,\n      variantKey: '',\n    })),\n    status: editingItem?.status || publishTargetStatus.value,\n  };\n  saving.value = true;\n  const reportFieldError = productErrors.begin();\n  try {\n    if (editingItem) {\n      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab(payload));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n    pendingUploadedMediaIds.clear();\n    closeProductDialog();\n    if (productMode.value === 'create') adminFeedback.created(targetName);\n    else adminFeedback.actionSuccess({ action: '修改', target: targetName });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.actionError({\n      action: productMode.value === 'create' ? '新增' : '保存',\n      error,\n      fallback: '请稍后重试',\n      target: targetName,\n    });\n  } finally {\n    saving.value = false;\n  }\n};\nconst uploadSlabMedia = async (_item: (typeof uploadItems)[number], file: File): Promise<AdminMediaValue> => {\n  let nextVideoUrl: string | undefined;\n  try {\n    if (file.type.startsWith('video/')) {\n      nextVideoUrl = URL.createObjectURL(file);\n      const cover = await createVideoFirstFrame(nextVideoUrl);\n      const uploadedVideo = await uploadSlabImage(file);\n      pendingUploadedMediaIds.add(uploadedVideo.id);\n      let uploadedCover;\n      try {\n        uploadedCover = await uploadSlabImage(new File([cover], `${file.name}-cover.jpg`, { type: 'image/jpeg' }));\n        pendingUploadedMediaIds.add(uploadedCover.id);\n      } catch (error) {\n        pendingUploadedMediaIds.delete(uploadedVideo.id);\n        void releaseTemporarySlabMedia(uploadedVideo.id);\n        throw error;\n      }\n      return {\n        name: file.name,\n        videoMediaId: uploadedVideo.id,\n        videoUrl: uploadedVideo.url,\n        coverMediaId: uploadedCover.id,\n        coverUrl: uploadedCover.url,\n      };\n    } else {\n      const uploaded = await uploadSlabImage(file);\n      pendingUploadedMediaIds.add(uploaded.id);\n      return { name: file.name, mediaId: uploaded.id, url: uploaded.url };\n    }\n  } finally {\n    if (nextVideoUrl) URL.revokeObjectURL(nextVideoUrl);\n  }\n};\n",
-          "after": "  ])),\n }), productErrorLocation);\nconst handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);\n  if (!editingItem) return;\n  const validPrices =\n    isValidSalesNumber(productForm.cost, 0) &&\n    isValidSalesNumber(productForm.guideRatio, 0) &&\n    isValidSalesNumber(productForm.guidePrice, 0) &&\n    salesPriceRows.value.every((item) => {\n      const price = productForm.markupPrices[item.id];\n      return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);\n    });\n  if (!validPrices) {\n    return rejectProductForm();\n  }\n  const payload = buildSlabPriceUpdate(editingItem, productForm, salesPriceRows.value, guidePriceSettingCoefficient.value);\n  const reportFieldError = productErrors.begin();\n  saving.value = true;\n  try {\n    upsertSlabItem(await updateSlab(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.actionError({ action: '保存', error, fallback: '请稍后重试', target: editingItem.name });\n  } finally {\n    saving.value = false;\n  }\n};\n"
+          "after": "  ])),\n }), productErrorLocation);\nconst handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);\n  if (!editingItem) return;\n  const validPrices =\n    isValidSalesNumber(productForm.cost, 0) &&\n    ((!productForm.guideRatio && !productForm.guidePrice) ||\n      (isValidSalesNumber(productForm.guideRatio, 0) && isValidSalesNumber(productForm.guidePrice, 0)));\n  if (!canEditSlab(editingItem) || saving.value) return;\n  const hasGuide = !!(productForm.guideRatio || productForm.guidePrice);\n  const levels = salesPriceRows.value.filter(({ id }) => {\n    const entry = productForm.markupPrices[id];\n    // A suggested default coefficient without an amount is not an entered price.\n    return entry && (entry.price || (entry.ratio && entry.priceSource === 'manual'));\n  });\n  const validLevels = levels.every(({ id }) => {\n    const price = productForm.markupPrices[id];\n    return isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);\n  });\n  if (!validPrices || !validLevels || (!hasGuide && !levels.length)) return rejectProductForm();\n  const payload = buildSlabPriceUpdate(editingItem, productForm, levels, guidePriceSettingCoefficient.value);\n  if (!hasGuide || levels.length !== salesPriceRows.value.length) {\n    if (editingItem.price.cost === '' || Number(editingItem.price.cost) !== payload.costPrice) return rejectProductForm();\n    const guideChanged = hasGuide && (editingItem.price.guide === '' || Number(editingItem.price.guide) !== payload.guidePrice\n      || editingItem.guidePriceCoefficient !== payload.guidePriceCoefficient\n      || (editingItem.guidePriceSource ?? 'manual') !== payload.guidePriceSource);\n    if (!guideChanged) {\n      delete payload.guidePrice;\n      delete payload.guidePriceSource;\n      delete payload.guidePriceCoefficient;\n    }\n    payload.markupPrices = payload.markupPrices?.filter(price => {\n      const saved = editingItem.markupPrices?.find(entry => entry.storeLevelId === price.storeLevelId);\n      return !saved || saved.price !== price.price || saved.priceCoefficient !== price.priceCoefficient\n        || (saved.priceSource ?? 'manual') !== price.priceSource;\n    });\n    if (!guideChanged && !payload.markupPrices?.length) return rejectProductForm();\n  }\n  const reportFieldError = productErrors.begin();\n  saving.value = true;\n  try {\n    upsertSlabItem(await updateSlab(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.actionError({ action: '保存', error, fallback: '请稍后重试', target: editingItem.name });\n  } finally {\n    saving.value = false;\n  }\n};\n"
         },
         {
           "before": "  uploadPreviewType.value = preview?.videoUrl ? 'video' : 'image';\n  uploadPreviewDialogVisible.value = true;\n};\nconst releasePendingUpload = (removed: AdminMediaValue) => {\n  const removedPendingMediaIds = [removed.mediaId, removed.videoMediaId, removed.coverMediaId].filter(\n    (mediaId): mediaId is number => Boolean(mediaId && pendingUploadedMediaIds.has(mediaId)),\n  );\n  removedPendingMediaIds.forEach((mediaId) => pendingUploadedMediaIds.delete(mediaId));\n  if (removedPendingMediaIds.length) {\n    void Promise.allSettled(removedPendingMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));\n  }\n  const removedUrl = removed.videoUrl || removed.url;\n  if (removedUrl && uploadPreviewUrl.value === removedUrl) {\n    uploadPreviewDialogVisible.value = false;\n    uploadPreviewTitle.value = '';\n    uploadPreviewUrl.value = '';\n    uploadPreviewType.value = 'image';\n  }\n};\nconst rereadingItems = ref(0);\n",
@@ -9208,7 +9259,7 @@
         },
         {
           "before": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
-          "after": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n"
+          "after": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n"
         },
         {
           "before": "const batchShelfResultVisible = ref(false);\nconst batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n",
@@ -9248,7 +9299,7 @@
         },
         {
           "before": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst baseBatchButtons = computed(() =>\n  activeTab.value === 'all'\n    ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n      ? [{ label: '批量上架', action: 'batchShelf' as const, icon: 'upload' }]\n      : []\n    : slabBatchButtons(activeTab.value, (tab, action) =>\n        action === 'batch-shelf'\n          ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n          : hasSlabAction(tab, action),\n      ),\n);\n\nconst batchButtons = computed(() =>\n  [\n    ...baseBatchButtons.value,\n    ...(canBatchDelete(activeTab.value, hasSlabAction)\n      ? [{ action: 'batchDelete' as const, label: '批量删除', icon: 'delete' }]\n      : []),\n  ].map((button) => ({\n    ...button,\n    batch: ['batchDelete', 'batchShelf', 'batchOffShelf', 'batchRestore', 'batchPurge'].includes(button.action),\n  })),\n);\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n",
-          "after": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return canPrice('batch-price', activeTab.value)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n    ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];\n});\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n"
+          "after": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return tableData.value.some(canBatchSlab)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n    ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];\n});\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n"
         },
         {
           "before": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: SlabItem) => slabRowButtons(row.status, hasSlabAction);\nconst handleTabChange = () => {\n  selectedKeys.value = [];\n",
@@ -9276,7 +9327,7 @@
         },
         {
           "before": "  }, () => undefined);\n};\nconst handleBatchAction = async (action: BatchAction) => {\n  if (saving.value) return;\n  if (action === 'batchDelete') {\n    if (!selectedKeys.value.length) {\n",
-          "after": "  }, () => undefined);\n};\nconst batchPriceVisible = ref(false);\nconst batchMode = ref<'amount' | 'coefficient'>('amount');\nconst batchDraft = ref<Record<string, string | number>>({});\nconst batchErrors = ref<Record<string, string>>({});\nconst batchFields = computed(() => [\n  { key: 'guide', label: '指导价' },\n  ...publishOptions.storeLevels.map(level => ({ key: String(level.id), label: level.label + '合作价' })),\n]);\nconst clearBatchPrices = () => {\n  batchDraft.value = {};\n  batchErrors.value = {};\n};\nconst saveBatchPrice = async () => {\n  if (saving.value || !pricing || !canPrice('batch-price', activeTab.value)) return;\n  batchErrors.value = {};\n  const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());\n  if (!entries.length) {\n    batchErrors.value.guide = '请至少填写一项价格或系数';\n    return;\n  }\n  const levels: Record<string, number> = {};\n  let guide: number | undefined;\n  for (const { key } of entries) {\n    const value = Number(batchDraft.value[key]);\n    if (!Number.isFinite(value) || value < 0 || (key !== 'guide' && value === 0)) {\n      batchErrors.value[key] = key === 'guide' ? '请输入非负数' : '请输入大于0的数字';\n    } else if (key === 'guide') guide = value;\n    else levels[key] = value;\n  }\n  if (Object.keys(batchErrors.value).length) return;\n  const mode = batchMode.value;\n  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id));\n  const failures: string[] = [];\n  saving.value = true;\n  try {\n    for (const row of selected) {\n      try {\n        await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);\n      } catch (error) {\n        failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));\n      }\n    }\n    batchPriceVisible.value = false;\n    selectedKeys.value = [];\n    await loadSlabs();\n    if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));\n    else adminFeedback.success('批量定价成功');\n  } finally {\n    saving.value = false;\n  }\n};\nconst handleBatchAction = async (action: BatchAction) => {\n  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !canPrice('batch-price', activeTab.value)) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n    return;\n  }\n  if (action === 'batchDelete') {\n    if (!selectedKeys.value.length) {\n"
+          "after": "  }, () => undefined);\n};\nconst batchPriceVisible = ref(false);\nconst batchMode = ref<'amount' | 'coefficient'>('amount');\nconst batchDraft = ref<Record<string, string | number>>({});\nconst batchErrors = ref<Record<string, string>>({});\nconst batchFields = computed(() => [\n  { key: 'guide', label: '指导价' },\n  ...publishOptions.storeLevels.map(level => ({ key: String(level.id), label: level.label + '合作价' })),\n]);\nconst clearBatchPrices = () => {\n  batchDraft.value = {};\n  batchErrors.value = {};\n};\nconst saveBatchPrice = async () => {\n  if (saving.value || !pricing || !selectedKeys.value.length) return;\n  batchErrors.value = {};\n  const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());\n  if (!entries.length) {\n    batchErrors.value.guide = '请至少填写一项价格或系数';\n    return;\n  }\n  const levels: Record<string, number> = {};\n  let guide: number | undefined;\n  for (const { key } of entries) {\n    const value = Number(batchDraft.value[key]);\n    if (!Number.isFinite(value) || value < 0 || (key !== 'guide' && value === 0)) {\n      batchErrors.value[key] = key === 'guide' ? '请输入非负数' : '请输入大于0的数字';\n    } else if (key === 'guide') guide = value;\n    else levels[key] = value;\n  }\n  if (Object.keys(batchErrors.value).length) return;\n  const mode = batchMode.value;\n  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id) && canBatchSlab(row));\n  if (selected.length !== selectedKeys.value.length) return adminFeedback.warning('所选大板的定价权限已变化，请重新选择');\n  const current = operations.capture();\n  const failures: string[] = [];\n  saving.value = true;\n  try {\n    for (const row of selected) {\n      try {\n        if (!current()) return;\n        const updated = await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);\n        if (!current()) return;\n        upsertSlabItem(updated);\n      } catch (error) {\n        failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));\n      }\n    }\n    if (!current()) return;\n    batchPriceVisible.value = false;\n    selectedKeys.value = [];\n    if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));\n    else adminFeedback.success('批量定价成功');\n  } finally {\n    saving.value = false;\n  }\n};\nconst handleBatchAction = async (action: BatchAction) => {\n  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !tableData.value.some(row => selectedKeys.value.includes(row.id) && canBatchSlab(row))) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n    return;\n  }\n  if (action === 'batchDelete') {\n    if (!selectedKeys.value.length) {\n"
         },
         {
           "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
@@ -14232,6 +14283,214 @@
       "sha256": "df3a19a28c488d6937d2fbd0ee395fee5cfc1a1e35747d1bcfabb73e31cfd37e",
       "pages": {},
       "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java",
+      "sha256": "f319900a25cc6f72ba539b848409079edfade07560720bd02064379ee915f632",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "e1f1f7a83790769723456c8e0add4e67b495844f70731add5a771a00ca68e908",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "1e37d67a766fede86a701a784d884e0a957a3b4b065883baae3dfaa9b2c18b0b",
+          "actions": {
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "price → openProductEditor": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java",
+      "sha256": "fb7225c4397c5fe34d40ff0de37aeb9b05943b9c1c238ac9fa2404a08be8f385",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "96026ddf79c06c815b692d71c94afc3bc672e3c52d8eded4e0e47dd19b894350",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "49f15d37a76ad77d90c994ff1a0ef6fe4d3fd7ae2f650ae7d70427413b4eca71",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "cancel → batchPriceVisible = false": "view",
+            "change → clearBatchPrices": "form",
+            "confirm → saveBatchPrice": "@perItem",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "price → openProductEditor": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java",
+      "sha256": "777c9f45d4863d9f74df23abdf7a96695e88408ff3149b78c6f8a692a8003ca0",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "b3484ff0925a4816dfc155b89542627e8cd19adbded930db505d19910220043a",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "4c03d7c3308840f9343765b080515ddba1a8b30ad24065e267594add13f79452",
+          "actions": {
+            "batch → handleBatchAction('batchPrice')": "form",
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOffShelfHistory(row)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeOffShelfHistory": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "price → openProductEditor": "form",
+            "reset → handleOperationLogReset": "query",
+            "saved → upsertSlabItem": "view",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
     },
     {
       "source": "src/pages/slab/management/index.vue",

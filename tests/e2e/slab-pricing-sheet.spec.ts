@@ -1,0 +1,162 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installAdminApiMocks } from './admin-api-mocks';
+import type { SlabPrice, SlabRecord } from '../../src/services/slabs';
+
+async function setup(page: Page, permissions = ['all'], count = 2) {
+  await installAdminApiMocks(page);
+  await page.addInitScript(grants => {
+    localStorage.setItem('zdm-admin-token', 'dev-token');
+    localStorage.setItem('zdm-admin-user', JSON.stringify({ id: 1, name: '大板定价员', clientCode: 'supply-chain',
+      roles: ['OPERATOR'], permissions: grants, dataPermission: 'all' }));
+  }, permissions);
+  const ok = (data: unknown) => ({ json: { code: 0, data } });
+  const levels = [{ id: 1, label: 'A级门店' }, { id: 2, label: 'B级门店' }];
+  const saved: SlabPrice = { storeLevelId: 2, priceSource: 'auto', price: 2925, priceCoefficient: 1.5, costPrice: 1950 };
+  const products = Array.from({ length: count }, (_, i) => ({
+    id: 1101 + i, name: i === 1 ? '罗马洞石' : '白玉' + i, serialNo: 'LM-' + (277 + i), blockNo: 'BLOCK-901',
+    status: 'warehouse', pricingStatus: i === 1 ? 'pending' : 'priced', supplierName: '北方石材',
+    lengthMm: 2820, widthMm: 1570, thicknessMm: 20, corner2LengthMm: 32, corner2WidthMm: 18,
+    costPrice: 1950, guidePrice: i === 1 ? undefined : 3900, guidePriceSource: 'auto', guidePriceCoefficient: i === 1 ? undefined : 2,
+    markupPrices: i === 1 ? [saved] : [saved, { ...saved, storeLevelId: 1 }],
+  } as SlabRecord));
+  const writes: { id: number; body: Partial<SlabRecord> }[] = [];
+  await page.route('**/api/admin/slabs/pricing', route => route.fulfill(ok(products)));
+  await page.route('**/api/admin/slabs/form-options', route => route.fulfill(ok({
+    storeLevels: levels, varieties: [], origins: [], colors: [], colorCategories: [], grades: [], textures: [], suppliers: [],
+  })));
+  await page.route('**/api/admin/slab-markup-configurations/options', route =>
+    route.fulfill(ok([{ id: 11, storeLevelId: 1, priceCoefficient: 1.3 }])));
+  await page.route('**/api/admin/slabs/pricing/*', route => {
+    const id = Number(route.request().url().split('/').at(-1));
+    const product = products.find(item => item.id === id)!;
+    if (route.request().method() === 'GET') return route.fulfill(ok(product));
+    const body = route.request().postDataJSON();
+    writes.push({ id, body });
+    if (id === 1101 && writes.filter(write => write.id === id).length === 1) {
+      return route.fulfill({ status: 400, json: { code: 400, message: '该大板保存失败' } });
+    }
+    const prices = new Map(product.markupPrices?.map(item => [item.storeLevelId, item]));
+    for (const item of body.markupPrices ?? []) prices.set(item.storeLevelId, item);
+    Object.assign(product, body, { markupPrices: [...prices.values()] });
+    return route.fulfill(ok(product));
+  });
+  await page.goto('/supply-chain/slab-pricing');
+  await expect(page.getByText('全部大板 ' + count, { exact: true })).toBeVisible();
+  return writes;
+}
+
+test('按大板编号检索，缺价筛选和商品详情保留草稿，部分失败只重试未保存大板', async ({ page }) => {
+  const writes = await setup(page);
+  const board = page.locator('.sheet-board');
+  const rows = board.locator('tbody tr');
+  const query = board.getByPlaceholder('请输入大板名称/ID/大板编号');
+  await query.fill('BLOCK-901');
+  await expect(board.getByText('全部大板 0')).toBeVisible();
+  for (const text of ['lm-278', '罗马', '1102']) {
+    await query.fill(text);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('2820 × 1570 × 20 mm · 4.43 ㎡');
+  }
+  await query.clear();
+  await board.getByText('缺价大板 1').click();
+  const amount = board.locator('[data-row="0"][data-field="2"]');
+  await amount.fill('2730');
+  await amount.press('Tab');
+  await expect(board.locator('[data-row="0"][data-field="3"]')).toBeFocused();
+  await expect(board.locator('[data-row="0"][data-field="1"]')).toHaveText('1.40');
+  await board.getByLabel('查看商品详情 1102').click();
+  const drawer = page.locator('.t-drawer--open');
+  await expect(drawer).toContainText('商品详情');
+  await expect(drawer).toContainText('大板编号 LM-278');
+  await expect(drawer.locator('.size-summary')).toContainText('4.43 ㎡');
+  await expect(drawer.locator('[data-group="basic"]')).toContainText('扣角2');
+  await expect(drawer.locator('[data-group="basic"]')).toContainText('32 × 18 mm');
+  await expect(drawer.locator('[data-group="sales"]')).toContainText('BLOCK-901');
+  await expect(drawer).not.toContainText(/规格|拿货价|库存|指导价/);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await board.getByText('全部大板 2').click();
+  await board.getByRole('button', { name: '全屏显示' }).click();
+  await expect(board).toHaveClass(/expanded/);
+  await query.fill('1101');
+  await board.locator('[data-field="0"]').fill('4095');
+  await query.clear();
+  await page.keyboard.press('Escape');
+  await expect(board).not.toHaveClass(/expanded/);
+  const save = board.getByRole('button', { name: '保存', exact: true });
+  await save.click();
+  await expect(board.locator('.unsaved')).toHaveText('1 片大板未保存');
+  await expect(board.getByText('缺价大板 0')).toBeVisible();
+  expect(writes).toEqual([
+    { id: 1102, body: { costPrice: 1950, markupPrices: [
+      { costPrice: 1950, storeLevelId: 1, price: 2730, priceCoefficient: 1.4, priceSource: 'manual' },
+    ] } },
+    { id: 1101, body: { costPrice: 1950, guidePrice: 4095, guidePriceCoefficient: 2.1, guidePriceSource: 'manual' } },
+  ]);
+  await save.click();
+  await expect(board.locator('.unsaved')).toBeEmpty();
+  expect(writes.map(write => write.id)).toEqual([1102, 1101, 1101]);
+});
+
+test('单片定价缺少指导价时只提交已填门店级别，不重写原有跟随价', async ({ page }) => {
+  const writes = await setup(page);
+  await page.locator('.sheet-board tbody tr').first().getByText('定价', { exact: true }).click();
+  const form = page.locator('.slab-publish-page');
+  const level = form.locator('.price-editor__row').filter({ hasText: 'A级门店' });
+  await level.getByPlaceholder('请输入系数', { exact: true }).fill('1.40');
+  await level.getByPlaceholder('请输入系数', { exact: true }).blur();
+  await form.getByRole('button', { name: '确认保存', exact: true }).click();
+  await expect(form).not.toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0].body).not.toHaveProperty('guidePrice');
+  expect(writes[0].body).not.toHaveProperty('guidePriceCoefficient');
+  expect(writes[0].body).not.toHaveProperty('guidePriceSource');
+  expect(writes[0].body.markupPrices).toEqual([
+    { costPrice: 1950, storeLevelId: 1, price: 2730, priceCoefficient: 1.4, priceSource: 'manual' },
+  ]);
+});
+
+test('同一范围同时具有查看和定价权限才能修改，批量权限独立', async ({ page }) => {
+  await setup(page, ['pending.view', 'priced.view', 'pending.price'].map(grant => 'supply-chain.slab-pricing.' + grant));
+  const rows = page.locator('.sheet-board tbody tr');
+  await expect(rows.first().locator('.guide-value')).toHaveAttribute('aria-readonly', 'false');
+  await expect(rows.last().locator('.guide-value')).toHaveAttribute('aria-readonly', 'true');
+  await expect(rows.last().locator('.price-source-badge').first()).toBeDisabled();
+  await expect(rows.last().locator('.product-pricing')).toHaveCount(0);
+  await expect(page.locator('.sheet-board .t-checkbox')).toHaveCount(0);
+});
+
+test('跨页录入再返回原单元格保留草稿，留空恢复原价', async ({ page }) => {
+  const writes = await setup(page, ['all'], 11);
+  const last = page.locator('[data-row="9"][data-field="0"]');
+  const next = page.locator('[data-row="10"][data-field="0"]');
+  await last.fill('4800');
+  await last.press('Enter');
+  await expect(next).toBeFocused();
+  await next.press('Shift+Enter');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveText('4800.00');
+  await last.fill('');
+  await last.blur();
+  await expect(page.locator('.sheet-board .unsaved')).toBeEmpty();
+  expect(writes).toHaveLength(0);
+});
+
+test('大板定价工具栏各宽度搜索、筛选和操作不重叠', async ({ page }) => {
+  await setup(page);
+  const toolbar = page.locator('.sheet-board .zdm-admin-list-toolbar');
+  for (const width of [1745, 1366, 1024, 992, 991, 768, 619, 375]) {
+    await page.setViewportSize({ width, height: 858 });
+    const controls = [toolbar.locator('input').first(), toolbar.getByText(/全部大板/), toolbar.getByText(/缺价大板/),
+      toolbar.getByRole('button', { name: '保存', exact: true }), toolbar.getByRole('button', { name: '全屏显示' })];
+    for (const control of controls) await expect(control).toBeVisible();
+    const rects = await Promise.all(controls.map(control => control.boundingBox()));
+    for (const [index, a] of rects.entries()) {
+      expect(a!.width).toBeGreaterThan(0);
+      for (const b of rects.slice(index + 1)) {
+        expect(a!.x + a!.width <= b!.x + 1 || b!.x + b!.width <= a!.x + 1 ||
+          a!.y + a!.height <= b!.y + 1 || b!.y + b!.height <= a!.y + 1).toBe(true);
+      }
+    }
+  }
+});

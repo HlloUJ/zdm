@@ -19336,6 +19336,72 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "before": "      <AdminSideMenu />\n\n      <main class=\"page\">\n        <AdminListLayout v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
+          "after": "      <AdminSideMenu />\n\n      <main class=\"page\" :class=\"{ 'zdm-admin-responsive-page': pricing }\">\n        <PricingSheet\n          v-if=\"pricing && slabTabs.length\"\n          v-model:selected=\"selectedKeys\"\n          :products=\"tableData\"\n          :levels=\"sheetLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :hidden=\"productDialogVisible\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :busy=\"loading || saving || preparation.pending.value || batchPriceVisible\"\n          :can-view=\"canViewSlab\"\n          :can-edit=\"canEditSlab\"\n          :can-batch=\"canBatchSlab\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertSlabItem\"\n          @price=\"openProductEditor\"\n          @batch=\"handleBatchAction('batchPrice')\"\n        />\n        <AdminListLayout v-if=\"!pricing\" v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "import { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
+          "after": "import { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "});\nconst tableData = ref<SlabItem[]>([]);\nconst normalizeStatus = (status?: string): SlabStatus => {\n  if (status === 'selling' || status === 'soldOut' || status === 'recycle') return status;\n",
+          "after": "});\nconst tableData = ref<SlabItem[]>([]);\n// A row must be visible and writable in the same permission scope.\nconst allowsPricing = (row: SlabItem, action: 'view' | 'price' | 'batch-price') =>\n  pricingTabs.some(({ value }) => inPricingTab(row, value) && canPrice('view', value) && canPrice(action, value));\nconst canViewSlab = (row: SlabItem) => allowsPricing(row, 'view');\nconst canEditSlab = (row: SlabItem) => allowsPricing(row, 'price');\nconst canBatchSlab = (row: SlabItem) => allowsPricing(row, 'batch-price');\nconst sheetLevels = computed(() => publishOptions.storeLevels.map(level => {\n  const config = markupConfigurations.value.find(item => item.storeLevelId === level.id);\n  return { id: level.id, name: level.label, configurationId: config?.id, priceCoefficient: config?.priceCoefficient };\n}));\nconst normalizeStatus = (status?: string): SlabStatus => {\n  if (status === 'selling' || status === 'soldOut' || status === 'recycle') return status;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "};\nonMounted(loadSlabs);\nconst confirmState = reactive<{\n  type: ConfirmType;\n",
+          "after": "};\nonMounted(loadSlabs);\nwatch(getLoginUser, () => {\n  if (!pricing) return;\n  tableData.value = [];\n  selectedKeys.value = [];\n  publishOptions.storeLevels = [];\n  markupConfigurations.value = [];\n  guidePriceSettingCoefficient.value = undefined;\n  batchPriceVisible.value = false;\n  if (productDialogVisible.value) closeProductDialog();\n  void loadSlabs();\n});\nconst confirmState = reactive<{\n  type: ConfirmType;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return canPrice('batch-price', activeTab.value)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n",
+          "after": "const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return tableData.value.some(canBatchSlab)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "    Object.assign(publishOptions, options);\n    markupConfigurations.value = configurations;\n    openProductDialog(toSlabItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n",
+          "after": "    Object.assign(publishOptions, options);\n    markupConfigurations.value = configurations;\n    openProductDialog(upsertSlabItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "  const validPrices =\n    isValidSalesNumber(productForm.cost, 0) &&\n    isValidSalesNumber(productForm.guideRatio, 0) &&\n    isValidSalesNumber(productForm.guidePrice, 0) &&\n    salesPriceRows.value.every((item) => {\n      const price = productForm.markupPrices[item.id];\n      return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);\n    });\n  if (!validPrices) {\n    return rejectProductForm();\n  }\n  const payload = buildSlabPriceUpdate(editingItem, productForm, salesPriceRows.value, guidePriceSettingCoefficient.value);\n  const reportFieldError = productErrors.begin();\n  saving.value = true;\n",
+          "after": "  const validPrices =\n    isValidSalesNumber(productForm.cost, 0) &&\n    ((!productForm.guideRatio && !productForm.guidePrice) ||\n      (isValidSalesNumber(productForm.guideRatio, 0) && isValidSalesNumber(productForm.guidePrice, 0)));\n  if (!canEditSlab(editingItem) || saving.value) return;\n  const hasGuide = !!(productForm.guideRatio || productForm.guidePrice);\n  const levels = salesPriceRows.value.filter(({ id }) => {\n    const entry = productForm.markupPrices[id];\n    // A suggested default coefficient without an amount is not an entered price.\n    return entry && (entry.price || (entry.ratio && entry.priceSource === 'manual'));\n  });\n  const validLevels = levels.every(({ id }) => {\n    const price = productForm.markupPrices[id];\n    return isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);\n  });\n  if (!validPrices || !validLevels || (!hasGuide && !levels.length)) return rejectProductForm();\n  const payload = buildSlabPriceUpdate(editingItem, productForm, levels, guidePriceSettingCoefficient.value);\n  if (!hasGuide || levels.length !== salesPriceRows.value.length) {\n    if (editingItem.price.cost === '' || Number(editingItem.price.cost) !== payload.costPrice) return rejectProductForm();\n    const guideChanged = hasGuide && (editingItem.price.guide === '' || Number(editingItem.price.guide) !== payload.guidePrice\n      || editingItem.guidePriceCoefficient !== payload.guidePriceCoefficient\n      || (editingItem.guidePriceSource ?? 'manual') !== payload.guidePriceSource);\n    if (!guideChanged) {\n      delete payload.guidePrice;\n      delete payload.guidePriceSource;\n      delete payload.guidePriceCoefficient;\n    }\n    payload.markupPrices = payload.markupPrices?.filter(price => {\n      const saved = editingItem.markupPrices?.find(entry => entry.storeLevelId === price.storeLevelId);\n      return !saved || saved.price !== price.price || saved.priceCoefficient !== price.priceCoefficient\n        || (saved.priceSource ?? 'manual') !== price.priceSource;\n    });\n    if (!guideChanged && !payload.markupPrices?.length) return rejectProductForm();\n  }\n  const reportFieldError = productErrors.begin();\n  saving.value = true;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "};\nconst saveBatchPrice = async () => {\n  if (saving.value || !pricing || !canPrice('batch-price', activeTab.value)) return;\n  batchErrors.value = {};\n  const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());\n",
+          "after": "};\nconst saveBatchPrice = async () => {\n  if (saving.value || !pricing || !selectedKeys.value.length) return;\n  batchErrors.value = {};\n  const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "  if (Object.keys(batchErrors.value).length) return;\n  const mode = batchMode.value;\n  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id));\n  const failures: string[] = [];\n  saving.value = true;\n",
+          "after": "  if (Object.keys(batchErrors.value).length) return;\n  const mode = batchMode.value;\n  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id) && canBatchSlab(row));\n  if (selected.length !== selectedKeys.value.length) return adminFeedback.warning('所选大板的定价权限已变化，请重新选择');\n  const current = operations.capture();\n  const failures: string[] = [];\n  saving.value = true;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "    for (const row of selected) {\n      try {\n        await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);\n      } catch (error) {\n        failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));\n      }\n    }\n    batchPriceVisible.value = false;\n    selectedKeys.value = [];\n    await loadSlabs();\n    if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));\n    else adminFeedback.success('批量定价成功');\n",
+          "after": "    for (const row of selected) {\n      try {\n        if (!current()) return;\n        const updated = await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);\n        if (!current()) return;\n        upsertSlabItem(updated);\n      } catch (error) {\n        failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));\n      }\n    }\n    if (!current()) return;\n    batchPriceVisible.value = false;\n    selectedKeys.value = [];\n    if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));\n    else adminFeedback.success('批量定价成功');\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
+          "before": "  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !canPrice('batch-price', activeTab.value)) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n",
+          "after": "  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !tableData.value.some(row => selectedKeys.value.includes(row.id) && canBatchSlab(row))) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n",
+          "task": "071",
+          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
+        },
+        {
           "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "task": "064",

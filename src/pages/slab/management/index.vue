@@ -5,8 +5,25 @@
     <div class="admin-shell">
       <AdminSideMenu />
 
-      <main class="page">
-        <AdminListLayout v-show="!productDialogVisible" class="slab-list-layout">
+      <main class="page" :class="{ 'zdm-admin-responsive-page': pricing }">
+        <PricingSheet
+          v-if="pricing && slabTabs.length"
+          v-model:selected="selectedKeys"
+          :products="tableData"
+          :levels="sheetLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :hidden="productDialogVisible"
+          :loading="contentLoading || preparation.indicator.value"
+          :busy="loading || saving || preparation.pending.value || batchPriceVisible"
+          :can-view="canViewSlab"
+          :can-edit="canEditSlab"
+          :can-batch="canBatchSlab"
+          :save-product="pricingApi.save"
+          @saved="upsertSlabItem"
+          @price="openProductEditor"
+          @batch="handleBatchAction('batchPrice')"
+        />
+        <AdminListLayout v-if="!pricing" v-show="!productDialogVisible" class="slab-list-layout">
           <template #toolbar>
             <div class="list-controls">
               <t-tabs v-if="showSlabTabRail" v-model="activeTab" class="status-tabs" @change="handleTabChange">
@@ -882,6 +899,7 @@ import { OperationBlockedError } from '@/services/http';
 import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';
 import { useListBatchSelection } from '@/components/foundation';
 import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import PricingSheet from '../pricing/PricingSheet.vue';
 import { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
@@ -1280,6 +1298,16 @@ const paginations = reactive<
   recycle: { current: 1, pageSize: 10 },
 });
 const tableData = ref<SlabItem[]>([]);
+// A row must be visible and writable in the same permission scope.
+const allowsPricing = (row: SlabItem, action: 'view' | 'price' | 'batch-price') =>
+  pricingTabs.some(({ value }) => inPricingTab(row, value) && canPrice('view', value) && canPrice(action, value));
+const canViewSlab = (row: SlabItem) => allowsPricing(row, 'view');
+const canEditSlab = (row: SlabItem) => allowsPricing(row, 'price');
+const canBatchSlab = (row: SlabItem) => allowsPricing(row, 'batch-price');
+const sheetLevels = computed(() => publishOptions.storeLevels.map(level => {
+  const config = markupConfigurations.value.find(item => item.storeLevelId === level.id);
+  return { id: level.id, name: level.label, configurationId: config?.id, priceCoefficient: config?.priceCoefficient };
+}));
 const normalizeStatus = (status?: string): SlabStatus => {
   if (status === 'selling' || status === 'soldOut' || status === 'recycle') return status;
   return 'warehouse';
@@ -1414,6 +1442,17 @@ const loadSlabs = async (current?: () => boolean) => {
   }
 };
 onMounted(loadSlabs);
+watch(getLoginUser, () => {
+  if (!pricing) return;
+  tableData.value = [];
+  selectedKeys.value = [];
+  publishOptions.storeLevels = [];
+  markupConfigurations.value = [];
+  guidePriceSettingCoefficient.value = undefined;
+  batchPriceVisible.value = false;
+  if (productDialogVisible.value) closeProductDialog();
+  void loadSlabs();
+});
 const confirmState = reactive<{
   type: ConfirmType;
   row: SlabItem | null;
@@ -1566,7 +1605,7 @@ const shelfErrors = reactive<Record<number, string>>({});
 const paginationTotal = computed(() => filteredData.value.length);
 const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));
 const batchButtons = computed(() => {
-  if (pricing) return canPrice('batch-price', activeTab.value)
+  if (pricing) return tableData.value.some(canBatchSlab)
     ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];
   return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')
     ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];
@@ -1758,7 +1797,7 @@ const openProductEditor = async (row: SlabItem) => {
     if (!request.current()) return;
     Object.assign(publishOptions, options);
     markupConfigurations.value = configurations;
-    openProductDialog(toSlabItem(latest));
+    openProductDialog(upsertSlabItem(latest));
   } catch (error) {
     if (!request.current()) return;
     adminFeedback.error(error instanceof Error ? error.message : '大板资料加载失败，请重试');
@@ -1870,16 +1909,38 @@ const handleProductSubmit = async () => {
   if (!editingItem) return;
   const validPrices =
     isValidSalesNumber(productForm.cost, 0) &&
-    isValidSalesNumber(productForm.guideRatio, 0) &&
-    isValidSalesNumber(productForm.guidePrice, 0) &&
-    salesPriceRows.value.every((item) => {
-      const price = productForm.markupPrices[item.id];
-      return price && isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
+    ((!productForm.guideRatio && !productForm.guidePrice) ||
+      (isValidSalesNumber(productForm.guideRatio, 0) && isValidSalesNumber(productForm.guidePrice, 0)));
+  if (!canEditSlab(editingItem) || saving.value) return;
+  const hasGuide = !!(productForm.guideRatio || productForm.guidePrice);
+  const levels = salesPriceRows.value.filter(({ id }) => {
+    const entry = productForm.markupPrices[id];
+    // A suggested default coefficient without an amount is not an entered price.
+    return entry && (entry.price || (entry.ratio && entry.priceSource === 'manual'));
+  });
+  const validLevels = levels.every(({ id }) => {
+    const price = productForm.markupPrices[id];
+    return isValidSalesNumber(price.ratio, 0) && isValidSalesNumber(price.price, 0);
+  });
+  if (!validPrices || !validLevels || (!hasGuide && !levels.length)) return rejectProductForm();
+  const payload = buildSlabPriceUpdate(editingItem, productForm, levels, guidePriceSettingCoefficient.value);
+  if (!hasGuide || levels.length !== salesPriceRows.value.length) {
+    if (editingItem.price.cost === '' || Number(editingItem.price.cost) !== payload.costPrice) return rejectProductForm();
+    const guideChanged = hasGuide && (editingItem.price.guide === '' || Number(editingItem.price.guide) !== payload.guidePrice
+      || editingItem.guidePriceCoefficient !== payload.guidePriceCoefficient
+      || (editingItem.guidePriceSource ?? 'manual') !== payload.guidePriceSource);
+    if (!guideChanged) {
+      delete payload.guidePrice;
+      delete payload.guidePriceSource;
+      delete payload.guidePriceCoefficient;
+    }
+    payload.markupPrices = payload.markupPrices?.filter(price => {
+      const saved = editingItem.markupPrices?.find(entry => entry.storeLevelId === price.storeLevelId);
+      return !saved || saved.price !== price.price || saved.priceCoefficient !== price.priceCoefficient
+        || (saved.priceSource ?? 'manual') !== price.priceSource;
     });
-  if (!validPrices) {
-    return rejectProductForm();
+    if (!guideChanged && !payload.markupPrices?.length) return rejectProductForm();
   }
-  const payload = buildSlabPriceUpdate(editingItem, productForm, salesPriceRows.value, guidePriceSettingCoefficient.value);
   const reportFieldError = productErrors.begin();
   saving.value = true;
   try {
@@ -1992,7 +2053,7 @@ const clearBatchPrices = () => {
   batchErrors.value = {};
 };
 const saveBatchPrice = async () => {
-  if (saving.value || !pricing || !canPrice('batch-price', activeTab.value)) return;
+  if (saving.value || !pricing || !selectedKeys.value.length) return;
   batchErrors.value = {};
   const entries = batchFields.value.filter(field => String(batchDraft.value[field.key] ?? '').trim());
   if (!entries.length) {
@@ -2010,20 +2071,25 @@ const saveBatchPrice = async () => {
   }
   if (Object.keys(batchErrors.value).length) return;
   const mode = batchMode.value;
-  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id));
+  const selected = tableData.value.filter(row => selectedKeys.value.includes(row.id) && canBatchSlab(row));
+  if (selected.length !== selectedKeys.value.length) return adminFeedback.warning('所选大板的定价权限已变化，请重新选择');
+  const current = operations.capture();
   const failures: string[] = [];
   saving.value = true;
   try {
     for (const row of selected) {
       try {
-        await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);
+        if (!current()) return;
+        const updated = await pricingApi.save(row.id, { cost: row.price.cost === '' ? null : Number(row.price.cost), mode, guide, levels }, true);
+        if (!current()) return;
+        upsertSlabItem(updated);
       } catch (error) {
         failures.push(row.id + ' ' + (error instanceof Error ? error.message : '定价失败'));
       }
     }
+    if (!current()) return;
     batchPriceVisible.value = false;
     selectedKeys.value = [];
-    await loadSlabs();
     if (failures.length) adminFeedback.warning('定价成功 ' + (selected.length - failures.length) + ' 片。' + failures.join('、'));
     else adminFeedback.success('批量定价成功');
   } finally {
@@ -2033,7 +2099,7 @@ const saveBatchPrice = async () => {
 const handleBatchAction = async (action: BatchAction) => {
   if (saving.value) return;
   if (action === 'batchPrice') {
-    if (!selectedKeys.value.length || !pricing || !canPrice('batch-price', activeTab.value)) return;
+    if (!selectedKeys.value.length || !pricing || !tableData.value.some(row => selectedKeys.value.includes(row.id) && canBatchSlab(row))) return;
     clearBatchPrices();
     batchPriceVisible.value = true;
     return;

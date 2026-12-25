@@ -263,6 +263,12 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
   @Transactional
   public SlabInventory price(Long id, SlabInventory requested) {
     lifecycle.requireSupplyChain();
+    // Normalize a guide-only request before checking the submitted costs.
+    if (requested.getMarkupPrices() == null) requested.setMarkupPrices(List.of());
+    List<SlabPrice> levels = requested.getMarkupPrices();
+    boolean hasGuide = requested.getGuidePrice() != null || requested.getGuidePriceCoefficient() != null
+        || requested.getGuidePriceSource() != null;
+    if (!hasGuide && levels.isEmpty()) throw new IllegalArgumentException("请至少填写一项价格或系数");
     lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
     SlabInventory existing = getById(id);
     if (existing == null || existing.getCostPrice() == null) throw new IllegalArgumentException("请完善成本价后再定价");
@@ -275,29 +281,43 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     org.springframework.beans.BeanUtils.copyProperties(existing,updated);
     updated.setGuidePrice(requested.getGuidePrice());
     updated.setGuidePriceCoefficient(requested.getGuidePriceCoefficient());
-    String source = requested.getGuidePriceSource() == null ? existing.getGuidePriceSource() : requested.getGuidePriceSource();
-    if (!"manual".equals(source) && !"auto".equals(source)) {
-      throw new IllegalArgumentException("指导价来源不正确");
-    }
-    updated.setGuidePriceSource(source);
-    validateGuidePrice(updated, existing);
-    if ("auto".equals(source)) {
-      var coefficients = jdbc.queryForList(
-          "SELECT price_coefficient FROM slab_guide_price_settings WHERE id=1 FOR SHARE", BigDecimal.class);
-      if (coefficients.isEmpty() || coefficients.getFirst().compareTo(updated.getGuidePriceCoefficient()) != 0) {
-        throw new FieldValidationException("guidePriceCoefficient", "跟随配置指导价必须使用当前有效系数");
+    boolean costChanged = existing.getCostPrice() == null || existing.getCostPrice().compareTo(updated.getCostPrice()) != 0;
+    var before = priceService.listPrices(id);
+    if (hasGuide || costChanged) {
+      String source = requested.getGuidePriceSource() == null ? existing.getGuidePriceSource() : requested.getGuidePriceSource();
+      if (!"manual".equals(source) && !"auto".equals(source)) {
+        throw new IllegalArgumentException("指导价来源不正确");
+      }
+      updated.setGuidePriceSource(source);
+      validateGuidePrice(updated, existing);
+      if ("auto".equals(source)) {
+        var coefficients = jdbc.queryForList(
+            "SELECT price_coefficient FROM slab_guide_price_settings WHERE id=1 FOR SHARE", BigDecimal.class);
+        if (coefficients.isEmpty() || coefficients.getFirst().compareTo(updated.getGuidePriceCoefficient()) != 0) {
+          throw new FieldValidationException("guidePriceCoefficient", "跟随配置指导价必须使用当前有效系数");
+        }
       }
     }
-    var before=priceService.listPrices(existing.getId());
-    updateById(updated);
-    priceService.replacePrices(existing.getId(),requested.getMarkupPrices());
-    priceService.requireCompletePrices(existing.getId());
-    updated=attachPrices(getById(existing.getId()));
+    // A change of cost requires a full repricing. Otherwise write only the submitted columns.
+    if (costChanged) {
+      updateById(updated);
+      priceService.replacePrices(id, levels);
+      priceService.requireCompletePrices(id);
+    } else {
+      if (hasGuide) {
+        jdbc.update("UPDATE slab_inventory SET guide_price=?,guide_price_coefficient=?,guide_price_source=? WHERE id=?",
+            updated.getGuidePrice(), updated.getGuidePriceCoefficient(), updated.getGuidePriceSource(), id);
+      }
+      if (!levels.isEmpty()) priceService.saveLevels(id, levels, false);
+    }
+    session.clearCache();
+    updated = attachPrices(getById(id));
     CatalogPricing.attach(jdbc, "slab", List.of(updated));
-    var changes=collectChanges(existing,before,updated);
-    if(!changes.isEmpty()) { operationLogService.record(updated,"PRICE_UPDATE",existing.getSourceStatus(),updated.getSourceStatus(),null,null,"MANUAL",changes); }
-    if (updated.getPricingStatus() == null) CatalogPricing.attach(jdbc, "slab", List.of(updated));
-    return stateActivities.attach("slab","supply-chain",List.of(updated)).getFirst();
+    var changes = collectChanges(existing, before, updated);
+    if (!changes.isEmpty()) {
+      operationLogService.record(updated, "PRICE_UPDATE", existing.getSourceStatus(), updated.getSourceStatus(), null, null, "MANUAL", changes);
+    }
+    return stateActivities.attach("slab", "supply-chain", List.of(updated)).getFirst();
   }
 
   public record BatchPrice(BigDecimal cost, String mode, BigDecimal guide, Map<Long, BigDecimal> levels) {

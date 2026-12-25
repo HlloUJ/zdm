@@ -1,6 +1,6 @@
 # 071 大板定价与商品详情设计
 
-[打开离线交互预览](review/index.html) · [定价表](review/pricing.png) · [商品详情](review/detail.png) · [部分填写](review/partial.png) · [全屏](review/fullscreen.png)
+离线交互预览（按下文构建后打开 `review/index.html`） · [定价表](review/pricing.png) · [商品详情](review/detail.png) · [部分填写](review/partial.png) · [全屏](review/fullscreen.png)
 
 本稿只做管理后台「商品定价 → 大板定价」的交互预览。导航和账号是静态展示。直接打开本地 HTML 即可试填，页面禁止发起网络连接，保存只更新当前页面内存，刷新恢复样例。
 
