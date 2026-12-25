@@ -122,7 +122,8 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     JsonNode options = data(mvc.perform(get("/api/admin/finished-products/form-options")));
     assertThat(options.path("categories").toString()).contains("本人分类").doesNotContain("他人分类", "配件分类");
     assertThat(options.path("attributes").toString()).contains("本人属性").doesNotContain("他人属性");
-    assertThat(options.path("suppliers").toString()).contains("本人供应商").doesNotContain("他人供应商", "门店供应商", "contactPhone", "13900000000");
+    assertThat(options.has("suppliers")).isFalse();
+    assertThat(options.toString()).doesNotContain("本人供应商", "他人供应商", "门店供应商", "contactPhone", "13900000000");
     for (String endpoint : List.of("finished-products/attribute-template-options", "finished-products/price-level-options")) {
       mvc.perform(get("/api/admin/" + endpoint)).andExpect(status().isOk());
     }
@@ -135,7 +136,8 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     identity("all", "warehouse.view");
     JsonNode all = data(mvc.perform(get("/api/admin/finished-products/form-options")));
     assertThat(all.path("categories").toString()).contains("他人分类").doesNotContain("配件分类");
-    assertThat(all.path("suppliers").toString()).contains("他人供应商").doesNotContain("门店供应商");
+    assertThat(all.has("suppliers")).isFalse();
+    assertThat(all.toString()).doesNotContain("本人供应商", "他人供应商", "门店供应商", "contactPhone", "13900000000");
     identity("all");
     mvc.perform(get("/api/admin/finished-products/form-options")).andExpect(status().isForbidden());
   }
@@ -154,8 +156,6 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
 
   @Test void scopedUpdatesPersistOnlyAllowedFieldsAndKeepAccurateLogs() throws Exception {
     jdbc.update("INSERT INTO product_categories (id,name,scope,created_by_account_id) VALUES (99001,'测试分类','finished',1)");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id,created_by_account_id) VALUES (99001,'测试供应商','platform',0,1)");
-    jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id,supply_type_id) VALUES (99001,2)");
     jdbc.update("UPDATE stores SET store_level_id=NULL");
     jdbc.update("DELETE FROM store_levels WHERE remark='历史店铺级别迁移'");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order,status) VALUES (99550,'运营测试级别',1,'enabled')");
@@ -165,7 +165,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     long image = upload("image/png", "test.png");
     long video = upload("video/webm", "test.webm");
     ObjectNode payload = (ObjectNode) json.readTree("""
-        {"name":"原始商品","categoryId":99001,"supplierId":99001,"detail":"<p>原始详情</p>",
+        {"name":"原始商品","categoryId":99001,"detail":"<p>原始详情</p>",
          "sku":"permission-test","status":"warehouse","attributes":[],"markupPrices":[],
          "variants":[{"variantLabel":"单规格","displayMode":"single","stock":5,"costPrice":10}]}
         """);
@@ -177,6 +177,10 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     JsonNode listDetails = json.valueToTree(products.listWithDetails().stream()
         .filter(product -> product.getId().equals(id)).findFirst().orElseThrow());
     assertThat(listDetails).isEqualTo(singleDetails);
+    for (JsonNode record : List.of(created, singleDetails, listDetails)) {
+      assertThat(record.has("supplierId")).isFalse();
+      assertThat(record.has("supplierName")).isFalse();
+    }
     String storedDetail = jdbc.queryForObject("SELECT detail FROM finished_products WHERE id=?", String.class, id);
     assertThat(storedDetail).contains("media:" + image, "media:" + video).doesNotContain("/api/open/media/");
     var mediaReferences = jdbc.queryForList("SELECT field_key,media_id FROM media_references WHERE business_domain='FINISHED_PRODUCT' AND business_id=? ORDER BY field_key", id);
@@ -542,7 +546,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     JsonNode snapshot = json.readTree(saved);
     assertThat(snapshot.path("商品名称").path("after").asText()).isEqualTo("跨端商品");
     assertThat(snapshot.path("商品分类").path("after").asText()).isEqualTo("跨端测试分类");
-    assertThat(snapshot.path("供应商").path("after").asText()).isEqualTo("跨端测试供应商");
+    assertThat(snapshot.has("供应商")).isFalse();
     assertThat(snapshot.has("商品属性")).isTrue();
     assertThat(snapshot.path("销售规格").path("after").get(0).path("skuId").asLong())
         .isEqualTo(created.path("variants").get(0).path("id").asLong());
@@ -918,7 +922,7 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     }
     fullIdentity("supply-chain");
     ObjectNode payload=(ObjectNode)json.readTree("""
-        {"name":"跨端商品","categoryId":99010,"supplierId":99010,"detail":"<p>待核对商品资料</p>",
+        {"name":"跨端商品","categoryId":99010,"detail":"<p>待核对商品资料</p>",
          "attributes":[],"variants":[{"variantLabel":"单规格","displayMode":"single","stock":5,"costPrice":10}]}
         """);
     payload.put("mainImageMediaId",upload("image/png","source.png")).put("videoMediaId",upload("video/webm","source.webm"));

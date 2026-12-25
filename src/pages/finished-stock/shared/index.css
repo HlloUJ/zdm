@@ -199,16 +199,25 @@
 
 .product-attributes {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
   margin-top: var(--td-comp-margin-xxl);
 }
 
 .product-attributes-title {
+  display: flex;
+  justify-content: safe flex-end;
+  gap: var(--td-comp-margin-xs);
   margin: 0;
+  white-space: nowrap;
   padding-right: var(--td-comp-paddingLR-xl);
-  text-align: right;
   font: var(--td-font-body-medium);
   color: var(--td-text-color-primary);
+}
+
+/* Keep the same label space as 商品名称 even when the attributes are optional. */
+.product-attributes-title:not(:has(> .product-attributes-required))::before {
+  content: '*';
+  visibility: hidden;
 }
 
 .product-attributes-required {

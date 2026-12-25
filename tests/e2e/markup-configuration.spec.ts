@@ -485,7 +485,6 @@ test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({
           textures: [],
           colorCategories: [],
           grades: [],
-          suppliers: [],
           storeLevels: [
             { id: 1, label: '1级', status: 'enabled' },
             { id: 2, label: '2级', status: 'enabled' },

@@ -5,22 +5,22 @@ START TRANSACTION READ ONLY;
 
 WITH holdings AS (
   SELECT 'finished' AS product_type,'supply-chain' AS client,NULL AS store_id,id AS product_id,
-         category_id,source_status AS local_state,total_stock AS stock,supplier_id FROM finished_products WHERE source_status<>'purged'
-  UNION ALL SELECT 'finished','admin',NULL,id,category_id,status,total_stock,supplier_id FROM finished_products WHERE NOT operations_deleted
-  UNION ALL SELECT 'finished','store',l.store_id,p.id,l.store_category_id,l.status,p.total_stock,p.supplier_id
+         category_id,source_status AS local_state,total_stock AS stock FROM finished_products WHERE source_status<>'purged'
+  UNION ALL SELECT 'finished','admin',NULL,id,category_id,status,total_stock FROM finished_products WHERE NOT operations_deleted
+  UNION ALL SELECT 'finished','store',l.store_id,p.id,l.store_category_id,l.status,p.total_stock
     FROM store_finished_products l JOIN finished_products p ON p.id=l.finished_product_id
-  UNION ALL SELECT 'accessory','supply-chain',NULL,id,category_id,source_status,total_stock,supplier_id FROM accessory_products WHERE source_status<>'purged'
-  UNION ALL SELECT 'accessory','admin',NULL,id,category_id,status,total_stock,supplier_id FROM accessory_products WHERE NOT operations_deleted
-  UNION ALL SELECT 'accessory','store',l.store_id,p.id,l.store_category_id,l.status,p.total_stock,p.supplier_id
+  UNION ALL SELECT 'accessory','supply-chain',NULL,id,category_id,source_status,total_stock FROM accessory_products WHERE source_status<>'purged'
+  UNION ALL SELECT 'accessory','admin',NULL,id,category_id,status,total_stock FROM accessory_products WHERE NOT operations_deleted
+  UNION ALL SELECT 'accessory','store',l.store_id,p.id,l.store_category_id,l.status,p.total_stock
     FROM store_accessory_products l JOIN accessory_products p ON p.id=l.accessory_product_id
-  UNION ALL SELECT 'slab','supply-chain',NULL,id,NULL,source_status,stock,supplier_id FROM slab_inventory WHERE source_status<>'purged'
-  UNION ALL SELECT 'slab','admin',NULL,id,NULL,status,stock,supplier_id FROM slab_inventory WHERE NOT operations_deleted
+  UNION ALL SELECT 'slab','supply-chain',NULL,id,NULL,source_status,stock FROM slab_inventory WHERE source_status<>'purged'
+  UNION ALL SELECT 'slab','admin',NULL,id,NULL,status,stock FROM slab_inventory WHERE NOT operations_deleted
 )
-SELECT h.*,IF(h.stock=0,'soldOut',h.local_state) AS effective_state,s.name AS original_supplier_name,
+SELECT h.*,IF(h.stock=0,'soldOut',h.local_state) AS effective_state,
        COUNT(*) OVER (PARTITION BY product_type,client,store_id) AS held_count,
        COUNT(*) OVER (PARTITION BY product_type,client,store_id,IF(stock=0,'soldOut',local_state)) AS state_count,
        COUNT(*) OVER (PARTITION BY product_type,client,store_id,category_id) AS category_count
-FROM holdings h LEFT JOIN suppliers s ON s.id=h.supplier_id
+FROM holdings h
 ORDER BY product_type,client,store_id,product_id;
 
 SELECT 'finished' AS product_type,l.store_id,p.id AS product_id,v.id AS sku_id,

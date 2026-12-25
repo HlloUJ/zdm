@@ -133,7 +133,6 @@ for (const [status, scope] of [
       name: '详情验收商品',
       status,
       categoryId: 2,
-      supplierId: 2,
       sourceStatus: status, effectiveStatus: status,
       sourceUnavailable: false,
       sourceMessage: null,
@@ -350,7 +349,6 @@ for (const [client, retryFailure] of [
       sourceStatus: 'warehouse',
       sourceUnavailable: false,
       categoryId: 2,
-      supplierId: 2,
       publisherType: '平台发布',
       totalStock: 6,
       detail: '<p>商品详情</p>',
@@ -593,7 +591,6 @@ for (const client of ['admin', 'supply-chain']) {
       sourceStatus: 'selling',
       totalStock: 1,
       categoryId: 2,
-      supplierId: 2,
       variants: [],
     };
     let writes = 0;

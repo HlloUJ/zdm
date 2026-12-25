@@ -5,12 +5,11 @@ export async function readFormOptionsMock(page: Pick<Page, 'evaluate'>, route: P
   try {
     return await page.evaluate(async () => {
       const read = async (path: string) => (await (await fetch(`/api/admin/${path}`)).json()).data;
-      const [categories, attributes, suppliers] = await Promise.all([
+      const [categories, attributes] = await Promise.all([
         read('product-categories'),
         read('product-attributes'),
-        read('suppliers'),
       ]);
-      return { categories, attributes, suppliers };
+      return { categories, attributes };
     });
   } catch (error) {
     if (!(error instanceof Error) || !error.message.includes('Execution context was destroyed')) throw error;

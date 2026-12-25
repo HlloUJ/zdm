@@ -19,7 +19,6 @@ export const filterFinishedStockItems = (
     )
       return false;
     if (filter.category && item.category !== filter.category) return false;
-    if (filter.supplier && item.supplier !== filter.supplier) return false;
     return true;
   });
 };

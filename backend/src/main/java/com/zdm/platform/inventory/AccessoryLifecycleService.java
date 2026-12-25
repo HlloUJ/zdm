@@ -192,7 +192,7 @@ public class AccessoryLifecycleService {
 
   private void validateSourceReady(Kind kind,Long id,Map<String,Object> row) {
     if(kind == Kind.SLAB && (!(row.get("stock") instanceof Number stock) || stock.intValue()<=0)) { throw new OperationBlockedException("请完善库存后再上架"); }
-    List<String> required=kind==Kind.SLAB ? List.of("supplier_id","variety_id","origin_id","texture_id","color_id","grade_id","length_mm","width_mm","thickness_mm","main_image_media_id","scan_image_media_id","design_image_media_id") : List.of("supplier_id","category_id","name","detail","main_image_media_id","video_media_id");
+    List<String> required=kind==Kind.SLAB ? List.of("variety_id","origin_id","texture_id","color_id","grade_id","length_mm","width_mm","thickness_mm","main_image_media_id","scan_image_media_id","design_image_media_id") : List.of("category_id","name","detail","main_image_media_id","video_media_id");
     if(required.stream().anyMatch(key -> row.get(key)==null || row.get(key).toString().isBlank())) { throw new OperationBlockedException("请完善商品信息后再上架"); }
     var variants=kind==Kind.SLAB?List.of(row):jdbc.queryForList("SELECT cost_price FROM accessory_product_variants WHERE accessory_product_id=? AND spec_deleted=FALSE",id);
     if(variants.isEmpty() || variants.stream().anyMatch(v -> !(v.get("cost_price") instanceof BigDecimal cost) || cost.signum()<0)) { throw new OperationBlockedException("请完善成本价后再上架"); }

@@ -18,7 +18,7 @@ for (const kind of ['finished', 'accessory'] as const) {
     const level = { id: 1, name: '一级价格', sortOrder: 1 };
     const products = [11, 12].map(id => ({
       id, name: '商品' + id, status: 'warehouse', pricingStatus: id === 11 ? 'priced' : 'pending',
-      createdAt: '2026-11-' + id, specRevision: 6, categoryId: 5, supplierName: '供货商',
+      createdAt: '2026-11-' + id, specRevision: 6, categoryId: 5,
       attributes: [{ attributeId: 3, attributeName: '石材品种', value: '大理石' }],
       attributeTemplateSnapshot: [
         { attributeId: 1, attributeRole: 'sales', name: '尺寸', skuFlag: true },

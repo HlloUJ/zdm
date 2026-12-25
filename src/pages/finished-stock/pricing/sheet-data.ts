@@ -174,8 +174,6 @@ export function categoryFields({ product, sku }: SheetRow, labels: Record<string
     .map(key => ({ label: names[key] || key, value: salesValues[key] }));
   const basic = [
     { label: '商品分类', value: product.category },
-    ...('supplier' in product && typeof product.supplier === 'string' && product.supplier
-      ? [{ label: '供应商', value: product.supplier }] : []),
     ...keys('product', [...attributes.keys()]).map(key => ({
       label: attributes.get(key)?.attributeName || names[key] || key, value: attributes.get(key)?.value,
     })),

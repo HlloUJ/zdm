@@ -14,9 +14,8 @@ function item(id: number): StockItem {
       salesAttributes: { size: '大', attribute_2: '0', attribute_3: '室内' },
       specImage: { url: 'sku', mediaId: 1, field: 'size' } },
   ];
-  const source = { supplier: '厂家', isExternalSupplier: true };
   return {
-    ...source, id, createdByName: '供货员', code: 'SKU-' + id, stock: 2, publisherType: '平台发布',
+    id, createdByName: '供货员', code: 'SKU-' + id, stock: 2, publisherType: '平台发布',
     priceRange: '', status: 'warehouse', detail: '', name: '桌子', category: '客厅', image: 'cover', specRevision: 7,
     createdAt: id === 1 ? '2026-10-02' : '2026-10-01',
     attributes: [{ attributeId: 5, attributeName: '材质', value: '大理石' }],
@@ -34,7 +33,7 @@ describe('07 supply pricing', () => {
     const fields = categoryFields(rows[0], { attribute_2: '孔数', attribute_3: '位置' });
     expect(fields.dimensions).toEqual([{ label: '尺寸', value: '大' }]);
     expect(fields.sales).toEqual([{ label: '位置', value: '室内' }, { label: '孔数', value: '0' }]);
-    expect(fields.basic.map(f => f.value)).toEqual(['客厅', '厂家', '大理石']);
+    expect(fields.basic.map(f => f.value)).toEqual(['客厅', '大理石']);
     expect(categoryFields(rows[1], {}).sales).toEqual([]);
   });
   it('keeps original rates untouched and applies the configured rate only on request', () => {
