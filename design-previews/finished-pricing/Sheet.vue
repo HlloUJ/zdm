@@ -13,12 +13,13 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
 import SheetCell from './SheetCell.vue';
 import SheetProductDetail, { detailLooks } from './SheetProductDetail.vue';
+import { categoryExamples, categoryFields } from './category-examples';
 import {
   sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, canFollow, toggleTier, writeGuide, toggleGuide,
   type Prices, type SheetRow, type Tier,
 } from './sheet-data';
 
-const props = defineProps<{ look?: string; reviewDetail?: boolean }>();
+const props = defineProps<{ look?: string; reviewDetail?: boolean; categoryReview?: boolean }>();
 const rows = ref(sheetRows());
 const copyPrices = (prices: Prices) =>
   Object.fromEntries(Object.entries(prices).map(([key, value]) => [key, { ...value }])) as Prices;
@@ -29,8 +30,19 @@ const fullscreen = ref(false);
 const specLabels = { feature: '款式', dimension: '尺寸' };
 const detail = ref<ReturnType<typeof sheetProductDetail>>();
 const detailId = ref(detailLooks.find(item => location.hash === '#' + item.id)?.id ?? 'A');
-const detailLook = computed(() => detailLooks.find(item => item.id === detailId.value) ?? detailLooks[0]);
-if (props.reviewDetail) detail.value = sheetProductDetail(rows.value[0], rows.value);
+const detailLook = computed(() => props.categoryReview ? { id: 'adaptive' as const, width: 872 }
+  : detailLooks.find(item => item.id === detailId.value) ?? detailLooks[0]);
+const fields = computed(() => props.categoryReview && detail.value ? categoryFields(detail.value, specLabels) : undefined);
+function showExample(category: string) {
+  const sample = categoryExamples.find(item => item.category === category);
+  if (!sample) return;
+  const row = rows.value.find(item => item.sku.id === sample.sku);
+  if (row) detail.value = sheetProductDetail(row, rows.value);
+}
+if (props.categoryReview) {
+  const sample = categoryExamples.find(item => location.hash === '#' + item.sku);
+  showExample(sample?.category ?? '卫浴 / 一体盆');
+} else if (props.reviewDetail) detail.value = sheetProductDetail(rows.value[0], rows.value);
 const detailPicker = props.reviewDetail && !new URLSearchParams(location.search).has('page');
 const preview = ref<{ url: string; title: string }>();
 function previewImage({ url }: { url: string }) {
@@ -328,9 +340,15 @@ onUnmounted(() => {
     <t-drawer :visible="!!detail" :close-btn="true" placement="right" :footer="false"
       :size="props.look === '07' ? 'min(' + detailLook.width + 'px, 100%)' : 'min(1240px, 100%)'" @close="detail = undefined">
       <template #header>
-        <div v-if="detailPicker" class="detail-review">
+        <div v-if="detailPicker" class="detail-review" :class="{ 'category-review': categoryReview }">
           商品详情
-          <t-radio-group v-model="detailId" size="small" variant="default-filled" aria-label="切换详情方案">
+          <t-radio-group v-if="categoryReview" :value="detail?.category" size="small" variant="default-filled"
+            aria-label="切换分类样例" @change="value => showExample(String(value))">
+            <t-radio-button v-for="item in categoryExamples" :key="item.sku" :value="item.category" :title="item.note">
+              {{ item.category.split(' / ').at(-1) }}<span class="detail-label"> · {{ item.note }}</span>
+            </t-radio-button>
+          </t-radio-group>
+          <t-radio-group v-else v-model="detailId" size="small" variant="default-filled" aria-label="切换详情方案">
             <t-radio-button v-for="item in detailLooks" :key="item.id" :value="item.id" :title="item.name">
               {{ item.id }}<span class="detail-label"> {{ item.name }}</span>
             </t-radio-button>
@@ -339,7 +357,7 @@ onUnmounted(() => {
         <template v-else>商品详情</template>
       </template>
       <SheetProductDetail v-if="detail && props.look === '07'" :product="detail" :labels="specLabels"
-        :look="detailLook.id" @preview="preview = $event" />
+        :look="detailLook.id" :fields="fields" @preview="preview = $event" />
       <ProductDetail v-else-if="detail" :product="detail" :attribute-names="specLabels"
         operations drawer-layout @preview="previewImage">
         <template #sales>
@@ -369,8 +387,14 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .detail-label { margin-inline-start: var(--td-size-2); }
+@container (max-width: 670px) {
+  .category-review .detail-label { display: none; }
+}
 @container (max-width: 504px) {
   .detail-label { display: none; }
+}
+@media (max-width: 440px) {
+  .category-review { gap: var(--td-comp-margin-xs); }
 }
 .sheet-board { min-width: 0; }
 .sheet-layout { grid-template-columns: minmax(0, 1fr); }

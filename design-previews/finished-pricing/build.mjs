@@ -55,5 +55,8 @@ if (looks) {
   const details = selected.replace('07 轻线留白', '07 商品详情对比')
     .replace('data-preview="07"', 'data-preview="07" data-details');
   await writeFile(resolve(dir, 'review/details.html'), details);
-  console.log('已生成独立预览', 'review/07.html', 'review/details.html');
+  const adaptive = details.replace('07 商品详情对比', '07 商品详情 · 分类属性')
+    .replace('data-details>', 'data-details="adaptive">');
+  await writeFile(resolve(dir, 'review/adaptive.html'), adaptive);
+  console.log('已生成独立预览', 'review/07.html', 'review/details.html', 'review/adaptive.html');
 }

@@ -9,16 +9,19 @@ export const detailLooks = [
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Card, Divider, Text as TypographyText } from 'tdesign-vue-next';
 import { ZoomInIcon } from 'tdesign-icons-vue-next';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import type { sheetProductDetail } from './sheet-data';
+import type { categoryFields } from './category-examples';
+import SheetDetailFields from './SheetDetailFields.vue';
 
 const props = defineProps<{
   product: ReturnType<typeof sheetProductDetail>;
   labels: Record<string, string>;
-  look: typeof detailLooks[number]['id'];
+  look: typeof detailLooks[number]['id'] | 'adaptive';
+  fields?: ReturnType<typeof categoryFields>;
 }>();
 defineEmits<{ preview: [image: { url: string; title: string }] }>();
 const sku = computed(() => props.product.variants[0]);
@@ -28,6 +31,10 @@ const photo = computed(() => {
     : { url: props.product.mainImageUrls[0] || props.product.image, title: '商品首图' };
 });
 const stacked = computed(() => props.look === 'D');
+const heading = ref<HTMLElement>();
+watch(() => sku.value.id, () => {
+  if (props.fields) heading.value?.scrollIntoView({ block: 'center' });
+}, { flush: 'post' });
 </script>
 
 <template>
@@ -37,13 +44,19 @@ const stacked = computed(() => props.look === 'D');
         <img :src="photo.url" :alt="product.name + ' ' + photo.title" />
         <span class="photo-caption" :title="photo.title"><ZoomInIcon /><span v-if="look !== 'B'">{{ photo.title }}</span></span>
       </button>
-      <header class="product-heading">
+      <header ref="heading" class="product-heading">
         <h2 class="product-name" title="商品名称">{{ product.name }}</h2>
-        <span><TypographyText theme="secondary">商品ID {{ product.id }}</TypographyText>
-          <ProductIdCopy kind="商品" :value="product.id" />
-        </span>
+        <div class="detail-ids">
+          <span><TypographyText theme="secondary">商品ID {{ product.id }}</TypographyText>
+            <ProductIdCopy kind="商品" :value="product.id" />
+          </span>
+          <span v-if="fields"><TypographyText theme="secondary">规格ID {{ sku.id }}</TypographyText>
+            <ProductIdCopy kind="规格" :value="sku.id" />
+          </span>
+        </div>
       </header>
-      <section class="spec-attributes">
+      <SheetDetailFields v-if="fields" v-bind="fields" />
+      <section v-else class="spec-attributes">
         <Divider />
         <t-descriptions size="small" title="规格属性" :column="stacked ? 1 : 2"
           :item-layout="stacked ? 'horizontal' : 'vertical'" :colon="false">
@@ -52,7 +65,7 @@ const stacked = computed(() => props.look === 'D');
           </t-descriptions-item>
         </t-descriptions>
       </section>
-      <section class="product-attributes">
+      <section v-if="!fields" class="product-attributes">
         <Divider />
         <t-descriptions size="small" title="商品属性" :column="stacked ? 1 : 3"
           :item-layout="stacked ? 'horizontal' : 'vertical'" :colon="false">
@@ -62,7 +75,7 @@ const stacked = computed(() => props.look === 'D');
         </t-descriptions>
       </section>
       <section class="basic-info">
-        <Divider />
+        <Divider v-if="!fields" />
         <t-descriptions size="small" title="基础信息" :column="stacked ? 1 : 2"
           :table-layout="stacked ? 'fixed' : 'auto'" :colon="false">
           <t-descriptions-item label="商品分类">{{ product.category || '未填写' }}</t-descriptions-item>
@@ -198,6 +211,23 @@ const stacked = computed(() => props.look === 'D');
   object-fit: cover;
   object-position: center 52%;
 }
+[data-detail="adaptive"] {
+  grid-template-columns: 164px minmax(0, 1fr);
+  grid-template-areas:
+    "photo name"
+    "photo base"
+    "fields fields"
+    "story story";
+  column-gap: var(--td-comp-margin-xxxl);
+}
+[data-detail="adaptive"] .product-heading { align-self: center; min-width: 0; }
+[data-detail="adaptive"] .detail-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-comp-margin-xs) var(--td-comp-margin-xl);
+}
+[data-detail="adaptive"] .detail-ids > span { white-space: nowrap; }
+[data-detail="adaptive"] .basic-info { align-self: end; }
 @media (max-width: 860px) {
   .detail-grid { column-gap: var(--td-comp-margin-xl); }
 }
@@ -208,5 +238,16 @@ const stacked = computed(() => props.look === 'D');
   }
   .product-photo { width: min(100%, 280px); margin-block-start: var(--td-comp-margin-l); }
   [data-detail="E"] .product-photo { width: 100%; margin-block-start: 0; }
+  [data-detail="adaptive"] {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-areas: "photo name" "base base" "fields fields" "story story";
+  }
+  [data-detail="adaptive"] .product-photo { width: 100%; margin-block-start: 0; }
+  [data-detail="adaptive"] .basic-info { margin-block-start: var(--td-comp-margin-xxl); }
+  [data-detail="adaptive"] .product-name { font: var(--td-font-title-extraLarge); }
+}
+@media (max-width: 440px) {
+  [data-detail="adaptive"] { grid-template-columns: 88px minmax(0, 1fr); }
+  [data-detail="adaptive"] .photo-caption > span { display: none; }
 }
 </style>
