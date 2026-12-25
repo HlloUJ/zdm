@@ -179,6 +179,26 @@ async function switchToLayered(page: Page) {
   return dialog;
 }
 
+export async function expectProductBaseAlignment(page: Page) {
+  const base = page.locator('#finished-product-base');
+  await expect(base.locator('.product-attributes-panel')).toBeVisible();
+  const edges = await base.evaluate((section) => {
+    function measure(label: string, control: string) {
+      const text = document.createRange();
+      text.selectNodeContents(section.querySelector(label)!.lastChild!);
+      const box = section.querySelector(control)!.getBoundingClientRect();
+      return { colon: text.getBoundingClientRect().right, left: box.left, right: box.right };
+    }
+    return {
+      name: measure('.t-form__label', '.t-input'),
+      attributes: measure('.product-attributes-title', '.product-attributes-panel'),
+    };
+  });
+  for (const edge of ['left', 'right', 'colon'] as const) {
+    expect(edges.attributes[edge], edge).toBeCloseTo(edges.name[edge], 0);
+  }
+}
+
 export function registerAttributeFeedbackTests(resource: Resource, install: (page: Page) => Promise<void>) {
   for (const historical of ['bound', 'unknown', 'saved'] as const) {
     test(`supply pricing historical specifications preserve version fields and SKU labels, ${historical}`, async ({
@@ -320,7 +340,11 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
         for (const width of [1689, 900, 1393]) {
           await page.setViewportSize({ width, height: 1000 });
           await expectSpecTableFillsContainer(block);
-          if (client === 'supply-chain') await expectOversellColumnFits(block);
+          if (client === 'supply-chain') {
+            await expectOversellColumnFits(block);
+            await expect(page.locator('.product-attributes-required')).toBeVisible();
+            await expectProductBaseAlignment(page);
+          }
         }
         const headers = block.locator('thead th');
         if (client === 'pricing') {

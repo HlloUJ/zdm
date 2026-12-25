@@ -1,7 +1,7 @@
 import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
-import { registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
+import { expectProductBaseAlignment, registerAttributeFeedbackTests } from './product-attribute-feedback-cases';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { productWarehouseUrl } from './product-test-navigation';
 import { checkSpecImageLogs } from './spec-image-logs';
@@ -859,10 +859,12 @@ test('uses published bindings for new products and keeps unpublished historical 
     await picker.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: '确认，下一步' }).click();
   await expect(page.locator('.product-attributes-grid .t-form__item')).toHaveCount(0);
+  await expectProductBaseAlignment(page);
   await expect(page.locator('#finished-product-sales')).not.toContainText('当前分类未配置销售属性');
   await page.getByRole('button', { name: '返回列表', exact: true }).click();
   await page.getByText('编辑', { exact: true }).first().click();
   await expect(page.locator('.product-attributes-grid .t-form__item')).toHaveCount(1);
+  await expectProductBaseAlignment(page);
   await expect(page.locator('.product-attributes-grid').getByRole('textbox')).toHaveValue('历史商品值');
   const table = page.locator('.spec-table-block');
   await expect(table.getByRole('columnheader', { name: 'E2E 配件专属属性', exact: true })).toBeVisible();
