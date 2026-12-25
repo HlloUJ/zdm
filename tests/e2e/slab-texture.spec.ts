@@ -23,8 +23,9 @@ test.beforeEach(async ({ page }) => {
 test('manages standard textures and multiple aliases from the third-level menu', async ({ page }) => {
   await page.goto('/slab-texture');
   const main = page.getByRole('main');
-  const slabBaseDataMenu = page.locator('.menu-level-two').filter({ hasText: '大板基础数据' });
-  await expect(slabBaseDataMenu.locator('.menu-level-three-item')).toHaveText([
+  const baseDataMenu = page.locator('.menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseDataMenu.locator('.menu-level-three-item')).toHaveText([
+    '工艺管理',
     '品种管理',
     '产地管理',
     '纹理管理',

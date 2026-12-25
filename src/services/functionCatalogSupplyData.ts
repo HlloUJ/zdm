@@ -66,8 +66,8 @@ export const supplyChainProducts: FunctionModule = {
     };
   }),
       {
-        label: '成品现货基础数据',
-        value: 'supply-chain.product-data-center.finished-stock-craft.menu',
+        label: '基础数据管理',
+        value: 'supply-chain.product-data-center.slab-base-data.menu',
         direct: false,
         pages: [
           {
@@ -82,13 +82,6 @@ export const supplyChainProducts: FunctionModule = {
             ],
             tabs: [],
           },
-        ],
-      },
-      {
-        label: '大板基础数据',
-        value: 'supply-chain.product-data-center.slab-base-data.menu',
-        direct: false,
-        pages: [
           {
             label: '品种管理页',
             value: 'supply-chain.product-data-center.slab-variety',

@@ -264,7 +264,7 @@
       "actions": {}
     },
     "src/components/AdminSideMenu.vue": {
-      "script": "b1a678aa47376d4d7c5c150bf49de5f672fd8fe309c2424c9c80f75eabe3d8f1",
+      "script": "c1b0fa35bd6bdaab2d9ef8e05cd87c36564d35895a42261c8e2831a7e11dc72a",
       "actions": {
         "change → handleMenuChange": "view",
         "click → handleSideNavClick": "view",
@@ -12102,7 +12102,7 @@
     },
     "src/components/AdminSideMenu.vue": {
       "baseSha256": "760c0ce1e70992c012f5d849dc17f69220e616d075c8352f1321a9fab74ec0dd",
-      "patchCount": 2,
+      "patchCount": 5,
       "patches": [
         {
           "before": "  '/finished-stock-attribute',\n  '/accessory-attribute',\n  '/slab-variety',\n  '/slab-origin',\n",
@@ -12111,6 +12111,18 @@
         {
           "before": "    if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');\n    if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');\n    if (\n      route.path === '/product-category' ||\n",
           "after": "    if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');\n    if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');\n    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n        route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');\n    if (\n      route.path === '/product-category' ||\n"
+        },
+        {
+          "before": "const supplyProductPaths = new Set([\n  '/slab-variety',\n  '/slab-origin',\n  '/slab-texture',\n  '/slab-color',\n  '/slab-grade',\n  '/finished-stock-craft',\n]);",
+          "after": "const supplyBaseDataPaths = new Set([\n  '/finished-stock-craft',\n  '/slab-variety',\n  '/slab-origin',\n  '/slab-texture',\n  '/slab-color',\n  '/slab-grade',\n]);"
+        },
+        {
+          "before": "    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');\n",
+          "after": "    if (supplyBaseDataPaths.has(route.path)) {\n      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n"
+        },
+        {
+          "before": "    if (route.path === '/finished-stock-craft') requiredExpandedMenus.push('finished-stock-base-data');\n    if (\n      route.path === '/slab-variety' ||\n      route.path === '/slab-origin' ||\n      route.path === '/slab-texture' ||\n      route.path === '/slab-color' ||\n      route.path === '/slab-grade'\n    ) {\n      requiredExpandedMenus.push('slab-base-data-management');\n    }\n    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n",
+          "after": "    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n"
         }
       ]
     },

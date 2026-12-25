@@ -198,6 +198,24 @@
           "after": "    if (route.path === '/store-level-management') requiredExpandedMenus.push('store-base-data-management');\n    if (baseInfoPaths.has(route.path)) requiredExpandedMenus.push('product-management');\n    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');\n    if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||\n        route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');\n    if (\n      route.path === '/product-category' ||\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "const supplyProductPaths = new Set([\n  '/slab-variety',\n  '/slab-origin',\n  '/slab-texture',\n  '/slab-color',\n  '/slab-grade',\n  '/finished-stock-craft',\n]);",
+          "after": "const supplyBaseDataPaths = new Set([\n  '/finished-stock-craft',\n  '/slab-variety',\n  '/slab-origin',\n  '/slab-texture',\n  '/slab-color',\n  '/slab-grade',\n]);",
+          "task": "064",
+          "reason": "供应链商品管理下合并基础数据分组，工艺和原大板五个页面统一展开基础数据管理"
+        },
+        {
+          "before": "    if (supplyProductPaths.has(route.path)) requiredExpandedMenus.push('supply-chain-products');\n",
+          "after": "    if (supplyBaseDataPaths.has(route.path)) {\n      requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');\n    }\n",
+          "task": "064",
+          "reason": "供应链商品管理下合并基础数据分组，工艺和原大板五个页面统一展开基础数据管理"
+        },
+        {
+          "before": "    if (route.path === '/finished-stock-craft') requiredExpandedMenus.push('finished-stock-base-data');\n    if (\n      route.path === '/slab-variety' ||\n      route.path === '/slab-origin' ||\n      route.path === '/slab-texture' ||\n      route.path === '/slab-color' ||\n      route.path === '/slab-grade'\n    ) {\n      requiredExpandedMenus.push('slab-base-data-management');\n    }\n    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n",
+          "after": "    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n",
+          "task": "064",
+          "reason": "供应链商品管理下合并基础数据分组，工艺和原大板五个页面统一展开基础数据管理"
         }
       ]
     },

@@ -1,6 +1,6 @@
 import { checkLoadingOnClick } from './button-loading';
 import { productWarehouseUrl } from './product-test-navigation';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { installAdminApiMocks } from './admin-api-mocks';
 
@@ -8,6 +8,16 @@ const storeCategoryCatalogActionLabels = ['查看', '新增一级分类', '新�
 const categoryCatalogActionLabels = ['查看', '新增一级分类', '新增下级', '编辑', '排序', '停用/启用', '删除'];
 const adminProductSecondMenuLabels = ['成品现货管理', '配件管理', '大板管理', '商品公共基础数据'];
 const adminProductThirdMenuLabels = ['—','—','—','商品分类管理','属性库管理','属性值管理','分类属性模板'];
+
+async function expectSupplyProductMenus(matrix: Locator) {
+  await expect(matrix.locator('tbody .permission-menu-cell')).toHaveText([
+    '成品现货管理', '配件管理', '大板管理', '基础数据管理',
+  ]);
+  await expect(matrix.locator('.permission-menu-cell').filter({ hasText: '基础数据管理' })).toHaveAttribute('rowspan', '6');
+  await expect(matrix.locator('.permission-third-menu-name')).toHaveText([
+    '工艺管理', '品种管理', '产地管理', '纹理管理', '色系管理', '等级管理',
+  ]);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -152,6 +162,10 @@ test('shows only granted craft operation buttons for a restricted account', asyn
   });
 
   await page.goto(productWarehouseUrl('/finished-stock-craft'));
+  const baseData = page.locator('.side-nav .menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseData.locator('.menu-level-three-item')).toHaveText(['工艺管理']);
+  await expect(baseData.locator('[data-menu-path="/finished-stock-craft"]')).toBeVisible();
+  await expect(page.locator('.side-nav').getByText('成品现货基础数据', { exact: true })).toHaveCount(0);
   const main = page.getByRole('main');
   const craftRow = main.locator('tbody tr').filter({ hasText: 'E2E 边工艺' });
   const craftActions = craftRow.locator('.table-actions');
@@ -1169,6 +1183,7 @@ test('opens role permission configuration dialog', async ({ page }) => {
     templateActionLabels,
   );
   await expect(roleMatrix.getByText('指导价设置页', {exact:true})).toHaveCount(0);
+  await expect(roleMatrix.getByText('基础数据管理', { exact: true })).toHaveCount(0);
   await expect(roleMatrix.getByText('大板基础数据', {exact:true})).toHaveCount(0);
   await expect(roleMatrix.getByText('成品现货工艺管理页', {exact:true})).toHaveCount(0);
   await roleModuleList.getByText('权限管理', { exact: true }).click();
@@ -1316,6 +1331,7 @@ test('assigns supply-chain selling delete rights separately for finished stock, 
   await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
   await main.locator('.permission-module-list').getByText('商品管理', { exact: true }).click();
   const matrix = main.locator('.permission-matrix');
+  await expectSupplyProductMenus(matrix);
   await expect(matrix.getByText('成品现货管理页', { exact: true })).toBeVisible();
   await expect(matrix.getByText('大板管理页', { exact: true })).toBeVisible();
   const offShelf = matrix.locator('tbody tr').filter({
@@ -1457,6 +1473,7 @@ test('supply chain view-only staff pages use own system and hide actions and pla
     await expect(page.getByRole('main').getByRole('button', { name: /邀请员工|新增/ })).toHaveCount(0);
   }
   await expect(page.locator('.side-nav').getByText('终端功能分配', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.side-nav').getByText('基础数据管理', { exact: true })).toHaveCount(0);
 });
 
 test('supply chain manages its own roles independently of creation source', async ({ page }) => {
@@ -1517,8 +1534,9 @@ test('supply chain manages its own roles independently of creation source', asyn
   await expect(guideRow.getByText('指导价设置', { exact: true })).toBeVisible();
   await expect(guideRow.locator('.permission-action-grid .t-checkbox')).toHaveText(['查看', '保存']);
   await roleModuleList.getByText('商品管理', {exact:true}).click();
+  await expectSupplyProductMenus(roleMatrix);
   const slabVarietyPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '品种管理页' });
-  await expect(slabVarietyPermissionRow.getByText('大板基础数据', { exact: true })).toBeVisible();
+  await expect(slabVarietyPermissionRow.getByText('品种管理', { exact: true })).toBeVisible();
   await expect(slabVarietyPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
     '查看',
     '新增',
@@ -1565,9 +1583,10 @@ test('supply chain manages its own roles independently of creation source', asyn
     '停用/启用',
     '删除',
   ]);
-  await expect(roleMatrix.getByText('成品现货基础数据', { exact: true })).toBeVisible();
+  await expect(roleMatrix.getByText('成品现货基础数据', { exact: true })).toHaveCount(0);
   await expect(roleMatrix.getByText('成品现货工艺管理页', { exact: true })).toBeVisible();
   const craftPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '成品现货工艺管理页' });
+  await expect(craftPermissionRow.getByText('基础数据管理', { exact: true })).toBeVisible();
   await expect(craftPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText([
     '查看',
     '新增',

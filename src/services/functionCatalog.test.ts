@@ -48,6 +48,30 @@ const catalogFixture: FunctionModule[] = [
 ];
 
 describe('full function catalog', () => {
+  it('groups supply base data without sharing grants between crafts and slab pages', () => {
+    const catalog = terminalFunctionTrees['supply-chain'];
+    const menus = catalog.find((module) => module.value === 'supply-chain.products')!.menus;
+    expect(menus.map((menu) => menu.label)).toEqual(['成品现货管理', '配件管理', '大板管理', '基础数据管理']);
+    const prefix = 'supply-chain.product-data-center.';
+    const pages = menus[3].pages;
+    const expected = [
+      ['finished-stock-craft', '工艺管理', '成品现货工艺管理页'],
+      ['slab-variety', '品种管理', '品种管理页'],
+      ['slab-origin', '产地管理', '产地管理页'],
+      ['slab-texture', '纹理管理', '纹理管理页', 'manage-aliases'],
+      ['slab-color', '色系管理', '色系管理页', 'manage-categories'],
+      ['slab-grade', '等级管理', '等级管理页', 'sort'],
+    ];
+    expect(pages).toHaveLength(expected.length);
+    expected.forEach(([key, thirdMenuLabel, label, extra], index) => {
+      const value = prefix + key;
+      const actions = ['view', 'create', ...(extra ? [extra] : []), 'edit', 'toggle-status', 'delete'];
+      expect(pages[index]).toMatchObject({ value, thirdMenuLabel, label, tabs: [] });
+      expect(pages[index].actions.map((action) => action.value)).toEqual(actions.map((action) => value + '.' + action));
+      expect(normalizeTerminalPermissions('supply-chain', [value + '.edit'])).toEqual([value + '.view', value + '.edit']);
+    });
+  });
+
   it('uses six level actions and a single pair of guide permissions for all commodities', () => {
     const level = 'admin.tenant.store-level-management';
     const guide = 'supply-chain.product-pricing.guide-price-setting';

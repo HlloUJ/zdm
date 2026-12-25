@@ -96,20 +96,14 @@ export const adminMenuEntries: AdminMenuEntry[] = [
       },
       { label: '大板管理', path: '/supply-chain/slab-management', permissionPrefix: 'supply-chain.slab-management' },
       {
-        label: '成品现货基础数据',
-        value: 'finished-stock-base-data',
+        label: '基础数据管理',
+        value: 'slab-base-data-management',
         children: [
           {
             label: '工艺管理',
             path: '/finished-stock-craft',
             permissionPrefix: 'supply-chain.product-data-center.finished-stock-craft',
           },
-        ],
-      },
-      {
-        label: '大板基础数据',
-        value: 'slab-base-data-management',
-        children: [
           { label: '品种管理', path: '/slab-variety', permissionPrefix: 'supply-chain.product-data-center.slab-variety' },
           { label: '产地管理', path: '/slab-origin', permissionPrefix: 'supply-chain.product-data-center.slab-origin' },
           { label: '纹理管理', path: '/slab-texture', permissionPrefix: 'supply-chain.product-data-center.slab-texture' },

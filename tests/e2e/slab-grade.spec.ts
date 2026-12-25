@@ -23,9 +23,9 @@ test.beforeEach(async ({ page }) => {
 test('manages slab grades below color management', async ({ page }) => {
   await page.goto('/slab-grade');
   const main = page.getByRole('main');
-  const slabBaseDataMenu = page.locator('.menu-level-two').filter({ hasText: '大板基础数据' });
-
-  await expect(slabBaseDataMenu.locator('.menu-level-three-item')).toHaveText([
+  const baseDataMenu = page.locator('.menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseDataMenu.locator('.menu-level-three-item')).toHaveText([
+    '工艺管理',
     '品种管理',
     '产地管理',
     '纹理管理',
@@ -109,8 +109,8 @@ test('hides grade operations without their permissions', async ({ page }) => {
   );
   await page.goto('/slab-grade');
   const main = page.getByRole('main');
-  const slabBaseDataMenu = page.locator('.menu-level-two').filter({ hasText: '大板基础数据' });
-  await expect(slabBaseDataMenu.locator('.menu-level-three-item')).toHaveText(['等级管理']);
+  const baseDataMenu = page.locator('.menu-level-two').filter({ hasText: '基础数据管理' });
+  await expect(baseDataMenu.locator('.menu-level-three-item')).toHaveText(['等级管理']);
   await expect(main.getByText('超精品料', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: '新增', exact: true })).toHaveCount(0);
   await expect(main.locator('.table-actions .t-link')).toHaveCount(0);
