@@ -324,9 +324,14 @@
                 <div class="price-editor__row">
                   <span>成本价（基准）</span>
                   <span>—</span>
-                  <span>{{
-                    productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'
-                  }}</span>
+                  <SpecPriceInput
+                    v-model="productForm.cost"
+                    label="成本价"
+                    placeholder="请输入成本价"
+                    :submitted="productPriceSubmitted"
+                    :server-error="productErrors.field('costPrice').tips"
+                    @change="handleCostChange"
+                  />
                   <span />
                 </div>
                 <div class="price-editor__row">
@@ -1031,6 +1036,7 @@ const productPriceSession = ref(0);
 const productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();
 const productTab = ref('images');
 const editingRowId = ref<number | null>(null);
+const originalPricingItem = ref<SlabItem>();
 const salesFormRef = ref<FormInstanceFunctions>();
 const reasonFormRef = ref<FormInstanceFunctions>();
 const productForm = reactive<ProductForm>(makeProductForm());
@@ -1759,6 +1765,7 @@ const openProductDialog = (row: SlabItem) => {
   productPriceSession.value += 1;
   productTab.value = 'images';
   editingRowId.value = row.id;
+  originalPricingItem.value = row;
   resetProductForm();
   Object.keys(uploadPreviews).forEach((key) => {
     const uploadKey = key as UploadItemKey;
@@ -1807,6 +1814,24 @@ const handleGuideRatioChange = (_value?: unknown, context?: SalesNumberChangeCon
   clearSalesNumberFieldError(guideRatioFieldName.value, productForm.guideRatio, 0);
   calculateGuidePrice();
 };
+const handleCostChange = (value: string) => {
+  productForm.cost = value;
+  if (!value.trim()) {
+    productForm.guidePrice = '';
+    Object.values(productForm.markupPrices).forEach((price) => { price.price = ''; });
+    return;
+  }
+  if (!isValidSalesNumber(value, 0)) return;
+  if (guidePriceSettingCoefficient.value != null) {
+    productForm.guidePriceSource = 'auto';
+    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);
+  }
+  calculateGuidePrice();
+  for (const level of salesPriceRows.value) {
+    if (hasActivePriceConfiguration(level.id)) restoreProductAutoPrice(level.id);
+    else calculateProductPrice(level.id);
+  }
+};
 const handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
   if (context?.type === 'props') return;
   if (String(productForm.guidePrice ?? '').trim()) clearSalesFieldError(guidePriceFieldName.value);
@@ -1835,6 +1860,7 @@ const productErrorLocation = {
 };
 const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);
 const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({
+  costPrice: productForm.cost,
   guidePrice: productForm.guidePrice,
   guidePriceCoefficient: productForm.guideRatio,
   ...Object.fromEntries(Object.entries(productForm.markupPrices).flatMap(([id, row]) => [
@@ -1843,7 +1869,7 @@ const productErrors = useBoundServerFields(productDialogVisible, productLayoutRe
  }), productErrorLocation);
 const handleProductSubmit = async () => {
   productPriceSubmitted.value = true;
-  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);
+  const editingItem = originalPricingItem.value;
   if (!editingItem) return;
   const validPrices =
     isValidSalesNumber(productForm.cost, 0) &&
@@ -1860,7 +1886,10 @@ const handleProductSubmit = async () => {
   const reportFieldError = productErrors.begin();
   saving.value = true;
   try {
-    upsertSlabItem(await pricingApi.save(editingItem.id, payload));
+    upsertSlabItem(await pricingApi.save(editingItem.id, {
+      ...payload,
+      expectedCosts: { [editingItem.id]: editingItem.price.cost === '' ? null : Number(editingItem.price.cost) },
+    }));
     closeProductDialog();
     adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });
   } catch (error) {

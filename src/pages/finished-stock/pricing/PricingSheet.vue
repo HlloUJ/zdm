@@ -372,7 +372,9 @@ onUnmounted(() => {
                   <div class="cost-line">
                     <span>成：</span>
                     <span v-if="row.sku.costPrice != null" class="cost-value">{{ display(row.sku.costPrice) }}</span>
-                    <span v-else class="cost-missing" :title="'请在' + commodity.label + '管理的销售规格中补录成本价'">未填写</span>
+                    <t-link v-else-if="canEdit(row.product)" size="small" :theme="buttonTheme('edit')" hover="color"
+                      :aria-label="'补录成本价 ' + row.sku.id" :disabled="saving || loading" @click="openBatch(row)">补录成本价</t-link>
+                    <span v-else class="cost-missing">未填写</span>
                   </div>
                   <span>指：</span>
                   <SheetCell :key="row.sku.id + '-guide'" class="guide-value"
@@ -495,7 +497,8 @@ onUnmounted(() => {
   grid-template-columns: subgrid;
 }
 .cost-line > :last-child { text-align: right; padding-right: var(--td-comp-paddingLR-s); }
-.cost-missing { color: var(--td-error-color); }
+.cost-line .t-link { justify-content: end; }
+.cost-missing { color: var(--td-text-color-secondary); }
 .number .guide-value {
   height: var(--td-comp-size-xs);
   padding-block: calc((var(--td-comp-size-xs) - var(--td-line-height-body-small)) / 2);

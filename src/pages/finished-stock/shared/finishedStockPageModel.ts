@@ -120,7 +120,6 @@ export interface ProductForm {
   detail: string;
   totalStock: number;
   merchantCode: string;
-  shelfNow: 'now' | 'later';
   [key: string]: string | number;
 }
 export interface SpecRow extends TableRowData {

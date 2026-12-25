@@ -92,6 +92,22 @@ describe('one guide source per SKU without store-level dimensions', () => {
     expect(row).toMatchObject({ guidePriceSource: 'auto', guide: '123.45' });
     expect(guideRate(row)).toBe(1.2345);
   });
+  it('recalculates configured and manual prices for a changed cost without filling a missing cost with zero', () => {
+    const levels = () => [{ id: 1, configurationId: 12, priceCoefficient: 1.2345 }, { id: 2 }];
+    const row = useFinishedStockSpecRows(() => 1, () => 'single', () => 2, levels).createBaseSpecRow({});
+    const editor = useFinishedStockPriceEditor(levels, {} as BatchFillForm, ref({}), () => 2);
+    Object.assign(row, { guidePriceSource: 'manual', guideCoefficient: '3' });
+    Object.assign(row.markupPrices[1], { priceSource: 'manual', coefficient: '4' });
+    Object.assign(row.markupPrices[2], { priceSource: 'manual', coefficient: '1.5' });
+    editor.handleSpecCostChange(row, '100');
+    expect(row).toMatchObject({ guidePriceSource: 'auto', guide: '200.00' });
+    expect(row.markupPrices[1]).toMatchObject({ priceSource: 'auto', price: '123.45', sourceConfigurationId: 12 });
+    expect(row.markupPrices[2]).toMatchObject({ priceSource: 'manual', price: '150.00' });
+    editor.handleSpecCostChange(row, '');
+    expect([row.guide, row.markupPrices[1].price, row.markupPrices[2].price]).toEqual(['', '', '']);
+    editor.handleSpecCostChange(row, '0');
+    expect([row.guide, row.markupPrices[1].price, row.markupPrices[2].price]).toEqual(['0.00', '0.00', '0.00']);
+  });
   it('does not manufacture a follow coefficient without configuration', () => {
     const editor = useFinishedStockPriceEditor(() => [], {} as BatchFillForm, ref({}));
     const row = rows().createBaseSpecRow({ cost: '10', guideCoefficient: '3', guide: '30' });

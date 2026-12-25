@@ -7,7 +7,7 @@ for (const kind of ['finished', 'accessory'] as const) {
   const path = '/supply-chain/' + module + '-pricing';
   const prefix = 'supply-chain.' + module + '-pricing.';
   const api = '**/api/admin/' + kind + '-products/';
-  async function open(page: Page, permissions = ['all']) {
+  async function open(page: Page, permissions = ['all'], missingCost = false) {
     await page.addInitScript(grants => {
       localStorage.setItem('zdm-admin-token', 'dev-token');
       localStorage.setItem('zdm-admin-user', JSON.stringify({ id: 1, name: '定价员', clientCode: 'supply-chain',
@@ -26,7 +26,7 @@ for (const kind of ['finished', 'accessory'] as const) {
       ],
       specDimensions: [{ key: 'attribute_1', name: '尺寸', values: ['小', '大'] }],
       variants: [1, 2].map(index => ({
-        id: id * 10 + index, variantLabel: '尺寸' + index, costPrice: 1300, displayMode: 'layered',
+        id: id * 10 + index, variantLabel: '尺寸' + index, costPrice: missingCost && id === 12 && index === 2 ? undefined : 1300, displayMode: 'layered',
         stock: 5, salesAttributes: { attribute_1: index === 1 ? '小' : '大', attribute_2: '室内' },
       })),
       guidePrices: [] as Array<{ skuId: number; price: number }>,
@@ -41,6 +41,7 @@ for (const kind of ['finished', 'accessory'] as const) {
     await page.route(api + 'pricing/*', route => {
       const id = Number(route.request().url().split('/').at(-1));
       const product = products.find(item => item.id === id)!;
+      if (route.request().method() === 'GET') return route.fulfill(ok(product));
       expect(route.request().method()).toBe('PUT');
       const body = route.request().postDataJSON();
       writes.push({ id, body });
@@ -107,6 +108,16 @@ for (const kind of ['finished', 'accessory'] as const) {
     await save.click();
     await expect(sheet.locator('.unsaved')).toBeEmpty();
     expect(writes.map(write => write.id)).toEqual([12, 11, 11]);
+  });
+  test(module + ' pricing sheet keeps cost read-only and opens the original editor to supply a missing cost', async ({ page }) => {
+    const writes = await open(page, ['all'], true);
+    const first = page.locator('.sheet-board tbody tr').first();
+    await expect(first.locator('.sheet-value[aria-readonly="true"]')).toHaveCount(5);
+    await first.getByLabel('补录成本价 122').click();
+    const editor = page.locator('.form-shell');
+    await expect(editor).toBeVisible();
+    await expect(editor.getByPlaceholder('请输入成本价').first()).toBeEditable();
+    expect(writes).toHaveLength(0);
   });
   test(module + ' pricing sheet limits editing to matching view and price grants', async ({ page }) => {
     await open(page, ['pending.view','priced.view','pending.price'].map(key => prefix + key));

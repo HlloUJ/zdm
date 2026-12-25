@@ -256,11 +256,13 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     long id = mapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
     assertThat(id).isPositive();
     // Establish a complete automatic price baseline before changing only individual sources.
-    jdbcTemplate.update("UPDATE slab_inventory SET guide_price=100,guide_price_coefficient=1,guide_price_source='manual' WHERE id=?",id);
+    assertThat(mapper.readTree(created.getResponse().getContentAsString()).path("data").hasNonNull("costPrice")).isFalse();
+    payload.putObject("expectedCosts").putNull(String.valueOf(id));
     mockMvc.perform(put("/api/admin/slabs/pricing/{id}", id)
             .header("Authorization", "Bearer " + supplyChainToken())
             .contentType("application/json").content(mapper.writeValueAsBytes(payload)))
         .andExpect(status().isOk());
+    payload.putObject("expectedCosts").put(String.valueOf(id), 100);
     int baseline = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND operation_type='PRICE_UPDATE'", Integer.class,id);
     try {
       var target = (com.fasterxml.jackson.databind.node.ObjectNode) prices.get(0);
@@ -6042,7 +6044,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
     Long videoCoverMediaId = uploadSlabMedia("video-cover.jpg", "image/jpeg");
 
     Long slabId = null;
-    Long immediatelyListedSlabId = null;
+    Long warehouseSlabId = null;
     Long duplicateSerialSlabId = null;
     Long interfaceSlabId = null;
     Long deletedInterfaceSlabId = null;
@@ -6139,7 +6141,7 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
       assertThat(slabId / 1000 % 10).isEqualTo(6);
       assertThat(jdbcTemplate.queryForObject("SELECT serial_no FROM slab_inventory WHERE id=?", String.class, slabId)).isEqualTo(serialNo);
 
-      MvcResult immediatelyListed = mockMvc.perform(post("/api/admin/slabs")
+      MvcResult warehouseSlab = mockMvc.perform(post("/api/admin/slabs")
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
               .content("""
@@ -6150,19 +6152,21 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
                   """.formatted(serialNo, textureId, colorId, gradeId,
                       mainImageMediaId, scanImageMediaId, designImageMediaId)))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.sourceStatus").value("selling"))
+          .andExpect(jsonPath("$.data.sourceStatus").value("warehouse"))
+          .andExpect(jsonPath("$.data.costPrice").doesNotExist())
+          .andExpect(jsonPath("$.data.stock").value(1))
           .andReturn();
-      immediatelyListedSlabId = Long.valueOf(com.jayway.jsonpath.JsonPath.read(
-          immediatelyListed.getResponse().getContentAsString(), "$.data.id").toString());
+      warehouseSlabId = Long.valueOf(com.jayway.jsonpath.JsonPath.read(
+          warehouseSlab.getResponse().getContentAsString(), "$.data.id").toString());
       assertThat(jdbcTemplate.queryForList(
           "SELECT operation_type FROM slab_operation_logs WHERE slab_id=? AND business_client_code='supply-chain' ORDER BY id",
-          String.class, immediatelyListedSlabId)).containsExactly("CREATE");
+          String.class, warehouseSlabId)).containsExactly("CREATE");
       assertThat(jdbcTemplate.queryForObject(
           "SELECT after_status FROM slab_operation_logs WHERE slab_id=? AND business_client_code='supply-chain' AND operation_type='CREATE'",
-          String.class, immediatelyListedSlabId)).isEqualTo("selling");
+          String.class, warehouseSlabId)).isEqualTo("warehouse");
       assertThat(jdbcTemplate.queryForObject(
           "SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND business_client_code='admin' AND operation_type='SOURCE_SHELF'",
-          Long.class, immediatelyListedSlabId)).isZero();
+          Long.class, warehouseSlabId)).isZero();
 
       String varietyName = jdbcTemplate.queryForObject(
           "SELECT name FROM slab_varieties WHERE id = 1", String.class);
@@ -6358,6 +6362,13 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
           String.class,
           deletedInterfaceSlabId)).isNull();
 
+      for (long pendingId : List.of(slabId, interfaceSlabId)) {
+        mockMvc.perform(put("/api/admin/slabs/{id}/source-cost", pendingId)
+                .header("Authorization", "Bearer " + supplyChainToken())
+                .contentType("application/json").content("{\"costPrice\":100}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.sourceStatus").value("warehouse"));
+      }
       mockMvc.perform(put("/api/admin/slabs/batch-status")
               .header("Authorization", "Bearer " + supplyChainToken())
               .contentType("application/json")
@@ -6564,10 +6575,10 @@ class PlatformApiSmokeTest extends SpringContainerTestSupport {
         jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", duplicateSerialSlabId);
         jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", duplicateSerialSlabId);
       }
-      if (immediatelyListedSlabId != null) {
-        jdbcTemplate.update("DELETE FROM slab_prices WHERE slab_id = ?", immediatelyListedSlabId);
-        jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", immediatelyListedSlabId);
-        jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", immediatelyListedSlabId);
+      if (warehouseSlabId != null) {
+        jdbcTemplate.update("DELETE FROM slab_prices WHERE slab_id = ?", warehouseSlabId);
+        jdbcTemplate.update("DELETE FROM slab_inventory WHERE id = ?", warehouseSlabId);
+        jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", warehouseSlabId);
       }
       if (interfaceSlabId != null) {
         jdbcTemplate.update("DELETE FROM slab_operation_logs WHERE slab_id = ?", interfaceSlabId);

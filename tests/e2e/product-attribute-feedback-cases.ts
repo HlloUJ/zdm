@@ -296,6 +296,30 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
       expect.objectContaining({ skuId: 952, priceCoefficient: 2.5, price: 50, priceSource: 'manual' }),
     ]);
   });
+  test('定价按规格区分空成本和零成本，批量填写联动价格且不写库存', async ({ page }) => {
+    const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'pricing', { coefficient: 2 });
+    const costs = table.getByPlaceholder('请输入成本价');
+    const submit = page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true });
+    await costs.first().fill('');
+    await submit.click();
+    await expect(table.getByText('请输入成本价', { exact: true })).toBeVisible();
+    expect(writes).toHaveLength(0);
+    await page.getByRole('button', { name: '批量填写', exact: true }).click();
+    const drawer = page.locator('.t-drawer:visible');
+    await drawer.getByPlaceholder('请输入成本价').fill('0');
+    await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
+    await expect(costs.first()).toHaveValue('0.00');
+    await expect(costs.last()).toHaveValue('0.00');
+    await costs.last().fill('15');
+    await submit.click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.expectedCosts).toEqual({ 951: 10, 952: 20 });
+    expect(writes[0]!.guidePrices).toEqual([
+      expect.objectContaining({ skuId: 951, costPrice: 0, price: 0, priceSource: 'auto' }),
+      expect.objectContaining({ skuId: 952, costPrice: 15, price: 30, priceSource: 'auto' }),
+    ]);
+    expect(writes[0]).not.toHaveProperty('variants');
+  });
   test('guide rounds half cents on restore and retains untouched four-place manual coefficients', async ({ page }) => {
     const { table, writes } = await openEditor(page, resource, install, false, '销售数字属性', 2, 'pricing', {
       coefficient: 1.01,
@@ -348,34 +372,38 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
         }
         const headers = block.locator('thead th');
         if (client === 'pricing') {
-          for (const title of ['成本价', '数量', '销售数字属性', '销售选项属性'])
+          await expect(headers.filter({ hasText: /^\*成本价$/ })).toHaveCount(1);
+          for (const title of ['数量', '销售数字属性', '销售选项属性'])
             await expect(headers.filter({ hasText: new RegExp(`^${title}$`) })).toHaveCount(1);
           await expect(headers.filter({ hasText: /^\*指导价$/ })).toHaveCount(1);
         } else {
-          await expect(headers.filter({ hasText: /^\*成本价$/ })).toHaveCount(1);
+          await expect(headers.filter({ hasText: /成本价/ })).toHaveCount(0);
           await expect(headers.filter({ hasText: /^\*数量$/ })).toHaveCount(1);
           for (const title of ['销售数字属性', '销售选项属性'])
             await expect(headers.filter({ hasText: new RegExp(`^${layered ? '' : '\\*'}${title}$`) })).toHaveCount(1);
         }
         const geometry = await priceTableGeometry(table);
-        const price = table.getByPlaceholder('请输入价格', { exact: true }).first();
+        const price = client === 'pricing'
+          ? table.getByPlaceholder('请输入成本价', { exact: true }).first()
+          : table.locator('.quantity-editor input').first();
         await price.fill('');
         await price.blur();
         await expectPriceTableStable(table, geometry);
         await price.fill('10');
         await price.blur();
+        if (client === 'pricing') await checkNumericEditingRecovery(price);
         await expectPriceTableStable(table, geometry);
         expect(writes).toHaveLength(0);
       });
     }
   }
 
-  test('numeric attributes and prices recover after deletion and Chinese composition before typing digits', async ({
+  test('numeric attributes recover after deletion and Chinese composition before typing digits', async ({
     page,
   }) => {
     const { table, writes } = await openEditor(page, resource, install);
     await checkNumericEditingRecovery(page.locator('.product-attributes-panel input').first());
-    await checkNumericEditingRecovery(table.getByPlaceholder('请输入价格', { exact: true }).first());
+    await expect(table).not.toContainText('成本价');
     expect(writes).toHaveLength(0);
   });
   test('dynamic attributes show every type error with one summary and preserve valid numeric precision', async ({
@@ -493,7 +521,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(stock.first()).toHaveValue('0');
     await expect(stock.last()).toHaveValue('3');
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
-    await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('36');
+    await expect(drawer).not.toContainText('成本价');
     await save.click();
     await expect(drawer).toBeHidden();
     await expect(toggles.first()).toHaveAttribute('aria-checked', 'true');
@@ -501,8 +529,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]!.variants).toMatchObject([
-      { stock: 0, costPrice: 36, allowOversell: true },
-      { stock: 3, costPrice: 36, allowOversell: false },
+      { stock: 0, allowOversell: true },
+      { stock: 3, allowOversell: false },
     ]);
   });
 
@@ -548,8 +576,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(drawer).toBeHidden();
     await expect(numbers.nth(0)).toHaveValue('7.50');
     await expect(numbers.nth(1)).toHaveValue('7.50');
-    await expect(table.getByPlaceholder('请输入价格', { exact: true }).nth(0)).toHaveValue('10.00');
-    await expect(table.getByPlaceholder('请输入价格', { exact: true }).nth(1)).toHaveValue('20.00');
+    await expect(table).not.toContainText('成本价');
     await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
     await expect(table.locator('.quantity-editor input').nth(1)).toHaveValue('3');
     await page.getByRole('button', { name: '批量填写', exact: true }).click();
@@ -574,7 +601,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(dialog.getByText('请输入数字', { exact: true })).toBeVisible();
     await expectNativeError(number);
     await expect(table.locator('tbody tr')).toHaveCount(2);
-    await expect(table.getByPlaceholder('请输入价格', { exact: true }).nth(0)).toHaveValue('10.00');
+    await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
     await number.fill('3.5');
     await number.blur();
     await expect(number).toHaveValue('3.50');
@@ -582,7 +609,7 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await expect(dialog).toBeHidden();
     await expect(table.locator('tbody tr')).toHaveCount(1);
     await expect(table.locator('tbody tr')).toContainText('3.50');
-    await expect(table.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('');
+    await expect(table.locator('.quantity-editor input')).toHaveValue('');
     expect(writes).toHaveLength(0);
   });
 
@@ -595,8 +622,8 @@ export function registerAttributeFeedbackTests(resource: Resource, install: (pag
     await dialog.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(table.locator('tbody tr')).toHaveCount(2);
-    await expect(table.getByPlaceholder('请输入价格', { exact: true }).nth(0)).toHaveValue('10.00');
-    await expect(table.getByPlaceholder('请输入价格', { exact: true }).nth(1)).toHaveValue('20.00');
+    await expect(table.locator('.quantity-editor input').nth(0)).toHaveValue('2');
+    await expect(table.locator('.quantity-editor input').nth(1)).toHaveValue('3');
     await page.getByRole('button', { name: '编辑规格', exact: true }).click();
     const choices = dialog.locator('.spec-group').filter({ hasText: '销售选项属性' });
     await choices.getByRole('button', { name: '新增属性值', exact: true }).click();

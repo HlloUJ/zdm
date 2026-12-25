@@ -129,11 +129,6 @@ public class ProductLifecycleService {
     return sourceTransition(kind, id, target, reason, detail, true, null).purge();
   }
 
-  @Transactional
-  public void shelfDuringCreation(Kind kind, Long id) {
-    sourceTransition(kind, id, "selling", null, null, false, null);
-  }
-
   String recover(Long id, String expected, String target) {
     return sourceTransition(Kind.FINISHED, id, target, null, null, true, expected).destination();
   }
