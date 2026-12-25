@@ -94,6 +94,38 @@ public class SlabOperationLogService extends ServiceImpl<SlabOperationLogMapper,
     return new SlabOperationLogPage(records, total == null ? 0 : total, page, pageSize);
   }
 
+  public Map<String, Object> arrivalSnapshot(Long id) {
+    Map<String, Object> row = jdbcTemplate.queryForMap("SELECT slab.*, CASE WHEN slab.publisher_type='接口获取' THEN '外部系统' ELSE creator.display_name END AS created_by_name FROM slab_inventory slab LEFT JOIN accounts creator ON creator.id=slab.created_by_account_id WHERE slab.id=?", id);
+    Map<String, Object> values = new LinkedHashMap<>();
+    String[][] fields = {
+      {"大板名称","name"},{"荒料编号","block_no"},{"大板编号","serial_no"},{"供应商ID","supplier_id"},
+      {"品种ID","variety_id"},{"产地ID","origin_id"},{"纹理ID","texture_id"},{"色系ID","color_id"},{"等级ID","grade_id"},
+      {"长度","length_mm"},{"宽度","width_mm"},{"高度","thickness_mm"},{"面积","area_square_meter"},{"误差","tolerance_mm"},
+      {"1:1主图","main_image_media_id"},{"扫描图","scan_image_media_id"},{"设计图","design_image_media_id"},
+      {"商品视频","video_media_id"},{"视频封面","video_cover_media_id"},{"库存","stock"},{"仓库","warehouse"},
+      {"成本价","cost_price"},{"指导价","guide_price"},{"指导价系数","guide_price_coefficient"},
+      {"状态","status"},{"发布类型","publisher_type"},{"大板ID","id"},{"创建人","created_by_name"},{"创建时间","created_at"}
+    };
+    for (String[] field : fields) { values.put(field[0], row.get(field[1])); }
+    if (row.get("guide_price") != null) {
+      values.put("指导价来源", "auto".equals(row.get("guide_price_source")) ? "跟随配置" : "手工价格");
+    }
+    for (int i=1;i<=4;i++) {
+      values.put("扣角"+i+"长",row.get("corner"+i+"_length_mm"));
+      values.put("扣角"+i+"宽",row.get("corner"+i+"_width_mm"));
+    }
+    List<Map<String,Object>> prices = jdbcTemplate.queryForList("SELECT * FROM slab_prices WHERE slab_id=? ORDER BY store_level_id",id);
+    applyArrivalPrices(values, prices);
+    List<Map<String, Object>> tiers = objectMapper.convertValue(values.get("价格层级"),
+        new TypeReference<List<Map<String, Object>>>() {});
+    values.put("价格层级", ArrivalLogPriceTiers.complete(jdbcTemplate, "slab", tiers, List.of()));
+    Map<String, Object> snapshot = creationSnapshot(values);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> tierChange = (Map<String, Object>) snapshot.get("价格层级");
+    tierChange.put("complete", true);
+    return snapshot;
+  }
+
   private void applyArrivalPrices(Map<String,Object> values, List<Map<String,Object>> prices) {
     List<Map<String,Object>> tiers = new ArrayList<>();
     for (Map<String,Object> price : prices) {

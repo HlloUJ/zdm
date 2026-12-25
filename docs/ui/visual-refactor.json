@@ -7184,8 +7184,8 @@
           "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
         {
-          "before": "ame);\n});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n  all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))\n    .length,\n  warehouse: dataItems.value.filter((item) => item.status === 'warehouse').length,\n  selling: dataItems.value.filter((item) => item.status === 'selling').length,\n  soldOut: dataItems.value.filter((item) => item.status === 'soldOut').length,\n  recycle: dataItems.value.filter((item) => item.status === 'recycle').length,\n}));\nconst norm",
-          "after": "ame);\n});\nconst norm",
+          "before": "{\n  all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))\n    .length,\n  warehouse: dataItems.value.filter((item) => item.status === 'warehouse').length,\n  selling: dataItems.value.filter((item) => item.status === 'selling').length,\n  soldOut: dataItems.value.filter((item) => item.status === 'soldOut').length,\n  recycle: dataItems.value.filter((item) => item.status === 'recycle').length,\n})",
+          "after": "{\n  all: dataItems.value.length,\n  warehouse: dataItems.value.filter((row) => inPricingTab(row, 'warehouse')).length,\n  selling: dataItems.value.filter((row) => inPricingTab(row, 'selling')).length,\n  soldOut: 0,\n  recycle: 0,\n})",
           "task": "069",
           "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
@@ -7238,14 +7238,14 @@
           "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
         {
-          "before": "}\n  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n      title: '入库类型 / 详细说明',\n      minWidth: 240,\n    });\n  }\n  base.push({\n    colKey: 'operation',\n    title: '操作',\n    width: operationWidths[activeTab.value],\n  ",
-          "after": "}\n  base.push({\n    colKey: 'operation',\n    title: '操作',\n    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(managementRowButtons.value.length),\n  ",
+          "before": ",\n    width: operationWidths[activeTab.value],\n  ",
+          "after": ",\n    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(managementRowButtons.value.length),\n  ",
           "task": "069",
           "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
         {
           "before": "{\n  const count = pricing ? dataItems.value.filter(row => inPricingTab(row, tab.value)).length : countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] => {\n  if (pricing) return canPrice('price', activeTab.value) ? [{ id: 'edit', label: '定价' }] : [];\n  const actions: FinishedStockRowAction[] = [];\n  if (hasFinishedAction('detail', row.status)) actions.push({ id: 'detail', label: '详情' });\n  if (row.status === 'selling' && hasFinishedAction('off-shelf', row.status)) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n};\nco",
-          "after": "{\n  const count = dataItems.value.filter(row => inPricingTab(row, tab.value)).length;\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = computed<FinishedStockRowAction[]>(() => {\n  const actions: FinishedStockRowAction[] = [];\n  if (pricing && canPrice('price', activeTab.value)) actions.push({ id: 'edit', label: '定价' });\n  if (canSupervise('detail')) actions.push({ id: 'detail', label: '详情' });\n  if (canSupervise('off-shelf')) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n});\nco",
+          "after": "{\n  const count = countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = computed<FinishedStockRowAction[]>(() => {\n  const actions: FinishedStockRowAction[] = [];\n  if (pricing && canPrice('price', activeTab.value)) actions.push({ id: 'edit', label: '定价' });\n  if (canSupervise('detail')) actions.push({ id: 'detail', label: '详情' });\n  if (canSupervise('off-shelf')) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n});\nco",
           "task": "069",
           "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
@@ -21829,12 +21829,6 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
-          "before": "    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst pageData = computed(() => {\n",
-          "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
-          "task": "064",
-          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
-        },
-        {
           "before": "\"\n      :source-label=\"operationLogSourceLabel\"\n  ",
           "after": "\"\n      :source-label=\"productOperationSourceLabel\"\n  ",
           "task": "069",
@@ -21863,6 +21857,12 @@
           "after": "abels,\n);\nconst oper",
           "task": "069",
           "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "    currentAppliedFilter.value,\n    descending.value,\n  ),\n);\nconst pageData = computed(() => {\n",
+          "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -26485,16 +26485,16 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
-          "before": "}\n\nexport interface SlabRecord extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
-          "after": "}\n\nexport interface SlabRecord extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
-          "task": "064",
-          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
-        },
-        {
           "before": "s?: string;\n  operationS",
           "after": "s?: string;\n  operatorClientCode?: string | null;\n  operationS",
           "task": "069",
           "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "}\n\nexport interface SlabRecord extends WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "after": "}\n\nexport interface SlabRecord extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         }
       ]
     },

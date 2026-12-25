@@ -402,14 +402,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", "all");
     jdbc.update("UPDATE slab_inventory SET length_mm=2000,width_mm=1800,thickness_mm=20,area_square_meter=3.6 WHERE id=99601");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99552,'日志缺价级别',1)");
-    // Model a saved receipt from before the operations warehouse was retired.
-    var fields = jdbc.queryForMap("SELECT name AS 大板名称, length_mm AS 长度, area_square_meter AS 面积,"
-        + " cost_price AS 成本价, main_image_media_id AS `1:1主图` FROM slab_inventory WHERE id=99601");
-    fields.put("价格层级", ArrivalLogPriceTiers.complete(jdbc, "slab", List.of(), List.of()));
-    var snapshot = logs.creationSnapshot(fields);
-    @SuppressWarnings("unchecked")
-    var tiers = (java.util.Map<String, Object>) snapshot.get("价格层级");
-    tiers.put("complete", true);
+    var snapshot = logs.arrivalSnapshot(99601L);
     var captured = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(snapshot);
     assertThat(captured.path("价格层级").path("complete").asBoolean()).isTrue();
     assertThat(captured.path("价格层级").path("after").findValuesAsText("missingReason"))

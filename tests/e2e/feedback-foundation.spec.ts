@@ -899,6 +899,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(page.locator('.selection-info')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '批量下架', exact: true })).toBeDisabled();
   await expect(page.locator('.status-tabs')).toHaveCount(0);
+  await expect(page.locator('.slab-list-layout thead th').first().getByRole('checkbox')).toBeVisible();
   const filterCard = page.locator('.list-controls');
   await expect(filterCard.getByText('入库类型', { exact: true })).toHaveCount(0);
   await expect(filterCard.getByText('入库人', { exact: true })).toHaveCount(0);
@@ -908,7 +909,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(filterCard.getByText('色系', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('等级', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('供应商', { exact: true })).toBeVisible();
-  await expect(page.locator('.slab-list-layout thead th').first().getByRole('checkbox')).toBeVisible();
   expect((await page.locator('.slab-list-layout thead th').allTextContents()).map((text) => text.trim())).toEqual([
     '',
     '商品主图',

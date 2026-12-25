@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Builds historical arrival fixtures without writing product prices. */
+/** Adds missing tier slots only to new arrival logs; never writes product prices. */
 final class ArrivalLogPriceTiers {
   private ArrivalLogPriceTiers() {}
 

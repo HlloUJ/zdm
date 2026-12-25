@@ -118,111 +118,113 @@ test('log-only access does not expose unauthorized warehouse content', async ({ 
   expect(listRequested).toBe(false);
 });
 
-test('operations selling opens read-only complete details and preserves list', async ({ page }, testInfo) => {
-  const status = 'selling';
-  await setup(page, [prefix + 'selling.view', prefix + 'selling.detail']);
-  await page.route('**/api/admin/finished-products/price-level-options', (route) =>
-    route.fulfill({ json: { code: 0, message: 'ok', data: [{ id: 1, name: '1级合伙人' }] } }),
-  );
-  const product = {
-    id: 71,
-    name: '详情验收商品',
-    status,
-    categoryId: 2,
-    supplierId: 2,
-    sourceStatus: status, effectiveStatus: status,
-    sourceUnavailable: false,
-    sourceMessage: null,
-    publisherType: '平台发布',
-    totalStock: 6,
-    createdByName: '验收人员',
-    createdAt: '2026-09-20T10:00:00',
-    detail: '<p>完整图文资料</p>',
-    attributes: [{ attributeId: 1, attributeName: '材质', value: '岩板' }],
-    variants: [{ id: 81, variantLabel: '标准规格', stock: 6, costPrice: 88 }],
-    guidePrices: [{ skuId: 81, costPrice: 88, priceCoefficient: 2, price: 176 }],
-    markupPrices: [
-      {
-        skuId: 81,
-        storeLevelId: 1,
-        storeLevelName: '1级合伙人',
-        costPrice: 88,
-        priceCoefficient: 1.1,
-        price: 96.8,
-        priceSource: 'auto',
-      },
-    ],
-  };
-  let writes = 0;
-  await page.route('**/api/admin/finished-products', (route) => {
-    if (route.request().method() !== 'GET') writes++;
-    return route.fulfill({ json: { code: 0, message: 'ok', data: [product] } });
-  });
-  await page.route('**/api/admin/finished-products/71', (route) => {
-    if (route.request().method() !== 'GET') writes++;
-    return route.fulfill({ json: { code: 0, message: 'ok', data: product } });
-  });
-  await page.goto(productWarehouseUrl('/finished-stock-management'));
-  const main = page.getByRole('main');
-  await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
-  await main.getByText('详情', { exact: true }).click();
-  const drawer = page.locator('.t-drawer:visible');
-  await expect(drawer.getByText('完整图文资料', { exact: true })).toBeVisible();
-  await expect(page.locator('.t-drawer--open .t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
-  await expect(page.locator('.t-drawer--open .product-detail__card-title')).toHaveCount(0);
-  await expect(drawer.getByText('SKU ID：81', { exact: true })).toBeVisible();
-  const copySku = drawer.getByRole('button', { name: '复制规格 ID 81', exact: true });
-  await expect(copySku).toBeVisible();
-  await expect(copySku.locator('svg')).toHaveCSS('width', '10px');
-  await expect(copySku.locator('svg')).toHaveCSS('height', '10px');
-  await expect(drawer.getByRole('columnheader', { name: '商家编码', exact: true })).toHaveCount(0);
-  await expect(drawer.getByText('岩板', { exact: true })).toBeVisible();
-  await expect(drawer.getByText('操作信息', { exact: true })).toHaveCount(0);
-  await expect(drawer.locator('input,textarea')).toHaveCount(0);
-  {
-    const idRow = drawer.locator('.t-descriptions tr').filter({ has: page.getByText('ID', { exact: true }) });
-    await expect(idRow.locator('td').last()).toHaveAttribute('colspan', '5');
-    await drawer.getByRole('button', { name: '全屏显示', exact: true }).click();
-    const fullscreen = page.locator('.sales-fullscreen-panel.is-fullscreen');
-    await expect(fullscreen.getByText('SKU ID：81', { exact: true })).toBeVisible();
-    await expect(fullscreen.locator('thead th')).toHaveText(['商品规格', '成本价', '指导价', '1级合伙人', '库存']);
-    const specCell = fullscreen.locator('tbody tr').first().locator('td').first();
-    await expect(specCell).toContainText('标准规格');
-    await expect(specCell.locator('.product-code')).toHaveText('SKU ID：81');
-    await expect(fullscreen.getByRole('button', { name: '跟随配置', exact: true })).toBeDisabled();
-    const box = await fullscreen.boundingBox();
-    const viewport = await page.evaluate(() => {
-      // The root reserves a stable gutter even when headless Chrome hides its scrollbar.
-      const probe = document.createElement('div');
-      Object.assign(probe.style, {
-        position: 'fixed',
-        width: '100px',
-        height: '100px',
-        overflowY: 'scroll',
-        scrollbarGutter: getComputedStyle(document.documentElement).scrollbarGutter,
-        visibility: 'hidden',
-      });
-      document.body.append(probe);
-      const gutter = probe.offsetWidth - probe.clientWidth;
-      probe.remove();
-      return { width: window.innerWidth - gutter, height: window.innerHeight };
+for (const view of ['selling.view', 'view']) {
+  test(`operations ${view} opens read-only complete details and preserves list`, async ({ page }, testInfo) => {
+    const status = 'selling';
+    await setup(page, [prefix + view, prefix + 'selling.detail']);
+    await page.route('**/api/admin/finished-products/price-level-options', (route) =>
+      route.fulfill({ json: { code: 0, message: 'ok', data: [{ id: 1, name: '1级合伙人' }] } }),
+    );
+    const product = {
+      id: 71,
+      name: '详情验收商品',
+      status,
+      categoryId: 2,
+      supplierId: 2,
+      sourceStatus: status, effectiveStatus: status,
+      sourceUnavailable: false,
+      sourceMessage: null,
+      publisherType: '平台发布',
+      totalStock: 6,
+      createdByName: '验收人员',
+      createdAt: '2026-09-20T10:00:00',
+      detail: '<p>完整图文资料</p>',
+      attributes: [{ attributeId: 1, attributeName: '材质', value: '岩板' }],
+      variants: [{ id: 81, variantLabel: '标准规格', stock: 6, costPrice: 88 }],
+      guidePrices: [{ skuId: 81, costPrice: 88, priceCoefficient: 2, price: 176 }],
+      markupPrices: [
+        {
+          skuId: 81,
+          storeLevelId: 1,
+          storeLevelName: '1级合伙人',
+          costPrice: 88,
+          priceCoefficient: 1.1,
+          price: 96.8,
+          priceSource: 'auto',
+        },
+      ],
+    };
+    let writes = 0;
+    await page.route('**/api/admin/finished-products', (route) => {
+      if (route.request().method() !== 'GET') writes++;
+      return route.fulfill({ json: { code: 0, message: 'ok', data: [product] } });
     });
-    expect(box?.width).toBe(viewport.width);
-    expect(box?.height).toBe(viewport.height);
-    await page.screenshot({ path: testInfo.outputPath('finished-detail-fullscreen.png') });
-    await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
-    await expect(page.locator('.sales-fullscreen-panel.is-fullscreen')).toHaveCount(0);
-    await expect(drawer).toBeVisible();
-    await drawer.getByRole('button', { name: '全屏显示', exact: true }).click();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.sales-fullscreen-panel.is-fullscreen')).toHaveCount(0);
-    await expect(drawer).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('finished-detail-cell.png') });
-  }
-  await drawer.locator('.t-drawer__close-btn').click();
-  await expect(main.getByText('详情验收商品', { exact: true })).toBeVisible();
-  expect(writes).toBe(0);
-});
+    await page.route('**/api/admin/finished-products/71', (route) => {
+      if (route.request().method() !== 'GET') writes++;
+      return route.fulfill({ json: { code: 0, message: 'ok', data: product } });
+    });
+    await page.goto(productWarehouseUrl('/finished-stock-management'));
+    const main = page.getByRole('main');
+    await expect(main.locator('.source-unavailable-overlay')).toHaveCount(0);
+    await main.getByText('详情', { exact: true }).click();
+    const drawer = page.locator('.t-drawer:visible');
+    await expect(drawer.getByText('完整图文资料', { exact: true })).toBeVisible();
+    await expect(page.locator('.t-drawer--open .t-card__title')).toHaveText(['图文描述', '基础信息', '销售信息']);
+    await expect(page.locator('.t-drawer--open .product-detail__card-title')).toHaveCount(0);
+    await expect(drawer.getByText('SKU ID：81', { exact: true })).toBeVisible();
+    const copySku = drawer.getByRole('button', { name: '复制规格 ID 81', exact: true });
+    await expect(copySku).toBeVisible();
+    await expect(copySku.locator('svg')).toHaveCSS('width', '10px');
+    await expect(copySku.locator('svg')).toHaveCSS('height', '10px');
+    await expect(drawer.getByRole('columnheader', { name: '商家编码', exact: true })).toHaveCount(0);
+    await expect(drawer.getByText('岩板', { exact: true })).toBeVisible();
+    await expect(drawer.getByText('操作信息', { exact: true })).toHaveCount(0);
+    await expect(drawer.locator('input,textarea')).toHaveCount(0);
+    {
+      const idRow = drawer.locator('.t-descriptions tr').filter({ has: page.getByText('ID', { exact: true }) });
+      await expect(idRow.locator('td').last()).toHaveAttribute('colspan', '5');
+      await drawer.getByRole('button', { name: '全屏显示', exact: true }).click();
+      const fullscreen = page.locator('.sales-fullscreen-panel.is-fullscreen');
+      await expect(fullscreen.getByText('SKU ID：81', { exact: true })).toBeVisible();
+      await expect(fullscreen.locator('thead th')).toHaveText(['商品规格', '成本价', '指导价', '1级合伙人', '库存']);
+      const specCell = fullscreen.locator('tbody tr').first().locator('td').first();
+      await expect(specCell).toContainText('标准规格');
+      await expect(specCell.locator('.product-code')).toHaveText('SKU ID：81');
+      await expect(fullscreen.getByRole('button', { name: '跟随配置', exact: true })).toBeDisabled();
+      const box = await fullscreen.boundingBox();
+      const viewport = await page.evaluate(() => {
+        // The root reserves a stable gutter even when headless Chrome hides its scrollbar.
+        const probe = document.createElement('div');
+        Object.assign(probe.style, {
+          position: 'fixed',
+          width: '100px',
+          height: '100px',
+          overflowY: 'scroll',
+          scrollbarGutter: getComputedStyle(document.documentElement).scrollbarGutter,
+          visibility: 'hidden',
+        });
+        document.body.append(probe);
+        const gutter = probe.offsetWidth - probe.clientWidth;
+        probe.remove();
+        return { width: window.innerWidth - gutter, height: window.innerHeight };
+      });
+      expect(box?.width).toBe(viewport.width);
+      expect(box?.height).toBe(viewport.height);
+      await page.screenshot({ path: testInfo.outputPath('finished-detail-fullscreen.png') });
+      await fullscreen.getByRole('button', { name: '还原', exact: true }).click();
+      await expect(page.locator('.sales-fullscreen-panel.is-fullscreen')).toHaveCount(0);
+      await expect(drawer).toBeVisible();
+      await drawer.getByRole('button', { name: '全屏显示', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.sales-fullscreen-panel.is-fullscreen')).toHaveCount(0);
+      await expect(drawer).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('finished-detail-cell.png') });
+    }
+    await drawer.locator('.t-drawer__close-btn').click();
+    await expect(main.getByText('详情验收商品', { exact: true })).toBeVisible();
+    expect(writes).toBe(0);
+  });
+}
 
 test('operations page retains listed grants without adding log access', async ({ page }) => {
   await setup(page, ['all']);

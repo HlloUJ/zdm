@@ -1117,6 +1117,13 @@ const supplierOptions = computed(() => {
     .filter((supplier) => supplier.status !== 'disabled' && supplier.supplyTypes.some(isFinishedSupplyType))
     .map((supplier) => supplier.name);
 });
+const countByStatus = computed<Record<StockTab, number>>(() => ({
+  all: dataItems.value.length,
+  warehouse: dataItems.value.filter((row) => inPricingTab(row, 'warehouse')).length,
+  selling: dataItems.value.filter((row) => inPricingTab(row, 'selling')).length,
+  soldOut: 0,
+  recycle: 0,
+}));
 const normalizeStatus = (status?: string): StockStatus =>
   status === 'selling' || status === 'soldOut' || status === 'recycle' ? status : 'warehouse';
 const normalizePublisherType = (value?: string): PublisherType => (value === '接口获取' ? '接口获取' : '平台发布');
@@ -1349,6 +1356,13 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   if (hasBatchActions.value) {
     base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });
   }
+  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {
+    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {
+      colKey: 'warehouseEntry',
+      title: '入库类型 / 详细说明',
+      minWidth: 240,
+    });
+  }
   base.push({
     colKey: 'operation',
     title: '操作',
@@ -1480,7 +1494,7 @@ const batchFillMatchedRows = computed(() =>
   ),
 );
 const tabLabel = (tab: TabConfig) => {
-  const count = dataItems.value.filter(row => inPricingTab(row, tab.value)).length;
+  const count = countByStatus.value[tab.value];
   return `${tab.label}（${count}）`;
 };
 const managementRowButtons = computed<FinishedStockRowAction[]>(() => {
