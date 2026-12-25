@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -87,24 +88,35 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   private long ready(String resource, int cost) throws Exception {
     identity("supply-chain","all",List.of("all"));
     ObjectNode payload=json.createObjectNode();
-    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("mainImageMediaId",asset("image/png"));
+    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
       payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",cost);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");
-      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",2).put("costPrice",cost);
+      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",2);
     }
     if (!"slabs".equals(resource)) { com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload); }
     var response=mvc.perform(post("/api/admin/"+resource).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse();
     JsonNode data=json.readTree(response.getContentAsByteArray());
     assertThat(data.path("code").asInt()).as(data.toString()).isZero();
-    long id = data.path("data").path("id").asLong();
+    var product = data.path("data");
+    long id = product.path("id").asLong();
+    var prices = json.createObjectNode();
+    boolean slab = "slabs".equals(resource);
+    if (slab) {
+      prices.put("costPrice", cost);
+    } else {
+      prices.putArray("variants").addObject().put("skuId", product.at("/variants/0/id").asLong()).put("costPrice", cost);
+    }
+    mvc.perform(put("/api/admin/" + resource + "/" + id + (slab ? "/source-cost" : "/source-costs"))
+        .contentType("application/json").content(json.writeValueAsBytes(prices))).andExpect(status().isOk());
+    sourceState(resource, id, "selling");
     return id;
   }
   @ParameterizedTest @ValueSource(strings={"finished-products","accessory-products","slabs"})
@@ -180,6 +192,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   void supervisionWithdrawalAndRelistingHaveOnlyOneAuthoritativeHistory(String resource) throws Exception {
     long id = ready(resource);
     String history = "SELECT COUNT(*) FROM " + logTable(resource) + " WHERE " + logKey(resource) + "=?";
+    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isOne();
     operator(resource);
     assertThatThrownBy(() -> batches.shelf(resource,List.of(id)))
         .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
@@ -190,7 +203,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject(history+" AND operation_type='OFF_SHELF' AND business_client_code='supply-chain' AND operator_client_code='admin'",Long.class,id)).isOne();
     identity("supply-chain","all",List.of("all"));
     sourceState(resource,id,"selling");
-    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isOne();
+    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isEqualTo(2L);
     assertThat(jdbc.queryForObject(history+" AND business_client_code='admin'",Long.class,id)).isZero();
   }
   @ParameterizedTest @ValueSource(strings={"finished-products","accessory-products","slabs"})
