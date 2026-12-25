@@ -243,11 +243,9 @@ for (const client of ['admin', 'supply-chain'] as const) {
     ];
     for (const [width, columns] of sizes) {
       await page.setViewportSize({ width, height: 1080 });
-      for (const tab of ['仓库中', '已上架']) {
-        await page
-          .locator('.status-tabs')
-          .getByText(new RegExp(`^${tab}（[0-9]+）$`))
-          .click();
+      for (const tab of client === 'admin' ? ['已上架'] : ['仓库中', '已上架']) {
+        if (client === 'admin') await expect(page.locator('.status-tabs')).toHaveCount(0);
+        else await page.locator('.status-tabs').getByText(new RegExp(`^${tab}（[0-9]+）$`)).click();
         const fields = page.locator('.filter-fields');
         const items = fields.locator('.t-form__item');
         await expect(items).toHaveCount(client === 'supply-chain' ? 9 : 8);
@@ -679,7 +677,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
   }
 });
 
-test('shows warehouse actor and retained down-shelf reason instead of creator metadata', async ({ page }) => {
+test('shows only current listing actor and time, hiding prior withdrawal and creator metadata', async ({ page }) => {
   await page.route('**/api/admin/finished-products/attribute-template-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   );
@@ -690,12 +688,14 @@ test('shows warehouse actor and retained down-shelf reason instead of creator me
         data: [
           {
             id: 71,
-            name: '下架展示测试商品',
+            name: '上架展示测试商品',
             sku: 'OFF-71',
             status: 'warehouse',
+            sourceStatus: 'selling',
+            effectiveStatus: 'selling',
             createdByName: '商品创建者',
             createdAt: '2026-07-01T01:00:00',
-            stateOperatorName: '实际下架人',
+            stateOperatorName: '实际上架人',
             stateOperatedAt: '2026-09-17T02:00:00Z',
             warehouseEntryType: 'offShelf',
             warehouseEntryReason: '商品信息有误',
@@ -706,60 +706,56 @@ test('shows warehouse actor and retained down-shelf reason instead of creator me
     }),
   );
   await page.goto(productWarehouseUrl('/finished-stock-management'));
-  await page
-    .locator('.status-tabs')
-    .getByText(/^仓库中（[0-9]+）$/)
-    .click();
+  await expect(page.getByRole('columnheader', { name: '上架时间' })).toBeVisible();
+  await expect(page.locator('.status-tabs')).toHaveCount(0);
   const headers = await page.locator('thead th').allTextContents();
-  expect(headers.join('|')).toContain('入库类型 / 详细说明|定价状态|入库人|入库时间');
+  expect(headers.join('|')).toContain('定价状态|上架人|上架时间');
+  expect(headers.join('|')).not.toContain('入库类型');
   expect(headers.join('|')).not.toContain('创建人');
   expect(headers.join('|')).not.toContain('创建时间');
-  const row = page.locator('tbody tr').filter({ hasText: '下架展示测试商品' });
-  await expect(row).toContainText('实际下架人');
+  const row = page.locator('tbody tr').filter({ hasText: '上架展示测试商品' });
+  await expect(row).toContainText('实际上架人');
   await expect(row).toContainText('2026/09/17 10:00');
   await expect(row).not.toContainText('商品创建者');
+  await expect(row).not.toContainText('待核对尺寸');
 });
 
 test('does not add empty-cell padding to the finished stock horizontal scroll width', async ({ page }) => {
   await page.setViewportSize({ width: 1393, height: 868 });
   await page.route('**/api/admin/finished-products', (route) => route.fulfill({ json: { code: 0, data: [] } }));
   await page.goto(productWarehouseUrl('/finished-stock-management'));
-  for (const tab of ['仓库中', '已上架', '已售完']) {
-    await page.locator('.status-tabs').getByText(`${tab}（0）`, { exact: true }).click();
-    const table = page.locator('.finished-stock-table');
-    await expect(table.getByText('暂无数据')).toBeVisible();
-    const sizes = await table.evaluate((root) => {
-      const content = root.querySelector('.t-table__content')!;
-      const grid = root.querySelector('table')!;
-      const empty = root.querySelector('.t-table__empty')!;
-      return {
-        scrollWidth: content.scrollWidth,
-        expectedWidth: Math.max(content.clientWidth, Math.ceil(grid.getBoundingClientRect().width)),
-        emptyLeft: empty.getBoundingClientRect().left,
-        contentLeft: content.getBoundingClientRect().left,
-      };
-    });
-    expect(sizes.scrollWidth, tab).toBeLessThanOrEqual(sizes.expectedWidth + 1);
-    expect(sizes.emptyLeft, tab).toBeCloseTo(sizes.contentLeft, 0);
-    if (tab === '仓库中') {
-      const operation = table.locator('thead th').last();
-      await expect
-        .poll(async () => {
-          const header = await operation.boundingBox();
-          const content = await table.locator('.t-table__content').boundingBox();
-          return Math.abs(header!.x + header!.width - content!.x - content!.width);
-        })
-        .toBeLessThan(1);
-      const before = await operation.boundingBox();
-      await table.locator('.t-table__content').evaluate((node) => {
-        node.scrollLeft = node.scrollWidth;
-      });
-      await expect
-        .poll(() => table.locator('.t-table__content').evaluate((node) => node.scrollLeft))
-        .toBeGreaterThan(0);
-      expect((await operation.boundingBox())!.x).toBeCloseTo(before!.x, 0);
-    }
-  }
+  await expect(page.locator('.status-tabs')).toHaveCount(0);
+  const table = page.locator('.finished-stock-table');
+  await expect(table.getByText('暂无数据')).toBeVisible();
+  const sizes = await table.evaluate((root) => {
+    const content = root.querySelector('.t-table__content')!;
+    const grid = root.querySelector('table')!;
+    const empty = root.querySelector('.t-table__empty')!;
+    return {
+      scrollWidth: content.scrollWidth,
+      expectedWidth: Math.max(content.clientWidth, Math.ceil(grid.getBoundingClientRect().width)),
+      emptyLeft: empty.getBoundingClientRect().left,
+      contentLeft: content.getBoundingClientRect().left,
+    };
+  });
+  expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.expectedWidth + 1);
+  expect(sizes.emptyLeft).toBeCloseTo(sizes.contentLeft, 0);
+  const operation = table.locator('thead th').last();
+  await expect
+    .poll(async () => {
+      const header = await operation.boundingBox();
+      const content = await table.locator('.t-table__content').boundingBox();
+      return Math.abs(header!.x + header!.width - content!.x - content!.width);
+    })
+    .toBeLessThan(1);
+  const before = await operation.boundingBox();
+  await table.locator('.t-table__content').evaluate((node) => {
+    node.scrollLeft = node.scrollWidth;
+  });
+  await expect
+    .poll(() => table.locator('.t-table__content').evaluate((node) => node.scrollLeft))
+    .toBeGreaterThan(0);
+  expect((await operation.boundingBox())!.x).toBeCloseTo(before!.x, 0);
 });
 
 for (const path of ['/product-category', '/product-attribute', '/product-attribute-value']) {

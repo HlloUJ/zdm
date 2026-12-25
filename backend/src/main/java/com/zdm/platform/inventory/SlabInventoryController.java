@@ -88,7 +88,7 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   public ApiResponse<List<SlabInventory>> list() {
     permissionGuard.requireView(prefix());
     return ApiResponse.ok(permissionGuard.filterData(service.listWithPrices()).stream()
-        .filter(item -> isSupplyChain() || !"recycle".equals(item.getSourceStatus()))
+        .filter(item -> isSupplyChain() || "selling".equals(item.effectiveState(false)))
         .filter(item -> permissionGuard.hasPermission(prefix() + ".view")
             || permissionGuard.hasPermission(permission(statusScope(item.effectiveState(isSupplyChain())), "view")))
         .map(this::visiblePrices).toList());
@@ -98,12 +98,23 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   public ApiResponse<SlabInventory> detail(@PathVariable Long id) {
     permissionGuard.requireView(prefix());
     String action = isSupplyChain() ? "edit" : "detail";
-    permissionGuard.requireAnyPermission(permission("warehouse", action), permission("selling", action),
-        permission("sold-out", "detail"), permission("recycle", "detail"));
+    if (isSupplyChain()) {
+      permissionGuard.requireAnyPermission(permission("warehouse", action), permission("selling", action),
+          permission("sold-out", "detail"), permission("recycle", "detail"));
+    } else {
+      permissionGuard.requirePermission(permission("selling", "detail"));
+      permissionGuard.requireAnyPermission(prefix() + ".view", permission("selling", "view"));
+    }
     permissionGuard.requireDataPermission();
     SlabInventory item = service.visibleDetail(id);
     if (item == null) { throw new IllegalArgumentException("大板不存在或不可访问"); }
-    String scope = statusScope(item.effectiveState(isSupplyChain()));
+    if (!isSupplyChain()) {
+      if (!"selling".equals(item.effectiveState(false))) {
+        throw new org.springframework.security.access.AccessDeniedException("无权访问当前商品");
+      }
+      return ApiResponse.ok(visiblePrices(item));
+    }
+    String scope = statusScope(item.effectiveState(true));
     permissionGuard.requireAnyPermission(prefix() + ".view", permission(scope, "view"));
     permissionGuard.requirePermission(permission(scope, List.of("warehouse", "selling").contains(scope) ? action : "detail"));
     return ApiResponse.ok(visiblePrices(item));

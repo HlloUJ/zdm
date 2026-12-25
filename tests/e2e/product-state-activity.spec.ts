@@ -107,8 +107,9 @@ for (const surface of surfaces) {
     );
     await page.goto(productWarehouseUrl(surface.path));
     const main = page.getByRole('main');
-    for (let index = 0; index < (surface.client === 'admin' ? 3 : states.length); index++) {
-      await main.locator('.t-tabs__nav-item').filter({ hasText: titles[index] }).click();
+    for (const [index, state] of states.entries()) {
+      if (surface.client === 'admin' && state !== 'selling') continue;
+      if (surface.client !== 'admin') await main.locator('.t-tabs__nav-item').filter({ hasText: titles[index] }).click();
       await expect(main.getByRole('columnheader', { name: timeTitles[index], exact: true })).toBeVisible();
       if (surface.client === 'store' && states[index] !== 'warehouse') {
         const keys = await main.locator('thead th').evaluateAll(headers => headers.map(h => h.getAttribute('data-colkey')));
@@ -410,8 +411,9 @@ for (const surface of surfaces) {
     await page.goto(productWarehouseUrl(surface.path));
     const main = page.getByRole('main');
     await expect(main.locator('.t-tabs__nav-item').filter({ hasText: '已下架' })).toHaveCount(0);
-    await main.locator('.t-tabs__nav-item').filter({ hasText: '已上架' }).click();
+    if (surface.client !== 'admin') await main.locator('.t-tabs__nav-item').filter({ hasText: '已上架' }).click();
     if (surface.client === 'admin') {
+      await expect(main.locator('.t-tabs__nav-item')).toHaveCount(0);
       await expect(main.locator('tbody tr').filter({hasText:'直接删除商品'})).toBeVisible();
       await expect(main.getByText(/^(批量)?删除$/)).toHaveCount(0);
       expect(writes).toBe(0);
@@ -448,15 +450,17 @@ for (const surface of surfaces) {
         }),
       );
     }, surface);
+    const status = surface.client === 'admin' ? 'selling' : 'warehouse';
+    const timeTitle = surface.client === 'admin' ? '上架时间' : '入库时间';
     const records = Array.from({ length: 15 }, (_, index) => ({
       id: 700 + index,
       productId: 700 + index,
       name: `入库验证商品-${String(index).padStart(2, '0')}`,
       sku: `ENTRY-${index}`,
       serialNo: `ENTRY-${index}`,
-      status: 'warehouse',
-      sourceStatus: surface.client !== 'store' ? 'warehouse' : 'selling',
-      effectiveStatus: 'warehouse',
+      status,
+      sourceStatus: surface.client !== 'store' ? status : 'selling',
+      effectiveStatus: status,
       stock: 2,
       totalStock: 2,
       sourceUnavailable: false,
@@ -499,22 +503,27 @@ for (const surface of surfaces) {
     const main = page.getByRole('main');
     const rows = main.locator('tbody tr');
     await expect(rows.first()).toContainText('入库验证商品-14');
-    const cell = (name: string) =>
-      rows
-        .filter({ hasText: name })
-        .locator('td')
-        .filter({ has: page.locator('.t-tag') });
-    await expect(cell('入库验证商品-14')).toHaveText(originLabel(surface.client));
-    await expect(cell('入库验证商品-12')).toHaveText('回收恢复');
-    await expect(cell('入库验证商品-13')).toContainText('下架入库');
-    await expect(cell('入库验证商品-13')).toContainText('价格调整');
-    await expect(cell('入库验证商品-13')).toContainText('未填写详细说明');
+    if (surface.client === 'admin') {
+      await expect(main.getByRole('columnheader', { name: /入库/ })).toHaveCount(0);
+      await expect(main.locator('.t-tabs__nav-item')).toHaveCount(0);
+    } else {
+      const cell = (name: string) =>
+        rows
+          .filter({ hasText: name })
+          .locator('td')
+          .filter({ has: page.locator('.t-tag') });
+      await expect(cell('入库验证商品-14')).toHaveText(originLabel(surface.client));
+      await expect(cell('入库验证商品-12')).toHaveText('回收恢复');
+      await expect(cell('入库验证商品-13')).toContainText('下架入库');
+      await expect(cell('入库验证商品-13')).toContainText('价格调整');
+      await expect(cell('入库验证商品-13')).toContainText('未填写详细说明');
+    }
     await main.locator('.t-pagination__btn-next').click();
     await expect(main.locator('.t-pagination__number.t-is-current')).toHaveText('2');
-    await main.getByRole('button', { name: '入库时间', exact: true }).click();
+    await main.getByRole('button', { name: timeTitle, exact: true }).click();
     await expect(main.locator('.t-pagination__number.t-is-current')).toHaveText('1');
     await expect(rows.first()).toContainText('入库验证商品-00');
-    await main.getByRole('button', { name: '入库时间', exact: true }).click();
+    await main.getByRole('button', { name: timeTitle, exact: true }).click();
     await expect(rows.first()).toContainText('入库验证商品-14');
     if (surface.client === 'store') {
       await main.locator('.t-tabs__nav-item').filter({ hasText: '全部' }).click();

@@ -195,13 +195,13 @@ describe('full function catalog', () => {
       for (const scope of ['warehouse', 'selling']) {
         expect(source).toContain(`supply-chain.${module}.${scope}.edit`);
         expect(operations).not.toContain(`admin.${module}.${scope}.edit`);
-        expect(operations).toContain(`admin.${module}.${scope}.detail`);
+        expect(operations.includes(`admin.${module}.${scope}.detail`)).toBe(scope === 'selling');
       }
       for (const scope of ['sold-out', 'recycle']) {
         expect(source.includes(`supply-chain.${module}.${scope}.detail`)).toBe(
           module === 'slab-management' || scope === 'recycle',
         );
-        expect(operations.includes(`admin.${module}.${scope}.detail`)).toBe(scope === 'sold-out');
+        expect(operations).not.toContain(`admin.${module}.${scope}.detail`);
       }
       expect(source.some((value) => value.startsWith(`supply-chain.${module}.`) && value.endsWith('.price'))).toBe(
         false,
@@ -383,7 +383,8 @@ describe('full function catalog', () => {
 
   it('keeps production audience filters available and limits store roles to terminal grants', () => {
     const operationValues = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'));
-    expect(operationValues).toContain('admin.slab-management.warehouse.view');
+    expect(operationValues).toContain('admin.slab-management.selling.view');
+    expect(operationValues).not.toContain('admin.slab-management.warehouse.view');
     expect(operationValues).not.toContain('admin.slab-management.off-shelf.detail');
     expect(operationValues).not.toContain('admin.slab-management.recycle.detail');
     expect(operationValues).toContain('admin.tenant.tenant-management.unarchived.view');
@@ -517,64 +518,32 @@ describe('full function catalog', () => {
   });
 });
 
-describe('finished stock catalog contract', () => {
-  it('registers the real tabs and actions in page order', () => {
-    const page = fullFunctionCatalog
-      .flatMap((m) => m.menus)
-      .find((m) => m.value === 'admin.finished-stock-management.menu')!.pages[0];
-    expect(
-      page.tabs
-        .slice(1)
-        .map((tab) => [tab.label, tab.value, tab.actions.map((action) => [action.label, action.value])]),
-    ).toEqual([
-      [
-        '仓库中',
-        'admin.finished-stock-management.warehouse',
-        [
-          ['查看', 'admin.finished-stock-management.warehouse.view'],
-            ['详情', 'admin.finished-stock-management.warehouse.detail'],
-        ],
-      ],
-      [
-        '已上架',
-        'admin.finished-stock-management.selling',
-        [
-          ['查看', 'admin.finished-stock-management.selling.view'],
-            ['详情', 'admin.finished-stock-management.selling.detail'],
-            ['下架', 'admin.finished-stock-management.selling.off-shelf'],
-        ],
-      ],
-      [
-        '已售完',
-        'admin.finished-stock-management.sold-out',
-        [
-          ['查看', 'admin.finished-stock-management.sold-out.view'],
-          ['详情', 'admin.finished-stock-management.sold-out.detail'],
-        ],
-      ],
+describe('operations product catalog contract', () => {
+  it.each(['finished-stock', 'accessory', 'slab'])('exposes only the listed %s page and independent log', (kind) => {
+    const prefix = `admin.${kind}-management`;
+    const page = fullFunctionCatalog.flatMap((m) => m.menus)
+      .find((m) => m.value === prefix + '.menu')!.pages[0];
+    expect(page.tabs).toEqual([]);
+    expect(page.actions).toEqual([
+      { label: '查看', value: prefix + '.selling.view' },
+      { label: '详情', value: prefix + '.selling.detail' },
+      { label: '下架', value: prefix + '.selling.off-shelf' },
+      { label: '操作日志', value: prefix + '.operation-log.view' },
     ]);
-    expect(page.tabs.slice(1).flatMap((tab) => tab.actions)).toHaveLength(7);
-    expect(page.actions).toEqual([{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }]);
-    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>
-      value.startsWith('admin.finished-stock-management.'),
+    const values = page.actions.map(a => a.value);
+    const grants = (...actions: string[]) => normalizeFunctionCatalogPermissions(
+      fullFunctionCatalog, actions.map(a => prefix + '.' + a),
     );
-    expect(values).toHaveLength(9);
-    expect(new Set(values).size).toBe(9);
-    expect(page.tabs.flatMap((tab) => tab.actions).some((action) => ['查询', '重置'].includes(action.label))).toBe(
-      false,
-    );
-    expect(
-      normalizeFunctionCatalogPermissions(fullFunctionCatalog, ['admin.finished-stock-management.selling.edit']),
-    ).toEqual([]);
-    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).toEqual(
-      expect.arrayContaining(values),
-    );
-    for (const audience of ['store', 'supplier'] as const) {
-      expect(
-        getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience(audience)).filter((value) =>
-          value.startsWith('admin.finished-stock-management.'),
-        ),
-      ).toEqual([]);
+    expect(grants('warehouse.view', 'all.view', 'sold-out.detail', 'selling.edit', 'recycle.purge')).toEqual([]);
+    expect(grants('selling.view')).toEqual([values[0]]);
+    expect(grants('view')).toEqual([values[0]]);
+    expect(grants('selling.detail')).toEqual(values.slice(0, 2));
+    expect(grants('selling.batch-off-shelf')).toEqual([values[0], values[2]]);
+    expect(grants('operation-log.view')).toEqual([values[3]]);
+    for (const audience of ['admin', 'store', 'supplier', 'supply-chain'] as const) {
+      const actual = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience(audience))
+        .filter(value => value.startsWith(prefix + '.'));
+      expect(actual).toEqual(audience === 'admin' ? values : []);
     }
   });
 });
@@ -624,17 +593,8 @@ describe('slab operations details', () => {
       .flatMap((module) => module.menus)
       .flatMap((menu) => menu.pages)
       .find((item) => item.value === 'admin.slab-management')!;
-    expect(page.tabs.map((tab) => tab.label)).toEqual(['全部', '仓库中', '已上架', '已售完']);
-    expect(page.tabs.slice(1, 3).map((tab) => tab.actions.map((action) => action.label))).toEqual([
-      ['查看', '详情'],
-      ['查看', '详情', '下架'],
-    ]);
-    for (const tab of page.tabs.filter((tab) => !tab.value.endsWith('.all'))) {
-      expect(tab.actions.filter((action) => action.value.endsWith('.detail'))).toEqual([
-        { label: '详情', value: `${tab.value}.detail` },
-      ]);
-      expect(tab.actions.some((action) => ['查询', '重置'].includes(action.label))).toBe(false);
-    }
+    expect(page.tabs).toEqual([]);
+    expect(page.actions.map((action) => action.label)).toEqual(['查看', '详情', '下架', '操作日志']);
     for (const terminal of Object.values(terminalFunctionTrees)) {
       expect(
         getFunctionCatalogPermissionValues(terminal).filter((value) => value.startsWith('admin.slab-management.')),

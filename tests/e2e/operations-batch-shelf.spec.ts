@@ -91,9 +91,9 @@ for (const surface of surfaces)
       await expect(main.getByText('批量商品71',{exact:true})).toHaveCount(0);
       await expect(main.getByText('批量商品72',{exact:true})).toHaveCount(partial ? 1 : 0);
       await expect(main.locator('tbody input[type=checkbox]:checked')).toHaveCount(0);
-      await main.locator('.t-tabs__nav-item').filter({hasText:'仓库中'}).click();
-      await expect(main.locator('tbody tr')).toHaveCount(partial ? 4 : 5);
-      await expect(main.getByText('批量商品71',{exact:true})).toBeVisible();
+      await expect(main.locator('.t-tabs__nav-item')).toHaveCount(0);
+      await expect(main.locator('tbody tr').filter({ hasText: '批量商品' })).toHaveCount(partial ? 1 : 0);
+      await expect(main.getByRole('button', { name: '批量下架', exact: true })).toBeDisabled();
       expect(requests).toBe(1);
     });
   }

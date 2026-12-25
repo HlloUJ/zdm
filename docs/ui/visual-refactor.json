@@ -1495,6 +1495,18 @@
           "stage": "before-migrations",
           "before": "<script setup lang=\"ts\">\nimport { computed } from 'vue';\n",
           "after": "<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport { computed } from 'vue';\n"
+        },
+        {
+          "before": "ang=\"ts\">\nimport { b",
+          "after": "ang=\"ts\">\nimport { isSupervisionLog } from '@/services/productAllView';\nimport { b",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": ";\n  if (!isChecked && value === viewPermission) {\n    setPermissionRange(getRowActionValues(row), false);\n  ",
+          "after": ";\n  if (isSupervisionLog(value)) {\n    setPermissionRange([value], isChecked);\n    return;\n  }\n  if (!isChecked && value === viewPermission) {\n    setPermissionRange(getRowActionValues(row).filter((action) => !isSupervisionLog(action)), false);\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
         }
       ]
     },
@@ -3532,6 +3544,30 @@
           "stage": "before-migrations",
           "before": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst displayChanges = computed(() => {\n  const event = detail.value && tierEvent(detail.value);\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n",
           "after": "    isArrival.value &&\n    !!changes.value['入仓价格'],\n);\nconst detailTier = computed(() => detail.value && tierEvent(detail.value));\nconst addedTier = computed(() => detailTier.value?.added ? detailTier.value : undefined);\nconst displayChanges = computed(() => {\n  const event = detailTier.value;\n  if (event?.added) return {};\n  if (event) {\n    // Only the comparison view reuses the original column and its position.\n"
+        },
+        {
+          "before": "\"\n    :source-label=\"sourceLabel\"\n  ",
+          "after": "\"\n    :source-label=\"productOperationSourceLabel\"\n  ",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "rOptions,\n  type Pro",
+          "after": "rOptions,\n  productOperationSourceLabel,\n  type Pro",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "onSource,\n  beforeSt",
+          "after": "onSource,\n  operatorClientCode: row.operatorClientCode,\n  beforeSt",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": ".value));\nconst sourceLabel = (row: ProductOperationLogRow) =>\n  row.operationSource === 'MANUAL'\n    ? getLoginUser().clientCode === 'supply-chain'\n      ? '供应链协同系统'\n      : '运营管理平台'\n    : row.operationSource === 'SUPPLY_CHAIN'\n      ? '供应链协同系统'\n      : row.operationSource || '—';\nlet reques",
+          "after": ".value));\nlet reques",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ]
     },
@@ -7092,6 +7128,132 @@
           "after": "  try {\n    if (reasonState.isBatch) {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      await loadInventoryData();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.success('已批量下架');\n    } else if (reasonState.product) {\n      await updateProductStatus(reasonState.product.id, 'offShelf', reasonForm.reason, reasonForm.detail.trim());\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": ">\n        <AdminListToolbar v-if=\"!formPageVisible && !finishedTabs.length\" :has-auxiliary=\"canViewOperationLogs\"\n  ",
+          "after": ">\n        <AdminListToolbar v-if=\"!formPageVisible && !canViewList\" :has-auxiliary=\"canViewOperationLogs\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ">\n        <template v-if=\"!formPageVisible && finishedTabs.length\">\n          <AdminListLayout v-if=\"finishedTabs.length\" class=\"finished-list-layout\">\n            <template #toolbar>\n              <div class=\"list-controls\">\n                <t-tabs\n                  v-if=\"showFinishedTabRail\"\n  ",
+          "after": ">\n        <template v-if=\"!formPageVisible && canViewList\">\n          <AdminListLayout class=\"finished-list-layout\">\n            <template #toolbar>\n              <div class=\"list-controls\">\n                <t-tabs\n                  v-if=\"pricing && showFinishedTabRail\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\"\n                        :status=\"pricing || activeTab === 'all' ? row.status : undefined\"\n  ",
+          "after": "\"\n                        :status=\"pricing ? row.status : undefined\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ") }}</template>\n                    <template #warehouseEntry=\"{ row }\"><WarehouseEntryInformation :entry=\"row\" /></template>\n                ",
+          "after": ") }}</template>\n                ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "k\n                          v-for=\"action in managementRowButtons(row)\"\n  ",
+          "after": "k\n                          v-for=\"action in managementRowButtons\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';\nim",
+          "after": ";\nimport { initialProductListTab, productCreationColumns, supervisionActionWidth } from '@/services/productAllView';\nim",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "-router';\nconst tabs: TabConfig[] = [\n  { value: 'all', label: '全部' },\n  { value: 'warehouse', label: '仓库中' },\n  { value: 'selling', label: '已上架' },\n  { value: 'soldOut', label: '已售完' },\n  { value: 'recycle', label: '回收站' },\n];\nconst page",
+          "after": "-router';\nconst page",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nconst activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));\nco",
+          "after": ";\nconst activeTab = ref<StockTab>(pricing ? initialProductListTab(useRoute().query.tab) : 'selling');\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nconst finishedScope: Record<StockTab, string> = {\n  all: 'all',\n  warehouse: 'warehouse',\n  selling: 'selling',\n  soldOut: 'sold-out',\n  recycle: 'recycle',\n};\nconst hasFinishedAction = (action: string, status = activeTab.value) =>\n  hasPermission(getLoginUser(), `${productPermissionPrefix.value}.${finishedScope[status]}.${action}`);\nconst { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({\n  tabs: pricing ? (pricingTabs as TabConfig[]) : tabs.filter(tab => tab.value !== 'recycle'),\n  activeTab,\n  canAccess: (tab) => pricing ? canPrice('view', tab.value) :\n    hasFinishedAction('view', tab.value) &&\n    (tab.value !== 'all' || hasFinishedAction('view', 'warehouse') || hasFinishedAction('view', 'selling')),\n});\nconst finishedActionCodes: Record<string, string> = {\n  batchDelete: 'delete',\n  batchShelf: 'batch-shelf',\n  batchOffShelf: 'batch-off-shelf',\n  batchRestore: 'batch-restore',\n  batchPurge: 'batch-purge',\n  clearRecycle: 'clear',\n  shelf: 'shelf',\n  offShelf: 'off-shelf',\n  edit: 'edit',\n  delete: 'delete',\n  detail: 'detail',\n  price: 'price',\n  restore: 'restore',\n  purge: 'purge',\n};\nco",
+          "after": ";\nconst { visibleTabs: finishedTabs, showTabRail: showFinishedTabRail } = usePermissionTabs({\n  tabs: pricing ? (pricingTabs as TabConfig[]) : [],\n  activeTab,\n  canAccess: (tab) => canPrice('view', tab.value),\n});\nconst canViewList = computed(() => pricing\n  ? finishedTabs.value.length > 0\n  : hasPermission(getLoginUser(), productPermissionPrefix.value + '.view'));\nconst canSupervise = (action: string) =>\n  !pricing && canViewList.value && hasPermission(getLoginUser(), productPermissionPrefix.value + '.selling.' + action);\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "ame);\n});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n  all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))\n    .length,\n  warehouse: dataItems.value.filter((item) => item.status === 'warehouse').length,\n  selling: dataItems.value.filter((item) => item.status === 'selling').length,\n  soldOut: dataItems.value.filter((item) => item.status === 'soldOut').length,\n  recycle: dataItems.value.filter((item) => item.status === 'recycle').length,\n}));\nconst norm",
+          "after": "ame);\n});\nconst norm",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "{\n  const status = normalizeStatus(record.effectiveStatus ?? record.status);\n  ",
+          "after": "{\n  const status = normalizeStatus(record.effectiveStatus ?? (pricing ? record.status : record.sourceStatus ?? record.status));\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\n  if (!finishedTabs.value.length) return;\n  ",
+          "after": ";\n  if (!canViewList.value) return;\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\n    dataItems.value = products.map(toStockItem);\n  ",
+          "after": ";\n    const items = products.map(toStockItem);\n    dataItems.value = pricing ? items : items.filter((item) => item.status === 'selling');\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ")\n    : dataItems.value.filter(row => hasFinishedAction('view', row.status));\n  ",
+          "after": ")\n    : dataItems.value;\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "{\n  if (activeTab.value === 'all')\n  ",
+          "after": "{\n  if (!pricing || activeTab.value === 'all')\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nconst batchButtons = computed(() => !pricing && activeTab.value === 'selling' && hasFinishedAction('batch-off-shelf', 'selling')\n  ",
+          "after": ";\nconst batchButtons = computed(() => canSupervise('batch-off-shelf')\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ".\nconst operationWidths = {\n  all: 208,\n  warehouse: 190,\n  selling: 208,\n  soldOut: 104,\n  recycle: 208,\n};\nco",
+          "after": ".\nconst pricingOperationWidths = { all: 208, warehouse: 190, selling: 208, soldOut: 104, recycle: 208 };\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ",\n    ...(pricing || activeTab.value === 'all'\n  ",
+          "after": ",\n    ...(pricing\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "}\n  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n      title: '入库类型 / 详细说明',\n      minWidth: 240,\n    });\n  }\n  base.push({\n    colKey: 'operation',\n    title: '操作',\n    width: operationWidths[activeTab.value],\n  ",
+          "after": "}\n  base.push({\n    colKey: 'operation',\n    title: '操作',\n    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(managementRowButtons.value.length),\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "{\n  const count = pricing ? dataItems.value.filter(row => inPricingTab(row, tab.value)).length : countByStatus.value[tab.value];\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = (row: StockItem): FinishedStockRowAction[] => {\n  if (pricing) return canPrice('price', activeTab.value) ? [{ id: 'edit', label: '定价' }] : [];\n  const actions: FinishedStockRowAction[] = [];\n  if (hasFinishedAction('detail', row.status)) actions.push({ id: 'detail', label: '详情' });\n  if (row.status === 'selling' && hasFinishedAction('off-shelf', row.status)) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n};\nco",
+          "after": "{\n  const count = dataItems.value.filter(row => inPricingTab(row, tab.value)).length;\n  return `${tab.label}（${count}）`;\n};\nconst managementRowButtons = computed<FinishedStockRowAction[]>(() => {\n  const actions: FinishedStockRowAction[] = [];\n  if (pricing && canPrice('price', activeTab.value)) actions.push({ id: 'edit', label: '定价' });\n  if (canSupervise('detail')) actions.push({ id: 'detail', label: '详情' });\n  if (canSupervise('off-shelf')) actions.push({ id: 'offShelf', label: '下架' });\n  return actions;\n});\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": " }),\n  );\n  upsertSt",
+          "after": " }),\n  );\n  if (status === 'offShelf') {\n    dataItems.value = dataItems.value.filter((row) => row.id !== id);\n    selectedKeys.value = selectedKeys.value.filter((key) => key !== id);\n    return;\n  }\n  upsertSt",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
         },
         {
           "before": "  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
@@ -19336,6 +19498,186 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "before": ">\n              <t-tabs v-if=\"showSlabTabRail\" v-model=\"activeTab\" class=\"status-tabs\" @change=\"handleTabChange\">\n  ",
+          "after": ">\n              <t-tabs v-if=\"pricing && showSlabTabRail\" v-model=\"activeTab\" class=\"status-tabs\" @change=\"handleTabChange\">\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\n\n              <t-form class=\"zdm-admin-filter-form zdm-standard-query\" label-width=\"80px\" :data=\"currentFilter\" colon>\n  ",
+          "after": "\n\n              <t-form v-if=\"canViewList\" class=\"zdm-admin-filter-form zdm-standard-query\" label-width=\"80px\" :data=\"currentFilter\" colon>\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ">\n          <template #table>\n\n ",
+          "after": ">\n          <template v-if=\"canViewList\" #table>\n\n ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\"\n                      :status=\"pricing || activeTab === 'all' ? row.status : undefined\"\n  ",
+          "after": "\"\n                      :status=\"pricing ? row.status : undefined\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "                  </template>\n                  <template #warehouseEntry=\"{ row }\"\n                    ><WarehouseEntryInformation\n                      class=\"off-shelf-reason-cell\"\n                      :entry=\"row\"\n                      :tooltip-disabled=\"offShelfHistoryVisible\"\n                    >\n                      <t-tooltip\n                        v-if=\"row.warehouseEntryType === 'offShelf' && row.offShelfRecords.length\"\n                        v-model:visible=\"offShelfHistoryTooltips[row.id]\"\n                        content=\"查看历史下架原因\"\n                        :disabled=\"offShelfHistoryVisible\"\n                      >\n                        <t-button\n                          :theme=\"buttonTheme('off-shelf-history')\"\n                          class=\"off-shelf-history-trigger\"\n                          variant=\"text\"\n                          shape=\"square\"\n                          size=\"small\"\n                          aria-label=\"查看历史下架原因\"\n                          @click=\"openOffShelfHistory(row)\"\n                          ><template #icon><t-icon name=\"browse\" /></template\n                        ></t-button>\n                      </t-tooltip> </WarehouseEntryInformation\n                  ></template>\n                  <template #c",
+          "after": "                  </template>\n                  <template #c",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "k\n                        v-for=\"action in rowActions(row)\"\n  ",
+          "after": "k\n                        v-for=\"action in rowActions\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ">\n          <template #pagination>\n  ",
+          "after": ">\n          <template v-if=\"canViewList\" #pagination>\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\"\n      :source-label=\"operationLogSourceLabel\"\n  ",
+          "after": "\"\n      :source-label=\"productOperationSourceLabel\"\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "-dialog>\n\n    <AdminDialog\n      v-model:visible=\"offShelfHistoryVisible\"\n      :confirmation=\"{ kind: 'close', text: '关闭' }\"\n      confirm-function=\"close\"\n      header=\"大板历史下架原因\"\n      dialog-class-name=\"zdm-admin-responsive-dialog\"\n      width=\"800px\"\n      :cancel-btn=\"null\"\n      @confirm=\"closeOffShelfHistory\"\n      @close=\"closeOffShelfHistory\"\n    >\n      <t-table\n        v-if=\"offShelfHistoryRecords.length\"\n        row-key=\"id\"\n        :data=\"offShelfHistoryRecords\"\n        :columns=\"offShelfHistoryColumns\"\n        table-layout=\"fixed\"\n      >\n        <template #detailReason=\"{ row }\">\n          <div class=\"off-shelf-history-detail\">{{ row.detailReason || '-' }}</div>\n        </template>\n        <template #offShelvedAt=\"{ row }\">{{ formatDateTime(row.offShelvedAt) }}</template>\n      </t-table>\n      <t-empty v-else description=\"暂无下架记录\" />\n    </AdminDialog>\n    <Opera",
+          "after": "-dialog>\n\n    <Opera",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nimport { initialProductListTab, isAllProductStatus, productCreationColumns } from '@/services/productAllView';\nimport WarehouseEntryInformation from '@/components/WarehouseEntryInformation.vue';\nim",
+          "after": ";\nimport { initialProductListTab, productCreationColumns, supervisionActionWidth } from '@/services/productAllView';\nim",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\nimport {\n  tabs,\n  pageSize",
+          "after": "\nimport {\n  pageSize",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ",\n  productLogFilterOptions,\n  ",
+          "after": ",\n  productLogFilterOptions, productOperationSourceLabel,\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "ogRecord,\n  type SlabOffShelfRecord,\n  type Sla",
+          "after": "ogRecord,\n  type Sla",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nco",
+          "after": ";\nconst activeTab = ref<SlabTab>(pricing ? initialProductListTab(useRoute().query.tab) : 'selling');\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "gement');\nconst slabPermissionScope: Record<SlabTab, string> = {\n  all: 'all',\n  warehouse: 'warehouse',\n  selling: 'selling',\n  soldOut: 'sold-out',\n  recycle: 'recycle',\n};\nconst slabPermission = (status: SlabTab, action: string) =>\n  `${productPermissionPrefix.value}.${slabPermissionScope[status]}.${action}`;\nconst hasSlabAction = (status: SlabTab, action: string) =>\n  hasPermission(loginUser.value, slabPermission(status, action));\nconst canV",
+          "after": "gement');\nconst canV",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "{\n  tabs: pricing ? (pricingTabs as {value: SlabTab; label: string}[]) : tabs.filter(tab => tab.value !== 'recycle'),\n  activeTab,\n  canAccess: (tab) => pricing ? canPrice('view', tab.value) :\n    hasSlabAction(tab.value, 'view') &&\n    (tab.value !== 'all' || hasSlabAction('warehouse', 'view') || hasSlabAction('selling', 'view')),\n});\nco",
+          "after": "{\n  tabs: pricing ? (pricingTabs as ({ value: SlabTab; label: string })[]) : [],\n  activeTab,\n  canAccess: (tab) => canPrice('view', tab.value),\n});\nconst canViewList = computed(() => pricing\n  ? slabTabs.value.length > 0\n  : hasPermission(getLoginUser(), productPermissionPrefix.value + '.view'));\nconst canSupervise = (action: string) =>\n  !pricing && canViewList.value && hasPermission(getLoginUser(), productPermissionPrefix.value + '.selling.' + action);\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "f(false);\nconst offShelfHistoryVisible = ref(false);\nconst offShelfHistoryTooltips = reactive<Record<number, boolean>>({});\nconst offShelfHistoryRow = ref<SlabItem | null>(null);\nconst offShelfHistoryRecords = computed(() =>\n  [...(offShelfHistoryRow.value?.offShelfRecords ?? [])].sort((left, right) => {\n    const timeDifference = offShelfTimestamp(right) - offShelfTimestamp(left);\n    return timeDifference || right.id - left.id;\n  }),\n);\nconst offShelfHistoryColumns: PrimaryTableCol<SlabOffShelfRecord>[] = [\n  { colKey: 'standardReason', title: '下架原因', width: 120 },\n  { colKey: 'detailReason', title: '详细说明', minWidth: 240 },\n  { colKey: 'offShelvedByName', title: '下架人', width: 110 },\n  { colKey: 'offShelvedAt', title: '下架时间', width: 170 },\n];\nconst oper",
+          "after": "f(false);\nconst oper",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "onSource,\n  beforeSt",
+          "after": "onSource,\n  operatorClientCode: row.operatorClientCode,\n  beforeSt",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ".value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst {\n  ",
+          "after": ".value));\nconst {\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "\n  ];\n});\nconst operationSourceLabel = (source: SlabOperationLogRecord['operationSource']) =>\n  ({\n    MANUAL: '运营管理平台',\n    EXTERNAL_API: '外部接口',\n    SYSTEM: '系统任务',\n    SUPPLY_CHAIN: '供应链协同系统',\n  })[source] || source;\nconst oper",
+          "after": "\n  ];\n});\nconst oper",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ",\n    status: normalizeStatus(record.effectiveStatus ?? record.status),\n  ",
+          "after": ",\n    status: normalizeStatus(record.effectiveStatus ?? (pricing ? record.status : record.sourceStatus ?? record.status)),\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "ean) => {\n  const ge",
+          "after": "ean) => {\n  if (!canViewList.value) return;\n  const ge",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\n    tableData.value = records.map(toSlabItem);\n  ",
+          "after": ";\n    const items = records.map(toSlabItem);\n    tableData.value = pricing ? items : items.filter((item) => item.status === 'selling');\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ".\nconst operationWidths = {\n  all: 208,\n  warehouse: 184,\n  selling: 208,\n  soldOut: 104,\n  recycle: 204,\n};\nco",
+          "after": ".\nconst pricingOperationWidths = { all: 208, warehouse: 184, selling: 208, soldOut: 104, recycle: 204 };\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\n  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all'))\n    baseColumns.push({ colKey: 'warehouseEntry', title: '入库类型 / 详细说明', minWidth: 240 });\n  baseColumns.push(\n    ...(pricing || activeTab.value === 'all'\n  ",
+          "after": ";\n  baseColumns.push(\n    ...(pricing\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ",\n    width: operationWidths[activeTab.value],\n  ",
+          "after": ",\n    width: pricing ? pricingOperationWidths[activeTab.value] : supervisionActionWidth(rowActions.value.length),\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ")\n    : tableData.value.filter(row => hasSlabAction(row.status, 'view'));\n  ",
+          "after": ")\n    : tableData.value;\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": ";\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n  ",
+          "after": ";\n  return canSupervise('batch-off-shelf')\n  ",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "{\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n      : item.status === tab.value,\n  ).length;\n  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: SlabItem) => {\n  const actions: { label: string; action: RowAction }[] = [];\n  if (pricing) {\n    if (canPrice('price', activeTab.value)) actions.push({ action: 'edit', label: '定价' });\n  } else {\n    if (hasSlabAction(row.status, 'detail')) actions.push({ action: 'detail', label: '详情' });\n    if (row.status === 'selling' && hasSlabAction('selling', 'off-shelf')) actions.push({ action: 'offShelf', label: '下架' });\n  }\n  return actions;\n};\nco",
+          "after": "{\n  const count = tableData.value.filter(row => inPricingTab(row, tab.value)).length;\n  return `${tab.label}（${count}）`;\n};\nconst rowActions = computed(() => {\n  const actions: { label: string; action: RowAction }[] = [];\n  if (pricing && canPrice('price', activeTab.value)) actions.push({ action: 'edit', label: '定价' });\n  if (canSupervise('detail')) actions.push({ action: 'detail', label: '详情' });\n  if (canSupervise('off-shelf')) actions.push({ action: 'offShelf', label: '下架' });\n  return actions;\n});\nco",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
+          "before": "ate();\n};\nconst openOffShelfHistory = (row: SlabItem) => {\n  offShelfHistoryTooltips[row.id] = false;\n  offShelfHistoryRow.value = row;\n  offShelfHistoryVisible.value = true;\n};\nconst closeOffShelfHistory = () => {\n  offShelfHistoryVisible.value = false;\n  offShelfHistoryRow.value = null;\n};\nconst begi",
+          "after": "ate();\n};\nconst begi",
+          "task": "069",
+          "reason": "运营仅展示供应链已上架商品，移除状态切换，按可见操作收窄列宽并保留原有权限和历史日志"
+        },
+        {
           "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "task": "064",
@@ -21491,6 +21833,36 @@
           "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "\"\n      :source-label=\"operationLogSourceLabel\"\n  ",
+          "after": "\"\n      :source-label=\"productOperationSourceLabel\"\n  ",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": ";\nimport { productLogFilterOptions, type ProductOperationLogRow } from '@/services/productOperationLog';\nim",
+          "after": ";\nimport { productLogFilterOptions, productOperationSourceLabel, type ProductOperationLogRow } from '@/services/productOperationLog';\nim",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "onSource,\n  beforeSt",
+          "after": "onSource,\n  operatorClientCode: row.operatorClientCode,\n  beforeSt",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": ".value));\nconst operationLogSourceLabel = (row: ProductOperationLogRow) =>\n  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);\nconst oper",
+          "after": ".value));\nconst oper",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "abels,\n);\nconst operationSourceLabel = (source: SlabOperationLogRecord['operationSource']) =>\n  ({\n    MANUAL: '供应链协同系统',\n    EXTERNAL_API: '外部接口',\n    SYSTEM: '系统任务',\n    SUPPLY_CHAIN: '供应链协同系统',\n  })[source] || source;\nconst oper",
+          "after": "abels,\n);\nconst oper",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -24349,6 +24721,24 @@
           "after": "    path: '/supplier-supply-type-management',\n    icon: 'tag',\n    permissionPrefix: 'supply-chain.supplier-supply-type-management',\n  },\n  {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": ";\nimport { productAllViewPages } from './productAllView';\nim",
+          "after": ";\nimport { productAllViewPages, supervisedProductPages } from './productAllView';\nim",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "')) return true;\n  if (prefix === ",
+          "after": "')) return true;\n  if (supervisedProductPages.has(prefix))\n    return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);\n  if (prefix === ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "ng[]> = {\n  'admin.t",
+          "after": "ng[]> = {\n  ...Object.fromEntries([...supervisedProductPages].map((page) => [page + '.view', [page + '.selling.view']])),\n  'admin.t",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
         }
       ]
     },
@@ -24517,6 +24907,12 @@
           "after": "  request<FinishedOperationLog>(`/admin/finished-products/operation-logs/${id}`);\nexport const finishedLogStates: Record<string, string> = {\n  warehouse: '仓库中',\n  selling: '已上架',\n  soldOut: '已售完',\n  recycle: '回收站',\n  purged: '已彻底删除',\n};\n",
           "stage": "before-migrations",
           "reason": "用户确认V1.1商品下架回仓PRD：取消已下架状态与入口，保留原有其余业务；增加已上架删除、仓库下架信息与新请求。"
+        },
+        {
+          "before": "t: string;\n  operation",
+          "after": "t: string;\n  operatorClientCode?: string | null;\n  operation",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ]
     },
@@ -25036,6 +25432,36 @@
           "after": "\ndescribe('slab operations details', () => {\n  it('registers oversight details and withdrawal without expanding terminal grants', () => {\n    const page = fullFunctionCatalog\n      .flatMap((module) => module.menus)\n      .flatMap((menu) => menu.pages)\n      .find((item) => item.value === 'admin.slab-management')!;\n    expect(page.tabs.map((tab) => tab.label)).toEqual(['全部', '仓库中', '已上架', '已售完']);\n    expect(page.tabs.slice(1, 3).map((tab) => tab.actions.map((action) => action.label))).toEqual([\n      ['查看', '详情'],\n      ['查看', '详情', '下架'],\n    ]);\n    for (const tab of page.tabs.filter((tab) => !tab.value.endsWith('.all'))) {\n      expect(tab.actions.filter((action) => action.value.endsWith('.detail'))).toEqual([\n        { label: '详情', value: `${tab.value}.detail` },\n      ]);\n      expect(tab.actions.some((action) => ['查询', '重置'].includes(action.label))).toBe(false);\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": ";\n        expect(operations).toContain(`admin.${module}.${scope}.detail`);\n  ",
+          "after": ";\n        expect(operations.includes(`admin.${module}.${scope}.detail`)).toBe(scope === 'selling');\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": ";\n        expect(operations.includes(`admin.${module}.${scope}.detail`)).toBe(scope === 'sold-out');\n  ",
+          "after": ";\n        expect(operations).not.toContain(`admin.${module}.${scope}.detail`);\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": ";\n    expect(operationValues).toContain('admin.slab-management.warehouse.view');\n  ",
+          "after": ";\n    expect(operationValues).toContain('admin.slab-management.selling.view');\n    expect(operationValues).not.toContain('admin.slab-management.warehouse.view');\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "\n\ndescribe('finished stock catalog contract', () => {\n  it('registers the real tabs and actions in page order', () => {\n    const page = fullFunctionCatalog\n      .flatMap((m) => m.menus)\n      .find((m) => m.value === 'admin.finished-stock-management.menu')!.pages[0];\n    expect(\n      page.tabs\n        .slice(1)\n        .map((tab) => [tab.label, tab.value, tab.actions.map((action) => [action.label, action.value])]),\n    ).toEqual([\n      [\n        '仓库中',\n        'admin.finished-stock-management.warehouse',\n        [\n          ['查看', 'admin.finished-stock-management.warehouse.view'],\n            ['详情', 'admin.finished-stock-management.warehouse.detail'],\n        ],\n      ],\n      [\n        '已上架',\n        'admin.finished-stock-management.selling',\n        [\n          ['查看', 'admin.finished-stock-management.selling.view'],\n            ['详情', 'admin.finished-stock-management.selling.detail'],\n            ['下架', 'admin.finished-stock-management.selling.off-shelf'],\n        ],\n      ],\n      [\n        '已售完',\n        'admin.finished-stock-management.sold-out',\n        [\n          ['查看', 'admin.finished-stock-management.sold-out.view'],\n          ['详情', 'admin.finished-stock-management.sold-out.detail'],\n        ],\n      ],\n    ]);\n    expect(page.tabs.slice(1).flatMap((tab) => tab.actions)).toHaveLength(7);\n    expect(page.actions).toEqual([{ label: '操作日志', value: 'admin.finished-stock-management.operation-log.view' }]);\n    const values = getFunctionCatalogPermissionValues(fullFunctionCatalog).filter((value) =>\n      value.startsWith('admin.finished-stock-management.'),\n    );\n    expect(values).toHaveLength(9);\n    expect(new Set(values).size).toBe(9);\n    expect(page.tabs.flatMap((tab) => tab.actions).some((action) => ['查询', '重置'].includes(action.label))).toBe(\n      false,\n    );\n    expect(\n      normalizeFunctionCatalogPermissions(fullFunctionCatalog, ['admin.finished-stock-management.selling.edit']),\n    ).toEqual([]);\n    expect(getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience('admin'))).toEqual(\n      expect.arrayContaining(values),\n    );\n    for (const audience of ['store', 'supplier'] as const) {\n      expect(\n        getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience(audience)).filter((value) =>\n          value.startsWith('admin.finished-stock-management.'),\n        ),\n      ).toEqual([]);\n  ",
+          "after": "\n\ndescribe('operations product catalog contract', () => {\n  it.each(['finished-stock', 'accessory', 'slab'])('exposes only the listed %s page and independent log', (kind) => {\n    const prefix = `admin.${kind}-management`;\n    const page = fullFunctionCatalog.flatMap((m) => m.menus)\n      .find((m) => m.value === prefix + '.menu')!.pages[0];\n    expect(page.tabs).toEqual([]);\n    expect(page.actions).toEqual([\n      { label: '查看', value: prefix + '.selling.view' },\n      { label: '详情', value: prefix + '.selling.detail' },\n      { label: '下架', value: prefix + '.selling.off-shelf' },\n      { label: '操作日志', value: prefix + '.operation-log.view' },\n    ]);\n    const values = page.actions.map(a => a.value);\n    const grants = (...actions: string[]) => normalizeFunctionCatalogPermissions(\n      fullFunctionCatalog, actions.map(a => prefix + '.' + a),\n    );\n    expect(grants('warehouse.view', 'all.view', 'sold-out.detail', 'selling.edit', 'recycle.purge')).toEqual([]);\n    expect(grants('selling.view')).toEqual([values[0]]);\n    expect(grants('view')).toEqual([values[0]]);\n    expect(grants('selling.detail')).toEqual(values.slice(0, 2));\n    expect(grants('selling.batch-off-shelf')).toEqual([values[0], values[2]]);\n    expect(grants('operation-log.view')).toEqual([values[3]]);\n    for (const audience of ['admin', 'store', 'supplier', 'supply-chain'] as const) {\n      const actual = getFunctionCatalogPermissionValues(filterFunctionCatalogByAudience(audience))\n        .filter(value => value.startsWith(prefix + '.'));\n      expect(actual).toEqual(audience === 'admin' ? values : []);\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": ";\n    expect(page.tabs.map((tab) => tab.label)).toEqual(['全部', '仓库中', '已上架', '已售完']);\n    expect(page.tabs.slice(1, 3).map((tab) => tab.actions.map((action) => action.label))).toEqual([\n      ['查看', '详情'],\n      ['查看', '详情', '下架'],\n    ]);\n    for (const tab of page.tabs.filter((tab) => !tab.value.endsWith('.all'))) {\n      expect(tab.actions.filter((action) => action.value.endsWith('.detail'))).toEqual([\n        { label: '详情', value: `${tab.value}.detail` },\n      ]);\n      expect(tab.actions.some((action) => ['查询', '重置'].includes(action.label))).toBe(false);\n    }\n  ",
+          "after": ";\n    expect(page.tabs).toEqual([]);\n    expect(page.actions.map((action) => action.label)).toEqual(['查看', '详情', '下架', '操作日志']);\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
         }
       ]
     },
@@ -25274,6 +25700,30 @@
           "after": "          ...verifiedFunctionCatalog,\n          supplyChainProducts,\n          productPricing,\n          supplyWarehouseModule,\n          supplyTypeModule,\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": ";\nimport { productAllViewPages } from './productAllView';\nim",
+          "after": ";\nimport { isSupervisionLog, productAllViewPages, supervisedProductPages } from './productAllView';\nim",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "[\n  { label: '查看', value: `${scope}.view` },\n  ...actions.filter((action) => !isViewPermission(action.value) && !isLegacyReadAction(action)),\n];",
+          "after": "[\n  { label: '查看', value: supervisedProductPages.has(scope) ? `${scope}.selling.view` : `${scope}.view` },\n  ...actions.filter((action) => isSupervisionLog(action.value) ||\n    (!isViewPermission(action.value) && !isLegacyReadAction(action))),\n];",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": ",\n              actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],\n              tabs: [['warehouse', '仓库中'], ['selling', '已上架'], ['sold-out', '已售完']].map(([state, tab]) => ({\n                label: tab, value: prefix + '.' + state,\n                actions: [\n                  { label: '详情', value: prefix + '.' + state + '.detail' },\n                  ...(state === 'selling' ? [{ label: '下架', value: prefix + '.selling.off-shelf' }] : []),\n                ],\n              })),\n  ",
+          "after": ",\n              actions: [\n                { label: '详情', value: prefix + '.selling.detail' },\n                { label: '下架', value: prefix + '.selling.off-shelf' },\n                { label: '操作日志', value: prefix + '.operation-log.view' },\n              ],\n              tabs: [],\n  ",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "ing) => {\n  if (perm",
+          "after": "ing) => {\n  if (permission.endsWith('.view')) {\n    const page = permission.slice(0, -'.view'.length);\n    if (supervisedProductPages.has(page)) return page + '.selling.view';\n  }\n  if (perm",
+          "task": "069",
+          "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
         }
       ]
     },
@@ -25703,6 +26153,18 @@
           "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
           "before": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n",
           "after": "  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SHELF', label: '上架' });\n  expect(productLogFilterOptions('store')).toContainEqual({ value: 'SOLD_OUT', label: '售完' });\n"
+        },
+        {
+          "before": "nSummary,\n  productL",
+          "after": "nSummary,\n  productOperationSourceLabel,\n  productL",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "in('SOLD_OUT');\n});\n",
+          "after": "in('SOLD_OUT');\n});\n\nit.each([\n  ['MANUAL', 'admin', '运营管理平台'],\n  ['MANUAL', 'supply-chain', '供应链协同系统'],\n  ['MANUAL', null, '—'],\n  ['MANUAL', 'unknown', '—'],\n  ['SUPPLY_CHAIN', 'admin', '供应链协同系统'],\n  ['SYSTEM', 'admin', '系统任务'],\n  ['EXTERNAL_API', 'supply-chain', '外部接口'],\n])('resolves source from the event %s and actual actor %s', (operationSource, operatorClientCode, label) => {\n  expect(productOperationSourceLabel({ operationSource: operationSource!, operatorClientCode })).toBe(label);\n});\n\nit('includes supply publications alongside historical arrivals in the operations audit', () => {\n  expect(productLogFilterOptions('admin').map(({ value }) => value)).toEqual([\n    'CREATE', 'UPDATE', 'SHELF', 'OFF_SHELF', 'RESTORE', 'DELETE_TO_RECYCLE', 'PURGE', 'SOURCE_SHELF',\n  ]);\n});\n",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ]
     },
@@ -25793,6 +26255,24 @@
           "reason": "验收反馈恢复门店成品现货和配件操作日志的售完筛选",
           "before": "  store: ['SELECT', ...commonActions],\n",
           "after": "  store: ['SELECT', ...commonActions, 'SOLD_OUT'],\n"
+        },
+        {
+          "before": ": string;\n  beforeSt",
+          "after": ": string;\n  operatorClientCode?: string | null;\n  beforeSt",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": "\n\n// Every product log uses this vocabulary. A screen may show only the actions\n// that its business client can actually produce.\nex",
+          "after": "\n\n// The operations audit includes supply-chain actions and historical warehouse receipts.\nexport function productOperationSourceLabel(\n  { operationSource, operatorClientCode }: Pick<ProductOperationLogRow, 'operationSource' | 'operatorClientCode'>,\n) {\n  switch (operationSource) {\n    case 'EXTERNAL_API': return '外部接口';\n    case 'SYSTEM': return '系统任务';\n    case 'SUPPLY_CHAIN': return '供应链协同系统';\n    case 'MANUAL':\n      if (operatorClientCode === 'supply-chain') return '供应链协同系统';\n      if (operatorClientCode === 'admin') return '运营管理平台';\n      return '—';\n    default: return operationSource || '—';\n  }\n}\n\nex",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
+        },
+        {
+          "before": ",\n  admin: [...commonActions, 'SOURCE_SHELF'],\n  ",
+          "after": ",\n  admin: ['CREATE', ...commonActions, 'SOURCE_SHELF'],\n  ",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ]
     },
@@ -26009,6 +26489,12 @@
           "after": "}\n\nexport interface SlabRecord extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "s?: string;\n  operationS",
+          "after": "s?: string;\n  operatorClientCode?: string | null;\n  operationS",
+          "task": "069",
+          "reason": "三类商品日志按记录的操作端展示手工操作来源，保留历史记录"
         }
       ]
     },

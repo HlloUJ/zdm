@@ -536,6 +536,7 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
     assertThat(detail.path("markupPrices").size()).isEqualTo(4);
     assertThat(detail.path("markupPrices").get(2).path("price").decimalValue()).isEqualByComparingTo("5400");
     assertThat(detail.path("status").asText()).isEqualTo(productStatus);
+    assertThat(detail.path("effectiveStatus").asText()).isEqualTo("selling");
   }
 
   @ParameterizedTest
@@ -622,8 +623,8 @@ class AccessoryPriceSourceApiTest extends SpringContainerTestSupport {
           """,id,id,configurationStatus);
     }
     jdbc.update("""
-        INSERT INTO accessory_products (id,name,sku,status,source_status,operations_deleted,created_by_account_id)
-        VALUES (?,'级别启用补价商品',?,?,'selling',FALSE,1)
+        INSERT INTO accessory_products (id,name,sku,status,source_status,operations_deleted,created_by_account_id,total_stock)
+        VALUES (?,'级别启用补价商品',?,?,'selling',FALSE,1,5)
         """,id,"level-price-"+id,productStatus);
     for (int index=1;index<=5;index++) {
       Integer cost = index==5 ? null : index==4 ? 0 : index*1000;

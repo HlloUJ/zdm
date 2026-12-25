@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLogMapper, FinishedOperationLog> {
-  static final String SOURCE_SHELF_SUMMARY = ProductUpstreamState.receiptSummary(false);
   @org.springframework.beans.factory.annotation.Autowired
   private ProductStateActivityService stateActivities;
   private final JdbcTemplate jdbc;
@@ -247,61 +246,6 @@ public class FinishedOperationLogService extends ServiceImpl<FinishedOperationLo
     Map<String, Long> references = new LinkedHashMap<>();
     retainMedia(before, "before", references);
     retainMedia(after, "after", references);
-    history.retain("FINISHED_PRODUCT_LOG", log.getId(), references);
-  }
-
-  @Transactional
-  public void recordArrival(FinishedProduct product, String sourceStatus) {
-    recordArrival(product, sourceStatus, false);
-  }
-
-  @Transactional
-  public void recordReentry(FinishedProduct product, String sourceStatus) {
-    recordArrival(product, sourceStatus, true);
-  }
-
-  private void recordArrival(FinishedProduct product, String sourceStatus, boolean reentry) {
-    Map<String, Object> snapshot = snapshot(product, false);
-    List<Map<String, Object>> prices = json.convertValue(snapshot.get("层级价格"),
-        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
-    snapshot.put("层级价格", ArrivalLogPriceTiers.complete(jdbc, "finished", prices,
-        product.getVariants().stream().map(FinishedProductVariant::getId).toList()));
-    Map<String, Object> changes = new LinkedHashMap<>();
-    snapshot.forEach((key, value) -> {
-      Map<String, Object> change = new LinkedHashMap<>();
-      change.put("before", null);
-      change.put("after", value);
-      if ("商品分类".equals(key)) { change.put("pathRecorded", true); }
-      changes.put(key, change);
-    });
-    @SuppressWarnings("unchecked")
-    Map<String, Object> tierChange = (Map<String, Object>) changes.get("层级价格");
-    tierChange.put("complete", true);
-    changes.put("来源状态", Map.of("before", sourceStatus, "after", product.getSourceStatus()));
-    var identity = identities.require();
-    FinishedOperationLog log = new FinishedOperationLog();
-    log.setProductCreatedByAccountId(product.getCreatedByAccountId());
-    log.setBusinessClientCode("admin");
-    log.setOperatorClientCode(identity.clientCode());
-    log.setOperatorIdentityId(identity.identityId());
-    log.setProductId(product.getId());
-    log.setProductName(product.getName());
-    log.setMerchantCode(product.getSku());
-    log.setPublisherType(product.getPublisherType());
-    log.setOperationType(reentry ? "REENTRY" : "SOURCE_SHELF");
-    log.setOperationSummary(ProductUpstreamState.receiptSummary(reentry));
-    log.setAfterStatus(product.getStatus());
-    log.setOperationSource("SUPPLY_CHAIN");
-    log.setOperatorName(identity.displayName());
-    log.setOperatorAccountId(identity.accountId());
-    log.setOperatedAt(LocalDateTime.now());
-    log.setCreatedAt(log.getOperatedAt());
-    try { log.setChangeDetails(json.writeValueAsString(changes)); }
-    catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("商品入仓日志保存失败", error); }
-    save(log);
-    stateActivities.record("finished",log.getBusinessClientCode(),product.getId(),log.getBeforeStatus(),log.getAfterStatus(),log.getOperatorAccountId(),log.getOperatorClientCode(),log.getOperationType(),log.getStandardReason(),log.getDetailReason());
-    Map<String, Long> references = new LinkedHashMap<>();
-    retainMedia(snapshot, "after", references);
     history.retain("FINISHED_PRODUCT_LOG", log.getId(), references);
   }
 

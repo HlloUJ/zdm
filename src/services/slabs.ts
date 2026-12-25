@@ -191,6 +191,7 @@ export interface SlabOperationLogRecord {
   standardReason?: string;
   detailReason?: string;
   changeDetails?: string;
+  operatorClientCode?: string | null;
   operationSource: 'MANUAL' | 'EXTERNAL_API' | 'SYSTEM' | 'SUPPLY_CHAIN';
   operatorName: string;
   operatorAccountId?: number;

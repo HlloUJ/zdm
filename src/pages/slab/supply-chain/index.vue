@@ -634,7 +634,7 @@
       keyword-placeholder="大板名称/ID/大板编号"
       :status-label="operationLogStatusLabel"
       :format-time="formatDateTime"
-      :source-label="operationLogSourceLabel"
+      :source-label="productOperationSourceLabel"
       :show-reason="operationLogShowReason"
       @filter-change="updateOperationLogFilter"
       @search="handleOperationLogSearch"
@@ -975,7 +975,7 @@ import AdminTopNav from '@/components/AdminTopNav.vue';
 import SlabRowWarnings from '../management/components/SlabRowWarnings.vue';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
 import ProductLogFieldValue from '@/components/product-logs/ProductLogFieldValue.vue';
-import { productLogFilterOptions, type ProductOperationLogRow } from '@/services/productOperationLog';
+import { productLogFilterOptions, productOperationSourceLabel, type ProductOperationLogRow } from '@/services/productOperationLog';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
 import {
   adminFeedback,
@@ -1145,6 +1145,7 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
   operatorName: row.operatorName,
   operatedAt: row.operatedAt,
   operationSource: row.operationSource,
+  operatorClientCode: row.operatorClientCode,
   beforeStatus: row.beforeStatus,
   afterStatus: row.afterStatus,
   standardReason: row.standardReason,
@@ -1152,8 +1153,6 @@ const toOperationLogRow = (row: SlabOperationLogRecord): ProductOperationLogRow 
 });
 const operationLogRows = computed(() => operationLogs.value.map(toOperationLogRow));
 const operationLogDetailRow = computed(() => operationLogDetail.value && toOperationLogRow(operationLogDetail.value));
-const operationLogSourceLabel = (row: ProductOperationLogRow) =>
-  operationSourceLabel((row.operationSource || 'MANUAL') as SlabOperationLogRecord['operationSource']);
 const operationLogShowReason = (row: ProductOperationLogRow) =>
   !['SOURCE_OFF_SHELF', 'SOURCE_DELETE_TO_RECYCLE', 'SOURCE_PURGE'].includes(row.operationType);
 const {
@@ -1168,13 +1167,6 @@ const {
   () => markupConfigurations.value,
   () => operationStatusLabels,
 );
-const operationSourceLabel = (source: SlabOperationLogRecord['operationSource']) =>
-  ({
-    MANUAL: '供应链协同系统',
-    EXTERNAL_API: '外部接口',
-    SYSTEM: '系统任务',
-    SUPPLY_CHAIN: '供应链协同系统',
-  })[source] || source;
 const operationStatusLabels: Record<string, string> = {
   warehouse: '仓库中',
   selling: '已上架',

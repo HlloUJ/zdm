@@ -65,20 +65,22 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     if ("offShelf".equals(source)) jdbc.update("UPDATE slab_inventory SET source_block_reason='OFF_SHELF' WHERE id=99601");
   }
   @Test void listKeepsClientVisibilityAndCreatorScopeAfterSqlFiltering() {
-    fixture("warehouse", "warehouse", false, 1L);
+    fixture("warehouse", "selling", false, 1L);
     jdbc.update("INSERT INTO slab_inventory (id,name,serial_no,status,source_status,operations_deleted,created_by_account_id,stock,cost_price) VALUES "
-        + "(99602,'其他创建者大板','SLAB-SCOPE-OTHER','warehouse','warehouse',FALSE,2,2,10),"
+        + "(99602,'其他创建者大板','SLAB-SCOPE-OTHER','warehouse','selling',FALSE,2,2,10),"
         + "(99603,'来源已删除大板','SLAB-SCOPE-PURGED','warehouse','purged',FALSE,1,2,10),"
-        + "(99604,'运营已删除大板','SLAB-SCOPE-DELETED','warehouse','warehouse',TRUE,1,2,10)");
+        + "(99604,'运营已删除大板','SLAB-SCOPE-DELETED','warehouse','selling',TRUE,1,2,10)");
 
     identity("supply-chain", "self", "all");
     assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L, 99604L);
     identity("supply-chain", "all", "all");
     assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L, 99602L, 99604L);
+    jdbc.update("UPDATE slab_inventory SET source_status='warehouse' WHERE id=99604");
+    sqlSession.clearCache();
     identity("admin", "self", "all");
-    assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L, 99604L);
+    assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L);
     identity("admin", "all", "all");
-    assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L, 99602L, 99604L);
+    assertThat(visibleFixtureIds()).containsExactlyInAnyOrder(99601L, 99602L);
   }
 
   private List<Long> visibleFixtureIds() {
@@ -86,7 +88,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
         .filter(id -> id >= 99601 && id <= 99604).toList();
   }
   @Test void slabListPriceQueriesStayBoundedAsInventoryGrows() {
-    fixture("warehouse", "warehouse", false, 1L);
+    fixture("warehouse", "selling", false, 1L);
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99609,'列表价格级别',1)");
     jdbc.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,"
         + "price_coefficient,cost_price,price,price_source) "
@@ -102,8 +104,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
 
     jdbc.update("INSERT INTO slab_inventory "
         + "(id,name,serial_no,status,source_status,operations_deleted,created_by_account_id,stock,cost_price) "
-        + "VALUES (99602,'列表大板二','SLAB-LIST-2','warehouse','warehouse',FALSE,1,2,10),"
-        + "(99603,'列表大板三','SLAB-LIST-3','warehouse','warehouse',FALSE,1,2,10)");
+        + "VALUES (99602,'列表大板二','SLAB-LIST-2','warehouse','selling',FALSE,1,2,10),"
+        + "(99603,'列表大板三','SLAB-LIST-3','warehouse','selling',FALSE,1,2,10)");
     jdbc.update("INSERT INTO slab_prices (slab_id,store_level_id,store_level_name,"
         + "price_coefficient,cost_price,price,price_source) "
         + "VALUES (99602,99609,'旧级别名称',1.2,10,12,'manual'),"
@@ -400,7 +402,14 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", "all");
     jdbc.update("UPDATE slab_inventory SET length_mm=2000,width_mm=1800,thickness_mm=20,area_square_meter=3.6 WHERE id=99601");
     jdbc.update("INSERT INTO store_levels (id,name,sort_order) VALUES (99552,'日志缺价级别',1)");
-    var snapshot = logs.arrivalSnapshot(99601L);
+    // Model a saved receipt from before the operations warehouse was retired.
+    var fields = jdbc.queryForMap("SELECT name AS 大板名称, length_mm AS 长度, area_square_meter AS 面积,"
+        + " cost_price AS 成本价, main_image_media_id AS `1:1主图` FROM slab_inventory WHERE id=99601");
+    fields.put("价格层级", ArrivalLogPriceTiers.complete(jdbc, "slab", List.of(), List.of()));
+    var snapshot = logs.creationSnapshot(fields);
+    @SuppressWarnings("unchecked")
+    var tiers = (java.util.Map<String, Object>) snapshot.get("价格层级");
+    tiers.put("complete", true);
     var captured = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(snapshot);
     assertThat(captured.path("价格层级").path("complete").asBoolean()).isTrue();
     assertThat(captured.path("价格层级").path("after").findValuesAsText("missingReason"))
@@ -459,12 +468,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_inventory WHERE id=99601", BigDecimal.class))
         .isEqualByComparingTo("10");
     identity("admin", "all", "all");
-    if ("recycle".equals(source)) {
-      mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
-    } else {
-      mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
-          .andExpect(jsonPath("$.data.effectiveStatus").value("soldOut"));
-    }
+    mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
+    mvc.perform(get("/api/admin/slabs")).andExpect(status().isOk()).andExpect(jsonPath("$.data[?(@.id == 99601)]").isEmpty());
   }
 
   @ParameterizedTest
@@ -475,7 +480,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("admin", "all", prefix + ".view");
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
     identity("admin", "all", prefix + ".view", prefix + ".detail");
-    if ("recycle".equals(state)) {
+    if (!"selling".equals(state)) {
       mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
     } else {
       mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
@@ -571,6 +576,10 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", "all");
     lifecycle.sourceTransition(ProductLifecycleService.Kind.SLAB, 99601L, "offShelf", "库存异常", null);
     identity("admin", "all", "all");
+    mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
+    mvc.perform(get("/api/admin/slabs")).andExpect(jsonPath("$.data[?(@.id == 99601)]").isEmpty());
+    jdbc.update("UPDATE slab_inventory SET source_status='selling' WHERE id=99601");
+    sqlSession.clearCache();
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.offShelfRecords[0].standardReason").value("运营原下架原因"))
         .andExpect(jsonPath("$.data.sourceOffShelfRecords[0].standardReason").value("库存异常"));
@@ -641,6 +650,8 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", "all");
     identity("admin", "all", "all");
     assertThat(logs.listPage("SLAB-COLLAB", null, null, null, null, 1, 10).total()).isZero();
+    mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isForbidden());
+    identity("supply-chain", "all", "all");
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.upstreamStates").isEmpty())
         .andExpect(jsonPath("$.data.effectiveStatus").value("warehouse"));

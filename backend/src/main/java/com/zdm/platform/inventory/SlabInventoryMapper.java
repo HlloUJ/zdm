@@ -14,6 +14,7 @@ public interface SlabInventoryMapper extends BaseMapper<SlabInventory> {
       LEFT JOIN slab_origins origin ON origin.id = si.origin_id
       LEFT JOIN suppliers supplier ON supplier.id = si.supplier_id
       WHERE si.source_status <> 'purged'
+        AND (#{supplyChain} = TRUE OR (si.source_status = 'selling' AND si.stock > 0))
         AND (#{allData} = TRUE OR si.created_by_account_id = #{accountId})
       ORDER BY si.created_at DESC, si.id DESC
       """)
