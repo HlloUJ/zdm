@@ -17,6 +17,18 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 final class CatalogPricing {
   private CatalogPricing() {}
 
+  static void checkCost(ManagedCatalogProduct request, Long key, BigDecimal saved, BigDecimal cost, String field) {
+    if (cost == null || cost.signum() < 0 || cost.stripTrailingZeros().scale() > 2) {
+      throw new FieldValidationException(field, "请输入大于或等于0且最多两位小数的成本价");
+    }
+    // Old price payloads only carry a cost snapshot. Never mistake it for an intentional change.
+    var expected = request.getExpectedCosts();
+    BigDecimal original = expected != null && expected.containsKey(key) ? expected.get(key) : cost;
+    if (saved == null ? original != null : original == null || saved.compareTo(original) != 0) {
+      throw new OperationBlockedException("成本价已变化，请刷新后重试");
+    }
+  }
+
   static void requireGuideRate(BigDecimal rate, BigDecimal saved) {
     if (rate.stripTrailingZeros().scale() > 2 && (saved == null || saved.compareTo(rate) != 0)) {
       throw new FieldValidationException("priceCoefficient", "价格系数最多保留两位小数");
@@ -94,7 +106,7 @@ final class CatalogPricing {
           (row, index) -> row.getString("item") + "需完善" + row.getString("missing"));
       String detail = missing.isEmpty() ? "请检查有效规格和门店级别" : String.join("，", missing);
       throw new OperationBlockedException("商品定价未完成，" + detail
-          + "。请先完善价格后再上架。新增商品可选择“暂不上架”保存。");
+          + "。请先完善价格后再上架。");
     }
   }
 

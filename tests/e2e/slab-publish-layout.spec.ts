@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { productWarehouseUrl } from './product-test-navigation';
 import { expectMediaToFit, expectStandardImagePreviewAndDismiss } from './image-preview-assertions';
-import { checkDecimalEditing } from './decimal-editing';
 import { expect, test } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
 
@@ -55,9 +54,9 @@ test('发布直接进入三段整页表单，导航固定且返回保留列表�
   });
   expect(frame).toEqual({ width: '110px', height: '110px', radius: '3px', border: 'dashed' });
   const sales = form.locator('#slab-product-sales');
-  await expect(sales.locator('.t-form__label')).toHaveText([/成本价/, /供应商/, /荒料编号/, /大板编号/, /上架/]);
-  await expect(sales.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
-  await checkDecimalEditing(sales.locator('.t-form-item__cost input'));
+  await expect(sales.locator('.t-form__label')).toHaveText([/荒料编号/, /大板编号/]);
+  await expect(sales.locator('.t-form-item__cost')).toHaveCount(0);
+  await expect(sales.getByRole('switch')).toHaveCount(0);
   await expect(sales.locator('.price-editor')).toHaveCount(0);
   await expect(form.getByRole('navigation').getByRole('link')).toHaveText(['图文描述', '基础信息', '销售信息']);
   await expect(form.getByText('当前分类', { exact: false })).toHaveCount(0);
@@ -65,7 +64,7 @@ test('发布直接进入三段整页表单，导航固定且返回保留列表�
   await expect(form.locator('input[type="file"]')).toHaveCount(4);
   await form.getByRole('link', { name: '销售信息', exact: true }).click();
   await expect(form.getByRole('link', { name: '销售信息', exact: true })).toHaveAttribute('aria-current', 'location');
-  await expect(form.getByRole('radio', { name: '暂不上架', exact: true })).toBeChecked();
+  await expect(form.getByRole('radio', { name: /暂不上架|立刻上架/ })).toHaveCount(0);
   await expect(form.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true })).toBeInViewport();
   await expect(form.getByRole('navigation')).toBeInViewport();
   expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -80,21 +79,18 @@ test('缺少必填媒体时回到图文描述并保留已填内容', async ({ pa
   const form = page.locator('.slab-publish-page');
   await form.getByRole('link', { name: '销售信息', exact: true }).click();
   await form.locator('.t-form-item__sku').getByRole('textbox').fill('KEEP-SLAB-01');
-  const cost = form.locator('.t-form-item__cost');
-  const originalCostHeight = await cost.evaluate((element) => element.getBoundingClientRect().height);
-  const originalSupplierOffset = await form
-    .locator('.t-form-item__supplier')
+  const originalBlockOffset = await form
+    .locator('.t-form-item__blockNo')
     .evaluate((element) => element.getBoundingClientRect().top - element.closest('form')!.getBoundingClientRect().top);
   await form.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-  await expect(cost.getByText('请输入成本价', { exact: true })).toHaveCount(1);
-  expect(await cost.evaluate((element) => element.getBoundingClientRect().height)).toBe(originalCostHeight);
+  await expect(form.locator('.t-form-item__cost')).toHaveCount(0);
   expect(
     await form
-      .locator('.t-form-item__supplier')
+      .locator('.t-form-item__blockNo')
       .evaluate(
         (element) => element.getBoundingClientRect().top - element.closest('form')!.getBoundingClientRect().top,
       ),
-  ).toBe(originalSupplierOffset);
+  ).toBe(originalBlockOffset);
   await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
   await expect(form.getByRole('link', { name: '图文描述', exact: true })).toHaveAttribute('aria-current', 'location');
   await expect(form.locator('.admin-media-upload--invalid').first()).toBeInViewport();
@@ -108,14 +104,13 @@ test('缺少必填媒体时回到图文描述并保留已填内容', async ({ pa
     ['length', '请输入长度'],
     ['width', '请输入宽度'],
     ['height', '请输入高度'],
-    ['supplier', '请选择供应商'],
     ['blockNo', '请输入荒料编号'],
   ]) {
     const item = form.locator(`.t-form-item__${field}`);
     await expect(item.locator('.t-form__controls')).toHaveClass(/t-is-error/);
     await expect(item.getByText(message, { exact: true })).toHaveCount(1);
   }
-  await expect(form.getByRole('radio', { name: '暂不上架', exact: true })).toBeChecked();
+  await expect(form.getByRole('radio', { name: /暂不上架|立刻上架/ })).toHaveCount(0);
 });
 
 test('供应链编辑复用发布页三段表单并回填数据', async ({ page }) => {
@@ -134,14 +129,14 @@ test('供应链编辑复用发布页三段表单并回填数据', async ({ page 
   await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(['图文描述', '基础信息', '销售信息']);
   await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
   await dialog.getByRole('link', { name: '销售信息', exact: true }).click();
-  await expect(dialog.locator('.t-form-item__cost input')).toHaveValue('6800.00');
+  await expect(dialog.locator('#slab-product-sales')).not.toContainText('成本价');
   await expect(dialog.locator('.t-form-item__stock')).toHaveCount(0);
   await expect(dialog.locator('#slab-product-sales')).not.toContainText('库存');
   await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toBeEditable();
   await expect(dialog.locator('.t-form-item__blockNo').getByRole('textbox')).toHaveValue('HL-26038');
   await expect(dialog.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
-  await expect(dialog.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
+  await expect(dialog.locator('.t-form-item__cost')).toHaveCount(0);
   await expect(dialog.getByText('价格系数', { exact: true })).toHaveCount(0);
 });
 

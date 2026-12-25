@@ -64,8 +64,6 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT IGNORE INTO slab_color_categories(id,name) VALUES(99590,'批量色系分类')");
     jdbc.update("INSERT IGNORE INTO slab_colors(id,category_id,name) VALUES(99590,99590,'批量色系')");
     jdbc.update("INSERT IGNORE INTO slab_grades(id,code,name) VALUES(99590,'BATCH','批量等级')");
-    jdbc.update("INSERT IGNORE INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99090,'批量供应商','platform',0,1)");
-    jdbc.update("INSERT IGNORE INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99090,1),(99090,2),(99090,3)");
     jdbc.update("INSERT INTO slab_guide_price_settings(id,price_coefficient) VALUES(1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     for (String kind : List.of("finished", "accessory")) {
       jdbc.update("INSERT IGNORE INTO product_categories(id,name,scope,created_by_account_id) VALUES(?, '批量分类',?,1)", "finished".equals(kind) ? 99091 : 99092, kind);
@@ -90,24 +88,35 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   private long ready(String resource, int cost) throws Exception {
     identity("supply-chain","all",List.of("all"));
     ObjectNode payload=json.createObjectNode();
-    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
+    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
       payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",cost);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");
-      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",2).put("costPrice",cost);
+      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",2);
     }
     if (!"slabs".equals(resource)) { com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload); }
     var response=mvc.perform(post("/api/admin/"+resource).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse();
     JsonNode data=json.readTree(response.getContentAsByteArray());
     assertThat(data.path("code").asInt()).as(data.toString()).isZero();
-    long id = data.path("data").path("id").asLong();
+    var product = data.path("data");
+    long id = product.path("id").asLong();
+    var prices = json.createObjectNode();
+    boolean slab = "slabs".equals(resource);
+    if (slab) {
+      prices.put("costPrice", cost);
+    } else {
+      prices.putArray("variants").addObject().put("skuId", product.at("/variants/0/id").asLong()).put("costPrice", cost);
+    }
+    mvc.perform(put("/api/admin/" + resource + "/" + id + (slab ? "/source-cost" : "/source-costs"))
+        .contentType("application/json").content(json.writeValueAsBytes(prices))).andExpect(status().isOk());
+    sourceState(resource, id, "selling");
     return id;
   }
   @ParameterizedTest @ValueSource(strings={"finished-products","accessory-products","slabs"})
@@ -136,7 +145,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   @Autowired private com.zdm.platform.supplier.SupplierService suppliers;
   @Autowired private com.zdm.platform.catalog.ProductCategoryService categories;
 
-  @Test void deletedSharedReferencesKeepHistoricalSupplierAndIndependentCategoryCount() throws Exception {
+  @Test void supplierDeletionIsIndependentOfHeldProductsAndCategoryCount() throws Exception {
     long id=ready("finished-products");
     String name="历史供应商"+COUNTER.incrementAndGet();
     var draft=new com.zdm.platform.supplier.Supplier();
@@ -145,11 +154,11 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     long oldSupplier=suppliers.createSupplier(draft).getId();
     long category=COUNTER.incrementAndGet()+770000;
     jdbc.update("INSERT INTO product_categories(id,scope,name,status,created_by_account_id) VALUES(?,'finished',?,'enabled',1)",category,"独立分类"+category);
-    jdbc.update("UPDATE finished_products SET supplier_id=?,category_id=? WHERE id=?",oldSupplier,category,id);
+    jdbc.update("UPDATE finished_products SET category_id=? WHERE id=?",category,id);
     java.util.function.IntSupplier quantity=()->categories.listNewestFirst(List.of("finished")).stream()
         .filter(c->c.getId().equals(category)).findFirst().orElseThrow().getProductCount();
     assertThat(quantity.getAsInt()).isOne();
-    assertThatThrownBy(()->suppliers.deleteSupplier(oldSupplier)).hasMessageContaining("关联");
+    assertThat(suppliers.deleteSupplier(oldSupplier)).isTrue();
     jdbc.update("UPDATE finished_products SET status='recycle' WHERE id=?",id);
     assertThat(quantity.getAsInt()).isOne();
     assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,id))
@@ -162,14 +171,12 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     sourceState("finished-products",id,"recycle"); sourceState("finished-products",id,"purged");
     identity("admin","all",List.of("all"));
     assertThat(quantity.getAsInt()).isZero();
-    assertThat(suppliers.deleteSupplier(oldSupplier)).isTrue();
     assertThat(suppliers.listSuppliers()).noneMatch(item->item.getId().equals(oldSupplier));
     var replacement=new com.zdm.platform.supplier.Supplier();
     replacement.setName(name); replacement.setStatus("enabled"); replacement.setSupplyTypeIds(List.of(2L));
     assertThat(suppliers.createSupplier(replacement).getId()).isNotEqualTo(oldSupplier);
     mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/finished-products/"+id))
         .andExpect(status().isBadRequest());
-    assertThat(jdbc.queryForObject("SELECT supplier_id FROM finished_products WHERE id=?", Long.class,id)).isEqualTo(oldSupplier);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=? AND main_image_media_id IS NOT NULL AND video_media_id IS NOT NULL AND source_status='purged'",Long.class,id)).isOne();
   }
 
@@ -185,6 +192,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   void supervisionWithdrawalAndRelistingHaveOnlyOneAuthoritativeHistory(String resource) throws Exception {
     long id = ready(resource);
     String history = "SELECT COUNT(*) FROM " + logTable(resource) + " WHERE " + logKey(resource) + "=?";
+    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isOne();
     operator(resource);
     assertThatThrownBy(() -> batches.shelf(resource,List.of(id)))
         .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
@@ -195,7 +203,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     assertThat(jdbc.queryForObject(history+" AND operation_type='OFF_SHELF' AND business_client_code='supply-chain' AND operator_client_code='admin'",Long.class,id)).isOne();
     identity("supply-chain","all",List.of("all"));
     sourceState(resource,id,"selling");
-    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isOne();
+    assertThat(jdbc.queryForObject(history+" AND operation_type='SHELF' AND business_client_code='supply-chain'",Long.class,id)).isEqualTo(2L);
     assertThat(jdbc.queryForObject(history+" AND business_client_code='admin'",Long.class,id)).isZero();
   }
   @ParameterizedTest @ValueSource(strings={"finished-products","accessory-products","slabs"})
@@ -340,7 +348,10 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     identity("supply-chain", "all", List.of(prefix+"view", prefix+"batch-price"));
     mvc.perform(put(url, id).contentType("application/json").content(guide)).andExpect(status().isForbidden());
     identity("supply-chain", "all", List.of(prefix+"view", prefix+"price"));
-    mvc.perform(put(url, id).contentType("application/json").content(guide.replace("1000","999"))).andExpect(status().isForbidden());
+    var stale = mvc.perform(put(url, id).contentType("application/json").content(guide.replace("1000","999")))
+        .andExpect(status().isBadRequest()).andReturn().getResponse();
+    assertThat(stale.getHeader("X-Zdm-Operation-Blocked")).isEqualTo("true");
+    assertThat(json.readTree(stale.getContentAsByteArray()).path("message").asText()).isEqualTo("成本价已变化，请刷新后重试");
     for (String invalid : List.of(
         """
         {"costPrice":1000,"markupPrices":[]}

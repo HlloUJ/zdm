@@ -10,7 +10,6 @@ describe('legacy values in a version-bound source product', () => {
     totalStock: 1,
     form: {
       name: '商品',
-      supplier: '供应商',
       brand: '',
       model: '',
       style: '',
@@ -26,7 +25,6 @@ describe('legacy values in a version-bound source product', () => {
       totalStock: 1,
       merchantCode: '',
       detail: '<p>详情</p>',
-      shelfNow: 'later',
       attribute_53: '',
     } satisfies ProductForm,
     specRows: [{ skuId: 8, mode: 'single', cost: '10', quantity: 1, attribute_57: '' } as unknown as SpecRow],
@@ -55,6 +53,7 @@ describe('legacy values in a version-bound source product', () => {
   });
   it('keeps a stored empty entry and does not manufacture a formerly absent SKU field', () => {
     const payload = buildFinishedProductPayload(context);
+    expect(payload).not.toHaveProperty('supplierId');
     expect(payload.attributes).toEqual([{ attributeId: 53, attributeName: '旧数字', value: '' }]);
     expect(payload.variants[0]?.salesAttributes).toEqual({});
   });
@@ -93,7 +92,7 @@ describe('legacy values in a version-bound source product', () => {
     expect(payload.variants[0]?.salesAttributes?.attribute_57).toBe(' 旧值 ');
   });
 
-  it('keeps the original SKU and preserves unchanged legacy stock and cost in the inline editor', () => {
+  it('keeps SKU identity and stock edits without sending cost through the product editor', () => {
     const previousProduct = {
       ...previous,
       firstShelved: true,
@@ -113,8 +112,9 @@ describe('legacy values in a version-bound source product', () => {
       ...context, previousProduct, originalSpecRows: [original],
       specRows: [{ ...original, cost: '12', quantity: 4, attribute_57: '新值' }],
     });
+    expect(updated.variants[0]).not.toHaveProperty('costPrice');
     expect(updated.variants[0]).toMatchObject({
-      id: 8, costPrice: 12, stock: 4, variantLabel: '原规格', salesAttributes: { attribute_57: '新值' },
+      id: 8, stock: 4, variantLabel: '原规格', salesAttributes: { attribute_57: '新值' },
     });
   });
 });

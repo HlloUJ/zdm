@@ -1,7 +1,6 @@
 package com.zdm.platform.inventory;
 
 import com.zdm.platform.common.OperationBlockedException;
-import com.zdm.platform.common.SlabSupplierOptionProvider;
 import com.zdm.platform.common.StoreLevelPricingDirectory;
 import com.zdm.platform.security.CurrentIdentityProvider;
 import java.util.List;
@@ -17,7 +16,6 @@ public class SlabInventoryReferenceService {
   private final SlabGradeService gradeService;
   private final SlabOriginService originService;
   private final SlabVarietyService varietyService;
-  private final SlabSupplierOptionProvider slabSupplierOptionProvider;
   private final StoreLevelPricingDirectory storeLevelDirectory;
   private final CurrentIdentityProvider identityProvider;
 
@@ -27,7 +25,6 @@ public class SlabInventoryReferenceService {
       SlabGradeService gradeService,
       SlabOriginService originService,
       SlabVarietyService varietyService,
-      SlabSupplierOptionProvider slabSupplierOptionProvider,
       StoreLevelPricingDirectory storeLevelDirectory,
       CurrentIdentityProvider identityProvider) {
     this.textureService = textureService;
@@ -35,7 +32,6 @@ public class SlabInventoryReferenceService {
     this.gradeService = gradeService;
     this.originService = originService;
     this.varietyService = varietyService;
-    this.slabSupplierOptionProvider = slabSupplierOptionProvider;
     this.storeLevelDirectory = storeLevelDirectory;
     this.identityProvider = identityProvider;
   }
@@ -86,22 +82,10 @@ public class SlabInventoryReferenceService {
         .list().stream()
         .map(item -> new SlabPublishOption(item.getId(), item.getCode(), item.getName(), item.getStatus()))
         .toList();
-    List<SlabPublishOption> suppliers = slabSupplierOptionProvider.listSelectableSlabSuppliers().stream()
-        .map(item -> new SlabPublishOption(item.id(), item.label(), null, item.status()))
-        .toList();
     List<SlabPublishOption> storeLevels = storeLevelDirectory.listOperationalPricingLevels().stream()
         .map(item -> new SlabPublishOption(item.id(), item.name(), null, "enabled"))
         .toList();
-    return new SlabPublishOptions(varieties, origins, textures, colorCategories, grades, suppliers, storeLevels);
-  }
-
-  void validateShelfReferences(SlabInventory inventory) {
-    SlabInventory historical = null;
-    if ("purged".equals(inventory.getSourceStatus()) && slabSupplierOptionProvider.isArchivedPlatformSupplier(inventory.getSupplierId())) {
-      historical = new SlabInventory();
-      historical.setSupplierId(inventory.getSupplierId());
-    }
-    validateSelectableReferences(inventory, historical);
+    return new SlabPublishOptions(varieties, origins, textures, colorCategories, grades, storeLevels);
   }
 
   public void validateSelectableReferences(SlabInventory inventory, SlabInventory existing) {
@@ -116,11 +100,6 @@ public class SlabInventoryReferenceService {
     requireEnabledOrUnchanged(
         inventory.getGradeId(), existing == null ? null : existing.getGradeId(), gradeService::getById, "等级");
 
-    if (inventory.getSupplierId() != null
-        && !Objects.equals(inventory.getSupplierId(), existing == null ? null : existing.getSupplierId())
-        && !slabSupplierOptionProvider.isSelectableSlabSupplier(inventory.getSupplierId())) {
-      throw new OperationBlockedException("供应商不存在、已停用或不支持大板供货");
-    }
     if (color != null) {
       SlabColorCategory category = com.zdm.platform.security.DataScope.filter(identityProvider.require(), colorService.listCategories()).stream()
           .filter(item -> Objects.equals(item.getId(), color.getCategoryId()))

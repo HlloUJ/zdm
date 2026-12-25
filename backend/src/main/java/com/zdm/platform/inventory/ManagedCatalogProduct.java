@@ -15,6 +15,14 @@ public abstract class ManagedCatalogProduct extends BaseEntity implements StateA
 
   @TableField(exist = false)
   private String pricingStatus;
+  // Only pricing requests may change costs. Keys are SKU ids, or the slab id.
+  @TableField(exist = false)
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private java.util.Map<Long, java.math.BigDecimal> expectedCosts;
+
+  public java.util.Map<Long, java.math.BigDecimal> getExpectedCosts() { return expectedCosts; }
+  public void setExpectedCosts(java.util.Map<Long, java.math.BigDecimal> value) { expectedCosts = value; }
+
   @TableField(exist = false)
   private int pricedCount;
 
@@ -28,8 +36,6 @@ public abstract class ManagedCatalogProduct extends BaseEntity implements StateA
   public int getPricedCount() { return pricedCount; }
 
   protected abstract Integer inventoryQuantity();
-  public abstract Long getSupplierId();
-  public abstract void setSupplierName(String value);
 
   public String effectiveState(boolean supply) {
     if (Integer.valueOf(0).equals(inventoryQuantity())) { return "soldOut"; }

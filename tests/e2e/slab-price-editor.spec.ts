@@ -63,7 +63,6 @@ async function setup(
           textures: [],
           colorCategories: [],
           grades: [],
-          suppliers: [],
           varieties: [],
           origins: [],
           storeLevels: levelEnabled ? [{ id: 4, label: '4级合伙人', status: 'enabled' }] : [],
@@ -140,7 +139,6 @@ for (const canViewPrice of [true, false]) {
             textures: [],
             colorCategories: [],
             grades: [],
-            suppliers: [],
             varieties: [],
             origins: [],
             storeLevels: [],
@@ -180,8 +178,7 @@ for (const status of ['enabled', 'disabled', undefined] as const) {
     };
     await assertCentered();
     const costRow = editor.locator('.price-editor__row').filter({ hasText: '成本价' });
-    await expect(costRow.locator('input')).toHaveCount(0);
-    await expect(costRow).toContainText('1000.00');
+    await expect(costRow.getByPlaceholder('请输入成本价')).toHaveValue('1000.00');
     await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
     await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
     expect(await level.evaluate((element) => element.getBoundingClientRect().height)).toBe(rowHeight);
@@ -252,6 +249,24 @@ for (const source of ['auto', 'manual'] as const) {
   });
 }
 
+test('大板定价从空成本开始，填写零成本联动指导价和级别价格，保存后仍在仓库中', async ({ page }) => {
+  const state = await setup(page, 'enabled');
+  Object.assign(state.product, { sourceStatus: 'warehouse', costPrice: null, guidePrice: null, guidePriceCoefficient: 2 });
+  const { editor, level } = await openEditor(page);
+  const cost = editor.getByPlaceholder('请输入成本价');
+  await expect(cost).toHaveValue('');
+  await checkDecimalEditing(cost);
+  await cost.fill('0');
+  await cost.blur();
+  await expect(level.getByPlaceholder('请输入价格')).toHaveValue('0.00');
+  await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+  await expect.poll(() => state.saves.length).toBe(1);
+  expect(state.saves[0]).toMatchObject({
+    status: 'warehouse', expectedCosts: { [state.product.id]: null }, costPrice: 0, guidePrice: 0,
+    markupPrices: [{ storeLevelId: 4, costPrice: 0, price: 0 }],
+  });
+});
+
 test('打开商品编辑页刷新配置和价格，已保存的零成本零售价正常回显', async ({ page }) => {
   const state = await setup(page, 'enabled');
   state.configurations = [];
@@ -269,8 +284,7 @@ test('打开商品编辑页刷新配置和价格，已保存的零成本零售�
   ];
   const { editor, level } = await openEditor(page);
   const costRow = editor.locator('.price-editor__row').filter({ hasText: '成本价' });
-  await expect(costRow.locator('input')).toHaveCount(0);
-  await expect(costRow).toContainText('0.00');
+  await expect(costRow.getByPlaceholder('请输入成本价')).toHaveValue('0.00');
   await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('0.00');
   await level.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
   await expect(page.getByText('暂无有效价格配置，无法切换为跟随配置', { exact: true })).toBeVisible();
@@ -424,7 +438,6 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
     textureId: 31,
     colorId: 41,
     gradeId: 51,
-    supplierId: 61,
     supplierName: '只读供应商',
     serialNo: 'READONLY-SLAB',
     blockNo: 'HL-008',
@@ -450,7 +463,6 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
             },
           ],
           grades: [{ id: 51, label: 'A', description: '只读等级', status: 'enabled' }],
-          suppliers: [{ id: 61, label: '只读供应商', status: 'enabled' }],
           varieties: [{ id: 11, label: '只读品种', status: 'enabled' }],
           origins: [{ id: 21, label: '只读产地', status: 'enabled' }],
           storeLevels: [{ id: 4, label: '4级合伙人', status: 'enabled' }],
@@ -472,14 +484,14 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
   const sales = editor.locator('#slab-product-sales');
   await expect(sales.locator('.t-descriptions')).toHaveCount(1);
   await expect(sales.locator('.t-descriptions')).not.toContainText('库存');
-  await expect(sales.locator('.t-descriptions__label')).toHaveText(['供应商', '荒料编号', '大板编号']);
+  await expect(sales.locator('.t-descriptions__label')).toHaveText(['荒料编号', '大板编号']);
   await expect(sales.locator('.t-descriptions input')).toHaveCount(0);
   await expect(sales.locator('.t-descriptions').getByText('*', { exact: true })).toHaveCount(0);
   await expect(sales.locator('.price-required-star')).toHaveCount(2);
   for (const field of ['supplier', 'stock', 'blockNo', 'sku']) {
     await expect(sales.locator(`.t-form-item__${field} input`)).toHaveCount(0);
   }
-  await expect(sales.getByText('只读供应商', { exact: true })).toBeVisible();
+  await expect(sales.getByText('只读供应商', { exact: true })).toHaveCount(0);
   await expect(sales.getByText('HL-008', { exact: true })).toBeVisible();
   await expect(sales.getByText('READONLY-SLAB', { exact: true })).toBeVisible();
   await expect(level.getByPlaceholder('请输入系数', { exact: true })).toBeEditable();
@@ -489,10 +501,11 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
   await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
   await expect.poll(() => state.saves.length).toBe(1);
   expect(Object.keys(state.saves[0]).sort()).toEqual(
-    ['name', 'serialNo', 'status', 'costPrice', 'guidePrice', 'guidePriceCoefficient', 'guidePriceSource', 'markupPrices'].sort(),
+    ['name', 'serialNo', 'status', 'costPrice', 'expectedCosts', 'guidePrice', 'guidePriceCoefficient', 'guidePriceSource', 'markupPrices'].sort(),
   );
   expect(state.saves[0]).toMatchObject({
     serialNo: 'READONLY-SLAB',
+    expectedCosts: { [state.product.id]: 1000 },
     costPrice: 1000,
     markupPrices: [{ storeLevelId: 4, priceCoefficient: 1.6, costPrice: 1000, price: 1600 }],
   });

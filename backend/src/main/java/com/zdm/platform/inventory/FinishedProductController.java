@@ -221,22 +221,12 @@ public class FinishedProductController extends AdminCrudController<FinishedProdu
   }
 
   @PutMapping("/{id}/source-costs")
+  @org.springframework.transaction.annotation.Transactional
   public ApiResponse<FinishedProduct> updateSourceCosts(
       @PathVariable Long id, @RequestBody SourceCostsRequest request) {
-    if (!isSupplyChain()) {
-      throw new org.springframework.security.access.AccessDeniedException("此操作属于供应链协同系统");
-    }
-    permissionGuard.requireDataPermission();
-    FinishedProduct existing = service.getById(id);
-    if (existing == null || "purged".equals(existing.getSourceStatus())) {
-      throw new IllegalArgumentException("成品现货不存在或已被删除");
-    }
-    permissionGuard.requireData(existing);
-    String scope = scope(existing.effectiveState(true));
-    permissionGuard.requirePermission(permission(scope, "edit"));
-    if (!List.of("warehouse", "selling").contains(scope)) {
-      throw new IllegalArgumentException("当前状态不能修改成本价");
-    }
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.lockPricing(id);
+    CatalogPricingAccess.requireWrite(permissionGuard, PRICING, item, "price");
     if (request == null || request.variants() == null) {
       throw new IllegalArgumentException("请完善每个规格的成本价");
     }

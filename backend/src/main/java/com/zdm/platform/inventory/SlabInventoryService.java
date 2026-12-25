@@ -116,14 +116,13 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     }
     inventory.setStock(1);
     requireBlockNo(inventory);
-    boolean publishNow="selling".equals(inventory.getStatus()) && !API_PUBLISHER.equals(inventory.getPublisherType());
     inventory.setStatus("warehouse");
     inventory.setSourceStatus("warehouse");
     inventory.setOperationsDeleted(false);
     inventory.setGuidePrice(null);
     inventory.setGuidePriceCoefficient(null);
     inventory.setGuidePriceSource("manual");
-    if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
+    inventory.setCostPrice(null);
     inventory.setSerialNo(normalizeOptionalText(inventory.getSerialNo()));
     validateReferences(inventory);
     if (!lifecycle.isSupplyChain()) { validateGuidePrice(inventory, null); }
@@ -132,8 +131,6 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
       inventory.setId(id);
       save(inventory);
     });
-    if (inventory.getCostPrice() != null) lifecycle.reprice(ProductLifecycleService.Kind.SLAB, inventory.getId());
-    if(publishNow) { lifecycle.shelfDuringCreation(ProductLifecycleService.Kind.SLAB,inventory.getId()); }
     syncMediaReferences(inventory);
     SlabInventory created = attachPrices(getById(inventory.getId()));
     operationLogService.record(
@@ -165,8 +162,7 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     if (!Objects.equals(inventory.getStatus(), existing.getSourceStatus())) {
       throw new OperationBlockedException("商品状态已变化，请刷新后重试");
     }
-    if(inventory.getCostPrice()!=null) { requireCost(inventory.getCostPrice()); }
-    boolean costChanged = existing.getCostPrice() == null ? inventory.getCostPrice() != null : inventory.getCostPrice() == null || existing.getCostPrice().compareTo(inventory.getCostPrice()) != 0;
+    inventory.setCostPrice(existing.getCostPrice());
     inventory.setSourceStatus(existing.getSourceStatus());
     inventory.setOperationsDeleted(existing.getOperationsDeleted());
     inventory.setGuidePrice(existing.getGuidePrice());
@@ -185,7 +181,6 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setSourceStatus(existing.getSourceStatus());
     inventory.setStatus(existing.getStatus());
     updateById(inventory);
-    if (costChanged) { lifecycle.reprice(ProductLifecycleService.Kind.SLAB,id); }
     syncMediaReferences(inventory, existing);
     SlabInventory updated = attachPrices(getById(id));
     Map<String, Object> changes = collectChanges(existing, existingPrices, updated);
@@ -257,31 +252,29 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     inventory.setBlockNo(blockNo);
   }
 
-  private void requireCost(BigDecimal cost) {
-    if(cost == null || cost.signum()<0) { throw new IllegalArgumentException("请完善成本价"); }
-  }
   @Transactional
   public SlabInventory price(Long id, SlabInventory requested) {
     lifecycle.requireSupplyChain();
-    // Normalize a guide-only request before checking the submitted costs.
-    if (requested.getMarkupPrices() == null) requested.setMarkupPrices(List.of());
-    List<SlabPrice> levels = requested.getMarkupPrices();
+    // Omitted levels in a guide-only request must not clear existing prices.
+    List<SlabPrice> levels = requested.getMarkupPrices() == null ? List.of() : requested.getMarkupPrices();
     boolean hasGuide = requested.getGuidePrice() != null || requested.getGuidePriceCoefficient() != null
         || requested.getGuidePriceSource() != null;
     if (!hasGuide && levels.isEmpty()) throw new IllegalArgumentException("请至少填写一项价格或系数");
     lifecycle.lock(ProductLifecycleService.Kind.SLAB, id);
     SlabInventory existing = getById(id);
-    if (existing == null || existing.getCostPrice() == null) throw new IllegalArgumentException("请完善成本价后再定价");
+    if (existing == null) throw new IllegalArgumentException("大板不存在");
     if (!List.of("warehouse","selling").contains(existing.effectiveState(false))) { throw new IllegalArgumentException("当前状态不能编辑价格"); }
-    if(requested.getCostPrice()==null || existing.getCostPrice().compareTo(requested.getCostPrice())!=0
-        || requested.getMarkupPrices()==null || requested.getMarkupPrices().stream().anyMatch(p -> p.getCostPrice()==null || existing.getCostPrice().compareTo(p.getCostPrice())!=0)) {
-      throw new org.springframework.security.access.AccessDeniedException("定价时不能修改商品成本价");
+    BigDecimal cost = requested.getCostPrice();
+    CatalogPricing.checkCost(requested, id, existing.getCostPrice(), cost, "costPrice");
+    if (levels.stream().anyMatch(p -> p.getCostPrice() == null || cost.compareTo(p.getCostPrice()) != 0)) {
+      throw new IllegalArgumentException("大板成本价不一致");
     }
     SlabInventory updated = new SlabInventory();
     org.springframework.beans.BeanUtils.copyProperties(existing,updated);
+    updated.setCostPrice(cost);
     updated.setGuidePrice(requested.getGuidePrice());
     updated.setGuidePriceCoefficient(requested.getGuidePriceCoefficient());
-    boolean costChanged = existing.getCostPrice() == null || existing.getCostPrice().compareTo(updated.getCostPrice()) != 0;
+    boolean costChanged = existing.getCostPrice() == null || existing.getCostPrice().compareTo(cost) != 0;
     var before = priceService.listPrices(id);
     if (hasGuide || costChanged) {
       String source = requested.getGuidePriceSource() == null ? existing.getGuidePriceSource() : requested.getGuidePriceSource();
@@ -591,9 +584,8 @@ public class SlabInventoryService extends CreatorAwareService<SlabInventoryMappe
     // Loaded under the business lock and data scope check: these are existing references,
     // not newly selected uploads owned by the current operating client.
     validateMedia(inventory, inventory);
-    referenceCatalog.validateShelfReferences(inventory);
-    if (inventory.getSupplierId() == null
-        || inventory.getVarietyId() == null
+    referenceCatalog.validateSelectableReferences(inventory, null);
+    if (inventory.getVarietyId() == null
         || inventory.getOriginId() == null
         || inventory.getTextureId() == null
         || inventory.getColorId() == null

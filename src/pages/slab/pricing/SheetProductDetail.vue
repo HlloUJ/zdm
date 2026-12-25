@@ -35,8 +35,6 @@ const basic = computed(() => {
   ];
 });
 const sales = computed(() => [
-  ...('tenant' in props.slab && typeof props.slab.tenant === 'string' && props.slab.tenant
-    ? [{ label: '供应商', value: props.slab.tenant }] : []),
   { label: '荒料编号', value: props.slab.blockNo },
 ]);
 const media = computed(() => [

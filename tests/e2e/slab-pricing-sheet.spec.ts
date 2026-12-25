@@ -14,7 +14,7 @@ async function setup(page: Page, permissions = ['all'], count = 2) {
   const saved: SlabPrice = { storeLevelId: 2, priceSource: 'auto', price: 2925, priceCoefficient: 1.5, costPrice: 1950 };
   const products = Array.from({ length: count }, (_, i) => ({
     id: 1101 + i, name: i === 1 ? '罗马洞石' : '白玉' + i, serialNo: 'LM-' + (277 + i), blockNo: 'BLOCK-901',
-    status: 'warehouse', pricingStatus: i === 1 ? 'pending' : 'priced', supplierName: '北方石材',
+    status: 'warehouse', pricingStatus: i === 1 ? 'pending' : 'priced',
     lengthMm: 2820, widthMm: 1570, thicknessMm: 20, corner2LengthMm: 32, corner2WidthMm: 18,
     costPrice: 1950, guidePrice: i === 1 ? undefined : 3900, guidePriceSource: 'auto', guidePriceCoefficient: i === 1 ? undefined : 2,
     markupPrices: i === 1 ? [saved] : [saved, { ...saved, storeLevelId: 1 }],
@@ -22,7 +22,7 @@ async function setup(page: Page, permissions = ['all'], count = 2) {
   const writes: { id: number; body: Partial<SlabRecord> }[] = [];
   await page.route('**/api/admin/slabs/pricing', route => route.fulfill(ok(products)));
   await page.route('**/api/admin/slabs/form-options', route => route.fulfill(ok({
-    storeLevels: levels, varieties: [], origins: [], colors: [], colorCategories: [], grades: [], textures: [], suppliers: [],
+    storeLevels: levels, varieties: [], origins: [], colors: [], colorCategories: [], grades: [], textures: [],
   })));
   await page.route('**/api/admin/slab-markup-configurations/options', route =>
     route.fulfill(ok([{ id: 11, storeLevelId: 1, priceCoefficient: 1.3 }])));
@@ -72,7 +72,7 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   await expect(drawer.locator('[data-group="basic"]')).toContainText('扣角2');
   await expect(drawer.locator('[data-group="basic"]')).toContainText('32 × 18 mm');
   await expect(drawer.locator('[data-group="sales"]')).toContainText('BLOCK-901');
-  await expect(drawer).not.toContainText(/规格|拿货价|库存|指导价/);
+  await expect(drawer).not.toContainText(/规格|拿货价|库存|指导价|供应商/);
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await board.getByText('全部大板 2').click();
