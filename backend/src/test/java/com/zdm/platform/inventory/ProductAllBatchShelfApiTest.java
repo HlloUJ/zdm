@@ -2,6 +2,7 @@ package com.zdm.platform.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -97,24 +98,36 @@ class ProductAllBatchShelfApiTest extends SpringContainerTestSupport {
   private long ready(String resource, int quantity, boolean allowOversell) throws Exception {
     identity("supply-chain","all",List.of("all"));
     ObjectNode payload=json.createObjectNode();
-    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
+    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
       payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
         String t="slab_"+ ("variety".equals(ref) ? "varieties" : ref+"s");
         payload.put(ref+"Id",jdbc.queryForObject("SELECT id FROM "+t+" WHERE status='enabled' ORDER BY id DESC LIMIT 1",Long.class));
       }
-      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1).put("costPrice",10);
+      payload.put("lengthMm",3000).put("widthMm",1500).put("thicknessMm",20).put("stock",1);
     } else {
       payload.put("categoryId","finished-products".equals(resource)?99091:99092).put("sku","BATCH-"+COUNTER.incrementAndGet()).put("videoMediaId",asset("video/webm")).put("detail","<p>批量上架资料</p>");
       payload.putArray("attributes"); payload.putArray("markupPrices");
-      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",quantity).put("allowOversell",allowOversell).put("costPrice",10);
+      payload.putArray("variants").addObject().put("variantLabel","单规格").put("displayMode","single").put("stock",quantity).put("allowOversell",allowOversell);
     }
     if (!"slabs".equals(resource)) { com.zdm.platform.support.ProductAttributeVersionFixtures.bind(jdbc,json,payload); }
     var response=mvc.perform(post("/api/admin/"+resource).contentType("application/json").content(json.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse();
     JsonNode data=json.readTree(response.getContentAsByteArray());
     assertThat(data.path("code").asInt()).as(data.toString()).isZero();
-    long id = data.path("data").path("id").asLong();
+    var product = data.path("data");
+    long id = product.path("id").asLong();
+    var prices = json.createObjectNode();
+    boolean slab = "slabs".equals(resource);
+    if (slab) {
+      prices.put("costPrice", 10);
+    } else {
+      prices.putArray("variants").addObject().put("skuId", product.at("/variants/0/id").asLong()).put("costPrice", 10);
+    }
+    mvc.perform(put("/api/admin/" + resource + "/" + id + (slab ? "/source-cost" : "/source-costs"))
+        .contentType("application/json").content(json.writeValueAsBytes(prices))).andExpect(status().isOk());
+    var result = batches.shelf(resource, List.of(id), versions(resource, id));
+    assertThat(result.successCount()).as(result.toString()).isOne();
     return id;
   }
 

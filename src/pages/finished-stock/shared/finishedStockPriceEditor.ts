@@ -45,7 +45,7 @@ export const useFinishedStockPriceEditor = (
       const editor = row.markupPrices[configuration.id];
       const cost = decimalNumber(row.cost);
       const coefficient = decimalNumber(editor?.coefficient);
-      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, coefficient).toFixed(2);
+      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, editor.exactCoefficient ?? coefficient).toFixed(2);
     });
   };
   const handleSpecCostChange = (row: SpecRow, value: unknown) => {
@@ -58,6 +58,15 @@ export const useFinishedStockPriceEditor = (
       return;
     }
     if (!isValidSpecPriceNumber(row.cost)) return;
+    // A cost change follows the current settings, falling back to the saved rate where unconfigured.
+    const guide = getGuideCoefficient();
+    if (guide != null) {
+      Object.assign(row, guideFields(guide));
+      row.guidePriceSource = 'auto';
+    }
+    for (const level of getPriceLevels()) {
+      if (level.configurationId && level.priceCoefficient != null) restoreSpecAutoPrice(row, level.id);
+    }
     syncAllSpecPricesByCost(row);
   };
   const handleSpecCoefficientChange = (

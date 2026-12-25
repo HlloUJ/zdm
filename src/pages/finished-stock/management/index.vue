@@ -330,7 +330,16 @@
                         </div>
                       </template>
                       <template #cost="{ row }">
-                        <span>{{ formatReadonlyPrice(row.cost) }}</span>
+                        <span v-if="row.removedSpec">{{ formatReadonlyPrice(row.cost) }}</span>
+                        <SpecPriceInput
+                          v-else
+                          v-model="row.cost"
+                          label="成本价"
+                          placeholder="请输入成本价"
+                          :submitted="submitAttempted"
+                          :server-error="priceFeedback.field(`skus.${row.skuId}.costPrice`).tips"
+                          @change="handleSpecCostChange(row, $event)"
+                        />
                         <InlineRemovedSpecAction v-if="row.removedSpec && !row.removedSpec.handled" :disabled="saving" @remove="stageRemoval(row.skuId)" />
                       </template>
                       <template
@@ -487,6 +496,17 @@
             ><t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text></template
           >
           <div class="batch-field-grid">
+            <t-form-item label="成本价">
+              <SpecPriceInput
+                v-model="batchFillForm.cost"
+                form-layout
+                placeholder="请输入成本价"
+                label="成本价"
+                optional
+                :submitted="batchFillSubmitted"
+                @change="handleBatchCostChange"
+              />
+            </t-form-item>
             <t-form-item label="指导价">
               <div class="price-pair wide">
                 <SpecPriceInput
@@ -912,7 +932,7 @@ function specPriceDraft(row: SpecRow) {
     return trimmed && Number.isFinite(numeric) ? numeric : trimmed;
   };
   return JSON.stringify([
-    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,
+    normalize(row.cost), normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,
     Object.entries(row.markupPrices).map(([id, price]) => [
       id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,
     ]),
@@ -1069,7 +1089,6 @@ const createEmptyProductForm = (): ProductForm => ({
   detail: '',
   totalStock: 0,
   merchantCode: '',
-  shelfNow: 'later',
 });
 const productForm = reactive<ProductForm>(createEmptyProductForm());
 const createEmptyBatchFillForm = (): BatchFillForm => ({
@@ -1472,7 +1491,7 @@ const salesSpecRows = computed<SpecRow[]>(() => {
 });
 const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumns: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'cost', title: '成本价' },
+    { colKey: 'cost', title: requiredColumnTitle('成本价') },
     { colKey: 'guide', title: requiredColumnTitle('指导价') },
     ...productPriceLevels.value.map((item) => ({
       colKey: `markup-${item.id}`,
@@ -1671,7 +1690,6 @@ const openFormPage = (row: StockItem) => {
     productForm.merchantCode = row.code;
     productForm.totalStock = row.stock;
     productForm.supplier = row.supplier;
-    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';
     productForm.detail = row.detail;
     row.attributes.forEach((attribute) => {
       productForm[`attribute_${attribute.attributeId}`] = attribute.value;
@@ -1709,6 +1727,8 @@ const closeFormPage = () => {
 
 const {
   decimalNumber,
+  handleSpecCostChange,
+  handleBatchCostChange,
   handleSpecCoefficientChange,
   handleSpecPriceChange,
   toggleGuidePriceSource,
@@ -1778,6 +1798,10 @@ const savePriceDrawer = () => {
       return;
     }
     const fillPrices = (row: SpecRow) => {
+      if (matchedIds.has(row.id) && !row.removedSpec && batchFillForm.cost &&
+          decimalNumber(row.cost) !== decimalNumber(batchFillForm.cost)) {
+        handleSpecCostChange(row, batchFillForm.cost);
+      }
       return matchedIds.has(row.id)
         ? {
             ...row,
@@ -1790,7 +1814,7 @@ const savePriceDrawer = () => {
               productPriceLevels.value.map((level) => {
                 const original = row.markupPrices[level.id];
                 const input = batchMarkupPrices.value[level.id];
-                const cost = decimalNumber(batchFillForm.cost || row.cost);
+                const cost = decimalNumber(row.cost);
                 const editor = { ...original };
                 if (input.coefficient || input.price) {
                   editor.priceSource = 'manual';
@@ -1802,14 +1826,13 @@ const savePriceDrawer = () => {
                   editor.price = input.price;
                   if (!input.coefficient && cost !== null && cost > 0)
                     editor.coefficient = supplyRate(Number(input.price), cost);
-                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {
+                } else if (input.coefficient && cost !== null && editor.coefficient) {
                   editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);
                 }
                 return [level.id, editor];
               }),
             ),
-            cost: batchFillForm.cost || row.cost,
-            ...batchGuideFields(row, batchFillForm),
+            ...batchGuideFields(row, { ...batchFillForm, cost: '' }),
             quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;
@@ -1896,6 +1919,7 @@ const priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () 
   pricingRows.value.flatMap(row => {
     const prefix = `skus.${row.skuId}`;
     return [
+      [`${prefix}.costPrice`, row.cost],
       [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],
       ...Object.entries(row.markupPrices).flatMap(([id, price]) => [
         [`${prefix}.markupPrices.${id}.priceCoefficient`, price.coefficient], [`${prefix}.markupPrices.${id}.price`, price.price],
@@ -1923,6 +1947,7 @@ const submitProductForm = async () => {
   try {
     upsertStockItem(await pricingApi.save(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
+      expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),
       expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
     }));

@@ -141,6 +141,10 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
       identity("supply-chain", "all", "supply-chain.slab-management." + state[1] + ".edit");
       mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
           .content("{\"costPrice\":21,\"name\":\"夹带名称\"}"))
+          .andExpect(status().isForbidden());
+      identity("supply-chain", "all", "supply-chain.slab-pricing.all.view", "supply-chain.slab-pricing.all.price");
+      mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
+          .content("{\"costPrice\":21,\"name\":\"夹带名称\"}"))
           .andExpect(status().isOk());
       assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_inventory WHERE id=99601", BigDecimal.class))
           .isEqualByComparingTo("21");
@@ -149,18 +153,18 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     }
     jdbc.update("UPDATE slab_inventory SET source_status='recycle' WHERE id=99601");
     sqlSession.clearCache();
-    identity("supply-chain", "all", "supply-chain.slab-management.recycle.edit");
+    identity("supply-chain", "all", "supply-chain.slab-pricing.all.view", "supply-chain.slab-pricing.all.price");
     mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
         .content("{\"costPrice\":22}"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isForbidden());
     assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_inventory WHERE id=99601", BigDecimal.class))
         .isEqualByComparingTo("21");
     jdbc.update("UPDATE slab_inventory SET source_status='soldOut' WHERE id=99601");
     sqlSession.clearCache();
-    identity("supply-chain", "all", "supply-chain.slab-management.sold-out.edit");
+    identity("supply-chain", "all", "supply-chain.slab-pricing.all.view", "supply-chain.slab-pricing.all.price");
     mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
         .content("{\"costPrice\":22}"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isForbidden());
   }
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
@@ -451,7 +455,7 @@ class SlabCollaborationApiTest extends SpringContainerTestSupport {
     mvc.perform(get("/api/admin/slabs/99601")).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.effectiveStatus").value(state));
     mvc.perform(put("/api/admin/slabs/99601/source-cost").contentType("application/json")
-            .content("{\"costPrice\":99}")).andExpect(status().isBadRequest());
+            .content("{\"costPrice\":99}")).andExpect(status().isForbidden());
     mvc.perform(put("/api/admin/slabs/99601").contentType("application/json")
             .content("{\"name\":\"不得恢复\",\"stock\":1,\"blockNo\":\"HL-001\"}"))
         .andExpect(status().isBadRequest());

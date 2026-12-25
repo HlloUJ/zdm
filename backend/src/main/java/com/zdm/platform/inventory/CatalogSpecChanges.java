@@ -737,7 +737,7 @@ public class CatalogSpecChanges {
       variant.put("displayMode", mode);
       variant.put("variantLabel", Objects.toString(draft.variantLabel(), ""));
       variant.put("stock", draft.stock());
-      variant.put("costPrice", draft.costPrice());
+      variant.putNull("costPrice");
       var attributes = draft.salesAttributes() == null ? Map.<String,String>of() : draft.salesAttributes();
       var attributeNames = archive.putObject("attributeNames");
       attributes.keySet().forEach(key -> {
@@ -775,7 +775,7 @@ public class CatalogSpecChanges {
             + "sku_order,spec_deleted,deleted_snapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,TRUE,?)",
             id, product, Objects.toString(draft.variantLabel(), ""), mode, draft.material(), draft.lengthValue(),
             draft.color(), draft.sizeValue(), json.valueToTree(attributes).toString(),
-            groupIds.isEmpty() ? null : json.valueToTree(groupIds).toString(), draft.costPrice(), order,
+            groupIds.isEmpty() ? null : json.valueToTree(groupIds).toString(), null, order,
             archive.toString());
       });
       variant.remove("specImage");

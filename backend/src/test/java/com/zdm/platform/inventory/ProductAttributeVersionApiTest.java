@@ -67,7 +67,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
         {"categoryId":99010,"supplierId":99010,"name":"版本商品","detail":"<p>版本资料</p>","status":"warehouse",
          "templateVersionId":99011,"templateRevision":2,"attributeDisplayOrder":{"product":["53"],"sales":["attribute_57"]},
          "attributes":[{"attributeId":53,"attributeName":"历史数字","value":"12"}],
-         "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_57":"旧选项"},"stock":3,"costPrice":10}]}
+         "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_57":"旧选项"},"stock":3}]}
         """);
     for(String type:List.of("image/png","video/webm")) {
       var result=mvc.perform(multipart(endpoint(scope)+"/media").file(new MockMultipartFile("file","fixture",type,new byte[]{1,2,3}))).andExpect(status().isOk()).andReturn();
@@ -82,6 +82,12 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     variants.add(((ObjectNode) variants.get(0)).deepCopy().put("variantLabel", "将删除的规格"));
     var original = create(scope, request);
     long id = original.path("id").asLong();
+    var prices = json.createObjectNode();
+    var costs = prices.putArray("variants");
+    costs.addObject().put("skuId", original.at("/variants/0/id").asLong()).put("costPrice", 10);
+    costs.addObject().put("skuId", original.at("/variants/1/id").asLong()).put("costPrice", 11);
+    mvc.perform(put(endpoint(scope) + "/{id}/source-costs", id).contentType("application/json")
+        .content(json.writeValueAsBytes(prices))).andExpect(status().isOk());
     jdbc.update("UPDATE " + scope + "_products SET first_shelved=TRUE, operations_deleted=FALSE WHERE id=?", id);
     var remove = original.deepCopy();
     var archived = (ObjectNode) ((com.fasterxml.jackson.databind.node.ArrayNode) remove.path("variants")).remove(1);
@@ -94,7 +100,7 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
     var restored = updateSource(scope, id, removed, 1);
     var restoredSku = restored.path("variants").get(1);
     assertThat(restoredSku.path("id").asLong()).isEqualTo(archivedId);
-    assertThat(restoredSku.path("costPrice").decimalValue()).isEqualByComparingTo("19");
+    assertThat(restoredSku.path("costPrice").decimalValue()).isEqualByComparingTo("11");
     assertThat(restoredSku.path("stock").asInt()).isEqualTo(4);
     assertThat(restored.path("specChanges").size()).isZero();
     assertThat(jdbc.queryForObject("SELECT spec_deleted FROM " + scope + "_product_variants WHERE id=?", Boolean.class, archivedId)).isFalse();

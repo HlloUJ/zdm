@@ -12,7 +12,6 @@ const form = {
   name: '测试商品',
   supplier: '测试供应商',
   detail: '<p>详情</p>',
-  shelfNow: 'later',
 } as ProductForm;
 const row = {
   id: 1,
@@ -40,7 +39,17 @@ const validSupplyInput: FinishedStockValidationInput = {
 };
 
 describe('finished stock form validation across clients', () => {
-  it('keeps supply-chain cost rules separate from admin guide-price rules', () => {
+  it('requires cost only when pricing, distinguishing a blank from zero', () => {
+    const blank = { ...row, cost: '', guide: '0', guideCoefficient: '2' };
+    const product = { ...validSupplyInput, specRows: [blank] };
+    expect(finishedStockFormIssue(product)).toBeNull();
+    expect(finishedStockFormIssue({ ...product, editingProduct: true })).toBeNull();
+    const pricing = { ...product, operationsEdit: true, client: 'admin' as const };
+    expect(finishedStockFormIssue(pricing)?.message).toContain('成本价');
+    expect(finishedStockFormIssue({ ...pricing, specRows: [{ ...blank, cost: '0' }] })).toBeNull();
+  });
+
+  it('keeps product validation separate from guide-price rules', () => {
     expect(finishedStockFormIssue(validSupplyInput)).toBeNull();
     expect(
       finishedStockFormIssue({

@@ -514,21 +514,6 @@
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                         </div>
                       </template>
-                      <template #cost="{ row }">
-                        <span v-if="row.removedSpec" class="spec-readonly-cell">{{
-                          historicalSpecPrice(row.cost, row.removedSpec)
-                        }}</span>
-                        <SpecPriceInput
-                          v-else
-                          v-model="row.cost"
-                          class="decimal-input"
-                          placeholder="请输入价格"
-                          label="价格"
-                          :submitted="specSubmitted && !isValidSourceSpecCost(row, editingProduct)"
-                          :validation-deferred="newSpecsAwaitingSubmit"
-                          @change="handleSpecCostChange(row, $event)"
-                        />
-                      </template>
                       <template #allowOversell="{ row }">
                         <span v-if="row.removedSpec" class="spec-readonly-cell">{{ row.allowOversell ? '是' : '否' }}</span>
                         <OversellChoice v-else v-model="row.allowOversell" :label="row.specText || [row.color, row.size].join(' ')" />
@@ -601,17 +586,6 @@
                 </t-form-item>
                 <t-form-item label="总库存">
                   <t-input-number :model-value="totalStock" theme="normal" :min="0" disabled />
-                </t-form-item>
-                <t-form-item
-                  v-if="formPageMode === 'create' && canSetShelfStatus"
-                  label="上架"
-                  v-bind="requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)"
-                  required-mark
-                >
-                  <t-radio-group v-model="productForm.shelfNow">
-                    <t-radio value="now">立刻上架</t-radio>
-                    <t-radio value="later">暂不上架</t-radio>
-                  </t-radio-group>
                 </t-form-item>
               </t-form>
             </AdminSectionCard>
@@ -951,18 +925,6 @@
             <t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text>
           </template>
           <div class="batch-field-grid">
-            <t-form-item label="成本价">
-              <SpecPriceInput
-                v-model="batchFillForm.cost"
-                form-layout
-                placeholder="请输入价格"
-                label="价格"
-                optional
-                :submitted="batchFillSubmitted"
-                @change="handleBatchCostChange"
-              />
-            </t-form-item>
-
             <t-form-item label="数量">
               <DecimalInput
                 v-model="batchFillForm.quantity"
@@ -1154,14 +1116,12 @@ import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
-import { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';
+import { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';
 import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
-import { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';
 import { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';
 import {
   dimensionsWithRemovedSpecs,
-  historicalSpecPrice,
   mergeRemovedSpecRows,
   removedSpecRowAttributes,
   removedSpecRowClass,
@@ -1203,12 +1163,10 @@ import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';
 import ProductRichEditor from '@/components/ProductRichEditor.vue';
-import SpecPriceInput from '../management/components/SpecPriceInput.vue';
 import FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
-import { isValidSpecPriceNumber } from '../management/priceValidation';
 import { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';
 import { resetProductForm } from '../management/productFormState';
 import {
@@ -1586,7 +1544,6 @@ const createEmptyProductForm = (): ProductForm => ({
   detail: '',
   totalStock: 0,
   merchantCode: '',
-  shelfNow: 'later',
 });
 const productForm = reactive<ProductForm>(createEmptyProductForm());
 const createEmptyBatchFillForm = (): BatchFillForm => ({
@@ -1951,7 +1908,6 @@ watch(activeTab, (tab) => {
 });
 const selectedKeySet = computed(() => new Set(selectedKeys.value));
 const formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));
-const canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));
 const totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));
 const detailMediaUploading = ref(false);
 const productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);
@@ -2109,7 +2065,6 @@ const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },
     { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
     { colKey: 'allowOversell', title: '允许超卖' },
   ];
@@ -2174,7 +2129,6 @@ const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
   if (!editingProduct.value) return widths;
   if (hasReactivatedSpecs.value) widths.set('specText', 192);
-  widths.set('cost', 120);
   widths.set('quantity', 120);
   for (const field of salesAttributeFields.value) {
     if (!displayLayeredFields.value.includes(field.key)) widths.set(field.key, field.type === 'select' ? 160 : 144);
@@ -2581,11 +2535,6 @@ const releasePendingProductMedia = (media: Pick<AdminMediaValue, 'mediaId'>) => 
   void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined);
 };
 const {
-  decimalNumber,
-  handleSpecCostChange,
-  handleBatchCostChange,
-} = useFinishedStockPriceEditor(() => [], batchFillForm, ref({}));
-const {
   specFormMode,
   specModeChanged,
   openSpecDialog: openSpecDraft,
@@ -2775,9 +2724,6 @@ const clearBatchFilterField = (field: BatchFilterField) => {
 const savePriceDrawer = () => {
   {
     batchFillSubmitted.value = true;
-    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {
-      return rejectFormSubmission(priceFormRoot.value);
-    }
     if (!batchQuantityValid.value) {
       return rejectFormSubmission(priceFormRoot.value);
     }
@@ -2802,22 +2748,6 @@ const savePriceDrawer = () => {
         ? {
             ...row,
             ...attributes,
-            cost: batchFillForm.cost || row.cost,
-            guideCoefficient:
-              batchFillForm.guideCoefficient ||
-              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0
-                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)
-                : row.guideCoefficient),
-            guide:
-              batchFillForm.guide ||
-              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&
-              decimalNumber(batchFillForm.cost || row.cost) !== null &&
-              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null
-                ? (
-                    Number(batchFillForm.cost || row.cost) *
-                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)
-                  ).toFixed(2)
-                : row.guide),
             quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;
@@ -3071,7 +3001,7 @@ const submitProductForm = async () => {
     } else {
       const created = await createFinishedProduct({
         ...payload,
-        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',
+        status: 'warehouse',
       });
       upsertStockItem(created);
     }

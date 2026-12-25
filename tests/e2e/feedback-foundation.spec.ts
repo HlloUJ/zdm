@@ -84,15 +84,7 @@ async function submitSlabProduct(page: Page) {
     .filter({ hasText: '大板编号' })
     .getByRole('textbox')
     .fill('SLAB-PUBLISH-E2E');
-  const costInput = productDialog.locator('.t-form-item__cost').getByRole('textbox').last();
-  await costInput.fill('100');
-  await costInput.press('Tab');
-  const partnerRows = productDialog.locator('.price-editor__row').filter({ hasNotText: /成本价|指导价/ });
-  for (let index = 0; index < (await partnerRows.count()); index += 1) {
-    const coefficientInput = partnerRows.nth(index).getByRole('textbox').first();
-    await coefficientInput.fill('0.8');
-    await coefficientInput.press('Tab');
-  }
+  await expect(productDialog.locator('.t-form-item__cost, .price-editor')).toHaveCount(0);
   await productDialog.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
 }
 
@@ -983,11 +975,8 @@ test('opens the file chooser directly, shows a thumbnail, and previews the uploa
   expect(unexpectedChoosers).toBe(0);
 });
 
-for (const scenario of [
-  { tab: '仓库中（1）', expectedStatus: 'warehouse', expectedTab: /仓库中/ },
-  { tab: '已上架（0）', expectedStatus: 'selling', expectedTab: /已上架/ },
-] as const) {
-  test(`publishes a slab into ${scenario.expectedStatus} from its current tab`, async ({ page }) => {
+for (const tab of ['仓库中（1）', '已上架（0）']) {
+  test(`publishes a slab into warehouse from ${tab}`, async ({ page }) => {
     await page.route('**/api/admin/slabs/form-options', async (route) => {
       await route.fulfill({
         contentType: 'application/json',
@@ -1041,7 +1030,7 @@ for (const scenario of [
       expect(payload).not.toHaveProperty('markupPrices');
       expect(payload).not.toHaveProperty('guidePrice');
       expect(payload).not.toHaveProperty('guidePriceCoefficient');
-      expect(payload.costPrice).toBeGreaterThan(0);
+      expect(payload).not.toHaveProperty('costPrice');
       expect(payload.areaSquareMeter).toBe(
         Number(((Number(payload.lengthMm) * Number(payload.widthMm)) / 1_000_000).toFixed(2)),
       );
@@ -1057,21 +1046,17 @@ for (const scenario of [
 
     await setMockBusinessClient(page, 'supply-chain');
     await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
-    await page.getByText(scenario.tab, { exact: true }).click();
+    await page.getByText(tab, { exact: true }).click();
     await page.getByRole('button', { name: '发布商品', exact: true }).click();
-    await expect(page.getByRole('radio', { name: '暂不上架', exact: true })).toBeChecked();
-    if (scenario.expectedStatus === 'selling') {
-      await page.getByRole('link', { name: '销售信息', exact: true }).click();
-      await page.locator('.slab-publish-page .t-radio').filter({ hasText: '立刻上架' }).click();
-    }
+    await expect(page.getByRole('radio', { name: /暂不上架|立刻上架/ })).toHaveCount(0);
     const createRequest = page.waitForRequest(
       (request) => request.method() === 'POST' && request.url().endsWith('/api/admin/slabs'),
     );
     await submitSlabProduct(page);
     await createRequest;
 
-    expect(submittedStatus).toBe(scenario.expectedStatus);
-    await expect(page.locator('.status-tabs .t-tabs__nav-item.t-is-active')).toContainText(scenario.expectedTab);
+    expect(submittedStatus).toBe('warehouse');
+    await expect(page.locator('.status-tabs .t-tabs__nav-item.t-is-active')).toContainText('仓库中');
   });
 }
 
@@ -1092,7 +1077,7 @@ test('leaves SKU blank for supply chain staff when publishing a product', async 
   );
 });
 
-test('limits supply chain publishing to cost without requiring operations markup configurations', async ({ page }) => {
+test('publishes without a cost field or markup configurations', async ({ page }) => {
   await page.route('**/api/admin/slab-markup-configurations/options', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
@@ -1105,11 +1090,7 @@ test('limits supply chain publishing to cost without requiring operations markup
   const productDialog = page.locator('.slab-publish-page');
   await productDialog.getByRole('link', { name: '销售信息', exact: true }).click();
 
-  const costInput = productDialog.locator('.t-form-item__cost').getByRole('textbox').last();
-  await costInput.fill('100');
-  await costInput.press('Tab');
-  await expect(costInput).toHaveValue('100.00');
-  await expect(productDialog.locator('.t-form-item__cost').getByRole('textbox')).toHaveCount(1);
+  await expect(productDialog.locator('.t-form-item__cost')).toHaveCount(0);
   await expect(productDialog.locator('.price-editor')).toHaveCount(0);
   await expect(productDialog.locator('.price-editor__row').filter({ hasText: '指导价' })).toHaveCount(0);
   await expect(productDialog.locator('.price-editor__row').filter({ hasText: '1级' })).toHaveCount(0);

@@ -479,17 +479,6 @@
               label-width="100px"
               colon
             >
-              <t-form-item label="成本价" name="cost" v-bind="productErrors.field('costPrice')" required-mark>
-                <SpecPriceInput
-                  v-model="productForm.cost"
-                  label="成本价"
-                  form-layout
-                  placeholder="请输入成本价"
-                  :submitted="productPriceSubmitted"
-                  :disabled="readonlyProductFields"
-                  @change="handleCostChange"
-                />
-              </t-form-item>
               <div :class="isProductFormPage ? undefined : 'dialog-form-grid'">
                 <t-form-item label="供应商" name="supplier" required-mark>
                   <t-select
@@ -529,12 +518,6 @@
                   />
                 </t-form-item>
               </div>
-              <t-form-item v-if="productMode === 'create' && canSetShelfStatus" label="上架" required-mark>
-                <t-radio-group v-model="publishTargetStatus">
-                  <t-radio value="selling">立刻上架</t-radio>
-                  <t-radio value="warehouse">暂不上架</t-radio>
-                </t-radio-group>
-              </t-form-item>
             </t-form>
           </template>
         </SlabProductFormLayout>
@@ -942,7 +925,7 @@ import { rejectFormSubmission } from '@/utils/submitValidation';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
-import { fillSlabProductForm, formatPrice, formatRatio, toNumber } from '../shared/slabPageMapping';
+import { fillSlabProductForm, formatRatio, toNumber } from '../shared/slabPageMapping';
 import { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';
 import { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';
 import { useSlabOperationLogs } from '../shared/useSlabOperationLogs';
@@ -968,7 +951,6 @@ import {
 import { formatProductDateTime as formatDateTime } from '@/utils/formatProductDateTime';
 import SlabProductFormLayout from '../management/components/SlabProductFormLayout.vue';
 import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
-import SpecPriceInput from '@/pages/finished-stock/management/components/SpecPriceInput.vue';
 import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
@@ -1010,7 +992,6 @@ import {
   type SlabPayload,
   type SlabOperationLogRecord,
   type SlabOffShelfRecord,
-  type SlabPublishTargetStatus,
   type SlabPublisherType,
   type SlabPublishOptions,
   type SlabRecord,
@@ -1034,9 +1015,6 @@ type ConfirmType =
   | 'batchPurge'
   | 'clearRecycle';
 type UploadItemKey = 'main' | 'scan' | 'design' | 'video';
-type SalesNumberChangeContext = {
-  type?: string;
-};
 const activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
@@ -1074,16 +1052,13 @@ const loading = ref(false);
 const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const productDialogVisible = ref(false);
-const productPriceSubmitted = ref(false);
 const productPriceSession = ref(0);
 const productMode = ref<ProductMode>('create');
 const readonlyProductFields = computed(() => productMode.value === 'view');
 const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');
 const productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();
-const publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');
 const productTab = ref('images');
 const editingRowId = ref<number | null>(null);
-const canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));
 const productFormRef = ref<FormInstanceFunctions>();
 const salesFormRef = ref<FormInstanceFunctions>();
 const reasonFormRef = ref<FormInstanceFunctions>();
@@ -1484,7 +1459,6 @@ const cornerFields: {
 const salesPriceRows = computed(() =>
   buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),
 );
-const partnerPriceRows = computed(() => salesPriceRows.value);
 const { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(
   invalidMeasurementFields,
   cornerFields,
@@ -1627,28 +1601,8 @@ const toggleCurrentPage = (checked: boolean) => {
   }
   selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));
 };
-const calculateProductPrice = (configurationId: number) => {
-  const cost = toNumber(productForm.cost);
-  const editor = productForm.markupPrices[configurationId];
-  const ratio = toNumber(editor?.ratio ?? '');
-  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.ratio, 0)) return;
-  editor.price = formatPrice(cost * ratio);
-  clearSalesFieldError(`markupPrices.${configurationId}.price`);
-};
-const calculateGuidePrice = () => {
-  const cost = toNumber(productForm.cost);
-  const ratio = toNumber(productForm.guideRatio);
-  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;
-  productForm.guidePrice = formatPrice(cost * ratio);
-  clearSalesFieldError('guidePrice');
-};
-const recalculateProductPrices = () => {
-  calculateGuidePrice();
-  partnerPriceRows.value.forEach((item) => calculateProductPrice(item.id));
-};
 const initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {
   const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));
-  const cost = toNumber(productForm.cost);
   productForm.markupPrices = Object.fromEntries(
     salesPriceRows.value.map((item) => {
       const existing = existingById.get(item.id);
@@ -1657,11 +1611,7 @@ const initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {
         item.id,
         {
           ratio: ratio == null ? '' : formatRatio(ratio),
-          price: existing
-            ? String(existing.price)
-            : productMode.value === 'create' && cost && ratio != null
-              ? formatPrice(cost * ratio)
-              : '',
+          price: existing ? String(existing.price) : '',
           priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',
           sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,
         },
@@ -1739,7 +1689,6 @@ const resetProductForm = () => {
 };
 const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);
 const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
-  productPriceSubmitted.value = false;
   productPriceSession.value += 1;
   if (pendingUploadedMediaIds.size) {
     const staleMediaIds = [...pendingUploadedMediaIds];
@@ -1747,7 +1696,6 @@ const openProductDialog = (mode: ProductMode, row?: SlabItem) => {
     void Promise.allSettled(staleMediaIds.map((mediaId) => releaseTemporarySlabMedia(mediaId)));
   }
   productMode.value = mode;
-  publishTargetStatus.value = 'warehouse';
   productTab.value = mode === 'view' ? 'sales' : 'images';
   editingRowId.value = row?.id ?? null;
   resetProductForm();
@@ -1803,21 +1751,6 @@ const clearProductFieldError = (field: keyof ProductForm) => {
 const clearSalesFieldError = (field: string) => {
   salesFormRef.value?.clearValidate([field]);
 };
-const handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
-  if (context?.type === 'props') return;
-  if (String(productForm.cost ?? '').trim()) clearSalesFieldError('cost');
-  if (!String(productForm.cost ?? '').trim()) {
-    productForm.guidePrice = '';
-    clearSalesFieldError('guidePrice');
-    Object.entries(productForm.markupPrices).forEach(([configurationId, editor]) => {
-      editor.price = '';
-      clearSalesFieldError(`markupPrices.${configurationId}.price`);
-    });
-    return;
-  }
-  if (!isValidSalesNumber(productForm.cost, 0)) return;
-  recalculateProductPrices();
-};
 const handleMeasurementChange = (field: MeasurementField) => {
   const value = String(productForm[field] ?? '').trim();
   if (!value || isValidMeasurement(value, true)) {
@@ -1861,12 +1794,10 @@ const productErrors = useBoundServerFields(productDialogVisible, productLayoutRe
     designImageMediaId: uploadPreviews.design?.mediaId,
     videoMediaId: uploadPreviews.video?.mediaId,
     videoCoverMediaId: uploadPreviews.video?.coverMediaId,
-    costPrice: productForm.cost,
   } : {}),
  }), productErrorLocation);
 const mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };
 const handleProductSubmit = async () => {
-  productPriceSubmitted.value = true;
   if (productMode.value === 'view') {
     closeProductDialog();
     return;
@@ -1905,7 +1836,6 @@ const handleProductSubmit = async () => {
   const hasInvalidGuidePrice = false;
   const hasInvalidSalesInformation =
     !String(productForm.supplier ?? '').trim() ||
-    !isValidSalesNumber(productForm.cost, 0) ||
     !productForm.blockNo.trim() ||
     productForm.blockNo.trim().length > 100 ||
     hasInvalidSalesPrice ||
@@ -1950,7 +1880,6 @@ const handleProductSubmit = async () => {
     corner4LengthMm: productForm.corner4Length ? toNumber(productForm.corner4Length) : undefined,
     corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,
     areaSquareMeter: productAreaSquareMeter.value,
-    costPrice: toNumber(productForm.cost),
     guidePrice: undefined,
     guidePriceCoefficient: undefined,
     markupPrices: undefined,
@@ -1961,9 +1890,9 @@ const handleProductSubmit = async () => {
     if (productMode.value === 'edit' && editingItem) {
       upsertSlabItem(await updateSlab(editingItem.id, payload));
     } else {
-      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));
-      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;
-      paginations[publishTargetStatus.value].current = 1;
+      upsertSlabItem(await createSlab({ ...payload, status: 'warehouse' }));
+      if (activeTab.value !== 'all') activeTab.value = 'warehouse';
+      paginations.warehouse.current = 1;
     }
     pendingUploadedMediaIds.clear();
     closeProductDialog();

@@ -7098,6 +7098,84 @@
           "after": "  try {\n    await refreshPriceConfigurations();\n    const latest = await pricingApi.detail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
+          "after": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec\">{{ formatReadonlyPrice(row.cost) }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          label=\"成本价\"\n                          placeholder=\"请输入成本价\"\n                          :submitted=\"submitAttempted\"\n                          :server-error=\"priceFeedback.field(`skus.${row.skuId}.costPrice`).tips\"\n                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "          >\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"指导价\">\n              <div class=\"price-pair wide\">\n",
+          "after": "          >\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"成本价\">\n              <SpecPriceInput\n                v-model=\"batchFillForm.cost\"\n                form-layout\n                placeholder=\"请输入成本价\"\n                label=\"成本价\"\n                optional\n                :submitted=\"batchFillSubmitted\"\n                @change=\"handleBatchCostChange\"\n              />\n            </t-form-item>\n            <t-form-item label=\"指导价\">\n              <div class=\"price-pair wide\">\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  };\n  return JSON.stringify([\n    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n      id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,\n",
+          "after": "  };\n  return JSON.stringify([\n    normalize(row.cost), normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n      id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  totalStock: 0,\n  merchantCode: '',\n  shelfNow: 'later',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "after": "  totalStock: 0,\n  merchantCode: '',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价' },\n    { colKey: 'guide', title: requiredColumnTitle('指导价') },\n    ...productPriceLevels.value.map((item) => ({\n",
+          "after": "const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价') },\n    { colKey: 'guide', title: requiredColumnTitle('指导价') },\n    ...productPriceLevels.value.map((item) => ({\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n",
+          "after": "    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const {\n  decimalNumber,\n  handleSpecCoefficientChange,\n  handleSpecPriceChange,\n",
+          "after": "const {\n  decimalNumber,\n  handleSpecCostChange,\n  handleBatchCostChange,\n  handleSpecCoefficientChange,\n  handleSpecPriceChange,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    }\n    const fillPrices = (row: SpecRow) => {\n      return matchedIds.has(row.id)\n        ? {\n",
+          "after": "    }\n    const fillPrices = (row: SpecRow) => {\n      if (matchedIds.has(row.id) && !row.removedSpec && batchFillForm.cost &&\n          decimalNumber(row.cost) !== decimalNumber(batchFillForm.cost)) {\n        handleSpecCostChange(row, batchFillForm.cost);\n      }\n      return matchedIds.has(row.id)\n        ? {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n                const cost = decimalNumber(batchFillForm.cost || row.cost);\n                const editor = { ...original };\n                if (input.coefficient || input.price) {\n",
+          "after": "                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n                const cost = decimalNumber(row.cost);\n                const editor = { ...original };\n                if (input.coefficient || input.price) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n",
+          "after": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if (input.coefficient && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "              }),\n            ),\n            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "after": "              }),\n            ),\n            ...batchGuideFields(row, { ...batchFillForm, cost: '' }),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n",
+          "after": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.costPrice`, row.cost],\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
+          "after": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -7480,6 +7558,18 @@
           "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
           "before": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(0, mixed, true)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1), false)).toBe(false);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n",
           "after": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n});\n\nit('checks zero batch quantities against every matched SKU without overriding oversell', () => {\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(1, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(1))).toBe(false);\n  expect(validBatchQuantity(0, [row])).toBe(false);\n  expect(validBatchQuantity(0, mixed.map((item) => ({ ...item, allowOversell: true })))).toBe(true);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n"
+        },
+        {
+          "before": "  supplier: '测试供应商',\n  detail: '<p>详情</p>',\n  shelfNow: 'later',\n} as ProductForm;\nconst row = {\n",
+          "after": "  supplier: '测试供应商',\n  detail: '<p>详情</p>',\n} as ProductForm;\nconst row = {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "\ndescribe('finished stock form validation across clients', () => {\n  it('keeps supply-chain cost rules separate from admin guide-price rules', () => {\n    expect(finishedStockFormIssue(validSupplyInput)).toBeNull();\n    expect(\n",
+          "after": "\ndescribe('finished stock form validation across clients', () => {\n  it('requires cost only when pricing, distinguishing a blank from zero', () => {\n    const blank = { ...row, cost: '', guide: '0', guideCoefficient: '2' };\n    const product = { ...validSupplyInput, specRows: [blank] };\n    expect(finishedStockFormIssue(product)).toBeNull();\n    expect(finishedStockFormIssue({ ...product, editingProduct: true })).toBeNull();\n    const pricing = { ...product, operationsEdit: true, client: 'admin' as const };\n    expect(finishedStockFormIssue(pricing)?.message).toContain('成本价');\n    expect(finishedStockFormIssue({ ...pricing, specRows: [{ ...blank, cost: '0' }] })).toBeNull();\n  });\n\n  it('keeps product validation separate from guide-price rules', () => {\n    expect(finishedStockFormIssue(validSupplyInput)).toBeNull();\n    expect(\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -7624,6 +7714,36 @@
           "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
           "before": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[], allowOversell?: boolean) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => allowOversell ?? row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n",
           "after": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[]) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n"
+        },
+        {
+          "before": "  String(value ?? '').trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;\n\nconst publishedVariant = (row: SpecRow, product?: StockItem | null) =>\n  product?.firstShelved && row.skuId != null ? product.variants.find((variant) => variant.id === row.skuId) : undefined;\n\nexport function isValidSourceSpecCost(row: SpecRow, product?: StockItem | null) {\n  const previous = publishedVariant(row, product);\n  return isValidSpecPriceNumber(row.cost) || (previous != null && previous.costPrice == null && !row.cost.trim());\n}\n\nexport function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {\n  if (isPositiveIntegerQuantity(row.quantity)) return true;\n",
+          "after": "  String(value ?? '').trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;\n\nexport function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {\n  if (isPositiveIntegerQuantity(row.quantity)) return true;\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "\nexport function isOperationsSpecPriceComplete(row: SpecRow, priceLevelIds: number[]) {\n  return isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)\n    && priceLevelsComplete(row, priceLevelIds);\n}\n",
+          "after": "\nexport function isOperationsSpecPriceComplete(row: SpecRow, priceLevelIds: number[]) {\n  return isValidSpecPriceNumber(row.cost) && isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)\n    && priceLevelsComplete(row, priceLevelIds);\n}\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  if (input.operationsEdit) {\n    const valid = specRows.length > 0 && specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];\n  }\n  const reactivatedRows = specRows.filter((row) => row.reactivatedFromSkuId != null);\n",
+          "after": "  if (input.operationsEdit) {\n    const valid = specRows.length > 0 && specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));\n    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的成本价、指导价和合伙人价格' }];\n  }\n  const reactivatedRows = specRows.filter((row) => row.reactivatedFromSkuId != null);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    }\n  }\n  const pricesComplete = specRows.every(\n    (row) =>\n      (client === 'supply-chain' ? isValidSourceSpecCost(row, input.previousProduct) : isValidSpecPriceNumber(row.cost)) &&\n      (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&\n      priceLevelsComplete(row, priceLevelIds),\n  );\n  const missingAttribute = input.attributeFields.find(\n    (field) =>\n",
+          "after": "    }\n  }\n  const pricesComplete = client === 'supply-chain' ||\n    specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));\n  const missingAttribute = input.attributeFields.find(\n    (field) =>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "      valid: pricesComplete,\n      tab: 'sales',\n      message: client === 'admin' ? '请完善每条规格的成本价和指导价' : '请完善每条规格的成本价',\n    },\n    { valid: client !== 'admin' || Boolean(input.form.shelfNow), tab: 'sales', message: '请选择上架方式' },\n  ];\n  return [\n",
+          "after": "      valid: pricesComplete,\n      tab: 'sales',\n      message: '请完善每条规格的成本价和指导价',\n    },\n  ];\n  return [\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -7834,6 +7954,12 @@
           "after": "    {\n      coefficient: string;\n      exactCoefficient?: number;\n      price: string;\n      priceSource?: 'auto' | 'manual';\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "  totalStock: number;\n  merchantCode: string;\n  shelfNow: 'now' | 'later';\n  [key: string]: string | number;\n}\n",
+          "after": "  totalStock: number;\n  merchantCode: string;\n  [key: string]: string | number;\n}\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -7978,6 +8104,24 @@
           "after": "        storeLevelName: level.name,\n        costPrice: Number(row.cost),\n        priceCoefficient: price.exactCoefficient ?? Number(price.coefficient),\n        price: Number(price.price),\n        priceSource: price.priceSource,\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    color: row.color || undefined,\n    sizeValue: row.size || undefined,\n    costPrice: row.cost.trim() === '' ? null : Number(row.cost),\n    stock: row.quantity,\n    dimensionKeys,\n",
+          "after": "    color: row.color || undefined,\n    sizeValue: row.size || undefined,\n    costPrice: null,\n    stock: row.quantity,\n    dimensionKeys,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "        : hadSpecImages ? { specImage: null } : {};\n      const editable = {\n        costPrice: Number(row.cost),\n        stock: Number(row.quantity || 0),\n        allowOversell: row.allowOversell ?? previous?.allowOversell ?? false,\n      };\n      if (context.previousProduct?.firstShelved && previous) {\n        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;\n        const original = context.originalSpecRows?.find((item) => item.skuId === id);\n        const costUnchanged = !row.cost.trim()\n          || (original != null && (original.cost === row.cost || (Boolean(original.cost.trim()) && Number(original.cost) === editable.costPrice)));\n        const stockUnchanged = original ? original.quantity === row.quantity : row.quantity === stock;\n        const attributes = { ...salesAttributes };\n",
+          "after": "        : hadSpecImages ? { specImage: null } : {};\n      const editable = {\n        stock: Number(row.quantity || 0),\n        allowOversell: row.allowOversell ?? previous?.allowOversell ?? false,\n      };\n      if (context.previousProduct?.firstShelved && previous) {\n        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, stock } = previous;\n        const original = context.originalSpecRows?.find((item) => item.skuId === id);\n        const stockUnchanged = original ? original.quantity === row.quantity : row.quantity === stock;\n        const attributes = { ...salesAttributes };\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "          salesAttributes: attributes,\n          ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),\n          costPrice: costUnchanged ? costPrice : editable.costPrice,\n          stock: stockUnchanged ? stock : editable.stock,\n          allowOversell: editable.allowOversell,\n",
+          "after": "          salesAttributes: attributes,\n          ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),\n          stock: stockUnchanged ? stock : editable.stock,\n          allowOversell: editable.allowOversell,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -8062,6 +8206,18 @@
           "after": "  const handleBatchCoefficientChange = (coefficientField: DecimalField, priceField: DecimalField, value: unknown) => {\n    batchFillForm[coefficientField] = String(value ?? '');\n    if (!batchFillForm.cost && batchFillForm[coefficientField]) batchFillForm[priceField] = '';\n    syncBatchPriceByCoefficient(coefficientField, priceField);\n  };\n  const handleBatchPriceChange = (priceField: DecimalField, coefficientField: DecimalField, value: unknown) => {\n    batchFillForm[priceField] = String(value ?? '');\n    if (!batchFillForm.cost && batchFillForm[priceField]) batchFillForm[coefficientField] = '';\n    syncBatchCoefficientByPrice(priceField, coefficientField);\n  };\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "      const cost = decimalNumber(row.cost);\n      const coefficient = decimalNumber(editor?.coefficient);\n      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, coefficient).toFixed(2);\n    });\n  };\n",
+          "after": "      const cost = decimalNumber(row.cost);\n      const coefficient = decimalNumber(editor?.coefficient);\n      if (editor && cost !== null && coefficient !== null) editor.price = guideAmount(cost, editor.exactCoefficient ?? coefficient).toFixed(2);\n    });\n  };\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    }\n    if (!isValidSpecPriceNumber(row.cost)) return;\n    syncAllSpecPricesByCost(row);\n  };\n",
+          "after": "    }\n    if (!isValidSpecPriceNumber(row.cost)) return;\n    // A cost change follows the current settings, falling back to the saved rate where unconfigured.\n    const guide = getGuideCoefficient();\n    if (guide != null) {\n      Object.assign(row, guideFields(guide));\n      row.guidePriceSource = 'auto';\n    }\n    for (const level of getPriceLevels()) {\n      if (level.configurationId && level.priceCoefficient != null) restoreSpecAutoPrice(row, level.id);\n    }\n    syncAllSpecPricesByCost(row);\n  };\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -14766,6 +14922,84 @@
           "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    pricingColumn,\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                        </div>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost, row.removedSpec)\n                        }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          class=\"decimal-input\"\n                          placeholder=\"请输入价格\"\n                          label=\"价格\"\n                          :submitted=\"specSubmitted && !isValidSourceSpecCost(row, editingProduct)\"\n                          :validation-deferred=\"newSpecsAwaitingSubmit\"\n                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                      </template>\n                      <template #allowOversell=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.allowOversell ? '是' : '否' }}</span>\n",
+          "after": "                        </div>\n                      </template>\n                      <template #allowOversell=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.allowOversell ? '是' : '否' }}</span>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"formPageMode === 'create' && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\">立刻上架</t-radio>\n                    <t-radio value=\"later\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n",
+          "after": "                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n              </t-form>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"成本价\">\n              <SpecPriceInput\n                v-model=\"batchFillForm.cost\"\n                form-layout\n                placeholder=\"请输入价格\"\n                label=\"价格\"\n                optional\n                :submitted=\"batchFillSubmitted\"\n                @change=\"handleBatchCostChange\"\n              />\n            </t-form-item>\n\n            <t-form-item label=\"数量\">\n              <DecimalInput\n",
+          "after": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"数量\">\n              <DecimalInput\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport {\n  dimensionsWithRemovedSpecs,\n  historicalSpecPrice,\n  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport {\n  dimensionsWithRemovedSpecs,\n  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport { isValidSpecPriceNumber } from '../management/priceValidation';\nimport { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';\nimport { resetProductForm } from '../management/productFormState';\n",
+          "after": "import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';\nimport { resetProductForm } from '../management/productFormState';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  totalStock: 0,\n  merchantCode: '',\n  shelfNow: 'later',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "after": "  totalStock: 0,\n  merchantCode: '',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n",
+          "after": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n  for (const field of salesAttributeFields.value) {\n",
+          "after": "  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('quantity', 120);\n  for (const field of salesAttributeFields.value) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "};\nconst {\n  decimalNumber,\n  handleSpecCostChange,\n  handleBatchCostChange,\n} = useFinishedStockPriceEditor(() => [], batchFillForm, ref({}));\nconst {\n  specFormMode,\n  specModeChanged,\n",
+          "after": "};\nconst {\n  specFormMode,\n  specModeChanged,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  {\n    batchFillSubmitted.value = true;\n    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n",
+          "after": "  {\n    batchFillSubmitted.value = true;\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "            ...row,\n            ...attributes,\n            cost: batchFillForm.cost || row.cost,\n            guideCoefficient:\n              batchFillForm.guideCoefficient ||\n              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0\n                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)\n                : row.guideCoefficient),\n            guide:\n              batchFillForm.guide ||\n              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&\n              decimalNumber(batchFillForm.cost || row.cost) !== null &&\n              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null\n                ? (\n                    Number(batchFillForm.cost || row.cost) *\n                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)\n                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "after": "            ...row,\n            ...attributes,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n",
+          "after": "      const created = await createFinishedProduct({\n        ...payload,\n        status: 'warehouse',\n      });\n      upsertStockItem(created);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -19340,6 +19574,48 @@
           "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <span>{{\n                    productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'\n                  }}</span>\n                  <span />\n                </div>\n",
+          "after": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <SpecPriceInput\n                    v-model=\"productForm.cost\"\n                    label=\"成本价\"\n                    placeholder=\"请输入成本价\"\n                    :submitted=\"productPriceSubmitted\"\n                    :server-error=\"productErrors.field('costPrice').tips\"\n                    @change=\"handleCostChange\"\n                  />\n                  <span />\n                </div>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst reasonFormRef = ref<FormInstanceFunctions>();\n",
+          "after": "const productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst originalPricingItem = ref<SlabItem>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst reasonFormRef = ref<FormInstanceFunctions>();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  productTab.value = 'images';\n  editingRowId.value = row.id;\n  resetProductForm();\n  Object.keys(uploadPreviews).forEach((key) => {\n",
+          "after": "  productTab.value = 'images';\n  editingRowId.value = row.id;\n  originalPricingItem.value = row;\n  resetProductForm();\n  Object.keys(uploadPreviews).forEach((key) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  calculateGuidePrice();\n};\nconst handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "after": "  calculateGuidePrice();\n};\nconst handleCostChange = (value: string) => {\n  productForm.cost = value;\n  if (!value.trim()) {\n    productForm.guidePrice = '';\n    Object.values(productForm.markupPrices).forEach((price) => { price.price = ''; });\n    return;\n  }\n  if (!isValidSalesNumber(value, 0)) return;\n  if (guidePriceSettingCoefficient.value != null) {\n    productForm.guidePriceSource = 'auto';\n    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);\n  }\n  calculateGuidePrice();\n  for (const level of salesPriceRows.value) {\n    if (hasActivePriceConfiguration(level.id)) restoreProductAutoPrice(level.id);\n    else calculateProductPrice(level.id);\n  }\n};\nconst handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);\nconst productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  guidePrice: productForm.guidePrice,\n  guidePriceCoefficient: productForm.guideRatio,\n",
+          "after": "const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);\nconst productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  costPrice: productForm.cost,\n  guidePrice: productForm.guidePrice,\n  guidePriceCoefficient: productForm.guideRatio,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);\n  if (!editingItem) return;\n  const validPrices =\n",
+          "after": "const handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = originalPricingItem.value;\n  if (!editingItem) return;\n  const validPrices =\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "after": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, {\n      ...payload,\n      expectedCosts: { [editingItem.id]: editingItem.price.cost === '' ? null : Number(editingItem.price.cost) },\n    }));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -21491,6 +21767,114 @@
           "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "              colon\n            >\n              <t-form-item label=\"成本价\" name=\"cost\" v-bind=\"productErrors.field('costPrice')\" required-mark>\n                <SpecPriceInput\n                  v-model=\"productForm.cost\"\n                  label=\"成本价\"\n                  form-layout\n                  placeholder=\"请输入成本价\"\n                  :submitted=\"productPriceSubmitted\"\n                  :disabled=\"readonlyProductFields\"\n                  @change=\"handleCostChange\"\n                />\n              </t-form-item>\n              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item label=\"供应商\" name=\"supplier\" required-mark>\n",
+          "after": "              colon\n            >\n              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item label=\"供应商\" name=\"supplier\" required-mark>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"productMode === 'create' && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\">暂不上架</t-radio>\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n          </template>\n        </SlabProductFormLayout>\n",
+          "after": "                  />\n                </t-form-item>\n              </div>\n            </t-form>\n          </template>\n        </SlabProductFormLayout>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\n",
+          "after": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatRatio, toNumber } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import SlabProductFormLayout from '../management/components/SlabProductFormLayout.vue';\nimport PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';\nimport SpecPriceInput from '@/pages/finished-stock/management/components/SpecPriceInput.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "after": "import SlabProductFormLayout from '../management/components/SlabProductFormLayout.vue';\nimport PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  type SlabOperationLogRecord,\n  type SlabOffShelfRecord,\n  type SlabPublishTargetStatus,\n  type SlabPublisherType,\n  type SlabPublishOptions,\n",
+          "after": "  type SlabOperationLogRecord,\n  type SlabOffShelfRecord,\n  type SlabPublisherType,\n  type SlabPublishOptions,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  | 'clearRecycle';\ntype UploadItemKey = 'main' | 'scan' | 'design' | 'video';\ntype SalesNumberChangeContext = {\n  type?: string;\n};\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "after": "  | 'clearRecycle';\ntype UploadItemKey = 'main' | 'scan' | 'design' | 'video';\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const selectedKeys = ref<number[]>([]);\nconst productDialogVisible = ref(false);\nconst productPriceSubmitted = ref(false);\nconst productPriceSession = ref(0);\nconst productMode = ref<ProductMode>('create');\n",
+          "after": "const selectedKeys = ref<number[]>([]);\nconst productDialogVisible = ref(false);\nconst productPriceSession = ref(0);\nconst productMode = ref<ProductMode>('create');\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');\nconst productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();\nconst publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\n",
+          "after": "const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');\nconst productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n",
+          "after": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst calculateProductPrice = (configurationId: number) => {\n  const cost = toNumber(productForm.cost);\n  const editor = productForm.markupPrices[configurationId];\n  const ratio = toNumber(editor?.ratio ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.ratio, 0)) return;\n  editor.price = formatPrice(cost * ratio);\n  clearSalesFieldError(`markupPrices.${configurationId}.price`);\n};\nconst calculateGuidePrice = () => {\n  const cost = toNumber(productForm.cost);\n  const ratio = toNumber(productForm.guideRatio);\n  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;\n  productForm.guidePrice = formatPrice(cost * ratio);\n  clearSalesFieldError('guidePrice');\n};\nconst recalculateProductPrices = () => {\n  calculateGuidePrice();\n  partnerPriceRows.value.forEach((item) => calculateProductPrice(item.id));\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n  const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));\n  const cost = toNumber(productForm.cost);\n  productForm.markupPrices = Object.fromEntries(\n    salesPriceRows.value.map((item) => {\n",
+          "after": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n  const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));\n  productForm.markupPrices = Object.fromEntries(\n    salesPriceRows.value.map((item) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "        {\n          ratio: ratio == null ? '' : formatRatio(ratio),\n          price: existing\n            ? String(existing.price)\n            : productMode.value === 'create' && cost && ratio != null\n              ? formatPrice(cost * ratio)\n              : '',\n          priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',\n          sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,\n",
+          "after": "        {\n          ratio: ratio == null ? '' : formatRatio(ratio),\n          price: existing ? String(existing.price) : '',\n          priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',\n          sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);\nconst openProductDialog = (mode: ProductMode, row?: SlabItem) => {\n  productPriceSubmitted.value = false;\n  productPriceSession.value += 1;\n  if (pendingUploadedMediaIds.size) {\n",
+          "after": "const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);\nconst openProductDialog = (mode: ProductMode, row?: SlabItem) => {\n  productPriceSession.value += 1;\n  if (pendingUploadedMediaIds.size) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  }\n  productMode.value = mode;\n  publishTargetStatus.value = 'warehouse';\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n",
+          "after": "  }\n  productMode.value = mode;\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  salesFormRef.value?.clearValidate([field]);\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n  if (String(productForm.cost ?? '').trim()) clearSalesFieldError('cost');\n  if (!String(productForm.cost ?? '').trim()) {\n    productForm.guidePrice = '';\n    clearSalesFieldError('guidePrice');\n    Object.entries(productForm.markupPrices).forEach(([configurationId, editor]) => {\n      editor.price = '';\n      clearSalesFieldError(`markupPrices.${configurationId}.price`);\n    });\n    return;\n  }\n  if (!isValidSalesNumber(productForm.cost, 0)) return;\n  recalculateProductPrices();\n};\nconst handleMeasurementChange = (field: MeasurementField) => {\n  const value = String(productForm[field] ?? '').trim();\n",
+          "after": "  salesFormRef.value?.clearValidate([field]);\n};\nconst handleMeasurementChange = (field: MeasurementField) => {\n  const value = String(productForm[field] ?? '').trim();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    videoMediaId: uploadPreviews.video?.mediaId,\n    videoCoverMediaId: uploadPreviews.video?.coverMediaId,\n    costPrice: productForm.cost,\n  } : {}),\n }), productErrorLocation);\nconst mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };\nconst handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  if (productMode.value === 'view') {\n    closeProductDialog();\n",
+          "after": "    videoMediaId: uploadPreviews.video?.mediaId,\n    videoCoverMediaId: uploadPreviews.video?.coverMediaId,\n  } : {}),\n }), productErrorLocation);\nconst mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };\nconst handleProductSubmit = async () => {\n  if (productMode.value === 'view') {\n    closeProductDialog();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n",
+          "after": "  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,\n    areaSquareMeter: productAreaSquareMeter.value,\n    costPrice: toNumber(productForm.cost),\n    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n",
+          "after": "    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,\n    areaSquareMeter: productAreaSquareMeter.value,\n    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n    pendingUploadedMediaIds.clear();\n",
+          "after": "      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: 'warehouse' }));\n      if (activeTab.value !== 'all') activeTab.value = 'warehouse';\n      paginations.warehouse.current = 1;\n    }\n    pendingUploadedMediaIds.clear();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ],
       "approvedPlaceholderPatches": [

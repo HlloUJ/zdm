@@ -35,14 +35,6 @@ export interface FinishedStockValidationInput {
 export const isValidSpecQuantity = (value: unknown) =>
   String(value ?? '').trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
 
-const publishedVariant = (row: SpecRow, product?: StockItem | null) =>
-  product?.firstShelved && row.skuId != null ? product.variants.find((variant) => variant.id === row.skuId) : undefined;
-
-export function isValidSourceSpecCost(row: SpecRow, product?: StockItem | null) {
-  const previous = publishedVariant(row, product);
-  return isValidSpecPriceNumber(row.cost) || (previous != null && previous.costPrice == null && !row.cost.trim());
-}
-
 export function isValidSourceSpecQuantity(row: SpecRow, product?: StockItem | null) {
   if (isPositiveIntegerQuantity(row.quantity)) return true;
   if (row.quantity !== 0) return false;
@@ -63,7 +55,7 @@ function priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {
 }
 
 export function isOperationsSpecPriceComplete(row: SpecRow, priceLevelIds: number[]) {
-  return isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)
+  return isValidSpecPriceNumber(row.cost) && isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide)
     && priceLevelsComplete(row, priceLevelIds);
 }
 
@@ -72,7 +64,7 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
   const { client, specRows, priceLevelIds } = input;
   if (input.operationsEdit) {
     const valid = specRows.length > 0 && specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));
-    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的指导价和合伙人价格' }];
+    return valid ? [] : [{ kind: 'warning', message: '请完善每条规格的成本价、指导价和合伙人价格' }];
   }
   const reactivatedRows = specRows.filter((row) => row.reactivatedFromSkuId != null);
   if (input.specMode === 'single' && reactivatedRows.length) {
@@ -95,12 +87,8 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
       issues.push({ kind: 'error', message: '销售规格组合重复，请重新编辑规格' });
     }
   }
-  const pricesComplete = specRows.every(
-    (row) =>
-      (client === 'supply-chain' ? isValidSourceSpecCost(row, input.previousProduct) : isValidSpecPriceNumber(row.cost)) &&
-      (client !== 'admin' || (isValidSpecPriceNumber(row.guideCoefficient) && isValidSpecPriceNumber(row.guide))) &&
-      priceLevelsComplete(row, priceLevelIds),
-  );
+  const pricesComplete = client === 'supply-chain' ||
+    specRows.every((row) => isOperationsSpecPriceComplete(row, priceLevelIds));
   const missingAttribute = input.attributeFields.find(
     (field) =>
       field.required &&
@@ -162,9 +150,8 @@ export function finishedStockFormIssues(input: FinishedStockValidationInput): Fo
     {
       valid: pricesComplete,
       tab: 'sales',
-      message: client === 'admin' ? '请完善每条规格的成本价和指导价' : '请完善每条规格的成本价',
+      message: '请完善每条规格的成本价和指导价',
     },
-    { valid: client !== 'admin' || Boolean(input.form.shelfNow), tab: 'sales', message: '请选择上架方式' },
   ];
   return [
     ...issues,
