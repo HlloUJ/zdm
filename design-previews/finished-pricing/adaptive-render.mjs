@@ -45,7 +45,17 @@ try {
     '432913': [['边角处理', '圆角'], ['台面尺寸', '2200 × 900 mm']],
     '580172': [['盆型', '双盆'], ['柜体尺寸', '2000 × 600 mm'], ['柜体颜色', '烟熏橡木色']],
   };
-  const check = async (sku, salesCount, basicCount, sample) => {
+  const tableFields = ['桌面高度', '边型'];
+  const remainingSales = {
+    '283405': ['款式'],
+    '861205': tableFields,
+    '861207': tableFields,
+    '751081': ['盆内尺寸', '台面厚度', '挡水边高度', '龙头孔位', '下水孔径', '溢水孔', '侧边见光面'],
+    '432913': ['完成高度', '延伸方向'],
+    '580172': ['安装方式', '盆位', '台下盆开孔尺寸', '龙头预留孔位', '抽屉布局', '墙面收口及下水管避让方式', '选配件'],
+  };
+  const check = async (sku, basicCount, sample) => {
+    const salesCount = remainingSales[sku].length;
     await content.getByText('规格ID ' + sku, { exact: true }).waitFor();
     await settle();
     const current = await content.innerText();
@@ -58,11 +68,8 @@ try {
     assert.deepEqual(await summary.locator('.spec-pair').evaluateAll(pairs =>
       pairs.map(pair => Array.from(pair.children, el => el.textContent.trim()))), summaries[sku]);
     assert.deepEqual((await basic.locator('.field-label').allTextContents()).slice(0, 2), ['商品分类', '供应商']);
-    for (const [label, value] of summaries[sku]) {
-      assert.equal(await sales.getByText(label, { exact: true }).count(), 1);
-      assert.equal(await sales.getByText(value, { exact: true }).count(), 1);
-    }
-    assert.equal(await sales.locator('.field-label').count(), salesCount);
+    assert.deepEqual(await sales.locator('.field-label').allTextContents(), remainingSales[sku]);
+    assert.equal(await sales.locator('.field-value').count(), salesCount);
     assert.equal(await basic.locator('.field-label').count(), basicCount);
     assert.ok(await body.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollTop === 0));
     assert.ok(await content.locator('td').evaluateAll(cells => cells.every(el => el.scrollWidth <= el.clientWidth + 1)));
@@ -93,40 +100,40 @@ try {
 
   await page.goto(url('adaptive.html').href);
   console.log('Chromium', browser.version(), viewport);
-  await check('751081', 10, 6, '520 × 320 × 120 mm');
+  await check('751081', 6, '520 × 320 × 120 mm');
   assert.equal(await choices.count(), 5);
-  assert.equal(await sales.locator('tr').count(), 5);
+  assert.equal(await sales.locator('tr').count(), 4);
   await page.screenshot({ path: file('07-adaptive.png'), animations: 'disabled' });
   await zoom('751081', '商品首图');
   await select('餐桌');
-  await check('861205', 4, 8, '黑色交叉');
+  await check('861205', 8, '黑色交叉');
   await capture('medium');
   assert.ok(!/香槟金|单盆|盆体位置/.test(await content.innerText()));
   await zoom('861205', '规格图片');
   await select('中岛台');
-  await check('432913', 4, 18, '转角对纹');
+  await check('432913', 18, '转角对纹');
   assert.equal(await basic.getByText('0', { exact: true }).count(), 1);
   await select('浴室柜');
-  await check('580172', 10, 16, '双列四抽');
+  await check('580172', 16, '双列四抽');
   assert.equal(await basic.getByText('未填写', { exact: true }).count(), 1);
   assert.equal(await basic.locator('.field-value').filter({ hasText: '墙排管线' }).locator('..').getAttribute('colspan'), '3');
   assert.equal(await sales.locator('.field-value').filter({ hasText: '后侧按' }).locator('..').getAttribute('colspan'), '3');
   await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
   assert.ok(await body.evaluate(el => el.scrollTop > 0 && el.querySelector('.product-story').getBoundingClientRect().bottom <= innerHeight));
   await select('茶几');
-  await check('283405', 2, 5, 'Ø 800 mm');
+  await check('283405', 5, 'Ø 800 mm');
   assert.equal(await sales.locator('tr').count(), 1);
   assert.ok(await body.evaluate(el => el.scrollHeight === el.clientHeight));
   await capture('short');
-  console.log('五分类的 1 至 3 个规格维度、基础信息和销售信息顺序及字段数量、长值跨列、零值与未填、两种图片来源、放大及滚动复位均正常');
+  console.log('五分类的 1 至 3 个规格维度、基础信息顺序、销售信息去重及剩余字段顺序和数量、长值跨列、零值与未填、两种图片来源、放大及滚动复位均正常');
   await select('浴室柜');
   await page.setViewportSize({ ...viewport, height: 1260 });
-  await check('580172', 10, 16, '检修空间');
+  await check('580172', 16, '检修空间');
   assert.ok(await body.evaluate(el => el.scrollHeight === el.clientHeight));
   await capture('long');
   for (const width of [560, 375]) {
     await page.setViewportSize({ width, height: 812 });
-    await check('580172', 10, 16, '检修空间');
+    await check('580172', 16, '检修空间');
     assert.equal(await sales.locator('tr').first().locator('td').count(), width === 560 ? 2 : 1);
     assert.ok(await content.locator('.detail-ids > span').evaluateAll(nodes => nodes.every(n => n.offsetHeight < 30)));
   }
@@ -136,7 +143,7 @@ try {
   await settle();
   await page.locator('.toggle-screen').click();
   await page.locator('[aria-label="查看商品详情 861207"]').click();
-  await check('861207', 4, 8, '香槟金 U 形');
+  await check('861207', 8, '香槟金 U 形');
   assert.ok(!/黑色交叉|台下盆/.test(await content.innerText()));
   await drawer.getByRole('button', { name: '复制规格 ID 861207' }).click();
   await page.waitForFunction(() => window.copiedId === '861207');
@@ -144,7 +151,7 @@ try {
   await content.waitFor({ state: 'detached' });
   assert.ok(await page.locator('.sheet-board.expanded').isVisible());
   await page.goto(url('adaptive.html?page#432913').href);
-  await check('432913', 4, 18, '台面开孔数量');
+  await check('432913', 18, '台面开孔数量');
   assert.equal(await choices.count(), 0);
   assert.deepEqual([...errors], []);
   console.log('窄屏、全屏换行查看当前规格、复制及独立入口通过，无脚本与外部请求错误');

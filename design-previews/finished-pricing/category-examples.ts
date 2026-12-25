@@ -82,11 +82,12 @@ export function categoryFields(product: Product, labels: Record<string, string>)
     ...Object.entries(sku.salesAttributes).map(([key, value]) => ({ key, label: example?.labels?.[key] ?? labels[key] ?? key, value })),
     ...fields(example?.sales),
   ];
-  // The selected dimensions are ordered independently of the full sales table.
-  const dimensions = (example?.dimensions ?? []).map(key => sales.find(field => field.key === key)).filter(field => field != null);
+  // Keep the configured dimension order above and the remaining sales fields in their original order.
+  const dimensionKeys: string[] = example?.dimensions ?? [];
+  const dimensions = dimensionKeys.map(key => sales.find(field => field.key === key)).filter(field => field != null);
   return {
     dimensions: dimensions.length ? dimensions : [{ label: '', value: sku.variantLabel }],
-    sales,
+    sales: sales.filter(field => field.key === undefined || !dimensionKeys.includes(field.key)),
     basic: [
       { label: '商品分类', value: product.category },
       { label: '供应商', value: product.supplier },
