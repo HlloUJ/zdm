@@ -8,13 +8,20 @@ const source = new URL('review/06.html', import.meta.url).href;
 const browser = await chromium.launch({ headless: true });
 const errors = new Set();
 try {
-  const viewport = { width: 1600, height: 1000 };
+  const viewport = { width: 1745, height: 860 };
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, locale: 'zh-CN', reducedMotion: 'reduce' });
   page.setDefaultTimeout(4500);
   page.on('pageerror', e => errors.add(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.add(m.text().slice(0, 220)); });
   page.on('request', r => { if (/^https?:/.test(r.url())) errors.add(r.url().slice(0, 100)); });
   await page.context().setOffline(true);
+  // Record even unsuccessful attempts to switch the operating system's fullscreen mode.
+  await page.addInitScript(() => {
+    window.nativeFullscreenCalls = 0;
+    for (const [target, key] of [[Element.prototype, 'requestFullscreen'], [Document.prototype, 'exitFullscreen']]) {
+      target[key] = async () => { window.nativeFullscreenCalls++; };
+    }
+  });
   await mkdir(file('checks'), { recursive: true });
   async function settle() {
     await page.evaluate(async () => {
@@ -43,13 +50,35 @@ try {
       const box = sel => document.querySelector(sel).getBoundingClientRect();
       const first = box('[data-field="0"]');
       const td = document.querySelector('[data-field="0"]').closest('td').getBoundingClientRect();
+      const rate = document.querySelector('[data-field="0"]');
+      const amount = document.querySelector('[data-field="1"]');
+      const link = document.querySelector('.grid-box .t-link');
+      const action = link.closest('td').getBoundingClientRect();
+      const spacing = [link.getBoundingClientRect().left - action.left, action.right - link.getBoundingClientRect().right];
+      const font = sel => getComputedStyle(document.querySelector(sel));
+      const texts = document.querySelectorAll('.grid-box th, .grid-box .identity > *, .number, .sheet-value, .grid-box .t-link');
+      const sheet = box('.sheet-board');
       return {
+        native: window.nativeFullscreenCalls || !!document.fullscreenElement,
+        expanded: !!document.querySelector('.sheet-board.expanded'),
+        fillsPage: sheet.top === 0 && sheet.left === 0 && sheet.width === innerWidth && sheet.height === innerHeight,
+        sizes: [...new Set([...texts].map(el => getComputedStyle(el).fontSize))],
+        weights: [font('[data-product] > :first-child').fontWeight, font('[data-spec] > :first-child').fontWeight],
+        spacing: spacing.map(Math.round),
+        pair: rate.closest('td') === amount.closest('td') && rate.closest('td').querySelectorAll('.sheet-value').length === 2,
+        gap: amount.getBoundingClientRect().left - first.right,
         width: innerWidth, overflow: document.documentElement.scrollWidth - innerWidth,
         cell: [Math.round(first.width), Math.round(first.height)], td: [Math.round(td.width), Math.round(td.height)],
         last: Math.round(box('.grid-box .t-link').right), blank: document.querySelectorAll('.sheet-value.blank').length,
       };
     });
     console.log(name, JSON.stringify(stats));
+    assert.equal(stats.native, false);
+    assert.equal(stats.expanded, stats.fillsPage);
+    assert.deepEqual(stats.sizes, ['12px']);
+    assert.deepEqual(stats.weights, ['400', '600']);
+    assert.ok(stats.spacing.every(n => Math.abs(n - 16) <= 1));
+    assert.ok(stats.pair && stats.gap > 0 && stats.gap <= 8);
     assert.ok(stats.overflow <= 0 && stats.last <= stats.width && stats.cell[0] > 40 && stats.cell[1] > 32);
   }
   async function open() {
@@ -60,6 +89,20 @@ try {
   console.log('Chromium', browser.version());
   await open();
   await snapshot('06');
+  assert.equal(await page.locator('.sheet-info').count(), 0);
+  assert.equal(await page.locator('tbody td .price-pair').count(), 24);
+  assert.ok(await page.locator('tbody td .price-pair').evaluateAll(pairs => pairs.every(pair => {
+    const [rate, amount] = pair.children;
+    return pair.children.length === 2 && rate.getAttribute('aria-label').includes('系数') &&
+      amount.getAttribute('aria-label').includes('价格') &&
+      [rate, amount].every(el => getComputedStyle(el).backgroundColor === 'rgb(243, 243, 243)');
+  })));
+  assert.ok(await page.locator('.sheet-value.blank').evaluateAll(items =>
+    items.every(el => {
+      const style = getComputedStyle(el);
+      const [r, g, b] = style.outlineColor.match(/\d+/g).map(Number);
+      return style.outlineWidth === '1px' && r > g && r > b;
+    })));
   assert.deepEqual(await ids(), ['861207','861205','861201','751081','751078','751074','625028','625012','432913','432911','283405','283402']);
   assert.equal(await page.locator('[data-product]').count(), 5);
   assert.equal(await page.locator('.sheet-value.blank').count(), 8);
@@ -75,6 +118,11 @@ try {
   await page.locator('.sheet-board.expanded').waitFor();
   await page.getByRole('button', { name: '退出全屏' }).waitFor();
   await snapshot('06-full');
+  await page.locator('[aria-label="查看商品详情 861205"]').click();
+  await page.locator('.detail-view').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.detail-view').waitFor({ state: 'hidden' });
+  assert.ok(await page.locator('.sheet-board.expanded').isVisible());
   await toggle.click();
   await page.getByRole('button', { name: '全屏显示' }).waitFor();
   await page.locator('[aria-label="查看商品详情 861205"]').click();
@@ -126,7 +174,8 @@ try {
   await field(2, 1).click();
   for (const [key, r, c] of [
     ['ArrowDown', 3, 1], ['ArrowLeft', 3, 0], ['ArrowLeft', 3, 0], ['ArrowRight', 3, 1],
-    ['ArrowUp', 2, 1], ['Tab', 2, 2], ['Shift+Tab', 2, 1], ['Enter', 3, 1],
+    ['ArrowRight', 3, 2], ['ArrowUp', 2, 2], ['ArrowRight', 2, 3], ['ArrowDown', 3, 3],
+    ['ArrowLeft', 3, 2], ['ArrowLeft', 3, 1], ['ArrowUp', 2, 1], ['Tab', 2, 2], ['Shift+Tab', 2, 1], ['Enter', 3, 1],
   ]) {
     await page.keyboard.press(key);
     assert.ok(await active(r,c), key + ' ' + r + ' ' + c);
@@ -151,10 +200,13 @@ try {
   assert.ok(await active(3,1));
   await page.keyboard.press('ArrowDown');
   assert.ok(await active(4,1));
+  await page.mouse.move(2, 2);
   await snapshot('06-edit');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '全屏显示' }).waitFor();
   await settle();
+  assert.equal(await page.evaluate(() => window.nativeFullscreenCalls), 0);
+  assert.equal(await page.locator('.sheet-board.expanded').count(), 0);
   assert.equal(await values(3,1), '1475.00');
   assert.equal(await values(0,3), '2416.00');
   await filters.nth(1).click();

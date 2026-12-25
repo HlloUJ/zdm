@@ -68,8 +68,10 @@ function key(event: KeyboardEvent) {
 
 <style scoped>
 .sheet-value {
-  position: absolute;
-  inset: 0;
+  min-width: 0;
+  height: var(--td-comp-size-l);
+  background: var(--td-bg-color-secondarycontainer);
+  border-radius: var(--td-radius-small);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -83,7 +85,7 @@ function key(event: KeyboardEvent) {
   scroll-margin-block-start: 80px;
   font-variant-numeric: tabular-nums;
 }
-.sheet-value:hover { background: var(--td-bg-color-container-hover); }
+.sheet-value:hover { background: var(--td-bg-color-secondarycontainer-hover); }
 .sheet-value.dirty { background: var(--td-brand-color-light); color: var(--td-brand-color-active); }
 .sheet-value.blank { outline: 1px solid var(--td-error-color); outline-offset: -1px; }
 .sheet-value:focus { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
