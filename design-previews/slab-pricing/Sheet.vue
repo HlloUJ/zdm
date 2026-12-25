@@ -42,7 +42,7 @@ const pageSize = ref(10);
 const hits = computed(() => {
   const text = query.value.toLowerCase().trim();
   return rows.value.filter(row =>
-    [row.name, row.id, row.code, row.blockNo].some(s => s.toLowerCase().includes(text)));
+    [row.name, row.id, row.code].some(s => s.toLowerCase().includes(text)));
 });
 // Filtering uses the saved version. A completed cell must not remove the row mid-entry.
 const missingRows = computed(() => hits.value.filter(row => missing(saved.value[row.id])));
@@ -204,8 +204,8 @@ onUnmounted(() => {
               <template #toolbar>
                 <AdminListToolbar has-actions has-auxiliary>
                   <div class="sheet-search">
-                    <t-input v-model="query" clearable aria-label="搜索大板名称、ID、大板编号或荒料编号"
-                      data-query-search-scope="大板名称/ID/大板编号/荒料编号" placeholder="请输入大板名称/ID/大板编号/荒料编号">
+                    <t-input v-model="query" clearable aria-label="搜索大板名称、ID或大板编号"
+                      data-query-search-scope="大板名称/ID/大板编号" placeholder="请输入大板名称/ID/大板编号">
                       <template #prefixIcon><SearchIcon /></template>
                     </t-input>
                   </div>

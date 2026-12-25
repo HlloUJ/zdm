@@ -90,6 +90,8 @@ try {
   assert.doesNotMatch(await board.innerText(), /规格|SKU/);
   assert.ok(await page.locator('.t-menu__item.t-is-active[data-menu-path="/supply-chain/slab-pricing"]').filter({ hasText: '大板定价' }).count() === 1);
   assert.equal(await board.locator('.cost-line [contenteditable]').count(), 0);
+  assert.equal(await search.getAttribute('placeholder'), '请输入大板名称/ID/大板编号');
+  assert.equal(await board.locator('[data-query-search-scope="大板名称/ID/大板编号"]').count(), 1);
   await shot('pricing');
   await open('106218');
   await shot('detail');
@@ -97,6 +99,7 @@ try {
   assert.equal(await detail.locator('.size-pairs strong').count(), 4);
   assert.deepEqual(await detail.locator('[data-group]').evaluateAll(groups => groups.map(el => el.querySelectorAll('.field-value').length)), [8, 2]);
   assert.match(await detail.innerText(), /YDJ-281-18/);
+  assert.match(await detail.locator('[data-group="sales"]').innerText(), /荒料编号\s*HL-26-281/);
   assert.match(await detail.innerText(), /5\.38 ㎡/);
   await zoom(detail.getByRole('button', { name: '查看1:1主图' }), '1:1主图');
   await zoom(detail.getByRole('button', { name: '查看扫描图' }), '扫描图');
@@ -161,7 +164,7 @@ try {
   assert.equal(await detail.getByRole('button', { name: '查看扫描图' }).count(), 1);
   await close();
   assert.deepEqual(await position(), original);
-  for (const [text, count] of [['意大利绿', 25], ['hl-26-281', 5], ['YDJ-281-18', 1], ['106218', 1], ['不存在的大板', 0]]) {
+  for (const [text, count] of [['意大利绿', 25], ['HL-26-281', 0], ['YDJ-281-18', 1], ['106218', 1], ['不存在的大板', 0]]) {
     await search.fill(text);
     await settle();
     assert.equal(await filters.first().innerText(), '全部大板 ' + count);
@@ -225,7 +228,7 @@ try {
   await save.click();
   assert.equal(await filters.last().innerText(), '缺价大板 23');
   assert.equal(await field(0, 0).innerText(), '');
-  console.log('扫描图回退、滚动恢复、4 种搜索、缺价筛选、跨筛选草稿、部分保存、系数双向计算、指导价独立与价格来源通过');
+  console.log('扫描图回退、滚动恢复、3 种搜索及排除荒料编号、缺价筛选、跨筛选草稿、部分保存、系数双向计算、指导价独立与价格来源通过');
 
   await start();
   await field(9, 1).click();
