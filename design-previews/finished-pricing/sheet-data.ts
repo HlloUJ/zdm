@@ -8,10 +8,21 @@ import coffee from '../selection-grid/assets/01.jpg';
 import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 
-export const tiers = [{ key: 'a', label: 'A级门店' }, { key: 'b', label: 'B级门店' }] as const;
+export const tiers = [
+  { key: 'a', label: 'A级门店', rate: 1.3 },
+  { key: 'b', label: 'B级门店', rate: 1.5 },
+  { key: 'c', label: 'C级门店', rate: 1.7 },
+  { key: 'd', label: 'D级门店', rate: 1.9 },
+  { key: 'e', label: 'E级门店', rate: 2.1 },
+  { key: 'f', label: 'F级门店', rate: 2.3 },
+] as const;
 export type Tier = typeof tiers[number]['key'];
 export type Field = 'rate' | 'amount';
-export type Prices = Record<Tier, Record<Field, string>>;
+type TierPrices = Record<Tier, Record<Field, string>>;
+export type Prices = TierPrices & {
+  guide: { amount: string; source: 'auto' | 'manual' };
+};
+const defaultGuideRate = 3;
 
 type Product = {
   id: string; name: string; cover: string; created: string; category: string;
@@ -20,10 +31,10 @@ type Product = {
 
 type Variant = {
   id: string; created: string; size: string; feature: string; image?: string;
-  cost: number; stock: number; a: number | null; b: number | null;
-};
+  cost: number; stock: number; guide?: number | null;
+} & Partial<Record<Tier, number | null>>;
 export type SheetRow = {
-  product: Product; sku: Variant; guide: number; prices: Prices;
+  product: Product; sku: Variant; prices: Prices;
 };
 function pricePair(cost: number, factor: number | null) {
   return factor === null ? { rate: '', amount: '' } : {
@@ -31,10 +42,35 @@ function pricePair(cost: number, factor: number | null) {
   };
 }
 
+function automaticGuide(cost: number): Prices['guide'] {
+  return { source: 'auto', amount: guideAmount(cost, defaultGuideRate).toFixed(2) };
+}
+
+export function writeGuide(row: SheetRow, amount: string) {
+  row.prices.guide = { amount, source: 'manual' };
+}
+
+export function toggleGuide(row: SheetRow) {
+  const guide = row.prices.guide;
+  if (guide.source === 'auto') writeGuide(row, guide.amount);
+  else row.prices.guide = automaticGuide(row.sku.cost);
+}
+
+function initialRate(sku: Variant, level: typeof tiers[number]) {
+  const override = sku[level.key];
+  return override === undefined ? level.rate : override;
+}
+
 function group(product: Product, variants: Variant[]): SheetRow[] {
   return variants.map(sku => ({
-    product, sku, guide: guideAmount(sku.cost, 3),
-    prices: { a: pricePair(sku.cost, sku.a), b: pricePair(sku.cost, sku.b) },
+    product, sku,
+    prices: {
+      guide: sku.guide === undefined ? automaticGuide(sku.cost)
+        : { source: 'manual', amount: sku.guide?.toFixed(2) ?? '' },
+      ...Object.fromEntries(tiers.map(level => [
+        level.key, pricePair(sku.cost, initialRate(sku, level)),
+      ])) as TierPrices,
+    },
   }));
 }
 
@@ -72,7 +108,7 @@ export function sheetRows(): SheetRow[] {
       description: '米色洞石台面与盆体连为一体，表面细磨，保留洞石的自然孔隙与层次。',
     }, [
       { id: '751078', stock: 12, created: '2026-12-19', feature: '单盆', size: '1000 × 550', cost: 980, a: 1.3, b: 1.5 },
-      { id: '751074', stock: 8, created: '2026-12-18', feature: '单盆', size: '800 × 500', cost: 860, a: 1.3, b: null },
+      { id: '751074', stock: 8, created: '2026-12-18', feature: '单盆', size: '800 × 500', cost: 860, guide: null, a: 1.3, b: null },
       { id: '751081', stock: 7, created: '2026-12-21', feature: '单盆', size: '1200 × 550', cost: 1180, a: null, b: 1.5 },
     ]),
     ...group({
@@ -106,7 +142,8 @@ export const detailLevels = tiers.map((tier, index) => ({ id: index + 1, name: t
 
 // The drawer keeps the product totals and shows only the selected SKU's saved prices.
 export function sheetProductDetail(row: SheetRow, allRows: SheetRow[], prices: Prices) {
-  const { product, sku, guide } = row;
+  const { product, sku } = row;
+  const { guide } = prices;
   const skuId = Number(sku.id);
   return {
     id: Number(product.id), code: product.id, name: product.name, category: product.category,
@@ -123,14 +160,18 @@ export function sheetProductDetail(row: SheetRow, allRows: SheetRow[], prices: P
       stock: sku.stock, costPrice: sku.cost, salesAttributes: { feature: sku.feature, dimension: sku.size + ' mm' },
       specImage: sku.image ? { field: 'specText', mediaId: skuId, url: sku.image } : null,
     }],
-    guidePrices: [{ skuId, costPrice: sku.cost, priceCoefficient: 3, price: guide }],
+    guidePrices: guide.amount === '' ? [] : [{
+      skuId, costPrice: sku.cost, price: Number(guide.amount), priceSource: guide.source,
+      priceCoefficient: guide.source === 'auto' ? defaultGuideRate
+        : sku.cost > 0 ? Number(supplyRate(Number(guide.amount), sku.cost)) : undefined,
+    }],
     markupPrices: tiers.flatMap(({ key }, index) => {
       const { rate, amount } = prices[key];
       if (!rate || !amount) return [];
       return [{
         skuId, storeLevelId: detailLevels[index].id, costPrice: sku.cost,
         priceCoefficient: Number(rate), price: Number(amount),
-        priceSource: Number(rate) === sku[key] ? 'auto' as const : 'manual' as const,
+        priceSource: Number(rate) === initialRate(sku, tiers[index]) ? 'auto' as const : 'manual' as const,
       }];
     }),
   };

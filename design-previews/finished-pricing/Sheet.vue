@@ -10,11 +10,16 @@ import ProductDetail from '@/pages/finished-stock/management/components/ProductD
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import AdminMediaPreviewDialog from '@/components/foundation/AdminMediaPreviewDialog.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
+import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
 import SheetCell from './SheetCell.vue';
-import { sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, detailLevels, type Prices } from './sheet-data';
+import {
+  sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, detailLevels, writeGuide, toggleGuide,
+  type Prices, type SheetRow,
+} from './sheet-data';
 
 const rows = ref(sheetRows());
-const copyPrices = (prices: Prices): Prices => ({ a: { ...prices.a }, b: { ...prices.b } });
+const copyPrices = (prices: Prices) =>
+  Object.fromEntries(Object.entries(prices).map(([key, value]) => [key, { ...value }])) as Prices;
 const saved = ref(Object.fromEntries(rows.value.map(r => [r.sku.id, copyPrices(r.prices)])));
 const mode = ref('all');
 const query = ref('');
@@ -50,8 +55,12 @@ watch([current, query, mode, pageSize], () => {
   sheetFrame.value?.querySelector('.t-table__content')?.scrollTo(0, 0);
 }, { flush: 'post' });
 const inputs = [{ field: 'rate', label: '系数' }, { field: 'amount', label: '门店拿货价' }] as const;
-const fieldCount = tiers.length * inputs.length;
-const dirty = computed(() => rows.value.filter(row =>
+const fieldCount = 1 + tiers.length * inputs.length;
+function guideChanged(row: SheetRow) {
+  const previous = saved.value[row.sku.id].guide;
+  return row.prices.guide.amount !== previous.amount || row.prices.guide.source !== previous.source;
+}
+const dirty = computed(() => rows.value.filter(row => guideChanged(row) ||
   tiers.some(({ key }) => inputs.some(({ field }) =>
     saved.value[row.sku.id][key][field] !== row.prices[key][field]))));
 function save() {
@@ -69,12 +78,17 @@ async function move(row: number, column: number) {
   }
   const target = board.value?.querySelector<HTMLElement>('[data-row="' + row + '"][data-field="' + column + '"]');
   if (!target) return;
-  const pinnedEnd = sheetFrame.value?.querySelector('[data-spec]')?.closest('td')?.getBoundingClientRect().right;
-  if (pinnedEnd && sheetFrame.value) {
-    target.style.scrollMarginInlineStart = (pinnedEnd - sheetFrame.value.getBoundingClientRect().left) + 'px';
-  }
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Keep both fields of a tier visible between the pinned columns when navigating.
+  const cell = target.closest('td') ?? target;
+  const grid = sheetFrame.value;
+  const pinnedEnd = grid?.querySelector('[data-spec]')?.closest('td')?.getBoundingClientRect().right;
+  if (grid && pinnedEnd) {
+    cell.style.scrollMarginInlineStart = (pinnedEnd - grid.getBoundingClientRect().left) + 'px';
+    cell.style.scrollMarginInlineEnd = '56px';
+    cell.style.scrollMarginBlockStart = '40px';
+  }
+  cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function measure() {
@@ -91,12 +105,12 @@ const referenceColumns = [
   { colKey: 'photo', title: '缩略图', align: 'center', fixed: 'left' },
   { colKey: 'product', title: '商品名称 / 商品ID', fixed: 'left' },
   { colKey: 'spec', title: '规格 / 规格ID', fixed: 'left' },
-  { colKey: 'reference', title: '成本/指导价', align: 'right' },
+  { colKey: 'reference', title: '成本/指导价', align: 'center' },
 ].map(col => ({ ...col, className: 'sheet-text sheet-reference' }));
 const columns = [
   ...referenceColumns,
   ...tiers.map(level => ({ colKey: level.key, title: level.label, align: 'center', className: 'sheet-text' })),
-  { colKey: 'actions', title: '操作', align: 'center', className: 'sheet-text', width: 56, attrs: { style: { minWidth: '56px' } } },
+  { colKey: 'actions', title: '操作', align: 'center', fixed: 'right', className: 'sheet-text', width: 56, attrs: { style: { minWidth: '56px' } } },
 ];
 
 async function toggle() {
@@ -108,6 +122,7 @@ async function toggle() {
 }
 function escape(e: KeyboardEvent) {
   if (e.key !== 'Escape' || !fullscreen.value || detail.value || preview.value) return;
+  if (Array.from(document.querySelectorAll('.t-dialog')).some(dialog => dialog.getClientRects().length)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   void toggle();
@@ -187,16 +202,26 @@ onUnmounted(() => {
                         <span>规格ID {{ row.sku.id }}</span>
                       </div>
                     </template>
-                    <template #reference="{ row }">
+                    <template #reference="{ row, rowIndex }">
                       <div class="number">
-                        <span>成：{{ display(row.sku.cost) }}</span>
-                        <span>指：{{ display(row.guide) }}</span>
+                        <div class="cost-line">
+                          <span>成：</span>
+                          <span v-if="row.sku.cost != null" class="cost-value">{{ display(row.sku.cost) }}</span>
+                          <span v-else class="cost-missing" title="请在成品现货管理的销售规格中补录成本价">未填写</span>
+                        </div>
+                        <span>指：</span>
+                        <SheetCell :key="row.sku.id + '-guide'" class="guide-value"
+                          :row="firstRow + rowIndex" :column="0" :columns="fieldCount" :rows="visible.length"
+                          hint="指导价" :label="row.sku.id + ' 指导价'" :value="row.prices.guide.amount"
+                          :dirty="guideChanged(row)" @write="writeGuide(row, $event)" @move="move" />
+                        <PriceSourceToggle :source="row.prices.guide.source" :available="row.sku.cost != null"
+                          @toggle="toggleGuide(row)" />
                       </div>
                     </template>
                     <template v-for="(level, index) in tiers" :key="level.key" #[level.key]="{ row, rowIndex }">
                       <div class="price-pair">
                         <SheetCell v-for="(input, offset) in inputs" :key="row.sku.id + level.key + input.field"
-                          :row="firstRow + rowIndex" :column="index * inputs.length + offset"
+                          :row="firstRow + rowIndex" :column="1 + index * inputs.length + offset"
                           :columns="fieldCount" :rows="visible.length"
                           :hint="input.label" :value="row.prices[level.key][input.field]"
                           :label="row.sku.id + ' ' + level.label + '，' + input.label"
@@ -233,13 +258,7 @@ onUnmounted(() => {
 
 <style scoped>
 .sheet-board { min-width: 0; }
-.sheet-layout {
-  grid-template-columns: minmax(0, 1fr);
-  width: fit-content;
-  min-width: min(100%, 1064px);
-  max-width: 100%;
-  margin-inline: auto;
-}
+.sheet-layout { grid-template-columns: minmax(0, 1fr); }
 .sheet-board.expanded {
   position: fixed;
   inset: 0;
@@ -270,7 +289,26 @@ onUnmounted(() => {
 .grid-box :deep(.sheet-text) { font: var(--td-font-body-small); white-space: nowrap; }
 .grid-box :deep(.sheet-reference) { color: var(--td-text-color-secondary); }
 .grid-box .identity strong { font: var(--td-font-mark-small); color: var(--td-text-color-primary); }
-.number { display: grid; gap: 2px; margin-right: 4px; white-space: nowrap; }
+.number {
+  display: grid;
+  grid-template-columns: 2em 84px 22px;
+  align-items: center;
+  column-gap: var(--td-comp-margin-xs);
+  width: max-content;
+  margin-inline: auto;
+}
+.cost-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.cost-line > :last-child { text-align: right; padding-right: var(--td-comp-paddingLR-s); }
+.cost-missing { color: var(--td-error-color); }
+.number .guide-value {
+  height: var(--td-comp-size-xs);
+  padding-block: calc((var(--td-comp-size-xs) - var(--td-line-height-body-small)) / 2);
+}
+.number .guide-value:not(.dirty):not(:focus) { color: var(--td-text-color-secondary); }
 .price-pair {
   display: grid;
   grid-template-columns: 61px 92px;
