@@ -16088,6 +16088,22 @@
       "beforeChanges": {
         "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
       }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "0cf1b61d8adc4cfe3c2e72945d797863527768c8b2a441981ec338f15e4ef9c9",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "d154846ec73492b9735b56f6305fe48b90c53cda1e7546bdd7631ac1b75263ff",
+      "pages": {},
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
     }
   ]
 }
