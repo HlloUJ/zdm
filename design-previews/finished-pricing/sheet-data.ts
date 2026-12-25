@@ -5,20 +5,34 @@ import basin from '../selection-grid/assets/02.jpg';
 import grey from '../selection-grid/assets/13.jpg';
 import green from '../selection-grid/assets/16.jpg';
 import coffee from '../selection-grid/assets/01.jpg';
+import round from '../selection-grid/assets/04.jpg';
+import longTable from '../selection-grid/assets/14.jpg';
+import waterfall from '../selection-grid/assets/15.jpg';
+import quartz from '../selection-grid/assets/17.jpg';
+import doubleBasin from '../selection-grid/assets/18.jpg';
 import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 
 export const tiers = [
-  { key: 'a', label: 'A级门店', rate: 1.3 },
-  { key: 'b', label: 'B级门店', rate: 1.5 },
-  { key: 'c', label: 'C级门店', rate: 1.7 },
-  { key: 'd', label: 'D级门店', rate: 1.9 },
-  { key: 'e', label: 'E级门店', rate: 2.1 },
-  { key: 'f', label: 'F级门店', rate: 2.3 },
+  { key: 'a', label: 'A级门店', configurationId: 1, rate: 1.3 },
+  { key: 'b', label: 'B级门店', configurationId: 2, rate: 1.5 },
+  { key: 'c', label: 'C级门店', configurationId: 3, rate: 1.7 },
+  { key: 'd', label: 'D级门店', configurationId: 4, rate: 1.9 },
+  { key: 'e', label: 'E级门店', configurationId: 5, rate: 2.1 },
+  { key: 'f', label: 'F级门店', configurationId: 6, rate: 2.3 },
+  { key: 'g', label: 'G级门店', configurationId: 7, rate: 2.4 },
+  { key: 'h', label: 'H级门店', configurationId: 8, rate: 2.5 },
+  { key: 'i', label: 'I级门店', configurationId: 9, rate: 2.6 },
+  { key: 'j', label: 'J级门店', configurationId: 10, rate: 2.7 },
 ] as const;
-export type Tier = typeof tiers[number]['key'];
+type Level = typeof tiers[number];
+export type Tier = Level['key'];
 export type Field = 'rate' | 'amount';
-type TierPrices = Record<Tier, Record<Field, string>>;
+type TierPrice = Record<Field, string> & {
+  source: 'auto' | 'manual';
+  sourceConfigurationId?: number;
+};
+type TierPrices = Record<Tier, TierPrice>;
 export type Prices = TierPrices & {
   guide: { amount: string; source: 'auto' | 'manual' };
 };
@@ -36,10 +50,27 @@ type Variant = {
 export type SheetRow = {
   product: Product; sku: Variant; prices: Prices;
 };
-function pricePair(cost: number, factor: number | null) {
-  return factor === null ? { rate: '', amount: '' } : {
-    rate: factor.toFixed(2), amount: guideAmount(cost, factor).toFixed(2),
+export const canFollow = (level: Level) => Boolean(level.configurationId) && level.rate != null;
+
+function pricePair(cost: number, level: Level, factor: number | null = level.rate): TierPrice {
+  const follow = canFollow(level) && factor === level.rate;
+  return {
+    source: follow ? 'auto' : 'manual',
+    sourceConfigurationId: follow ? level.configurationId : undefined,
+    rate: factor == null ? '' : factor.toFixed(2),
+    amount: factor == null ? '' : guideAmount(cost, factor).toFixed(2),
   };
+}
+
+function markManual(pair: TierPrice) {
+  pair.source = 'manual';
+  pair.sourceConfigurationId = undefined;
+}
+
+export function toggleTier(row: SheetRow, level: Level) {
+  const pair = row.prices[level.key];
+  if (pair.source === 'auto') markManual(pair);
+  else if (canFollow(level)) row.prices[level.key] = pricePair(row.sku.cost, level);
 }
 
 function automaticGuide(cost: number): Prices['guide'] {
@@ -56,11 +87,6 @@ export function toggleGuide(row: SheetRow) {
   else row.prices.guide = automaticGuide(row.sku.cost);
 }
 
-function initialRate(sku: Variant, level: typeof tiers[number]) {
-  const override = sku[level.key];
-  return override === undefined ? level.rate : override;
-}
-
 function group(product: Product, variants: Variant[]): SheetRow[] {
   return variants.map(sku => ({
     product, sku,
@@ -68,15 +94,58 @@ function group(product: Product, variants: Variant[]): SheetRow[] {
       guide: sku.guide === undefined ? automaticGuide(sku.cost)
         : { source: 'manual', amount: sku.guide?.toFixed(2) ?? '' },
       ...Object.fromEntries(tiers.map(level => [
-        level.key, pricePair(sku.cost, initialRate(sku, level)),
+        level.key, pricePair(sku.cost, level, sku[level.key]),
       ])) as TierPrices,
     },
   }));
 }
 
+// Add 47 older products with four sizes each, keeping the original 12 SKUs first.
+function additionalRows(): SheetRow[] {
+  const table = ['2000 × 1000', '1800 × 900', '1600 × 850', '1400 × 800'];
+  const island = ['2400 × 1000', '2200 × 900', '2000 × 900', '1800 × 800'];
+  const styles = [
+    ['白金纹圆桌', round, '餐厅家具 / 餐桌', '白金纹大理石', '圆形', ['Ø 1600', 'Ø 1500', 'Ø 1350', 'Ø 1200'], 1580],
+    ['洞石长餐桌', longTable, '餐厅家具 / 餐桌', '米色洞石', '长方形', table, 1920],
+    ['白金纹中岛', waterfall, '厨房家具 / 中岛台', '白金纹大理石', '瀑布边', island, 3180],
+    ['石英石岛台', quartz, '厨房家具 / 中岛台', '奶油石英石', '早餐台', island, 1680],
+    ['石材双盆柜', doubleBasin, '卫浴 / 浴室柜', '白灰纹大理石', '双盆', ['2000 × 600', '1800 × 600', '1600 × 550', '1400 × 550'], 1420],
+    ['墨绿石中岛', green, '厨房家具 / 中岛台', '墨绿大理石', '一体式', island, 2860],
+    ['灰纹椭圆桌', grey, '餐厅家具 / 餐桌', '云雾灰大理石', '椭圆形', table, 1750],
+    ['深啡圆茶几', coffee, '客厅家具 / 茶几', '深啡网大理石', '圆形', ['Ø 1000', 'Ø 900', 'Ø 800', 'Ø 600'], 780],
+  ] as const;
+  const edges = ['直边', '圆边', '斜边', '海棠边', '半圆边', '小斜边'];
+  return Array.from({ length: 47 }, (_, index) => {
+    const [name, cover, category, stone, feature, sizes, base] = styles[index % styles.length];
+    const edgeIndex = Math.floor(index / styles.length);
+    const edge = edges[edgeIndex];
+    const created = (hour: number) => new Date(Date.UTC(2026, 10, 30 - index, hour)).toISOString();
+    const craft = stone.includes('洞石') ? '细磨哑光' : '镜面抛光';
+    return group({
+      id: String(190047 - index), name: edge + '·' + name, cover, category, stone, craft,
+      thickness: '20 mm', created: created(8),
+      description: name + '采用' + stone + '，台面做' + craft + '处理，边缘采用' + edge + '工艺。',
+    }, sizes.map((size, offset) => {
+      const n = index * sizes.length + offset;
+      const sku: Variant = {
+        id: String(580188 - n), created: created(12 - offset), feature, size,
+        cost: base + (3 - offset) * 160 + edgeIndex * 50, stock: 1 + n % 18,
+      };
+      if ((n + 1) % 31 === 0) sku.guide = null;
+      if ((n + 1) % 9 === 0) sku[tiers[Math.floor(n / 9) % tiers.length].key] = null;
+      else if ((n + 1) % 7 === 0) {
+        const level = tiers[n % tiers.length];
+        sku[level.key] = Number((level.rate + 0.05).toFixed(2));
+      }
+      return sku;
+    }));
+  }).flat();
+}
+
 // Intentionally unsorted. The creation times determine both levels of ordering.
 export function sheetRows(): SheetRow[] {
   const list = [
+    ...additionalRows(),
     ...group({
       id: '100062', name: '深灰石材椭圆餐桌', created: '2026-12-12', cover: grey,
       category: '餐厅家具 / 餐桌', stone: '云雾灰大理石', craft: '镜面抛光', thickness: '20 mm',
@@ -129,8 +198,9 @@ export function sheetRows(): SheetRow[] {
 
 export function fill(row: SheetRow, tier: Tier, field: Field, value: string) {
   const pair = row.prices[tier];
+  markManual(pair);
   pair[field] = value;
-  if (field === 'amount') pair.rate = value === '' ? '' : supplyRate(Number(value), row.sku.cost);
+  if (field === 'amount') pair.rate = value === '' || row.sku.cost <= 0 ? '' : supplyRate(Number(value), row.sku.cost);
   else pair.amount = value === '' ? '' : guideAmount(row.sku.cost, Number(value)).toFixed(2);
 }
 export const missing = (p: Prices) => tiers.some(t => p[t.key].amount === '');
@@ -138,12 +208,8 @@ export const picture = (r: SheetRow) => r.sku.image || r.product.cover;
 export const display = (v: number | string) => v === '' ? '' :
   Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export const detailLevels = tiers.map((tier, index) => ({ id: index + 1, name: tier.label }));
-
-// The drawer keeps the product totals and shows only the selected SKU's saved prices.
-export function sheetProductDetail(row: SheetRow, allRows: SheetRow[], prices: Prices) {
+export function sheetProductDetail(row: SheetRow, allRows: SheetRow[]) {
   const { product, sku } = row;
-  const { guide } = prices;
   const skuId = Number(sku.id);
   return {
     id: Number(product.id), code: product.id, name: product.name, category: product.category,
@@ -157,22 +223,8 @@ export function sheetProductDetail(row: SheetRow, allRows: SheetRow[], prices: P
     stock: allRows.filter(r => r.product.id === product.id).reduce((sum, r) => sum + r.sku.stock, 0),
     variants: [{
       id: skuId, variantLabel: sku.feature + ' · ' + sku.size + ' mm', displayMode: 'single' as const,
-      stock: sku.stock, costPrice: sku.cost, salesAttributes: { feature: sku.feature, dimension: sku.size + ' mm' },
+      stock: sku.stock, salesAttributes: { feature: sku.feature, dimension: sku.size + ' mm' },
       specImage: sku.image ? { field: 'specText', mediaId: skuId, url: sku.image } : null,
     }],
-    guidePrices: guide.amount === '' ? [] : [{
-      skuId, costPrice: sku.cost, price: Number(guide.amount), priceSource: guide.source,
-      priceCoefficient: guide.source === 'auto' ? defaultGuideRate
-        : sku.cost > 0 ? Number(supplyRate(Number(guide.amount), sku.cost)) : undefined,
-    }],
-    markupPrices: tiers.flatMap(({ key }, index) => {
-      const { rate, amount } = prices[key];
-      if (!rate || !amount) return [];
-      return [{
-        skuId, storeLevelId: detailLevels[index].id, costPrice: sku.cost,
-        priceCoefficient: Number(rate), price: Number(amount),
-        priceSource: Number(rate) === initialRate(sku, tiers[index]) ? 'auto' as const : 'manual' as const,
-      }];
-    }),
   };
 }

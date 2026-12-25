@@ -34,6 +34,8 @@ try {
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     });
   }
+  const levels = [...'ABCDEFGHIJ'];
+  const lastField = levels.length * 2;
   const field = (r, c) => page.locator('[data-row="' + r + '"][data-field="' + c + '"]');
   const all = page.locator('[data-spec]');
   const filters = page.locator('.sheet-board .t-radio-button');
@@ -47,6 +49,21 @@ try {
   const active = (r, c) => field(r, c).evaluate(el => document.activeElement === el);
   const ids = () => all.evaluateAll(nodes => nodes.map(node => node.dataset.spec));
   const values = async (r, c) => (await field(r, c).innerText()).trim().replace(/,/g, '');
+  const tierSource = (row, tier) => field(row, 1 + tier * 2).locator('..').locator('.price-source-badge');
+  const sourceTexts = row => field(row, 0).locator('xpath=ancestor::tr').locator('.price-source-badge').allInnerTexts();
+  const changeSource = async (source, cancel = false) => {
+    await source.click();
+    await page.getByRole('button', { name: cancel ? '取消' : '确认更改价格浮动方式', exact: true }).click();
+    await page.locator('.t-dialog:visible').waitFor({ state: 'hidden' });
+  };
+  const cursor = () => page.evaluate(() => {
+    const selection = getSelection();
+    return selection.isCollapsed ? selection.focusOffset : null;
+  });
+  const hitTarget = locator => locator.evaluate(el => {
+    const b = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+  });
   async function snapshot(name) {
     await settle();
     await page.screenshot({ path: file(name + '.png'), animations: 'disabled' });
@@ -87,12 +104,15 @@ try {
     assert.equal(stats.native, false);
     assert.equal(stats.expanded, stats.fillsPage);
     assert.deepEqual(stats.pageBounds, stats.expanded ? [0, stats.width] : [256, stats.width - 24]);
-    if (stats.width === viewport.width && stats.expanded) assert.equal(stats.scrollRange, 0);
+    if (stats.width === viewport.width && stats.expanded) {
+      assert.ok(stats.scrollRange > 0);
+      assert.ok(await hitTarget(field(0, 12)), '全屏首屏仍应完整显示前六级');
+    }
     assert.deepEqual(stats.sizes, ['12px']);
     assert.deepEqual(stats.weights, ['400', '600']);
     assert.ok(stats.spacing.every(n => Math.abs(n - 16) <= 1));
     assert.ok(stats.pair && stats.gap > 0 && stats.gap <= 8);
-    assert.deepEqual(stats.widths, [61, 92]);
+    assert.deepEqual(stats.widths, stats.expanded ? [52, 79] : [61, 92]);
     assert.equal(stats.scrollbar, 'none');
     assert.ok(stats.paging);
     assert.ok(stats.overflow <= 0 && stats.last <= stats.width && stats.cell[0] > 40 && stats.cell[1] > 32);
@@ -106,10 +126,11 @@ try {
   await open();
   await snapshot('06');
   assert.equal(await page.locator('.sheet-info').count(), 0);
+  assert.deepEqual((await filters.allInnerTexts()).map(t => t.trim()), ['全部规格 200', '缺价规格 24']);
   const headers = page.locator('.grid-box thead th');
   assert.equal(await page.locator('.grid-box thead tr').count(), 1);
   assert.deepEqual((await headers.allTextContents()).map(s => s.trim()), [
-    '缩略图','商品名称 / 商品ID','规格 / 规格ID','成本/指导价','A级门店','B级门店','C级门店','D级门店','E级门店','F级门店','操作',
+    '缩略图','商品名称 / 商品ID','规格 / 规格ID','成本/指导价',...levels.map(letter => letter + '级门店'),'操作',
   ]);
   const guideSource = page.locator('.number .price-source-badge').first();
   const firstCost = page.locator('.cost-value').first();
@@ -126,7 +147,10 @@ try {
     return ['[data-product] div','[data-spec] span','.number span','th.sheet-reference'].every(s => color(s) === secondary) &&
       color('[data-spec] strong') === color('.price-pair .sheet-value') && color('[data-spec] strong') !== secondary;
   }));
-  const order = ['861207','861205','861201','751081','751078','751074','625028','625012','432913','432911','283405','283402'];
+  const order = ['861207','861205','861201','751081','751078','751074','625028','625012','432913','432911','283405','283402',
+    ...Array.from({ length: 188 }, (_, i) => String(580188 - i))];
+  const missingIds = ['861207','751081','751074','432913',
+    ...Array.from({ length: 20 }, (_, i) => String(580180 - i * 9))];
   const productIds = ['100086','100086','100086','100075','100075','100075','100062','100062','100043','100043','100028','100028'];
   assert.deepEqual(await ids(), order.slice(0, 10));
   assert.deepEqual(await page.locator('[data-product] span').allTextContents(), productIds.slice(0,10).map(id => '商品ID ' + id));
@@ -134,14 +158,17 @@ try {
   assert.equal(await page.locator('.grid-box tbody [rowspan]').count(), 0);
   assert.equal(await page.locator('.price-pair .sheet-value.blank').count(), 8);
   assert.equal(await page.locator('.grid-box input').count(), 0);
-  assert.equal(await page.locator('tbody td .price-pair').count(), 60);
+  assert.equal(await page.locator('tbody td .price-pair').count(), 10 * levels.length);
   assert.ok(await page.locator('tbody td .price-pair').evaluateAll(pairs => pairs.every(pair => {
     const [rate, amount] = pair.children;
     const group = getComputedStyle(pair.closest('td'));
     const missing = Boolean(pair.querySelector('.blank'));
     const [r, g, b] = group.outlineColor.match(/\d+/g).map(Number);
     if (missing !== (group.outlineStyle === 'solid' && group.outlineWidth === '1px' && r > g && r > b)) return false;
-    return pair.children.length === 2 && rate.getAttribute('aria-label').includes('系数') &&
+    const source = pair.querySelector('.price-source-badge');
+    return pair.querySelectorAll('.sheet-value').length === 2 && source && !source.disabled &&
+      source.getBoundingClientRect().left > amount.getBoundingClientRect().right &&
+      rate.getAttribute('aria-label').includes('系数') &&
       amount.getAttribute('aria-label').includes('门店拿货价') &&
       [rate, amount].every((el, i) => {
         const label = getComputedStyle(el, '::before').content;
@@ -150,6 +177,45 @@ try {
           (!el.classList.contains('blank') || label.includes(i ? '门店拿货价' : '系数'));
       });
   })));
+  assert.equal(await page.locator('.price-pair .price-source-badge').count(), 10 * levels.length);
+  const sources = (...manual) => Array.from({ length: levels.length + 1 }, (_, i) => manual.includes(i) ? '手' : '跟');
+  assert.deepEqual(await sourceTexts(0), sources(2));
+  const pending = page.locator('.unsaved');
+  await changeSource(tierSource(0, 0), true);
+  assert.equal(await tierSource(0, 0).innerText(), '跟');
+  assert.equal(await pending.innerText(), '');
+  await changeSource(tierSource(0, 0));
+  assert.equal(await pending.innerText(), '1 个规格未保存');
+  assert.equal(await values(0, 1), '1.30');
+  assert.equal(await values(0, 2), '2080.00');
+  assert.deepEqual(await sourceTexts(0), sources(1, 2));
+  await save.click();
+  await page.getByText('已在预览中保存 1 个规格的修改').waitFor();
+  await choosePage(2).click();
+  await choosePage(1).click();
+  assert.equal(await tierSource(0, 0).innerText(), '手');
+  assert.equal(await pending.innerText(), '');
+  await changeSource(tierSource(0, 0));
+  assert.equal(await pending.innerText(), '1 个规格未保存');
+  await field(0, 1).click();
+  await page.keyboard.type('1.55');
+  await page.keyboard.press('Tab');
+  assert.equal(await tierSource(0, 0).innerText(), '手');
+  assert.equal(await values(0, 2), '2480.00');
+  await changeSource(tierSource(0, 0));
+  assert.equal(await values(0, 1), '1.30');
+  assert.equal(await values(0, 2), '2080.00');
+  assert.equal(await values(0, 0), '4800.00');
+  assert.equal(await values(0, 4), '');
+  await changeSource(tierSource(1, 0));
+  assert.equal(await values(1, 1), '1.30');
+  assert.equal(await values(1, 2), '2015.00');
+  await changeSource(tierSource(0, 1));
+  assert.equal(await values(0, 3), '1.50');
+  assert.equal(await values(0, 4), '2400.00');
+  assert.deepEqual(await sourceTexts(0), sources());
+  await open();
+  console.log('取消切换、单独保存来源、独立跟随配置重算及空价恢复正常');
   await field(0, 3).click();
   assert.ok(await field(0, 3).evaluate(el => {
     const style = getComputedStyle(el);
@@ -160,7 +226,7 @@ try {
   }));
   await field(0, 3).screenshot({ path: file('checks/caret.png'), caret: 'initial' });
   await choosePage(2).click();
-  assert.deepEqual(await ids(), order.slice(10));
+  assert.deepEqual(await ids(), order.slice(10, 20));
   assert.equal(await page.locator('[data-product="100028"]').count(), 2);
   await choosePage(1).click();
   assert.deepEqual(await ids(), order.slice(0, 10));
@@ -170,10 +236,10 @@ try {
     await settle();
   }
   await chooseSize(20);
-  assert.deepEqual(await ids(), order);
-  assert.equal(await page.locator('.sheet-value').count(), 12 * (1 + 6 * 2));
+  assert.deepEqual(await ids(), order.slice(0, 20));
+  assert.equal(await page.locator('.sheet-value').count(), 20 * (1 + lastField));
   assert.equal(await page.locator('[data-source="spec"]').count(), 3);
-  assert.equal(await page.locator('[data-source="product"]').count(), 9);
+  assert.equal(await page.locator('[data-source="product"]').count(), 17);
   assert.ok(await page.evaluate(() => {
     const images = [...document.querySelectorAll('[data-source] img')];
     return images[0].src !== images[1].src && images[3].src === images[4].src && images.every(i => i.naturalWidth);
@@ -190,6 +256,90 @@ try {
     const box = el.getBoundingClientRect();
     return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
   }));
+  assert.equal(await filters.count(), 2);
+  await field(0, 12).click();
+  await page.keyboard.type('3520');
+  await page.keyboard.press('Tab');
+  assert.equal(await values(0, 11), '2.20');
+  assert.deepEqual(await sourceTexts(0), sources(2, 6));
+  await changeSource(tierSource(0, 5));
+  assert.equal(await values(0, 12), '3680.00');
+  assert.equal(await values(0, 11), '2.30');
+  assert.equal(await pending.innerText(), '');
+  await sheetScroll.evaluate(el => el.scrollLeft = el.scrollWidth);
+  await settle();
+  assert.ok(await hitTarget(field(0, lastField)) && await hitTarget(tierSource(0, 9)));
+  assert.ok(await hitTarget(page.locator('[data-spec]').first()) && await hitTarget(page.locator('.grid-box .t-link').first()));
+  await field(0, lastField).click();
+  await page.keyboard.type('4400');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await values(0, lastField - 1), '2.75');
+  assert.deepEqual(await sourceTexts(0), sources(2, 10));
+  await changeSource(tierSource(0, 9));
+  assert.equal(await values(0, lastField), '4320.00');
+  assert.equal(await values(0, lastField - 1), '2.70');
+  assert.equal(await pending.innerText(), '');
+  await page.mouse.move(3, 3);
+  await sheetScroll.evaluate(el => el.scrollLeft = 0);
+  await page.setViewportSize({ width: 2700, height: viewport.height });
+  await settle();
+  assert.ok(await sheetScroll.evaluate(el => el.scrollWidth === el.clientWidth));
+  assert.ok(await hitTarget(tierSource(0, 9)) && await hitTarget(field(0, 0)));
+  await page.screenshot({ path: file('checks/06-ten.png'), animations: 'disabled' });
+  await page.setViewportSize(viewport);
+  await settle();
+  const expanded = page.locator('.sheet-board.expanded');
+  const toolbar = expanded.locator('.zdm-admin-list-layout__toolbar');
+  for (const size of [20, 50]) {
+    await chooseSize(size);
+    assert.deepEqual(await ids(), order.slice(0, size));
+    assert.equal(await page.locator('.price-pair .price-source-badge').count(), size * levels.length);
+    assert.ok(await sheetScroll.evaluate(el => el.scrollHeight === el.clientHeight && !el.scrollTop));
+    assert.ok(await expanded.evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop > 0 && getComputedStyle(el).scrollbarWidth === 'none';
+    }));
+    await settle();
+    assert.equal((await toolbar.boundingBox()).y, 0);
+    for (const target of [search, filters.nth(1), save, toggle, field(size - 1, 12), pagination]) {
+      assert.ok(await hitTarget(target), '全屏滚动后控件被遮挡 ' + target);
+    }
+  }
+  await page.mouse.move(3, 3);
+  await page.screenshot({ path: file('checks/06-sticky.png'), animations: 'disabled' });
+  const seen = await ids();
+  const products = new Set();
+  for (let index = 1; index <= 4; index++) {
+    if (index > 1) {
+      await choosePage(index).click();
+      await settle();
+      assert.equal(await expanded.evaluate(el => el.scrollTop), 0);
+      seen.push(...await ids());
+    }
+    for (const id of await page.locator('[data-product]').evaluateAll(nodes => nodes.map(el => el.dataset.product))) products.add(id);
+    assert.equal(await all.count(), 50);
+  }
+  assert.equal(products.size, 52);
+  assert.equal(new Set(seen).size, 200);
+  assert.deepEqual(seen, order);
+  await expanded.evaluate(el => el.scrollTop = el.scrollHeight);
+  await sheetScroll.evaluate(el => el.scrollLeft = el.scrollWidth);
+  await settle();
+  await field(199, lastField).click();
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await active(199, lastField));
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await active(199, lastField));
+  await choosePage(1).click();
+  await settle();
+  await expanded.evaluate(el => el.scrollTop = el.scrollHeight);
+  await field(49, 2).click();
+  for (let row = 48; row >= 0; row--) await page.keyboard.press('ArrowUp');
+  assert.ok(await active(0, 2) && await hitTarget(field(0, 2)), '吸顶栏遮挡当前录入项');
+  await chooseSize(10);
+  assert.deepEqual(await ids(), order.slice(0, 10));
+  assert.equal(await expanded.evaluate(el => el.scrollTop), 0);
+  console.log('200 个规格分四页，10 级门店，首尾定位、全屏纵向滚动、工具栏吸顶和末级价格恢复正常');
   await page.locator('.number .price-source-badge').nth(1).click();
   await page.getByText('是否切换为手工价格？').waitFor();
   await page.keyboard.press('Escape');
@@ -207,11 +357,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.t-drawer__body .product-detail').getBoundingClientRect().right <= innerWidth);
   const detail = await detailView.innerText();
   assert.ok(['图文描述','商品主图1','宝贝详情','白金纹大理石','基础信息','商品名称','商品分类','商品属性',
-    '供应商','云石家居','销售信息','销售规格与价格','100086','861205','黑色交叉','1600 × 800',
-    '1.35 / 2092.5','1.5 / 2325','F级门店','2.3 / 3565','成本价','指导价','库存','总库存','22'].every(t => detail.includes(t)));
-  assert.equal(await detailView.locator('tbody tr .product-meta').count(), 1);
-  assert.ok(!/861207|861201/.test(detail));
-  await detailView.locator('.product-detail__sales-summary').scrollIntoViewIfNeeded();
+    '供应商','云石家居','规格属性','100086','款式','黑色交叉','尺寸','1600 × 800 mm'].every(t => detail.includes(t)));
+  const specTable = detailView.locator('.spec-attributes table');
+  assert.equal(await specTable.count(), 1);
+  assert.deepEqual((await specTable.locator('td,th').allInnerTexts()).map(t => t.trim()),
+    ['款式', '黑色交叉', '尺寸', '1600 × 800 mm']);
+  assert.ok(!/861207|861201|哑黑梯形|香槟金|级门店|成本价|指导价|库存|销售规格与价格|销售信息/.test(detail));
+  assert.equal(await detailView.locator('.sales-fullscreen-toolbar, .price-source-badge').count(), 0);
+  await specTable.scrollIntoViewIfNeeded();
   await snapshot('06-detail');
   await page.keyboard.press('Escape');
   await detailView.waitFor({ state: 'hidden' });
@@ -227,9 +380,9 @@ try {
   assert.ok(actionWidth >= 55 && actionWidth <= 57, '操作列宽度 ' + actionWidth);
   await sheetScroll.evaluate(el => el.scrollTo(0, 0));
   await field(0,0).click();
-  const across = Array.from({ length: 12 }, (_, i) => i + 1);
-  for (const [i, col] of [...across, ...across.map(n => 12 - n)].entries()) {
-    await page.keyboard.press(i < 12 ? 'ArrowRight' : 'ArrowLeft');
+  const across = Array.from({ length: lastField }, (_, i) => i + 1);
+  for (const [i, col] of [...across, ...across.map(n => lastField - n)].entries()) {
+    await page.keyboard.press(i < lastField ? 'ArrowRight' : 'ArrowLeft');
     await settle();
     const focus = await field(0, col).evaluate(el => {
       const b = el.getBoundingClientRect();
@@ -260,7 +413,7 @@ try {
   await page.setViewportSize(viewport);
   await settle();
   console.log('排序、缩略图、页内全屏、单规格商品详情、双向滚动和三种视口正常');
-  await search.fill('洞石');
+  await search.fill('米色洞石');
   assert.equal(await all.count(), 3);
   await search.fill('100062');
   assert.deepEqual(await ids(), ['625028','625012']);
@@ -270,13 +423,36 @@ try {
   await page.getByText('没有符合条件的规格').waitFor();
   await search.fill('');
   await filters.nth(1).click();
-  assert.deepEqual(await ids(), ['861207','751081','751074','432913']);
-  await filters.nth(2).click();
-  assert.equal(await all.count(), 8);
-  assert.equal(await page.locator('[data-product]').count(), 8);
-  assert.equal(await page.locator('[data-product]').evaluateAll(nodes => new Set(nodes.map(n => n.dataset.product)).size), 3);
+  assert.deepEqual(await ids(), missingIds.slice(0, 10));
+  assert.equal(await filters.count(), 2);
   await filters.nth(0).click();
-  console.log('组合搜索与两种即时筛选正常');
+  console.log('组合搜索与缺价规格筛选正常');
+  await field(0, 2).click();
+  await field(0, 2).evaluate(el => getSelection().collapse(el.firstChild, 3));
+  for (const [key, offset] of [['ArrowLeft', 2], ['ArrowRight', 3], ['ArrowLeft', 2], ['ArrowLeft', 1], ['ArrowLeft', 0]]) {
+    await page.keyboard.press(key);
+    assert.ok(await active(0, 2));
+    assert.equal(await cursor(), offset);
+  }
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await active(0, 1));
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await active(0, 2));
+  await field(0, 2).evaluate(el => getSelection().collapse(el.firstChild, el.textContent.length - 1));
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await active(0, 2));
+  assert.equal(await cursor(), '2080.00'.length);
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await active(0, 3));
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await active(0, 2));
+  await field(0, 2).evaluate(el => getSelection().collapse(el.firstChild, 3));
+  await page.keyboard.press('Shift+ArrowRight');
+  assert.equal(await page.evaluate(() => getSelection().toString()), '0');
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await active(0, 2));
+  assert.equal(await cursor(), 3);
+  console.log('数字内光标、左右边界、跨门店移动和局部选区正常');
   await field(2, 2).click();
   for (const [key, r, c] of [
     ['ArrowDown', 3, 2], ['ArrowLeft', 3, 1], ['ArrowLeft', 3, 0], ['ArrowLeft', 3, 0],
@@ -290,6 +466,10 @@ try {
   await field(0, 4).click();
   await page.keyboard.type('2416');
   await page.keyboard.press('ArrowLeft');
+  assert.ok(await active(0, 4));
+  assert.equal(await cursor(), 3);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowLeft');
   assert.ok(await active(0, 3));
   assert.equal(await values(0, 3), '1.51');
   assert.equal(await toggle.count(), 1);
@@ -298,9 +478,11 @@ try {
   assert.ok(await active(0, 4));
   await page.keyboard.press('ArrowUp');
   assert.ok(await active(0, 4));
-  await field(0, 12).click();
+  await sheetScroll.evaluate(el => el.scrollLeft = el.scrollWidth);
+  await field(0, lastField).click();
   await page.keyboard.press('ArrowRight');
-  assert.ok(await active(0, 12));
+  assert.ok(await active(0, lastField));
+  await sheetScroll.evaluate(el => el.scrollLeft = 0);
   await toggle.click();
   await page.locator('.expanded').waitFor();
   await field(0, 0).click();
@@ -328,13 +510,15 @@ try {
   assert.equal(await values(3, 2), '1475.00');
   assert.equal(await values(0, 4), '2416.00');
   await filters.nth(1).click();
-  assert.equal(await all.count(), 4);
+  assert.deepEqual(await ids(), missingIds.slice(0, 10));
+  assert.equal(await filters.nth(1).innerText(), '缺价规格 24');
   await search.fill('100086');
   assert.equal(await all.count(), 1);
   await save.click();
   await page.getByText('已在预览中保存 2 个规格的修改').waitFor();
   await search.fill('');
-  assert.deepEqual(await ids(), ['751074','432913']);
+  assert.deepEqual(await ids(), missingIds.slice(2, 12));
+  assert.equal(await filters.nth(1).innerText(), '缺价规格 22');
   await filters.nth(0).click();
   assert.equal(await values(0, 4), '2416.00');
   assert.equal(await values(3, 1), '1.25');
@@ -353,6 +537,7 @@ try {
   await page.keyboard.type('1250');
   await field(10, 12).click();
   await page.keyboard.type('2520');
+  await page.keyboard.press('Home');
   await page.keyboard.press('ArrowLeft');
   assert.ok(await active(10, 11));
   assert.equal(await values(10, 11), '2.40');
@@ -367,15 +552,16 @@ try {
   assert.equal(await page.locator('.sheet-value.dirty').count(), 0);
   await field(11, 4).click();
   await page.keyboard.press('ArrowDown');
-  assert.ok(await active(11, 4));
+  assert.ok(await active(12, 4));
   await search.fill('100086');
   assert.deepEqual(await ids(), order.slice(0, 3));
   assert.equal(await values(0, 4), '2300.00');
   await page.locator('[aria-label="查看商品详情 861207"]').click();
   await detailView.waitFor();
   const afterSave = await detailView.innerText();
-  assert.ok(afterSave.includes('3.25 / 5200'));
-  assert.ok(afterSave.includes('861207') && afterSave.includes('2300') && !/861205|861201/.test(afterSave));
+  assert.ok(afterSave.includes('香槟金 U 形') && afterSave.includes('1800 × 900 mm'));
+  assert.ok(!/5200|2300|黑色交叉|哑黑梯形|级门店|库存/.test(afterSave));
+  assert.equal(await values(0, 0), '5200.00');
   await page.keyboard.press('Escape');
   await detailView.waitFor({ state: 'hidden' });
   await page.locator('.t-drawer__content-wrapper').waitFor({ state: 'hidden' });
@@ -395,7 +581,7 @@ try {
   await page.getByText('已在预览中保存 1 个规格的修改').waitFor();
   assert.equal(await values(0, 0), '');
   assert.equal(await values(0, 4), '2300.00');
-  console.log('只读成本、指导价录入及恢复跟随、六级导航、跨页部分保存与详情回显正常');
+  console.log('只读成本、指导价录入及恢复跟随、十级导航、跨页部分保存与详情回显正常');
   assert.deepEqual([...errors], []);
 } finally {
   if (errors.size) console.error([...errors].slice(0, 5));

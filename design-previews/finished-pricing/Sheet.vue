@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { SearchIcon, SaveIcon } from 'tdesign-icons-vue-next';
-import { MessagePlugin } from 'tdesign-vue-next';
+import { Card, MessagePlugin } from 'tdesign-vue-next';
 import AdminTopNav from './AdminTopNav.vue';
 import AdminSideMenu from './AdminSideMenu.vue';
 import AdminListLayout from '@/components/foundation/AdminListLayout.vue';
@@ -13,8 +13,8 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
 import SheetCell from './SheetCell.vue';
 import {
-  sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, detailLevels, writeGuide, toggleGuide,
-  type Prices, type SheetRow,
+  sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, canFollow, toggleTier, writeGuide, toggleGuide,
+  type Prices, type SheetRow, type Tier,
 } from './sheet-data';
 
 const rows = ref(sheetRows());
@@ -24,6 +24,7 @@ const saved = ref(Object.fromEntries(rows.value.map(r => [r.sku.id, copyPrices(r
 const mode = ref('all');
 const query = ref('');
 const fullscreen = ref(false);
+const specLabels = { feature: '款式', dimension: '尺寸' };
 const detail = ref<ReturnType<typeof sheetProductDetail>>();
 const preview = ref<{ url: string; title: string }>();
 function previewImage({ url }: { url: string }) {
@@ -42,9 +43,7 @@ const hits = computed(() => {
 });
 // Filtering uses the saved version. A completed cell must not remove the row mid-entry.
 const missingRows = computed(() => hits.value.filter(row => missing(saved.value[row.sku.id])));
-const missingProducts = computed(() => new Set(missingRows.value.map(row => row.product.id)));
-const visible = computed(() => mode.value === 'specs' ? missingRows.value :
-  mode.value === 'products' ? hits.value.filter(row => missingProducts.value.has(row.product.id)) : hits.value);
+const visible = computed(() => mode.value === 'specs' ? missingRows.value : hits.value);
 const firstRow = computed(() => (current.value - 1) * pageSize.value);
 const pageRows = computed(() => visible.value.slice(firstRow.value, firstRow.value + pageSize.value));
 watch([query, mode, pageSize], () => { current.value = 1; });
@@ -53,6 +52,7 @@ watch(() => visible.value.length, count => {
 });
 watch([current, query, mode, pageSize], () => {
   sheetFrame.value?.querySelector('.t-table__content')?.scrollTo(0, 0);
+  if (fullscreen.value) board.value?.scrollTo({ top: 0 });
 }, { flush: 'post' });
 const inputs = [{ field: 'rate', label: '系数' }, { field: 'amount', label: '门店拿货价' }] as const;
 const fieldCount = 1 + tiers.length * inputs.length;
@@ -60,9 +60,13 @@ function guideChanged(row: SheetRow) {
   const previous = saved.value[row.sku.id].guide;
   return row.prices.guide.amount !== previous.amount || row.prices.guide.source !== previous.source;
 }
-const dirty = computed(() => rows.value.filter(row => guideChanged(row) ||
-  tiers.some(({ key }) => inputs.some(({ field }) =>
-    saved.value[row.sku.id][key][field] !== row.prices[key][field]))));
+function tierChanged(row: SheetRow, key: Tier) {
+  const previous = saved.value[row.sku.id][key];
+  const price = row.prices[key];
+  return price.source !== previous.source || price.rate !== previous.rate || price.amount !== previous.amount;
+}
+const dirty = computed(() => rows.value.filter(row =>
+  guideChanged(row) || tiers.some(level => tierChanged(row, level.key))));
 function save() {
   const pending = dirty.value;
   if (!pending.length) return MessagePlugin.info('没有需要保存的修改');
@@ -86,16 +90,18 @@ async function move(row: number, column: number) {
   if (grid && pinnedEnd) {
     cell.style.scrollMarginInlineStart = (pinnedEnd - grid.getBoundingClientRect().left) + 'px';
     cell.style.scrollMarginInlineEnd = '56px';
-    cell.style.scrollMarginBlockStart = '40px';
+    const toolbar = board.value?.querySelector('.zdm-admin-list-layout__toolbar');
+    cell.style.scrollMarginBlockStart = fullscreen.value && toolbar
+      ? toolbar.getBoundingClientRect().height + 'px' : '40px';
   }
   cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function measure() {
-  if (!sheetFrame.value) return;
+  if (!sheetFrame.value || fullscreen.value) return;
   const rect = sheetFrame.value.getBoundingClientRect();
   const pager = board.value?.querySelector('.zdm-admin-list-layout__pagination')?.getBoundingClientRect().height ?? 64;
-  const available = Math.max(180, window.innerHeight - rect.top - pager - (fullscreen.value ? 32 : 56));
+  const available = Math.max(180, window.innerHeight - rect.top - pager - 56);
   const head = sheetFrame.value.querySelector('thead')?.getBoundingClientRect().height || 37;
   const height = sheetFrame.value.querySelector('tbody tr:not(:only-child)')?.getBoundingClientRect().height || 61;
   const rowsInView = Math.min(pageSize.value, Math.max(1, Math.floor((available - head - 2) / height)));
@@ -163,7 +169,6 @@ onUnmounted(() => {
                   <t-radio-group v-model="mode" variant="default-filled" aria-label="按缺价范围筛选">
                     <t-radio-button value="all">全部规格 {{ hits.length }}</t-radio-button>
                     <t-radio-button value="specs">缺价规格 {{ missingRows.length }}</t-radio-button>
-                    <t-radio-button value="products">缺价商品 {{ missingProducts.size }}</t-radio-button>
                   </t-radio-group>
                   <template #auxiliary>
                     <span class="unsaved" aria-live="polite">{{ dirty.length ? dirty.length + ' 个规格未保存' : '' }}</span>
@@ -179,9 +184,9 @@ onUnmounted(() => {
                 </AdminListToolbar>
               </template>
               <template #table>
-                <div ref="sheetFrame" class="grid-box" :style="{ minHeight: visible.length > pageSize ? tableHeight + 'px' : undefined }">
+                <div ref="sheetFrame" class="grid-box" :style="{ minHeight: !fullscreen && visible.length > pageSize ? tableHeight + 'px' : undefined }">
                   <t-table row-key="sku.id" :data="pageRows" :columns="columns"
-                    bordered hover size="small" :max-height="tableHeight" table-layout="auto" table-content-width="100%"
+                    bordered hover size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
                     empty="没有符合条件的规格">
                     <template #photo="{ row }">
                       <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
@@ -225,13 +230,15 @@ onUnmounted(() => {
                           :columns="fieldCount" :rows="visible.length"
                           :hint="input.label" :value="row.prices[level.key][input.field]"
                           :label="row.sku.id + ' ' + level.label + '，' + input.label"
-                          :dirty="row.prices[level.key][input.field] !== saved[row.sku.id][level.key][input.field]"
+                          :dirty="tierChanged(row, level.key)"
                           @write="fill(row, level.key, input.field, $event)" @move="move" />
+                        <PriceSourceToggle :source="row.prices[level.key].source" :available="canFollow(level)"
+                          @toggle="toggleTier(row, level)" />
                       </div>
                     </template>
                     <template #actions="{ row }">
                       <t-link size="small" theme="primary" :aria-label="'查看商品详情 ' + row.sku.id"
-                        @click="detail = sheetProductDetail(row, rows, saved[row.sku.id])">详情</t-link>
+                        @click="detail = sheetProductDetail(row, rows)">详情</t-link>
                     </template>
                   </t-table>
                 </div>
@@ -246,8 +253,17 @@ onUnmounted(() => {
     </div>
     <t-drawer :visible="!!detail" :close-btn="true" header="商品详情" placement="right" :footer="false"
       size="min(1240px, 100%)" @close="detail = undefined">
-      <ProductDetail v-if="detail" :product="detail" :attribute-names="{ feature: '款式', dimension: '尺寸' }"
-        :price-levels="detailLevels" operations drawer-layout @preview="previewImage" />
+      <ProductDetail v-if="detail" :product="detail" :attribute-names="specLabels"
+        operations drawer-layout @preview="previewImage">
+        <template #sales>
+          <Card title="规格属性" class="spec-attributes">
+            <t-descriptions bordered :column="2">
+              <t-descriptions-item v-for="(value, key) in detail.variants[0].salesAttributes"
+                :key="key" :label="specLabels[key]">{{ value }}</t-descriptions-item>
+            </t-descriptions>
+          </Card>
+        </template>
+      </ProductDetail>
     </t-drawer>
     <AdminMediaPreviewDialog :visible="!!preview" :header="preview?.title ?? ''"
       @update:visible="v => { if (!v) preview = undefined }">
@@ -267,6 +283,16 @@ onUnmounted(() => {
   overscroll-behavior: contain;
   background: var(--td-bg-color-container);
   overflow: auto;
+}
+.sheet-board.expanded .sheet-layout { padding-top: 0; }
+.sheet-board.expanded .grid-box { isolation: isolate; }
+.sheet-board.expanded :deep(.zdm-admin-list-layout__toolbar) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--td-bg-color-container);
+  padding-block: var(--td-comp-paddingTB-xxl) var(--td-comp-margin-xxl);
+  margin-bottom: 0;
 }
 .sheet-search { width: clamp(252px, 20vw, 348px); margin-right: 12px; }
 .unsaved { color: var(--td-brand-color); margin-right: 8px; }
@@ -311,10 +337,15 @@ onUnmounted(() => {
 .number .guide-value:not(.dirty):not(:focus) { color: var(--td-text-color-secondary); }
 .price-pair {
   display: grid;
-  grid-template-columns: 61px 92px;
+  grid-template-columns: 61px 92px 22px;
+  align-items: center;
   gap: var(--td-size-3);
   width: max-content;
   margin-inline: auto;
+}
+@media (max-width: 1879px) {
+  .sheet-board.expanded .price-pair { grid-template-columns: 52px 79px 22px; }
+  .sheet-board.expanded .price-pair .sheet-value { padding-inline: var(--td-size-2); }
 }
 @media(max-width: 1279px) {
   .sheet-search { width: 240px; margin-right: 4px; }

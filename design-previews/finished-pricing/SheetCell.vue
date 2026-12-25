@@ -38,15 +38,30 @@ function input() {
 function finish() {
   if (element.value) element.value.textContent = display(props.value);
 }
+function atEdge(left: boolean) {
+  const cell = element.value!;
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !cell.contains(selection.focusNode)) return false;
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  // A newly focused, fully selected cell still supports rapid spreadsheet navigation.
+  if (!selection.isCollapsed) return selection.toString() === range.toString();
+  if (left) range.setEnd(selection.focusNode!, selection.focusOffset);
+  else range.setStart(selection.focusNode!, selection.focusOffset);
+  return range.toString().length === 0;
+}
 function key(event: KeyboardEvent) {
   if (event.isComposing) return;
   let dc = 0, dr = 0;
   if (event.key === 'Enter') dr = event.shiftKey ? -1 : 1;
   else if (event.key === 'ArrowUp') dr = -1;
   else if (event.key === 'ArrowDown') dr = 1;
-  else if (event.key === 'ArrowLeft') dc = -1;
-  else if (event.key === 'ArrowRight') dc = 1;
-  else if (event.key === 'Tab') {
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+    const left = event.key === 'ArrowLeft';
+    if (!atEdge(left)) return;
+    dc = left ? -1 : 1;
+  } else if (event.key === 'Tab') {
     const next = props.row * props.columns + props.column + (event.shiftKey ? -1 : 1);
     if (next < 0 || next >= props.rows * props.columns) return;
     event.preventDefault();
