@@ -419,10 +419,6 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       CatalogPricing.checkCost(request, sku, saved, cost, "skus." + sku + ".costPrice");
       if (saved != null && saved.compareTo(cost) == 0) continue;
       if (saved != null) revised.add(sku);
-      int changed = jdbcTemplate.update(
-          "UPDATE finished_product_variants SET cost_price=? WHERE id=? AND finished_product_id=? AND spec_deleted=FALSE",
-          cost, sku, id);
-      if (changed != 1) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
     }
     // An existing cost correction must not leave prices based on the old cost.
     // This check does not require finishing other SKUs in the same request.
@@ -434,6 +430,15 @@ public class FinishedProductService extends CreatorAwareService<FinishedProductM
       }
       priceService.replacePrices(id, fullTiers);
       priceService.requireCompletePrices(id, existing.getVariants().stream().filter(v -> revised.contains(v.getId())).toList());
+    }
+    for (var entry : submitted.entrySet()) {
+      Long sku = entry.getKey();
+      if (costs.get(sku) != null && !revised.contains(sku)) continue;
+      var cost = entry.getValue();
+      int changed = jdbcTemplate.update(
+          "UPDATE finished_product_variants SET cost_price=? WHERE id=? AND finished_product_id=? AND spec_deleted=FALSE",
+          cost, sku, id);
+      if (changed != 1) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
     }
     var incremental = tiers.stream().filter(p -> !revised.contains(p.getSkuId())).toList();
     if (!incremental.isEmpty()) priceService.saveChangedPrices(id, incremental);

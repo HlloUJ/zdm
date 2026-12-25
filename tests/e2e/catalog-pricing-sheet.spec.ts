@@ -18,12 +18,13 @@ for (const kind of ['finished', 'accessory'] as const) {
     const level = { id: 1, name: '一级价格', sortOrder: 1 };
     const products = [11, 12].map(id => ({
       id, name: '商品' + id, status: 'warehouse', pricingStatus: id === 11 ? 'priced' : 'pending',
-      createdAt: '2026-11-' + id, specRevision: 6, categoryId: 5,
+      createdAt: '2026-11-' + id, specRevision: 6, categoryId: 5, templateVersionId: 1, templateRevision: 0,
       attributes: [{ attributeId: 3, attributeName: '石材品种', value: '大理石' }],
       attributeTemplateSnapshot: [
+        { attributeId: 3, attributeRole: 'product', name: '石材品种', skuFlag: false },
         { attributeId: 1, attributeRole: 'sales', name: '尺寸', skuFlag: true },
         { attributeId: 2, attributeRole: 'sales', name: '安装位置', skuFlag: false },
-      ],
+      ].map((attribute, index) => ({ ...attribute, valueType: 'text', options: [], requiredFlag: false, sortOrder: index + 1 })),
       specDimensions: [{ key: 'attribute_1', name: '尺寸', values: ['小', '大'] }],
       variants: [1, 2].map(index => ({
         id: id * 10 + index, variantLabel: '尺寸' + index, costPrice: missingCost && id === 12 && index === 2 ? undefined : 1300, displayMode: 'layered',
@@ -113,7 +114,9 @@ for (const kind of ['finished', 'accessory'] as const) {
     const writes = await open(page, ['all'], true);
     const first = page.locator('.sheet-board tbody tr').first();
     await expect(first.locator('.sheet-value[aria-readonly="true"]')).toHaveCount(5);
+    const detail = page.waitForResponse(response => response.url().endsWith('/pricing/12'), { timeout: 5000 });
     await first.getByLabel('补录成本价 122').click();
+    expect((await detail).ok()).toBeTruthy();
     const editor = page.locator('.form-shell');
     await expect(editor).toBeVisible();
     await expect(editor.getByPlaceholder('请输入成本价').first()).toBeEditable();

@@ -12700,7 +12700,7 @@
   "concurrentRevisions": [
     {
       "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
-      "sha256": "dbdb361590ca88ad8ce6efdefcd0b3f5164a8a9a8a78671de2f1e53086d9709e",
+      "sha256": "834d79868b53c2d5918395e6f418c4ee7e1078b54488542f87c6804b95e63753",
       "pages": {},
       "beforeChanges": {}
     },
@@ -12712,7 +12712,7 @@
     },
     {
       "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
-      "sha256": "8e712c88d993e9d4c4cbcc53ba7db6ae3affd96a99d2e7141a87760d71c4c1ff",
+      "sha256": "647d6e668964f51ee369ff7845e09ed2c0c9dd77491831be4d6086daa3798273",
       "pages": {},
       "beforeChanges": {}
     },
