@@ -19865,14 +19865,48 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
+          "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
+          "task": "064",
+          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                          :value=\"item.value\"\n                        />\n                      </t-select>\n                    </t-form-item>\n                    <t-form-item label=\"供应商\" class=\"supplier-filter supplier-filter--aligned\">\n                      <t-select v-model=\"currentFilter.supplier\" clearable filterable placeholder=\"请选择供应商\">\n                        <t-option\n                          v-for=\"item in supplierFilterOptions\"\n                          :key=\"item.id\"\n                          :label=\"item.name\"\n                          :value=\"item.name\"\n                        />\n",
+          "after": "                          :value=\"item.value\"\n                        />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n                      <span class=\"store-text\">{{ row.store }}</span>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #warehouse=\"{ row }\">\n                    <span class=\"store-text\">{{ row.store }}</span>\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n",
+          "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"供应商\">{{ detailDrawerRow.tenant }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n",
+          "after": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n"
+        },
+        {
           "before": "      <AdminSideMenu />\n\n      <main class=\"page\">\n        <AdminListLayout v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
           "after": "      <AdminSideMenu />\n\n      <main class=\"page\" :class=\"{ 'zdm-admin-responsive-page': pricing }\">\n        <PricingSheet\n          v-if=\"pricing && slabTabs.length\"\n          v-model:selected=\"selectedKeys\"\n          :products=\"tableData\"\n          :levels=\"sheetLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :hidden=\"productDialogVisible\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :busy=\"loading || saving || preparation.pending.value || batchPriceVisible\"\n          :can-view=\"canViewSlab\"\n          :can-edit=\"canEditSlab\"\n          :can-batch=\"canBatchSlab\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertSlabItem\"\n          @price=\"openProductEditor\"\n          @batch=\"handleBatchAction('batchPrice')\"\n        />\n        <AdminListLayout v-if=\"!pricing\" v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
           "task": "071",
           "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
         },
         {
-          "before": "import { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
-          "after": "import { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
+          "before": "import SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n",
+          "after": "import PricingSheet from '../pricing/PricingSheet.vue';\nimport SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n",
           "task": "071",
           "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
         },
@@ -19885,12 +19919,6 @@
         {
           "before": "};\nonMounted(loadSlabs);\nconst confirmState = reactive<{\n  type: ConfirmType;\n",
           "after": "};\nonMounted(loadSlabs);\nwatch(getLoginUser, () => {\n  if (!pricing) return;\n  tableData.value = [];\n  selectedKeys.value = [];\n  publishOptions.storeLevels = [];\n  markupConfigurations.value = [];\n  guidePriceSettingCoefficient.value = undefined;\n  batchPriceVisible.value = false;\n  if (productDialogVisible.value) closeProductDialog();\n  void loadSlabs();\n});\nconst confirmState = reactive<{\n  type: ConfirmType;\n",
-          "task": "071",
-          "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
-        },
-        {
-          "before": "const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return canPrice('batch-price', activeTab.value)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n",
-          "after": "const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return tableData.value.some(canBatchSlab)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n",
           "task": "071",
           "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
         },
@@ -19929,40 +19957,6 @@
           "after": "  if (saving.value) return;\n  if (action === 'batchPrice') {\n    if (!selectedKeys.value.length || !pricing || !tableData.value.some(row => selectedKeys.value.includes(row.id) && canBatchSlab(row))) return;\n    clearBatchPrices();\n    batchPriceVisible.value = true;\n",
           "task": "071",
           "reason": "采用选定版大板定价表和只读详情，按现有权限支持部分保存并保留单片及批量入口"
-        },
-        {
-          "before": "    saving.value = true;\n    try {\n      await updateSelectedSlabStatuses('offShelf', reasonForm.reason, reasonForm.detail.trim() || undefined);\n      selectedKeys.value = [];\n      closeReasonDialog();\n      adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
-          "after": "    saving.value = true;\n    try {\n      const result = await pricingApi.withdraw(selectedKeys.value, reasonForm.reason, reasonForm.detail.trim());\n      selectedKeys.value = [];\n      closeReasonDialog();\n      if (result.failureCount) adminFeedback.warning(result.failures.map(f => f.id + ' ' + f.reason).join('、'));\n      else adminFeedback.actionSuccess({ action: '批量下架', target: `${selectedCount} 个大板` });\n      await loadSlabs();\n      ensureCurrentPage();\n",
-          "task": "064",
-          "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "065",
-          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
-          "before": "                          :value=\"item.value\"\n                        />\n                      </t-select>\n                    </t-form-item>\n                    <t-form-item label=\"供应商\" class=\"supplier-filter supplier-filter--aligned\">\n                      <t-select v-model=\"currentFilter.supplier\" clearable filterable placeholder=\"请选择供应商\">\n                        <t-option\n                          v-for=\"item in supplierFilterOptions\"\n                          :key=\"item.id\"\n                          :label=\"item.name\"\n                          :value=\"item.name\"\n                        />\n",
-          "after": "                          :value=\"item.value\"\n                        />\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "065",
-          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
-          "before": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n                      <span class=\"store-text\">{{ row.store }}</span>\n                    </div>\n                  </template>\n",
-          "after": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #warehouse=\"{ row }\">\n                    <span class=\"store-text\">{{ row.store }}</span>\n                  </template>\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "065",
-          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
-          "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n",
-          "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "065",
-          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
-          "before": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"供应商\">{{ detailDrawerRow.tenant }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n",
-          "after": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n"
         },
         {
           "stage": "before-migrations",

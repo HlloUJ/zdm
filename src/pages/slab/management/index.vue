@@ -889,7 +889,6 @@ import { OperationBlockedError } from '@/services/http';
 import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';
 import { useListBatchSelection } from '@/components/foundation';
 import { approximateRate, supplyRate } from '@/utils/supplyPrice';
-import PricingSheet from '../pricing/PricingSheet.vue';
 import { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';
@@ -944,6 +943,7 @@ import SpecPriceInput from '@/pages/finished-stock/management/components/SpecPri
 import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
+import PricingSheet from '../pricing/PricingSheet.vue';
 import SlabRowWarnings from './components/SlabRowWarnings.vue';
 import ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';
 import ProductLogFieldValue from '@/components/product-logs/ProductLogFieldValue.vue';
@@ -1588,7 +1588,7 @@ const shelfErrors = reactive<Record<number, string>>({});
 const paginationTotal = computed(() => filteredData.value.length);
 const pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));
 const batchButtons = computed(() => {
-  if (pricing) return tableData.value.some(canBatchSlab)
+  if (pricing) return canPrice('batch-price', activeTab.value)
     ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];
   return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')
     ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];

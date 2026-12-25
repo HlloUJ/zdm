@@ -9089,7 +9089,7 @@
         },
         {
           "before": "import SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport SourceUnavailableOverlay from '@/pages/finished-stock/management/components/SourceUnavailableOverlay.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n",
-          "after": "import SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n"
+          "after": "import PricingSheet from '../pricing/PricingSheet.vue';\nimport SlabRowWarnings from './components/SlabRowWarnings.vue';\nimport ProductOperationLogTemplate from '@/components/product-logs/ProductOperationLogTemplate.vue';\n"
         },
         {
           "before": "const productPermissionPrefix = computed(() => `admin.slab-management`);\nconst sourceBlocked = (row: SlabItem) => Boolean(row.sourceUnavailable);\nconst slabPermissionScope: Record<SlabTab, string> = {\n",
@@ -9512,7 +9512,7 @@
         },
         {
           "before": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n",
-          "after": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n"
+          "after": "import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';\nimport { useListBatchSelection } from '@/components/foundation';\nimport { approximateRate, supplyRate } from '@/utils/supplyPrice';\nimport { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';\nimport { deleteProductsBatch } from '@/services/productBatchDelete';\n"
         },
         {
           "before": "const batchShelfResultVisible = ref(false);\nconst batchShelfResult = ref<BatchShelfResult>({ total: 0, successCount: 0, failureCount: 0, failures: [] });\nimport { useRoute } from 'vue-router';\nimport ProductListIdentity, { productIdentityColumnWidth } from '@/components/ProductListIdentity.vue';\n",
@@ -9552,7 +9552,7 @@
         },
         {
           "before": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst baseBatchButtons = computed(() =>\n  activeTab.value === 'all'\n    ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n      ? [{ label: '批量上架', action: 'batchShelf' as const, icon: 'upload' }]\n      : []\n    : slabBatchButtons(activeTab.value, (tab, action) =>\n        action === 'batch-shelf'\n          ? hasPermission(getLoginUser(), `${productPermissionPrefix.value}.batch-shelf`)\n          : hasSlabAction(tab, action),\n      ),\n);\n\nconst batchButtons = computed(() =>\n  [\n    ...baseBatchButtons.value,\n    ...(canBatchDelete(activeTab.value, hasSlabAction)\n      ? [{ action: 'batchDelete' as const, label: '批量删除', icon: 'delete' }]\n      : []),\n  ].map((button) => ({\n    ...button,\n    batch: ['batchDelete', 'batchShelf', 'batchOffShelf', 'batchRestore', 'batchPurge'].includes(button.action),\n  })),\n);\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n",
-          "after": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return tableData.value.some(canBatchSlab)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n    ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];\n});\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n"
+          "after": "const paginationTotal = computed(() => filteredData.value.length);\nconst pageCount = computed(() => Math.max(Math.ceil(paginationTotal.value / currentPagination.value.pageSize), 1));\nconst batchButtons = computed(() => {\n  if (pricing) return canPrice('batch-price', activeTab.value)\n    ? [{ action: 'batchPrice' as const, label: '批量定价', icon: 'edit', className: '', batch: true }] : [];\n  return activeTab.value === 'selling' && hasSlabAction('selling', 'batch-off-shelf')\n    ? [{ action: 'batchOffShelf' as const, label: '批量下架', icon: 'download', className: 'brown-button', batch: true }] : [];\n});\nconst { hasBatchActions, selectionColumns } = useListBatchSelection(batchButtons, selectedKeys, activeTab);\nconst tabLabel = (tab: { label: string; value: SlabTab }) => {\n  const count = pricing ? tableData.value.filter(row => inPricingTab(row, tab.value)).length : tableData.value.filter((item) =>\n    tab.value === 'all'\n      ? isAllProductStatus(item.status) && hasSlabAction(item.status, 'view')\n"
         },
         {
           "before": "  return `${tab.label}（${count}）`;\n};\nconst rowActions = (row: SlabItem) => slabRowButtons(row.status, hasSlabAction);\nconst handleTabChange = () => {\n  selectedKeys.value = [];\n",
@@ -14771,10 +14771,10 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "a237f458e4202472ee536d96b55e2a122da4134472a0f6322af54a3e7bc1e4bd",
+      "sha256": "a3bac007a9d07939ffe9b0f2cd4afbfa560b535656dc7467052d57ce49c6f38e",
       "pages": {
         "src/pages/slab/management/index.vue": {
-          "script": "1e37d67a766fede86a701a784d884e0a957a3b4b065883baae3dfaa9b2c18b0b",
+          "script": "4987d3ab26bf92fb9de784527caa9453550748771d4cbf82c43af19ea7ae9386",
           "actions": {
             "cancel → batchPriceVisible = false": "view",
             "cancel → closeConfirmDialog": "view",
@@ -14835,10 +14835,10 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "e1f1f7a83790769723456c8e0add4e67b495844f70731add5a771a00ca68e908",
+      "sha256": "792130c201ba17595cfe8925aa67d52d73808312185f773bcb311e9d2d18a142",
       "pages": {
         "src/pages/slab/management/index.vue": {
-          "script": "1e37d67a766fede86a701a784d884e0a957a3b4b065883baae3dfaa9b2c18b0b",
+          "script": "117f0617594d631fe2da2b6278c261190337291c47d0f62a50af449eb904c78d",
           "actions": {
             "cancel → batchPriceVisible = false": "view",
             "cancel → closeConfirmDialog": "view",
@@ -14871,6 +14871,128 @@
             "commit → markProductPriceManual(item.id)": "form",
             "commit → productForm.guidePriceSource = 'manual'": "form",
             "confirm → closeOffShelfHistory": "view",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "price → openProductEditor": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "ca9eb23b859ef5b660bb2bb562599ac8ad37c9281f44171b81b2a6ca395c1180",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "f35d95676cf042fe120d65ce0c00d61f5707df662665dbc321f90582e682eefa",
+          "actions": {
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "price → openProductEditor": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "892db3a7bd2b25065ae6ecb96037d200eddf91bb8f07b92f6cba1b71d536f1d7",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "6ec3689bf24256bb5fcf654a0de28ca345acfc192f0b0f5ee9cc2911713eb27a",
+          "actions": {
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
             "confirm → handleConfirmSubmit": "@slabConfirm",
             "confirm → handleProductSubmit": "form",
             "confirm → handleReasonSubmitOnce": "@slabReason",
@@ -14904,136 +15026,10 @@
       "beforeChanges": {}
     },
     {
-      "source": "src/pages/slab/management/index.vue",
-      "sha256": "96026ddf79c06c815b692d71c94afc3bc672e3c52d8eded4e0e47dd19b894350",
-      "pages": {
-        "src/pages/slab/management/index.vue": {
-          "script": "49f15d37a76ad77d90c994ff1a0ef6fe4d3fd7ae2f650ae7d70427413b4eca71",
-          "actions": {
-            "cancel → closeConfirmDialog": "view",
-            "cancel → closeReasonDialog": "view",
-            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
-            "change → handleGuidePriceChange": "view",
-            "change → handleGuideRatioChange": "view",
-            "change → handlePartnerPriceChange(item.id)": "view",
-            "change → handlePartnerRatioChange(item.id)": "view",
-            "change → handleTabChange": "view",
-            "change → toggleCurrentPage": "form",
-            "click → handleBatchAction(button.action)": "@slabToolbar",
-            "click → handleReset": "query",
-            "click → handleRowAction(action.action, row)": "@stockRow",
-            "click → handleSearch": "query",
-            "click → openMediaPreview(media)": "view",
-            "click → openOffShelfHistory(row)": "view",
-            "click → openOperationLogDrawer": "view",
-            "click → openTableImage(row)": "view",
-            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
-            "close → (id) => delete shelfErrors[id]": "view",
-            "close → closeConfirmDialog": "view",
-            "close → closeDetailDrawer": "view",
-            "close → closeOffShelfHistory": "view",
-            "close → closeProductDialog": "view",
-            "close → closeReasonDialog": "view",
-            "close → uploadPreviewDialogVisible = false": "form",
-            "commit → markProductPriceManual(item.id)": "form",
-            "commit → productForm.guidePriceSource = 'manual'": "form",
-            "confirm → closeOffShelfHistory": "view",
-            "confirm → handleConfirmSubmit": "@slabConfirm",
-            "confirm → handleProductSubmit": "form",
-            "confirm → handleReasonSubmitOnce": "@slabReason",
-            "enter → handleSearch": "query",
-            "filter-change → updateOperationLogFilter": "query",
-            "keydown → openTableImage(row)": "view",
-            "open-detail → openOperationLogDetailById": "view",
-            "page-change → changeOperationLogPage": "query",
-            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
-            "preview → openUploadPreview(item)": "view",
-            "reset → handleOperationLogReset": "query",
-            "search → handleOperationLogSearch": "query",
-            "sort-change → onTimeSortChange": "query",
-            "toggle → toggleGuidePriceSource": "form",
-            "toggle → toggleProductPriceSource(item.id)": "view",
-            "cancel → batchPriceVisible = false": "view",
-            "change → clearBatchPrices": "form",
-            "confirm → saveBatchPrice": "@perItem",
-            "batch → handleBatchAction('batchPrice')": "form",
-            "price → openProductEditor": "form",
-            "saved → upsertSlabItem": "view"
-          }
-        }
-      },
-      "beforeChanges": {
-        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
-      }
-    },
-    {
       "source": "backend/src/main/java/com/zdm/platform/inventory/SlabInventoryService.java",
       "sha256": "777c9f45d4863d9f74df23abdf7a96695e88408ff3149b78c6f8a692a8003ca0",
       "pages": {},
       "beforeChanges": {}
-    },
-    {
-      "source": "src/pages/slab/management/index.vue",
-      "sha256": "b3484ff0925a4816dfc155b89542627e8cd19adbded930db505d19910220043a",
-      "pages": {
-        "src/pages/slab/management/index.vue": {
-          "script": "4c03d7c3308840f9343765b080515ddba1a8b30ad24065e267594add13f79452",
-          "actions": {
-            "batch → handleBatchAction('batchPrice')": "form",
-            "cancel → batchPriceVisible = false": "view",
-            "cancel → closeConfirmDialog": "view",
-            "cancel → closeReasonDialog": "view",
-            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
-            "change → clearBatchPrices": "form",
-            "change → handleGuidePriceChange": "view",
-            "change → handleGuideRatioChange": "view",
-            "change → handlePartnerPriceChange(item.id)": "view",
-            "change → handlePartnerRatioChange(item.id)": "view",
-            "change → handleTabChange": "view",
-            "change → toggleCurrentPage": "form",
-            "click → handleBatchAction(button.action)": "@slabToolbar",
-            "click → handleReset": "query",
-            "click → handleRowAction(action.action, row)": "@stockRow",
-            "click → handleSearch": "query",
-            "click → openMediaPreview(media)": "view",
-            "click → openOffShelfHistory(row)": "view",
-            "click → openOperationLogDrawer": "view",
-            "click → openTableImage(row)": "view",
-            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
-            "close → (id) => delete shelfErrors[id]": "view",
-            "close → closeConfirmDialog": "view",
-            "close → closeDetailDrawer": "view",
-            "close → closeOffShelfHistory": "view",
-            "close → closeProductDialog": "view",
-            "close → closeReasonDialog": "view",
-            "close → uploadPreviewDialogVisible = false": "form",
-            "commit → markProductPriceManual(item.id)": "form",
-            "commit → productForm.guidePriceSource = 'manual'": "form",
-            "confirm → closeOffShelfHistory": "view",
-            "confirm → handleConfirmSubmit": "@slabConfirm",
-            "confirm → handleProductSubmit": "form",
-            "confirm → handleReasonSubmitOnce": "@slabReason",
-            "confirm → saveBatchPrice": "@perItem",
-            "enter → handleSearch": "query",
-            "filter-change → updateOperationLogFilter": "query",
-            "keydown → openTableImage(row)": "view",
-            "open-detail → openOperationLogDetailById": "view",
-            "page-change → changeOperationLogPage": "query",
-            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
-            "preview → openUploadPreview(item)": "view",
-            "price → openProductEditor": "form",
-            "reset → handleOperationLogReset": "query",
-            "saved → upsertSlabItem": "view",
-            "search → handleOperationLogSearch": "query",
-            "sort-change → onTimeSortChange": "query",
-            "toggle → toggleGuidePriceSource": "form",
-            "toggle → toggleProductPriceSource(item.id)": "view"
-          }
-        }
-      },
-      "beforeChanges": {
-        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
-      }
     },
     {
       "source": "src/pages/slab/management/index.vue",
