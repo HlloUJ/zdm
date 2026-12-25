@@ -55,7 +55,6 @@ async function openEditor(
     id: 95,
     name: '动态属性反馈商品',
     categoryId: 5,
-    supplierId: 2,
     status: 'warehouse',
     sourceStatus: client === 'pricing' ? 'selling' : 'warehouse',
     templateVersionId: 1,

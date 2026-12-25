@@ -233,7 +233,7 @@ export const useSlabOperationLogPresentation = (
     const value = (field: string) => rows.find((row) => row.field === field)?.after ?? '未填写';
     return [
       { field: '成本价', after: value('成本价') },
-      { field: '供应商', after: value('供应商') },
+      ...rows.filter((row) => row.field === '供应商').map(({ field, after }) => ({ field, after })),
       { field: '库存', after: value('库存') },
       { field: '大板编号', after: value('大板编号') },
       {

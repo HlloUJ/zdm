@@ -76,7 +76,7 @@ async function submitSlabProduct(page: Page) {
   }
 
   await productDialog.getByRole('link', { name: '销售信息', exact: true }).click();
-  await selectProductOption(page, productDialog, '供应商', '装点猫大板供应商');
+  await expect(productDialog.getByPlaceholder('请选择供应商')).toHaveCount(0);
   await expect(productDialog.locator('.t-form-item__stock')).toHaveCount(0);
   await productDialog.locator('.t-form-item__blockNo').getByRole('textbox').fill(' HL-E2E ');
   await productDialog
@@ -210,7 +210,6 @@ test('warns immediately instead of opening confirmation when a slab is not ready
         data: [
           {
             id: 30,
-            supplierId: null,
             varietyId: 25,
             originId: 5,
             textureId: 14,
@@ -256,7 +255,6 @@ test('moves an imported supply chain slab to recycle and exposes an immutable op
   });
   const interfaceSlab = {
     id: 9,
-    supplierId: 1,
     varietyId: 1,
     originId: 1,
     textureId: 1,
@@ -584,7 +582,6 @@ test('restores the guide price coefficient from the slab independent price', asy
         data: [
           {
             id: 32,
-            supplierId: 1,
             varietyId: 1,
             name: '宝格丽黑大板',
             serialNo: 'SLAB-E2E-032',
@@ -611,7 +608,6 @@ test('restores the guide price coefficient from the slab independent price', asy
         code: 0,
         data: {
           id: 32,
-          supplierId: 1,
           varietyId: 1,
           name: '宝格丽黑大板',
           serialNo: 'SLAB-E2E-032',
@@ -728,7 +724,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
         data: [
           {
             id: 61,
-            supplierId: 1,
             varietyId: 1,
             name: '批量下架大板 61',
             serialNo: 'SLAB-E2E-061',
@@ -751,7 +746,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
           },
           {
             id: 62,
-            supplierId: 1,
             varietyId: 1,
             name: '已下架大板 62',
             serialNo: 'SLAB-E2E-062',
@@ -791,7 +785,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
         code: 0,
         data: {
           id: 61,
-          supplierId: 1,
           varietyId: 1,
           name: '批量下架大板 61',
           serialNo: 'SLAB-E2E-061',
@@ -878,7 +871,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(filterCard.getByText('纹理', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('色系', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('等级', { exact: true })).toBeVisible();
-  await expect(filterCard.getByText('供应商', { exact: true })).toBeVisible();
+  await expect(filterCard.getByText('供应商', { exact: true })).toHaveCount(0);
   expect((await page.locator('.slab-list-layout thead th').allTextContents()).map((text) => text.trim())).toEqual([
     '商品主图',
     '大板名称/ID/编号',
@@ -889,7 +882,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     '色系',
     '等级',
     '尺寸',
-    '供应商',
+    '仓库',
     '定价状态',
     '入库类型 / 详细说明',
     '入库人',
@@ -1007,7 +1000,6 @@ for (const scenario of [
               },
             ],
             grades: [{ id: 1, label: 'A+', status: 'enabled' }],
-            suppliers: [{ id: 1, label: '装点猫大板供应商', status: 'enabled' }],
             storeLevels: [{ id: 99, label: '未配置加价的门店级别', status: 'enabled' }],
           },
         }),

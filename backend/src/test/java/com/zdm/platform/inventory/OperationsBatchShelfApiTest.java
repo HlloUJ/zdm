@@ -63,8 +63,6 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT IGNORE INTO slab_color_categories(id,name) VALUES(99590,'批量色系分类')");
     jdbc.update("INSERT IGNORE INTO slab_colors(id,category_id,name) VALUES(99590,99590,'批量色系')");
     jdbc.update("INSERT IGNORE INTO slab_grades(id,code,name) VALUES(99590,'BATCH','批量等级')");
-    jdbc.update("INSERT IGNORE INTO suppliers(id,name,owner_scope,owner_id,created_by_account_id) VALUES(99090,'批量供应商','platform',0,1)");
-    jdbc.update("INSERT IGNORE INTO supplier_supply_type_links(supplier_id,supply_type_id) VALUES(99090,1),(99090,2),(99090,3)");
     jdbc.update("INSERT INTO slab_guide_price_settings(id,price_coefficient) VALUES(1,2) ON DUPLICATE KEY UPDATE price_coefficient=2");
     for (String kind : List.of("finished", "accessory")) {
       jdbc.update("INSERT IGNORE INTO product_categories(id,name,scope,created_by_account_id) VALUES(?, '批量分类',?,1)", "finished".equals(kind) ? 99091 : 99092, kind);
@@ -89,7 +87,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   private long ready(String resource, int cost) throws Exception {
     identity("supply-chain","all",List.of("all"));
     ObjectNode payload=json.createObjectNode();
-    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("supplierId",99090).put("mainImageMediaId",asset("image/png"));
+    payload.put("name","批量测试"+COUNTER.incrementAndGet()).put("status","selling").put("mainImageMediaId",asset("image/png"));
     if ("slabs".equals(resource)) {
       payload.put("blockNo", "HL-BATCH").put("serialNo","BATCH-"+COUNTER.incrementAndGet()).put("scanImageMediaId",asset("image/png")).put("designImageMediaId",asset("image/png"));
       for (String ref : List.of("variety","origin","texture","color","grade")) {
@@ -135,7 +133,7 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
   @Autowired private com.zdm.platform.supplier.SupplierService suppliers;
   @Autowired private com.zdm.platform.catalog.ProductCategoryService categories;
 
-  @Test void deletedSharedReferencesKeepHistoricalSupplierAndIndependentCategoryCount() throws Exception {
+  @Test void supplierDeletionIsIndependentOfHeldProductsAndCategoryCount() throws Exception {
     long id=ready("finished-products");
     String name="历史供应商"+COUNTER.incrementAndGet();
     var draft=new com.zdm.platform.supplier.Supplier();
@@ -144,11 +142,11 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     long oldSupplier=suppliers.createSupplier(draft).getId();
     long category=COUNTER.incrementAndGet()+770000;
     jdbc.update("INSERT INTO product_categories(id,scope,name,status,created_by_account_id) VALUES(?,'finished',?,'enabled',1)",category,"独立分类"+category);
-    jdbc.update("UPDATE finished_products SET supplier_id=?,category_id=? WHERE id=?",oldSupplier,category,id);
+    jdbc.update("UPDATE finished_products SET category_id=? WHERE id=?",category,id);
     java.util.function.IntSupplier quantity=()->categories.listNewestFirst(List.of("finished")).stream()
         .filter(c->c.getId().equals(category)).findFirst().orElseThrow().getProductCount();
     assertThat(quantity.getAsInt()).isOne();
-    assertThatThrownBy(()->suppliers.deleteSupplier(oldSupplier)).hasMessageContaining("关联");
+    assertThat(suppliers.deleteSupplier(oldSupplier)).isTrue();
     jdbc.update("UPDATE finished_products SET status='recycle' WHERE id=?",id);
     assertThat(quantity.getAsInt()).isOne();
     assertThatThrownBy(() -> lifecycle.purgeOperations(ProductLifecycleService.Kind.FINISHED,id))
@@ -161,14 +159,12 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
     sourceState("finished-products",id,"recycle"); sourceState("finished-products",id,"purged");
     identity("admin","all",List.of("all"));
     assertThat(quantity.getAsInt()).isZero();
-    assertThat(suppliers.deleteSupplier(oldSupplier)).isTrue();
     assertThat(suppliers.listSuppliers()).noneMatch(item->item.getId().equals(oldSupplier));
     var replacement=new com.zdm.platform.supplier.Supplier();
     replacement.setName(name); replacement.setStatus("enabled"); replacement.setSupplyTypeIds(List.of(2L));
     assertThat(suppliers.createSupplier(replacement).getId()).isNotEqualTo(oldSupplier);
     mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/finished-products/"+id))
         .andExpect(status().isBadRequest());
-    assertThat(jdbc.queryForObject("SELECT supplier_id FROM finished_products WHERE id=?", Long.class,id)).isEqualTo(oldSupplier);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM finished_products WHERE id=? AND main_image_media_id IS NOT NULL AND video_media_id IS NOT NULL AND source_status='purged'",Long.class,id)).isOne();
   }
 

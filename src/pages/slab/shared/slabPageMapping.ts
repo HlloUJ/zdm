@@ -31,7 +31,6 @@ export const fillSlabProductForm = (
     corner3Width: row.corner3WidthMm == null ? '' : String(row.corner3WidthMm),
     corner4Length: row.corner4LengthMm == null ? '' : String(row.corner4LengthMm),
     corner4Width: row.corner4WidthMm == null ? '' : String(row.corner4WidthMm),
-    supplier: row.supplierId ? row.tenant : '',
     cost: row.price.cost,
     stock: row.stock == null ? '' : String(row.stock),
     blockNo: row.blockNo ?? '',
