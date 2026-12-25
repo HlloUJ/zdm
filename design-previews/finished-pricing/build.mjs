@@ -52,5 +52,8 @@ if (looks) {
   const selected = html.replace('表格样式对比', '07 轻线留白')
     .replace('<div id="app">', '<div id="app" data-preview="07">');
   await writeFile(resolve(dir, 'review/07.html'), selected);
-  console.log('已生成独立预览', 'review/07.html');
+  const details = selected.replace('07 轻线留白', '07 商品详情对比')
+    .replace('data-preview="07"', 'data-preview="07" data-details');
+  await writeFile(resolve(dir, 'review/details.html'), details);
+  console.log('已生成独立预览', 'review/07.html', 'review/details.html');
 }

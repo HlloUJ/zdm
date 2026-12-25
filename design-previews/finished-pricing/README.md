@@ -1,5 +1,31 @@
 # 070 成品现货定价页面效果图
 
+## 07 商品详情五版对比
+
+[打开详情并切换方案](review/details.html) · [五版同尺寸对比](review/07-details.png) · [返回 07 定价表](review/07.html)
+
+基于 `946684c1` 的 07 版。对比入口默认打开首行的商品详情，顶部 A 至 E 只用于看稿。关闭后可以换一行点“详情”，再用同一条规格比较五种布局。07 独立入口暂用 A，待选稿。
+
+| 方案 | 抽屉宽度 | 查看重点 |
+| --- | --- | --- |
+| [A 左图右文](review/07-detail-A.png) | 1080 px | 左侧看完整商品，右侧核对规格、材质与基础信息 |
+| [B 窄栏速览](review/07-detail-B.png) | 568 px | 小图与名称并排，给背后的定价表留出更多空间 |
+| [C 规格优先](review/07-detail-C.png) | 860 px | 图片旁放大当前款式、尺寸，方便区分近似规格 |
+| [D 参数对照](review/07-detail-D.png) | 1000 px | 左侧逐项核对参数，右侧对照原图和描述 |
+| [E 横幅大图](review/07-detail-E.png) | 800 px | 横向裁切突出石面纹理，点击可看完整图片 |
+
+各版均优先使用当前规格图片，没有规格图片时使用商品首图。放大查看同一张原图。规格属性表只显示所选规格的销售属性，保留商品名称、可复制的商品 ID、商品分类、供应商、商品属性和图文描述。详情不展示价格和库存。
+
+展示源码在 `SheetProductDetail.vue`、`Sheet.vue` 和 `sheet-entry.ts`。图稿出自同一离线预览，样例为商品 100086 的规格 861207，香槟金 U 形，1800 × 900 mm。绘制环境为 Chromium 151.0.7922.34，1745 × 860，DPR 1，100% 缩放。另核对 1120 × 776 的全屏布局、规格 861205 的独立图片与规格 751081 的首图回退、放大查看和分层关闭。复制 ID 通过模拟剪贴板核对。所有数据为展示样例。
+
+在项目根目录生成并核对预览
+
+```sh
+node design-previews/finished-pricing/build.mjs --looks
+node design-previews/finished-pricing/detail-render.mjs
+node design-previews/finished-pricing/sheet-looks-render.mjs
+```
+
 ## 07 轻线留白调整稿
 
 [独立预览](review/07.html) · [普通模式](review/07.png) · [普通模式行列高亮](review/07-hover.png)

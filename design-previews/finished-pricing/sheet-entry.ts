@@ -11,7 +11,7 @@ import SheetLooks from './SheetLooks.vue';
 const preview = document.getElementById('app')?.dataset.preview;
 const app = import.meta.env.MODE === 'looks' && !preview
   ? createApp(SheetLooks)
-  : createApp(Sheet, { look: preview });
+  : createApp(Sheet, { look: preview, reviewDetail: document.getElementById('app')?.hasAttribute('data-details') });
 for (const item of [Button, Loading, Select, Option, Menu, MenuItem, Submenu, RadioGroup, RadioButton,
   Row, Space, Link, Table, Input, Drawer, Dialog, Pagination, Tooltip, Empty, Descriptions, DescriptionsItem]) app.use(item);
 const icons = {

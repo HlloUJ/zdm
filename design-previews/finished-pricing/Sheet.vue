@@ -12,12 +12,13 @@ import AdminMediaPreviewDialog from '@/components/foundation/AdminMediaPreviewDi
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
 import SheetCell from './SheetCell.vue';
+import SheetProductDetail, { detailLooks } from './SheetProductDetail.vue';
 import {
   sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, canFollow, toggleTier, writeGuide, toggleGuide,
   type Prices, type SheetRow, type Tier,
 } from './sheet-data';
 
-const props = defineProps<{ look?: string }>();
+const props = defineProps<{ look?: string; reviewDetail?: boolean }>();
 const rows = ref(sheetRows());
 const copyPrices = (prices: Prices) =>
   Object.fromEntries(Object.entries(prices).map(([key, value]) => [key, { ...value }])) as Prices;
@@ -27,6 +28,10 @@ const query = ref('');
 const fullscreen = ref(false);
 const specLabels = { feature: '款式', dimension: '尺寸' };
 const detail = ref<ReturnType<typeof sheetProductDetail>>();
+const detailId = ref(detailLooks.find(item => location.hash === '#' + item.id)?.id ?? 'A');
+const detailLook = computed(() => detailLooks.find(item => item.id === detailId.value) ?? detailLooks[0]);
+if (props.reviewDetail) detail.value = sheetProductDetail(rows.value[0], rows.value);
+const detailPicker = props.reviewDetail && !new URLSearchParams(location.search).has('page');
 const preview = ref<{ url: string; title: string }>();
 function previewImage({ url }: { url: string }) {
   preview.value = { url, title: '商品图片' };
@@ -320,9 +325,22 @@ onUnmounted(() => {
         </Teleport>
       </main>
     </div>
-    <t-drawer :visible="!!detail" :close-btn="true" header="商品详情" placement="right" :footer="false"
-      size="min(1240px, 100%)" @close="detail = undefined">
-      <ProductDetail v-if="detail" :product="detail" :attribute-names="specLabels"
+    <t-drawer :visible="!!detail" :close-btn="true" placement="right" :footer="false"
+      :size="props.look === '07' ? 'min(' + detailLook.width + 'px, 100%)' : 'min(1240px, 100%)'" @close="detail = undefined">
+      <template #header>
+        <div v-if="detailPicker" class="detail-review">
+          商品详情
+          <t-radio-group v-model="detailId" size="small" variant="default-filled" aria-label="切换详情方案">
+            <t-radio-button v-for="item in detailLooks" :key="item.id" :value="item.id" :title="item.name">
+              {{ item.id }}<span class="detail-label"> {{ item.name }}</span>
+            </t-radio-button>
+          </t-radio-group>
+        </div>
+        <template v-else>商品详情</template>
+      </template>
+      <SheetProductDetail v-if="detail && props.look === '07'" :product="detail" :labels="specLabels"
+        :look="detailLook.id" @preview="preview = $event" />
+      <ProductDetail v-else-if="detail" :product="detail" :attribute-names="specLabels"
         operations drawer-layout @preview="previewImage">
         <template #sales>
           <Card title="规格属性" class="spec-attributes">
@@ -342,6 +360,18 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.detail-review {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-xxl);
+  width: 100%;
+  container-type: inline-size;
+  white-space: nowrap;
+}
+.detail-label { margin-inline-start: var(--td-size-2); }
+@container (max-width: 504px) {
+  .detail-label { display: none; }
+}
 .sheet-board { min-width: 0; }
 .sheet-layout { grid-template-columns: minmax(0, 1fr); }
 .sheet-board.expanded {

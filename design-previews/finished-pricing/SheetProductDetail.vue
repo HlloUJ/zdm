@@ -1,0 +1,212 @@
+<script lang="ts">
+export const detailLooks = [
+  { id: 'A', name: '左图右文', width: 1080 },
+  { id: 'B', name: '窄栏速览', width: 568 },
+  { id: 'C', name: '规格优先', width: 860 },
+  { id: 'D', name: '参数对照', width: 1000 },
+  { id: 'E', name: '横幅大图', width: 800 },
+] as const;
+</script>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+import { Card, Divider, Text as TypographyText } from 'tdesign-vue-next';
+import { ZoomInIcon } from 'tdesign-icons-vue-next';
+import ProductIdCopy from '@/components/ProductIdCopy.vue';
+import type { sheetProductDetail } from './sheet-data';
+
+const props = defineProps<{
+  product: ReturnType<typeof sheetProductDetail>;
+  labels: Record<string, string>;
+  look: typeof detailLooks[number]['id'];
+}>();
+defineEmits<{ preview: [image: { url: string; title: string }] }>();
+const sku = computed(() => props.product.variants[0]);
+const photo = computed(() => {
+  const url = sku.value.specImage?.url;
+  return url ? { url, title: '规格图片' }
+    : { url: props.product.mainImageUrls[0] || props.product.image, title: '商品首图' };
+});
+const stacked = computed(() => props.look === 'D');
+</script>
+
+<template>
+  <Card :bordered="false" class="product-detail sheet-product">
+    <div class="detail-grid" :data-detail="look">
+      <button type="button" class="product-photo" :aria-label="'查看' + photo.title" @click="$emit('preview', photo)">
+        <img :src="photo.url" :alt="product.name + ' ' + photo.title" />
+        <span class="photo-caption" :title="photo.title"><ZoomInIcon /><span v-if="look !== 'B'">{{ photo.title }}</span></span>
+      </button>
+      <header class="product-heading">
+        <h2 class="product-name" title="商品名称">{{ product.name }}</h2>
+        <span><TypographyText theme="secondary">商品ID {{ product.id }}</TypographyText>
+          <ProductIdCopy kind="商品" :value="product.id" />
+        </span>
+      </header>
+      <section class="spec-attributes">
+        <Divider />
+        <t-descriptions size="small" title="规格属性" :column="stacked ? 1 : 2"
+          :item-layout="stacked ? 'horizontal' : 'vertical'" :colon="false">
+          <t-descriptions-item v-for="(value, key) in sku.salesAttributes" :key="key" :label="labels[key]">
+            <strong class="spec-value">{{ value }}</strong>
+          </t-descriptions-item>
+        </t-descriptions>
+      </section>
+      <section class="product-attributes">
+        <Divider />
+        <t-descriptions size="small" title="商品属性" :column="stacked ? 1 : 3"
+          :item-layout="stacked ? 'horizontal' : 'vertical'" :colon="false">
+          <t-descriptions-item v-for="attr in product.attributes" :key="attr.attributeId" :label="attr.attributeName">
+            {{ attr.value || '未填写' }}
+          </t-descriptions-item>
+        </t-descriptions>
+      </section>
+      <section class="basic-info">
+        <Divider />
+        <t-descriptions size="small" title="基础信息" :column="stacked ? 1 : 2"
+          :table-layout="stacked ? 'fixed' : 'auto'" :colon="false">
+          <t-descriptions-item label="商品分类">{{ product.category || '未填写' }}</t-descriptions-item>
+          <t-descriptions-item label="供应商">{{ product.supplier || '未填写' }}</t-descriptions-item>
+        </t-descriptions>
+      </section>
+      <section class="product-story">
+        <Divider />
+        <t-descriptions size="small" title="图文描述" :column="1" table-layout="auto" :colon="false"
+          :item-layout="stacked || look === 'B' ? 'vertical' : 'horizontal'">
+          <t-descriptions-item label="宝贝详情">
+            <TypographyText>{{ product.detail || '暂无图文描述' }}</TypographyText>
+          </t-descriptions-item>
+        </t-descriptions>
+      </section>
+    </div>
+  </Card>
+</template>
+
+<style scoped>
+.detail-grid {
+  display: grid;
+  grid-template-columns: 48% minmax(0, 1fr);
+  grid-template-areas:
+    "photo name"
+    "photo spec"
+    "photo attrs"
+    "photo base"
+    "story story";
+  column-gap: var(--td-comp-margin-xxxxl);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.detail-grid > section { display: flow-root; min-width: 0; }
+.product-heading {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  gap: var(--td-comp-margin-s);
+}
+.product-name {
+  color: var(--td-text-color-primary);
+  font: var(--td-font-headline-small);
+  margin: 0;
+}
+.spec-attributes { grid-area: spec; }
+.spec-value { font: var(--td-font-mark-medium); }
+.product-attributes { grid-area: attrs; }
+.basic-info { grid-area: base; }
+.product-story { grid-area: story; }
+.product-photo {
+  grid-area: photo;
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.product-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--td-radius-large);
+}
+.photo-caption {
+  position: absolute;
+  inset-inline-end: var(--td-size-5);
+  inset-block-end: var(--td-size-5);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--td-size-2);
+  padding: var(--td-size-2) var(--td-size-4);
+  border-radius: var(--td-radius-medium);
+  background: var(--td-bg-color-container);
+  font: var(--td-font-body-small);
+  color: var(--td-text-color-secondary);
+}
+.product-photo:is(:hover, :focus-visible) .photo-caption { color: var(--td-brand-color); }
+[data-detail="B"] {
+  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-areas:
+    "photo name"
+    "spec spec"
+    "attrs attrs"
+    "base base"
+    "story story";
+  column-gap: var(--td-comp-margin-xl);
+}
+[data-detail="B"] .product-heading { align-self: center; }
+[data-detail="B"] .product-name { font: var(--td-font-title-extraLarge); }
+[data-detail="B"] .photo-caption { inset: auto var(--td-size-2) var(--td-size-2) auto; }
+[data-detail="C"] {
+  grid-template-columns: 30% minmax(0, 1fr);
+  grid-template-areas:
+    "photo name"
+    "photo spec"
+    "attrs attrs"
+    "base base"
+    "story story";
+  column-gap: var(--td-comp-margin-xxxl);
+}
+[data-detail="C"] .product-heading { align-self: center; }
+[data-detail="C"] .spec-value { font: var(--td-font-title-extraLarge); }
+[data-detail="D"] {
+  grid-template-columns: minmax(0, 1fr) 46%;
+  grid-template-areas:
+    "name photo"
+    "spec photo"
+    "attrs photo"
+    "base story";
+}
+[data-detail="E"] {
+  grid-template-columns: 40% minmax(0, 1fr);
+  grid-template-areas:
+    "name name"
+    "photo photo"
+    "spec attrs"
+    "base base"
+    "story story";
+  column-gap: var(--td-comp-margin-xxl);
+}
+[data-detail="E"] .product-heading {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--td-comp-margin-xl);
+}
+[data-detail="E"] .product-photo img {
+  aspect-ratio: 2.6;
+  object-fit: cover;
+  object-position: center 52%;
+}
+@media (max-width: 860px) {
+  .detail-grid { column-gap: var(--td-comp-margin-xl); }
+}
+@media (max-width: 720px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "name" "photo" "spec" "attrs" "base" "story";
+  }
+  .product-photo { width: min(100%, 280px); margin-block-start: var(--td-comp-margin-l); }
+  [data-detail="E"] .product-photo { width: 100%; margin-block-start: 0; }
+}
+</style>
