@@ -25,8 +25,8 @@ const columns = computed(() => width.value >= em.value * 44 ? 2 : 1);
 const vertical = computed(() => width.value < em.value * 26);
 const labelEm = 9;
 const groups = computed(() => [
-  { id: 'sales', title: '规格属性', fields: props.sales },
-  { id: 'basic', title: '商品属性', fields: props.basic },
+  { id: 'basic', title: '基础信息', fields: props.basic },
+  { id: 'sales', title: '销售信息', fields: props.sales },
 ].filter(group => group.fields.length));
 
 // Measure the displayed text against the available half row. Never reorder a

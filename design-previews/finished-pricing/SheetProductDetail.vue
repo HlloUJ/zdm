@@ -10,7 +10,7 @@ export const detailLooks = [
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { Card, Divider, Text as TypographyText } from 'tdesign-vue-next';
+import { Card, Divider, Text as TypographyText, Title as TypographyTitle } from 'tdesign-vue-next';
 import { ZoomInIcon } from 'tdesign-icons-vue-next';
 import ProductIdCopy from '@/components/ProductIdCopy.vue';
 import type { sheetProductDetail } from './sheet-data';
@@ -55,7 +55,18 @@ watch(() => sku.value.id, () => {
           </span>
         </div>
       </header>
-      <SheetDetailFields v-if="fields" v-bind="fields" />
+      <template v-if="fields">
+        <section class="spec-summary">
+          <TypographyTitle level="h5">规格</TypographyTitle>
+          <div class="spec-pairs">
+            <div v-for="field in fields.dimensions" :key="field.label" class="spec-pair">
+              <TypographyText v-if="field.label" theme="secondary">{{ field.label }}</TypographyText>
+              <strong class="spec-value">{{ field.value }}</strong>
+            </div>
+          </div>
+        </section>
+        <SheetDetailFields :sales="fields.sales" :basic="fields.basic" />
+      </template>
       <section v-else class="spec-attributes">
         <Divider />
         <t-descriptions size="small" title="规格属性" :column="stacked ? 1 : 2"
@@ -74,8 +85,8 @@ watch(() => sku.value.id, () => {
           </t-descriptions-item>
         </t-descriptions>
       </section>
-      <section class="basic-info">
-        <Divider v-if="!fields" />
+      <section v-if="!fields" class="basic-info">
+        <Divider />
         <t-descriptions size="small" title="基础信息" :column="stacked ? 1 : 2"
           :table-layout="stacked ? 'fixed' : 'auto'" :colon="false">
           <t-descriptions-item label="商品分类">{{ product.category || '未填写' }}</t-descriptions-item>
@@ -215,7 +226,7 @@ watch(() => sku.value.id, () => {
   grid-template-columns: 164px minmax(0, 1fr);
   grid-template-areas:
     "photo name"
-    "photo base"
+    "photo spec"
     "fields fields"
     "story story";
   column-gap: var(--td-comp-margin-xxxl);
@@ -227,7 +238,14 @@ watch(() => sku.value.id, () => {
   gap: var(--td-comp-margin-xs) var(--td-comp-margin-xl);
 }
 [data-detail="adaptive"] .detail-ids > span { white-space: nowrap; }
-[data-detail="adaptive"] .basic-info { align-self: end; }
+.spec-summary { grid-area: spec; align-self: end; }
+.spec-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--td-comp-margin-s) var(--td-comp-margin-xxxl);
+}
+.spec-pair { min-width: 0; }
+.spec-pair .spec-value { margin-inline-start: var(--td-comp-margin-m); font: var(--td-font-title-medium); }
 @media (max-width: 860px) {
   .detail-grid { column-gap: var(--td-comp-margin-xl); }
 }
@@ -240,10 +258,10 @@ watch(() => sku.value.id, () => {
   [data-detail="E"] .product-photo { width: 100%; margin-block-start: 0; }
   [data-detail="adaptive"] {
     grid-template-columns: 112px minmax(0, 1fr);
-    grid-template-areas: "photo name" "base base" "fields fields" "story story";
+    grid-template-areas: "photo name" "spec spec" "fields fields" "story story";
   }
   [data-detail="adaptive"] .product-photo { width: 100%; margin-block-start: 0; }
-  [data-detail="adaptive"] .basic-info { margin-block-start: var(--td-comp-margin-xxl); }
+  .spec-pairs { column-gap: var(--td-comp-margin-xl); }
   [data-detail="adaptive"] .product-name { font: var(--td-font-title-extraLarge); }
 }
 @media (max-width: 440px) {

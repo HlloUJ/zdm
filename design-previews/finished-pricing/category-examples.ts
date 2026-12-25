@@ -10,25 +10,29 @@ type Example = {
   sku: string;
   note: string;
   labels?: Record<string, string>;
-  sales: [string, DetailField['value']][];
+  dimensions: [string] | [string, string] | [string, string, string];
+  sales: [label: string, value: DetailField['value'], key?: string][];
   basic: [string, DetailField['value']][];
 };
 
 export const categoryExamples: Example[] = [
   {
     category: '客厅家具 / 茶几', sku: '283405', note: '字段少',
+    dimensions: ['dimension'],
     sales: [], basic: [],
   },
   {
     category: '餐厅家具 / 餐桌', sku: '861205', note: '常规',
+    dimensions: ['feature', 'dimension'],
     sales: [['桌面高度', '750 mm'], ['边型', '小圆边']],
     basic: [['底座材质', '不锈钢'], ['台面结构', '整板'], ['安装方式', '桌面与底座分装']],
   },
   {
-    category: '卫浴 / 一体盆', sku: '751081', note: '规格多',
+    category: '卫浴 / 一体盆', sku: '751081', note: '销售信息多',
+    dimensions: ['feature', 'dimension', 'position'],
     labels: { feature: '盆型', dimension: '台面尺寸' },
     sales: [
-      ['盆体位置', '居中'], ['盆内尺寸', '520 × 320 × 120 mm'],
+      ['盆体位置', '居中', 'position'], ['盆内尺寸', '520 × 320 × 120 mm'],
       ['台面厚度', '120 mm'], ['挡水边高度', '50 mm'],
       ['龙头孔位', '单孔居中'], ['下水孔径', '45 mm'],
       ['溢水孔', '无'], ['侧边见光面', '左侧、右侧'],
@@ -36,7 +40,8 @@ export const categoryExamples: Example[] = [
     basic: [['安装方式', '靠墙悬挂']],
   },
   {
-    category: '厨房家具 / 中岛台', sku: '432913', note: '商品属性多',
+    category: '厨房家具 / 中岛台', sku: '432913', note: '基础信息多',
+    dimensions: ['feature', 'dimension'],
     labels: { feature: '边角处理', dimension: '台面尺寸' },
     sales: [['完成高度', '900 mm'], ['延伸方向', '右侧']],
     basic: [
@@ -49,9 +54,10 @@ export const categoryExamples: Example[] = [
   },
   {
     category: '卫浴 / 浴室柜', sku: '580172', note: '长文本',
+    dimensions: ['feature', 'dimension', 'color'],
     labels: { feature: '盆型', dimension: '柜体尺寸' },
     sales: [
-      ['柜体颜色', '烟熏橡木色'], ['安装方式', '悬挂式'],
+      ['柜体颜色', '烟熏橡木色', 'color'], ['安装方式', '悬挂式'],
       ['盆位', '左右对称'], ['台下盆开孔尺寸', '460 × 340 mm'],
       ['龙头预留孔位', '左右各一孔'], ['抽屉布局', '双列四抽'],
       ['墙面收口及下水管避让方式', '后侧按现场墙面收口，左右两组抽屉分别预留独立下水管检修空间。'],
@@ -67,17 +73,23 @@ export const categoryExamples: Example[] = [
   },
 ];
 
-const fields = (entries: Example['sales'] = []): DetailField[] => entries.map(([label, value]) => ({ label, value }));
+const fields = (entries: Example['sales'] = []) => entries.map(([label, value, key]) => ({ key, label, value }));
 
 export function categoryFields(product: Product, labels: Record<string, string>) {
   const example = categoryExamples.find(item => item.category === product.category);
   const sku = product.variants[0];
+  const sales = [
+    ...Object.entries(sku.salesAttributes).map(([key, value]) => ({ key, label: example?.labels?.[key] ?? labels[key] ?? key, value })),
+    ...fields(example?.sales),
+  ];
+  // The selected dimensions are ordered independently of the full sales table.
+  const dimensions = (example?.dimensions ?? []).map(key => sales.find(field => field.key === key)).filter(field => field != null);
   return {
-    sales: [
-      ...Object.entries(sku.salesAttributes).map(([key, value]) => ({ label: example?.labels?.[key] ?? labels[key] ?? key, value })),
-      ...fields(example?.sales),
-    ],
+    dimensions: dimensions.length ? dimensions : [{ label: '', value: sku.variantLabel }],
+    sales,
     basic: [
+      { label: '商品分类', value: product.category },
+      { label: '供应商', value: product.supplier },
       ...product.attributes.map(({ attributeName, value }) => ({ label: attributeName, value })),
       ...fields(example?.basic),
     ],
