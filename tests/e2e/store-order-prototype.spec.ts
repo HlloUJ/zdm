@@ -832,10 +832,21 @@ test('confirmation cancel leaves order pending and submit refreshes pending list
   expect(confirmations).toBe(1);
 });
 
-test('sales list opens details, keeps expansion and closes static actions without writing orders', async ({ page }) => {
+test('sales list opens details, keeps expansion and exits copy without writing orders', async ({ page }) => {
   await setup(page);
   const first = salesOrderFixture(1);
   await installSalesOrdersMock(page, [first, salesOrderFixture(2, { status: 'shipped' })]);
+  await page.route('**/api/store/sales-orders/1/copy?**', route => {
+    expect(new URL(route.request().url()).searchParams.get('context')).toBe('1:2:7');
+    const line = first.lines[0]!;
+    return route.fulfill({ json: { code: 0, data: {
+      id: first.id, number: first.number, version: first.version, ownerAccountId: '7', ownerName: first.ownerName,
+      contact: {}, note: '', lines: [{
+        lineId: line.id, product: 'finished:1', spec: 'finished:1:1', imageUrl: null, manualEntry: false,
+        name: line.name, specification: line.specification, quantity: line.quantity, cents: line.price * 100,
+      }],
+    } } });
+  });
   await page.goto(salesPage);
   await expect(page.getByText('订单管理', { exact: true })).toBeVisible();
   const id = page.getByText(first.number, { exact: true });
@@ -860,6 +871,10 @@ test('sales list opens details, keeps expansion and closes static actions withou
   await expect(page.locator('.t-dropdown__item--disabled:visible')).toHaveCount(0);
   await actions.filter({ hasText: '复制开单' }).click();
   await expect(actions).toHaveCount(0);
+  const cashier = page.locator('.cashier');
+  await expect(cashier.locator('.cashier-header')).toContainText('复制开单');
+  await cashier.getByRole('button', { name: '退出（或按ESC键）' }).click();
+  await expect(cashier).toHaveCount(0);
   await expect(card.getByText('待确认', { exact: true })).toBeVisible();
   await expect(page.locator('.t-dialog:visible, .t-message:visible')).toHaveCount(0);
   await card.locator('.order-toggle').click();
@@ -893,10 +908,18 @@ test('single granted status hides tabs and shows only its real rows', async ({ p
 test('sales order cards omit dispatch even with a plan grant and keep authorized menu options', async ({ page }) => {
   await setup(page, 'store', ['view', 'plan', 'supply', 'receipt'].map((action) =>
     'store.order-management.sales.confirmed.' + action));
+  await installPaymentNameMocks(page, ['定金']);
+  const order = salesOrderFixture(1, { status: 'confirmed' });
   await installSalesOrdersMock(page, [
-    salesOrderFixture(1, { status: 'confirmed' }),
+    order,
     salesOrderFixture(2, { status: 'confirmed', pending: 0, shipped: 1 }),
   ], ['confirmed']);
+  await page.route('**/api/store/sales-orders/1/receipts/context?**', route => {
+    expect(new URL(route.request().url()).searchParams.get('context')).toBe('1:2:7');
+    return route.fulfill({ json: { code: 0, data: {
+      ...order, total: order.total.toFixed(2), received: order.received.toFixed(2), address: '测试路 1 号',
+    } } });
+  });
   await page.goto(salesPage);
   const first = page.locator('[data-order-id="1"]');
   const second = page.locator('[data-order-id="2"]');
@@ -909,6 +932,10 @@ test('sales order cards omit dispatch even with a plan grant and keep authorized
   await expect(page.getByText('向供应链下单', { exact: true })).toHaveCount(0);
   await page.locator('.t-dropdown__item:visible').filter({ hasText: '登记收款' }).click();
   await expect(page.locator('.t-dropdown__item:visible')).toHaveCount(0);
+  const dialog = page.locator('.t-dialog:visible').filter({ hasText: '登记收款' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(dialog).toBeHidden();
   expect(writes).toEqual([]);
   await second.getByRole('button', { name: '操作', exact: true }).click();
   await expect(page.locator('.t-dropdown__item:visible')).toHaveText(['登记收款']);
