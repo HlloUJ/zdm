@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { SearchIcon, SaveIcon } from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import AdminTopNav from './AdminTopNav.vue';
 import AdminSideMenu from './AdminSideMenu.vue';
 import AdminListLayout from '@/components/foundation/AdminListLayout.vue';
+import AdminPagination from '@/components/foundation/AdminPagination.vue';
+import ProductDetail from '@/pages/finished-stock/management/components/ProductDetail.vue';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import AdminMediaPreviewDialog from '@/components/foundation/AdminMediaPreviewDialog.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import SheetCell from './SheetCell.vue';
-import { sheetRows, tiers, missing, display, fill, picture, type Prices, type SheetRow } from './sheet-data';
+import { sheetRows, tiers, missing, display, fill, picture, sheetProductDetail, detailLevels, type Prices } from './sheet-data';
 
 const rows = ref(sheetRows());
 const copyPrices = (prices: Prices): Prices => ({ a: { ...prices.a }, b: { ...prices.b } });
@@ -17,12 +19,16 @@ const saved = ref(Object.fromEntries(rows.value.map(r => [r.sku.id, copyPrices(r
 const mode = ref('all');
 const query = ref('');
 const fullscreen = ref(false);
-const detail = ref<SheetRow>();
-const preview = ref<SheetRow>();
+const detail = ref<ReturnType<typeof sheetProductDetail>>();
+const preview = ref<{ url: string; title: string }>();
+function previewImage({ url }: { url: string }) {
+  preview.value = { url, title: '商品图片' };
+}
 const board = ref<HTMLElement>();
 const sheetFrame = ref<HTMLElement>();
 const tableHeight = ref(640);
-const narrow = ref(false);
+const current = ref(1);
+const pageSize = ref(10);
 
 const hits = computed(() => {
   const text = query.value.toLowerCase().trim();
@@ -34,16 +40,16 @@ const missingRows = computed(() => hits.value.filter(row => missing(saved.value[
 const missingProducts = computed(() => new Set(missingRows.value.map(row => row.product.id)));
 const visible = computed(() => mode.value === 'specs' ? missingRows.value :
   mode.value === 'products' ? hits.value.filter(row => missingProducts.value.has(row.product.id)) : hits.value);
-const spans = computed(() => {
-  const lengths = new Map<string, number>();
-  for (const row of visible.value) lengths.set(row.product.id, (lengths.get(row.product.id) ?? 0) + 1);
-  return lengths;
+const firstRow = computed(() => (current.value - 1) * pageSize.value);
+const pageRows = computed(() => visible.value.slice(firstRow.value, firstRow.value + pageSize.value));
+watch([query, mode, pageSize], () => { current.value = 1; });
+watch(() => visible.value.length, count => {
+  current.value = Math.min(current.value, Math.max(1, Math.ceil(count / pageSize.value)));
 });
-function mergeName({ col, row, rowIndex }: { col: { colKey: string }; row: SheetRow; rowIndex: number }) {
-  if (col.colKey === 'product' && row.product.id !== visible.value[rowIndex - 1]?.product.id)
-    return { rowspan: spans.value.get(row.product.id), colspan: 1 };
-}
-const inputs = [{ field: 'rate', label: '系数' }, { field: 'amount', label: '价格' }] as const;
+watch([current, query, mode, pageSize], () => {
+  sheetFrame.value?.querySelector('.t-table__content')?.scrollTo(0, 0);
+}, { flush: 'post' });
+const inputs = [{ field: 'rate', label: '系数' }, { field: 'amount', label: '门店拿货价' }] as const;
 const fieldCount = tiers.length * inputs.length;
 const dirty = computed(() => rows.value.filter(row =>
   tiers.some(({ key }) => inputs.some(({ field }) =>
@@ -54,10 +60,19 @@ function save() {
   for (const r of pending) saved.value[r.sku.id] = copyPrices(r.prices);
   MessagePlugin.success('已在预览中保存 ' + pending.length + ' 个规格的修改');
 }
-function move(row: number, column: number) {
+async function move(row: number, column: number) {
   if (row < 0 || column < 0 || row >= visible.value.length || column >= fieldCount) return;
+  const page = Math.floor(row / pageSize.value) + 1;
+  if (page !== current.value) {
+    current.value = page;
+    await nextTick();
+  }
   const target = board.value?.querySelector<HTMLElement>('[data-row="' + row + '"][data-field="' + column + '"]');
   if (!target) return;
+  const pinnedEnd = sheetFrame.value?.querySelector('[data-spec]')?.closest('td')?.getBoundingClientRect().right;
+  if (pinnedEnd && sheetFrame.value) {
+    target.style.scrollMarginInlineStart = (pinnedEnd - sheetFrame.value.getBoundingClientRect().left) + 'px';
+  }
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -65,32 +80,24 @@ function move(row: number, column: number) {
 function measure() {
   if (!sheetFrame.value) return;
   const rect = sheetFrame.value.getBoundingClientRect();
-  narrow.value = rect.width < 1210;
-  // Keep whole rows visible above the bottom padding of the sheet and page.
-  const available = Math.max(262, window.innerHeight - rect.top - (fullscreen.value ? 32 : 56));
-  const head = sheetFrame.value.querySelector('thead')?.getBoundingClientRect().height || 74;
+  const pager = board.value?.querySelector('.zdm-admin-list-layout__pagination')?.getBoundingClientRect().height ?? 64;
+  const available = Math.max(180, window.innerHeight - rect.top - pager - (fullscreen.value ? 32 : 56));
+  const head = sheetFrame.value.querySelector('thead')?.getBoundingClientRect().height || 37;
   const height = sheetFrame.value.querySelector('tbody tr:not(:only-child)')?.getBoundingClientRect().height || 61;
-  const rowsInView = Math.max(1, Math.floor((available - head - 2) / height));
+  const rowsInView = Math.min(pageSize.value, Math.max(1, Math.floor((available - head - 2) / height)));
   tableHeight.value = head + rowsInView * height + 2;
 }
-const columns = computed(() => {
-  const small = narrow.value;
-  return [
-    { colKey: 'photo', title: '缩略图', width: small ? 64 : 90, align: 'center', fixed: 'left' },
-    { colKey: 'product', title: '商品名称 / ID', width: small ? 150 : 210, fixed: 'left' },
-    { colKey: 'spec', title: '规格 / 规格ID', width: small ? 210 : 234, fixed: 'left' },
-    { colKey: 'cost', title: '成本价', align: 'right', width: small ? 80 : 106 },
-    { colKey: 'guide', title: '指导价', align: 'right', width: small ? 88 : 106 },
-    ...tiers.map(level => ({
-      colKey: level.key + '-tier', title: level.label, align: 'center',
-      children: [{
-        colKey: level.key, title: level.key + '-labels', align: 'center',
-        minWidth: small ? 138 : 188, className: 'sheet-text',
-      }],
-    })),
-    { colKey: 'actions', title: '操作', align: 'center', width: 56 },
-  ].map(col => ({ ...col, className: 'sheet-text' }));
-});
+const referenceColumns = [
+  { colKey: 'photo', title: '缩略图', align: 'center', fixed: 'left' },
+  { colKey: 'product', title: '商品名称 / 商品ID', fixed: 'left' },
+  { colKey: 'spec', title: '规格 / 规格ID', fixed: 'left' },
+  { colKey: 'reference', title: '成本/指导价', align: 'right' },
+].map(col => ({ ...col, className: 'sheet-text sheet-reference' }));
+const columns = [
+  ...referenceColumns,
+  ...tiers.map(level => ({ colKey: level.key, title: level.label, align: 'center', className: 'sheet-text' })),
+  { colKey: 'actions', title: '操作', align: 'center', className: 'sheet-text', width: 56, attrs: { style: { minWidth: '56px' } } },
+];
 
 async function toggle() {
   const focus = document.activeElement;
@@ -110,6 +117,7 @@ onMounted(() => {
   measure();
   observer = new ResizeObserver(measure);
   if (board.value) observer.observe(board.value);
+  if (sheetFrame.value) observer.observe(sheetFrame.value);
   window.addEventListener('resize', measure);
   window.addEventListener('keydown', escape, true);
 });
@@ -127,7 +135,7 @@ onUnmounted(() => {
       <AdminSideMenu inert />
       <main class="page zdm-admin-responsive-page">
         <Teleport to="body" :disabled="!fullscreen">
-          <div ref="board" class="sheet-board" :class="{ expanded: fullscreen }" aria-label="成品现货定价">
+          <div ref="board" class="sheet-board" :class="{ expanded: fullscreen, 'admin-layout': fullscreen }" aria-label="成品现货定价">
             <AdminListLayout class="sheet-layout">
               <template #toolbar>
                 <AdminListToolbar has-actions has-auxiliary>
@@ -156,51 +164,55 @@ onUnmounted(() => {
                 </AdminListToolbar>
               </template>
               <template #table>
-                <div ref="sheetFrame" class="grid-box">
-                  <t-table row-key="sku.id" :data="visible" :columns="columns" :rowspan-and-colspan="mergeName"
-                    bordered hover size="small" :max-height="tableHeight" table-content-width="max(100%, 924px)"
+                <div ref="sheetFrame" class="grid-box" :style="{ minHeight: visible.length > pageSize ? tableHeight + 'px' : undefined }">
+                  <t-table row-key="sku.id" :data="pageRows" :columns="columns"
+                    bordered hover size="small" :max-height="tableHeight" table-layout="auto" table-content-width="100%"
                     empty="没有符合条件的规格">
                     <template #photo="{ row }">
                       <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
-                        :data-source="row.sku.image ? 'spec' : 'product'" @click="preview = row">
+                        :data-source="row.sku.image ? 'spec' : 'product'"
+                        @click="preview = { url: picture(row), title: row.sku.image ? '规格图片' : '商品首图' }">
                         <img :src="picture(row)" :alt="row.product.name" />
                       </button>
                     </template>
                     <template #product="{ row }">
                       <div class="identity" :data-product="row.product.id">
                         <div>{{ row.product.name }}</div>
-                        <span>ID {{ row.product.id }}</span>
+                        <span>商品ID {{ row.product.id }}</span>
                       </div>
                     </template>
                     <template #spec="{ row }">
                       <div class="identity" :data-spec="row.sku.id">
-                        <strong>{{ row.sku.feature }} · {{ narrow ? row.sku.size.replaceAll(' ', '') : row.sku.size }} mm</strong>
-                        <span>ID {{ row.sku.id }}</span>
+                        <strong>{{ row.sku.feature }} · {{ row.sku.size }} mm</strong>
+                        <span>规格ID {{ row.sku.id }}</span>
                       </div>
                     </template>
-                    <template #cost="{ row }"><span class="number">{{ display(row.sku.cost) }}</span></template>
-                    <template #guide="{ row }"><span class="number">{{ display(row.guide) }}</span></template>
-                    <template v-for="level in tiers" :key="level.key + '-labels'" #[level.key+'-labels']>
-                      <div class="price-pair">
-                        <span v-for="input in inputs" :key="input.field">{{ input.label }}</span>
+                    <template #reference="{ row }">
+                      <div class="number">
+                        <span>成：{{ display(row.sku.cost) }}</span>
+                        <span>指：{{ display(row.guide) }}</span>
                       </div>
                     </template>
                     <template v-for="(level, index) in tiers" :key="level.key" #[level.key]="{ row, rowIndex }">
                       <div class="price-pair">
                         <SheetCell v-for="(input, offset) in inputs" :key="row.sku.id + level.key + input.field"
-                          :row="rowIndex" :column="index * inputs.length + offset"
+                          :row="firstRow + rowIndex" :column="index * inputs.length + offset"
                           :columns="fieldCount" :rows="visible.length"
-                          :value="row.prices[level.key][input.field]"
-                          :label="row.sku.id + ' ' + level.label + input.label"
+                          :hint="input.label" :value="row.prices[level.key][input.field]"
+                          :label="row.sku.id + ' ' + level.label + '，' + input.label"
                           :dirty="row.prices[level.key][input.field] !== saved[row.sku.id][level.key][input.field]"
                           @write="fill(row, level.key, input.field, $event)" @move="move" />
                       </div>
                     </template>
                     <template #actions="{ row }">
-                      <t-link size="small" theme="primary" :aria-label="'查看商品详情 ' + row.sku.id" @click="detail = row">详情</t-link>
+                      <t-link size="small" theme="primary" :aria-label="'查看商品详情 ' + row.sku.id"
+                        @click="detail = sheetProductDetail(row, rows, saved[row.sku.id])">详情</t-link>
                     </template>
                   </t-table>
                 </div>
+              </template>
+              <template #pagination>
+                <AdminPagination v-model:current="current" v-model:page-size="pageSize" :total="visible.length" />
               </template>
             </AdminListLayout>
           </div>
@@ -208,46 +220,26 @@ onUnmounted(() => {
       </main>
     </div>
     <t-drawer :visible="!!detail" :close-btn="true" header="商品详情" placement="right" :footer="false"
-      size="min(620px, 100%)" @close="detail = undefined">
-      <div v-if="detail" class="detail-view">
-        <div class="detail-heading">
-          <button type="button" class="thumb" aria-label="查看当前规格图片" @click="preview = detail">
-            <img :src="picture(detail)" :alt="detail.product.name" />
-          </button>
-          <div class="identity">
-            <strong>{{ detail.product.name }}</strong>
-            <span>商品ID {{ detail.product.id }}</span>
-          </div>
-        </div>
-        <section>
-          <h2>商品属性</h2>
-          <t-descriptions :column="1" bordered>
-            <t-descriptions-item label="商品分类">{{ detail.product.category }}</t-descriptions-item>
-            <t-descriptions-item label="材质">{{ detail.product.stone }}</t-descriptions-item>
-            <t-descriptions-item label="表面工艺">{{ detail.product.craft }}</t-descriptions-item>
-            <t-descriptions-item label="板材厚度">{{ detail.product.thickness }}</t-descriptions-item>
-          </t-descriptions>
-        </section>
-        <section>
-          <h2>规格属性</h2>
-          <t-descriptions :column="1" bordered>
-            <t-descriptions-item label="规格ID">{{ detail.sku.id }}</t-descriptions-item>
-            <t-descriptions-item label="款式">{{ detail.sku.feature }}</t-descriptions-item>
-            <t-descriptions-item label="尺寸">{{ detail.sku.size }} mm</t-descriptions-item>
-          </t-descriptions>
-        </section>
-      </div>
+      size="min(1240px, 100%)" @close="detail = undefined">
+      <ProductDetail v-if="detail" :product="detail" :attribute-names="{ feature: '款式', dimension: '尺寸' }"
+        :price-levels="detailLevels" operations drawer-layout @preview="previewImage" />
     </t-drawer>
-    <AdminMediaPreviewDialog :visible="!!preview" :header="preview?.sku.image ? '规格图片' : '商品首图'"
+    <AdminMediaPreviewDialog :visible="!!preview" :header="preview?.title ?? ''"
       @update:visible="v => { if (!v) preview = undefined }">
-      <div v-if="preview" class="zdm-media-preview__group"><img :src="picture(preview)" :alt="preview.product.name" /></div>
+      <div v-if="preview" class="zdm-media-preview__group"><img :src="preview.url" :alt="preview.title" /></div>
     </AdminMediaPreviewDialog>
   </div>
 </template>
 
 <style scoped>
 .sheet-board { min-width: 0; }
-.sheet-layout { grid-template-columns: minmax(0, 1fr); }
+.sheet-layout {
+  grid-template-columns: minmax(0, 1fr);
+  width: fit-content;
+  min-width: min(100%, 1064px);
+  max-width: 100%;
+  margin-inline: auto;
+}
 .sheet-board.expanded {
   position: fixed;
   inset: 0;
@@ -259,28 +251,33 @@ onUnmounted(() => {
 }
 .sheet-search { width: clamp(252px, 20vw, 348px); margin-right: 12px; }
 .unsaved { color: var(--td-brand-color); margin-right: 8px; }
-.grid-box { min-width: 0; contain: inline-size; font-variant-numeric: tabular-nums; }
+.grid-box { min-width: 0; font-variant-numeric: tabular-nums; }
+.sheet-board.expanded, .grid-box :deep(.t-table__content) { scrollbar-width: none; }
+.sheet-board.expanded::-webkit-scrollbar,
+.grid-box :deep(.t-table__content::-webkit-scrollbar),
+.grid-box :deep(.t-table__scroll-bar-divider) { display: none; }
+.grid-box :deep(.sheet-text:has(.sheet-value.blank)) {
+  outline: 1px solid var(--td-error-color);
+  outline-offset: -1px;
+}
 .thumb { display: block; width: 44px; height: 44px; border: none; padding: 0;
   margin-inline: auto; border-radius: var(--td-radius-default); overflow: hidden; cursor: zoom-in;
   background: var(--td-bg-color-secondarycontainer); }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.identity { display: grid; gap: 2px; color: var(--td-text-color-primary); }
-.grid-box :deep(.sheet-text) { font: var(--td-font-body-small); }
-.grid-box .identity strong { font: var(--td-font-mark-small); }
-.identity span { font: var(--td-font-body-small); color: var(--td-text-color-secondary); }
-.number { margin-right: 4px; }
+.identity { display: grid; gap: 2px; }
+[data-product] { min-width: 9em; }
+[data-spec] { min-width: 14em; }
+.grid-box :deep(.sheet-text) { font: var(--td-font-body-small); white-space: nowrap; }
+.grid-box :deep(.sheet-reference) { color: var(--td-text-color-secondary); }
+.grid-box .identity strong { font: var(--td-font-mark-small); color: var(--td-text-color-primary); }
+.number { display: grid; gap: 2px; margin-right: 4px; white-space: nowrap; }
 .price-pair {
   display: grid;
-  grid-template-columns: minmax(48px, 1fr) minmax(0, 2fr);
+  grid-template-columns: 61px 92px;
   gap: var(--td-size-3);
-  width: 100%;
+  width: max-content;
+  margin-inline: auto;
 }
-.detail-heading { display: flex; align-items: center; gap: 18px; }
-.detail-heading .thumb { width: 96px; height: 80px; margin: 0; }
-.detail-heading .identity { gap: 8px; }
-.detail-heading strong { font: var(--td-font-title-medium); }
-.detail-view { display: grid; gap: 28px; }
-.detail-view h2 { font: var(--td-font-title-medium); color: var(--td-text-color-primary); margin-bottom: 16px; }
 @media(max-width: 1279px) {
   .sheet-search { width: 240px; margin-right: 4px; }
 }

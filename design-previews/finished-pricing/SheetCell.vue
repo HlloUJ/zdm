@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { display } from './sheet-data';
-const props = defineProps<{ value: string; label: string; column: number; row: number; dirty: boolean; columns: number; rows: number }>();
+const props = defineProps<{ value: string; label: string; hint: string; column: number; row: number; dirty: boolean; columns: number; rows: number }>();
 const emit = defineEmits<{ write: [value: string]; move: [r: number, c: number] }>();
 const element = ref<HTMLElement>();
 let lastGood = '';
@@ -62,7 +62,7 @@ function key(event: KeyboardEvent) {
 <template>
   <span ref="element" class="sheet-value" role="textbox" contenteditable="plaintext-only" inputmode="decimal"
     :spellcheck="false" :aria-label="label + (value === '' ? '，未填写' : '')" tabindex="0"
-    :data-field="column" :data-row="row" :class="{ blank: value === '', dirty }"
+    :data-placeholder="hint" :data-field="column" :data-row="row" :class="{ blank: value === '', dirty }"
     @mousedown="point" @focus="start" @blur="finish" @input="input" @keydown="key" />
 </template>
 
@@ -72,24 +72,27 @@ function key(event: KeyboardEvent) {
   height: var(--td-comp-size-l);
   background: var(--td-bg-color-secondarycontainer);
   border-radius: var(--td-radius-small);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-inline: var(--td-comp-paddingLR-m);
+  display: block;
+  box-sizing: border-box;
+  text-align: right;
+  line-height: var(--td-line-height-body-small);
+  padding: calc((var(--td-comp-size-l) - var(--td-line-height-body-small)) / 2) var(--td-comp-paddingLR-s);
   white-space: nowrap;
   overflow: hidden;
   outline: none;
   color: var(--td-text-color-primary);
   caret-color: var(--td-brand-color);
   cursor: text;
-  scroll-margin-block-start: 80px;
+  scroll-margin-block-start: 40px;
   font-variant-numeric: tabular-nums;
 }
 .sheet-value:hover { background: var(--td-bg-color-secondarycontainer-hover); }
 .sheet-value.dirty { background: var(--td-brand-color-light); color: var(--td-brand-color-active); }
-.sheet-value.blank { outline: 1px solid var(--td-error-color); outline-offset: -1px; }
-.sheet-value:focus { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
-@media(max-width: 1450px) {
-  .sheet-value { padding-inline: var(--td-comp-paddingLR-s); }
+.sheet-value.blank { text-align: center; }
+.sheet-value.blank:not(:focus)::before {
+  content: attr(data-placeholder);
+  color: var(--td-text-color-placeholder);
+  pointer-events: none;
 }
+.sheet-value:focus { outline: 2px solid var(--td-brand-color); outline-offset: -2px; }
 </style>
