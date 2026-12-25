@@ -4,6 +4,21 @@
     <div class="admin-shell">
       <AdminSideMenu />
       <main class="page zdm-admin-responsive-page" :class="{ 'page--form': formPageVisible }">
+        <PricingSheet
+          v-if="hasPricingSheet"
+          :products="dataItems"
+          :levels="productPriceLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :labels="detailAttributeNames"
+          :loading="contentLoading || preparation.indicator.value"
+          :hidden="formPageVisible"
+          :can-view="canViewSheetProduct"
+          :can-edit="canEditSheetProduct"
+          :save-product="pricingApi.save"
+          @saved="upsertStockItem"
+          @price="openProductEditor"
+        />
+        <template v-if="!hasPricingSheet || formPageVisible">
         <div v-if="formPageVisible" ref="formAnchorSlot" :style="{ height: `${formAnchorHeight}px` }">
           <AdminSectionCard class="form-anchor-card" :style="formAnchorStyle">
             <nav ref="formAnchorNav" class="form-anchor-nav" aria-label="商品信息分区导航">
@@ -35,21 +50,7 @@
             ></template
           ></AdminListToolbar
         >
-        <PricingSheet
-          v-if="pricing && finishedTabs.length"
-          :products="dataItems"
-          :levels="productPriceLevels"
-          :guide-rate="guidePriceSettingCoefficient"
-          :labels="detailAttributeNames"
-          :loading="contentLoading || preparation.indicator.value"
-          :hidden="formPageVisible"
-          :can-view="canViewSheetProduct"
-          :can-edit="canEditSheetProduct"
-          :save-product="pricingApi.save"
-          @saved="upsertStockItem"
-          @price="openProductEditor"
-        />
-        <template v-if="!pricing && !formPageVisible && finishedTabs.length">
+        <template v-if="!formPageVisible && finishedTabs.length">
           <AdminListLayout v-if="finishedTabs.length" class="finished-list-layout">
             <template #toolbar>
               <div class="list-controls">
@@ -443,6 +444,7 @@
             </AdminSectionCard>
           </section>
         </template>
+        </template>
       </main>
     </div>
 
@@ -804,11 +806,6 @@ const pricing = useRoute().meta.pricing === true;
 const pricingApi = catalogPricing<FinishedProductRecord>(commodity.scope === 'accessory' ? 'accessory-products' : 'finished-products');
 const canPrice = (action: string, tab: StockTab) =>
   hasPermission(getLoginUser(), productPermissionPrefix.value + '.' + pricingScope(tab) + '.' + action);
-// The sheet combines the authorised pricing tabs. View and write must come from the same tab.
-const sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>
-  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));
-const canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);
-const canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);
 const activeTab = ref<StockTab>(initialProductListTab(useRoute().query.tab));
 const operations = useOperationPreflight(() => activeTab.value);
 const preparation = useContentRequest();
@@ -859,6 +856,12 @@ const loading = ref(false);
 const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const formPageVisible = ref(false);
+const hasPricingSheet = computed(() => pricing && finishedTabs.value.length > 0);
+// The sheet combines the authorised pricing tabs. View and write must come from the same tab.
+const sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>
+  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));
+const canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);
+const canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);
 const activeFormSection = ref<FormSectionKey>('description');
 const formAnchorNav = ref<HTMLElement>();
 const formAnchorSlot = ref<HTMLElement>();
@@ -1955,20 +1958,20 @@ const submitProductForm = async () => {
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
-    const payload = {
+    const changes = partial
+      ? partialBatchPrices(editingProduct.value, edited, buildOperationsPricePayload(edited))
+      : undefined;
+    if (changes && !removalOnly && !changes.guidePrices?.length && !changes.markupPrices?.length) {
+      adminFeedback.info('没有需要保存的修改');
+      return;
+    }
+    upsertStockItem(await pricingApi.save(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
       expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),
       expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
-    };
-    if (partial) {
-      Object.assign(payload, partialBatchPrices(editingProduct.value, edited, payload));
-      if (!removalOnly && !payload.guidePrices?.length && !payload.markupPrices?.length) {
-        adminFeedback.info('没有需要保存的修改');
-        return;
-      }
-    }
-    upsertStockItem(await pricingApi.save(editingProduct.value.id, payload));
+      ...changes,
+    }));
     resetRemovedSpecs();
     formPageVisible.value = false;
     if (removals.length) adminFeedback.success('保存成功');
