@@ -6,8 +6,9 @@ import { LayersIcon, NotificationIcon, LogoutIcon, ChevronDownIcon, CheckIcon, M
 import 'tdesign-vue-next/es/style/index.css';
 import '@/styles/index.css';
 import Sheet from './Sheet.vue';
+import SheetLooks from './SheetLooks.vue';
 
-const app = createApp(Sheet);
+const app = createApp(import.meta.env.MODE === 'looks' ? SheetLooks : Sheet);
 for (const item of [Button, Loading, Select, Option, Menu, MenuItem, Submenu, RadioGroup, RadioButton,
   Row, Space, Link, Table, Input, Drawer, Dialog, Pagination, Tooltip, Empty, Descriptions, DescriptionsItem]) app.use(item);
 const icons = {

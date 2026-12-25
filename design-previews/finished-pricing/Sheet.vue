@@ -17,6 +17,7 @@ import {
   type Prices, type SheetRow, type Tier,
 } from './sheet-data';
 
+const props = defineProps<{ look?: string }>();
 const rows = ref(sheetRows());
 const copyPrices = (prices: Prices) =>
   Object.fromEntries(Object.entries(prices).map(([key, value]) => [key, { ...value }])) as Prices;
@@ -51,6 +52,21 @@ const missingRows = computed(() => hits.value.filter(row => missing(saved.value[
 const visible = computed(() => mode.value === 'specs' ? missingRows.value : hits.value);
 const firstRow = computed(() => (current.value - 1) * pageSize.value);
 const pageRows = computed(() => visible.value.slice(firstRow.value, firstRow.value + pageSize.value));
+// The grouped view distinguishes adjacent products without merging their rows.
+const pageProducts = computed(() => [...new Set(pageRows.value.map(row => row.product.id))]);
+function productBreak({ row, rowIndex }: { row: SheetRow; rowIndex: number }) {
+  return {
+    'product-end': pageRows.value[rowIndex + 1]?.product.id !== row.product.id,
+    'tinted-product': pageProducts.value.indexOf(row.product.id) % 2 === 1,
+  };
+}
+// Keep the pending tier visible even when the corresponding column is off screen.
+function pendingLabels(row: SheetRow) {
+  const labels = tiers.filter(t => row.prices[t.key].amount === '' || row.prices[t.key].rate === '')
+    .map(t => t.label.replace('级门店', ''));
+  if (row.prices.guide.amount === '') labels.unshift('指导价');
+  return labels.length ? '待填 ' + labels.join('、') : '';
+}
 // AdminPagination keeps the current page when possible and clamps it on a size change.
 watch([query, mode], () => { current.value = 1; });
 watch(() => visible.value.length, count => {
@@ -106,6 +122,7 @@ function followPointer(event?: PointerEvent) {
   highlightCell(hovered ?? editor);
 }
 watch([fullscreen, pageRows], () => highlightCell());
+watch(() => props.look, measure, { flush: 'post' });
 
 // Arrow-key navigation can scroll the table while the pointer is outside it.
 function syncHeader({ e }: { e: Event }) {
@@ -202,7 +219,7 @@ onUnmounted(() => {
       <AdminSideMenu inert />
       <main class="page zdm-admin-responsive-page">
         <Teleport to="body" :disabled="!fullscreen">
-          <div ref="board" class="sheet-board" :class="{ expanded: fullscreen, 'admin-layout': fullscreen }" aria-label="成品现货定价">
+          <div ref="board" class="sheet-board" :data-look="props.look" :class="{ expanded: fullscreen, 'admin-layout': fullscreen }" aria-label="成品现货定价">
             <AdminListLayout class="sheet-layout">
               <template #toolbar>
                 <AdminListToolbar has-actions has-auxiliary>
@@ -237,7 +254,8 @@ onUnmounted(() => {
                   :style="{ minHeight: !fullscreen && visible.length > pageSize ? tableHeight + 'px' : undefined }">
                   <t-table row-key="sku.id" :data="pageRows" :columns="columns"
                     :header-affixed-top="headerAffix" @scroll-x="syncHeader"
-                    bordered :hover="!fullscreen" size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
+                    :row-class-name="props.look === '09' ? productBreak : undefined"
+                    :bordered="!props.look || props.look === '10'" :hover="!fullscreen" size="small" :max-height="fullscreen ? undefined : tableHeight" table-layout="auto" table-content-width="100%"
                     empty="没有符合条件的规格">
                     <template #photo="{ row }">
                       <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
@@ -255,7 +273,8 @@ onUnmounted(() => {
                     <template #spec="{ row }">
                       <div class="identity" :data-spec="row.sku.id">
                         <strong>{{ row.sku.feature }} · {{ row.sku.size }} mm</strong>
-                        <span>规格ID {{ row.sku.id }}</span>
+                        <span class="spec-line">规格ID {{ row.sku.id }}<span v-if="props.look === '11'" class="pending-levels"
+                          :title="pendingLabels(row)">{{ pendingLabels(row) }}</span></span>
                       </div>
                     </template>
                     <template #reference="{ row, rowIndex }">
@@ -360,13 +379,13 @@ onUnmounted(() => {
 .grid-box :deep(.t-table__content::-webkit-scrollbar),
 .grid-box :deep(.t-table__affixed-header-elm::-webkit-scrollbar),
 .grid-box :deep(.t-table__scroll-bar-divider) { display: none; }
-/* Subtler than the editable fields, with the same tint at the intersection. */
+/* Keep the same gray across the row, column, header and intersection. */
 .grid-box :deep(.t-table--hoverable tbody tr:hover),
 .sheet-board.expanded .grid-box :deep([data-active-row] > td),
 .sheet-board.expanded .grid-box :deep([data-active-column]) {
-  background-color: color-mix(in srgb, var(--td-bg-color-container-hover) 60%, var(--td-bg-color-container));
+  background-color: var(--td-bg-color-container-hover);
 }
-.grid-box :deep(.sheet-text:has(.sheet-value.blank)) {
+.sheet-board:not([data-look]) .grid-box :deep(.sheet-text:has(.sheet-value.blank)) {
   outline: 1px solid var(--td-error-color);
   outline-offset: -1px;
 }

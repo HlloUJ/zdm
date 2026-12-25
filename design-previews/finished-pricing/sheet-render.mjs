@@ -333,10 +333,7 @@ try {
       const header = grid.querySelector('.t-table__affixed-header-elm thead tr');
       const rows = [...grid.querySelectorAll('tbody tr')];
       const tint = getComputedStyle(td).backgroundColor;
-      const pixel = document.createElement('canvas').getContext('2d');
-      pixel.fillStyle = tint;
-      pixel.fillRect(0, 0, 1, 1);
-      if (pixel.getImageData(0, 0, 1, 1).data.join() !== '248,248,248,255') return false;
+      if (tint !== 'rgb(243, 243, 243)') return false;
       const isGray = cell => getComputedStyle(cell).backgroundColor === tint;
       return isGray(header.cells[index]) && [...td.parentElement.cells].every(isGray) &&
         rows.every(tr => isGray(tr.cells[index])) &&
