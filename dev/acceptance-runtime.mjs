@@ -166,7 +166,7 @@ export function createRuntime(directory, run, options = {}) {
         if (migrations.some((file) => existing.has(file))) {
           throw new Error('候选会修改已展示的迁移。当前验收库保留原状，请先完成该迁移的隔离验证与兼容修订。');
         }
-        rehearseMigration(directory, candidate, recordBackup(), config, run, {storeProductReset:reset});
+        rehearseMigration(directory, candidate, recordBackup(), config, run, { storeProductReset: reset, migrations });
       }
     },
     reload(changed) {

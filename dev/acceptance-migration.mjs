@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto';
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beginsCatalogCutover, beginsSlabCutover, projectCatalogIds } from './acceptance-catalog-id.mjs';
+import { detachmentFile, verifyDetachment, retainedColumns, checkDetachmentResult } from './acceptance-supplier-detachment.mjs';
 import { runStoreProductFlyway } from './acceptance-store-product-runtime.mjs';
 import {
   beginsStoreProductReset, prepareStoreProductResetProof, storeProductResetClock,
@@ -35,17 +36,19 @@ function checkIsolation(config, identity, stage, historicalMigrations) {
   }
 }
 
-// Use the original columns on both sides so additive schema changes are allowed.
-// Ordered, fixed-width row digests preserve duplicate rows and distinguish NULL from an empty value.
-function snapshotQueries(mysql, observer) {
-  const metadata = mysql(
+function schemaColumns(mysql) {
+  return mysql(
     'SELECT HEX(c.TABLE_NAME), HEX(c.COLUMN_NAME) FROM information_schema.COLUMNS c ' +
     'JOIN information_schema.TABLES t USING (TABLE_SCHEMA, TABLE_NAME) ' +
     "WHERE c.TABLE_SCHEMA = DATABASE() AND t.TABLE_TYPE = 'BASE TABLE' AND c.TABLE_NAME <> 'flyway_schema_history' " +
-    'ORDER BY BINARY c.TABLE_NAME, c.ORDINAL_POSITION');
+    'ORDER BY BINARY c.TABLE_NAME, c.ORDINAL_POSITION').split('\n').filter(Boolean);
+}
+
+// Ordered, fixed-width row digests preserve duplicate rows and distinguish NULL from an empty value.
+function snapshotQueries(metadata, observer) {
   const tables = new Map();
   const identifier = hex => '`' + Buffer.from(hex, 'hex').toString('utf8').replaceAll('`', '``') + '`';
-  for (const line of metadata.split('\n').filter(Boolean)) {
+  for (const line of metadata) {
     const [table, column] = line.split('\t');
     if (!tables.has(table)) tables.set(table, []);
     tables.get(table).push("COALESCE(SHA2(CAST(" + identifier(column) + " AS BINARY), 256), 'NULL')");
@@ -164,7 +167,17 @@ export function rehearseMigration(directory, revision, backup, config, run, opti
     const observer = identity + '_rows';
     const reset = beginsStoreProductReset(stage, mysql, options);
     if (reset && (catalog || slabs)) throw Error('独立商品换号迁移须在门店商品重置前完成');
-    let queries;
+    const detach = options.migrations?.includes(detachmentFile);
+    const verifyFile = () => {
+      const file = join(stage, detachmentFile);
+      if (!lstatSync(file).isFile()) throw Error('V199 必须是普通迁移文件');
+      verifyDetachment(options.migrations, createHash('sha256').update(readFileSync(file)).digest('hex'));
+    };
+    if (detach) {
+      if (reset || catalog || slabs) throw Error('V199 不允许与重置或换号迁移同时执行');
+      verifyFile();
+    }
+    let queries, expectedColumns;
     if (reset) {
       runStoreProductFlyway(project, true);
       const proof = prepareStoreProductResetProof(mysql);
@@ -175,7 +188,9 @@ export function rehearseMigration(directory, revision, backup, config, run, opti
       runStoreProductFlyway(project);
       verifyStoreProductResetProof(mysql, proof, window);
     } else {
-      queries = snapshotQueries(mysql, observer);
+      const columns = schemaColumns(mysql);
+      if (detach) expectedColumns = retainedColumns(mysql, columns);
+      queries = snapshotQueries(expectedColumns ?? columns, observer);
       captureRows(stage, mysql, queries.before, 'before.rows');
       const callbacks = join(stage, 'backend/src/main/resources/db/migration');
       writeFileSync(join(callbacks, 'afterMigrate__zz_' + identity + '.sql'), queries.callback, { flag: 'wx', mode: 0o600 });
@@ -190,6 +205,10 @@ export function rehearseMigration(directory, revision, backup, config, run, opti
     if (JSON.parse(health).status !== 'UP') throw new Error('迁移演练的候选后端未通过健康检查。');
     verifyFiles(stage, project);
     if (reset) return;
+    if (detach) {
+      verifyFile();
+      checkDetachmentResult(mysql, expectedColumns, schemaColumns(mysql), observer);
+    }
     captureRows(stage, mysql, queries.after, 'after.rows');
     try {
       run(stage, 'cmp', ['-s', 'before.rows', 'after.rows']);
