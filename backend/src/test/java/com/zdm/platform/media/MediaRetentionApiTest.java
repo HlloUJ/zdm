@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import com.zdm.platform.support.SpringContainerTestSupport;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -266,6 +267,118 @@ class MediaRetentionApiTest extends SpringContainerTestSupport {
     runCleanup(id);
     assertThat(assets.getById(id).getStatus()).isNotEqualTo("deleted");
     assertThat(retention.evaluate(assets.getById(id)).reason()).contains("预览文件缺失");
+  }
+
+  @Test
+  void videoWithoutUsableCoverGetsOnePreviewAcrossHistories(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+    byte[] original = VideoPreviewFrameTest.redVideo(dir.resolve("red.mp4"));
+    Long id = assets.upload(new MockMultipartFile("file", "red.mp4", "video/mp4", original),
+        MediaStorageService.defaultImageSizeLimit()).id();
+    Long missing = image();
+    assets.linkDerivedMedia(missing, id);
+    Files.delete(ROOT.resolve(assets.getById(missing).getStorageKey()));
+    references.replace("TEST_PRODUCT", id, Map.of("video", id));
+    history.retain("TEST_VIDEO_LOG", id, Map.of("video", id, "detail:0", id));
+    jdbc.update("UPDATE media_assets SET history_preview_state='failed', history_preview_error='视频缺少可用封面' WHERE id=?", id);
+    assertThat(history.pendingPreviews()).contains(id);
+    history.generatePreview(id);
+    MediaAsset source = assets.getById(id);
+    assertThat(source.getHistoryPreviewState()).isEqualTo("ready");
+    assertThat(source.getHistoryPreviewError()).isNull();
+    assertThat(Files.readAllBytes(ROOT.resolve(source.getStorageKey()))).isEqualTo(original);
+    assertThat(history.view(id, "video")).containsEntry("mediaType", "video").containsEntry("available", true);
+    MediaAsset preview = assets.getById(source.getHistoryPreviewMediaId());
+    assertThat(preview.getMimeType()).isEqualTo("image/jpeg");
+    assertThat(preview.getDerivedFromMediaId()).isNull();
+    var frame = ImageIO.read(ROOT.resolve(preview.getStorageKey()).toFile());
+    assertThat(new java.awt.Color(frame.getRGB(32, 16)).getRed()).isGreaterThan(230);
+    assertThat(retention.count(id, "BUSINESS")).isOne();
+    assertThat(retention.count(id, "HISTORY")).isEqualTo(2);
+    assertThat(retention.count(preview.getId(), "PREVIEW")).isEqualTo(2);
+    history.generatePreview(id);
+    assertThat(assets.getById(id).getHistoryPreviewMediaId()).isEqualTo(preview.getId());
+    assertThat(history.pendingPreviews()).doesNotContain(id);
+    assertThat(retention.evaluate(source).eligible()).isFalse();
+  }
+
+  @Test
+  void brokenVideoBacksOffAndStopsUntilACoverIsLinked() throws Exception {
+    Long id = assets.upload(new MockMultipartFile("file", "broken.mp4", "video/mp4", new byte[] {1, 2, 3}),
+        MediaStorageService.defaultImageSizeLimit()).id();
+    history.retain("TEST_RETRY_LOG", id, Map.of("video", id));
+    int count = 0;
+    for (int delay : List.of(5, 30, 120, 0)) {
+      assertThat(history.pendingPreviews()).contains(id);
+      history.generatePreview(id);
+      history.generatePreview(id); // stale candidate from a concurrent scan
+      assertThat(jdbc.queryForObject("SELECT history_preview_failures FROM media_assets WHERE id=?", Integer.class, id))
+          .isEqualTo(++count);
+      var seconds = jdbc.queryForObject(
+          "SELECT TIMESTAMPDIFF(SECOND,CURRENT_TIMESTAMP,history_preview_retry_at) FROM media_assets WHERE id=?", Long.class, id);
+      assertThat(assets.getById(id).getHistoryPreviewError()).contains("无法解码");
+      assertThat(history.pendingPreviews()).doesNotContain(id);
+      if (delay == 0) {
+        assertThat(seconds).isNull();
+      } else {
+        assertThat(seconds).isBetween(60L * delay - 15, 60L * delay);
+        jdbc.update("UPDATE media_assets SET history_preview_retry_at=DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id=?", id);
+      }
+    }
+    assertThat(assets.getById(id).getHistoryPreviewMediaId()).isNull();
+    assertThat(retention.evaluate(assets.getById(id)).eligible()).isFalse();
+    assertThat(Files.exists(ROOT.resolve(assets.getById(id).getStorageKey()))).isTrue();
+    assets.linkDerivedMedia(image(), id);
+    assertThat(history.pendingPreviews()).contains(id);
+    history.generatePreview(id);
+    assertThat(assets.getById(id).getHistoryPreviewState()).isEqualTo("ready");
+    assertThat(assets.getById(id).getHistoryPreviewError()).isNull();
+    assertThat(jdbc.queryForObject("SELECT history_preview_failures FROM media_assets WHERE id=?", Integer.class, id)).isZero();
+  }
+
+  @Test
+  void firstVideoLinkFailureDoesNotLeaveAFileOrAnAsset(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+    Long id = assets.upload(new MockMultipartFile("file", "red.mp4", "video/mp4",
+        VideoPreviewFrameTest.redVideo(dir.resolve("link.mp4"))), MediaStorageService.defaultImageSizeLimit()).id();
+    history.retain("TEST_VIDEO_LINK_LOG", id, Map.of("video", id));
+    long before = jdbc.queryForObject("SELECT COUNT(*) FROM media_assets", Long.class);
+    List<Path> files;
+    try (var stream = Files.list(ROOT.resolve("media"))) { files = stream.sorted().toList(); }
+    String constraint = "reject_video_link_" + id;
+    jdbc.execute("ALTER TABLE media_references ADD CONSTRAINT " + constraint
+        + " CHECK (NOT(business_domain='TEST_VIDEO_LINK_LOG' AND business_id=" + id + " AND reference_kind='PREVIEW'))");
+    try {
+      history.generatePreview(id);
+      var source = assets.getById(id);
+      assertThat(source.getHistoryPreviewState()).isEqualTo("failed");
+      assertThat(source.getHistoryPreviewMediaId()).isNull();
+      assertThat(source.getHistoryPreviewError()).isNotBlank();
+      assertThat(history.pendingPreviews()).doesNotContain(id);
+      assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM media_assets", Long.class)).isEqualTo(before);
+      try (var stream = Files.list(ROOT.resolve("media"))) { assertThat(stream.sorted().toList()).isEqualTo(files); }
+    } finally { jdbc.execute("ALTER TABLE media_references DROP CHECK " + constraint); }
+    jdbc.update("UPDATE media_assets SET history_preview_retry_at=NOW() WHERE id=?", id);
+    history.generatePreview(id);
+    assertThat(assets.getById(id).getHistoryPreviewState()).isEqualTo("ready");
+    assertThat(retention.count(assets.getById(id).getHistoryPreviewMediaId(), "PREVIEW")).isOne();
+  }
+
+  @Test
+  void videoPreviewFileAndLinksAreRolledBackTogether(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+    Long id = assets.upload(new MockMultipartFile("file", "red.mp4", "video/mp4",
+        VideoPreviewFrameTest.redVideo(dir.resolve("rollback.mp4"))), MediaStorageService.defaultImageSizeLimit()).id();
+    history.retain("TEST_ROLLBACK_VIDEO", id, Map.of("video", id));
+    var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    Path generated = tx.execute(status -> {
+      history.generatePreview(id);
+      Long preview = assets.getById(id).getHistoryPreviewMediaId();
+      Path file = ROOT.resolve(assets.getById(preview).getStorageKey());
+      assertThat(Files.exists(file)).isTrue();
+      status.setRollbackOnly();
+      return file;
+    });
+    assertThat(Files.exists(generated)).isFalse();
+    assertThat(assets.getById(id).getHistoryPreviewMediaId()).isNull();
+    assertThat(history.pendingPreviews()).contains(id);
   }
 
   @Test

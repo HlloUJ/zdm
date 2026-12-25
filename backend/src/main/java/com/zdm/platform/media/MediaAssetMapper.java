@@ -5,9 +5,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface MediaAssetMapper extends BaseMapper<MediaAsset> {
+  @Update("""
+      UPDATE media_assets SET history_preview_failures=0, history_preview_retry_at=NULL
+      WHERE id=#{id} AND media_type='video' AND history_preview_failures>0
+      """)
+  void resetVideoPreviewRetries(Long id);
+
   @Select("SELECT * FROM media_assets WHERE public_id = #{publicId} AND status <> 'deleted'")
   MediaAsset selectAvailableByPublicId(String publicId);
 

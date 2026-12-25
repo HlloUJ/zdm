@@ -102,6 +102,36 @@ public class MediaStorageService {
       if (image == null) {
         throw new IllegalArgumentException("无法解码图片，需要补充历史预览");
       }
+      return writeHistoryPreview(image);
+    } catch (IOException exception) { throw new IllegalStateException("历史预览生成失败", exception); }
+  }
+
+  StoredMedia createVideoHistoryPreview(String videoKey, List<String> coverKeys) {
+    for (String key : coverKeys) {
+      java.awt.image.BufferedImage cover;
+      try {
+        cover = javax.imageio.ImageIO.read(resolve(key).toFile());
+      } catch (IOException | IllegalArgumentException unavailable) {
+        continue;
+      }
+      if (cover != null) { return writeHistoryPreview(cover); }
+    }
+    Path video = resolve(videoKey);
+    try {
+      if (!Files.isRegularFile(video, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+          || !video.toRealPath().startsWith(storageRoot.toRealPath()) || Files.size(video) > MAX_VIDEO_SIZE) {
+        throw new IllegalArgumentException("视频文件不可用，原文件继续保护");
+      }
+      return writeHistoryPreview(VideoPreviewFrame.read(video));
+    } catch (IOException ex) {
+      throw new IllegalStateException("视频文件读取失败，原文件继续保护", ex);
+    }
+  }
+
+  private StoredMedia writeHistoryPreview(java.awt.image.BufferedImage image) {
+    String publicId = UUID.randomUUID().toString();
+    String key = "media/" + publicId + ".jpg";
+    try {
       double scale = Math.min(1.0, 1280.0 / Math.max(image.getWidth(), image.getHeight()));
       int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
       int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
@@ -113,8 +143,6 @@ public class MediaStorageService {
         graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         graphics.drawImage(image, 0, 0, width, height, null);
       } finally { graphics.dispose(); }
-      String publicId = UUID.randomUUID().toString();
-      String key = "media/" + publicId + ".jpg";
       Files.createDirectories(storageRoot.resolve("media"));
       var writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next();
       try (var output = javax.imageio.ImageIO.createImageOutputStream(resolve(key).toFile())) {
@@ -125,7 +153,11 @@ public class MediaStorageService {
         writer.write(null, new javax.imageio.IIOImage(preview, null, null), params);
       } finally { writer.dispose(); }
       return new StoredMedia(publicId, key, "image", "image/jpeg", Files.size(resolve(key)));
-    } catch (IOException exception) { throw new IllegalStateException("历史预览生成失败", exception); }
+    } catch (IOException | RuntimeException exception) {
+      try { Files.deleteIfExists(resolve(key)); }
+      catch (IOException cleanup) { exception.addSuppressed(cleanup); }
+      throw new IllegalStateException("历史预览生成失败", exception);
+    }
   }
 
   public Resource load(String storageKey) {
