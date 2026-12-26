@@ -701,6 +701,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
             costPrice: 6800,
             guidePrice: 9800,
             status: slabStatus,
+            sourceStatus: slabStatus,
             warehouseEntryType: slabStatus === 'warehouse' ? 'offShelf' : null,
             warehouseEntryReason: slabStatus === 'warehouse' ? offShelfRecords[0]!.standardReason : null,
             warehouseEntryDetail: slabStatus === 'warehouse' ? offShelfRecords[0]!.detailReason : null,
@@ -721,6 +722,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
             thicknessMm: 18,
             areaSquareMeter: 4.8,
             status: 'warehouse',
+            sourceStatus: 'warehouse',
             warehouseEntryType: 'recycleRestore',
             warehouseEntryReason: null,
             warehouseEntryDetail: null,
@@ -789,8 +791,31 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   });
 
   await page.goto(productWarehouseUrl('/slab-management'));
-  await page.getByText('已上架（1）', { exact: true }).click();
+  await expect(page.locator('.status-tabs')).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /已下架大板 62/ })).toHaveCount(0);
   const row = page.getByRole('row', { name: /批量下架大板 61/ });
+  await expect(row).toBeVisible();
+  expect((await row.locator('.table-actions .t-link').allTextContents()).map((text) => text.trim())).toEqual([
+    '详情',
+    '下架',
+  ]);
+  await row.getByText('详情', { exact: true }).click();
+  const detailDrawer = page.locator('.t-drawer').filter({ hasText: '大板详情' });
+  await expect(detailDrawer).toBeVisible();
+  await expect(detailDrawer).toContainText('批量下架大板 61');
+  await expect(detailDrawer).toContainText('SLAB-E2E-061');
+  await expect(detailDrawer).toContainText('长（mm）3200');
+  await expect(detailDrawer).toContainText('宽（mm）1800');
+  await expect(detailDrawer).toContainText('高（mm）18');
+  await expect(detailDrawer).not.toContainText('云浮仓');
+  await expect(detailDrawer.getByText('图文描述', { exact: true })).toBeVisible();
+  await expect(detailDrawer.getByText('销售信息', { exact: true })).toBeVisible();
+  await expect(detailDrawer.getByText('成本价', { exact: true })).toBeVisible();
+  await expect(detailDrawer.getByText('指导价', { exact: true })).toBeVisible();
+  await expect(detailDrawer.getByText('6800', { exact: true })).toBeVisible();
+  await expect(detailDrawer.getByText('9800', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.t-drawer--open').filter({ hasText: '大板详情' })).toHaveCount(0);
   await row.locator('.t-checkbox').click();
   await page.getByRole('button', { name: '批量下架', exact: true }).click();
 
@@ -827,7 +852,12 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(dialog).toBeHidden();
   await expect(page.getByText('已批量下架“1 个大板”', { exact: true })).toBeVisible();
 
-  await page.getByText('仓库中（2）', { exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /已下架大板 62/ })).toHaveCount(0);
+  await expect(page.locator('.selection-info')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '批量下架', exact: true })).toBeDisabled();
+  await expect(page.locator('.status-tabs')).toHaveCount(0);
+  await expect(page.locator('.slab-list-layout thead th').first().getByRole('checkbox')).toBeVisible();
   const filterCard = page.locator('.list-controls');
   await expect(filterCard.getByText('入库类型', { exact: true })).toHaveCount(0);
   await expect(filterCard.getByText('入库人', { exact: true })).toHaveCount(0);
@@ -838,6 +868,7 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(filterCard.getByText('等级', { exact: true })).toBeVisible();
   await expect(filterCard.getByText('供应商', { exact: true })).toHaveCount(0);
   expect((await page.locator('.slab-list-layout thead th').allTextContents()).map((text) => text.trim())).toEqual([
+    '',
     '商品主图',
     '大板名称/ID/编号',
     '荒料编号',
@@ -849,11 +880,13 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
     '尺寸',
     '仓库',
     '定价状态',
-    '入库类型 / 详细说明',
-    '入库人',
-    '入库时间',
+    '上架人',
+    '上架时间',
     '操作',
   ]);
+  await setMockBusinessClient(page, 'supply-chain');
+  await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
+  await expect(page.getByText('仓库中（2）', { exact: true })).toBeVisible();
   const offShelfRows = page.locator('.slab-list-layout tbody tr');
   await expect(offShelfRows).toHaveCount(2);
   await expect(offShelfRows.nth(0)).toContainText('批量下架大板 61');
@@ -869,24 +902,6 @@ test('requires an off-shelf reason before batch off-shelving slabs', async ({ pa
   await expect(
     page.locator('.t-popup__content:visible').getByText(`库存异常；${latestDetailReason}`, { exact: true }),
   ).toBeVisible();
-  expect((await offShelfRow.locator('.table-actions .t-link').allTextContents()).map((text) => text.trim())).toEqual([
-    '详情',
-  ]);
-  await offShelfRow.getByText('详情', { exact: true }).click();
-  const detailDrawer = page.locator('.t-drawer').filter({ hasText: '大板详情' });
-  await expect(detailDrawer).toBeVisible();
-  await expect(detailDrawer).toContainText('批量下架大板 61');
-  await expect(detailDrawer).toContainText('SLAB-E2E-061');
-  await expect(detailDrawer).toContainText('长（mm）3200');
-  await expect(detailDrawer).toContainText('宽（mm）1800');
-  await expect(detailDrawer).toContainText('高（mm）18');
-  await expect(detailDrawer).not.toContainText('云浮仓');
-  await expect(detailDrawer.getByText('图文描述', { exact: true })).toBeVisible();
-  await expect(detailDrawer.getByText('销售信息', { exact: true })).toBeVisible();
-  await expect(detailDrawer.getByText('成本价', { exact: true })).toBeVisible();
-  await expect(detailDrawer.getByText('指导价', { exact: true })).toBeVisible();
-  await expect(detailDrawer.getByText('6800', { exact: true })).toBeVisible();
-  await expect(detailDrawer.getByText('9800', { exact: true })).toBeVisible();
 });
 
 test('opens the file chooser directly, shows a thumbnail, and previews the uploaded image', async ({ page }) => {

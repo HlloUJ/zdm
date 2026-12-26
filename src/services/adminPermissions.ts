@@ -1,5 +1,5 @@
 import { canonicalBatchPermission } from './batchActionPermissions';
-import { productAllViewPages } from './productAllView';
+import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
 import { getUserFunctionAudience, isFunctionAllowedForAudience } from './functionAudience';
 import type { LoginUser } from './auth';
@@ -286,6 +286,8 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   if (!prefix) return isSuperAdmin(user) || user.permissions.includes('all');
   if (!isFunctionAllowedForAudience(prefix, getUserFunctionAudience(user))) return false;
   if (isSuperAdmin(user) || user.permissions.includes('all')) return true;
+  if (supervisedProductPages.has(prefix))
+    return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);
   if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');
   if (prefix === 'admin.tenant.store-category-management') {
     return ['finished', 'accessory'].some((scope) => user.permissions.includes(`${prefix}.${scope}.view`));
@@ -319,6 +321,7 @@ export function getFirstAccessiblePath(user: LoginUser) {
 }
 
 const permissionAliases: Record<string, string[]> = {
+  ...Object.fromEntries([...supervisedProductPages].map((page) => [page + '.view', [page + '.selling.view']])),
   'admin.tenant.store-category-management.toggle-status': [
     'admin.tenant.store-category-management.disable',
     'admin.tenant.store-category-management.enable',

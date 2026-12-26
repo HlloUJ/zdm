@@ -14,7 +14,7 @@
     keyword-placeholder="商品名称/ID"
     :status-label="state"
     :format-time="time"
-    :source-label="sourceLabel"
+    :source-label="productOperationSourceLabel"
     :summary-label="finishedProductOperationSummary"
     @filter-change="updateFilter"
     @search="search"
@@ -84,6 +84,7 @@ import {
   finishedProductOperationSummary,
   canonicalProductOperationType,
   productLogFilterOptions,
+  productOperationSourceLabel,
   type ProductOperationLogRow,
 } from '@/services/productOperationLog';
 import { type FinishedOperationLog } from '@/services/finishedOperationLogs';
@@ -133,6 +134,7 @@ const toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({
   operatorName: row.operatorName,
   operatedAt: row.operatedAt,
   operationSource: row.operationSource,
+  operatorClientCode: row.operatorClientCode,
   beforeStatus: row.beforeStatus,
   afterStatus: row.afterStatus,
   standardReason: row.standardReason,
@@ -140,14 +142,6 @@ const toLogRow = (row: FinishedOperationLog): ProductOperationLogRow => ({
 });
 const logRows = computed(() => records.value.map(toLogRow));
 const detailRow = computed(() => detail.value && toLogRow(detail.value));
-const sourceLabel = (row: ProductOperationLogRow) =>
-  row.operationSource === 'MANUAL'
-    ? getLoginUser().clientCode === 'supply-chain'
-      ? '供应链协同系统'
-      : '运营管理平台'
-    : row.operationSource === 'SUPPLY_CHAIN'
-      ? '供应链协同系统'
-      : row.operationSource || '—';
 let requestId = 0;
 async function load() {
   const id = ++requestId;
