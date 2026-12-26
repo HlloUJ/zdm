@@ -379,6 +379,18 @@ p {
   }
 }
 
+/* Keep the pricing sheets' intrinsic width limits during auto table layout.
+   Once a column is sized, its text can use the full cell before truncating. */
+.sheet-board[data-look] .sheet-reference .identity[data-product] {
+  min-width: max(9em, 100%);
+}
+.sheet-board[data-look] .sheet-reference .identity[data-spec] {
+  min-width: max(14em, 100%);
+}
+.sheet-board[data-slab-look] .sheet-reference .identity > :first-child {
+  min-width: 100%;
+}
+
 /* TDesign adds a margin to the prefix wrapper even when its loading slot is empty. */
 .t-link .t-link__prefix-icon:has(> .row-loading-slot):not(:has(.t-loading)) {
   display: none;
