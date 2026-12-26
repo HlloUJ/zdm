@@ -341,7 +341,6 @@
                           <div v-else class="price-pair with-source">
                             <SpecPriceInput
                               v-model="row.markupPrices[configuration.id].coefficient"
-                              :approximate="approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips"
                               placeholder="请输入系数"
                               label="系数"
@@ -376,7 +375,6 @@
                         <div v-else class="price-pair with-source">
                           <SpecPriceInput
                             v-model="row.guideCoefficient"
-                            :approximate="approximateRate(row.cost, row.guideCoefficient, row.guide)"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips"
                             placeholder="请输入系数"
                             label="系数"
@@ -641,7 +639,7 @@
 </template>
 
 <script setup lang="ts">
-import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import SpecThumbnail from '../shared/SpecThumbnail.vue';
