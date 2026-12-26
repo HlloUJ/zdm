@@ -2,30 +2,32 @@
 import { computed } from 'vue'
 import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
-import type { Position } from './detail'
 import LocationAddress from './LocationAddress.vue'
+import DetailList from './DetailList.vue'
+import { useWorkspace } from './detailState'
 
-const props=defineProps<{ rows: Position[]; filter?: boolean; selected?: string; single?: boolean; compact?: boolean }>()
-const emit=defineEmits<{ choose:[key:string] }>()
+const props=defineProps<{compact:boolean; narrow:boolean}>()
+const { info, matches, filters, lookUp } = useWorkspace()
+const rows = computed(()=>info.value.positions.filter(matches))
 const columns = computed<PrimaryTableCol[]>(() => [
-  ...(props.single ? [] : [{colKey:'warehouse',title:'存放仓库',width:props.compact?198:224}]),
-  {colKey:'owner',title:'货主',width:props.compact?96:140},
-  {colKey:'total',title:'总库存',width:props.compact?65:102},
-  {colKey:'locked',title:'锁定库存',width:props.compact?78:108},
-  {colKey:'available',title:'可售库存',width:props.compact?78:108},
-  ...(props.filter ? [{colKey:'action',title:'操作',width:props.compact?90:126}] : []),
+  {colKey:'warehouse',title:'存放仓库',width:props.narrow?125:222},
+  {colKey:'owner',title:'货主',width:props.narrow?95:148},
+  {colKey:'total',title:'总库存',width:props.compact?68:110},
+  {colKey:'locked',title:'锁定库存',width:props.compact?78:115},
+  {colKey:'available',title:'可售库存',width:props.compact?78:115},
+  {colKey:'action',title:'操作',width:props.narrow?94:184},
 ])
 function span({rowIndex,col}:{rowIndex:number;col:{colKey?:string}}) {
   if(col.colKey!=='warehouse') return {}
-  const row=props.rows[rowIndex]
-  if (props.rows[rowIndex-1]?.warehouse===row.warehouse) return {}
-  return {rowspan:props.rows.filter(b=>b.warehouse===row.warehouse).length}
+  const row=rows.value[rowIndex]
+  if (rows.value[rowIndex-1]?.warehouse===row.warehouse) return {}
+  return {rowspan:rows.value.filter(b=>b.warehouse===row.warehouse).length}
 }
 </script>
 
 <template>
-  <t-table data-distribution row-key="key" :columns="columns" :data="rows" :size="compact?'small':'medium'"
-    :rowspan-and-colspan="span">
+  <DetailList :data="rows" :filters="filters" :columns="columns" row-key="key" :compact="compact"
+    :span="span" empty="该规格暂无库存">
     <template #warehouse="{row}">
       <div class="detail-site-name"><span>{{row.warehouse}}</span><LocationAddress :position="row"/></div>
     </template>
@@ -34,8 +36,12 @@ function span({rowIndex,col}:{rowIndex:number;col:{colKey?:string}}) {
     <template #locked="{row}"><span data-position-locked>{{row.locked}}</span></template>
     <template #available="{row}"><TText data-position-sale :theme="row.available===0?'warning':undefined">{{row.available}}</TText></template>
     <template #action="{row}">
-      <t-link :theme="buttonTheme('view')" :data-filter="row.key" :disabled="!row.locked" href="#"
-        @click.prevent="emit('choose',selected===row.key?'':row.key)">{{selected===row.key?'查看全部':'查看订单'}}</t-link>
+      <t-space :direction="narrow?'vertical':'horizontal'" :size="narrow?'small':'medium'">
+        <t-link :theme="buttonTheme('view')" :data-filter="row.key" :disabled="!row.locked" href="#"
+          @click.prevent="lookUp(row,'orders')">查看订单</t-link>
+        <t-link :theme="buttonTheme('view')" :data-ledger="row.key" href="#"
+          @click.prevent="lookUp(row,'history')">变动记录</t-link>
+      </t-space>
     </template>
-  </t-table>
+  </DetailList>
 </template>

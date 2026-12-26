@@ -62,6 +62,22 @@
       1745,
       860
     ],
+    "detail-01-orders": [
+      1745,
+      860
+    ],
+    "detail-01-history": [
+      1745,
+      999
+    ],
+    "detail-02-locations": [
+      1745,
+      860
+    ],
+    "detail-02-orders": [
+      1745,
+      860
+    ],
     "detail-02": [
       1745,
       860
@@ -70,9 +86,33 @@
       1745,
       860
     ],
+    "detail-03-orders": [
+      1745,
+      860
+    ],
+    "detail-03-history": [
+      1745,
+      943
+    ],
+    "detail-04-locations": [
+      1745,
+      860
+    ],
     "detail-04": [
       1745,
-      867
+      860
+    ],
+    "detail-04-history": [
+      1745,
+      999
+    ],
+    "detail-05-locations": [
+      1745,
+      860
+    ],
+    "detail-05-orders": [
+      1745,
+      860
     ],
     "detail-05": [
       1745,
@@ -86,9 +126,13 @@
       1745,
       860
     ],
+    "detail-warehouse": [
+      1745,
+      860
+    ],
     "detail-narrow": [
       960,
-      917
+      849
     ]
   },
   "locale": "zh-CN",
@@ -97,12 +141,23 @@
     "list-parts",
     "list-narrow",
     "detail-01",
+    "detail-01-orders",
+    "detail-01-history",
+    "detail-02-locations",
+    "detail-02-orders",
     "detail-02",
     "detail-03",
+    "detail-03-orders",
+    "detail-03-history",
+    "detail-04-locations",
     "detail-04",
+    "detail-04-history",
+    "detail-05-locations",
+    "detail-05-orders",
     "detail-05",
     "detail-parts",
     "detail-address",
+    "detail-warehouse",
     "detail-narrow"
   ]
 }

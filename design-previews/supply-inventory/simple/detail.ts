@@ -1,9 +1,9 @@
 import { available, count, locked, unheld, type Sku } from './model'
 
 export const designs = [
-  { value: 1, label: '01　库存与订单' },
-  { value: 2, label: '02　按仓对照' },
-  { value: 3, label: '03　逐仓查看' },
+  { value: 1, label: '01　顶部导航' },
+  { value: 2, label: '02　左侧摘要' },
+  { value: 3, label: '03　按仓联查' },
   { value: 4, label: '04　按负责人联系' },
   { value: 5, label: '05　侧栏速查' },
 ]
@@ -18,7 +18,7 @@ export type Detail = {
 }
 
 // These local fixtures describe warehouses and order owners only. No customer data.
-const addresses: Record<string, string> = {
+export const addresses: Record<string, string> = {
   '装点猫中心仓': '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
   '福建石材厂仓库': '福建省泉州市南安市水头镇海禾石材园 6 号库',
   '泉州五金厂仓库': '福建省泉州市丰泽区东海街道启星工业园 3 栋',
@@ -44,8 +44,8 @@ export function describe(p: Sku): Detail {
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return
-    // Split larger example holds between two orders. Never add to the list balance.
-    const pieces = held > 3 ? [Math.ceil(held * 0.6), Math.floor(held * 0.4)] : [held]
+    // One SKU spans several order pages so the preview can preserve a real page position.
+    const pieces = p.id==='P200406' ? Array<number>(held).fill(1) : held > 3 ? [Math.ceil(held * 0.6), Math.floor(held * 0.4)] : [held]
     pieces.forEach((quantity,i) => {
       const seed = Number(p.id.slice(1))
       const serial = index * 2 + i

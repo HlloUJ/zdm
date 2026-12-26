@@ -28,8 +28,8 @@ readDesign()
 const detailHref=(p:Sku,mode=design.value)=>[page.value.path,p.specId,mode].join('/')
 let returnToList=false
 let listOffset=0
-function changeDesign(mode:number) {
-  if (detailProduct.value) window.location.replace(detailHref(detailProduct.value,mode))
+function changeDesign(mode:number,section:string) {
+  if (detailProduct.value) window.location.replace(detailHref(detailProduct.value,mode)+'/'+section)
 }
 function closeDetail() {
   if (returnToList) window.history.back()
@@ -166,7 +166,7 @@ function reset() {
             </t-link>
           </div>
         </template>
-        <StockDetail v-if="detailProduct" :narrow="compact" :product="detailProduct" :design="design" :back="page.path"
+        <StockDetail v-if="detailProduct" :key="detailProduct.specId" :section="hash.split('/')[3]" :narrow="compact" :product="detailProduct" :design="design" :back="page.path"
           @close="closeDetail" @change="changeDesign"/>
       </main>
     </div>

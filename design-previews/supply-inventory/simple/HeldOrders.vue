@@ -1,33 +1,41 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PrimaryTableCol } from 'tdesign-vue-next'
-import type { Hold } from './detail'
+import { useWorkspace } from './detailState'
+import DetailList from './DetailList.vue'
 import DetailCopy from './DetailCopy.vue'
 import StaffPhone from './StaffPhone.vue'
 
-const props=defineProps<{ orders: Hold[]; single?: boolean; compact?: boolean; narrow?:boolean }>()
+const props=defineProps<{ compact:boolean; narrow:boolean }>()
+const { info, matches, filters, scope }=useWorkspace()
+const fields=computed(()=>[{key:'order',label:'订单',searchScope:'订单号/负责人'},...filters.value])
+const orders=computed(()=>{
+  const query=String(scope.value.order || '').trim().toLowerCase()
+  return info.value.orders.filter(o=>matches(o.position) &&
+    (!query || o.number.toLowerCase().includes(query) || o.responsible.name.includes(query)))
+})
 const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
-  {colKey:'number',title:'订单号',width:178},
-  {colKey:'quantity',title:'锁定数量',width:85},
-  props.single ? {colKey:'owner',title:'货主',width:125} : {colKey:'place',title:'存放仓库 / 货主',width:145},
+  {colKey:'number',title:'订单号',width:180},
+  {colKey:'quantity',title:'锁定数量',width:82},
+  {colKey:'place',title:'存放仓库 / 货主',width:140},
   {colKey:'contact',title:'订单负责人 / 电话',width:168},
 ] : [
-  {colKey:'number',title:'订单号',width:191},
-  {colKey:'quantity',title:'锁定数量',width:100},
-  ...(props.single ? [] : [{colKey:'place',title:props.compact?'存放仓库 / 货主':'存放仓库',width:165}]),
-  ...(props.compact ? [] : [{colKey:'owner',title:'货主',width:124}]),
-  {colKey:'person',title:'订单负责人',width:114},
-  {colKey:'phone',title:'负责人电话',width:175},
+  {colKey:'number',title:'订单号',width:206},
+  {colKey:'quantity',title:'锁定数量',width:106},
+  {colKey:'place',title:'存放仓库',width:152},
+  {colKey:'owner',title:'货主',width:120},
+  {colKey:'person',title:'订单负责人',width:122},
+  {colKey:'phone',title:'负责人电话',width:184},
 ])
 </script>
 
 <template>
-  <t-table data-orders :data="orders" :columns="columns" row-key="number" :size="compact || narrow?'small':'medium'" hover>
+  <DetailList :data="orders" :filters="fields" :columns="columns" row-key="number" :compact="compact" empty="该规格暂无锁定订单">
     <template #number="{row}">
       <span class="detail-number" :data-order="row.number">{{row.number}}<DetailCopy :label="'复制订单号 '+row.number" :value="row.number"/></span>
     </template>
     <template #quantity="{row}"><span data-order-qty>{{row.quantity}}</span></template>
-    <template #place="{row}">{{row.position.warehouse}}<div v-if="compact || narrow" class="detail-secondary">{{row.position.owner}}</div></template>
+    <template #place="{row}">{{row.position.warehouse}}<div v-if="narrow" class="detail-secondary">{{row.position.owner}}</div></template>
     <template #owner="{row}">{{row.position.owner}}</template>
     <template #contact="{row}">
       <div data-responsible>{{row.responsible.name}}</div>
@@ -35,5 +43,5 @@ const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
     </template>
     <template #person="{row}"><span data-responsible>{{row.responsible.name}}</span></template>
     <template #phone="{row}"><StaffPhone :person="row.responsible"/></template>
-  </t-table>
+  </DetailList>
 </template>

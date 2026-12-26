@@ -2,8 +2,8 @@
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import DetailCopy from './DetailCopy.vue'
-import type { Position } from './detail'
-defineProps<{ position: Position }>()
+import { addresses } from './detail'
+defineProps<{ position: {warehouse:string} }>()
 </script>
 
 <template>
@@ -14,8 +14,8 @@ defineProps<{ position: Position }>()
     <template #content>
       <t-space direction="vertical" size="small" class="address-content" data-address>
         <strong>{{position.warehouse}}</strong>
-        <div>{{position.address || '暂未登记地址'}}</div>
-        <DetailCopy v-if="position.address" label="复制仓库地址" text="复制地址" :value="position.address" />
+        <div>{{addresses[position.warehouse] || '暂未登记地址'}}</div>
+        <DetailCopy v-if="addresses[position.warehouse]" label="复制仓库地址" text="复制地址" :value="addresses[position.warehouse]" />
       </t-space>
     </template>
   </t-popup>

@@ -1,3 +1,4 @@
+import { demoHistory } from './ledger'
 import { examples, sku, type Sku } from './model'
 
 // Keep the old fixture codes as internal references. The numeric IDs are examples only.
@@ -51,6 +52,7 @@ export function listExamples() {
       bin.locked = bin.warehouse === p.warehouses[0] ? (own ? home : 0) : (own ? stored : supplied)
       if (bin.locked > bin.quantity) throw new Error('模拟锁定超出实物库存 '+p.id)
     })
+    p.history = demoHistory(p)
   }
   return rows
 }
