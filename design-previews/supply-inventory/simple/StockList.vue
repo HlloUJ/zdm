@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { AdminListPage, adminFeedback } from '@/components/foundation'
 import AdminTopNav from './AdminTopNav.vue'
 import AdminSideMenu from './AdminSideMenu.vue'
 import Product from './Product.vue'
 import ActionForm from './ActionForm.vue'
 import { examples, count, type Sku, type Change } from './model'
+import { pageFor } from './inventoryPages'
 
-const kinds = ['全部', '成品现货', '配件']
 const products = ref(examples())
-const keyword = ref('')
-const kind = ref('全部')
+const page = shallowRef(pageFor(window.location.hash))
+const searches = ref({ '#finished': '', '#parts': '' })
 const modal = shallowRef<{ p: Sku; action: '入库' | '出库' } | null>(null)
 const resetting = ref(false)
+function navigate() {
+  page.value = pageFor(window.location.hash)
+  modal.value = null
+  resetting.value = false
+  window.scrollTo({ top: 0 })
+}
+window.addEventListener('hashchange', navigate)
+onBeforeUnmount(() => window.removeEventListener('hashchange', navigate))
+
 const rows = computed(() => {
-  const q = keyword.value.trim().toLowerCase()
-  return products.value.filter(p => (kind.value === '全部' || p.kind === kind.value)
+  const q = searches.value[page.value.path].trim().toLowerCase()
+  return products.value.filter(p => p.kind === page.value.kind
     && [p.name, p.spec, p.id, p.kind].join(' ').toLowerCase().includes(q))
 })
 const columns = [
@@ -31,13 +40,9 @@ function finished(p: Sku, change: Change) {
   modal.value = null
   adminFeedback.success(p.name + change.action + '成功，库存合计 ' + count(p))
 }
-function clearFilters() {
-  kind.value = '全部'
-  keyword.value = ''
-}
 function reset() {
   products.value = examples()
-  clearFilters()
+  searches.value = { '#finished': '', '#parts': '' }
   resetting.value = false
   window.scrollTo({ top: 0 })
 }
@@ -47,18 +52,15 @@ function reset() {
   <div class="admin-layout">
     <AdminTopNav inert />
     <div class="admin-shell">
-      <AdminSideMenu inert />
+      <AdminSideMenu :active-menu="page.path" />
       <main class="page zdm-admin-responsive-page stock-page">
         <AdminListPage :table-props="table">
           <template #topContent>
             <div class="stock-tools">
               <div class="list-filters">
-                <h1>商品库存</h1>
-                <t-radio-group v-model="kind" variant="outline" aria-label="商品类型">
-                  <t-radio-button v-for="item in kinds" :key="item" :value="item">{{item}}</t-radio-button>
-                </t-radio-group>
+                <h1>{{page.label}}</h1>
                 <div class="stock-lookup">
-                  <t-input v-model="keyword" placeholder="请输入商品名称、规格、编号或类型" aria-label="搜索商品" clearable>
+                  <t-input v-model="searches[page.path]" placeholder="请输入商品名称、规格、编号或类型" aria-label="搜索商品" clearable>
                     <template #prefix-icon><t-icon name="search" /></template>
                   </t-input>
                 </div>
@@ -84,7 +86,7 @@ function reset() {
           </template>
           <template #empty>
             <t-empty description="没有找到对应商品">
-              <template #action><t-link theme="primary" href="#" @click.prevent="clearFilters">查看全部商品</t-link></template>
+              <template #action><t-link theme="primary" href="#" @click.prevent="searches[page.path]=''">清空搜索</t-link></template>
             </t-empty>
           </template>
         </AdminListPage>
@@ -93,7 +95,7 @@ function reset() {
   </div>
   <ActionForm v-if="modal" v-bind="modal" @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
-    将恢复示例库存，并清空本次体验的变动记录。
+    将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。
   </t-dialog>
 </template>
 

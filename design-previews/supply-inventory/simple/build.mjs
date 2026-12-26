@@ -13,7 +13,7 @@ const read = (file) => readFile(resolve(here, file), 'utf8')
 const shell = new Map()
 for (const name of ['AdminTopNav', 'AdminSideMenu']) {
   const original = await read('../../../src/components/' + name + '.vue')
-  const replacement = await read('../' + name + '.ts')
+  const replacement = await read(!flows && name === 'AdminSideMenu' ? 'InventorySide.ts' : '../' + name + '.ts')
   const source = original.replace(/<script setup lang="ts">[\s\S]*?<\/script>/,
     () => '<script setup lang="ts">\n' + replacement + '\n</script>')
   if (source === original || /services\/auth|useRouter/.test(source)) throw new Error('检查导航模板 ' + name)

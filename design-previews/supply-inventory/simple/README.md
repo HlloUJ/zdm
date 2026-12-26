@@ -1,12 +1,14 @@
 # 074 · 商品库存简版
 
-[打开当前库存列表](review/index.html)　[全部](review/list-all.png)　[成品现货](review/list-finished.png)　[配件](review/list-parts.png)
+[打开菜单预览](review/index.html)　[成品现货库存管理效果图](review/list-finished.png)　[配件库存管理效果图](review/list-parts.png)
 
-本轮只调整库存列表。每行对应一个销售规格，展示商品信息、销售规格、库存合计和操作。表头和内容均左对齐，合计只显示常规字重的数字。列表取消展开、分货主数量和变更货主入口。「详情」暂时禁用，列表确认后再设计详情页。
+「库存管理」位于「商品定价」和「仓库管理」之间。点击下方两个二级菜单，分别打开[成品现货库存管理](review/index.html#finished)和[配件库存管理](review/index.html#parts)。默认打开成品现货库存管理，支持浏览器前进和后退。
 
-「全部、成品现货、配件」是同一张库存表的三种查看方式，默认选择全部。这是本轮展示建议。可以结合关键词查找商品，点击入库或出库后仍按所选规格、货主和仓库计算数量。没有将不同规格的数量相加，也没有引入成品与配件之间的自动扣减。
+每行对应一个销售规格，展示商品信息、销售规格、库存合计和操作。表头和内容均左对齐，合计只显示常规字重的数字。列表取消展开、分货主数量和变更货主入口。「详情」暂时禁用，列表确认后再设计详情页。
 
-当前列表使用 StockList.vue，复用前版的商品、出入库表单、示例数据和导航。使用项目锁定的依赖在任务工作树根目录运行以下命令。核对结果见 [list-render.json](review/list-render.json)。
+两项菜单只显示对应类型的规格，分别保留搜索内容。入库和出库按所选规格、货主和仓库计算数量。切换菜单保留本次操作，刷新或重置体验还原两边的示例数据。其他业务菜单只用于展示。
+
+当前列表使用 StockList.vue。InventorySide.ts 将 inventoryPages.ts 中的两个本地预览入口接入侧栏模板，复用前版的商品、出入库表单和示例数据。使用项目锁定的依赖在任务工作树根目录运行以下命令。核对结果见 [list-render.json](review/list-render.json)。
 
 ```sh
 node design-previews/supply-inventory/simple/build.mjs

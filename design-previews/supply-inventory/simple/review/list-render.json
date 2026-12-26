@@ -25,7 +25,6 @@
   "dpr": 1,
   "locale": "zh-CN",
   "shots": [
-    "list-all",
     "list-finished",
     "list-parts"
   ]
