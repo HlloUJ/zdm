@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { levels, yuan, type RecordRow } from './fixtures';
+import PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';
+import { levels, logMinute, yuan, type RecordRow } from './fixtures';
 import Cover from './Cover.vue';
 
 const props = defineProps<{ row: RecordRow }>();
@@ -31,7 +32,7 @@ const columns = [
         <div class="meta">{{ item.ref }}</div>
       </div>
       <div><span class="meta">操作人</span>{{ row.user }}</div>
-      <div><span class="meta">操作时间</span>{{ row.when }}</div>
+      <div><span class="meta">操作时间</span>{{ logMinute(row.when) }}</div>
     </div>
     <div class="comparison">
       <t-table row-key="field" :data="changes" :columns="columns" table-layout="fixed">
@@ -40,8 +41,9 @@ const columns = [
             <div :class="side === 'after' && change.before?.amount !== change.after.amount ? 'accent' : 'primary'">
               {{ yuan(change[side].amount) }}
             </div>
-            <div class="meta">
-              系数 {{ change[side].rate.toFixed(2) }} · {{ change[side].source === 'auto' ? '跟随配置' : '手工价格' }}
+            <div class="meta source-line">
+              <span>系数 {{ change[side].rate.toFixed(2) }}</span>
+              <PriceSourceToggle readonly :available="false" :source="change[side].source" />
             </div>
           </template>
           <span v-else class="muted">未定价</span>
@@ -50,3 +52,11 @@ const columns = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.source-line {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+}
+</style>

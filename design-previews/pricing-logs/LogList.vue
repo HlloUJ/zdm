@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ArrowRightIcon, CheckIcon } from 'tdesign-icons-vue-next';
-import { levels, yuan, type RecordRow } from './fixtures';
+import { levels, logMinute, yuan, type RecordRow } from './fixtures';
 import Cover from './Cover.vue';
 const props = defineProps<{ rows: RecordRow[]; plan: number; slab:boolean }>();
 defineEmits<{ detail:[row:RecordRow] }>();
@@ -69,7 +69,7 @@ const sample = (row:RecordRow, side:'before'|'after')=>{
     </template>
     <template #when="{row}">
       <template v-if="plan===2"><div class="primary">{{row.when.slice(11)}}</div><div class="meta">{{row.when.slice(0,10)}}</div></template>
-      <span v-else>{{ row.when }}</span>
+      <span v-else>{{ plan === 6 ? logMinute(row.when) : row.when }}</span>
     </template>
     <template #first="{row}">
       <div class="price-arrow"><span>{{sample(row,'before')}}</span><ArrowRightIcon/><span class="accent">{{sample(row,'after')}}</span></div>

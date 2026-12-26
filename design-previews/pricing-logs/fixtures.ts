@@ -11,6 +11,7 @@ import stone from './assets/stone-atlas.png';
 export type Kind = 'finished' | 'slab' | 'accessory';
 export const modules = { finished: '成品现货', slab: '大板', accessory: '配件' };
 export const levels = ['指导价', 'A级门店', 'B级门店', 'C级门店', 'D级门店'];
+export const logMinute = (when: string) => when.slice(0, 16);
 export const yuan = (value: number) => value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export type Price = { rate: number; amount: number; source: 'auto' | 'manual' } | null;
 export type Item = {

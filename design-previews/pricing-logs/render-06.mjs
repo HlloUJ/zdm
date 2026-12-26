@@ -26,6 +26,17 @@ const open = async (kind, view) => {
   const headers = await drawer.locator('.pricing-records thead tr').first().locator('th').allInnerTexts();
   assert.deepEqual(headers.map(label => label.trim()), [...identity, '操作人', '操作时间', '操作']);
 };
+const checkDetail = async (n) => {
+  const text = await dialog.innerText();
+  assert.match(text, /2026-12-26 10:28(?!:)/);
+  assert.doesNotMatch(text, /跟随配置|手工价格|\d\d:\d\d:\d\d/);
+  assert.equal((text.match(/系数 \d+\.\d{2}/g) ?? []).length, n * 2);
+  for (const [index, icon, label] of [[2,'跟','跟随配置'],[3,'手','手工价格']]) {
+    const badges = dialog.locator('.comparison tbody td:nth-child(' + index + ') .price-source-badge');
+    assert.deepEqual(await badges.allTextContents(), Array(n).fill(icon));
+    assert.equal(await badges.and(dialog.locator('button:disabled[aria-label="' + label + '"]')).count(), n);
+  }
+};
 const close = async () => {
   await dialog.locator('.t-dialog__footer button').last().click();
   await dialog.waitFor({state:'hidden'});
@@ -44,6 +55,7 @@ try {
     await links.first().click();
     await dialog.locator('.comparison').waitFor();
     await settle(page);
+    await checkDetail(slab ? 3 : 2);
     const body = await dialog.innerText();
     assert.doesNotMatch(body,/操作类型|批次|配置联动|批量定价|仅看变更|830161|830160/);
     assert.match(body,slab ? /YDJ-281-18/ : /830162/);
@@ -80,7 +92,8 @@ try {
     const rows = drawer.locator('.pricing-records tbody tr');
     for (const [i, id] of (slab ? ['YDJ-281-18'] : ['830162','830161','830160']).entries()) {
       const row = await rows.nth(i).innerText();
-      assert.ok(row.includes(product) && row.includes(id) && row.includes('10:28:36'));
+      assert.ok(row.includes(product) && row.includes(id));
+      assert.equal(await rows.nth(i).locator('td').nth(3).innerText(),'2026-12-26 10:28');
     }
     await search(ref,1);
     await links.first().click();
@@ -88,6 +101,12 @@ try {
     await settle(page);
     const body = await dialog.innerText();
     assert.ok(body.includes(ref.toUpperCase()) && body.includes(product));
+    await checkDetail(slab ? 3 : 2);
+    for (const [state,label] of [['auto','跟随配置'],['manual','手工价格']]) {
+      await dialog.locator('.price-source-badge.is-' + state).first().hover();
+      await page.getByText(label,{exact:true}).first().waitFor({state:'visible'});
+    }
+    await page.mouse.move(2,2);
     if (!slab) {
       assert.doesNotMatch(body,/830162|830160|指导价/);
       assert.match(body,/A级门店/);
@@ -103,7 +122,7 @@ try {
     await drawer.getByText('暂无符合条件的操作日志').waitFor();
     await drawer.getByRole('button',{name:'重置'}).click();
     assert.equal(await links.count(),10);
-    console.log(kind,'商品与单项查询、详情范围、翻页、空结果和重置通过');
+    console.log(kind,'分钟时间、只读图标及提示、查询、详情、翻页、空结果和重置通过');
   }
   assert.deepEqual([...problems],[]);
 } finally {

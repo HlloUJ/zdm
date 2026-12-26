@@ -14,6 +14,7 @@ import Cover from './Cover.vue';
 import LogList from './LogList.vue';
 import PriceDetail from './PriceDetail.vue';
 import ItemDetail from './ItemDetail.vue';
+import Value from './Value.vue';
 
 const params = new URLSearchParams(location.search);
 const plan = [1,2,3,4,5,6].find(v=>v===Number(params.get('plan'))) ?? 1;
@@ -98,7 +99,8 @@ onMounted(async () => {
                 <template #object="{row}">{{row.item.label}}<div class="meta">{{row.item.ref}}</div></template>
                 <template #cost="{row}">{{yuan(row.item.cost)}}</template>
                 <template v-for="(_,i) of levels" :key="i" #[`price${i}`]="{row}">
-                  <span v-if="row.item.after[i]">{{row.item.after[i].rate.toFixed(2)}}　{{yuan(row.item.after[i].amount)}}　{{row.item.after[i].source==='auto'?'跟':'手'}}</span>
+                  <Value v-if="perItem" :price="row.item.after[i]" />
+                  <span v-else-if="row.item.after[i]">{{row.item.after[i].rate.toFixed(2)}}　{{yuan(row.item.after[i].amount)}}　{{row.item.after[i].source==='auto'?'跟':'手'}}</span>
                 </template>
                 <template #detail><t-link theme="primary" hover="color">详情</t-link></template>
               </t-table>
