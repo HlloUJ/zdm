@@ -129,29 +129,30 @@ test('supply pricing slab retains read-only image/video cards and the stored vid
     mainImageMediaId: 1,
     mainImageUrl: image,
     scanImageMediaId: 2,
-    scanImageUrl: image,
+    scanImageUrl: image + '#scan',
     designImageMediaId: 3,
-    designImageUrl: image,
+    designImageUrl: image + '#design',
     videoMediaId: 4,
     videoUrl: '/test-slab.mp4',
     videoCoverMediaId: 5,
     videoCoverUrl: image,
   };
   await page.route('**/api/admin/slabs/pricing', (route) => route.fulfill({ json: { code: 0, data: [slab] } }));
-  await page.route('**/api/admin/slabs/pricing/6', (route) => route.fulfill({ json: { code: 0, data: slab } }));
   await page.goto(productWarehouseUrl('/supply-chain/slab-pricing'));
   await expect(page.getByRole('button', { name: '发布商品', exact: true })).toHaveCount(0);
-  await page.getByRole('main').locator('.table-actions').getByText('定价', { exact: true }).click();
-  const form = page.locator('.slab-publish-page');
-  const cards = form.locator('.admin-media-upload.t-upload');
+  await page.getByLabel('查看商品详情 6').click();
+  const drawer = page.locator('.t-drawer--open');
+  const cards = drawer.locator('.product-photo');
   await expect(cards).toHaveCount(4);
-  await expect(cards.locator('.t-icon-delete')).toHaveCount(0);
-  await expect(cards.locator('input[type="file"]:enabled')).toHaveCount(0);
-  await expect(cards.last().locator('.t-upload__card-image img')).toHaveAttribute('src', image);
-  await cards.first().click({ position: { x: 8, y: 80 } });
-  await expect(page.locator('img.upload-large-preview')).toHaveAttribute('src', image);
-  const preview = page.locator('.t-dialog:visible').filter({ has: page.locator('img.upload-large-preview') });
+  await expect(drawer.locator('.t-icon-delete, input[type="file"]')).toHaveCount(0);
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src', slab.scanImageUrl);
+  await expect(cards.nth(2).locator('img')).toHaveAttribute('src', slab.designImageUrl);
+  await expect(cards.last().locator('video')).toHaveAttribute('poster', image);
+  await expect(cards.last().locator('video')).toHaveAttribute('src', slab.videoUrl);
+  await cards.first().click();
+  const preview = page.locator('.t-dialog:visible').filter({ has: page.locator('.zdm-media-preview__group img') });
+  await expect(preview.locator('img')).toHaveAttribute('src', image);
   await expectStandardImagePreviewAndDismiss(page, preview);
-  await expect(form).toBeVisible();
-  await expect(cards.locator('input[type="file"]:enabled')).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator('input[type="file"]')).toHaveCount(0);
 });
