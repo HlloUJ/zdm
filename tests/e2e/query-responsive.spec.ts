@@ -52,13 +52,35 @@ for (const route of routes) {
     }, route);
     if (route.includes('accessory-management') || route.includes('accessory-pricing')) await installAccessoryApiMocks(page);
     else await installAdminApiMocks(page);
+    const sheet = ['/supply-chain/finished-stock-pricing', '/supply-chain/accessory-pricing'].includes(route);
+    if (sheet) {
+      const kind = route.includes('accessory') ? 'accessory' : 'finished';
+      for (const endpoint of ['pricing', 'price-level-options', 'attribute-template-options']) {
+        await page.route('**/api/admin/' + kind + '-products/' + endpoint, req => req.fulfill({ json: { code: 0, data: [] } }));
+      }
+    }
     await page.goto(productWarehouseUrl(route));
     const forms = page.locator('.t-form.zdm-admin-filter-form:visible');
-    await expect(forms.first()).toBeVisible();
+    const toolbar = page.locator('.sheet-board .zdm-admin-list-toolbar');
+    await expect(sheet ? toolbar : forms.first()).toBeVisible();
     for (const width of [1366, 1024, 992, 991, 768, 619, 375]) {
       await page.setViewportSize({ width, height: 858 });
       await test.step(`viewport ${width}`, async () => {
-        for (const form of await forms.all()) await expectOfficialLayout(page, form);
+        if (sheet) {
+          const controls = [toolbar.locator('input').first(), toolbar.getByText(/全部规格/),
+            toolbar.getByText(/缺价规格/), toolbar.getByRole('button', { name: '全屏显示' })];
+          for (const control of controls) await expect(control).toBeVisible();
+          const rects = await Promise.all(controls.map(control => control.boundingBox()));
+          for (const [index, a] of rects.entries()) {
+            expect(a!.width).toBeGreaterThan(0);
+            for (const b of rects.slice(index + 1)) {
+              expect(a!.x + a!.width <= b!.x + 1 || b!.x + b!.width <= a!.x + 1 ||
+                a!.y + a!.height <= b!.y + 1 || b!.y + b!.height <= a!.y + 1).toBe(true);
+            }
+          }
+        } else {
+          for (const form of await forms.all()) await expectOfficialLayout(page, form);
+        }
       });
     }
   });

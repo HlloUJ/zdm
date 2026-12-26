@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { beforeCostEntry } from './pricing-editor-fixture';
 import { expectReadonlySpecPicture, expectSpecTableFitsContent, expectSpecTableTextFits } from './price-table-feedback';
 import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import {
@@ -25,13 +26,13 @@ export function registerOperationsSpecChangeCase(
     const endpoint = '**/api/admin/' + api;
     await page.route(endpoint + '/price-level-options', route =>
       route.fulfill({json:{code:0,data:[{id:1,name:'一级价格'}]}}));
-    await page.route(endpoint + '/pricing', route => route.fulfill({json:{code:0,data:[product]}}));
+    await page.route(endpoint + '/pricing', route => route.fulfill({json:{code:0,data:[beforeCostEntry(product)]}}));
     await page.route(endpoint + '/pricing/1', route => {
       if (route.request().method()==='PUT') Object.assign(product,route.request().postDataJSON());
       return route.fulfill({json:{code:0,data:product}});
     });
     await page.goto(pricingPath);
-    const edit = page.getByText('定价',{exact:true}).first();
+    const edit = page.getByText('补录成本价',{exact:true}).first();
     await edit.click();
     await page.getByRole('button',{name:'批量填写',exact:true}).click();
     const drawer = page.locator('.t-drawer--open');
@@ -53,11 +54,19 @@ export function registerOperationsSpecChangeCase(
     await expectManualPrices();
     const save = page.locator('.form-submit-bar').getByRole('button',{name:'确认保存'});
     await save.click();
-    await expect(edit).toBeVisible();
+    await expect(page.locator('.sheet-board')).toBeVisible();
     for (const rows of [product.guidePrices, product.markupPrices]) {
       expect(rows).toMatchObject([{price:1500,priceCoefficient:1.5},{price:1500,priceCoefficient:1.15}]);
     }
-    await edit.click();
+    // A successful save replaces the stale cost row with the complete product.
+    // Reload the missing-cost list fixture before opening the saved detail again.
+    const reopenSavedProduct = async () => {
+      await expect(edit).toHaveCount(0);
+      await page.goto(pricingPath);
+      await expect(edit).toBeVisible();
+      await edit.click();
+    };
+    await reopenSavedProduct();
     await expectManualPrices();
     await guide.getByPlaceholder('请输入系数').fill('1.2');
     await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1560.00');
@@ -65,10 +74,10 @@ export function registerOperationsSpecChangeCase(
     await expect(level.getByPlaceholder('请输入价格')).toHaveValue('1500.00');
     await expect(level.getByText('约', { exact: true })).toHaveCount(0);
     await save.click();
-    await expect(edit).toBeVisible();
+    await expect(page.locator('.sheet-board')).toBeVisible();
     expect(product.markupPrices).toMatchObject([{price:1500},{price:1500,priceCoefficient:1.15}]);
     expect(product.guidePrices).toMatchObject([{price:1500},{price:1560,priceCoefficient:1.2}]);
-    await edit.click();
+    await reopenSavedProduct();
     const price = level.getByPlaceholder('请输入价格');
     const coefficient = level.getByPlaceholder('请输入系数');
     await price.fill('2');
@@ -76,9 +85,9 @@ export function registerOperationsSpecChangeCase(
     await expect(coefficient).toHaveValue('0.00');
     await expect(level.getByText('约', { exact: true })).toHaveCount(0);
     await save.click();
-    await expect(edit).toBeVisible();
+    await expect(page.locator('.sheet-board')).toBeVisible();
     expect(product.markupPrices).toMatchObject([{ price: 1500 }, { price: 2, priceCoefficient: 0, priceSource: 'manual' }]);
-    await edit.click();
+    await reopenSavedProduct();
     await expect(price).toHaveValue('2.00');
     await expect(coefficient).toHaveValue('0.00');
     await expect(level.getByText('约', { exact: true })).toHaveCount(0);
@@ -105,7 +114,7 @@ export function registerOperationsSpecChangeCase(
       const endpoint = '**/api/admin/' + api;
       const ok = (data: unknown) => ({ code: 0, data });
       await page.route(endpoint + '/price-level-options', (route) => route.fulfill({ json: ok([]) }));
-      await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([product]) }));
+      await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([beforeCostEntry(product)]) }));
       let savedIds: number[] = [];
       await page.route(endpoint + '/pricing/1', (route) => {
         if (route.request().method() === 'PUT') {
@@ -114,7 +123,7 @@ export function registerOperationsSpecChangeCase(
         return route.fulfill({ json: ok(product) });
       });
       await page.goto(pricingPath);
-      await page.getByText('定价', { exact: true }).first().click();
+      await page.getByText('补录成本价', { exact: true }).first().click();
       const table = page.locator('.inline-removed-spec-table');
       await expect(table.locator('tbody tr:not(.supplier-removed)')).toHaveCount(variants.length);
       await expect(table.locator('tr.supplier-removed input')).toHaveCount(0);
@@ -168,7 +177,7 @@ export function registerOperationsSpecChangeCase(
       specChanges: [{ ...removed, handled: true, supplierRemoved: true }],
       specRevision: saved ? 5 : 4,
     });
-    await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([product()]) }));
+    await page.route(endpoint + '/pricing', (route) => route.fulfill({ json: ok([beforeCostEntry(product())]) }));
     await page.route(endpoint + '/pricing/1', async (route) => {
       if (route.request().method() === 'PUT') {
         attempts++;
@@ -186,7 +195,7 @@ export function registerOperationsSpecChangeCase(
     });
 
     await page.goto(pricingPath);
-    const edit = page.getByText('定价', { exact: true }).first();
+    const edit = page.getByText('补录成本价', { exact: true }).first();
     const table = page.locator('.inline-removed-spec-table');
     const historical = table.locator('tr.supplier-removed');
     const footer = page.locator('.form-submit-bar');
@@ -227,6 +236,7 @@ export function registerOperationsSpecChangeCase(
     await save.click();
     await expect(page.locator('.zdm-admin-feedback').filter({hasText:'修改成功'})).toBeVisible();
     await expect(page.locator('.product-list-identity').getByText('规格变更', { exact: true })).toHaveCount(0);
+    await page.goto(pricingPath);
     await edit.click();
     const newSpec = table.getByRole('row').filter({ hasText: '1.8米' });
     await expect(table.getByRole('columnheader', { name: '规格处理', exact: true })).toHaveCount(0);
