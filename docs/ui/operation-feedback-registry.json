@@ -2122,7 +2122,7 @@
       }
     },
     "src/pages/finished-stock/pricing/PricingSheet.vue": {
-      "script": "325a9f5f11438ec98ea0b1bc2487986f4ec208dab186b0252a77870865a72c69",
+      "script": "80bd1b33cb7abaa1433ef896f44228897ac3fe6c73724472963b2821a4f78552",
       "actions": {
         "click → detail = row": "view",
         "click → openBatch(row)": "form",
@@ -2133,7 +2133,6 @@
         "focusin → highlightCell($event.target)": "view",
         "focusout → highlightCell($event.relatedTarget)": "view",
         "keydown → highlightCell($event.target)": "view",
-        "leave → restoreBlank(row, 'guide')": "form",
         "leave → restoreBlank(row, level.key)": "form",
         "move → move": "view",
         "pointerleave → followPointer()": "view",
@@ -2141,11 +2140,9 @@
         "pointerover → followPointer": "view",
         "preview → preview = $event": "view",
         "scroll-x → syncHeader": "view",
-        "toggle → togglePrice(row, 'guide', guideRate)": "form",
         "toggle → togglePrice(row, level.key, level.priceCoefficient)": "form",
         "update:visible → v => { if (!v) preview = undefined }": "view",
-        "write → edit(row, 'guide', 'amount', $event)": "form",
-        "write → edit(row, level.key, input.field, $event)": "form"
+        "write → edit(row, level.key, field, $event)": "form"
       }
     },
     "src/pages/finished-stock/pricing/SheetCell.vue": {

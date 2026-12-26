@@ -47,6 +47,8 @@ for (const kind of ['finished', 'accessory'] as const) {
     await page.route(api + 'pricing', route => route.fulfill(ok(products)));
     await page.route(api + 'attribute-template-options', route => route.fulfill(ok([])));
     await page.route(api + 'price-level-options', route => route.fulfill(ok([level, { id: 2, name: '二级价格', sortOrder: 2 }])));
+    await page.route('**/api/admin/' + kind + '-guide-price-setting', route =>
+      route.fulfill(ok({ priceCoefficient: 2.35 })));
     await page.route('**/api/admin/' + kind + '-markup-configurations/options', route =>
       route.fulfill(ok([{ id: 9, storeLevelId: 1, priceCoefficient: 1.3 }])));
     const writes: Array<{ id: number; body: Record<string, unknown> }> = [];
@@ -71,9 +73,9 @@ for (const kind of ['finished', 'accessory'] as const) {
     const sheet = page.locator('.sheet-board');
     const rows = sheet.locator('tbody tr');
     await expect(rows.first()).toContainText('规格ID 122');
-    const guide = sheet.locator('[data-row="0"][data-field="0"]');
-    const rate = sheet.locator('[data-row="0"][data-field="1"]');
-    const amount = sheet.locator('[data-row="0"][data-field="2"]');
+    const guide = sheet.locator('[data-row="0"][data-field="1"]');
+    const rate = sheet.locator('[data-row="0"][data-field="2"]');
+    const amount = sheet.locator('[data-row="0"][data-field="3"]');
     await guide.fill('0');
     await guide.press('ArrowRight');
     await expect(rate).toBeFocused();
@@ -86,7 +88,7 @@ for (const kind of ['finished', 'accessory'] as const) {
     await expect(amount).toBeFocused();
     await amount.fill('1500');
     await amount.press('ArrowDown');
-    await expect(sheet.locator('[data-row="1"][data-field="2"]')).toBeFocused();
+    await expect(sheet.locator('[data-row="1"][data-field="3"]')).toBeFocused();
     await expect(rate).toHaveText('1.15');
     await expect(rows.nth(1)).toHaveAttribute('data-active-row', '');
     await expect(sheet.locator('thead [data-active-column]').first()).toHaveText('一级价格');
@@ -116,10 +118,51 @@ for (const kind of ['finished', 'accessory'] as const) {
     expect(writes[0]).toMatchObject({ id: 12, body: { expectedSpecRevision: 6,
       guidePrices: [{ skuId: 122, price: 0, priceSource: 'manual' }],
       markupPrices: [{ skuId: 122, price: 1500, priceCoefficient: 1.15, storeLevelId: 1, priceSource: 'manual' }] } });
-    expect(writes[1]).toMatchObject({ id: 11, body: { guidePrices: [{ skuId: 111, price: 1888 }], markupPrices: [] } });
+    expect(writes[1]).toMatchObject({ id: 11, body: { guidePrices: [{ skuId: 111, price: 1888, priceCoefficient: 1.45 }], markupPrices: [] } });
     await save.click();
     await expect(sheet.locator('.unsaved')).toBeEmpty();
     expect(writes.map(write => write.id)).toEqual([12, 11, 11]);
+  });
+  test(module + ' pricing sheet separates cost and edits guide pairs independently of store levels', async ({ page }) => {
+    const writes = await open(page);
+    const sheet = page.locator('.sheet-board');
+    const headings = sheet.locator('thead tr').first().locator('th');
+    await expect(headings.nth(3)).toHaveText('成本价');
+    await expect(headings.nth(4)).toHaveText('指导价');
+    await expect(headings.nth(5)).toHaveText('一级价格');
+    const first = sheet.locator('tbody tr').first();
+    await expect(first.locator('td').nth(3)).toHaveText('1,300.00');
+    await expect(first).not.toContainText(/成：|指：/);
+    const guide = first.locator('[data-price-key="guide"]');
+    const rate = guide.getByRole('textbox', { name: /指导价系数/ });
+    const amount = guide.getByRole('textbox', { name: /指导价(，未填写)?$/ });
+    await expect(rate).toHaveAttribute('data-placeholder', '系数');
+    await expect(amount).toHaveAttribute('data-placeholder', '指导价');
+    await rate.fill('1.21');
+    await expect(amount).toHaveText('1,573.00');
+    await rate.press('End');
+    await rate.press('ArrowRight');
+    await expect(amount).toBeFocused();
+    await amount.fill('1500');
+    await expect(rate).toHaveText('1.15');
+    await amount.press('Home');
+    await amount.press('ArrowLeft');
+    await expect(rate).toBeFocused();
+    await rate.press('ArrowDown');
+    const second = sheet.locator('tbody tr').nth(1).locator('[data-price-key="guide"]');
+    await expect(second.getByRole('textbox').first()).toBeFocused();
+    await expect(sheet.locator('thead [data-active-column]').first()).toHaveText('指导价');
+    await second.getByRole('button', { name: '手工价格，点击切换跟随配置' }).click();
+    await page.getByRole('button', { name: '确认更改价格浮动方式' }).click();
+    await expect(second.getByRole('textbox')).toHaveText(['2.35', '3,055.00']);
+    await expect(first.locator('[data-price-key="level_1"] .blank')).toHaveCount(2);
+    await sheet.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(sheet.locator('.unsaved')).toBeEmpty();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ id: 12, body: { markupPrices: [], guidePrices: [
+      { skuId: 122, price: 1500, priceCoefficient: 1.15, priceSource: 'manual' },
+      { skuId: 121, price: 3055, priceCoefficient: 2.35, priceSource: 'auto' },
+    ] } });
   });
   test(module + ' pricing sheet shows a plain product identity and responsive detail fields', async ({ page }) => {
     await page.setViewportSize({ width: 1745, height: 860 });
@@ -171,7 +214,7 @@ for (const kind of ['finished', 'accessory'] as const) {
   test(module + ' pricing sheet keeps cost read-only and opens the original editor to supply a missing cost', async ({ page }) => {
     const writes = await open(page, ['all'], 122);
     const first = page.locator('.sheet-board tbody tr').first();
-    await expect(first.locator('.sheet-value[aria-readonly="true"]')).toHaveCount(5);
+    await expect(first.locator('.sheet-value[aria-readonly="true"]')).toHaveCount(6);
     const detail = page.waitForResponse(response => response.url().endsWith('/pricing/12'), { timeout: 5000 });
     await first.getByLabel('补录成本价 122').click();
     expect((await detail).ok()).toBeTruthy();
@@ -183,8 +226,9 @@ for (const kind of ['finished', 'accessory'] as const) {
   test(module + ' pricing sheet limits editing to matching view and price grants', async ({ page }) => {
     await open(page, ['pending.view','priced.view','pending.price'].map(key => prefix + key), 111);
     const rows = page.locator('.sheet-board tbody tr');
-    await expect(rows.first().locator('.guide-value')).toHaveAttribute('aria-readonly', 'false');
-    await expect(rows.last().locator('.guide-value')).toHaveAttribute('aria-readonly', 'true');
+    await expect(rows.first().locator('[data-price-key="guide"] [aria-readonly="false"]')).toHaveCount(2);
+    await expect(rows.last().locator('[data-price-key="guide"] [aria-readonly="true"]')).toHaveCount(2);
+    await expect(rows.nth(2).locator('[data-price-key="guide"] [aria-readonly="true"]')).toHaveCount(2);
     await expect(rows.last().locator('.price-source-badge').first()).toBeDisabled();
     await expect(rows.last().locator('.cost-line')).toContainText('未填写');
     await expect(rows.last().getByText('补录成本价', { exact: true })).toHaveCount(0);
