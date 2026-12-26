@@ -19,6 +19,10 @@ const columns = computed(()=>{
     case 3: return [subject,type,{colKey:'first',title:'首项变更',minWidth:234},content,actor,action];
     case 4: return [subject,type,...levels.map((title,i)=>({colKey:'level'+i,title,width:86,align:'center'})),count,actor,action];
     case 5: return [subject,{colKey:'scope',title:props.slab?'大板编号 / 尺寸':'变更规格',minWidth:220},type,content,actor,action];
+    case 6: return [
+      subject, { colKey:'scope', title: props.slab ? '大板编号 / 尺寸' : '规格信息', minWidth:186 },
+      { colKey:'summary', title:'变更价格项', minWidth:242 }, operator, time, action,
+    ];
     default:return [subject,type,content,operator,time,action];
   }
 });
@@ -37,7 +41,7 @@ const sample = (row:RecordRow, side:'before'|'after')=>{
       <div class="identity">
         <Cover v-if="plan!==2" :row="row"/>
         <div><div class="primary">{{ row.name }}</div>
-          <div class="meta">商品ID {{row.productId}}<span v-if="slab && plan!==5"> · {{row.items[0].label}}</span></div>
+          <div class="meta">商品ID {{row.productId}}<span v-if="slab && plan!==5 && plan!==6"> · {{row.items[0].label}}</span></div>
         </div>
       </div>
     </template>

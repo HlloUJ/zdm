@@ -14,10 +14,10 @@ export const levels = ['指导价', 'A级门店', 'B级门店', 'C级门店', 'D
 export const yuan = (value: number) => value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export type Price = { rate: number; amount: number; source: 'auto' | 'manual' } | null;
 export type Item = {
-  label: string; ref: string; cost: number; before: Price[]; after: Price[]; indices: number[];
+  label: string; ref: string; specId?: string; cost: number; before: Price[]; after: Price[]; indices: number[];
 };
 export type RecordRow = {
-  id: number; name: string; productId: string; photo: string; tile: number;
+  id: number | string; name: string; productId: string; photo: string; tile: number;
   kind: Kind; when: string; user: string; action: string; batch?: string;
   items: Item[]; count: number; fields: number[]; summary: string; note: string;
 };
@@ -66,7 +66,7 @@ function sampleItem(kind: Kind, i: number, k: number, action: string, p: number)
       after[index] = price(Number((rates[index] + delta).toFixed(2)), true);
     }
   }
-  return { label, ref, cost, before, after, indices };
+  return { label, ref, specId: slab ? undefined : String(id), cost, before, after, indices };
 }
 export function records(kind: Kind): RecordRow[] {
   const slab = kind === 'slab';
@@ -92,4 +92,24 @@ export function records(kind: Kind): RecordRow[] {
       batch:batch ? 'DJ' + date.replaceAll('-','') + '00' + (i < 2 ? 3 : i === 8 ? 2 : 1) : undefined
     };
   });
+}
+
+// A single save can touch several items. Scope the row before searching or paginating.
+export function itemRecords(kind: Kind): RecordRow[] {
+  return records(kind).flatMap(row => row.items.flatMap(item => {
+    const fields = levels.map((_, i) => i).filter(i => {
+      const prev = item.before[i], next = item.after[i];
+      return prev?.amount !== next?.amount || prev?.rate !== next?.rate || prev?.source !== next?.source;
+    });
+    if (!fields.length) return [];
+    const summary = fields.map(i => {
+      const prev = item.before[i], next = item.after[i];
+      if (prev?.amount === next?.amount && prev?.rate === next?.rate) return levels[i] + '来源';
+      return levels[i];
+    }).join('、');
+    return [{
+      ...row, id: row.id + '-' + (item.specId ?? row.productId), items: [{ ...item, indices: fields }],
+      fields, count: fields.length, summary, note: '',
+    }];
+  }));
 }

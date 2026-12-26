@@ -9,18 +9,20 @@ import AdminPagination from '@/components/foundation/AdminPagination.vue';
 import AdminDialog from '@/components/foundation/AdminDialog.vue';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
-import { modules, records, levels, yuan, type Kind, type RecordRow } from './fixtures';
+import { modules, records, itemRecords, levels, yuan, type Kind, type RecordRow } from './fixtures';
 import Cover from './Cover.vue';
 import LogList from './LogList.vue';
 import PriceDetail from './PriceDetail.vue';
+import ItemDetail from './ItemDetail.vue';
 
 const params = new URLSearchParams(location.search);
-const plan = [1,2,3,4,5].find(v=>v===Number(params.get('plan'))) ?? 1;
+const plan = [1,2,3,4,5,6].find(v=>v===Number(params.get('plan'))) ?? 1;
+const perItem = plan === 6;
 const kind: Kind = (Object.keys(modules) as Kind[]).find(k=>k===params.get('kind')) ?? 'finished';
 const title = modules[kind] + '定价';
 const slab = kind === 'slab';
-const scope = slab ? '大板名称/ID/大板编号' : '商品名称/商品ID/规格ID';
-const all = records(kind);
+const scope = slab ? (perItem ? '大板名称/商品ID/大板编号' : '大板名称/ID/大板编号') : '商品名称/商品ID/规格ID';
+const all = perItem ? itemRecords(kind) : records(kind);
 const actions = [...new Set(all.map(d=>d.action))];
 const drawer = ref(false);
 const selected = ref<RecordRow>(all[0]);
@@ -32,7 +34,7 @@ const page = ref(1), pageSize = ref(10);
 const filtered = computed(() => {
   const { keyword,action,operator,range } = applied.value;
   return all.filter(row => {
-    const values = [row.name,row.productId,...row.items.map(item => slab ? item.label : item.ref.slice(5))];
+    const values = [row.name,row.productId,...row.items.map(item => item.specId ?? item.label)];
     return values.some(v=>v.toLowerCase().includes(keyword.trim().toLowerCase())) &&
       (!action || row.action === action) && row.user.includes(operator.trim()) &&
       (!range?.[0] || row.when.slice(0,10)>=range[0]) && (!range?.[1] || row.when.slice(0,10)<=range[1]);
@@ -118,7 +120,7 @@ onMounted(async () => {
               <t-input v-model="filter.keyword" clearable :placeholder="controlPlaceholder(scope,'input')"
                 :data-query-search-scope="scope" @enter="query"/>
             </t-form-item>
-            <t-form-item label="操作类型">
+            <t-form-item v-if="!perItem" label="操作类型">
               <t-select v-model="filter.action" clearable placeholder="请选择操作类型">
                 <t-option v-for="action in actions" :key="action" :value="action" :label="action" />
               </t-select>
@@ -141,8 +143,9 @@ onMounted(async () => {
       <AdminPagination :current="page" :page-size="pageSize" :total="filtered.length" @change="changePage" />
     </div>
   </t-drawer>
-  <AdminDialog v-model:visible="detail" @opened="displayed=true" @closed="displayed=false" :header="title+'操作详情'" width="min(1240px, 94vw)"
+  <AdminDialog v-model:visible="detail" @opened="displayed=true" @closed="displayed=false" :header="title+'操作详情'" :width="perItem ? 'min(840px, 94vw)' : 'min(1240px, 94vw)'"
     :confirmation="{kind:'close',text:'关闭'}" confirm-function="close" :cancel-btn="null" @confirm="detail=false">
-    <PriceDetail v-if="detail" :data-displayed="displayed" :key="selected.id" :row="selected" :plan="plan"/>
+    <ItemDetail v-if="detail && perItem" :data-displayed="displayed" :key="selected.id" :row="selected"/>
+    <PriceDetail v-else-if="detail" :data-displayed="displayed" :key="selected.id" :row="selected" :plan="plan"/>
   </AdminDialog>
 </template>
