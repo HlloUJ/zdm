@@ -37,8 +37,6 @@ export const filterSlabItems = (
     const textureMatched = !filter.texture || item.texture === filter.texture;
     const colorMatched = !filter.color || item.color === filter.color;
     const gradeMatched = !filter.grade || item.grade === filter.grade;
-    const supplierKeyword = filter.supplier.trim().toLowerCase();
-    const supplierMatched = !supplierKeyword || item.tenant.toLowerCase().includes(supplierKeyword);
     return (
       statusMatched &&
       keywordMatched &&
@@ -46,8 +44,7 @@ export const filterSlabItems = (
       originMatched &&
       textureMatched &&
       colorMatched &&
-      gradeMatched &&
-      supplierMatched
+      gradeMatched
     );
   });
   return activeTab === 'all'

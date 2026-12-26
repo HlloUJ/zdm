@@ -157,22 +157,12 @@ public class SlabInventoryController extends AdminCrudController<SlabInventory> 
   public record SourceCostRequest(BigDecimal costPrice) {}
 
   @PutMapping("/{id}/source-cost")
+  @org.springframework.transaction.annotation.Transactional
   public ApiResponse<SlabInventory> updateSourceCost(
       @PathVariable Long id, @RequestBody SourceCostRequest request) {
-    if (!isSupplyChain()) {
-      throw new org.springframework.security.access.AccessDeniedException("此操作属于供应链协同系统");
-    }
-    permissionGuard.requireDataPermission();
-    SlabInventory existing = service.getById(id);
-    if (existing == null || "purged".equals(existing.getSourceStatus())) {
-      throw new IllegalArgumentException("大板不存在或已被删除");
-    }
-    permissionGuard.requireData(existing);
-    String scope = statusScope(existing.effectiveState(true));
-    permissionGuard.requirePermission(permission(scope, "edit"));
-    if (!List.of("warehouse", "selling").contains(scope)) {
-      throw new IllegalArgumentException("当前状态不能修改成本价");
-    }
+    CatalogPricingAccess.requireList(permissionGuard, PRICING);
+    var item = service.lockPricing(id);
+    CatalogPricingAccess.requireWrite(permissionGuard, PRICING, item, "price");
     return ApiResponse.ok(visiblePrices(service.updateSourceCost(id, request == null ? null : request.costPrice())));
   }
 

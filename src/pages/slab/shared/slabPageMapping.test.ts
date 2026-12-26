@@ -16,13 +16,11 @@ const item = {
   color: '',
   grade: '',
   store: '-',
-  tenant: '测试供应商',
   publisherType: '平台发布',
   createdByName: '',
   createdAt: '',
   variety: '',
   sku: '',
-  supplierId: 2,
   status: 'warehouse',
   stock: 3,
   price: { cost: '1,000', guide: '1500' },
@@ -127,7 +125,8 @@ describe('shared slab page mapping', () => {
     const initializePrices = vi.fn();
     fillSlabProductForm(item, form, initializePrices);
 
-    expect(form).toMatchObject({ supplier: '测试供应商', cost: '1,000', stock: '3', guideRatio: '1.50' });
+    expect(form).not.toHaveProperty('supplier');
+    expect(form).toMatchObject({ cost: '1,000', stock: '3', guideRatio: '1.50' });
     expect(initializePrices).toHaveBeenCalledWith(undefined);
   });
 });

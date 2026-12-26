@@ -93,16 +93,6 @@
                             />
                           </template> </t-select-input
                       ></t-form-item>
-                      <t-form-item label="供应商">
-                        <t-select
-                          :value="currentFilter.supplier"
-                          clearable
-                          placeholder="请选择供应商"
-                          @change="updateManagementListFilter('supplier', String($event || ''))"
-                        >
-                          <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
-                        </t-select>
-                      </t-form-item>
                     <t-form-item label="定价状态">
                       <t-select v-model="currentFilter.pricingStatus" clearable placeholder="请选择定价状态">
                         <t-option value="" label="全部" />
@@ -196,12 +186,9 @@
                         :status="activeTab === 'all' ? row.status : undefined"
                       />
                     </template>
-                    <template #supplier="{ row }">
-                      <div class="tenant-cell">
-                        <span>{{ row.supplier }}</span>
-                        <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->
-                        <span class="store-text">平台仓</span>
-                      </div>
+                    <template #warehouse>
+                      <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->
+                      <span class="store-text">平台仓</span>
                     </template>
                     <template #createdAt="{ row }">{{ formatDateTime(row.createdAt) }}</template>
                     <template #warehouseEntry="{ row }"><WarehouseEntryInformation :entry="row" /></template>
@@ -387,18 +374,6 @@
                   </t-form>
                 </div>
               </section>
-              <t-form class="supplier-form" :data="productForm" label-width="100px" colon>
-                <t-form-item label="供应商" required-mark>
-                  <t-select
-                    v-bind="productFieldErrors.field('supplierId', requiredFieldFeedback(productForm.supplier, '供应商', submitAttempted, true))"
-                    v-model="productForm.supplier"
-                    clearable
-                    placeholder="请选择供应商"
-                  >
-                    <t-option v-for="item in supplierOptions" :key="item" :label="item" :value="item" />
-                  </t-select>
-                </t-form-item>
-              </t-form>
             </AdminSectionCard>
 
             <AdminSectionCard id="finished-product-sales" class="form-section" aria-label="销售信息">
@@ -514,21 +489,6 @@
                           <t-tag theme="danger" variant="light" size="small">已删除</t-tag>
                         </div>
                       </template>
-                      <template #cost="{ row }">
-                        <span v-if="row.removedSpec" class="spec-readonly-cell">{{
-                          historicalSpecPrice(row.cost, row.removedSpec)
-                        }}</span>
-                        <SpecPriceInput
-                          v-else
-                          v-model="row.cost"
-                          class="decimal-input"
-                          placeholder="请输入价格"
-                          label="价格"
-                          :submitted="specSubmitted && !isValidSourceSpecCost(row, editingProduct)"
-                          :validation-deferred="newSpecsAwaitingSubmit"
-                          @change="handleSpecCostChange(row, $event)"
-                        />
-                      </template>
                       <template #allowOversell="{ row }">
                         <span v-if="row.removedSpec" class="spec-readonly-cell">{{ row.allowOversell ? '是' : '否' }}</span>
                         <OversellChoice v-else v-model="row.allowOversell" :label="row.specText || [row.color, row.size].join(' ')" />
@@ -601,17 +561,6 @@
                 </t-form-item>
                 <t-form-item label="总库存">
                   <t-input-number :model-value="totalStock" theme="normal" :min="0" disabled />
-                </t-form-item>
-                <t-form-item
-                  v-if="formPageMode === 'create' && canSetShelfStatus"
-                  label="上架"
-                  v-bind="requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)"
-                  required-mark
-                >
-                  <t-radio-group v-model="productForm.shelfNow">
-                    <t-radio value="now">立刻上架</t-radio>
-                    <t-radio value="later">暂不上架</t-radio>
-                  </t-radio-group>
                 </t-form-item>
               </t-form>
             </AdminSectionCard>
@@ -951,18 +900,6 @@
             <t-typography-text theme="secondary">留空的字段不会覆盖原规格数据</t-typography-text>
           </template>
           <div class="batch-field-grid">
-            <t-form-item label="成本价">
-              <SpecPriceInput
-                v-model="batchFillForm.cost"
-                form-layout
-                placeholder="请输入价格"
-                label="价格"
-                optional
-                :submitted="batchFillSubmitted"
-                @change="handleBatchCostChange"
-              />
-            </t-form-item>
-
             <t-form-item label="数量">
               <DecimalInput
                 v-model="batchFillForm.quantity"
@@ -1154,14 +1091,12 @@ import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';
 import { filterFinishedStockItems } from '../shared/finishedStockListFilter';
-import { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';
+import { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';
 import { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';
 import { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';
-import { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';
 import { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';
 import {
   dimensionsWithRemovedSpecs,
-  historicalSpecPrice,
   mergeRemovedSpecRows,
   removedSpecRowAttributes,
   removedSpecRowClass,
@@ -1203,12 +1138,10 @@ import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';
 import ProductRichEditor from '@/components/ProductRichEditor.vue';
-import SpecPriceInput from '../management/components/SpecPriceInput.vue';
 import FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';
 import { usePermissionTabs } from '@/composables/usePermissionTabs';
 import { hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
-import { isValidSpecPriceNumber } from '../management/priceValidation';
 import { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';
 import { resetProductForm } from '../management/productFormState';
 import {
@@ -1241,7 +1174,6 @@ import { type ProductCategoryRecord } from '@/services/productCategories';
 import { type FinishedProductTemplateAttribute } from '@/services/finishedProducts';
 const { listFinishedProductTemplateAttributes } = commodity.products;
 import { type ProductAttributeRecord } from '@/services/productAttributes';
-import { type SupplierRecord } from '@/services/suppliers';
 import ProductDetail from '../management/components/ProductDetail.vue';
 import FinishedRowWarnings from '../management/components/FinishedRowWarnings.vue';
 import { AdminListLayout, AdminPagination } from '@/components/foundation';
@@ -1468,7 +1400,6 @@ const refreshVisibleProductTemplate = () => {
     });
 };
 watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });
-const productSuppliers = ref<SupplierRecord[]>([]);
 const dataItems = ref<StockItem[]>([]);
 const shelfErrors = reactive<Record<number, string>>({});
 const categoryCascaderOptions = computed<CategoryCascaderOption[]>(() => {
@@ -1545,7 +1476,6 @@ const defaultFilter = (): FilterState => ({
   pricingStatus: '', productStatus: '',
   keyword: '',
   category: '',
-  supplier: '',
 });
 const filters = reactive<Record<StockTab, FilterState>>({
   all: defaultFilter(),
@@ -1569,7 +1499,6 @@ const paginations = reactive<Record<StockTab, PaginationState>>({
   recycle: { current: 1, pageSize: 10 },
 });
 const createEmptyProductForm = (): ProductForm => ({
-  supplier: '',
   name: '',
   brand: '',
   model: '',
@@ -1586,7 +1515,6 @@ const createEmptyProductForm = (): ProductForm => ({
   detail: '',
   totalStock: 0,
   merchantCode: '',
-  shelfNow: 'later',
 });
 const productForm = reactive<ProductForm>(createEmptyProductForm());
 const createEmptyBatchFillForm = (): BatchFillForm => ({
@@ -1792,14 +1720,6 @@ const confirmAction = computed(() => {
   };
   return actionMap[confirmState.type];
 });
-const isFinishedSupplyType = (type: SupplierRecord['supplyTypes'][number]) =>
-  type.status !== 'disabled' &&
-  (type.code === commodity.scope || type.name === commodity.shortLabel || type.name === commodity.label);
-const supplierOptions = computed(() => {
-  return productSuppliers.value
-    .filter((supplier) => supplier.status !== 'disabled' && supplier.supplyTypes.some(isFinishedSupplyType))
-    .map((supplier) => supplier.name);
-});
 const countByStatus = computed<Record<StockTab, number>>(() => ({
   all: dataItems.value.filter((item) => isAllProductStatus(item.status) && hasFinishedAction('view', item.status))
     .length,
@@ -1822,13 +1742,6 @@ const categoryPathById = (categoryId?: number) => {
   }
   return names.length ? names.join(' / ') : '未分类';
 };
-const supplierNameById = (supplierId?: number) =>
-  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');
-const supplierIdByName = (name: string) =>
-  productSuppliers.value.find((supplier) => supplier.name === name && supplier.status !== 'disabled')?.id ??
-  productSuppliers.value.find(
-    (supplier) => supplier.supplyTypes.some(isFinishedSupplyType) && supplier.status !== 'disabled',
-  )?.id;
 const formatPriceRange = (guidePrice?: number) => {
   const value = Number(guidePrice ?? 0);
   return value > 0 ? `￥${value.toFixed(2)}` : '-';
@@ -1862,12 +1775,9 @@ const toStockItem = (record: FinishedProductRecord): StockItem => {
     attributeTemplateSnapshot: record.attributeTemplateSnapshot,
     attributeDisplayOrder: record.attributeDisplayOrder,
     categoryId: record.categoryId,
-    supplierId: record.supplierId,
     category: categoryPathById(record.categoryId),
     stock: record.totalStock ?? 0,
-    supplier: record.supplierName ?? supplierNameById(record.supplierId),
     publisherType,
-    isExternalSupplier: Boolean(record.supplierId),
     guidePrice: record.guidePrice,
     guidePrices: record.guidePrices,
     markupPrices: record.markupPrices,
@@ -1894,7 +1804,6 @@ const toProductPayload = (
     templateVersionId: nextItem.templateVersionId,
     templateRevision: nextItem.templateRevision,
     categoryId: nextItem.categoryId,
-    supplierId: nextItem.supplierId,
     name: nextItem.name,
     sku: nextItem.code,
     mainImageMediaId: nextItem.mainImageMediaId!,
@@ -1927,7 +1836,6 @@ const loadInventoryData = async () => {
     productCategories.value = options.categories;
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
-    productSuppliers.value = options.suppliers;
     dataItems.value = products.map(toStockItem);
     selectedKeys.value = [];
   } catch (error) {
@@ -1951,7 +1859,6 @@ watch(activeTab, (tab) => {
 });
 const selectedKeySet = computed(() => new Set(selectedKeys.value));
 const formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));
-const canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));
 const totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));
 const detailMediaUploading = ref(false);
 const productListPath = computed(() => `/supply-chain/${commodity.moduleKey}`);
@@ -2080,7 +1987,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const base: PrimaryTableCol<TableRowData>[] = [
     { colKey: 'image', title: '商品主图', width: 96 },
     { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },
-    { colKey: 'supplier', title: '供应商', width: 180 },
+    { colKey: 'warehouse', title: '仓库', width: 180 },
     pricingColumn,
     ...(activeTab.value === 'all'
       ? productCreationColumns(toggleTimeSort)
@@ -2090,7 +1997,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     base.unshift({ colKey: 'select', title: 'selectTitle', width: 52, align: 'center' });
   }
   if (activeTab.value === 'warehouse' || activeTab.value === 'all') {
-    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {
+    base.splice(base.findIndex((column) => column.colKey === 'warehouse') + 1, 0, {
       colKey: 'warehouseEntry',
       title: '入库类型 / 详细说明',
       minWidth: 240,
@@ -2109,7 +2016,6 @@ const requiredColumnTitle = (label: string) => () =>
   h('span', [h('span', { class: 'spec-required-star', style: { color: 'var(--td-error-color)' } }, '*'), label]);
 const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {
   const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [
-    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },
     { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },
     { colKey: 'allowOversell', title: '允许超卖' },
   ];
@@ -2174,7 +2080,6 @@ const specEditorWidths = computed(() => {
   const widths = new Map<string, number>();
   if (!editingProduct.value) return widths;
   if (hasReactivatedSpecs.value) widths.set('specText', 192);
-  widths.set('cost', 120);
   widths.set('quantity', 120);
   for (const field of salesAttributeFields.value) {
     if (!displayLayeredFields.value.includes(field.key)) widths.set(field.key, field.type === 'select' ? 160 : 144);
@@ -2227,7 +2132,7 @@ const handleManagementRowButton = (action: string, row: StockItem) => {
 const handleTabChange = () => {
   selectedKeys.value = [];
 };
-const updateManagementListFilter = (field: 'keyword' | 'supplier', value: string) => {
+const updateManagementListFilter = (field: 'keyword', value: string) => {
   currentFilter.value[field] = value;
 };
 const handleSearch = () => {
@@ -2503,7 +2408,6 @@ const openFormPage = (mode: ProductFormMode, row?: StockItem) => {
     productForm.name = row.name;
     productForm.merchantCode = row.code;
     productForm.totalStock = row.stock;
-    productForm.supplier = row.supplier;
     productForm.detail = row.detail;
     row.attributes.forEach((attribute) => {
       productForm[`attribute_${attribute.attributeId}`] = attribute.value;
@@ -2580,11 +2484,6 @@ const releasePendingProductMedia = (media: Pick<AdminMediaValue, 'mediaId'>) => 
   pendingUploadedMediaIds.delete(mediaId);
   void releaseTemporaryFinishedProductMedia(mediaId).catch(() => undefined);
 };
-const {
-  decimalNumber,
-  handleSpecCostChange,
-  handleBatchCostChange,
-} = useFinishedStockPriceEditor(() => [], batchFillForm, ref({}));
 const {
   specFormMode,
   specModeChanged,
@@ -2775,9 +2674,6 @@ const clearBatchFilterField = (field: BatchFilterField) => {
 const savePriceDrawer = () => {
   {
     batchFillSubmitted.value = true;
-    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {
-      return rejectFormSubmission(priceFormRoot.value);
-    }
     if (!batchQuantityValid.value) {
       return rejectFormSubmission(priceFormRoot.value);
     }
@@ -2802,22 +2698,6 @@ const savePriceDrawer = () => {
         ? {
             ...row,
             ...attributes,
-            cost: batchFillForm.cost || row.cost,
-            guideCoefficient:
-              batchFillForm.guideCoefficient ||
-              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0
-                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)
-                : row.guideCoefficient),
-            guide:
-              batchFillForm.guide ||
-              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&
-              decimalNumber(batchFillForm.cost || row.cost) !== null &&
-              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null
-                ? (
-                    Number(batchFillForm.cost || row.cost) *
-                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)
-                  ).toFixed(2)
-                : row.guide),
             quantity: batchFillForm.quantity ?? row.quantity,
           }
         : row;
@@ -2979,7 +2859,6 @@ const buildProductPayloadFromForm = (): Omit<FinishedProductPayload, 'status'> =
     form: productForm,
     specRows: specRows.value,
     categoryId: selectedCategoryId.value,
-    supplierId: supplierIdByName(productForm.supplier),
     mainImageMediaId: mainImageMedia.value!.mediaId!,
     mainImageMediaIds: mainImages.value.map((image) => image.mediaId!),
     videoMediaId: videoMedia.value!.mediaId!,
@@ -3031,7 +2910,6 @@ const productFieldErrors = useBoundServerFields(formPageVisible, productFormRoot
   ...(formPageMode.value === 'create' ? { categoryId: selectedCategoryId.value } : {}),
   name: productForm.name,
   detail: productForm.detail,
-  supplierId: productForm.supplier,
   mainImageMediaIds: mainImageSlots.value.map(item => item?.mediaId),
   videoMediaId: videoMedia.value?.mediaId,
   variants: specRows.value,
@@ -3071,7 +2949,7 @@ const submitProductForm = async () => {
     } else {
       const created = await createFinishedProduct({
         ...payload,
-        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',
+        status: 'warehouse',
       });
       upsertStockItem(created);
     }

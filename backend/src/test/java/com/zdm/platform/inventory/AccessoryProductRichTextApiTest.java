@@ -76,18 +76,13 @@ class AccessoryProductRichTextApiTest extends SpringContainerTestSupport {
   void roundTripsRichTextAndGalleryAndReleasesRemovedReferences() throws Exception {
     jdbc.update("INSERT INTO product_categories (id,scope,name) VALUES (99007,'accessory','一级类目')");
     jdbc.update("INSERT INTO product_categories (id,scope,name,parent_id) VALUES (99008,'accessory','二级类目',99007),(99001,'accessory','富文本验收分类',99008)");
-    jdbc.update("""
-        INSERT INTO suppliers (id, owner_scope, owner_id, name)
-        VALUES (99001, 'platform', 0, '富文本验收供应商')
-        """);
-    jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id, supply_type_id) VALUES (99001,3)");
     jdbc.update("UPDATE store_levels SET status = 'disabled'");
     jdbc.update("INSERT INTO product_attributes (id,scope,name,value_type,attribute_role) VALUES (99001,'accessory','历史材质','text','sales'),(99002,'accessory','历史尺寸','text','sales')");
     List<JsonNode> images = new ArrayList<>();
     for (int i = 0; i < 6; i++) images.add(upload("image/png", "image.png"));
     JsonNode video = upload("video/webm", "video.webm");
     ObjectNode payload = (ObjectNode) json.readTree("""
-        {"categoryId":99001,"supplierId":99001,"name":"富文本验收","sku":"rich-test",
+        {"categoryId":99001,"name":"富文本验收","sku":"rich-test",
          "status":"warehouse","attributes":[],
          "variants":[{"variantLabel":"规格","displayMode":"single","salesAttributes":{"attribute_99001":"胡桃木","attribute_99002":"大号"},"stock":5,"costPrice":1}]}
         """);
@@ -248,11 +243,9 @@ class AccessoryProductRichTextApiTest extends SpringContainerTestSupport {
   @Test
   void layeredDimensionsRoundTripWithOrderAndSeparateSkuValues() throws Exception {
     jdbc.update("INSERT INTO product_categories (id, scope, name) VALUES (99031, 'accessory', '规格顺序测试')");
-    jdbc.update("INSERT INTO suppliers (id, owner_scope, owner_id, name) VALUES (99031, 'platform', 0, '规格供应商')");
-    jdbc.update("INSERT INTO supplier_supply_type_links (supplier_id, supply_type_id) VALUES (99031,3)");
     jdbc.update("UPDATE store_levels SET status = 'disabled'");
     ObjectNode payload = (ObjectNode) json.readTree("""
-        {"categoryId":99031,"supplierId":99031,"name":"分层顺序","sku":"layered-test",
+        {"categoryId":99031,"name":"分层顺序","sku":"layered-test",
          "status":"warehouse","detail":"<p>测试</p>","attributes":[],
          "specDimensions":[{"key":"attribute_2","name":"尺寸","values":["大","小"]},
                            {"key":"attribute_1","name":"颜色","values":["白","黑"]}],

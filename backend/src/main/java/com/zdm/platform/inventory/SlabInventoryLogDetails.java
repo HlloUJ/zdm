@@ -15,7 +15,6 @@ final class SlabInventoryLogDetails {
     values.put("大板名称", created.getName());
     values.put("荒料编号", created.getBlockNo());
     values.put("大板编号", created.getSerialNo());
-    values.put("供应商ID", created.getSupplierId());
     values.put("品种ID", created.getVarietyId());
     values.put("产地ID", created.getOriginId());
     values.put("纹理ID", created.getTextureId());
@@ -66,7 +65,6 @@ final class SlabInventoryLogDetails {
     addChange(changes, "大板名称", before.getName(), after.getName());
     addChange(changes, "荒料编号", before.getBlockNo(), after.getBlockNo());
     addChange(changes, "大板编号", before.getSerialNo(), after.getSerialNo());
-    addChange(changes, "供应商ID", before.getSupplierId(), after.getSupplierId());
     addChange(changes, "品种ID", before.getVarietyId(), after.getVarietyId());
     addChange(changes, "产地ID", before.getOriginId(), after.getOriginId());
     addChange(changes, "纹理ID", before.getTextureId(), after.getTextureId());

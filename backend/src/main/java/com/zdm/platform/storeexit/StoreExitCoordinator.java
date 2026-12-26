@@ -414,12 +414,6 @@ public class StoreExitCoordinator {
     }
     if (java.util.Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) FROM suppliers WHERE store_id=? AND NOT(owner_scope='store' AND owner_id=?)",
         Long.class, scope.storeId(), scope.storeId()), "数量查询缺少结果") > 0) { return true; }
-    Long supplierRefs = java.util.Objects.requireNonNull(jdbc.queryForObject("""
-        SELECT COUNT(*) FROM suppliers s WHERE s.store_id=? AND (
-          EXISTS(SELECT 1 FROM slab_inventory p WHERE p.supplier_id=s.id) OR
-          EXISTS(SELECT 1 FROM finished_products p WHERE p.supplier_id=s.id) OR
-          EXISTS(SELECT 1 FROM accessory_products p WHERE p.supplier_id=s.id))
-        """, Long.class, scope.storeId()), "数量查询缺少结果");
     Long categoryRefs = java.util.Objects.requireNonNull(jdbc.queryForObject("""
         SELECT COUNT(*) FROM store_categories c WHERE c.store_id=? AND (
           EXISTS(SELECT 1 FROM store_categories child WHERE child.parent_id=c.id AND child.store_id<>c.store_id) OR
@@ -432,7 +426,7 @@ public class StoreExitCoordinator {
           EXISTS(SELECT 1 FROM account_roles a WHERE a.role_id=r.id AND NOT(a.store_id<=>r.store_id)) OR
           EXISTS(SELECT 1 FROM store_price_rules p WHERE p.role_id=r.id AND p.store_id<>r.store_id))
         """, Long.class, scope.storeId()), "数量查询缺少结果");
-    return supplierRefs > 0 || categoryRefs > 0 || roleRefs > 0;
+    return categoryRefs > 0 || roleRefs > 0;
   }
 
   private void auditFailure(String operation, long store, long tenant, Long actor, String result) {

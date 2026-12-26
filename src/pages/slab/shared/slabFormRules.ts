@@ -24,7 +24,6 @@ export const createSlabFormRules = (
     return /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(normalizedValue) && Number(normalizedValue) >= minimum;
   };
   const salesRules: Record<string, FormRule[]> = {
-    supplier: requiredSalesFieldRules('请选择供应商'),
     blockNo: [
       {
         validator: (value) => Boolean(String(value ?? '').trim()),

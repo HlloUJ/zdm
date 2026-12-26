@@ -6,13 +6,11 @@ import type { WarehouseEntryInformation } from './warehouseEntry';
 import { request } from './http';
 import type { ProductCategoryRecord } from './productCategories';
 import type { ProductAttributeRecord } from './productAttributes';
-import type { SupplierRecord } from './suppliers';
 
 export function listFinishedProductFormOptions() {
   return request<{
     categories: ProductCategoryRecord[];
     attributes: ProductAttributeRecord[];
-    suppliers: Pick<SupplierRecord, 'id' | 'name' | 'status' | 'supplyTypeIds' | 'supplyTypes'>[];
   }>('/admin/finished-products/form-options');
 }
 
@@ -95,13 +93,11 @@ export interface FinishedProductRecord extends PricingProgress, WarehouseEntryIn
   upstreamStates?: ProductUpstreamState[];
   effectiveStatus?: string;
   localStatus?: string;
-  supplierName?: string;
   sourceUnavailable?: boolean;
   sourceMessage?: string;
   operationsDeleted?: boolean;
   id: number;
   categoryId?: number;
-  supplierId?: number;
   name: string;
   sku: string;
   mainImageMediaId?: number;
@@ -139,7 +135,6 @@ export interface FinishedProductPayload {
   templateVersionId?: number;
   templateRevision?: number;
   categoryId?: number;
-  supplierId?: number;
   name: string;
   sku: string;
   mainImageMediaId: number;

@@ -3264,6 +3264,15 @@
           "after": "  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);\n  background: var(--td-bg-color-secondarycontainer);\n  color: var(--td-text-color-primary);\n  font: var(--td-font-mark-medium);\n}\n.creation-media-preview {\n  display: flex;\n",
           "reason": "用户批准按TDesign官方模板统一界面字体；仅修改字体声明，保留富文本、模板、脚本、权限及交互。"
         }
+      ],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "        >\n        <t-descriptions-item v-if=\"!storeMode\" label=\"供应商\" :span=\"3\">{{\n          text(snapshot['供应商'])\n",
+          "after": "        >\n        <t-descriptions-item v-if=\"!storeMode && '供应商' in snapshot\" label=\"供应商\" :span=\"3\">{{\n          text(snapshot['供应商'])\n"
+        }
       ]
     },
     "src/pages/finished-stock/management/components/FinishedEditChanges.test.ts": {
@@ -4451,6 +4460,27 @@
           "reason": "成品及配件列表按 SKU 独立维护图片，区分同名规格并保留删除时的图片历史预览",
           "before": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n  );\n",
           "after": "    layeredDimensions.value.findIndex((dimension) => dimension.key === col.colKey),\n    (index) => {\n      const photo = rows.value[index].specImage;\n      return photo?.field === col.colKey ? photo?.mediaId : undefined;\n    },\n  );\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "            </t-descriptions-item>\n            <t-descriptions-item v-if=\"!storeMode && !poolMode\" label=\"供应商\" :span=\"3\">{{\n              product.supplier || '未填写'\n            }}</t-descriptions-item>\n          </t-descriptions>\n",
+          "after": "            </t-descriptions-item>\n          </t-descriptions>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "          </t-descriptions-item>\n          <t-descriptions-item v-if=\"!storeMode && !poolMode\" label=\"供应商\" :span=\"2\">{{\n            product.supplier || '未填写'\n          }}</t-descriptions-item>\n        </t-descriptions>\n",
+          "after": "          </t-descriptions-item>\n        </t-descriptions>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  category: string;\n  supplier?: string;\n  stock: number;\n",
+          "after": "  category: string;\n  stock: number;\n"
         }
       ]
     },
@@ -7112,10 +7142,207 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                      ></t-form-item>\n                      <t-form-item label=\"供应商\">\n                        <t-select\n                          :value=\"currentFilter.supplier\"\n                          clearable\n                          placeholder=\"请选择供应商\"\n                          @change=\"updateManagementListFilter('supplier', String($event || ''))\"\n                        >\n                          <t-option v-for=\"item in supplierOptions\" :key=\"item\" :label=\"item\" :value=\"item\" />\n                        </t-select>\n                      </t-form-item>\n                    <t-form-item v-if=\"pricing\" label=\"商品状态\">\n",
+          "after": "                      ></t-form-item>\n                    <t-form-item v-if=\"pricing\" label=\"商品状态\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                    </template>\n                    <template #supplier=\"{ row }\">\n                      <div class=\"tenant-cell\">\n                        <span>{{ row.supplier }}</span>\n                        <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->\n                        <span class=\"store-text\">平台仓</span>\n                      </div>\n                    </template>\n",
+          "after": "                    </template>\n                    <template #warehouse>\n                      <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->\n                      <span class=\"store-text\">平台仓</span>\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "import { type ProductAttributeRecord } from '@/services/productAttributes';\nimport { type SupplierRecord } from '@/services/suppliers';\nimport ProductDetail from './components/ProductDetail.vue';\n",
+          "after": "import { type ProductAttributeRecord } from '@/services/productAttributes';\nimport ProductDetail from './components/ProductDetail.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });\nconst productSuppliers = ref<SupplierRecord[]>([]);\nconst markupConfigurations = ref<FinishedMarkupConfigurationRecord[]>([]);\n",
+          "after": "watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });\nconst markupConfigurations = ref<FinishedMarkupConfigurationRecord[]>([]);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  category: '',\n  supplier: '',\n});\n",
+          "after": "  category: '',\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "const createEmptyProductForm = (): ProductForm => ({\n  supplier: '',\n  name: '',\n",
+          "after": "const createEmptyProductForm = (): ProductForm => ({\n  name: '',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "});\nconst isFinishedSupplyType = (type: SupplierRecord['supplyTypes'][number]) =>\n  type.status !== 'disabled' &&\n  (type.code === commodity.scope || type.name === commodity.shortLabel || type.name === commodity.label);\nconst supplierOptions = computed(() => {\n  return productSuppliers.value\n    .filter((supplier) => supplier.status !== 'disabled' && supplier.supplyTypes.some(isFinishedSupplyType))\n    .map((supplier) => supplier.name);\n});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n",
+          "after": "});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  return names.length ? names.join(' / ') : '未分类';\n};\nconst supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');\n\nconst formatPriceRange = (guidePrice?: number) => {\n",
+          "after": "  return names.length ? names.join(' / ') : '未分类';\n};\n\nconst formatPriceRange = (guidePrice?: number) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n",
+          "after": "    categoryId: record.categoryId,\n    category: categoryPathById(record.categoryId),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    stock: record.totalStock ?? 0,\n    publisherType,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    publisherType,\n    isExternalSupplier: Boolean(record.supplierId),\n    guidePrice: record.guidePrice,\n",
+          "after": "    publisherType,\n    guidePrice: record.guidePrice,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: nextItem.categoryId,\n    supplierId: nextItem.supplierId,\n    name: nextItem.name,\n",
+          "after": "    categoryId: nextItem.categoryId,\n    name: nextItem.name,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryAttributeBindings.value = bindings;\n    productSuppliers.value = options.suppliers;\n    markupConfigurations.value = markupResult;\n",
+          "after": "    categoryAttributeBindings.value = bindings;\n    markupConfigurations.value = markupResult;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    ...(pricing ? [\n",
+          "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'warehouse', title: '仓库', width: 180 },\n    ...(pricing ? [\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n",
+          "after": "  if (!pricing && (activeTab.value === 'warehouse' || activeTab.value === 'all')) {\n    base.splice(base.findIndex((column) => column.colKey === 'warehouse') + 1, 0, {\n      colKey: 'warehouseEntry',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "};\nconst updateManagementListFilter = (field: 'keyword' | 'supplier', value: string) => {\n  currentFilter.value[field] = value;\n",
+          "after": "};\nconst updateManagementListFilter = (field: 'keyword', value: string) => {\n  currentFilter.value[field] = value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n",
+          "after": "    productForm.totalStock = row.stock;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n"
+        },
+        {
           "before": "                            v-model=\"row.guideCoefficient\"\n                            :approximate=\"approximateRate(row.cost, row.guideCoefficient, row.guide)\"\n",
           "after": "                            v-model=\"row.guideCoefficient\"\n",
           "task": "068",
           "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
+          "before": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
+          "after": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec\">{{ formatReadonlyPrice(row.cost) }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          label=\"成本价\"\n                          placeholder=\"请输入成本价\"\n                          :submitted=\"submitAttempted\"\n                          :server-error=\"priceFeedback.field(`skus.${row.skuId}.costPrice`).tips\"\n                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "          >\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"指导价\">\n              <div class=\"price-pair wide\">\n",
+          "after": "          >\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"成本价\">\n              <SpecPriceInput\n                v-model=\"batchFillForm.cost\"\n                form-layout\n                placeholder=\"请输入成本价\"\n                label=\"成本价\"\n                optional\n                :submitted=\"batchFillSubmitted\"\n                @change=\"handleBatchCostChange\"\n              />\n            </t-form-item>\n            <t-form-item label=\"指导价\">\n              <div class=\"price-pair wide\">\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  };\n  return JSON.stringify([\n    normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n      id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,\n",
+          "after": "  };\n  return JSON.stringify([\n    normalize(row.cost), normalize(row.guide), row.guideCoefficient.trim() ? guideRate(row) : '', row.guidePriceSource,\n    Object.entries(row.markupPrices).map(([id, price]) => [\n      id, normalize(price.price), normalize(price.coefficient), price.priceSource, price.sourceConfigurationId,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  totalStock: 0,\n  merchantCode: '',\n  shelfNow: 'later',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "after": "  totalStock: 0,\n  merchantCode: '',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: '成本价' },\n    { colKey: 'guide', title: requiredColumnTitle('指导价') },\n    ...productPriceLevels.value.map((item) => ({\n",
+          "after": "const specColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumns: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价') },\n    { colKey: 'guide', title: requiredColumnTitle('指导价') },\n    ...productPriceLevels.value.map((item) => ({\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n",
+          "after": "    productForm.merchantCode = row.code;\n    productForm.totalStock = row.stock;\n    productForm.detail = row.detail;\n    row.attributes.forEach((attribute) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const {\n  decimalNumber,\n  handleSpecCoefficientChange,\n  handleSpecPriceChange,\n",
+          "after": "const {\n  decimalNumber,\n  handleSpecCostChange,\n  handleBatchCostChange,\n  handleSpecCoefficientChange,\n  handleSpecPriceChange,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    }\n    const fillPrices = (row: SpecRow) => {\n      return matchedIds.has(row.id)\n        ? {\n",
+          "after": "    }\n    const fillPrices = (row: SpecRow) => {\n      if (matchedIds.has(row.id) && !row.removedSpec && batchFillForm.cost &&\n          decimalNumber(row.cost) !== decimalNumber(batchFillForm.cost)) {\n        handleSpecCostChange(row, batchFillForm.cost);\n      }\n      return matchedIds.has(row.id)\n        ? {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n                const cost = decimalNumber(batchFillForm.cost || row.cost);\n                const editor = { ...original };\n                if (input.coefficient || input.price) {\n",
+          "after": "                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n                const cost = decimalNumber(row.cost);\n                const editor = { ...original };\n                if (input.coefficient || input.price) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n",
+          "after": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if (input.coefficient && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "              }),\n            ),\n            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "after": "              }),\n            ),\n            ...batchGuideFields(row, { ...batchFillForm, cost: '' }),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n",
+          "after": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.costPrice`, row.cost],\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
+          "after": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         },
         {
           "before": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n                              :approximate=\"approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)\"\n",
@@ -7510,6 +7737,27 @@
           "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
           "before": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(0, mixed, true)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1), false)).toBe(false);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n",
           "after": "  for (const quantity of [-1, null, 1.5]) {\n    expect(isValidSourceSpecQuantity({ ...zero, quantity, allowOversell: true })).toBe(false);\n  }\n});\n\nit('checks zero batch quantities against every matched SKU without overriding oversell', () => {\n  const mixed = [{ ...row, allowOversell: true }, { ...row, allowOversell: false }];\n  expect(validBatchQuantity(null, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed)).toBe(false);\n  expect(validBatchQuantity(1, mixed)).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(0, 1))).toBe(true);\n  expect(validBatchQuantity(0, mixed.slice(1))).toBe(false);\n  expect(validBatchQuantity(0, [row])).toBe(false);\n  expect(validBatchQuantity(0, mixed.map((item) => ({ ...item, allowOversell: true })))).toBe(true);\n});\n\nit('accepts positive integer supply-chain quantities', () => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  name: '测试商品',\n  supplier: '测试供应商',\n  detail: '<p>详情</p>',\n",
+          "after": "  name: '测试商品',\n  detail: '<p>详情</p>',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "      videoMediaId: undefined,\n      form: { ...form, name: '', detail: '', supplier: '', material: '' },\n      specRows: [],\n",
+          "after": "      videoMediaId: undefined,\n      form: { ...form, name: '', detail: '', material: '' },\n      specRows: [],\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "        '请填写材质',\n        '请选择供应商',\n        '请创建销售规格',\n",
+          "after": "        '请填写材质',\n        '请创建销售规格',\n"
         }
       ]
     },
@@ -7654,6 +7902,13 @@
           "reason": "取消成品现货及配件的超卖批量设置，批量数量只按匹配规格原有开关校验",
           "before": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[], allowOversell?: boolean) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => allowOversell ?? row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n",
           "after": "    (row.skuId != null && product?.variants.some((variant) => variant.id === row.skuId && variant.stock === 0) === true);\n}\n\nexport function validBatchQuantity(quantity: number | null, rows: SpecRow[]) {\n  return quantity == null || isPositiveIntegerQuantity(quantity) ||\n    (quantity === 0 && rows.every((row) => row.allowOversell === true));\n}\n\nfunction priceLevelsComplete(row: SpecRow, priceLevelIds: number[]) {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    },\n    { valid: Boolean(input.form.supplier), tab: 'base', message: '请选择供应商' },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n",
+          "after": "    },\n    { valid: input.categoryId != null, tab: 'base', message: '请选择商品分类' },\n"
         }
       ]
     },
@@ -7678,6 +7933,13 @@
           "after": "import { sortByStateActivity } from '@/services/productStateActivity';\nimport type { FilterState, StockItem, StockStatus } from './finishedStockPageModel';\n\nexport const filterFinishedStockItems = (\n  items: StockItem[],\n  activeTab: StockStatus,\n  filter: FilterState,\n  descending = true,\n) => {\n  const keyword = filter.keyword.trim().toLocaleLowerCase();\n  const sorted = sortByStateActivity(items, descending);\n  return sorted.filter((item) => {\n    if (item.status !== activeTab) return false;\n    if (\n      keyword &&\n",
           "stage": "before-migrations",
           "reason": "用户确认V1.2通用入库信息及状态时间排序：按真实入库途径展示标签和说明，四类时间增加双向排序，保留其余页面、权限、历史日志及业务流程。"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    if (filter.category && item.category !== filter.category) return false;\n    if (filter.supplier && item.supplier !== filter.supplier) return false;\n    return true;\n",
+          "after": "    if (filter.category && item.category !== filter.category) return false;\n    return true;\n"
         }
       ]
     },
@@ -7864,6 +8126,41 @@
           "after": "    {\n      coefficient: string;\n      exactCoefficient?: number;\n      price: string;\n      priceSource?: 'auto' | 'manual';\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  category: string;\n  supplier: string;\n}\n",
+          "after": "  category: string;\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  categoryId?: number;\n  supplierId?: number;\n  category: string;\n",
+          "after": "  categoryId?: number;\n  category: string;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  stock: number;\n  supplier: string;\n  publisherType: PublisherType;\n",
+          "after": "  stock: number;\n  publisherType: PublisherType;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  publisherType: PublisherType;\n  isExternalSupplier: boolean;\n  guidePrice?: number;\n",
+          "after": "  publisherType: PublisherType;\n  guidePrice?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "export interface ProductForm {\n  supplier: string;\n  name: string;\n",
+          "after": "export interface ProductForm {\n  name: string;\n"
         }
       ]
     },
@@ -8008,6 +8305,20 @@
           "after": "        storeLevelName: level.name,\n        costPrice: Number(row.cost),\n        priceCoefficient: price.exactCoefficient ?? Number(price.coefficient),\n        price: Number(price.price),\n        priceSource: price.priceSource,\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  categoryId?: number;\n  supplierId?: number;\n  mainImageMediaId: number;\n",
+          "after": "  categoryId?: number;\n  mainImageMediaId: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: context.categoryId,\n    supplierId: context.supplierId,\n    name: context.form.name.trim(),\n",
+          "after": "    categoryId: context.categoryId,\n    name: context.form.name.trim(),\n"
         }
       ]
     },
@@ -14796,6 +15107,224 @@
           "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    pricingColumn,\n    ...(activeTab.value === 'all'\n      ? productCreationColumns(toggleTimeSort)\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                      ></t-form-item>\n                      <t-form-item label=\"供应商\">\n                        <t-select\n                          :value=\"currentFilter.supplier\"\n                          clearable\n                          placeholder=\"请选择供应商\"\n                          @change=\"updateManagementListFilter('supplier', String($event || ''))\"\n                        >\n                          <t-option v-for=\"item in supplierOptions\" :key=\"item\" :label=\"item\" :value=\"item\" />\n                        </t-select>\n                      </t-form-item>\n                    <t-form-item label=\"定价状态\">\n",
+          "after": "                      ></t-form-item>\n                    <t-form-item label=\"定价状态\">\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                    </template>\n                    <template #supplier=\"{ row }\">\n                      <div class=\"tenant-cell\">\n                        <span>{{ row.supplier }}</span>\n                        <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->\n                        <span class=\"store-text\">平台仓</span>\n                      </div>\n                    </template>\n",
+          "after": "                    </template>\n                    <template #warehouse>\n                      <!-- TODO(warehouse-management): 仓库模块补全后改为展示商品关联的真实仓库，当前临时显示平台仓。 -->\n                      <span class=\"store-text\">平台仓</span>\n                    </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "              </section>\n              <t-form class=\"supplier-form\" :data=\"productForm\" label-width=\"100px\" colon>\n                <t-form-item label=\"供应商\" required-mark>\n                  <t-select\n                    v-bind=\"productFieldErrors.field('supplierId', requiredFieldFeedback(productForm.supplier, '供应商', submitAttempted, true))\"\n                    v-model=\"productForm.supplier\"\n                    clearable\n                    placeholder=\"请选择供应商\"\n                  >\n                    <t-option v-for=\"item in supplierOptions\" :key=\"item\" :label=\"item\" :value=\"item\" />\n                  </t-select>\n                </t-form-item>\n              </t-form>\n            </AdminSectionCard>\n",
+          "after": "              </section>\n            </AdminSectionCard>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "import { type ProductAttributeRecord } from '@/services/productAttributes';\nimport { type SupplierRecord } from '@/services/suppliers';\nimport ProductDetail from '../management/components/ProductDetail.vue';\n",
+          "after": "import { type ProductAttributeRecord } from '@/services/productAttributes';\nimport ProductDetail from '../management/components/ProductDetail.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });\nconst productSuppliers = ref<SupplierRecord[]>([]);\nconst dataItems = ref<StockItem[]>([]);\n",
+          "after": "watch([formPageVisible, selectedCategoryId], refreshVisibleProductTemplate, { flush: 'post' });\nconst dataItems = ref<StockItem[]>([]);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  category: '',\n  supplier: '',\n});\n",
+          "after": "  category: '',\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "const createEmptyProductForm = (): ProductForm => ({\n  supplier: '',\n  name: '',\n",
+          "after": "const createEmptyProductForm = (): ProductForm => ({\n  name: '',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "});\nconst isFinishedSupplyType = (type: SupplierRecord['supplyTypes'][number]) =>\n  type.status !== 'disabled' &&\n  (type.code === commodity.scope || type.name === commodity.shortLabel || type.name === commodity.label);\nconst supplierOptions = computed(() => {\n  return productSuppliers.value\n    .filter((supplier) => supplier.status !== 'disabled' && supplier.supplyTypes.some(isFinishedSupplyType))\n    .map((supplier) => supplier.name);\n});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n",
+          "after": "});\nconst countByStatus = computed<Record<StockTab, number>>(() => ({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "};\nconst supplierNameById = (supplierId?: number) =>\n  productSuppliers.value.find((supplier) => supplier.id === supplierId)?.name ?? (supplierId == null ? '平台自营' : '—');\nconst supplierIdByName = (name: string) =>\n  productSuppliers.value.find((supplier) => supplier.name === name && supplier.status !== 'disabled')?.id ??\n  productSuppliers.value.find(\n    (supplier) => supplier.supplyTypes.some(isFinishedSupplyType) && supplier.status !== 'disabled',\n  )?.id;\nconst formatPriceRange = (guidePrice?: number) => {\n",
+          "after": "};\nconst formatPriceRange = (guidePrice?: number) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n",
+          "after": "    categoryId: record.categoryId,\n    category: categoryPathById(record.categoryId),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    stock: record.totalStock ?? 0,\n    publisherType,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    publisherType,\n    isExternalSupplier: Boolean(record.supplierId),\n    guidePrice: record.guidePrice,\n",
+          "after": "    publisherType,\n    guidePrice: record.guidePrice,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: nextItem.categoryId,\n    supplierId: nextItem.supplierId,\n    name: nextItem.name,\n",
+          "after": "    categoryId: nextItem.categoryId,\n    name: nextItem.name,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryAttributeBindings.value = bindings;\n    productSuppliers.value = options.suppliers;\n    dataItems.value = products.map(toStockItem);\n",
+          "after": "    categoryAttributeBindings.value = bindings;\n    dataItems.value = products.map(toStockItem);\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'supplier', title: '供应商', width: 180 },\n    pricingColumn,\n",
+          "after": "    { colKey: 'product', title: '商品名称/ID', width: productIdentityColumnWidth, minWidth: productIdentityColumnWidth },\n    { colKey: 'warehouse', title: '仓库', width: 180 },\n    pricingColumn,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  if (activeTab.value === 'warehouse' || activeTab.value === 'all') {\n    base.splice(base.findIndex((column) => column.colKey === 'supplier') + 1, 0, {\n      colKey: 'warehouseEntry',\n",
+          "after": "  if (activeTab.value === 'warehouse' || activeTab.value === 'all') {\n    base.splice(base.findIndex((column) => column.colKey === 'warehouse') + 1, 0, {\n      colKey: 'warehouseEntry',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "};\nconst updateManagementListFilter = (field: 'keyword' | 'supplier', value: string) => {\n  currentFilter.value[field] = value;\n",
+          "after": "};\nconst updateManagementListFilter = (field: 'keyword', value: string) => {\n  currentFilter.value[field] = value;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    productForm.totalStock = row.stock;\n    productForm.supplier = row.supplier;\n    productForm.detail = row.detail;\n",
+          "after": "    productForm.totalStock = row.stock;\n    productForm.detail = row.detail;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    categoryId: selectedCategoryId.value,\n    supplierId: supplierIdByName(productForm.supplier),\n    mainImageMediaId: mainImageMedia.value!.mediaId!,\n",
+          "after": "    categoryId: selectedCategoryId.value,\n    mainImageMediaId: mainImageMedia.value!.mediaId!,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  detail: productForm.detail,\n  supplierId: productForm.supplier,\n  mainImageMediaIds: mainImageSlots.value.map(item => item?.mediaId),\n",
+          "after": "  detail: productForm.detail,\n  mainImageMediaIds: mainImageSlots.value.map(item => item?.mediaId),\n"
+        },
+        {
+          "before": "                        </div>\n                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{\n                          historicalSpecPrice(row.cost, row.removedSpec)\n                        }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          class=\"decimal-input\"\n                          placeholder=\"请输入价格\"\n                          label=\"价格\"\n                          :submitted=\"specSubmitted && !isValidSourceSpecCost(row, editingProduct)\"\n                          :validation-deferred=\"newSpecsAwaitingSubmit\"\n                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                      </template>\n                      <template #allowOversell=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.allowOversell ? '是' : '否' }}</span>\n",
+          "after": "                        </div>\n                      </template>\n                      <template #allowOversell=\"{ row }\">\n                        <span v-if=\"row.removedSpec\" class=\"spec-readonly-cell\">{{ row.allowOversell ? '是' : '否' }}</span>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n                <t-form-item\n                  v-if=\"formPageMode === 'create' && canSetShelfStatus\"\n                  label=\"上架\"\n                  v-bind=\"requiredFieldFeedback(productForm.shelfNow, '上架方式', submitAttempted, true)\"\n                  required-mark\n                >\n                  <t-radio-group v-model=\"productForm.shelfNow\">\n                    <t-radio value=\"now\">立刻上架</t-radio>\n                    <t-radio value=\"later\">暂不上架</t-radio>\n                  </t-radio-group>\n                </t-form-item>\n              </t-form>\n",
+          "after": "                <t-form-item label=\"总库存\">\n                  <t-input-number :model-value=\"totalStock\" theme=\"normal\" :min=\"0\" disabled />\n                </t-form-item>\n              </t-form>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"成本价\">\n              <SpecPriceInput\n                v-model=\"batchFillForm.cost\"\n                form-layout\n                placeholder=\"请输入价格\"\n                label=\"价格\"\n                optional\n                :submitted=\"batchFillSubmitted\"\n                @change=\"handleBatchCostChange\"\n              />\n            </t-form-item>\n\n            <t-form-item label=\"数量\">\n              <DecimalInput\n",
+          "after": "          </template>\n          <div class=\"batch-field-grid\">\n            <t-form-item label=\"数量\">\n              <DecimalInput\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecCost, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockPriceEditor } from '../shared/finishedStockPriceEditor';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport {\n  dimensionsWithRemovedSpecs,\n  historicalSpecPrice,\n  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n",
+          "after": "import { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { filterFinishedStockItems } from '../shared/finishedStockListFilter';\nimport { finishedStockFormIssues, isValidSourceSpecQuantity, validBatchQuantity } from '../shared/finishedStockFormValidation';\nimport { useFinishedStockSpecDialog } from '../shared/useFinishedStockSpecDialog';\nimport { buildFinishedStockTemplateFields } from '../shared/finishedStockTemplateFields';\nimport { useFinishedStockSpecRows } from '../shared/finishedStockSpecRows';\nimport {\n  dimensionsWithRemovedSpecs,\n  mergeRemovedSpecRows,\n  removedSpecRowAttributes,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport SpecPriceInput from '../management/components/SpecPriceInput.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport { isValidSpecPriceNumber } from '../management/priceValidation';\nimport { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';\nimport { resetProductForm } from '../management/productFormState';\n",
+          "after": "import { supplyProductAvailable, supplyStockActions } from '../shared/finishedStockActions';\nimport ProductRichEditor from '@/components/ProductRichEditor.vue';\nimport FinishedOperationLogs from '../management/components/FinishedOperationLogs.vue';\nimport { usePermissionTabs } from '@/composables/usePermissionTabs';\nimport { hasPermission } from '@/services/adminPermissions';\nimport { getLoginUser } from '@/services/auth';\nimport { copySpecDimensions, orderLayeredRows, editableSalesFields } from '../management/layeredSpecs';\nimport { resetProductForm } from '../management/productFormState';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  totalStock: 0,\n  merchantCode: '',\n  shelfNow: 'later',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "after": "  totalStock: 0,\n  merchantCode: '',\n});\nconst productForm = reactive<ProductForm>(createEmptyProductForm());\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst canSetShelfStatus = computed(() => hasFinishedAction('shelf', 'warehouse'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\n",
+          "after": "const selectedKeySet = computed(() => new Set(selectedKeys.value));\nconst formPageTitle = computed(() => (formPageMode.value === 'create' ? '发布商品' : '编辑商品'));\nconst totalStock = computed(() => specRows.value.reduce((sum, row) => sum + Number(row.quantity || 0), 0));\nconst detailMediaUploading = ref(false);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'cost', title: requiredColumnTitle('成本价'), minWidth: 80 },\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n",
+          "after": "const baseSpecColumns = computed<PrimaryTableCol<TableRowData>[]>(() => {\n  const priceColumnsBase: PrimaryTableCol<TableRowData>[] = [\n    { colKey: 'quantity', title: requiredColumnTitle('数量'), minWidth: 80 },\n    { colKey: 'allowOversell', title: '允许超卖' },\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('cost', 120);\n  widths.set('quantity', 120);\n  for (const field of salesAttributeFields.value) {\n",
+          "after": "  if (!editingProduct.value) return widths;\n  if (hasReactivatedSpecs.value) widths.set('specText', 192);\n  widths.set('quantity', 120);\n  for (const field of salesAttributeFields.value) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "};\nconst {\n  decimalNumber,\n  handleSpecCostChange,\n  handleBatchCostChange,\n} = useFinishedStockPriceEditor(() => [], batchFillForm, ref({}));\nconst {\n  specFormMode,\n  specModeChanged,\n",
+          "after": "};\nconst {\n  specFormMode,\n  specModeChanged,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  {\n    batchFillSubmitted.value = true;\n    if (String(batchFillForm.cost ?? '').trim() && !isValidSpecPriceNumber(batchFillForm.cost)) {\n      return rejectFormSubmission(priceFormRoot.value);\n    }\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n",
+          "after": "  {\n    batchFillSubmitted.value = true;\n    if (!batchQuantityValid.value) {\n      return rejectFormSubmission(priceFormRoot.value);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "            ...row,\n            ...attributes,\n            cost: batchFillForm.cost || row.cost,\n            guideCoefficient:\n              batchFillForm.guideCoefficient ||\n              (batchFillForm.guide && Number(batchFillForm.cost || row.cost) > 0\n                ? (Number(batchFillForm.guide) / Number(batchFillForm.cost || row.cost)).toFixed(2)\n                : row.guideCoefficient),\n            guide:\n              batchFillForm.guide ||\n              ((batchFillForm.cost || batchFillForm.guideCoefficient) &&\n              decimalNumber(batchFillForm.cost || row.cost) !== null &&\n              decimalNumber(batchFillForm.guideCoefficient || row.guideCoefficient) !== null\n                ? (\n                    Number(batchFillForm.cost || row.cost) *\n                    Number(batchFillForm.guideCoefficient || row.guideCoefficient)\n                  ).toFixed(2)\n                : row.guide),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "after": "            ...row,\n            ...attributes,\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "      const created = await createFinishedProduct({\n        ...payload,\n        status: productForm.shelfNow === 'now' ? 'selling' : 'warehouse',\n      });\n      upsertStockItem(created);\n",
+          "after": "      const created = await createFinishedProduct({\n        ...payload,\n        status: 'warehouse',\n      });\n      upsertStockItem(created);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ]
     },
@@ -19372,10 +19901,136 @@
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
         },
         {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                          :value=\"item.value\"\n                        />\n                      </t-select>\n                    </t-form-item>\n                    <t-form-item label=\"供应商\" class=\"supplier-filter supplier-filter--aligned\">\n                      <t-select v-model=\"currentFilter.supplier\" clearable filterable placeholder=\"请选择供应商\">\n                        <t-option\n                          v-for=\"item in supplierFilterOptions\"\n                          :key=\"item.id\"\n                          :label=\"item.name\"\n                          :value=\"item.name\"\n                        />\n",
+          "after": "                          :value=\"item.value\"\n                        />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n                      <span class=\"store-text\">{{ row.store }}</span>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #warehouse=\"{ row }\">\n                    <span class=\"store-text\">{{ row.store }}</span>\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"供应商\">{{ productForm.supplier || '-' }}</t-descriptions-item>\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n",
+          "after": "              <t-descriptions class=\"ops-slab-summary\" bordered :column=\"3\">\n                <t-descriptions-item label=\"荒料编号\">{{ productForm.blockNo || '-' }}</t-descriptions-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"供应商\">{{ detailDrawerRow.tenant }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n",
+          "after": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grades: [],\n  suppliers: [],\n  storeLevels: [],\n",
+          "after": "  grades: [],\n  storeLevels: [],\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    })),\n  })),\n);\nconst supplierFilterOptions = computed(() =>\n  publishOptions.suppliers.map((item) => ({ id: item.id, name: item.label })),\n);\nconst filters = reactive<Record<SlabTab, FilterState>>({\n",
+          "after": "    })),\n  })),\n);\nconst filters = reactive<Record<SlabTab, FilterState>>({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "const varietyById = (id?: number) => publishOptions.varieties.find((item) => item.id === id);\nconst supplierById = (id?: number) => publishOptions.suppliers.find((item) => item.id === id);\nconst publishOptionLabel = (options: SlabPublishOptions[keyof SlabPublishOptions], id?: number) =>\n",
+          "after": "const varietyById = (id?: number) => publishOptions.varieties.find((item) => item.id === id);\nconst publishOptionLabel = (options: SlabPublishOptions[keyof SlabPublishOptions], id?: number) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  const variety = varietyById(record.varietyId);\n  const supplier = supplierById(record.supplierId);\n  return {\n",
+          "after": "  const variety = varietyById(record.varietyId);\n  return {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    grade: gradeLabelById(record.gradeId),\n    tenant: record.supplierName || supplier?.label || (record.supplierId ? `供应商 #${record.supplierId}` : '平台自营'),\n    store: record.warehouse || '-',\n",
+          "after": "    grade: gradeLabelById(record.gradeId),\n    store: record.warehouse || '-',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n    pricingColumn,\n",
+          "after": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'warehouse', title: '仓库', width: 180 },\n    pricingColumn,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  }\n  if (!row.supplierId) return '请完善大板销售信息后再上架';\n  if (!isValidSalesNumber(row.price.cost, 0) || !isValidSalesNumber(row.price.guide, 0)) {\n",
+          "after": "  }\n  if (!isValidSalesNumber(row.price.cost, 0) || !isValidSalesNumber(row.price.guide, 0)) {\n"
+        },
+        {
           "before": "                    v-model=\"productForm.guideRatio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)\"\n",
           "after": "                    v-model=\"productForm.guideRatio\"\n",
           "task": "068",
           "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
+          "before": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <span>{{\n                    productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'\n                  }}</span>\n                  <span />\n                </div>\n",
+          "after": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <SpecPriceInput\n                    v-model=\"productForm.cost\"\n                    label=\"成本价\"\n                    placeholder=\"请输入成本价\"\n                    :submitted=\"productPriceSubmitted\"\n                    :server-error=\"productErrors.field('costPrice').tips\"\n                    @change=\"handleCostChange\"\n                  />\n                  <span />\n                </div>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst reasonFormRef = ref<FormInstanceFunctions>();\n",
+          "after": "const productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst originalPricingItem = ref<SlabItem>();\nconst salesFormRef = ref<FormInstanceFunctions>();\nconst reasonFormRef = ref<FormInstanceFunctions>();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  productTab.value = 'images';\n  editingRowId.value = row.id;\n  resetProductForm();\n  Object.keys(uploadPreviews).forEach((key) => {\n",
+          "after": "  productTab.value = 'images';\n  editingRowId.value = row.id;\n  originalPricingItem.value = row;\n  resetProductForm();\n  Object.keys(uploadPreviews).forEach((key) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  calculateGuidePrice();\n};\nconst handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "after": "  calculateGuidePrice();\n};\nconst handleCostChange = (value: string) => {\n  productForm.cost = value;\n  if (!value.trim()) {\n    productForm.guidePrice = '';\n    Object.values(productForm.markupPrices).forEach((price) => { price.price = ''; });\n    return;\n  }\n  if (!isValidSalesNumber(value, 0)) return;\n  if (guidePriceSettingCoefficient.value != null) {\n    productForm.guidePriceSource = 'auto';\n    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);\n  }\n  calculateGuidePrice();\n  for (const level of salesPriceRows.value) {\n    if (hasActivePriceConfiguration(level.id)) restoreProductAutoPrice(level.id);\n    else calculateProductPrice(level.id);\n  }\n};\nconst handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);\nconst productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  guidePrice: productForm.guidePrice,\n  guidePriceCoefficient: productForm.guideRatio,\n",
+          "after": "const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);\nconst productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({\n  costPrice: productForm.cost,\n  guidePrice: productForm.guidePrice,\n  guidePriceCoefficient: productForm.guideRatio,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);\n  if (!editingItem) return;\n  const validPrices =\n",
+          "after": "const handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  const editingItem = originalPricingItem.value;\n  if (!editingItem) return;\n  const validPrices =\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, payload));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "after": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, {\n      ...payload,\n      expectedCosts: { [editingItem.id]: editingItem.price.cost === '' ? null : Number(editingItem.price.cost) },\n    }));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         },
         {
           "before": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)\"\n",
@@ -19890,7 +20545,16 @@
     },
     "src/pages/slab/shared/slabFormRules.ts": {
       "content": "a3f74dc3041c39125c0181b39f14eb99a39862555e8404aa72b26cbec40624df",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  const salesRules: Record<string, FormRule[]> = {\n    supplier: requiredSalesFieldRules('请选择供应商'),\n    blockNo: [\n",
+          "after": "  const salesRules: Record<string, FormRule[]> = {\n    blockNo: [\n"
+        }
+      ]
     },
     "src/pages/slab/shared/slabListFilter.ts": {
       "content": "0dd9d8474550747540a59b8d6ca025fb1df41d55c45cf4de371330fe65141330",
@@ -19958,6 +20622,20 @@
           "reason": "2026-10-15 user explicitly removed off-shelf date filtering, including UI, state and business predicate, from supply-chain and operations slab management; retain timestamps in table, logs, state sorting and other filters.",
           "before": "      offShelvedByMatched &&\n      offShelfDateMatched",
           "after": "      offShelvedByMatched"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    const gradeMatched = !filter.grade || item.grade === filter.grade;\n    const supplierKeyword = filter.supplier.trim().toLowerCase();\n    const supplierMatched = !supplierKeyword || item.tenant.toLowerCase().includes(supplierKeyword);\n    return (\n",
+          "after": "    const gradeMatched = !filter.grade || item.grade === filter.grade;\n    return (\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "      colorMatched &&\n      gradeMatched &&\n      supplierMatched\n    );\n",
+          "after": "      colorMatched &&\n      gradeMatched\n    );\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -19991,6 +20669,13 @@
           "reason": "任务 027 清理停用的跨端日志类型并保留实际入仓记录",
           "before": "    return (\n      log?.operationType === 'CREATE' ||\n      (['SOURCE_SHELF', 'REENTRY'].includes(log?.operationType || '') && !log?.beforeStatus)\n    );\n  });\n",
           "after": "    return (\n      log?.operationType === 'CREATE' ||\n      canonicalProductOperationType(log?.operationType || '') === 'SOURCE_SHELF'\n    );\n  });\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "      { field: '成本价', after: value('成本价') },\n      { field: '供应商', after: value('供应商') },\n      { field: '库存', after: value('库存') },\n",
+          "after": "      { field: '成本价', after: value('成本价') },\n      ...rows.filter((row) => row.field === '供应商').map(({ field, after }) => ({ field, after })),\n      { field: '库存', after: value('库存') },\n"
         }
       ]
     },
@@ -20062,11 +20747,43 @@
     },
     "src/pages/slab/shared/slabPageMapping.test.ts": {
       "content": "52f2eb9813abac607f8e51c16190209317b3b99fe5be917631e6b67083c3950d",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  store: '-',\n  tenant: '测试供应商',\n  publisherType: '平台发布',\n",
+          "after": "  store: '-',\n  publisherType: '平台发布',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  sku: '',\n  supplierId: 2,\n  status: 'warehouse',\n",
+          "after": "  sku: '',\n  status: 'warehouse',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "\n    expect(form).toMatchObject({ supplier: '测试供应商', cost: '1,000', stock: '3', guideRatio: '1.50' });\n    expect(initializePrices).toHaveBeenCalledWith(undefined);\n",
+          "after": "\n    expect(form).not.toHaveProperty('supplier');\n    expect(form).toMatchObject({ cost: '1,000', stock: '3', guideRatio: '1.50' });\n    expect(initializePrices).toHaveBeenCalledWith(undefined);\n"
+        }
+      ]
     },
     "src/pages/slab/shared/slabPageMapping.ts": {
       "content": "3e6b1f9e6c9df7f28df99f0abfe1048c770586cc75e2f362657ddefd6dd1e678",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    corner4Width: row.corner4WidthMm == null ? '' : String(row.corner4WidthMm),\n    supplier: row.supplierId ? row.tenant : '',\n    cost: row.price.cost,\n",
+          "after": "    corner4Width: row.corner4WidthMm == null ? '' : String(row.corner4WidthMm),\n    cost: row.price.cost,\n"
+        }
+      ]
     },
     "src/pages/slab/shared/slabPageModel.ts": {
       "content": "40b03fb3326340845096248764ed124c1fa4484c81cb75ae49eb1d156eff8d26",
@@ -20158,6 +20875,48 @@
           "after": "export const offShelfReasons = ['库存异常', '价格调整', '图片更新', '供应商申请'];\nexport const makeFilterState = (): FilterState => ({\n  pricingStatus: '', productStatus: '',\n  keyword: '',\n  blockNo: '',\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grade: string;\n  supplier: string;\n}\n",
+          "after": "  grade: string;\n}\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  id: number;\n  supplierId?: number;\n  varietyId?: number;\n",
+          "after": "  id: number;\n  varietyId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grade: string;\n  tenant: string;\n  store: string;\n",
+          "after": "  grade: string;\n  store: string;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  corner4Width: string;\n  supplier: string;\n  cost: string;\n",
+          "after": "  corner4Width: string;\n  cost: string;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grade: '',\n  supplier: '',\n});\n",
+          "after": "  grade: '',\n});\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  corner4Width: '',\n  supplier: '',\n  cost: '',\n",
+          "after": "  corner4Width: '',\n  cost: '',\n"
         }
       ],
       "approvedPlaceholderPatches": []
@@ -21539,6 +22298,219 @@
           "after": "    currentAppliedFilter.value,\n    descending.value,\n  ).filter(row => !currentAppliedFilter.value.pricingStatus || row.pricingStatus === currentAppliedFilter.value.pricingStatus),\n);\nconst pageData = computed(() => {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                          :value=\"item.value\"\n                        />\n                      </t-select>\n                    </t-form-item>\n                    <t-form-item label=\"供应商\" class=\"supplier-filter\">\n                      <t-select v-model=\"currentFilter.supplier\" clearable filterable placeholder=\"请选择供应商\">\n                        <t-option\n                          v-for=\"item in supplierFilterOptions\"\n                          :key=\"item.id\"\n                          :label=\"item.name\"\n                          :value=\"item.name\"\n                        />\n",
+          "after": "                          :value=\"item.value\"\n                        />\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #tenant=\"{ row }\">\n                    <div class=\"tenant-cell\">\n                      <span>{{ row.tenant }}</span>\n                      <span class=\"store-text\">{{ row.store }}</span>\n                    </div>\n                  </template>\n",
+          "after": "                  <template #blockNo=\"{ row }\">{{ row.blockNo || '-' }}</template>\n                  <template #warehouse=\"{ row }\">\n                    <span class=\"store-text\">{{ row.store }}</span>\n                  </template>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item label=\"供应商\" name=\"supplier\" required-mark>\n                  <t-select\n                    v-model=\"productForm.supplier\"\n                    :disabled=\"readonlyProductFields\"\n                    filterable\n                    placeholder=\"请选择供应商\"\n                    @change=\"clearSalesFieldError('supplier')\"\n                  >\n                    <t-option\n                      v-for=\"item in publishSupplierOptions\"\n                      :key=\"item.id\"\n                      :label=\"item.label\"\n                      :value=\"item.label\"\n                    />\n                  </t-select>\n                </t-form-item>\n                <t-form-item\n",
+          "after": "              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"供应商\">{{ detailDrawerRow.tenant }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n",
+          "after": "            }}</t-descriptions-item>\n            <t-descriptions-item label=\"库存\">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grades: [],\n  suppliers: [],\n  storeLevels: [],\n",
+          "after": "  grades: [],\n  storeLevels: [],\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    })),\n  })),\n);\nconst publishSupplierOptions = computed(() => publishOptions.suppliers);\nconst supplierFilterOptions = computed(() =>\n  publishOptions.suppliers.map((item) => ({ id: item.id, name: item.label })),\n);\nconst filters = reactive<Record<SlabTab, FilterState>>({\n",
+          "after": "    })),\n  })),\n);\nconst filters = reactive<Record<SlabTab, FilterState>>({\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "const varietyById = (id?: number) => publishOptions.varieties.find((item) => item.id === id);\nconst supplierById = (id?: number) => publishOptions.suppliers.find((item) => item.id === id);\nconst publishOptionLabel = (options: SlabPublishOptions[keyof SlabPublishOptions], id?: number) =>\n",
+          "after": "const varietyById = (id?: number) => publishOptions.varieties.find((item) => item.id === id);\nconst publishOptionLabel = (options: SlabPublishOptions[keyof SlabPublishOptions], id?: number) =>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "const originIdByName = (name: string) => publishOptions.origins.find((item) => item.label === name)?.id;\nconst supplierIdByName = (name: string) => publishSupplierOptions.value.find((item) => item.label === name)?.id;\nconst formatSize = (record: SlabRecord) => {\n",
+          "after": "const originIdByName = (name: string) => publishOptions.origins.find((item) => item.label === name)?.id;\nconst formatSize = (record: SlabRecord) => {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  const variety = varietyById(record.varietyId);\n  const supplier = supplierById(record.supplierId);\n  return {\n",
+          "after": "  const variety = varietyById(record.varietyId);\n  return {\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    supplierId: record.supplierId,\n    varietyId: record.varietyId,\n",
+          "after": "    sourceOffShelfRecords: record.sourceOffShelfRecords,\n    varietyId: record.varietyId,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    grade: gradeLabelById(record.gradeId),\n    tenant: record.supplierName || supplier?.label || (record.supplierId ? `供应商 #${record.supplierId}` : '平台自营'),\n    store: record.warehouse || '-',\n",
+          "after": "    grade: gradeLabelById(record.gradeId),\n    store: record.warehouse || '-',\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'tenant', title: '供应商', width: 180 },\n    pricingColumn,\n",
+          "after": "    { colKey: 'size', title: '尺寸', width: 170 },\n    { colKey: 'warehouse', title: '仓库', width: 180 },\n    pricingColumn,\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  const hasInvalidSalesInformation =\n    !String(productForm.supplier ?? '').trim() ||\n    !isValidSalesNumber(productForm.cost, 0) ||\n",
+          "after": "  const hasInvalidSalesInformation =\n    !isValidSalesNumber(productForm.cost, 0) ||\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    blockNo: productForm.blockNo.trim(),\n    supplierId: supplierIdByName(productForm.supplier) ?? editingItem?.supplierId,\n    varietyId: varietyIdByName(productForm.variety),\n",
+          "after": "    blockNo: productForm.blockNo.trim(),\n    varietyId: varietyIdByName(productForm.variety),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  }\n  if (!row.supplierId) return '请完善大板销售信息后再上架';\n  if (!isValidSalesNumber(row.price.cost, 0)) {\n",
+          "after": "  }\n  if (!isValidSalesNumber(row.price.cost, 0)) {\n"
+        },
+        {
+          "before": "              colon\n            >\n              <t-form-item label=\"成本价\" name=\"cost\" v-bind=\"productErrors.field('costPrice')\" required-mark>\n                <SpecPriceInput\n                  v-model=\"productForm.cost\"\n                  label=\"成本价\"\n                  form-layout\n                  placeholder=\"请输入成本价\"\n                  :submitted=\"productPriceSubmitted\"\n                  :disabled=\"readonlyProductFields\"\n                  @change=\"handleCostChange\"\n                />\n              </t-form-item>\n              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item\n",
+          "after": "              colon\n            >\n              <div :class=\"isProductFormPage ? undefined : 'dialog-form-grid'\">\n                <t-form-item\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                  />\n                </t-form-item>\n              </div>\n              <t-form-item v-if=\"productMode === 'create' && canSetShelfStatus\" label=\"上架\" required-mark>\n                <t-radio-group v-model=\"publishTargetStatus\">\n                  <t-radio value=\"selling\">立刻上架</t-radio>\n                  <t-radio value=\"warehouse\">暂不上架</t-radio>\n                </t-radio-group>\n              </t-form-item>\n            </t-form>\n          </template>\n        </SlabProductFormLayout>\n",
+          "after": "                  />\n                </t-form-item>\n              </div>\n            </t-form>\n          </template>\n        </SlabProductFormLayout>\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatPrice, formatRatio, toNumber } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\n",
+          "after": "import { controlPlaceholder } from '@/utils/controlPlaceholder';\nimport { stateActivitySortIcon, stateActivityColumns } from '@/services/productStateActivity';\nimport { fillSlabProductForm, formatRatio, toNumber } from '../shared/slabPageMapping';\nimport { buildSlabPriceRows, buildSlabSalesPriceRows } from '../shared/slabPriceRows';\nimport { useSlabOperationLogPresentation } from '../shared/slabOperationLogPresentation';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "import SlabProductFormLayout from '../management/components/SlabProductFormLayout.vue';\nimport PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';\nimport SpecPriceInput from '@/pages/finished-stock/management/components/SpecPriceInput.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "after": "import SlabProductFormLayout from '../management/components/SlabProductFormLayout.vue';\nimport PriceSourceToggle from '@/pages/finished-stock/management/components/PriceSourceToggle.vue';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  type SlabOperationLogRecord,\n  type SlabOffShelfRecord,\n  type SlabPublishTargetStatus,\n  type SlabPublisherType,\n  type SlabPublishOptions,\n",
+          "after": "  type SlabOperationLogRecord,\n  type SlabOffShelfRecord,\n  type SlabPublisherType,\n  type SlabPublishOptions,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  | 'clearRecycle';\ntype UploadItemKey = 'main' | 'scan' | 'design' | 'video';\ntype SalesNumberChangeContext = {\n  type?: string;\n};\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "after": "  | 'clearRecycle';\ntype UploadItemKey = 'main' | 'scan' | 'design' | 'video';\nconst activeTab = ref<SlabTab>(initialProductListTab(useRoute().query.tab));\nconst operations = useOperationPreflight(() => activeTab.value);\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const selectedKeys = ref<number[]>([]);\nconst productDialogVisible = ref(false);\nconst productPriceSubmitted = ref(false);\nconst productPriceSession = ref(0);\nconst productMode = ref<ProductMode>('create');\n",
+          "after": "const selectedKeys = ref<number[]>([]);\nconst productDialogVisible = ref(false);\nconst productPriceSession = ref(0);\nconst productMode = ref<ProductMode>('create');\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');\nconst productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();\nconst publishTargetStatus = ref<SlabPublishTargetStatus>('warehouse');\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst canSetShelfStatus = computed(() => hasSlabAction('warehouse', 'shelf'));\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\n",
+          "after": "const isProductFormPage = computed(() => productDialogVisible.value && productMode.value !== 'view');\nconst productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();\nconst productTab = ref('images');\nconst editingRowId = ref<number | null>(null);\nconst productFormRef = ref<FormInstanceFunctions>();\nconst salesFormRef = ref<FormInstanceFunctions>();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst partnerPriceRows = computed(() => salesPriceRows.value);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n",
+          "after": "  buildSlabSalesPriceRows(editingRowId.value, tableData.value, publishOptions.storeLevels, markupConfigurations.value),\n);\nconst { isValidMeasurement, isValidSalesNumber, salesRules, productRules } = createSlabFormRules(\n  invalidMeasurementFields,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst calculateProductPrice = (configurationId: number) => {\n  const cost = toNumber(productForm.cost);\n  const editor = productForm.markupPrices[configurationId];\n  const ratio = toNumber(editor?.ratio ?? '');\n  if (!editor || !isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(editor.ratio, 0)) return;\n  editor.price = formatPrice(cost * ratio);\n  clearSalesFieldError(`markupPrices.${configurationId}.price`);\n};\nconst calculateGuidePrice = () => {\n  const cost = toNumber(productForm.cost);\n  const ratio = toNumber(productForm.guideRatio);\n  if (!isValidSalesNumber(productForm.cost, 0) || !isValidSalesNumber(productForm.guideRatio, 0)) return;\n  productForm.guidePrice = formatPrice(cost * ratio);\n  clearSalesFieldError('guidePrice');\n};\nconst recalculateProductPrices = () => {\n  calculateGuidePrice();\n  partnerPriceRows.value.forEach((item) => calculateProductPrice(item.id));\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n  const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));\n  const cost = toNumber(productForm.cost);\n  productForm.markupPrices = Object.fromEntries(\n    salesPriceRows.value.map((item) => {\n",
+          "after": "  selectedKeys.value = selectedKeys.value.filter((id) => !currentPageIds.value.includes(id));\n};\nconst initializeProductMarkupPrices = (prices: SlabPrice[] = []) => {\n  const existingById = new Map(prices.map((item) => [item.storeLevelId, item]));\n  productForm.markupPrices = Object.fromEntries(\n    salesPriceRows.value.map((item) => {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "        {\n          ratio: ratio == null ? '' : formatRatio(ratio),\n          price: existing\n            ? String(existing.price)\n            : productMode.value === 'create' && cost && ratio != null\n              ? formatPrice(cost * ratio)\n              : '',\n          priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',\n          sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,\n",
+          "after": "        {\n          ratio: ratio == null ? '' : formatRatio(ratio),\n          price: existing ? String(existing.price) : '',\n          priceSource: existing?.priceSource ?? item.priceSource ?? 'manual',\n          sourceConfigurationId: existing?.sourceConfigurationId ?? item.sourceConfigurationId,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);\nconst openProductDialog = (mode: ProductMode, row?: SlabItem) => {\n  productPriceSubmitted.value = false;\n  productPriceSession.value += 1;\n  if (pendingUploadedMediaIds.size) {\n",
+          "after": "const fillProductForm = (row: SlabItem) => fillSlabProductForm(row, productForm, initializeProductMarkupPrices);\nconst openProductDialog = (mode: ProductMode, row?: SlabItem) => {\n  productPriceSession.value += 1;\n  if (pendingUploadedMediaIds.size) {\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  }\n  productMode.value = mode;\n  publishTargetStatus.value = 'warehouse';\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n",
+          "after": "  }\n  productMode.value = mode;\n  productTab.value = mode === 'view' ? 'sales' : 'images';\n  editingRowId.value = row?.id ?? null;\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  salesFormRef.value?.clearValidate([field]);\n};\nconst handleCostChange = (_value?: unknown, context?: SalesNumberChangeContext) => {\n  if (context?.type === 'props') return;\n  if (String(productForm.cost ?? '').trim()) clearSalesFieldError('cost');\n  if (!String(productForm.cost ?? '').trim()) {\n    productForm.guidePrice = '';\n    clearSalesFieldError('guidePrice');\n    Object.entries(productForm.markupPrices).forEach(([configurationId, editor]) => {\n      editor.price = '';\n      clearSalesFieldError(`markupPrices.${configurationId}.price`);\n    });\n    return;\n  }\n  if (!isValidSalesNumber(productForm.cost, 0)) return;\n  recalculateProductPrices();\n};\nconst handleMeasurementChange = (field: MeasurementField) => {\n  const value = String(productForm[field] ?? '').trim();\n",
+          "after": "  salesFormRef.value?.clearValidate([field]);\n};\nconst handleMeasurementChange = (field: MeasurementField) => {\n  const value = String(productForm[field] ?? '').trim();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    videoMediaId: uploadPreviews.video?.mediaId,\n    videoCoverMediaId: uploadPreviews.video?.coverMediaId,\n    costPrice: productForm.cost,\n  } : {}),\n }), productErrorLocation);\nconst mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };\nconst handleProductSubmit = async () => {\n  productPriceSubmitted.value = true;\n  if (productMode.value === 'view') {\n    closeProductDialog();\n",
+          "after": "    videoMediaId: uploadPreviews.video?.mediaId,\n    videoCoverMediaId: uploadPreviews.video?.coverMediaId,\n  } : {}),\n }), productErrorLocation);\nconst mediaFields = { main: 'mainImageMediaId', scan: 'scanImageMediaId', design: 'designImageMediaId', video: 'videoMediaId' };\nconst handleProductSubmit = async () => {\n  if (productMode.value === 'view') {\n    closeProductDialog();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !isValidSalesNumber(productForm.cost, 0) ||\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n",
+          "after": "  const hasInvalidGuidePrice = false;\n  const hasInvalidSalesInformation =\n    !productForm.blockNo.trim() ||\n    productForm.blockNo.trim().length > 100 ||\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,\n    areaSquareMeter: productAreaSquareMeter.value,\n    costPrice: toNumber(productForm.cost),\n    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n",
+          "after": "    corner4WidthMm: productForm.corner4Width ? toNumber(productForm.corner4Width) : undefined,\n    areaSquareMeter: productAreaSquareMeter.value,\n    guidePrice: undefined,\n    guidePriceCoefficient: undefined,\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: publishTargetStatus.value }));\n      if (activeTab.value !== 'all') activeTab.value = publishTargetStatus.value;\n      paginations[publishTargetStatus.value].current = 1;\n    }\n    pendingUploadedMediaIds.clear();\n",
+          "after": "      upsertSlabItem(await updateSlab(editingItem.id, payload));\n    } else {\n      upsertSlabItem(await createSlab({ ...payload, status: 'warehouse' }));\n      if (activeTab.value !== 'all') activeTab.value = 'warehouse';\n      paginations.warehouse.current = 1;\n    }\n    pendingUploadedMediaIds.clear();\n",
+          "task": "066",
+          "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -24710,6 +25682,41 @@
           "after": "}\n\nexport interface FinishedProductRecord extends PricingProgress, WarehouseEntryInformation, CatalogSpecHistory {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "import type { ProductAttributeRecord } from './productAttributes';\nimport type { SupplierRecord } from './suppliers';\n\n",
+          "after": "import type { ProductAttributeRecord } from './productAttributes';\n\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "    attributes: ProductAttributeRecord[];\n    suppliers: Pick<SupplierRecord, 'id' | 'name' | 'status' | 'supplyTypeIds' | 'supplyTypes'>[];\n  }>('/admin/finished-products/form-options');\n",
+          "after": "    attributes: ProductAttributeRecord[];\n  }>('/admin/finished-products/form-options');\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  localStatus?: string;\n  supplierName?: string;\n  sourceUnavailable?: boolean;\n",
+          "after": "  localStatus?: string;\n  sourceUnavailable?: boolean;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  id: number;\n  categoryId?: number;\n  supplierId?: number;\n  name: string;\n  sku: string;\n",
+          "after": "  id: number;\n  categoryId?: number;\n  name: string;\n  sku: string;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  templateRevision?: number;\n  categoryId?: number;\n  supplierId?: number;\n  name: string;\n  sku: string;\n",
+          "after": "  templateRevision?: number;\n  categoryId?: number;\n  name: string;\n  sku: string;\n"
         }
       ]
     },
@@ -26057,6 +27064,34 @@
           "after": "}\n\nexport interface SlabRecord extends PricingProgress, WarehouseEntryInformation {\n  stateOperatorName?: string;\n  stateOperatedAt?: string;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  id: number;\n  supplierId?: number;\n  varietyId?: number;\n",
+          "after": "  id: number;\n  varietyId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  varietyName?: string;\n  supplierName?: string;\n  lengthMm?: number;\n",
+          "after": "  varietyName?: string;\n  lengthMm?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  stock?: number;\n  supplierId?: number;\n  varietyId?: number;\n",
+          "after": "  stock?: number;\n  varietyId?: number;\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "065",
+          "reason": "解除三类商品与供应商绑定，保留仓库信息和历史记录",
+          "before": "  grades: SlabPublishOption[];\n  suppliers: SlabPublishOption[];\n  storeLevels: SlabPublishOption[];\n",
+          "after": "  grades: SlabPublishOption[];\n  storeLevels: SlabPublishOption[];\n"
         }
       ]
     },

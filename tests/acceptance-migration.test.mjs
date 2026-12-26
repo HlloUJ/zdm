@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { database, window } from './fixtures/store-product-reset.mjs';
 import { storeKeyMigration } from '../dev/acceptance-store-product-reset.mjs';
+import { detachmentFile } from '../dev/acceptance-supplier-detachment.mjs';
 import { rehearseMigration } from '../dev/acceptance-migration.mjs';
 
 const dbPath = '/var/lib/mysql';
@@ -16,7 +17,7 @@ const named = (source, target) => ({ type: 'volume', source, target });
 const rawHex = value => Buffer.from(value).toString('hex').toUpperCase();
 
 // Model the Compose and SQL client boundaries. Real MySQL executes the same queries in the R4 rehearsal.
-function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile, catalog = false, storeReset = false, originalReference = "kept.jpg" } = {}) {
+function fixture(t, { detach = false, imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () => {}, healthy = true, failStart = false, failCleanup = false, sharedImage = false, changedFile, catalog = false, storeReset = false, originalReference = "kept.jpg" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'zdm-migration-contract-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const backup = join(dir, 'original.sql');
@@ -35,6 +36,7 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
   const imageId = 'sha256:'+'e'.repeat(64);
   function run(cwd, program, args, options) {
     if (program === 'tar') mkdirSync(join(cwd, 'backend/src/main/resources/db/migration'), { recursive: true });
+    if (program === 'tar' && detach) writeFileSync(join(cwd, detachmentFile), 'unreviewed migration');
     if (program === 'tar' && storeReset) {
       writeFileSync(join(cwd,storeKeyMigration),'fixture migration');
       mkdirSync(join(cwd,'backend/audit'),{recursive:true});
@@ -160,7 +162,9 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
       createHash('sha256').update(value).digest('hex') + '\n');
     return '';
   }
-  const rehearse = () => rehearseMigration(dir, 'candidate', backup, { services: { backend: { volumes: [] } } }, run,{storeProductReset:Boolean(storeReset)});
+  const rehearse = () => rehearseMigration(dir, 'candidate', backup, { services: { backend: { volumes: [] } } }, run, {
+    storeProductReset: Boolean(storeReset), migrations: detach ? [detachmentFile] : [],
+  });
   const checkCleanup = () => {
     assert.equal(operations.at(-1), 'down');
     assert.equal(existsSync(stage), false);
@@ -168,6 +172,13 @@ function fixture(t, { imageAfter = 'kept.jpg', rowsAfter = 1, changeConfig = () 
   };
   return { rehearse, operations, phases, checkCleanup, get stage() { return stage; }, backup };
 }
+
+test('a file named V199 cannot authorize a different migration or reach the candidate backend', t => {
+  const f = fixture(t, { detach: true });
+  assert.throws(f.rehearse, /V199 迁移文件/);
+  assert(!f.operations.includes('build'));
+  f.checkCleanup();
+});
 
 test('migration rehearsal accepts intact original values and rejects changes with equal row counts', t => {
   const intact = fixture(t);

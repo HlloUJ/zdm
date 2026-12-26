@@ -75,9 +75,6 @@
             >
               {{ attribute.value || '未填写' }}
             </t-descriptions-item>
-            <t-descriptions-item v-if="!storeMode && !poolMode" label="供应商" :span="3">{{
-              product.supplier || '未填写'
-            }}</t-descriptions-item>
           </t-descriptions>
         </template>
         <t-descriptions v-else bordered :column="2">
@@ -93,9 +90,6 @@
           >
             {{ attribute.value || '未填写' }}
           </t-descriptions-item>
-          <t-descriptions-item v-if="!storeMode && !poolMode" label="供应商" :span="2">{{
-            product.supplier || '未填写'
-          }}</t-descriptions-item>
         </t-descriptions>
         <slot name="basic-extra" />
       </component>
@@ -216,7 +210,6 @@ interface DetailProduct {
   name: string;
   code: string;
   category: string;
-  supplier?: string;
   stock: number;
   publisherType: string;
   status: string;
