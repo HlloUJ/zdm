@@ -8,6 +8,8 @@ import { expectOfficialLayout } from './filter-layout-assertions';
 // Accessory route wrappers reuse these exact existing query implementations.
 // Include catalog, pricing and store routes in the same viewport/overlap assertions.
 const sharedQuerySources: Record<string, string> = {
+  // Slab pricing uses its own sheet toolbar. The same viewport matrix runs in slab-pricing-sheet.spec.ts.
+  '/supply-chain/slab-pricing': 'src/pages/slab/pricing/PricingSheet.vue',
   '/supply-chain/accessory-pricing': 'src/pages/finished-stock/management/index.vue',
   '/accessory-management': 'src/pages/finished-stock/management/index.vue',
   '/supply-chain/accessory-management': 'src/pages/finished-stock/supply-chain/index.vue',
