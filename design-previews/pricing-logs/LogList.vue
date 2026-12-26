@@ -21,7 +21,7 @@ const columns = computed(()=>{
     case 5: return [subject,{colKey:'scope',title:props.slab?'大板编号 / 尺寸':'变更规格',minWidth:220},type,content,actor,action];
     case 6: return [
       subject, { colKey:'scope', title: props.slab ? '大板编号 / 尺寸' : '规格信息', minWidth:186 },
-      { colKey:'summary', title:'变更价格项', minWidth:242 }, operator, time, action,
+      { colKey:'user', title:'操作人', minWidth:98 }, { colKey:'when', title:'操作时间', minWidth:180 }, action,
     ];
     default:return [subject,type,content,operator,time,action];
   }

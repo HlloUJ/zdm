@@ -21,7 +21,10 @@ const open = async (kind, view) => {
   await links.first().waitFor();
   if (view === 'detail') await dialog.locator('.comparison').waitFor();
   await settle(page);
-  assert.doesNotMatch(await drawer.innerText(), /操作类型|批次|批量定价|配置联动/);
+  assert.doesNotMatch(await drawer.innerText(), /操作类型|变更价格项|批次|批量定价|配置联动|指导价|A级门店/);
+  const identity = kind === 'slab' ? ['大板信息','大板编号 / 尺寸'] : ['商品信息','规格信息'];
+  const headers = await drawer.locator('.pricing-records thead tr').first().locator('th').allInnerTexts();
+  assert.deepEqual(headers.map(label => label.trim()), [...identity, '操作人', '操作时间', '操作']);
 };
 const close = async () => {
   await dialog.locator('.t-dialog__footer button').last().click();

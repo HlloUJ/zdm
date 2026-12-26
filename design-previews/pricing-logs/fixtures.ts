@@ -102,14 +102,9 @@ export function itemRecords(kind: Kind): RecordRow[] {
       return prev?.amount !== next?.amount || prev?.rate !== next?.rate || prev?.source !== next?.source;
     });
     if (!fields.length) return [];
-    const summary = fields.map(i => {
-      const prev = item.before[i], next = item.after[i];
-      if (prev?.amount === next?.amount && prev?.rate === next?.rate) return levels[i] + '来源';
-      return levels[i];
-    }).join('、');
     return [{
       ...row, id: row.id + '-' + (item.specId ?? row.productId), items: [{ ...item, indices: fields }],
-      fields, count: fields.length, summary, note: '',
+      fields, count: fields.length, summary: '', note: '',
     }];
   }));
 }
