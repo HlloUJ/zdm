@@ -58,8 +58,15 @@ export function registerOperationsSpecChangeCase(
     for (const rows of [product.guidePrices, product.markupPrices]) {
       expect(rows).toMatchObject([{price:1500,priceCoefficient:1.5},{price:1500,priceCoefficient:1.15}]);
     }
-    await page.goto(pricingPath);
-    await edit.click();
+    // A successful save replaces the stale cost row with the complete product.
+    // Reload the missing-cost list fixture before opening the saved detail again.
+    const reopenSavedProduct = async () => {
+      await expect(edit).toHaveCount(0);
+      await page.goto(pricingPath);
+      await expect(edit).toBeVisible();
+      await edit.click();
+    };
+    await reopenSavedProduct();
     await expectManualPrices();
     await guide.getByPlaceholder('请输入系数').fill('1.2');
     await expect(guide.getByPlaceholder('请输入价格')).toHaveValue('1560.00');
@@ -70,7 +77,7 @@ export function registerOperationsSpecChangeCase(
     await expect(page.locator('.sheet-board')).toBeVisible();
     expect(product.markupPrices).toMatchObject([{price:1500},{price:1500,priceCoefficient:1.15}]);
     expect(product.guidePrices).toMatchObject([{price:1500},{price:1560,priceCoefficient:1.2}]);
-    await edit.click();
+    await reopenSavedProduct();
     const price = level.getByPlaceholder('请输入价格');
     const coefficient = level.getByPlaceholder('请输入系数');
     await price.fill('2');
@@ -78,9 +85,9 @@ export function registerOperationsSpecChangeCase(
     await expect(coefficient).toHaveValue('0.00');
     await expect(level.getByText('约', { exact: true })).toHaveCount(0);
     await save.click();
-    await expect(edit).toBeVisible();
+    await expect(page.locator('.sheet-board')).toBeVisible();
     expect(product.markupPrices).toMatchObject([{ price: 1500 }, { price: 2, priceCoefficient: 0, priceSource: 'manual' }]);
-    await edit.click();
+    await reopenSavedProduct();
     await expect(price).toHaveValue('2.00');
     await expect(coefficient).toHaveValue('0.00');
     await expect(level.getByText('约', { exact: true })).toHaveCount(0);
