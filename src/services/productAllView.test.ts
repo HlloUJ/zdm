@@ -35,7 +35,7 @@ describe('product All view', () => {
     expect(sortProductsByCreation(rows, false).map((row) => row.id)).toEqual([1, 99, 2, 3]);
     expect(rows.map((row) => row.id)).toEqual([1, 99, 2, 3]);
   });
-  it('registers only the eight real pages, keeps All view-only and does not auto-grant it', () => {
+  it('registers only the five multi-state pages, keeps All view-only and does not auto-grant it', () => {
     const pages = fullFunctionCatalog
       .flatMap((module) => module.menus)
       .flatMap((menu) => menu.pages)
@@ -46,9 +46,6 @@ describe('product All view', () => {
       );
     expect(pages.map((page) => page.value).sort()).toEqual(
       [
-        'admin.finished-stock-management',
-        'admin.accessory-management',
-        'admin.slab-management',
         'supply-chain.finished-stock-management',
         'supply-chain.accessory-management',
         'supply-chain.slab-management',
@@ -92,7 +89,12 @@ it('an isolated All grant never reveals an empty product menu while existing sta
       expect(hasMenuPermission(user, prefix)).toBe(false);
       expect(
         hasMenuPermission({ ...user, permissions: [...user.permissions, `${prefix}.warehouse.view`] }, prefix),
-      ).toBe(true);
+      ).toBe(client !== 'admin');
+      expect(hasMenuPermission({ ...user, permissions: [`${prefix}.selling.view`] }, prefix)).toBe(true);
+      if (client === 'admin') {
+        expect(hasMenuPermission({ ...user, permissions: [`${prefix}.sold-out.view`] }, prefix)).toBe(false);
+        expect(hasMenuPermission({ ...user, permissions: [`${prefix}.view`] }, prefix)).toBe(true);
+      }
       expect(hasMenuPermission({ ...user, permissions: [`${prefix}.operation-log.view`] }, prefix)).toBe(true);
     }
   }

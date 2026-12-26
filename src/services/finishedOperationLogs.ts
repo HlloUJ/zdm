@@ -12,6 +12,7 @@ export interface FinishedOperationLog {
   detailReason?: string;
   operatorName: string;
   operatedAt: string;
+  operatorClientCode?: string | null;
   operationSource: string;
   changeDetails: string;
 }

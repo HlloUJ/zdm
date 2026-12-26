@@ -109,7 +109,8 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
 
   public List<AccessoryProduct> listWithDetails() {
     List<AccessoryProduct> products = lambdaQuery()
-        .ne(AccessoryProduct::getSourceStatus, "purged")
+        .ne(lifecycle.isSupplyChain(), AccessoryProduct::getSourceStatus, "purged")
+        .apply(!lifecycle.isSupplyChain(), SupplyAvailability.listedCondition("accessory"))
         .eq(!com.zdm.platform.security.DataScope.isAll(identityProvider.require()), AccessoryProduct::getCreatedByAccountId, identityProvider.require().accountId())
         .orderByDesc(AccessoryProduct::getCreatedAt)
         .orderByDesc(AccessoryProduct::getId)
@@ -595,7 +596,7 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     if (entity != null) {
       com.zdm.platform.security.DataScope.requireAccess(
           identityProvider.require(), entity.getCreatedByAccountId());
-      if (lifecycle.isSupplyChain() && Integer.valueOf(0).equals(entity.getTotalStock())) {
+      if (Integer.valueOf(0).equals(entity.getTotalStock())) {
         entity.loadSupplyAvailability(SupplyAvailability.allowsOversell(jdbcTemplate, "accessory_products", entity.getId()));
       }
     }

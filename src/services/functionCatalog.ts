@@ -1,5 +1,5 @@
 import { isProductGlobalAction } from './productGlobalPermissions';
-import { productAllViewPages } from './productAllView';
+import { isSupervisionLog, productAllViewPages, supervisedProductPages } from './productAllView';
 import { storeOrderPrototype } from '@/pages/order/prototype/resources';
 import { isFunctionAllowedForAudience } from './functionAudience';
 import { verifiedFunctionCatalog } from './functionCatalogAdminData';
@@ -85,8 +85,9 @@ const isLegacyReadAction = (action: FunctionAction) =>
 export const isViewPermission = (value: string) => value.endsWith('.view');
 
 const withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [
-  { label: '查看', value: `${scope}.view` },
-  ...actions.filter((action) => !isViewPermission(action.value) && !isLegacyReadAction(action)),
+  { label: '查看', value: supervisedProductPages.has(scope) ? `${scope}.selling.view` : `${scope}.view` },
+  ...actions.filter((action) => isSupervisionLog(action.value) ||
+    (!isViewPermission(action.value) && !isLegacyReadAction(action))),
 ];
 
 // All aggregates existing product states; action grants remain with their owning states.
@@ -140,14 +141,12 @@ const applyConfirmedNavigationStructure = (modules: FunctionModule[]): FunctionM
             label, value: prefix + '.menu', direct: false,
             pages: [{
               label: label + '页', value: prefix,
-              actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],
-              tabs: [['warehouse', '仓库中'], ['selling', '已上架'], ['sold-out', '已售完']].map(([state, tab]) => ({
-                label: tab, value: prefix + '.' + state,
-                actions: [
-                  { label: '详情', value: prefix + '.' + state + '.detail' },
-                  ...(state === 'selling' ? [{ label: '下架', value: prefix + '.selling.off-shelf' }] : []),
-                ],
-              })),
+              actions: [
+                { label: '详情', value: prefix + '.selling.detail' },
+                { label: '下架', value: prefix + '.selling.off-shelf' },
+                { label: '操作日志', value: prefix + '.operation-log.view' },
+              ],
+              tabs: [],
             }],
           };
         }),
@@ -385,6 +384,10 @@ export const collectFunctionCatalogRows = (module?: FunctionModule): FunctionCat
   }) ?? [];
 
 const toCanonicalPermission = (permission: string) => {
+  if (permission.endsWith('.view')) {
+    const page = permission.slice(0, -'.view'.length);
+    if (supervisedProductPages.has(page)) return page + '.selling.view';
+  }
   if (permission.endsWith('.reset') || permission.endsWith('.重置')) return '';
   if (permission.endsWith('.query') || permission.endsWith('.查询')) {
     return `${permission.slice(0, permission.lastIndexOf('.'))}.view`;

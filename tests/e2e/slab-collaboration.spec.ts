@@ -12,7 +12,7 @@ const sourceLabel = (source: string) =>
       : source === 'selling' ? '供应链已上架该商品' : '该商品已被供应链放入仓库';
 async function setup(page: Page, status: string, detail = true, batch = false) {
   await installAdminApiMocks(page);
-  const permissions = [prefix + scope(status) + '.view'];
+  const permissions = [prefix + 'selling.view', prefix + scope(status) + '.view'];
   if (batch) permissions.push(prefix + scope(status) + '.batch-off-shelf');
   if (detail) permissions.push(prefix + scope(status) + '.detail');
   await page.addInitScript((permissions) => {
@@ -72,11 +72,18 @@ async function setup(page: Page, status: string, detail = true, batch = false) {
   const initialList = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/admin/slabs');
   await page.goto('/slab-management?tab=' + status);
   expect((await initialList).ok()).toBe(true);
-  await expect(page.getByRole('main').getByText('协同大板', { exact: true })).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.locator('.status-tabs')).toHaveCount(0);
+  await expect(main.getByRole('columnheader', { name: '上架时间' })).toBeVisible();
+  await expect(main.getByText('协同大板', { exact: true })).toHaveCount(status === 'selling' ? 1 : 0);
 }
 for (const status of ['warehouse', 'selling', 'soldOut']) {
   test(`运营 ${status} 详情读取最新数据且不提供编辑`, async ({ page }) => {
     await setup(page, status);
+    if (status !== 'selling') {
+      await expect(page.getByRole('main').locator('.table-actions')).toHaveCount(0);
+      return;
+    }
     await page.getByRole('main').locator('.table-actions').getByText('详情', { exact: true }).click();
     const drawer = page.locator('.t-drawer--open').filter({ hasText: '大板详情' });
     await expect(drawer.getByText('最新协同大板', { exact: true })).toBeVisible();
@@ -99,13 +106,13 @@ for (const status of ['warehouse', 'selling', 'soldOut']) {
     }, prefix);
     await page.reload();
     const main = page.getByRole('main');
-    await expect(main.getByText('协同大板', {exact:true})).toBeVisible();
+    await expect(main.getByText('协同大板', {exact:true})).toHaveCount(status === 'selling' ? 1 : 0);
     await expect(main.getByText(/^(详情|编辑|上架|删除|回收站|批量上架|批量删除|彻底删除)$/)).toHaveCount(0);
     await expect(main.locator('thead,tbody').getByRole('checkbox')).toHaveCount(0);
   });
 }
 
-test('运营角色候选目录三个状态均显示详情且默认不勾选', async ({ page }) => {
+test('运营大板角色目录无状态分组且日志权限可单独授予', async ({ page }) => {
   await setup(page, 'warehouse');
   await page.addInitScript(() => {
     const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
@@ -137,14 +144,19 @@ test('运营角色候选目录三个状态均显示详情且默认不勾选', as
   await dialog.locator('.permission-module-list').getByText('商品管理', { exact: true }).click();
   const rows = dialog.locator('.permission-matrix tbody tr');
   const first = rows.filter({ hasText: '大板管理页' }).first();
-  const index = await first.evaluate((el) => Array.from(el.parentElement!.children).indexOf(el));
-  await expect(rows.nth(index + 1).locator('.permission-tab-text')).toHaveText('全部');
-  await expect(rows.nth(index + 1).getByRole('checkbox', { name: '查看', exact: true })).not.toBeChecked();
-  for (const [offset, label] of ['仓库中', '已上架', '已售完'].entries()) {
-    const row = rows.nth(index + offset + 2);
-    await expect(row.locator('.permission-tab-text')).toHaveText(label);
-    await expect(row.getByRole('checkbox', { name: '详情', exact: true })).not.toBeChecked();
-  }
+  await expect(first.locator('.permission-tab-text')).toHaveCount(0);
+  const view = first.getByRole('checkbox', { name: '查看', exact: true });
+  const log = first.getByRole('checkbox', { name: '操作日志', exact: true });
+  await expect(view).not.toBeChecked();
+  await expect(first.getByRole('checkbox', { name: '详情', exact: true })).not.toBeChecked();
+  await first.getByText('操作日志', { exact: true }).click();
+  await expect(log).toBeChecked();
+  await expect(view).not.toBeChecked();
+  await first.getByText('下架', { exact: true }).click();
+  await expect(view).toBeChecked();
+  await first.getByText('查看', { exact: true }).click();
+  await expect(log).toBeChecked();
+  await expect(first.getByRole('checkbox', { name: '下架', exact: true })).not.toBeChecked();
 });
 
 test('运营提交下架后刷新本端状态并清除旧选择', async ({ page }) => {
@@ -190,52 +202,48 @@ test('运营提交下架后刷新本端状态并清除旧选择', async ({ page 
     .click();
   const main = page.getByRole('main');
   await expect(main.getByText('协同大板',{exact:true})).toHaveCount(0);
-  await main.locator('.status-tabs .t-tabs__nav-item').filter({hasText:'仓库中'}).click();
-  await expect(main.getByText('协同大板',{exact:true})).toBeVisible();
+  await expect(main.locator('.status-tabs')).toHaveCount(0);
   await expect(main.getByText(sourceLabel('warehouse'),{exact:true})).toHaveCount(0);
   await expect(main.locator('.selection-info')).toHaveCount(0);
 });
 
-test('预检拒绝本端操作时展示业务原因并停止提交', async ({ page }) => {
-  await setup(page, 'selling');
-  await page.addInitScript(() => {
-    const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
-    user.permissions.push('admin.slab-management.selling.off-shelf');
-    localStorage.setItem('zdm-admin-user', JSON.stringify(user));
+for (const alreadyWithdrawn of [true, false]) {
+  const message = alreadyWithdrawn ? '大板不存在或不可访问' : '本端商品状态已变化';
+  test(`下架前刷新或预检拒绝时展示业务原因并停止提交 ${message}`, async ({ page }) => {
+    await setup(page, 'selling');
+    await page.addInitScript(() => {
+      const user = JSON.parse(localStorage.getItem('zdm-admin-user')!);
+      user.permissions.push('admin.slab-management.selling.off-shelf');
+      localStorage.setItem('zdm-admin-user', JSON.stringify(user));
+    });
+    let submissions = 0;
+    await page.route('**/api/admin/slabs/batch-status', (route) => {
+      submissions++;
+      return route.fulfill({ json: { code: 0, data: true } });
+    });
+    let actionChecks = 0;
+    await page.route('**/api/admin/slabs/action-check', (route) => {
+      actionChecks++;
+      return route.fulfill({
+        status: 400,
+        headers: { 'X-Zdm-Operation-Blocked': 'true' },
+        json: { code: 400, message: '本端商品状态已变化' },
+      });
+    });
+    await page.reload();
+    await expect(page.getByRole('main').locator('.table-actions').getByText('下架', { exact: true })).toBeVisible();
+    await page.route('**/api/admin/slabs', (route) => {
+      if (!alreadyWithdrawn && actionChecks === 0) return route.fallback();
+      return route.fulfill({ json: { code: 0, data: [] } });
+    });
+    await page.getByRole('main').locator('.table-actions').getByText('下架', { exact: true }).click();
+    await expect(page.getByRole('main').getByText('协同大板',{exact:true})).toHaveCount(0);
+    await expect(page.locator('.t-message.t-is-warning')).toContainText(message);
+    expect(actionChecks).toBe(alreadyWithdrawn ? 0 : 1);
+    await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+    expect(submissions).toBe(0);
   });
-  let submissions = 0;
-  await page.route('**/api/admin/slabs/batch-status', (route) => {
-    submissions++;
-    return route.fulfill({ json: { code: 0, data: true } });
-  });
-  await page.route('**/api/admin/slabs/action-check', (route) =>
-    route.fulfill({ status: 400, headers: { 'X-Zdm-Operation-Blocked': 'true' }, json: { code: 400, message: '本端商品状态已变化' } }),
-  );
-  await page.reload();
-  await expect(page.getByRole('main').locator('.table-actions').getByText('下架', { exact: true })).toBeVisible();
-  await page.route('**/api/admin/slabs', (route) =>
-    route.fulfill({
-      json: {
-        code: 0,
-        data: [
-          {
-            id: 99601,
-            name: '协同大板',
-            serialNo: 'SLAB-COLLAB',
-              status: 'warehouse',
-              sourceStatus: 'warehouse',
-              upstreamStates: [],
-          },
-        ],
-      },
-    }),
-  );
-  await page.getByRole('main').locator('.table-actions').getByText('下架', { exact: true }).click();
-  await expect(page.getByRole('main').getByText('协同大板',{exact:true})).toHaveCount(0);
-  await expect(page.locator('.t-message.t-is-warning')).toContainText('本端商品状态已变化');
-  await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
-  expect(submissions).toBe(0);
-});
+}
 
 test('批量下架初次打开和重新打开不显示校验错误，提交时仍校验', async ({ page }) => {
   await setup(page, 'selling');
@@ -342,6 +350,7 @@ test('彻底删除操作日志显示删除终态，与成品现货一致', async
               beforeStatus: 'warehouse',
               afterStatus: 'purged',
               operationSource: 'MANUAL',
+              operatorClientCode: 'supply-chain',
               operatorName: '大板验收',
               operatedAt: '2026-09-22T09:46:00',
             },
@@ -362,6 +371,7 @@ test('彻底删除操作日志显示删除终态，与成品现货一致', async
   const logRow = page.locator('.t-drawer--open tbody tr').filter({ hasText: '已删除大板' });
   await logRow.getByText('详情', { exact: true }).click();
   await expect(page.locator('.t-dialog:visible')).toContainText('仓库中 → 已彻底删除');
+  await expect(page.locator('.t-dialog:visible')).toContainText('供应链协同系统');
 });
 
 for (const reason of ['该商品已被供应链下架', '该商品已被供应链删除至回收站', '该商品已被供应链彻底删除']) {
@@ -501,7 +511,7 @@ for (const status of ['selling', 'warehouse']) {
     }]}}));
     await page.reload();
     const main = page.getByRole('main');
-    await expect(main.getByText('历史运营删除大板', {exact:true})).toBeVisible();
+    await expect(main.getByText('历史运营删除大板', {exact:true})).toHaveCount(status === 'selling' ? 1 : 0);
     await expect(main.getByText(/^(放回仓库|删除|彻底删除|上架|编辑)$/)).toHaveCount(0);
   });
 }
