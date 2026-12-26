@@ -29,7 +29,7 @@
   color:var(--td-text-color-primary);font:var(--td-font-mark-medium);
 }
 .stock-page .stock-id-value {white-space:nowrap}
-@media(max-width:1260px) {
+@media(max-width:1271px) {
   .stock-page .stock-id-value {display:block}
 }
 .sku-code {font:var(--td-font-body-small);color:var(--td-text-color-secondary);margin-top:2px}

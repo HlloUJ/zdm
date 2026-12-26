@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
+import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
 import AdminTopNav from './AdminTopNav.vue'
 import AdminSideMenu from './AdminSideMenu.vue'
@@ -47,23 +49,27 @@ function changePage(info: {current: number; pageSize: number}) {
   state.current = info.pageSize === state.pageSize ? info.current : 1
   state.pageSize = info.pageSize
 }
-const columns = [
-  { colKey: 'product', title: '商品信息', width: '26%' },
-  { colKey: 'spec', title: '销售规格', width: '23%' },
-  { colKey: 'total', title: '总库存', width: '10%' },
-  { colKey: 'locked', title: '锁定库存', width: '11.8%' },
-  { colKey: 'available', title: '可售库存', width: '11.8%' },
-  { colKey: 'operation', title: '操作', width: '17.4%' },
-].map(col => ({ ...col, align: 'left' as const }))
-const compact = window.matchMedia('(max-width: 1260px)')
-const tableSize = ref<'small' | 'medium'>(compact.matches ? 'small' : 'medium')
-const resize = () => { tableSize.value = compact.matches ? 'small' : 'medium' }
-compact.addEventListener('change', resize)
-onBeforeUnmount(() => compact.removeEventListener('change', resize))
+// Use the native small table only when the default columns would overflow the shell.
+const narrow = window.matchMedia('(max-width: 1271px)')
+const compact = ref(narrow.matches)
+function resize() { compact.value = narrow.matches }
+narrow.addEventListener('change', resize)
+onBeforeUnmount(() => narrow.removeEventListener('change', resize))
+
+const columns = computed<PrimaryTableCol[]>(() => [
+  { colKey: 'product', title: '商品信息', width: compact.value ? 156 : 252 },
+  { colKey: 'spec', title: '销售规格', width: compact.value ? 120 : 200 },
+  { colKey: 'total', title: '总库存', width: compact.value ? 62 : 100 },
+  { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 108 },
+  { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 108 },
+  { colKey: 'operation', title: '操作', width: compact.value ? 132 : 160, fixed: 'right' },
+])
 const table = computed(() => ({
-  data: rows.value, columns, size: tableSize.value, rowKey: 'specId', tableLayout: 'fixed' as const, hover: true,
-  // Reserve the query and pager area. Align the initial viewport with a complete row.
-  maxHeight: 'var(--stock-view-height)',
+  data: rows.value, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
+  rowKey: 'specId', hover: true,
+  verticalAlign: 'top' as const,
+  // Keep the native table header below the admin shell's sticky navigation.
+  headerAffixedTop: { offsetTop: 64 },
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
@@ -97,15 +103,17 @@ function reset() {
           </template>
           <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
           <template #locked="{row}"><span :data-locked="row.id">{{locked(row)}}</span></template>
-          <template #available="{row}"><span :data-available="row.id">{{available(row)}}</span></template>
+          <template #available="{row}">
+            <TText :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+          </template>
           <template #operation="{row}">
-            <div class="list-actions" :data-actions="row.id">
+            <t-space :data-actions="row.id">
               <t-tooltip content="列表确定后再设计详情页">
-                <span><t-link theme="primary" disabled>详情</t-link></span>
+                <span><t-link :theme="buttonTheme('view')" disabled>详情</t-link></span>
               </t-tooltip>
-              <t-link theme="primary" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
-              <t-link theme="primary" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
-            </div>
+              <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
+              <t-link :theme="buttonTheme('edit')" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
+            </t-space>
           </template>
           <template #empty>
             <t-empty description="没有找到对应商品">
@@ -129,34 +137,6 @@ function reset() {
 </template>
 
 <style scoped>
-.stock-page { --stock-view-height: max(265px, calc(100vh - 337px)); }
-@supports (height: round(down, 10px, 1px)) {
-  /* The native header is 47px. Narrow rows use another line for each ID. */
-  .stock-page {
-    --heading-height: 47px;
-    --row-height: 73px;
-    --reserved-height: 384px;
-    --stock-view-height: calc(var(--heading-height) + round(down, max(219px, 100vh - var(--reserved-height)), var(--row-height)));
-  }
-  @media (max-width: 1260px) {
-    .stock-page { --heading-height: 39px; --row-height: 81px; }
-  }
-  @media (max-width: 991px) {
-    .stock-page { --reserved-height: 466px; }
-  }
-}
-.list-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--td-comp-margin-l);
-}
+.spec-name { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .sample-tools { justify-content: flex-end; margin-top: var(--td-comp-margin-l); }
-@media (max-width: 1260px) {
-  .list-actions { gap: var(--td-comp-margin-s); }
-}
-@media (max-width: 1030px) {
-  .spec-name { font-size: var(--td-font-size-body-small); }
-  .list-actions { gap: 3px; }
-}
 </style>

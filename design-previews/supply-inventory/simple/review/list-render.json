@@ -18,11 +18,29 @@
       720
     ],
     [
+      1120,
+      800
+    ],
+    [
       960,
       800
     ]
   ],
   "dpr": 1,
+  "shotSizes": {
+    "list-finished": [
+      1745,
+      1111
+    ],
+    "list-parts": [
+      1745,
+      1111
+    ],
+    "list-narrow": [
+      960,
+      1379
+    ]
+  },
   "locale": "zh-CN",
   "shots": [
     "list-finished",

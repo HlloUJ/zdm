@@ -8,7 +8,7 @@ const dir=new URL('./review/',import.meta.url)
 const url=new URL('index.html',dir).href
 const browser=await chromium.launch({headless:true})
 const context=await browser.newContext({viewport:{width:1745,height:860},deviceScaleFactor:1,locale:'zh-CN',reducedMotion:'reduce'})
-const errors=[], shots=[]
+const errors=[], shots=[], shotSizes={}
 await context.route(/^https?:/,r=>{ errors.push(r.request().url().slice(0,120)); return r.abort() })
 // Test the copy payloads without touching the system clipboard.
 await context.addInitScript(()=>{
@@ -28,7 +28,15 @@ const settle=async()=>{
 }
 async function shot(name) {
   await settle()
+  const viewport=page.viewportSize()
+  const height=await page.evaluate(()=>document.documentElement.scrollHeight)
+  shotSizes[name]=[viewport.width,height]
+  await page.setViewportSize({width:viewport.width,height})
+  await settle()
+  assert.equal(await el('.t-message:visible,.t-dialog:visible').count(),0)
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',dir)),animations:'disabled'})
+  await page.setViewportSize(viewport)
+  await settle()
   shots.push(name)
   console.log(name)
 }
@@ -61,6 +69,8 @@ const number=async(id,n)=>assert.equal(await el('[data-total="'+id+'"]').innerTe
 async function balances(id,expected) {
   const values=await Promise.all(['total','locked','available'].map(async key=>Number(await el('[data-'+key+'="'+id+'"]').innerText())))
   assert.deepEqual(values,expected)
+  const available=el('[data-available="'+id+'"]')
+  assert.equal(await available.evaluate(e=>e.classList.contains('t-typography--warning')),expected[2]===0)
 }
 const query=el('.zdm-standard-query')
 const product=el('input[placeholder="请输入商品名称/商品ID/规格ID"]')
@@ -87,7 +97,7 @@ async function layout(label){
   const n=10
   const stats=await page.evaluate(()=>{
     const body=document.querySelector('.stock-page')
-    const head=[...body.querySelector('thead tr').querySelectorAll('th')]
+    const head=[...body.querySelector('.t-table__content thead tr').querySelectorAll('th')]
     const tr=[...body.querySelectorAll('tbody tr')].filter(row=>row.querySelector('[data-actions]'))
     const left=node=>{const r=document.createRange();r.selectNodeContents(node);return r.getBoundingClientRect().left}
     const header=head.map(node=>left(node))
@@ -98,22 +108,37 @@ async function layout(label){
         left(cells[4].querySelector('[data-available]')), left(cells[5].querySelector('a'))]
     })
     const area=body.querySelector('.t-table__content')
+    const frame=body.querySelector('.zdm-official-list-page')
     return {header,rows,over:area.scrollWidth-area.clientWidth,
+      outerPadding:getComputedStyle(frame).padding,
+      gaps:tr.map(row=>getComputedStyle(row.querySelector('[data-actions]')).columnGap),
+      tableScroll:area.scrollHeight-area.clientHeight,
+      pagerGap:body.querySelector('.t-pagination').getBoundingClientRect().top-area.getBoundingClientRect().bottom,
       weights:[...body.querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>getComputedStyle(span).fontWeight)}
   })
   const pageRect=await el('.t-pagination:visible').boundingBox()
   const box=await page.evaluate(()=>{
     const area=document.querySelector('.t-table__content'),row=area.querySelector('tbody tr')
-    return {area:area.clientHeight,rows:row.offsetHeight,uniform:[...area.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('[data-actions]')).every(tr=>tr.offsetHeight===row.offsetHeight),head:area.querySelector('thead').offsetHeight,
+    const heights=[...area.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('[data-actions]')).map(tr=>tr.offsetHeight)
+    return {area:area.clientHeight,heights,head:area.querySelector('thead').offsetHeight,
       idHeight:row.querySelector('[data-product-id]').offsetHeight,specHeight:row.querySelector('[data-spec-id]').offsetHeight,
-      hidden:[...area.querySelectorAll('[data-product-id],[data-spec-id]')].some(el=>el.scrollWidth>el.clientWidth+1)}
+      hidden:[...area.querySelectorAll('tbody td,[data-product-id],[data-spec-id]')].some(el=>el.scrollWidth>el.clientWidth+1)}
   })
   console.log(label,page.viewportSize().width,JSON.stringify(box),'pager',pageRect?.y)
   assert.equal(box.hidden,false)
-  assert.equal(box.uniform,true)
-  assert.equal((box.area-box.head)%box.rows,0)
+  assert.equal(box.heights.length,n)
+  assert.ok(box.heights.every(h=>h>0))
+  if (page.viewportSize().width>=1280) assert.equal(new Set(box.heights).size,1)
   assert.equal(box.idHeight,box.specHeight)
-  assert.ok(pageRect.y+pageRect.height<=page.viewportSize().height)
+  assert.equal(stats.outerPadding,'32px')
+  assert.ok(stats.gaps.every(gap=>gap==='16px'))
+  assert.equal(stats.tableScroll,0)
+  assert.equal(box.area,box.head+box.heights.reduce((sum,h)=>sum+h,0))
+  assert.ok(stats.pagerGap>=0 && stats.pagerGap<=16,'Native pager follows the last row')
+  await el('.t-pagination:visible').scrollIntoViewIfNeeded()
+  const pagerInView=await el('.t-pagination:visible').boundingBox()
+  assert.ok(pagerInView.y>=64 && pagerInView.y+pagerInView.height<=page.viewportSize().height)
+  await page.evaluate(()=>window.scrollTo(0,0))
   const controls=await query.evaluate(form=>{
     const fields=[...form.querySelectorAll('input')].map(i=>i.getBoundingClientRect())
     const buttons=form.querySelector('.filter-actions').getBoundingClientRect()
@@ -131,7 +156,7 @@ async function layout(label){
     .every(id=>id.length===12 && id.at(-4)===(label===finished?'1':'2')))
   assert.equal(await el('[data-product-id] .copy-icon-button,[data-spec-id] .copy-icon-button').count(),n*2)
   assert.equal(await el('.t-pagination__total').innerText().then(t=>t.includes('12')),true)
-  assert.deepEqual(await el('.stock-page thead:first-of-type th').allInnerTexts(),['商品信息','销售规格','总库存','锁定库存','可售库存','操作'])
+  assert.deepEqual(await el('.stock-page .t-table__content thead th').allInnerTexts(),['商品信息','销售规格','总库存','锁定库存','可售库存','操作'])
   assert.equal(stats.over,0)
   assert.equal(stats.rows.length,n)
   for(const row of stats.rows) row.forEach((v,i)=>assert.ok(Math.abs(v-stats.header[i])<=2,'Column '+i+' misaligned'))
@@ -139,20 +164,25 @@ async function layout(label){
   assert.equal(stats.weights.length,n*3)
   const stockRows=await el('[data-actions]').evaluateAll(nodes=>nodes.map(cell=>({
     values:[...cell.closest('tr').querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>span.innerText),
+    colors:[...cell.closest('tr').querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>getComputedStyle(span).color),
+    warning:cell.closest('tr').querySelector('[data-available]').classList.contains('t-typography--warning'),
     disabled:[...cell.querySelectorAll('a')].find(link=>link.textContent.trim()==='出库').classList.contains('t-is-disabled')
   })))
-  for(const {values,disabled} of stockRows) {
+  for(const {values,disabled,colors,warning} of stockRows) {
     assert.ok(values.every(n=>/^\d+$/.test(n)))
     const [total,locked,available]=values.map(Number)
     assert.equal(total,locked+available)
     assert.equal(disabled,available===0)
+    assert.equal(warning,available===0)
+    assert.equal(colors[0],colors[1])
+    assert.equal(colors[2]!==colors[0],available===0)
   }
   assert.equal(await el('.stock-page tbody [aria-expanded],.stock-page [data-stock],.stock-page .stock-breakdown').count(),0)
   assert.equal(await el('.stock-page').getByText('变更货主',{exact:true}).count(),0)
   assert.equal(await el('[data-actions] .t-is-disabled').filter({hasText:'详情'}).count(),n)
   assert.ok((await el('[data-total]').evaluateAll(els=>els.map(e=>e.dataset.total))).every(id=>id[0]===(label===finished?'C':'P')))
 }
-const sizes=[[1600,1000],[1366,768],[1280,720],[960,800]]
+const sizes=[[1600,1000],[1366,768],[1280,720],[1120,800],[960,800]]
 try{
   await ready()
   await shot('list-finished')
@@ -164,12 +194,26 @@ try{
   await balances('P200406',[80,12,68])
   await balances('P200379',[6,6,0])
   await layout(parts)
+  await menu(finished)
+  const held='C100865'
+  await open('入库',held)
+  await choose('装点猫','装点猫中心仓')
+  await fill(3)
+  await submit()
+  await balances(held,[11,8,3])
+  await open('出库',held)
+  await fill(3)
+  await submit()
+  await balances(held,[8,8,0])
+  await menu(parts)
   for(const [type,id] of [['商品','299663452406'],['规格','299663455306']]){
     await el('button[aria-label="复制'+type+' ID '+id+'"]').first().click()
     assert.equal(await page.evaluate(()=>window.lastId),id)
   }
   await el('[data-total]').last().scrollIntoViewIfNeeded()
-  assert.ok(await el('.t-table__content').evaluate(e=>e.scrollTop>0))
+  await page.waitForFunction(()=>[...document.querySelectorAll('.stock-page thead')].some(e=>
+    Math.abs(e.getBoundingClientRect().top-document.querySelector('.top-nav').getBoundingClientRect().bottom)<=1))
+  assert.ok(await page.evaluate(()=>scrollY>0 && document.querySelector('.t-table__content').scrollTop===0))
   await toPage(2)
   await rowCount(2)
   await number('P200381',3)
@@ -283,6 +327,6 @@ try{
   await el('[data-stock="'+first+'"]').waitFor()
   assert.ok(page.url().endsWith('flows.html'))
   assert.deepEqual(errors,[])
-  await writeFile(new URL('list-render.json',dir),JSON.stringify({browser:browser.version(),viewport:[1745,860],otherViewports:sizes,dpr:1,locale:'zh-CN',shots},null,2)+'\n')
-  console.log('OK: unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
+  await writeFile(new URL('list-render.json',dir),JSON.stringify({browser:browser.version(),viewport:[1745,860],otherViewports:sizes,dpr:1,shotSizes,locale:'zh-CN',shots},null,2)+'\n')
+  console.log('OK: native list, page scroll, fixed header, warning on zero only, unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
 } finally {await browser.close()}
