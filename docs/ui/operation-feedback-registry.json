@@ -390,7 +390,7 @@
       "actions": {}
     },
     "src/components/foundation/AdminPagination.vue": {
-      "script": "9e3f3cd2470bcf7a8d6f96b08c6f0a12d570cc5543ee8223f8fc353740ed401f",
+      "script": "4da00dd733389738d1bb2ccadc1cd3097752a96f4804358637ad65f6c18bed40",
       "actions": {
         "change → handleChange": "view"
       }
@@ -422,14 +422,14 @@
       }
     },
     "src/components/foundation/official/AdminListPage.vue": {
-      "script": "39c32f0052e61d2d67c3c178b89e3804dcb232ce2b6e4059d6743fa871d5bf71",
+      "script": "17646912f6c407af4276f03e402a74bcdc372f3cfba1450eac1786739e7804f7",
       "actions": {
         "change → emit('tabChange', $event)": "view",
         "change → setFilter(field.key, $event)": "query",
         "click → emit('action', action.id)": "@forwardToolbar",
         "click → emit('reset')": "query",
         "click → emit('search')": "query",
-        "page-change → emit('pageChange', $event)": "query",
+        "page-change → handlePageChange": "query",
         "reset → emit('reset')": "query",
         "select-change → emit('selectChange', $event)": "view",
         "submit → emit('search')": "query"
@@ -1506,11 +1506,10 @@
       }
     },
     "src/pages/slab/variety/index.vue": {
-      "script": "23f8fe07f8a8538f095773161272a6b0aadefc369b76ec813ad1ec405efa10a7",
+      "script": "bd5b29674dc2c653e1fae7758987b3882510f5d79f7159aca2432e0dec2e0c42",
       "actions": {
         "cancel → closeConfirmDialog": "view",
         "cancel → closeFormDialog": "view",
-        "change → handlePaginationChange": "view",
         "click → handleReset": "query",
         "click → handleSearch": "query",
         "click → openCreateDialog": "form",
@@ -2233,6 +2232,7 @@
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeController.java": "a67b8b4f24f4728c8bbee7015839b29cf8750033499d7272e89be8306d0b35d2",
     "backend/src/main/java/com/zdm/platform/supplier/SupplierSupplyTypeService.java": "19660665cd07abb9db2512d224f80c40da229f63591d689de273e89686f05605",
     "src/components/foundation/feedback/adminFeedback.ts": "bc0870d5815faceaaff0454cf3dfd314d2424215e88af4bdd69fd97fdeeab718",
+    "src/components/foundation/pageChange.ts": "d471f491b7729cc3f5addbf7c84c3cada89e2ea67dedb43062170f385cd305f0",
     "src/composables/useCommodityModule.ts": "1ebe5fe2b88d0d5e629b0ae948bd5212d787c217ae42a2963f3ef86b09b68259",
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
@@ -10581,7 +10581,7 @@
     },
     "src/pages/slab/variety/index.vue": {
       "baseSha256": "ca58179a70be3d18174d7f053f26e849987a0af564b7624a6bb56f9481722e11",
-      "patchCount": 21,
+      "patchCount": 24,
       "patches": [
         {
           "stage": "before-migrations",
@@ -10687,6 +10687,18 @@
         {
           "before": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst varietyPermissionPrefix = 'admin.product-data-center.slab-variety';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));\n",
           "after": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst varietyPermissionPrefix = 'supply-chain.product-data-center.slab-variety';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));\n"
+        },
+        {
+          "before": "\n          <div class=\"zdm-admin-pagination\">\n            <t-pagination\n              v-model:current=\"pagination.current\"\n              v-model:page-size=\"pagination.pageSize\"\n              :total=\"totalCount\"\n              :page-size-options=\"pageSizeOptions\"\n              @change=\"handlePaginationChange\"\n            />\n          </div>\n        </section>\n",
+          "after": "\n          <AdminPagination\n            v-model:current=\"pagination.current\"\n            v-model:page-size=\"pagination.pageSize\"\n            :total=\"totalCount\"\n            :page-size-options=\"pageSizeOptions\"\n          />\n        </section>\n"
+        },
+        {
+          "before": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport { adminFeedback, AdminConfirmDialog } from '@/components/foundation';\nimport type { FormInstanceFunctions, FormRule, PageInfo, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "after": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport { adminFeedback, AdminConfirmDialog, AdminPagination } from '@/components/foundation';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n"
+        },
+        {
+          "before": "\nconst handlePaginationChange = (pageInfo: PageInfo) => {\n  pagination.current = pageInfo.current;\n  pagination.pageSize = pageInfo.pageSize;\n};\n\nconst openCreateDialog = () => {\n",
+          "after": "\nconst openCreateDialog = () => {\n"
         }
       ]
     },
@@ -11815,7 +11827,7 @@
     },
     "src/components/foundation/official/AdminListPage.vue": {
       "baseSha256": "835a081a88e2a83a34a1fb6983231916dcd9974d5b396290bff21030f878fe1e",
-      "patchCount": 2,
+      "patchCount": 5,
       "patches": [
         {
           "before": "</template>\n<script setup lang=\"ts\">\nimport { buttonTheme } from '@/components/foundation/actions/buttonFunctions';\nimport AdminListToolbar from '../AdminListToolbar.vue';\n",
@@ -11824,6 +11836,18 @@
         {
           "before": "  managesBatchSelection,\n);\nconst selectableTableProps = computed<TableProps>(() => ({\n  ...props.tableProps,\n  columns: managesBatchSelection.value\n    ? selectionColumns(props.tableProps.columns ?? [], props.selectionColumnKey)\n",
           "after": "  managesBatchSelection,\n);\nconst tableIndicator = useDelayedLoading(() => Boolean(props.tableProps.loading));\nconst selectableTableProps = computed<TableProps>(() => ({\n  ...props.tableProps,\n  loading: tableIndicator.value ? props.tableProps.loading : false,\n  columns: managesBatchSelection.value\n    ? selectionColumns(props.tableProps.columns ?? [], props.selectionColumnKey)\n"
+        },
+        {
+          "before": "      v-bind=\"selectableTableProps\"\n      @page-change=\"emit('pageChange', $event)\"\n      @select-change=\"emit('selectChange', $event)\"\n",
+          "after": "      v-bind=\"selectableTableProps\"\n      @page-change=\"handlePageChange\"\n      @select-change=\"emit('selectChange', $event)\"\n"
+        },
+        {
+          "before": "import { computed } from 'vue';\nimport { useListBatchSelection } from '../useListBatchSelection';\n",
+          "after": "import { computed } from 'vue';\nimport { normalizePageChange } from '../pageChange';\nimport { useListBatchSelection } from '../useListBatchSelection';\n"
+        },
+        {
+          "before": "}));\nfunction setFilter(key: string, value: unknown) {\n",
+          "after": "}));\nfunction handlePageChange(info: PageInfo) {\n  emit('pageChange', normalizePageChange(info, props.tableProps.pagination?.pageSize));\n}\nfunction setFilter(key: string, value: unknown) {\n"
         }
       ]
     },
@@ -12711,6 +12735,24 @@
         {
           "before": "      <span class=\"cashier-specs__price\">\n        <span class=\"number cashier-specs__amount\">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>\n        <span v-if=\"spec.stock === 0\"> 不可售</span>\n      </span>\n    </li>\n",
           "after": "      <span class=\"cashier-specs__price\">\n        <span class=\"number cashier-specs__amount\">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>\n        <span v-if=\"spec.stock === 0 && !spec.allowOversell\"> 不可售</span>\n      </span>\n    </li>\n"
+        }
+      ]
+    },
+    "src/components/foundation/AdminPagination.vue": {
+      "baseSha256": "a7dfd68c19646d62173414638ebb4fd813e27d6c377bbbee2ba6885ec5758ba8",
+      "patchCount": 3,
+      "patches": [
+        {
+          "before": "<script setup lang=\"ts\">\nimport type { PageInfo } from 'tdesign-vue-next';\n\nwithDefaults(\n  defineProps<{\n",
+          "after": "<script setup lang=\"ts\">\nimport type { PageInfo, PaginationProps } from 'tdesign-vue-next';\nimport { normalizePageChange } from './pageChange';\n\nconst props = withDefaults(\n  defineProps<{\n"
+        },
+        {
+          "before": "    total: number;\n    pageSizeOptions?: number[];\n  }>(),\n",
+          "after": "    total: number;\n    pageSizeOptions?: PaginationProps['pageSizeOptions'];\n  }>(),\n"
+        },
+        {
+          "before": "\nconst handleChange = (pageInfo: PageInfo) => {\n  emit('update:current', pageInfo.current);\n",
+          "after": "\nconst handleChange = (info: PageInfo) => {\n  const pageInfo = normalizePageChange(info, props.pageSize);\n  emit('update:current', pageInfo.current);\n"
         }
       ]
     }

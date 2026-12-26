@@ -1,6 +1,7 @@
 import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './admin-api-mocks';
+import { productAttributeVersionFixture } from './product-attribute-version-fixture';
 import { installPaymentNameMocks } from './store-payment-name-mocks';
 import { installSalesOrdersMock, salesOrderFixture } from './store-sales-order-mocks';
 
@@ -40,13 +41,61 @@ async function choosePageSize(page: Page, size: 10 | 20 | 50, expectedOptions?: 
   await pager.locator('.t-pagination__select').click();
   const options = page.locator('.t-select-option:visible');
   if (expectedOptions) await expect(options).toHaveText(expectedOptions);
-  const option = options.filter({ hasText: new RegExp(`^${size} 条/页$`) });
+  const label = expectedOptions?.find((text) => parseInt(text, 10) === size) ?? `${size} 条/页`;
+  const option = options.filter({ hasText: new RegExp(`^${label}$`) });
   await expect(option).toBeVisible();
   // Wait for the native Popup animation so the pointer cannot land on the row below it.
   await expect(option).toHaveCSS('opacity', '1');
   await page.waitForTimeout(400);
   await option.click();
-  await expect(pager.locator('.t-pagination__select input')).toHaveValue(`${size} 条/页`);
+  await expect(pager.locator('.t-pagination__select input')).toHaveValue(label);
+}
+
+for (const pricing of [true, false]) {
+  test(`${pricing ? '成品现货定价' : '大板品种'}共 56 条，从第 2 页调整每页条数后显示首批记录`, async ({ page }) => {
+    await installAdminApiMocks(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('zdm-admin-token', 'pagination-regression');
+      localStorage.setItem('zdm-admin-user', JSON.stringify({
+        id: 1, name: '分页测试', clientCode: 'supply-chain', roles: ['SUPER_ADMIN'], permissions: ['all'], dataPermission: 'all',
+      }));
+    });
+    const records = Array.from({ length: 56 }, (_, i) => {
+      const id = i + 1;
+      const name = '分页记录' + id;
+      if (!pricing) return { id, name, status: 'enabled' };
+      const variants = [{ id, variantLabel: '标准规格', displayMode: 'single', costPrice: 10, stock: 1 }];
+      return {
+        ...productAttributeVersionFixture({ categoryId: 5, variants }),
+        id, name, categoryId: 5, variants, status: 'warehouse', pricingStatus: 'pending',
+        attributes: [], guidePrices: [], markupPrices: [], totalStock: 1,
+      };
+    });
+    if (pricing) {
+      await page.route('**/api/admin/finished-products/attribute-template-options', route =>
+        route.fulfill({ json: { code: 0, data: [] } }));
+      await page.route('**/api/admin/finished-products/price-level-options', route =>
+        route.fulfill({ json: { code: 0, data: [{ id: 1, name: '一级价格' }] } }));
+    }
+    const endpoint = pricing ? 'finished-products/pricing' : 'slab-varieties';
+    await page.route('**/api/admin/' + endpoint, route => route.fulfill({ json: { code: 0, data: records } }));
+    await page.goto(pricing ? '/supply-chain/finished-stock-pricing' : '/slab-variety');
+    const names = page.locator('main tbody').getByText(/^分页记录\d+$/);
+    const pager = page.locator('main .t-pagination');
+    const current = pager.locator('.t-pagination__number.t-is-current');
+    const labels = [10, 20, 50].map(size => size + (pricing ? ' 条/页' : '条/页'));
+    await expect(names).toHaveCount(10);
+    const firstTen = await names.allTextContents();
+    for (const size of [50, 10] as const) {
+      await pager.locator('.t-pagination__btn-next').click();
+      await expect(current).toHaveText('2');
+      await expect(names.first()).not.toHaveText(firstTen[0]);
+      await choosePageSize(page, size, labels);
+      await expect(current).toHaveText('1');
+      await expect(names).toHaveCount(size);
+      expect((await names.allTextContents()).slice(0, 10)).toEqual(firstTen);
+    }
+  });
 }
 
 for (const width of [1366, 768, 390]) {
@@ -123,8 +172,12 @@ for (const width of [1366, 768, 390]) {
     await expect(table.locator('tbody > tr')).toHaveCount(10);
     await pager.locator('.t-pagination__btn-next').click();
     await expect(pager.locator('.t-pagination__number.t-is-current')).toHaveText('2');
-    await pager.locator('.t-pagination__btn-prev').click();
     await choosePageSize(page, 20);
+    await expect(pager.locator('.t-pagination__number.t-is-current')).toHaveText('1');
+    await expect(table.locator('tbody > tr')).toHaveCount(20);
+    await pager.locator('.t-pagination__btn-next').click();
+    await expect(table.locator('tbody > tr')).toHaveCount(10);
+    await pager.locator('.t-pagination__btn-prev').click();
     await expect(table.locator('tbody > tr')).toHaveCount(20);
 
     await installSalesOrdersMock(page, Array.from({ length: 30 }, (_, index) => salesOrderFixture(index + 1)));
@@ -156,8 +209,11 @@ for (const width of [1366, 768, 390]) {
     await expect(pager.locator('.t-pagination__total')).toHaveText('共 55 条数据');
     await expect(names).toHaveText(newestFirst.slice(0, 10));
 
+    await pager.locator('.t-pagination__btn-next').click();
+    await expect(names).toHaveText(newestFirst.slice(10, 20));
     for (const size of [20, 50, 10] as const) {
       await choosePageSize(page, size, ['10 条/页', '20 条/页', '50 条/页']);
+      await expect(pager.locator('.t-pagination__number.t-is-current')).toHaveText('1');
       await expect(names).toHaveText(newestFirst.slice(0, size));
       await pager.locator('.t-pagination__btn-next').click();
       await expect(pager.locator('.t-pagination__number.t-is-current')).toHaveText('2');
@@ -192,7 +248,7 @@ test('attribute rows continue across pages with the separate pager', async ({ pa
   await expect(table.locator('tbody tr').first()).toContainText('测试属性11');
 });
 
-test('组合套装标准分页按所选容量取数，保留正常页码并回退越界页', async ({ page }) => {
+test('组合套装调整每页条数时请求第一页，删除末条记录后仍回退越界页', async ({ page }) => {
   await setup(page, true);
   const bundles = Array.from({ length: 51 }, (_, i) => ({
     id: i + 1, createdAt: '2026-12-01T10:00:00', shelf: 'warehouse', members: [],
@@ -206,8 +262,10 @@ test('组合套装标准分页按所选容量取数，保留正常页码并回�
     const suggestions = hits.map(({ product }) => product).filter((product) => product.name.includes(keyword));
     return route.fulfill({ json: { code: 0, data: suggestions } });
   });
+  const requests: string[] = [];
   await page.route('**/api/admin/store-bundles/page?**', (route) => {
     const query = new URL(route.request().url()).searchParams;
+    requests.push(query.get('page') + '/' + query.get('pageSize'));
     const size = Number(query.get('pageSize')), offset = (Number(query.get('page')) - 1) * size;
     const isSearch = query.get('keyword') === '安装' && query.get('tab') !== 'recycle';
     const rows = isSearch || query.get('tab') === 'recycle' ? [] : bundles;
@@ -239,13 +297,24 @@ test('组合套装标准分页按所选容量取数，保留正常页码并回�
   await page.locator('thead .t-checkbox__input').click();
   await expect(all).toBeChecked();
   await choosePageSize(page, 20, ['10 条/页', '20 条/页', '50 条/页']);
+  await expect(current).toHaveText('1');
+  await expect(rows).toHaveCount(20);
+  expect(requests).toEqual(['1/10', '2/10', '1/20']);
+  await expect(page.getByRole('checkbox', { name: '选择套装 1', exact: true })).toBeVisible();
+  await expect(all).not.toBeChecked();
+  await pager.locator('.t-pagination__btn-next').click();
   await expect(current).toHaveText('2');
   await expect(rows).toHaveCount(20);
   await expect(page.getByRole('checkbox', { name: '选择套装 21', exact: true })).toBeVisible();
   await expect(all).not.toBeChecked();
   await pager.locator('.t-pagination__btn-next').click();
   await expect(current).toHaveText('3');
+  await expect(rows).toHaveCount(11);
   await choosePageSize(page, 50);
+  await expect(current).toHaveText('1');
+  await expect(rows).toHaveCount(50);
+  expect(requests.slice(3)).toEqual(['2/20', '3/20', '1/50']);
+  await pager.locator('.t-pagination__btn-next').click();
   await expect(current).toHaveText('2');
   await expect(rows).toHaveCount(1);
   await page.getByRole('button', { name: '删除', exact: true }).click();
