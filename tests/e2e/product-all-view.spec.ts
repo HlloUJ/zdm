@@ -373,13 +373,15 @@ for (const surface of surfaces.filter((s) => s.client === 'supply-chain')) {
     await expect(page.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
   });
-  test(`${surface.path} shelving grant reveals the field with warehouse selected by default`, async ({ page }) => {
+  test(`${surface.path} shelving grant enables the list action only and never adds a publish field`, async ({ page }) => {
     const p = prefix(surface);
     await setup(page, surface, [`${p}.warehouse.view`, `${p}.publish`, `${p}.warehouse.shelf`]);
+    const row = page.getByRole('main').locator('tbody tr').filter({ hasText: '汇总商品-warehouse' });
+    await expect(row.getByText('上架', { exact: true })).toBeVisible();
     await page.getByRole('main').getByRole('button', { name: '发布商品', exact: true }).click();
     await enterSourceProductForm(page, surface);
-    await expect(page.getByRole('radio', { name: '立刻上架', exact: true })).toBeEnabled();
-    await expect(page.getByRole('radio', { name: '暂不上架', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: '立刻上架', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: '暂不上架', exact: true })).toHaveCount(0);
   });
 }
 for (const surface of surfaces.filter((s) => s.client === 'store')) {

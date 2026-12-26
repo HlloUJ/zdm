@@ -284,7 +284,7 @@ for (const resource of ['finished-products', 'accessory-products'] as const) {
     );
     expect(options.categories).toEqual(categories);
     expect(Array.isArray(options.attributes)).toBe(true);
-    expect(Array.isArray(options.suppliers)).toBe(true);
+    expect(options).not.toHaveProperty('suppliers');
     await expect(page.getByText('current document', { exact: true })).toBeVisible();
   });
 }

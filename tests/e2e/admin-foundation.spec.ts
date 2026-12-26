@@ -160,6 +160,9 @@ test('matches the independent official filter grid and native pagination padding
   await reference.close();
 });
 
+const slabFilterLabels = ['大板：', '荒料编号：', '品种：', '产地：', '纹理：', '色系：', '等级：'];
+const supplySlabFilterLabels = [...slabFilterLabels, '定价状态：'];
+
 test('searches slabs by name, id, or SKU with the shared filter on every status tab', async ({ page }) => {
   await page.route('**/api/admin/slab-markup-configurations/options', async (route) => {
     await route.fulfill({
@@ -171,37 +174,27 @@ test('searches slabs by name, id, or SKU with the shared filter on every status 
   await page.goto(productWarehouseUrl('/supply-chain/slab-management'));
   const keywordInput = page.locator('.slab-keyword-filter').getByPlaceholder('请输入大板名称/ID/编号', { exact: true });
   expect((await page.locator('.slab-keyword-filter').boundingBox())!.width).toBeGreaterThan(200);
-  await expect(page.locator('.filter-fields .t-form__label')).toHaveText([
-    '大板：',
-    '荒料编号：',
-    '品种：',
-    '产地：',
-    '纹理：',
-    '色系：',
-    '等级：',
-    '供应商：',
-    '定价状态：',
-  ]);
+  await expect(page.locator('.filter-fields .t-form__label')).toHaveText(supplySlabFilterLabels);
   const filterGap = await page.locator('.filter-fields').evaluate((element) => {
     const styles = getComputedStyle(element);
     return { columnGap: styles.columnGap, rowGap: styles.rowGap };
   });
   expect(filterGap).toEqual({ columnGap: '0px', rowGap: '24px' });
   const keywordBox = (await page.locator('.slab-keyword-filter').boundingBox())!;
-  const supplierBox = (await page.locator('.supplier-filter').boundingBox())!;
+  const gradeBox = (await page.locator('.grade-filter').boundingBox())!;
   const searchBox = (await page.getByRole('button', { name: '查询', exact: true }).boundingBox())!;
   const queryColumns = await page
     .locator('.filter-fields')
     .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const firstRowPeer = await page
     .locator('.filter-fields .t-form__item')
-    .nth(7 % queryColumns)
+    .nth((slabFilterLabels.length - 1) % queryColumns)
     .boundingBox();
-  expect(supplierBox.x).toBeCloseTo(firstRowPeer!.x, 0);
-  expect(supplierBox.y).toBeGreaterThan(keywordBox.y);
+  expect(gradeBox.x).toBeCloseTo(firstRowPeer!.x, 0);
+  expect(gradeBox.y).toBeGreaterThan(keywordBox.y);
   expect(searchBox.y).toBeCloseTo(keywordBox.y, 0);
-  const supplierControl = (await page.locator('.supplier-filter .t-input').boundingBox())!;
-  expect(searchBox.x).toBeGreaterThan(supplierControl.x + supplierControl.width);
+  const gradeControl = (await page.locator('.grade-filter .t-input').boundingBox())!;
+  expect(searchBox.x).toBeGreaterThan(gradeControl.x + gradeControl.width);
 
   for (const tabLabel of ['仓库中（1）', '已上架（0）', '已售完（0）', '回收站（2）']) {
     await page.getByText(tabLabel, { exact: true }).click();
@@ -248,7 +241,9 @@ for (const client of ['admin', 'supply-chain'] as const) {
         else await page.locator('.status-tabs').getByText(new RegExp(`^${tab}（[0-9]+）$`)).click();
         const fields = page.locator('.filter-fields');
         const items = fields.locator('.t-form__item');
-        await expect(items).toHaveCount(client === 'supply-chain' ? 9 : 8);
+        const labels = client === 'supply-chain' ? supplySlabFilterLabels : slabFilterLabels;
+        await expect(items).toHaveCount(labels.length);
+        await expect(items.locator('.t-form__label')).toHaveText(labels);
         const boxes = await items.evaluateAll((elements) =>
           elements.map((el) => {
             const { x, y, width } = el.getBoundingClientRect();
@@ -649,31 +644,7 @@ test('keeps slab filters inside the card across status tabs', async ({ page }) =
     });
     expect(overflow, tab).toBe(false);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tab).toBe(true);
-    if (tab === '仓库中') {
-      await expect(fields.locator('.t-form__label')).toHaveText([
-        '大板：',
-        '荒料编号：',
-        '品种：',
-        '产地：',
-        '纹理：',
-        '色系：',
-        '等级：',
-        '供应商：',
-        '定价状态：',
-      ]);
-    } else {
-      await expect(fields.locator('.t-form__label')).toHaveText([
-        '大板：',
-        '荒料编号：',
-        '品种：',
-        '产地：',
-        '纹理：',
-        '色系：',
-        '等级：',
-        '供应商：',
-        '定价状态：',
-      ]);
-    }
+    await expect(fields.locator('.t-form__label')).toHaveText(supplySlabFilterLabels);
   }
 });
 

@@ -60,7 +60,6 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     values.put("商品属性", cleanRows(product.getAttributes()));
     if (product.getAttributeDisplayOrder() != null) { values.put("字段顺序", product.getAttributeDisplayOrder()); }
     values.put("商家编码", product.getSku());
-    values.put("供应商", name("suppliers", product.getSupplierId()));
     values.put("总库存", product.getTotalStock());
     values.put("状态", product.effectiveState(true));
     values.put("发布类型", product.getPublisherType());
@@ -130,13 +129,6 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
         }
       }
     }
-  }
-
-  private String name(String table, Long id) {
-    if (id == null) { return null; }
-    // Table names originate only from the two constants in snapshot().
-    List<String> names = jdbc.queryForList("SELECT name FROM " + table + " WHERE id=?", String.class, id);
-    return names.isEmpty() ? "已删除或不可用" : names.getFirst();
   }
 
   private JsonNode cleanRows(Object rows) {

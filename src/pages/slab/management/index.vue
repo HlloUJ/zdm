@@ -71,16 +71,6 @@
                         />
                       </t-select>
                     </t-form-item>
-                    <t-form-item label="供应商" class="supplier-filter supplier-filter--aligned">
-                      <t-select v-model="currentFilter.supplier" clearable filterable placeholder="请选择供应商">
-                        <t-option
-                          v-for="item in supplierFilterOptions"
-                          :key="item.id"
-                          :label="item.name"
-                          :value="item.name"
-                        />
-                      </t-select>
-                    </t-form-item>
                   <t-form-item v-if="pricing" label="商品状态">
                       <t-select v-model="currentFilter.productStatus" clearable placeholder="请选择商品状态">
                         <t-option value="" label="全部" />
@@ -189,11 +179,8 @@
                     />
                   </template>
                   <template #blockNo="{ row }">{{ row.blockNo || '-' }}</template>
-                  <template #tenant="{ row }">
-                    <div class="tenant-cell">
-                      <span>{{ row.tenant }}</span>
-                      <span class="store-text">{{ row.store }}</span>
-                    </div>
+                  <template #warehouse="{ row }">
+                    <span class="store-text">{{ row.store }}</span>
                   </template>
                   <template #createdAt="{ row }">{{ formatDateTime(row.createdAt) }}</template>
                   <template #stateOperatorName="{ row }"
@@ -299,7 +286,6 @@
               colon
             >
               <t-descriptions class="ops-slab-summary" bordered :column="3">
-                <t-descriptions-item label="供应商">{{ productForm.supplier || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="荒料编号">{{ productForm.blockNo || '-' }}</t-descriptions-item>
                 <t-descriptions-item label="大板编号">{{ productForm.sku || '-' }}</t-descriptions-item>
               </t-descriptions>
@@ -314,9 +300,14 @@
                 <div class="price-editor__row">
                   <span>成本价（基准）</span>
                   <span>—</span>
-                  <span>{{
-                    productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'
-                  }}</span>
+                  <SpecPriceInput
+                    v-model="productForm.cost"
+                    label="成本价"
+                    placeholder="请输入成本价"
+                    :submitted="productPriceSubmitted"
+                    :server-error="productErrors.field('costPrice').tips"
+                    @change="handleCostChange"
+                  />
                   <span />
                 </div>
                 <div class="price-editor__row">
@@ -453,7 +444,6 @@
             <t-descriptions-item label="成本价">{{
               detailPriceRows.find((row) => row.label === '成本价')?.price ?? '-'
             }}</t-descriptions-item>
-            <t-descriptions-item label="供应商">{{ detailDrawerRow.tenant }}</t-descriptions-item>
             <t-descriptions-item label="库存">{{ detailDrawerRow.stock ?? '-' }}</t-descriptions-item>
             <t-descriptions-item label="大板编号" :span="3">{{ detailDrawerRow.code }}</t-descriptions-item>
           </t-descriptions>
@@ -986,6 +976,7 @@ const productPriceSession = ref(0);
 const productLayoutRef = ref<InstanceType<typeof SlabProductFormLayout>>();
 const productTab = ref('images');
 const editingRowId = ref<number | null>(null);
+const originalPricingItem = ref<SlabItem>();
 const salesFormRef = ref<FormInstanceFunctions>();
 const reasonFormRef = ref<FormInstanceFunctions>();
 const productForm = reactive<ProductForm>(makeProductForm());
@@ -1128,7 +1119,6 @@ const publishOptions = reactive<SlabPublishOptions>({
   textures: [],
   colorCategories: [],
   grades: [],
-  suppliers: [],
   storeLevels: [],
 });
 const varietyOptions = computed(() => publishOptions.varieties.map((item) => item.label));
@@ -1163,9 +1153,6 @@ const colorFilterCascaderOptions = computed(() =>
       disabled: color.status === 'disabled',
     })),
   })),
-);
-const supplierFilterOptions = computed(() =>
-  publishOptions.suppliers.map((item) => ({ id: item.id, name: item.label })),
 );
 const filters = reactive<Record<SlabTab, FilterState>>({
   all: makeFilterState(),
@@ -1205,7 +1192,6 @@ const normalizePublisherType = (publisherType?: string): PublisherType =>
   publisherType === '接口获取' ? '接口获取' : '平台发布';
 const originById = (id?: number) => publishOptions.origins.find((item) => item.id === id);
 const varietyById = (id?: number) => publishOptions.varieties.find((item) => item.id === id);
-const supplierById = (id?: number) => publishOptions.suppliers.find((item) => item.id === id);
 const publishOptionLabel = (options: SlabPublishOptions[keyof SlabPublishOptions], id?: number) =>
   options.find((item) => item.id === id)?.label || '-';
 const gradeLabelById = (id?: number) => {
@@ -1225,7 +1211,6 @@ const productAreaSquareMeter = computed(() => {
 });
 const toSlabItem = (record: SlabRecord): SlabItem => {
   const variety = varietyById(record.varietyId);
-  const supplier = supplierById(record.supplierId);
   return {
     pricingStatus: record.pricingStatus,
     pricedCount: record.pricedCount,
@@ -1237,7 +1222,6 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     stock: record.stock,
     blockNo: record.blockNo ?? '',
     sourceOffShelfRecords: record.sourceOffShelfRecords,
-    supplierId: record.supplierId,
     varietyId: record.varietyId,
     originId: record.originId,
     textureId: record.textureId,
@@ -1260,7 +1244,6 @@ const toSlabItem = (record: SlabRecord): SlabItem => {
     texture: publishOptionLabel(publishOptions.textures, record.textureId),
     color: publishOptionLabel(colorOptions.value, record.colorId),
     grade: gradeLabelById(record.gradeId),
-    tenant: record.supplierName || supplier?.label || (record.supplierId ? `供应商 #${record.supplierId}` : '平台自营'),
     store: record.warehouse || '-',
     publisherType: normalizePublisherType(record.publisherType),
     stateOperatorName: record.stateOperatorName,
@@ -1432,7 +1415,7 @@ const columns = computed<PrimaryTableCol<TableRowData>[]>(() => {
     { colKey: 'color', title: '色系', width: 110 },
     { colKey: 'grade', title: '等级', width: 160 },
     { colKey: 'size', title: '尺寸', width: 170 },
-    { colKey: 'tenant', title: '供应商', width: 180 },
+    { colKey: 'warehouse', title: '仓库', width: 180 },
     pricingColumn,
     ...(pricing ? [{ colKey: 'price.cost', title: '成本价', width: 130, cell: (_: unknown, { row }: { row: TableRowData }) => row.price.cost || '-' }] : []),
   ];
@@ -1686,6 +1669,7 @@ const openProductDialog = (row: SlabItem) => {
   productPriceSession.value += 1;
   productTab.value = 'images';
   editingRowId.value = row.id;
+  originalPricingItem.value = row;
   resetProductForm();
   Object.keys(uploadPreviews).forEach((key) => {
     const uploadKey = key as UploadItemKey;
@@ -1734,6 +1718,24 @@ const handleGuideRatioChange = (_value?: unknown, context?: SalesNumberChangeCon
   clearSalesNumberFieldError(guideRatioFieldName.value, productForm.guideRatio, 0);
   calculateGuidePrice();
 };
+const handleCostChange = (value: string) => {
+  productForm.cost = value;
+  if (!value.trim()) {
+    productForm.guidePrice = '';
+    Object.values(productForm.markupPrices).forEach((price) => { price.price = ''; });
+    return;
+  }
+  if (!isValidSalesNumber(value, 0)) return;
+  if (guidePriceSettingCoefficient.value != null) {
+    productForm.guidePriceSource = 'auto';
+    productForm.guideRatio = formatRatio(guidePriceSettingCoefficient.value);
+  }
+  calculateGuidePrice();
+  for (const level of salesPriceRows.value) {
+    if (hasActivePriceConfiguration(level.id)) restoreProductAutoPrice(level.id);
+    else calculateProductPrice(level.id);
+  }
+};
 const handleGuidePriceChange = (_value?: unknown, context?: SalesNumberChangeContext) => {
   if (context?.type === 'props') return;
   if (String(productForm.guidePrice ?? '').trim()) clearSalesFieldError(guidePriceFieldName.value);
@@ -1762,6 +1764,7 @@ const productErrorLocation = {
 };
 const rejectProductForm = () => rejectFormSubmission(productLayoutRef.value, productErrorLocation);
 const productErrors = useBoundServerFields(productDialogVisible, productLayoutRef, () => ({
+  costPrice: productForm.cost,
   guidePrice: productForm.guidePrice,
   guidePriceCoefficient: productForm.guideRatio,
   ...Object.fromEntries(Object.entries(productForm.markupPrices).flatMap(([id, row]) => [
@@ -1770,7 +1773,7 @@ const productErrors = useBoundServerFields(productDialogVisible, productLayoutRe
  }), productErrorLocation);
 const handleProductSubmit = async () => {
   productPriceSubmitted.value = true;
-  const editingItem = tableData.value.find((item) => item.id === editingRowId.value);
+  const editingItem = originalPricingItem.value;
   if (!editingItem) return;
   const validPrices =
     isValidSalesNumber(productForm.cost, 0) &&
@@ -1787,7 +1790,10 @@ const handleProductSubmit = async () => {
   const reportFieldError = productErrors.begin();
   saving.value = true;
   try {
-    upsertSlabItem(await pricingApi.save(editingItem.id, payload));
+    upsertSlabItem(await pricingApi.save(editingItem.id, {
+      ...payload,
+      expectedCosts: { [editingItem.id]: editingItem.price.cost === '' ? null : Number(editingItem.price.cost) },
+    }));
     closeProductDialog();
     adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });
   } catch (error) {
@@ -1845,7 +1851,6 @@ const shelfBlockingMessage = (row: SlabItem) => {
   ) {
     return '请完善大板基础信息后再上架';
   }
-  if (!row.supplierId) return '请完善大板销售信息后再上架';
   if (!isValidSalesNumber(row.price.cost, 0) || !isValidSalesNumber(row.price.guide, 0)) {
     return '请完善大板价格后再上架';
   }

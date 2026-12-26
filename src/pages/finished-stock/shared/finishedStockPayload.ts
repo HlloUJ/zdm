@@ -17,7 +17,6 @@ interface ProductPayloadContext {
   form: ProductForm;
   specRows: SpecRow[];
   categoryId?: number;
-  supplierId?: number;
   mainImageMediaId: number;
   mainImageMediaIds: number[];
   videoMediaId: number;
@@ -53,7 +52,7 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
     lengthValue: row.length || undefined,
     color: row.color || undefined,
     sizeValue: row.size || undefined,
-    costPrice: row.cost.trim() === '' ? null : Number(row.cost),
+    costPrice: null,
     stock: row.quantity,
     dimensionKeys,
     peerVariantIndexes,
@@ -62,7 +61,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
   return {
     ...(deletedSpecDrafts?.length ? { deletedSpecDrafts } : {}),
     categoryId: context.categoryId,
-    supplierId: context.supplierId,
     name: context.form.name.trim(),
     sku: context.form.merchantCode.trim(),
     mainImageMediaId: context.mainImageMediaId,
@@ -98,15 +96,12 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
         ? { specImage: { field: row.specPhoto.field, mediaId: row.specPhoto.mediaId } }
         : hadSpecImages ? { specImage: null } : {};
       const editable = {
-        costPrice: Number(row.cost),
         stock: Number(row.quantity || 0),
         allowOversell: row.allowOversell ?? previous?.allowOversell ?? false,
       };
       if (context.previousProduct?.firstShelved && previous) {
-        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, costPrice, stock } = previous;
+        const { id, variantLabel, displayMode, salesAttributes, material, lengthValue, color, sizeValue, stock } = previous;
         const original = context.originalSpecRows?.find((item) => item.skuId === id);
-        const costUnchanged = !row.cost.trim()
-          || (original != null && (original.cost === row.cost || (Boolean(original.cost.trim()) && Number(original.cost) === editable.costPrice)));
         const stockUnchanged = original ? original.quantity === row.quantity : row.quantity === stock;
         const attributes = { ...salesAttributes };
         for (const field of context.salesAttributeFields) {
@@ -119,7 +114,6 @@ export const buildFinishedProductPayload = (context: ProductPayloadContext): Omi
           id, variantLabel, displayMode, material, lengthValue, color, sizeValue,
           salesAttributes: attributes,
           ...(row.specGroupIds ? { specGroupIds: row.specGroupIds } : {}),
-          costPrice: costUnchanged ? costPrice : editable.costPrice,
           stock: stockUnchanged ? stock : editable.stock,
           allowOversell: editable.allowOversell,
         };

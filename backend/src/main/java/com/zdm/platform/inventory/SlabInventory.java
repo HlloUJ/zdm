@@ -40,7 +40,6 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
   public String getWarehouseEntryDetail() { return warehouseEntryDetail; }
   public void setWarehouseEntryDetail(String value) { warehouseEntryDetail=value; }
 
-  private Long supplierId;
   private Long varietyId;
   private Long originId;
   private Long textureId;
@@ -129,8 +128,6 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
   @TableField(exist = false)
   private String varietyName;
 
-  @TableField(exist = false)
-  private String supplierName;
   private BigDecimal lengthMm;
   private BigDecimal widthMm;
   private BigDecimal thicknessMm;
@@ -158,14 +155,6 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
   @Valid
   @TableField(exist = false)
   private List<SlabPrice> markupPrices;
-
-  public Long getSupplierId() {
-    return supplierId;
-  }
-
-  public void setSupplierId(Long supplierId) {
-    this.supplierId = supplierId;
-  }
 
   public Long getVarietyId() {
     return varietyId;
@@ -349,14 +338,6 @@ public class SlabInventory extends ManagedCatalogProduct implements com.zdm.plat
 
   public void setVarietyName(String varietyName) {
     this.varietyName = varietyName;
-  }
-
-  public String getSupplierName() {
-    return supplierName;
-  }
-
-  public void setSupplierName(String supplierName) {
-    this.supplierName = supplierName;
   }
 
   public BigDecimal getLengthMm() {

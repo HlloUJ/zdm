@@ -158,9 +158,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const { variants, specDimensions } = (await saving).postDataJSON();
       const expectedIds = depth === 1 ? [952, 951] : depth === 2 ? [952, 954, 953, 951, 955] : [952, 954, 951, 953];
+      for (const variant of variants) expect(variant).not.toHaveProperty('costPrice');
       expect(variants).toEqual(expectedIds.map((id) => expect.objectContaining({
         id,
-        costPrice: depth === 1 && id === 952 ? 20 : 10,
         stock: depth === 1 && id === 952 ? 3 : 2,
       })));
       expect(specDimensions.map((dimension: { name: string }) => dimension.name)).toEqual(depth === 1 ? [] : layerOrder);
@@ -239,7 +239,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     };
     await expectOnlyNewRows();
     for (const row of await rows.all()) {
-      await row.getByPlaceholder('请输入价格', { exact: true }).fill('33');
       await row.locator('.quantity-editor input').fill('1');
     }
     const saving = page.waitForRequest((request) =>
@@ -273,7 +272,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(table.getByRole('cell', { name: '黑色', exact: true })).toBeVisible();
     };
     await expectFreshGroup();
-    await rows.last().getByPlaceholder('请输入价格', { exact: true }).fill('25');
     await rows.last().locator('.quantity-editor input').fill('1');
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
@@ -312,10 +310,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(deleted.getByText('已删除', { exact: true })).toBeVisible();
     await expect(deleted.locator('input')).toHaveCount(0);
     const placeholders = deleted.getByText('-', { exact: true });
-    expect(await placeholders.count()).toBeGreaterThanOrEqual(2);
+    await expect(deleted.locator('.spec-readonly-cell').filter({ hasText: /^-$/ }).first()).toBeVisible();
+    expect(await placeholders.count()).toBeGreaterThanOrEqual(1);
     await expect(deleted.getByText('启用', { exact: true })).toHaveCount(0);
 
-    await drafts.first().getByPlaceholder('请输入价格', { exact: true }).fill('39');
     await drafts.first().locator('.quantity-editor input').fill('2');
     const saving = page.waitForRequest((request) =>
       request.method() === 'PUT' && /products\/95\/edit$/.test(new URL(request.url()).pathname),
@@ -462,7 +460,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
   });
 
   test('published archived layered specification reactivates in place with locked dimensions', async ({ page }) => {
-    await page.setViewportSize({ width: 960, height: 900 });
+    await page.setViewportSize({ width: 760, height: 900 });
     const dialog = await openEditor(page, 'layered', undefined, true);
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
     const table = page.locator('.spec-table-block .t-table');
@@ -493,7 +491,7 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     await expect(original).toHaveAttribute('data-test-original-row', 'yes');
     await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
     await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
-    await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('10.00');
+    await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '编辑规格', exact: true }).click();
     const color = dialog.getByPlaceholder('请输入颜色', { exact: true }).first();
     const size = dialog.getByPlaceholder('请输入尺寸', { exact: true }).first();
@@ -537,8 +535,8 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const { variants, totalStock, specDimensions, deletedSpecDrafts } = (await saving).postDataJSON();
     expect(variants).toHaveLength(2);
     expect(variants).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 953, stock: 2, costPrice: 10 }),
-      expect.objectContaining({ id: 954, stock: 2, costPrice: 10 }),
+      expect.objectContaining({ id: 953, stock: 2 }),
+      expect.objectContaining({ id: 954, stock: 2 }),
     ]));
     expect(totalStock).toBe(4);
     expect(specDimensions).toContainEqual(expect.objectContaining({ key: 'attribute_3', values: ['小号'] }));
@@ -560,7 +558,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
     const newRows = table.locator('tbody tr').filter({ has: page.getByRole('cell', { name: '新增尺寸', exact: true }) });
     await expect(newRows).toHaveCount(2);
     for (const row of await newRows.all()) {
-      await row.getByPlaceholder('请输入价格', { exact: true }).fill('15');
       await row.locator('.quantity-editor input').fill('1');
     }
     const saving = page.waitForRequest((request) =>
@@ -613,12 +610,10 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       const rows = page.locator('.spec-table-block tbody tr');
       const original = rows.first();
-      const cost = original.getByPlaceholder('请输入价格', { exact: true });
+      await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(0);
       await expect(original.getByText('编辑', { exact: true })).toHaveCount(0);
       await expect(original.getByText('删除', { exact: true })).toBeVisible();
       await expect(original.getByPlaceholder('请输入商品规格', { exact: true })).toHaveCount(0);
-      await expect(cost).toHaveValue('10.00');
-      await cost.fill('23');
       await original.locator('.quantity-editor input').fill('4');
       await original.getByPlaceholder('请输入说明', { exact: true }).fill('更新说明');
       await expect(rows).toHaveCount(2);
@@ -628,8 +623,9 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       const { variants } = (await saving).postDataJSON();
       expect(variants.map((row: { id: number }) => row.id)).toEqual([951, 952]);
       expect(variants[0]).toEqual(expect.objectContaining({
-        costPrice: 23, stock: 4, salesAttributes: expect.objectContaining({ attribute_4: '更新说明' }),
+        stock: 4, salesAttributes: expect.objectContaining({ attribute_4: '更新说明' }),
       }));
+      expect(variants[0]).not.toHaveProperty('costPrice');
       expect(variants[0].reactivatedFromSkuId).toBeUndefined();
     });
 
@@ -656,41 +652,39 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       }
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
-      await expect(original).toContainText('10.00');
+      await expect(original.locator('.spec-readonly-cell').filter({ hasText: /^2$/ })).toBeVisible();
       await original.getByText('启用', { exact: true }).click();
       await expect(rows).toHaveCount(3);
       await expect(original).toHaveAttribute('data-test-original-row', 'yes');
       await expect(original).not.toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
-      const cost = original.getByPlaceholder('请输入价格', { exact: true });
+      await expect(original.getByPlaceholder('请输入价格', { exact: true })).toHaveCount(0);
       const stock = original.locator('.quantity-editor input');
       const note = original.getByPlaceholder('请输入说明', { exact: true });
-      await expect(cost).toHaveValue('10.00');
       await expect(stock).toHaveValue('2');
       await expect(note).toHaveValue('原规格说明');
-      await cost.fill('31');
+      await stock.fill('31');
       await original.getByText('取消', { exact: true }).click();
       await expect(original).toHaveClass(/spec-removal-handled/);
       await expect.poll(() => specRowHeights(rows)).toEqual(expectedHeights);
-      await expect(original).toContainText('10.00');
+      await expect(original.locator('.spec-readonly-cell').filter({ hasText: /^2$/ })).toBeVisible();
       await original.getByText('启用', { exact: true }).click();
-      await expect(cost).toHaveValue('10.00');
+      await expect(stock).toHaveValue('2');
       await expect(original.getByRole('cell', { name: '白色', exact: true })).toBeVisible();
       await expect(original.getByRole('cell', { name: '大号', exact: true })).toBeVisible();
       await expect(original.getByPlaceholder('请输入颜色', { exact: true })).toHaveCount(0);
       await expect(original.getByPlaceholder('请输入尺寸', { exact: true })).toHaveCount(0);
       await note.fill('恢复说明');
-      await cost.fill('23');
       await stock.fill('4');
       const request = page.waitForRequest((candidate) =>
         candidate.method() === 'PUT' && /products\/95\/edit$/.test(new URL(candidate.url()).pathname));
       await page.locator('.form-submit-bar').getByRole('button', { name: '确认保存', exact: true }).click();
       const payload = (await request).postDataJSON();
       expect(payload.variants).toHaveLength(3);
+      for (const row of payload.variants) expect(row).not.toHaveProperty('costPrice');
       expect(payload.variants.find((row: { reactivatedFromSkuId?: number }) => row.reactivatedFromSkuId === 951))
         .toEqual(expect.objectContaining({
           reactivatedFromSkuId: 951,
-          costPrice: 23,
           stock: 4,
           variantLabel: '白色 / 大号',
           salesAttributes: { attribute_2: '白色', attribute_3: '大号', attribute_4: '恢复说明' },
@@ -724,23 +718,19 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
       await expect(noteInputs.last()).toHaveValue('原规格说明');
       const costInputs = table.getByPlaceholder('请输入价格', { exact: true });
       const stockInputs = table.locator('.quantity-editor input');
-      await expect(costInputs).toHaveCount(2);
+      await expect(costInputs).toHaveCount(0);
       await expect(stockInputs).toHaveCount(2);
-      const unselectedCost = await costInputs.last().inputValue();
       const unselectedStock = await stockInputs.last().inputValue();
 
       await batch.click();
       await drawer.getByText(mode === 'single' ? '标准款' : '白色', { exact: true }).click();
       await expect(drawer.getByText('当前将批量填充 1 条规格')).toBeVisible();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('已选规格说明');
-      await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('31');
       await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('3');
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
       await expect(noteInputs.first()).toHaveValue('已选规格说明');
-      await expect(costInputs.first()).toHaveValue('31.00');
       await expect(stockInputs.first()).toHaveValue('3');
       await expect(noteInputs.last()).toHaveValue('原规格说明');
-      await expect(costInputs.last()).toHaveValue(unselectedCost);
       await expect(stockInputs.last()).toHaveValue(unselectedStock);
 
       await edit.click();
@@ -776,7 +766,6 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
 
       await batch.click();
       await drawer.getByPlaceholder(explanationInput, { exact: true }).fill('新规格说明');
-      await drawer.getByPlaceholder('请输入价格', { exact: true }).fill('35');
       await drawer.getByPlaceholder('请输入数量', { exact: true }).fill('4');
       await drawer.getByRole('button', { name: '确认保存', exact: true }).click();
       await expect(table.getByText('原规格说明', { exact: true })).toHaveCount(mode === 'single' ? 0 : 1);
@@ -801,14 +790,12 @@ export function registerPublishedSpecEditTests(openEditor: (page: Page, mode: Sp
             ...(mode === 'layered' ? { attribute_2: '白色', attribute_3: '大号' } : {}),
             attribute_4: '新规格说明',
           },
-          costPrice: 35,
           stock: 4,
         }),
       ]);
       expect(variants.filter((row: { id?: number }) => row.id == null)).toEqual(
         Array.from({ length: mode === 'layered' ? 4 : 1 }, () => expect.objectContaining({
           salesAttributes: expect.objectContaining({ attribute_4: '新规格说明' }),
-          costPrice: 35,
           stock: 4,
         })),
       );

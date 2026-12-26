@@ -1,3 +1,4 @@
+import { clickOpenedDialogConfirmation } from './dialog-confirmation';
 import { productWarehouseUrl } from './product-test-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { installAdminApiMocks } from './accessory-api-mocks';
@@ -130,7 +131,6 @@ for (const view of ['selling.view', 'view']) {
       name: '详情验收商品',
       status,
       categoryId: 2,
-      supplierId: 2,
       sourceStatus: status, effectiveStatus: status,
       sourceUnavailable: false,
       sourceMessage: null,
@@ -343,7 +343,6 @@ for (const [client, retryFailure] of [
       sourceStatus: 'warehouse',
       sourceUnavailable: false,
       categoryId: 2,
-      supplierId: 2,
       publisherType: '平台发布',
       totalStock: 6,
       detail: '<p>商品详情</p>',
@@ -586,7 +585,6 @@ for (const client of ['admin', 'supply-chain']) {
       sourceStatus: 'selling',
       totalStock: 1,
       categoryId: 2,
-      supplierId: 2,
       variants: [],
     };
     let writes = 0;
@@ -606,16 +604,12 @@ for (const client of ['admin', 'supply-chain']) {
       await expect(page.locator('.status-tabs .t-tabs__nav-item')).toHaveCount(0);
     }
     await page.getByRole('row').filter({ hasText: '下架校验商品' }).getByText('下架', { exact: true }).click();
-    const dialog = page.locator('.t-dialog:visible');
-    await dialog
-      .getByRole('button', {
-        name: /^确认(?:新增|保存|(?:批量)?(?:下架|调整归属)|配置权限|业务开通|添加属性|邀请员工)$/,
-        exact: true,
-      })
-      .click();
+    const dialog = page.locator('.t-dialog:visible').filter({ hasText: '下架原因' });
     const field = dialog
       .locator('.t-form__item')
       .filter({ has: page.locator('.t-form__label').filter({ hasText: '下架原因' }) });
+    await expect(field.locator('.t-select')).toBeVisible();
+    await clickOpenedDialogConfirmation(dialog, '确认下架');
     await expect(field.getByText('请选择下架原因', { exact: true })).toBeVisible();
     await expect(field.locator('.t-input')).toHaveClass(/t-is-error/);
     await expect(page.locator('.zdm-admin-feedback').filter({ hasText: /请选择.*原因/ })).toHaveCount(0);

@@ -60,7 +60,6 @@ export interface FilterState {
   productStatus?: string;
   keyword: string;
   category: string;
-  supplier: string;
 }
 export interface PaginationState {
   current: number;
@@ -85,12 +84,9 @@ export interface StockItem extends PricingProgress, WarehouseEntryInformation, C
   attributeTemplateSnapshot?: FinishedProductTemplateAttribute[];
   attributeDisplayOrder?: { product: string[]; sales: string[] };
   categoryId?: number;
-  supplierId?: number;
   category: string;
   stock: number;
-  supplier: string;
   publisherType: PublisherType;
-  isExternalSupplier: boolean;
   guidePrice?: number;
   priceRange: string;
   status: StockStatus;
@@ -108,7 +104,6 @@ export interface StockItem extends PricingProgress, WarehouseEntryInformation, C
   specDimensions?: FinishedSpecDimension[];
 }
 export interface ProductForm {
-  supplier: string;
   name: string;
   brand: string;
   model: string;
@@ -125,7 +120,6 @@ export interface ProductForm {
   detail: string;
   totalStock: number;
   merchantCode: string;
-  shelfNow: 'now' | 'later';
   [key: string]: string | number;
 }
 export interface SpecRow extends TableRowData {

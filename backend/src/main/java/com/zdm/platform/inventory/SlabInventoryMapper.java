@@ -8,11 +8,10 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface SlabInventoryMapper extends BaseMapper<SlabInventory> {
   @Select("""
-      SELECT si.*, variety.name AS variety_name, origin.name AS origin_name, supplier.name AS supplier_name
+      SELECT si.*, variety.name AS variety_name, origin.name AS origin_name
       FROM slab_inventory si
       LEFT JOIN slab_varieties variety ON variety.id = si.variety_id
       LEFT JOIN slab_origins origin ON origin.id = si.origin_id
-      LEFT JOIN suppliers supplier ON supplier.id = si.supplier_id
       WHERE si.source_status <> 'purged'
         AND (#{supplyChain} = TRUE OR (si.source_status = 'selling' AND si.stock > 0))
         AND (#{allData} = TRUE OR si.created_by_account_id = #{accountId})
@@ -21,11 +20,10 @@ public interface SlabInventoryMapper extends BaseMapper<SlabInventory> {
   List<SlabInventory> selectListWithDetails(boolean supplyChain, boolean allData, Long accountId);
 
   @Select("""
-      SELECT si.*, variety.name AS variety_name, origin.name AS origin_name, supplier.name AS supplier_name
+      SELECT si.*, variety.name AS variety_name, origin.name AS origin_name
       FROM slab_inventory si
       LEFT JOIN slab_varieties variety ON variety.id = si.variety_id
       LEFT JOIN slab_origins origin ON origin.id = si.origin_id
-      LEFT JOIN suppliers supplier ON supplier.id = si.supplier_id
       WHERE si.id = #{id}
         AND si.source_status <> 'purged'
         AND (#{allData} = TRUE OR si.created_by_account_id = #{accountId})

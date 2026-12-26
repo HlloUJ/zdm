@@ -1,10 +1,7 @@
 package com.zdm.platform.supplier;
 
 import com.zdm.platform.common.FieldValidationException;
-import com.zdm.platform.common.OperationBlockedException;
-
 import com.zdm.platform.account.CreatorAwareService;
-import com.zdm.platform.common.SlabSupplierOptionProvider;
 import com.zdm.platform.security.CurrentIdentity;
 import com.zdm.platform.security.CurrentIdentityProvider;
 import java.util.ArrayList;
@@ -22,15 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 @Service
-public class SupplierService extends CreatorAwareService<SupplierMapper, Supplier>
-    implements SlabSupplierOptionProvider {
+public class SupplierService extends CreatorAwareService<SupplierMapper, Supplier> {
   private static final String DUPLICATE_NAME_MESSAGE = "供应商名称已存在";
-  private static final String SLAB_REFERENCED_MESSAGE =
-      "该供应商已关联大板库存，不能删除，请先停用该供应商";
-  private static final String FINISHED_REFERENCED_MESSAGE =
-      "该供应商已关联成品，不能删除，请先停用该供应商";
-  private static final String REFERENCED_MESSAGE =
-      "该供应商已关联大板库存或成品，不能删除，请先停用该供应商";
 
   private final JdbcTemplate jdbcTemplate;
   private final CurrentIdentityProvider identityProvider;
@@ -60,48 +50,6 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
         .list();
     enrichSupplyTypes(suppliers);
     return suppliers;
-  }
-
-  /**
-   * Returns suppliers that can be selected by the slab business form.
-   * Business options use the same data permission and organization boundary as management.
-   */
-  private List<Supplier> selectableSlabSuppliers() {
-    SupplierScope scope = SupplierScope.from(identityProvider.require());
-    List<Supplier> suppliers = lambdaQuery()
-        .eq(Supplier::getOwnerScope, scope.ownerScope())
-        .eq(Supplier::getOwnerId, scope.ownerId())
-        .eq(Supplier::getStatus, "enabled")
-        .orderByAsc(Supplier::getName)
-        .orderByAsc(Supplier::getId)
-        .list();
-    enrichSupplyTypes(suppliers);
-    return com.zdm.platform.security.DataScope.filter(identityProvider.require(), suppliers).stream().filter(this::suppliesSlabs).toList();
-  }
-
-  @Override
-  public List<SlabSupplierOptionProvider.Option> listSelectableSlabSuppliers() {
-    return selectableSlabSuppliers().stream()
-        .map(supplier -> new SlabSupplierOptionProvider.Option(
-            supplier.getId(), supplier.getName(), supplier.getStatus()))
-        .toList();
-  }
-
-  @Override
-  public boolean isSelectableSlabSupplier(Long supplierId) {
-    if (supplierId == null) {
-      return false;
-    }
-    if (jdbcTemplate.queryForList("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL FOR SHARE", Long.class, supplierId).isEmpty()) { return false; }
-    return selectableSlabSuppliers().stream()
-        .anyMatch(supplier -> Objects.equals(supplier.getId(), supplierId));
-  }
-
-  @Override
-  public boolean isArchivedPlatformSupplier(Long supplierId) {
-    return supplierId != null && !jdbcTemplate.queryForList(
-        "SELECT id FROM suppliers WHERE id=? AND owner_scope='platform' AND owner_id=0 AND deleted_at IS NOT NULL",
-        Long.class, supplierId).isEmpty();
   }
 
   @Transactional
@@ -160,7 +108,7 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
       jdbcTemplate.update("DELETE FROM supplier_supply_type_links WHERE supplier_id=?", id);
       return removeById(id);
     } catch (DataIntegrityViolationException exception) {
-      throw new IllegalArgumentException(REFERENCED_MESSAGE, exception);
+      throw new IllegalArgumentException("该供应商仍被引用，不能删除", exception);
     }
   }
 
@@ -168,30 +116,6 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
     CurrentIdentity identity = identityProvider.require();
     SupplierScope scope = SupplierScope.from(identity);
     requireScopedSupplier(id, identity, scope);
-
-    Long accessoryReferences = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accessory_products WHERE supplier_id = ? AND source_status <> 'purged'", Long.class, id);
-    if (accessoryReferences != null && accessoryReferences > 0) { throw new OperationBlockedException("该供应商已关联配件，不能删除"); }
-    Long slabInventoryReferenceCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM slab_inventory WHERE supplier_id = ? AND source_status <> 'purged'",
-        Long.class,
-        id);
-    Long finishedProductReferenceCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM finished_products WHERE supplier_id = ? AND source_status <> 'purged'",
-        Long.class,
-        id);
-    boolean referencedBySlabInventory =
-        slabInventoryReferenceCount != null && slabInventoryReferenceCount > 0;
-    boolean referencedByFinishedProduct =
-        finishedProductReferenceCount != null && finishedProductReferenceCount > 0;
-    if (referencedBySlabInventory && referencedByFinishedProduct) {
-      throw new OperationBlockedException(REFERENCED_MESSAGE);
-    }
-    if (referencedBySlabInventory) {
-      throw new OperationBlockedException(SLAB_REFERENCED_MESSAGE);
-    }
-    if (referencedByFinishedProduct) {
-      throw new OperationBlockedException(FINISHED_REFERENCED_MESSAGE);
-    }
   }
 
   private Supplier requireScopedSupplier(
@@ -330,12 +254,5 @@ public class SupplierService extends CreatorAwareService<SupplierMapper, Supplie
           supplier.setSupplyTypeIds(typeIds);
         },
         ids);
-  }
-
-  private boolean suppliesSlabs(Supplier supplier) {
-    return supplier.getSupplyTypes() != null && supplier.getSupplyTypes().stream().anyMatch(
-        type -> "enabled".equals(type.getStatus())
-            && ("slab".equals(type.getCode())
-                || "大板".equals(type.getName() == null ? null : type.getName().trim())));
   }
 }

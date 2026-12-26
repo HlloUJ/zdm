@@ -169,7 +169,6 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
     jdbc.update("INSERT INTO finished_markup_configurations(id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order) VALUES(99202,'上架级别',99202,2,'enabled',FALSE,1)");
     jdbc.update("UPDATE store_levels SET status='disabled'");
     jdbc.update("INSERT INTO finished_guide_price_settings (id,price_coefficient) VALUES (1,3) ON DUPLICATE KEY UPDATE price_coefficient=3");
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99202,'上架日志供应商','platform',0)");
     jdbc.update("INSERT INTO product_categories (id,name,scope) VALUES (99202,'上架日志分类','finished')");
     jdbc.update("""
         INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code)
@@ -177,9 +176,9 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("""
         INSERT INTO finished_products
-          (id,name,sku,supplier_id,category_id,detail,main_image_media_id,video_media_id,total_stock,
+          (id,name,sku,category_id,detail,main_image_media_id,video_media_id,total_stock,
            source_status,status,operations_deleted,created_by_account_id)
-        VALUES (99202,'上架日志商品','internal-shelf-test',99202,99202,'详情',99202,99202,2,'warehouse','warehouse',TRUE,1)
+        VALUES (99202,'上架日志商品','internal-shelf-test',99202,'详情',99202,99202,2,'warehouse','warehouse',TRUE,1)
         """);
     jdbc.update("""
         INSERT INTO finished_product_variants (finished_product_id,variant_label,stock,cost_price)
@@ -332,7 +331,6 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
         INSERT INTO finished_markup_configurations (id,name,store_level_id,price_coefficient,status,legacy_seeded,sort_order)
         VALUES (99401,'已配置级别',99401,2,'enabled',false,1),(99403,'停用配置级别',99403,4,'disabled',false,3)
         """);
-    jdbc.update("INSERT INTO suppliers (id,name,owner_scope,owner_id) VALUES (99401,'未完整价格上架供应商','platform',0)");
     jdbc.update("INSERT INTO product_categories (id,name,scope) VALUES (99401,'未完整价格上架分类','finished')");
     jdbc.update("""
         INSERT INTO media_assets (id,public_id,storage_key,media_type,mime_type,owner_client_code)
@@ -340,9 +338,9 @@ class FinishedPriceSourceApiTest extends SpringContainerTestSupport {
         """);
     jdbc.update("""
         INSERT INTO finished_products
-          (id,name,sku,supplier_id,category_id,detail,main_image_media_id,video_media_id,total_stock,
+          (id,name,sku,category_id,detail,main_image_media_id,video_media_id,total_stock,
            source_status,status,operations_deleted,created_by_account_id)
-        VALUES (99401,'未完整价格上架商品','incomplete-price-shelf',99401,99401,'详情',99401,99401,2,'warehouse','warehouse',TRUE,1)
+        VALUES (99401,'未完整价格上架商品','incomplete-price-shelf',99401,'详情',99401,99401,2,'warehouse','warehouse',TRUE,1)
         """);
     jdbc.update("""
         INSERT INTO finished_product_variants (id,finished_product_id,variant_label,stock,cost_price)

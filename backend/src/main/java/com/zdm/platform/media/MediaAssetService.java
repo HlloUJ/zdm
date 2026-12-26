@@ -223,5 +223,8 @@ public class MediaAssetService extends ServiceImpl<MediaAssetMapper, MediaAsset>
       derived.setDerivedFromMediaId(source.getId());
     }
     updateById(derived);
+    if (sourceMediaId != null) {
+      baseMapper.resetVideoPreviewRetries(sourceMediaId);
+    }
   }
 }
