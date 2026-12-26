@@ -386,43 +386,68 @@ public class AccessoryProductService extends CreatorAwareService<AccessoryProduc
     Map<String,Object> before = operationLogs.snapshot(existing, false);
     CatalogSpecChanges.checkRevision(request.getExpectedSpecRevision(), existing.getSpecRevision());
     var costs = sourceCosts(existing);
-    var guides = request.getGuidePrices();
-    var tiers = request.getMarkupPrices();
-    if (guides == null || tiers == null || guides.isEmpty() || !request.getRemovedSkuIds().isEmpty()) {
-      throw new IllegalArgumentException("请完善价格");
+    // Pricing is sparse. A missing guide or level is not a request to clear it.
+    var guides = request.getGuidePrices() == null ? List.<AccessoryProductGuidePrice>of() : request.getGuidePrices();
+    var tiers = request.getMarkupPrices() == null ? List.<AccessoryProductPrice>of() : request.getMarkupPrices();
+    if ((guides.isEmpty() && tiers.isEmpty()) || !request.getRemovedSkuIds().isEmpty()) {
+      throw new IllegalArgumentException("请填写要保存的价格");
     }
-    var priced = guides.stream().map(AccessoryProductGuidePrice::getSkuId).collect(java.util.stream.Collectors.toSet());
-    if (guides.size() != priced.size() || !costs.keySet().containsAll(priced)
-        || !tiers.stream().map(AccessoryProductPrice::getSkuId).collect(java.util.stream.Collectors.toSet()).equals(priced)) {
-      throw new IllegalArgumentException(CatalogSpecChanges.STALE);
-    }
+    var submitted = new LinkedHashMap<Long, java.math.BigDecimal>();
     for (var guide : guides) {
-      Long sku = guide.getSkuId();
-      var cost = guide.getCostPrice();
-      var saved = costs.get(sku);
-      CatalogPricing.checkCost(request, sku, saved, cost, "skus." + sku + ".costPrice");
-      if (saved == null || saved.compareTo(cost) != 0) {
-        int changed = jdbcTemplate.update(
-            "UPDATE accessory_product_variants SET cost_price=? WHERE id=? AND accessory_product_id=? AND spec_deleted=FALSE",
-            cost, sku, id);
-        if (changed != 1) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
+      if (submitted.containsKey(guide.getSkuId())) {
+        throw new IllegalArgumentException("同一规格只能填写一条指导价");
       }
-      costs.put(sku, cost);
+      submitted.put(guide.getSkuId(), guide.getCostPrice());
     }
     for (var tier : tiers) {
-      if (tier.getCostPrice() == null || costs.get(tier.getSkuId()).compareTo(tier.getCostPrice()) != 0) {
+      var sku = tier.getSkuId();
+      if (submitted.containsKey(sku) && (submitted.get(sku) == null || tier.getCostPrice() == null
+          || submitted.get(sku).compareTo(tier.getCostPrice()) != 0)) {
         throw new IllegalArgumentException("同一规格的成本价不一致");
       }
+      submitted.putIfAbsent(sku, tier.getCostPrice());
     }
-    existing.setVariants(existing.getVariants().stream().filter(v -> priced.contains(v.getId())).toList());
-    existing.setGuidePrices(guides);
-    existing.setMarkupPrices(tiers);
-    writeValidator.validatePrices(existing);
-    priceService.replacePrices(id, tiers);
-    guidePriceService.replacePrices(id, guides);
-    priceService.requireCompletePrices(id, existing.getVariants());
-    jdbcTemplate.update("UPDATE accessory_products SET guide_price=(SELECT g.price FROM accessory_product_guide_prices g "
-        + "JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? AND v.spec_deleted=FALSE ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
+    if (!costs.keySet().containsAll(submitted.keySet())) {
+      throw new IllegalArgumentException(CatalogSpecChanges.STALE);
+    }
+    var revised = new java.util.HashSet<Long>();
+    for (var entry : submitted.entrySet()) {
+      Long sku = entry.getKey();
+      var cost = entry.getValue();
+      var saved = costs.get(sku);
+      // The sheet supplies a read-only snapshot. Only the original editor sends
+      // expectedCosts, which is required to set or change the cost itself.
+      CatalogPricing.checkCost(request, sku, saved, cost, "skus." + sku + ".costPrice");
+      if (saved != null && saved.compareTo(cost) == 0) continue;
+      if (saved != null) revised.add(sku);
+    }
+    // An existing cost correction must not leave prices based on the old cost.
+    // This check does not require finishing other SKUs in the same request.
+    if (!revised.isEmpty()) {
+      var fullTiers = tiers.stream().filter(p -> revised.contains(p.getSkuId())).toList();
+      if (!guides.stream().map(AccessoryProductGuidePrice::getSkuId).collect(java.util.stream.Collectors.toSet()).containsAll(revised)
+          || !fullTiers.stream().map(AccessoryProductPrice::getSkuId).collect(java.util.stream.Collectors.toSet()).containsAll(revised)) {
+        throw new IllegalArgumentException("修改已有成本价时请完善该规格的指导价和门店价格");
+      }
+      priceService.replacePrices(id, fullTiers);
+      priceService.requireCompletePrices(id, existing.getVariants().stream().filter(v -> revised.contains(v.getId())).toList());
+    }
+    for (var entry : submitted.entrySet()) {
+      Long sku = entry.getKey();
+      if (costs.get(sku) != null && !revised.contains(sku)) continue;
+      var cost = entry.getValue();
+      int changed = jdbcTemplate.update(
+          "UPDATE accessory_product_variants SET cost_price=? WHERE id=? AND accessory_product_id=? AND spec_deleted=FALSE",
+          cost, sku, id);
+      if (changed != 1) throw new IllegalArgumentException(CatalogSpecChanges.STALE);
+    }
+    var incremental = tiers.stream().filter(p -> !revised.contains(p.getSkuId())).toList();
+    if (!incremental.isEmpty()) priceService.saveChangedPrices(id, incremental);
+    if (!guides.isEmpty()) {
+      guidePriceService.replacePrices(id, guides);
+      jdbcTemplate.update("UPDATE accessory_products SET guide_price=(SELECT g.price FROM accessory_product_guide_prices g "
+          + "JOIN accessory_product_variants v ON v.id=g.sku_id WHERE g.accessory_product_id=? AND v.spec_deleted=FALSE ORDER BY v.sku_order,v.id LIMIT 1) WHERE id=?",id,id);
+    }
     specChanges.releasePriced(SPEC_KIND, List.of(id));
     AccessoryProduct updated = attachDetails(getById(id));
     CatalogPricing.attach(jdbcTemplate, SPEC_KIND.key, List.of(updated));

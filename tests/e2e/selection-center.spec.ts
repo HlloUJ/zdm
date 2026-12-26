@@ -984,13 +984,22 @@ for (const type of ['finished', 'accessory'] as const) {
       const labelBox = await branch.locator('.category-label').boundingBox();
       const arrowBox = await branch.locator('.level-connector').boundingBox();
       expect(Math.abs(labelBox!.y + labelBox!.height / 2 - arrowBox!.y - arrowBox!.height / 2)).toBeLessThanOrEqual(1);
+      // Choosing a category dismisses the popup. Reopen it only after the previous
+      // overlay has left, so the next click targets the newly opened panel.
+      const trigger = page.getByRole('button', { name: '商品分类', exact: true });
+      const reopenAfterSelection = async (label: string) => {
+        await expect(trigger).toContainText(label);
+        await expect(panel).toBeHidden();
+        await trigger.hover();
+        await expect(panel).toBeVisible();
+      };
       await third.click();
-      await page.getByRole('button', { name: '商品分类', exact: true }).hover();
+      await reopenAfterSelection('三级');
       await expect(third).toHaveAttribute('aria-pressed', 'true');
       expect((await third.evaluate(style)).color).not.toBe(secondaryColor);
 
       await leaf.click();
-      await page.getByRole('button', { name: '商品分类', exact: true }).hover();
+      await reopenAfterSelection('无下级类目');
       await expect(leaf).toHaveAttribute('aria-pressed', 'true');
       await expect(branch).toHaveAttribute('aria-pressed', 'false');
       expect((await leaf.evaluate(style)).color).not.toBe((await branch.evaluate(style)).color);
