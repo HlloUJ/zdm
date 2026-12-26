@@ -304,6 +304,74 @@ class OperationsBatchShelfApiTest extends SpringContainerTestSupport {
         .isEqualByComparingTo("1.23");
   }
 
+  @Test void slabSheetCanSaveOnlyOneLevelAndCompleteTheGuideLater() throws Exception {
+    long id = ready("slabs", 1000);
+    String url = "/api/admin/slabs/pricing/{id}";
+    String prefix = "supply-chain.slab-pricing.pending.";
+    jdbc.update("UPDATE slab_inventory SET guide_price=NULL,guide_price_coefficient=NULL WHERE id=?", id);
+    jdbc.update("DELETE FROM slab_prices WHERE slab_id=? AND store_level_id=99590", id);
+    String tier = """
+        {"costPrice":1000,"markupPrices":[{"storeLevelId":99590,"priceSource":"manual",
+         "costPrice":1000,"priceCoefficient":1.25,"price":1250}]}
+        """;
+    identity("supply-chain", "all", List.of(prefix+"view", prefix+"price"));
+    var first = mvc.perform(put(url, id).contentType("application/json").content(tier))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    var product = json.readTree(first.getContentAsByteArray()).path("data");
+    assertThat(product.path("pricingStatus").asText()).isEqualTo("pending");
+    assertThat(product.path("guidePrice").isNumber()).isFalse();
+    assertThatThrownBy(() -> CatalogPricing.requireReady(jdbc, "slab", id)).hasMessageContaining("指导价");
+    String prices = "SELECT * FROM slab_prices WHERE slab_id=? ORDER BY store_level_id";
+    var afterLevel = jdbc.queryForList(prices, id);
+    assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=? AND store_level_id=99590 AND price_source='manual'",
+        java.math.BigDecimal.class, id)).isEqualByComparingTo("1250");
+    String guide = """
+        {"costPrice":1000,"guidePriceSource":"auto","guidePriceCoefficient":2,"guidePrice":2000}
+        """;
+    var second = mvc.perform(put(url, id).contentType("application/json").content(guide))
+        .andExpect(status().isOk()).andReturn().getResponse();
+    assertThat(json.readTree(second.getContentAsByteArray()).path("data").path("pricingStatus").asText()).isEqualTo("priced");
+    CatalogPricing.requireReady(jdbc, "slab", id);
+    assertThat(jdbc.queryForList(prices, id)).isEqualTo(afterLevel);
+    mvc.perform(put(url, id).contentType("application/json").content(tier)).andExpect(status().isForbidden());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM slab_operation_logs WHERE slab_id=? AND operation_type='PRICE_UPDATE'",
+        Long.class, id)).isEqualTo(2L);
+  }
+
+  @Test void slabSheetRejectsStaleCostsInvalidPairsAndUnauthorizedWritesAtomically() throws Exception {
+    long id = ready("slabs", 1000);
+    String url = "/api/admin/slabs/pricing/{id}";
+    String prefix = "supply-chain.slab-pricing.all.";
+    String guide = """
+        {"costPrice":1000,"guidePriceSource":"manual","guidePriceCoefficient":1.25,"guidePrice":1250}
+        """.trim();
+    identity("supply-chain", "all", List.of(prefix+"view", prefix+"batch-price"));
+    mvc.perform(put(url, id).contentType("application/json").content(guide)).andExpect(status().isForbidden());
+    identity("supply-chain", "all", List.of(prefix+"view", prefix+"price"));
+    var stale = mvc.perform(put(url, id).contentType("application/json").content(guide.replace("1000","999")))
+        .andExpect(status().isBadRequest()).andReturn().getResponse();
+    assertThat(stale.getHeader("X-Zdm-Operation-Blocked")).isEqualTo("true");
+    assertThat(json.readTree(stale.getContentAsByteArray()).path("message").asText()).isEqualTo("成本价已变化，请刷新后重试");
+    for (String invalid : List.of(
+        """
+        {"costPrice":1000,"markupPrices":[]}
+        """,
+        """
+        {"costPrice":1000,"guidePrice":1250}
+        """,
+        guide.replace("manual", "auto"),
+        """
+        {"costPrice":1000,"guidePriceSource":"manual","guidePriceCoefficient":1.25,"guidePrice":1250,
+         "markupPrices":[{"storeLevelId":99590,"priceSource":"manual","costPrice":1000,"priceCoefficient":1.2,"price":1900}]}
+        """)) {
+      mvc.perform(put(url, id).contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+    }
+    assertThat(jdbc.queryForObject("SELECT guide_price FROM slab_inventory WHERE id=? AND guide_price_source='auto'",
+        java.math.BigDecimal.class, id)).isEqualByComparingTo("2000");
+    assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=? AND store_level_id=99590 AND price_source='auto'",
+        java.math.BigDecimal.class, id)).isEqualByComparingTo("1500");
+  }
+
   @Test void slabBatchWritesOnlySelectedFieldsAndComputesEachCostSeparately() throws Exception {
     long first=ready("slabs"),second=ready("slabs");
     String path="/api/admin/slabs/pricing/{id}/batch";
