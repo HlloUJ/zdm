@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>库存管理 · 10 张操作效果图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f3f3;color:#1f2329;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}
+header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;padding:15px 24px;border-bottom:1px solid #e7e7e7;background:white}h1{font-size:18px;margin:0}header span{color:#666;margin-left:12px;font-size:13px;font-weight:400}main{max-width:1650px;margin:auto;padding:20px 24px 28px;display:grid;grid-template-columns:204px minmax(0,1fr);gap:24px}nav{flex-direction:column;align-items:stretch;gap:1px}a{color:#0052d9;text-decoration:none}nav a{display:flex;gap:12px;padding:7px 12px;border-radius:4px;color:#222;align-items:center}nav a:hover{background:#fff}nav a[aria-current=page]{background:#e0ebff;color:#0052d9;font-weight:600}nav span{font-variant-numeric:tabular-nums;color:#5c6470;font-size:12px}article{min-width:0}h2{font-size:18px;margin:0 0 4px}p{margin:0 0 14px;color:#555}#image{display:block;max-width:100%;max-height:calc(100vh - 222px);margin:0 auto}#large{display:block;background:white;border:1px solid #e0e0e0}footer{justify-content:center;margin-top:16px;gap:22px}button,.entry{font:inherit;border:1px solid #dcdcdc;background:white;border-radius:4px;padding:6px 16px;cursor:pointer}.entry{background:#0052d9;color:white;border-color:#0052d9}button:disabled{color:#aaa;cursor:default}#index{font-variant-numeric:tabular-nums}small{color:#555}@media(max-width:960px){main{grid-template-columns:1fr}nav{flex-direction:row;gap:3px;overflow:auto;flex-wrap:nowrap}nav a{white-space:nowrap}#image{max-height:none}}
+</style>
+</head>
+<body>
+<header><h1>库存管理<span>货主与仓库 · 操作效果图</span></h1><a class="entry" href="index.html">打开交互体验</a></header>
+<main>
+<nav aria-label="操作步骤"></nav>
+<article>
+<h2 id="name"></h2><p id="hint"></p>
+<a id="large" target="_blank"><img id="image"></a>
+<footer><button id="prev">上一张</button><span id="index"></span><button id="next">下一张</button><small>支持左右方向键，点击图片查看原图</small></footer>
+</article>
+</main>
+<script>
+const frames=[
+  [
+    "01-stock",
+    "商品库存",
+    "直径 1.5 米的岩板圆餐桌共有 35 张。福建石材厂仓库放了 25 张，其中 5 张属于装点猫。"
+  ],
+  [
+    "02-in",
+    "选择货主和仓库",
+    "新增 5 张装点猫自有的餐桌，放在福建石材厂仓库。"
+  ],
+  [
+    "03-received",
+    "入库后",
+    "装点猫在工厂的库存从 5 张变为 10 张。全部仓库合计 40 张。"
+  ],
+  [
+    "04-limit",
+    "出库数量超限",
+    "工厂仓里有 30 张，装点猫只拥有其中 10 张。选择装点猫的货时，不能出库 11 张。"
+  ],
+  [
+    "05-out",
+    "按货主出库",
+    "选工厂仓里的装点猫自有库存，填写 5 张。"
+  ],
+  [
+    "06-issued",
+    "出库后",
+    "本仓装点猫的货剩 5 张，工厂的货仍有 20 张。这一规格共 35 张。"
+  ],
+  [
+    "07-change",
+    "变更货主",
+    "选择工厂的 20 张库存，将其中 5 张转给装点猫。货继续放在工厂仓库。"
+  ],
+  [
+    "08-changed",
+    "变更后",
+    "此时工厂仓里装点猫有 10 张，工厂有 15 张。仓库合计仍为 25 张。"
+  ],
+  [
+    "09-history",
+    "变动记录",
+    "展开商品，点「变动记录」查看本次体验中的每次操作和数量变化。"
+  ],
+  [
+    "10-first",
+    "配件首次入库",
+    "零库存的桌腿也能直接入库。选择货主、存放仓库，填入实收数量。"
+  ]
+]
+const get=id=>document.getElementById(id)
+const links=frames.map(([key,title])=>{
+ const link=document.createElement('a')
+ link.href='#'+key
+ const num=document.createElement('span')
+ num.textContent=key.slice(0,2)
+ link.append(num,document.createTextNode(title))
+ document.querySelector('nav').append(link)
+ return link
+})
+let n
+function render(){
+ n=Math.max(0,frames.findIndex(f=>f[0]===location.hash.slice(1)))
+ const [key,title,hint]=frames[n]
+ links.forEach((l,i)=>{if(i===n)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current')})
+ get('name').textContent=title
+ get('hint').textContent=hint
+ get('image').src=get('large').href=key+'.png'
+ get('image').alt=title
+ get('index').textContent=(n+1)+' / '+frames.length
+ get('prev').disabled=!n
+ get('next').disabled=n===frames.length-1
+ links[n].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function move(delta){if(frames[n+delta])location.hash=frames[n+delta][0]}
+get('prev').onclick=()=>move(-1)
+get('next').onclick=()=>move(1)
+addEventListener('hashchange',render)
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)})
+render()
+</script>
+</body></html>
