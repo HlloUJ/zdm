@@ -351,14 +351,10 @@ onUnmounted(() => {
                   <img :src="picture(row) || defaultImage" :alt="row.product.name" />
                 </button>
               </template>
-              <template #product="{ row, rowIndex }">
+              <template #product="{ row }">
                 <div class="identity" :data-product="row.product.id">
                   <div :title="row.product.name">{{ row.product.name }}</div>
-                  <span>商品ID {{ row.product.id }}
-                    <t-link v-if="canEdit(row.product) && pageRows[rowIndex - 1]?.product.id !== row.product.id"
-                      class="product-pricing" size="small" :theme="buttonTheme('edit')" hover="color"
-                      title="按商品批量填写价格" :disabled="saving || loading" @click="openBatch(row)">定价</t-link>
-                  </span>
+                  <span>商品ID {{ row.product.id }}</span>
                 </div>
               </template>
               <template #spec="{ row }">
@@ -453,7 +449,6 @@ onUnmounted(() => {
 .sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm-wrap) { overflow: visible; }
 .sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm) {
   box-sizing: content-box;
-  border-inline-end: 1px solid var(--td-component-border);
   scrollbar-width: none;
 }
 .sheet-board.expanded, .grid-box :deep(.t-table__content) { scrollbar-width: none; }
@@ -467,9 +462,6 @@ onUnmounted(() => {
   background-color: var(--td-bg-color-container-hover);
 }
 .sheet-error { grid-column: 1 / -1; color: var(--td-error-color); font: var(--td-font-body-small); white-space: normal; }
-.product-pricing { opacity: 0; margin-inline-start: var(--td-comp-margin-xs); }
-.grid-box :deep(tr:hover) .product-pricing, .product-pricing:focus-visible { opacity: 1; }
-@media (hover: none) { .product-pricing { opacity: 1; } }
 .thumb { display: block; width: 44px; height: 44px; border: none; padding: 0;
   margin-inline: auto; border-radius: var(--td-radius-default); overflow: hidden; cursor: zoom-in;
   background: var(--td-bg-color-secondarycontainer); }

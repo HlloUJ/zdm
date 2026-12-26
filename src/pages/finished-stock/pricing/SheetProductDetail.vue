@@ -59,13 +59,9 @@ function preview(resource: { url?: string; mediaType: string }) {
       <SheetDetailFields :sales="fields.sales" :basic="fields.basic" />
       <section class="product-story">
         <Divider />
-        <t-descriptions size="small" title="图文描述" :column="1" table-layout="auto" :colon="false"
-          item-layout="horizontal">
-          <t-descriptions-item label="宝贝详情">
-            <HistoricalRichText v-if="description" :html="description" :media="media" @preview="preview" />
-            <TypographyText v-else>暂无图文描述</TypographyText>
-          </t-descriptions-item>
-        </t-descriptions>
+        <TypographyTitle level="h5">图文描述</TypographyTitle>
+        <HistoricalRichText v-if="description" :html="description" :media="media" @preview="preview" />
+        <TypographyText v-else>暂无图文描述</TypographyText>
       </section>
     </div>
   </Card>
