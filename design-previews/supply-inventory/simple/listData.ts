@@ -37,5 +37,20 @@ export function listExamples() {
   variant('P200406','P200409','299663455309','钛灰 / 90 厘米',[0,3,0])
   variant('P200378','P200381','299660235181','磨砂银 / 75 厘米',[2,1,0])
   variant('P200452','P200455','299657865355','古铜 / 73 厘米',[0,2,3])
+  // Example holds by SKU, in the same warehouse and owner as the stock they reserve.
+  const holds: Record<string, [number, number, number]> = {
+    C100826: [2,1,2], C100827: [0,0,2], C100831: [3,0,4], C100865: [0,0,8],
+    C100866: [1,0,0], C100833: [1,2,0], C100889: [2,0,1],
+    P200406: [4,0,8], P200452: [3,1,0], P200407: [1,1,0], P200379: [6,0,0],
+    P200408: [2,0,3], P200454: [2,0,0], P200381: [0,1,0],
+  }
+  for (const p of rows) {
+    const [home,stored,supplied] = holds[p.id] ?? [0,0,0]
+    p.bins.forEach(bin => {
+      const own = bin.owner !== p.supplier
+      bin.locked = bin.warehouse === p.warehouses[0] ? (own ? home : 0) : (own ? stored : supplied)
+      if (bin.locked > bin.quantity) throw new Error('模拟锁定超出实物库存 '+p.id)
+    })
+  }
   return rows
 }

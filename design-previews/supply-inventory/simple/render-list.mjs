@@ -58,16 +58,18 @@ async function menu(label){
   await selected(label)
 }
 const number=async(id,n)=>assert.equal(await el('[data-total="'+id+'"]').innerText(),String(n))
+async function balances(id,expected) {
+  const values=await Promise.all(['total','locked','available'].map(async key=>Number(await el('[data-'+key+'="'+id+'"]').innerText())))
+  assert.deepEqual(values,expected)
+}
 const query=el('.zdm-standard-query')
-const product=el('input[placeholder="请输入商品名称/ID"]')
-const spec=el('input[placeholder="请输入规格名称/ID"]')
+const product=el('input[placeholder="请输入商品名称/商品ID/规格ID"]')
 const apply=()=>click('.zdm-standard-query','查询')
 const resetQuery=()=>click('.zdm-standard-query','重置')
 const toPage=n=>click('.t-pagination__pager',String(n))
 const rowCount=async n=>assert.equal(await el('[data-total]').count(),n)
-const search=async(text='',variant='')=>{
+const search=async(text='')=>{
   await product.fill(text)
-  await spec.fill(variant)
   await apply()
 }
 const resizePage=async n=>{
@@ -92,32 +94,34 @@ async function layout(label){
     const rows=tr.map(row=>{
       const cells=Array.from(row.querySelectorAll('td'))
       return [cells[0].querySelector('img').getBoundingClientRect().left, left(cells[1].firstElementChild),
-        left(cells[2].querySelector('[data-total]')), left(cells[3].querySelector('a'))]
+        left(cells[2].querySelector('[data-total]')), left(cells[3].querySelector('[data-locked]')),
+        left(cells[4].querySelector('[data-available]')), left(cells[5].querySelector('a'))]
     })
     const area=body.querySelector('.t-table__content')
     return {header,rows,over:area.scrollWidth-area.clientWidth,
-      weights:[...body.querySelectorAll('[data-total]')].map(span=>getComputedStyle(span).fontWeight)}
+      weights:[...body.querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>getComputedStyle(span).fontWeight)}
   })
   const pageRect=await el('.t-pagination:visible').boundingBox()
   const box=await page.evaluate(()=>{
     const area=document.querySelector('.t-table__content'),row=area.querySelector('tbody tr')
-    return {area:area.clientHeight,rows:row.offsetHeight,head:area.querySelector('thead').offsetHeight,
+    return {area:area.clientHeight,rows:row.offsetHeight,uniform:[...area.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('[data-actions]')).every(tr=>tr.offsetHeight===row.offsetHeight),head:area.querySelector('thead').offsetHeight,
       idHeight:row.querySelector('[data-product-id]').offsetHeight,specHeight:row.querySelector('[data-spec-id]').offsetHeight,
       hidden:[...area.querySelectorAll('[data-product-id],[data-spec-id]')].some(el=>el.scrollWidth>el.clientWidth+1)}
   })
   console.log(label,page.viewportSize().width,JSON.stringify(box),'pager',pageRect?.y)
   assert.equal(box.hidden,false)
+  assert.equal(box.uniform,true)
   assert.equal((box.area-box.head)%box.rows,0)
   assert.equal(box.idHeight,box.specHeight)
   assert.ok(pageRect.y+pageRect.height<=page.viewportSize().height)
   const controls=await query.evaluate(form=>{
     const fields=[...form.querySelectorAll('input')].map(i=>i.getBoundingClientRect())
     const buttons=form.querySelector('.filter-actions').getBoundingClientRect()
-    return {right:fields[1].right,bottom:fields[1].bottom,buttonX:buttons.x,buttonY:buttons.y}
+    return {right:fields[0].right,bottom:fields[0].bottom,buttonX:buttons.x,buttonY:buttons.y}
   })
   assert.ok(controls.right<=controls.buttonX || controls.bottom<=controls.buttonY)
   assert.ok(pageRect && pageRect.x >= 0 && pageRect.x+pageRect.width <= page.viewportSize().width)
-  assert.equal(await query.locator('input').count(),2)
+  assert.equal(await query.locator('input').count(),1)
   assert.equal(await el('[data-product-id]').count(),n)
   assert.equal(await el('[data-spec-id]').count(),n)
   const ids=await el('[data-spec-id]').evaluateAll(nodes=>nodes.map(node=>node.dataset.specId))
@@ -127,12 +131,22 @@ async function layout(label){
     .every(id=>id.length===12 && id.at(-4)===(label===finished?'1':'2')))
   assert.equal(await el('[data-product-id] .copy-icon-button,[data-spec-id] .copy-icon-button').count(),n*2)
   assert.equal(await el('.t-pagination__total').innerText().then(t=>t.includes('12')),true)
-  assert.deepEqual(await el('.stock-page thead:first-of-type th').allInnerTexts(),['商品信息','销售规格','库存合计','操作'])
+  assert.deepEqual(await el('.stock-page thead:first-of-type th').allInnerTexts(),['商品信息','销售规格','总库存','锁定库存','可售库存','操作'])
   assert.equal(stats.over,0)
   assert.equal(stats.rows.length,n)
   for(const row of stats.rows) row.forEach((v,i)=>assert.ok(Math.abs(v-stats.header[i])<=2,'Column '+i+' misaligned'))
   assert.ok(stats.weights.every(w=>Number(w)===400))
-  assert.ok((await el('[data-total]').allInnerTexts()).every(n=>/^\d+$/.test(n)))
+  assert.equal(stats.weights.length,n*3)
+  const stockRows=await el('[data-actions]').evaluateAll(nodes=>nodes.map(cell=>({
+    values:[...cell.closest('tr').querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>span.innerText),
+    disabled:[...cell.querySelectorAll('a')].find(link=>link.textContent.trim()==='出库').classList.contains('t-is-disabled')
+  })))
+  for(const {values,disabled} of stockRows) {
+    assert.ok(values.every(n=>/^\d+$/.test(n)))
+    const [total,locked,available]=values.map(Number)
+    assert.equal(total,locked+available)
+    assert.equal(disabled,available===0)
+  }
   assert.equal(await el('.stock-page tbody [aria-expanded],.stock-page [data-stock],.stock-page .stock-breakdown').count(),0)
   assert.equal(await el('.stock-page').getByText('变更货主',{exact:true}).count(),0)
   assert.equal(await el('[data-actions] .t-is-disabled').filter({hasText:'详情'}).count(),n)
@@ -142,9 +156,13 @@ const sizes=[[1600,1000],[1366,768],[1280,720],[960,800]]
 try{
   await ready()
   await shot('list-finished')
+  await balances(first,[35,5,30])
+  await balances('C100865',[8,8,0])
   await layout(finished)
   await menu(parts)
   await shot('list-parts')
+  await balances('P200406',[80,12,68])
+  await balances('P200379',[6,6,0])
   await layout(parts)
   for(const [type,id] of [['商品','299663452406'],['规格','299663455306']]){
     await el('button[aria-label="复制'+type+' ID '+id+'"]').first().click()
@@ -167,8 +185,8 @@ try{
   await rowCount(2)
   await number(first,35)
   await number('C100827',20)
-  await spec.fill('299661244027')
-  await spec.press('Enter')
+  await product.fill('299661244027')
+  await product.press('Enter')
   await rowCount(1)
   await number('C100827',20)
   await resetQuery()
@@ -193,7 +211,7 @@ try{
   await rowCount(10)
   await apply()
   await rowCount(4)
-  await spec.fill('299660235178')
+  await product.fill('299660235178')
   await rowCount(4)
   await apply()
   await rowCount(1)
@@ -203,7 +221,7 @@ try{
   await choose('装点猫','泉州五金厂仓库')
   await fill(5)
   await submit()
-  await number(leg,5)
+  await balances(leg,[5,0,5])
   await menu(finished)
   await number(first,35)
   assert.equal(await product.inputValue(),'')
@@ -211,36 +229,40 @@ try{
   assert.equal(await el('[data-total]').count(),2)
   await open('出库')
   await source(1)
-  await fill(6)
-  await el(dialog).getByText(/请减少数量/).waitFor()
+  await fill(5)
+  await el(dialog).getByText(/已锁定 1 张，本次最多可出库 4 张，请减少数量/).waitFor()
+  assert.ok(await el(dialog).getByRole('button',{name:'确认保存'}).isDisabled())
   await fill(2)
   await submit()
-  await number(first,33)
+  await balances(first,[33,5,28])
   await page.goBack()
   await selected(parts)
-  assert.equal(await product.inputValue(),'梯形钢制桌腿')
-  assert.equal(await spec.inputValue(),'299660235178')
-  await number(leg,5)
+  assert.equal(await product.inputValue(),'299660235178')
+  await balances(leg,[5,0,5])
   await page.goForward()
   await selected(finished)
-  await number(first,33)
+  await balances(first,[33,5,28])
   assert.equal(await product.inputValue(),'圆餐桌')
   await search('配件')
   await click('.stock-page','清空查询条件')
   await layout(finished)
   await menu(parts)
-  await number(leg,5)
+  await balances(leg,[5,0,5])
   await resetQuery()
-  await number(leg,5)
-  await search('299663452406','炭黑')
-  await rowCount(2)
+  await balances(leg,[5,0,5])
+  await search('299663452406')
+  await rowCount(4)
+  await search('299663455307')
+  await rowCount(1)
+  await search('炭黑')
+  await rowCount(0)
   await resetQuery()
   await click('.sample-tools','重置体验')
   await click('.t-dialog:visible','确认重置')
-  await number(leg,0)
+  await balances(leg,[0,0,0])
   await layout(parts)
   await menu(finished)
-  await number(first,35)
+  await balances(first,[35,5,30])
   await page.goto(url+'#parts')
   await page.reload()
   await selected(parts)
@@ -262,5 +284,5 @@ try{
   assert.ok(page.url().endsWith('flows.html'))
   assert.deepEqual(errors,[])
   await writeFile(new URL('list-render.json',dir),JSON.stringify({browser:browser.version(),viewport:[1745,860],otherViewports:sizes,dpr:1,locale:'zh-CN',shots},null,2)+'\n')
-  console.log('OK: queries, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
+  console.log('OK: unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
 } finally {await browser.close()}

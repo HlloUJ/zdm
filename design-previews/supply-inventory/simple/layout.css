@@ -21,11 +21,15 @@
 .sku-actions {justify-content:center;gap:var(--td-comp-margin-xl);white-space:nowrap}
 .sku-item {column-gap:12px;min-width:0}
 .sku-item img {width:48px;height:48px;object-fit:cover;border-radius:var(--td-radius-default);display:block}
+@media(max-width:1100px) {
+  .stock-page .sku-item {column-gap:8px}
+  .stock-page .sku-item img {width:32px;height:32px}
+}
 .sku-item strong,.stock-breakdown strong,.stock-effect strong,.stock-dialog strong,.stock-history strong {
   color:var(--td-text-color-primary);font:var(--td-font-mark-medium);
 }
 .stock-page .stock-id-value {white-space:nowrap}
-@media(max-width:1100px) {
+@media(max-width:1260px) {
   .stock-page .stock-id-value {display:block}
 }
 .sku-code {font:var(--td-font-body-small);color:var(--td-text-color-secondary);margin-top:2px}

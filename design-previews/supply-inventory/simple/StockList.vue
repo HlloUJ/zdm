@@ -7,7 +7,7 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import ActionForm from './ActionForm.vue'
 import { listExamples } from './listData'
-import { count, type Sku, type Change } from './model'
+import { available, count, locked, type Sku, type Change } from './model'
 import { pageFor } from './inventoryPages'
 
 const products = ref(listExamples())
@@ -16,8 +16,7 @@ const newView = () => ({ draft: {} as FilterValues, applied: {} as FilterValues,
 const views = reactive({ '#finished': newView(), '#parts': newView() })
 const view = computed(() => views[page.value.path])
 const filters: ListFilter[] = [
-  { key: 'product', label: '商品', searchScope: '商品名称/ID' },
-  { key: 'spec', label: '规格', searchScope: '规格名称/ID' },
+  { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
 const modal = shallowRef<{ p: Sku; action: '入库' | '出库' } | null>(null)
 const resetting = ref(false)
@@ -31,13 +30,9 @@ window.addEventListener('hashchange', navigate)
 onBeforeUnmount(() => window.removeEventListener('hashchange', navigate))
 
 const rows = computed(() => {
-  const { product, spec } = view.value.applied
-  const match = (field: string | number | undefined, name: string, id: string) => {
-    const q = String(field ?? '').trim().toLowerCase()
-    return !q || name.toLowerCase().includes(q) || id.includes(q)
-  }
+  const q = String(view.value.applied.product ?? '').trim().toLowerCase()
   return products.value.filter(p => p.kind === page.value.kind
-    && match(product, p.name, p.productId) && match(spec, p.spec, p.specId))
+    && (!q || p.name.toLowerCase().includes(q) || p.productId.includes(q) || p.specId.includes(q)))
 })
 function search() {
   view.value.applied = { ...view.value.draft }
@@ -53,13 +48,20 @@ function changePage(info: {current: number; pageSize: number}) {
   state.pageSize = info.pageSize
 }
 const columns = [
-  { colKey: 'product', title: '商品信息', width: '32%' },
-  { colKey: 'spec', title: '销售规格', width: '28%' },
-  { colKey: 'total', title: '库存合计', width: '17%' },
-  { colKey: 'operation', title: '操作', width: '23%' },
+  { colKey: 'product', title: '商品信息', width: '26%' },
+  { colKey: 'spec', title: '销售规格', width: '23%' },
+  { colKey: 'total', title: '总库存', width: '10%' },
+  { colKey: 'locked', title: '锁定库存', width: '11.8%' },
+  { colKey: 'available', title: '可售库存', width: '11.8%' },
+  { colKey: 'operation', title: '操作', width: '17.4%' },
 ].map(col => ({ ...col, align: 'left' as const }))
+const compact = window.matchMedia('(max-width: 1260px)')
+const tableSize = ref<'small' | 'medium'>(compact.matches ? 'small' : 'medium')
+const resize = () => { tableSize.value = compact.matches ? 'small' : 'medium' }
+compact.addEventListener('change', resize)
+onBeforeUnmount(() => compact.removeEventListener('change', resize))
 const table = computed(() => ({
-  data: rows.value, columns, rowKey: 'specId', tableLayout: 'fixed' as const, hover: true,
+  data: rows.value, columns, size: tableSize.value, rowKey: 'specId', tableLayout: 'fixed' as const, hover: true,
   // Reserve the query and pager area. Align the initial viewport with a complete row.
   maxHeight: 'var(--stock-view-height)',
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
@@ -67,7 +69,7 @@ const table = computed(() => ({
 }))
 function finished(p: Sku, change: Change) {
   modal.value = null
-  adminFeedback.success(p.name + change.action + '成功，库存合计 ' + count(p))
+  adminFeedback.success(p.name + change.action + '成功，总库存 ' + count(p) + '，可售库存 ' + available(p))
 }
 function reset() {
   products.value = listExamples()
@@ -88,19 +90,21 @@ function reset() {
           @search="search" @reset="clearQuery" @page-change="changePage">
           <template #product="{row}"><Product :p="row" /></template>
           <template #spec="{row}">
-            <div>{{row.spec}}</div>
+            <div class="spec-name">{{row.spec}}</div>
             <div class="sku-code stock-id" :data-spec-id="row.specId">
               规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
             </div>
           </template>
           <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
+          <template #locked="{row}"><span :data-locked="row.id">{{locked(row)}}</span></template>
+          <template #available="{row}"><span :data-available="row.id">{{available(row)}}</span></template>
           <template #operation="{row}">
             <div class="list-actions" :data-actions="row.id">
               <t-tooltip content="列表确定后再设计详情页">
                 <span><t-link theme="primary" disabled>详情</t-link></span>
               </t-tooltip>
               <t-link theme="primary" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
-              <t-link theme="primary" href="#" :disabled="!count(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
+              <t-link theme="primary" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
             </div>
           </template>
           <template #empty>
@@ -129,12 +133,13 @@ function reset() {
 @supports (height: round(down, 10px, 1px)) {
   /* The native header is 47px. Narrow rows use another line for each ID. */
   .stock-page {
+    --heading-height: 47px;
     --row-height: 73px;
     --reserved-height: 384px;
-    --stock-view-height: calc(47px + round(down, max(219px, 100vh - var(--reserved-height)), var(--row-height)));
+    --stock-view-height: calc(var(--heading-height) + round(down, max(219px, 100vh - var(--reserved-height)), var(--row-height)));
   }
-  @media (max-width: 1100px) {
-    .stock-page { --row-height: 89px; }
+  @media (max-width: 1260px) {
+    .stock-page { --heading-height: 39px; --row-height: 81px; }
   }
   @media (max-width: 991px) {
     .stock-page { --reserved-height: 466px; }
@@ -147,7 +152,11 @@ function reset() {
   gap: var(--td-comp-margin-l);
 }
 .sample-tools { justify-content: flex-end; margin-top: var(--td-comp-margin-l); }
-@media (max-width: 1210px) {
+@media (max-width: 1260px) {
   .list-actions { gap: var(--td-comp-margin-s); }
+}
+@media (max-width: 1030px) {
+  .spec-name { font-size: var(--td-font-size-body-small); }
+  .list-actions { gap: 3px; }
 }
 </style>

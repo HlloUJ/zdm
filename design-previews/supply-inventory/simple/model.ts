@@ -8,7 +8,7 @@ import copper from '../../selection-grid/assets/06.jpg'
 
 export const platform = '装点猫'
 export type Action = '入库' | '出库' | '变更货主'
-export type Bin = { warehouse: string; owner: string; quantity: number }
+export type Bin = { warehouse: string; owner: string; quantity: number; locked?: number }
 export type Preview = {
   action: Action; owner: string; warehouse: string; nextOwner?: string; amount: number
   before: number; after: number; nextBefore: number; nextAfter: number
@@ -46,11 +46,15 @@ export function examples():Sku[] {
 }
 export const count = (p:Sku, where:(b:Bin)=>boolean = () => true) =>
   p.bins.reduce((sum,b)=>sum+(where(b)?b.quantity:0),0)
+// Order holds remain part of physical inventory. A manual issue uses only the unheld balance.
+export const locked = (p:Sku) => p.bins.reduce((sum,b)=>sum+(b.locked??0),0)
+export const available = (p:Sku) => count(p)-locked(p)
+export const unheld = (bin:Bin) => bin.quantity-(bin.locked??0)
 export const occupied = (p:Sku) => p.bins.filter(b=>b.quantity > 0)
 export function preview(p:Sku, action:Action, owner:string, warehouse:string, amount:number):Preview|null {
   const current = p.bins.find(b=>b.owner===owner && b.warehouse===warehouse)
   if (!current || !Number.isSafeInteger(amount) || amount<=0) return null
-  if (action!=='入库' && current.quantity<amount) return null
+  if (action!=='入库' && unheld(current)<amount) return null
   const target = action==='变更货主' ? p.bins.find(b=>b.owner!==owner && b.warehouse===warehouse) : undefined
   if (action==='变更货主' && !target) return null
   const before=current.quantity, nextBefore=target?.quantity??0

@@ -2,14 +2,14 @@
 import {computed,reactive,ref} from 'vue'
 import {AdminFormDialog} from '@/components/foundation'
 import {controlPlaceholder} from '@/utils/controlPlaceholder'
-import {count, occupied, platform, preview, save, type Sku, type Action, type Change} from './model'
+import {count, unheld, occupied, platform, preview, save, type Sku, type Action, type Change} from './model'
 import Product from './Product.vue'
 import Effect from './Effect.vue'
 const props=defineProps<{p:Sku;action:Action}>()
 const emit=defineEmits<{close:[];done:[p:Sku,change:Change]}>()
 const inbound=props.action==='入库', transfer=props.action==='变更货主'
 const label=transfer?'变更数量':props.action+'数量'
-const stock=occupied(props.p)
+const stock=occupied(props.p).filter(b=>unheld(b)>0)
 const fields=reactive({owner:'',warehouse:'',source:stock.length===1?0:-1,quantity:'',note:''})
 const source=computed(()=>inbound?fields:stock[fields.source])
 const target=computed(()=>!source.value?'':source.value.owner===platform?props.p.supplier:platform)
@@ -18,8 +18,11 @@ const error=computed(()=>{
   if(!fields.quantity) return attempted.value?controlPlaceholder(label):''
   const n=Number(fields.quantity)
   if(!/^\d+$/.test(fields.quantity) || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
-  if(!inbound && stock[fields.source] && n>stock[fields.source].quantity)
-    return '所选货主在这个仓库只有 '+stock[fields.source].quantity+' '+props.p.unit+'，请减少数量'
+  const bin=stock[fields.source]
+  if(!inbound && bin && n>unheld(bin)) {
+    if (bin.locked) return '已锁定 '+bin.locked+' '+props.p.unit+'，本次最多可出库 '+unheld(bin)+' '+props.p.unit+'，请减少数量'
+    return '所选货主在这个仓库只有 '+bin.quantity+' '+props.p.unit+'，请减少数量'
+  }
   if(inbound && !Number.isSafeInteger(n+count(props.p))) return '数量过大，请核对后再填写'
   return ''
 })
@@ -60,11 +63,11 @@ function confirm(){
     </template>
     <template v-else>
       <div class="choose-source">
-        <div class="source-grid source-titles"><span>存放仓库</span><span>{{transfer?'原货主':'货主'}}</span><span>现有库存</span></div>
+        <div class="source-grid source-titles"><span>存放仓库</span><span>{{transfer?'原货主':'货主'}}</span><span>{{p.specId && !transfer?'可出库数量':'现有库存'}}</span></div>
         <t-radio-group v-model="fields.source" aria-label="选择库存" class="source-group">
           <div v-for="(b,i) in stock" :key="i" class="source-choice" :class="{selected:i===fields.source}" @click="fields.source=i">
-            <t-radio :value="i" :aria-label="[b.warehouse,b.owner,b.quantity+p.unit].join(' ')" />
-            <div class="source-grid"><span>{{b.warehouse}}</span><span>{{b.owner}}</span><strong>{{b.quantity}} {{p.unit}}</strong></div>
+            <t-radio :value="i" :aria-label="[b.warehouse,b.owner,unheld(b)+p.unit].join(' ')" />
+            <div class="source-grid"><span>{{b.warehouse}}</span><span>{{b.owner}}</span><strong>{{unheld(b)}} {{p.unit}}</strong></div>
           </div>
         </t-radio-group>
         <div role="alert" class="source-invalid" v-if="attempted&&!source">请选择要{{action}}的库存</div>
