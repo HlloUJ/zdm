@@ -1105,18 +1105,25 @@ test('edits prices in a specification table and preserves product details on sav
   await expect(
     page.locator('.t-dialog:visible').getByText('是否更改价格不跟随价格配置浮动？', { exact: true }),
   ).toBeVisible();
+  const priceDialog = page.locator('.t-dialog:visible');
+  await waitForOpenedDialog(priceDialog);
   await page.locator('.t-dialog:visible .t-dialog__cancel').click();
+  await expect(priceDialog).toHaveCount(0);
   expect(saves).toBe(0);
   await expect(
     visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }),
   ).toBeVisible();
   await visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }).click();
+  await waitForOpenedDialog(priceDialog);
   await page.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
+  await expect(priceDialog).toHaveCount(0);
   await expect(editor).toBeVisible();
   expect(saves).toBe(0);
   expect(product.markupPrices[0].priceSource).toBe('auto');
   await visibleRows.nth(3).getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
+  await waitForOpenedDialog(priceDialog);
   await page.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
+  await expect(priceDialog).toHaveCount(0);
   await expect(editor).toBeVisible();
   expect(saves).toBe(0);
   expect(product.markupPrices[0].priceSource).toBe('auto');
@@ -1130,7 +1137,9 @@ test('edits prices in a specification table and preserves product details on sav
   await page.getByText('补录成本价', { exact: true }).click();
   await expect(visibleRows.nth(1).getByPlaceholder('请输入成本价')).toHaveValue('10.00');
   await visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }).click();
+  await waitForOpenedDialog(priceDialog);
   await page.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
+  await expect(priceDialog).toHaveCount(0);
   await expect(
     visibleRows.nth(3).getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }),
   ).toBeVisible();

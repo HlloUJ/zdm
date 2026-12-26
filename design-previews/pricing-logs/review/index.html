@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+  <title>定价操作日志 · 五套方案</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;color:#182135;background:#eef0f5;font:14px/1.55 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}
+    header{background:#fff;border-bottom:1px solid #dfe3ec}
+    .wrap{padding:0 24px;max-width:1728px;margin:auto}
+    nav,.views,.controls,header .wrap,footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+    header .wrap{min-height:62px;justify-content:space-between}
+    h1{margin:0;font-weight:600;font-size:17px}
+    nav{gap:6px}
+    button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+    button{border:0;background:transparent;min-height:34px;padding:6px 12px;border-radius:5px}
+    button:hover,button[aria-pressed=true]{color:#0052d9;background:#eaf0ff}
+    button[aria-pressed=true]{font-weight:600}
+    .controls{margin:14px 0}
+    .views{padding:3px;gap:2px;background:white;border:1px solid #e2e6ef;border-radius:6px}
+    .views button{min-height:30px;padding:4px 15px}
+    #text{color:#47546b;flex:1;min-width:230px}
+    #live{background:#0052d9;color:white;border-radius:5px;padding:8px 16px}
+    #live:hover{background:#003cab}
+    #original{display:block;cursor:zoom-in;width:fit-content;max-width:100%;margin:auto}
+    img{max-width:100%;display:block;max-height:calc(100dvh - 185px);object-fit:contain;box-shadow:0 3px 18px rgba(30,43,61,.07)}
+    footer{padding:12px 0;color:#59677d;font-size:13px}
+    footer a{color:#0052d9}
+    footer span:last-child{margin-left:auto}
+    @media(max-width:1050px){header .wrap{padding-block:12px}#text{order:3;flex-basis:100%}#live{margin-left:auto}img{max-height:none}}
+    @media(max-width:640px){.wrap{padding-inline:12px}.controls{gap:8px}button,.views button{padding-inline:6px}#live{margin:0}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>定价操作日志</h1>
+    <nav aria-label="设计方案">
+      <button data-plan="1">01　上下对照</button><button data-plan="2">02　同格对照</button>
+      <button data-plan="3">03　逐项明细</button><button data-plan="4">04　按价格项</button>
+      <button data-plan="5">05　逐规格查看</button>
+    </nav>
+    <a id="overview" href="overview.html">四图对照</a>
+  </div>
+</header>
+<main class="wrap">
+  <section class="controls" aria-label="查看范围">
+    <div class="views" role="group" aria-label="商品类别">
+      <button data-kind="finished">成品现货</button><button data-kind="slab">大板</button>
+    </div>
+    <div class="views" role="group" aria-label="页面状态">
+      <button data-view="list">日志列表</button><button data-view="detail">操作详情</button>
+    </div>
+    <span id="text" aria-live="polite"></span>
+    <a id="live" target="_blank" rel="noopener">打开交互预览</a>
+  </section>
+  <a id="original" target="_blank" rel="noopener" title="在新标签页查看原图"><img id="shot" src="01-finished-list.png" alt="方案 01 · 成品现货定价日志列表"></a>
+  <footer>
+    <span>配件沿用成品现货的布局</span><a id="parts" target="_blank" rel="noopener">预览配件</a>
+    <span>模拟数据　·　点击图片查看原图　·　左右方向键切换方案</span>
+  </footer>
+</main>
+<script>
+const descriptions = [
+  '同一规格的修改前后紧邻，能同时看清各级门店的价格。',
+  '变化的价格在同一格内上下排列，未变的价格只显示一次。',
+  '每个变化项单独一行，直接查看涨跌金额或来源变化。',
+  '按指导价和门店级别逐行核对，便于横向比较不同规格。',
+  '从左侧选择规格，右侧逐项核价。大板直接显示该片信息。'
+];
+const el = id=>document.getElementById(id);
+const choices = [...document.querySelectorAll('button')];
+function show(){
+  const params = new URLSearchParams(location.hash.slice(1));
+  const state = {plan:'1',kind:'finished',view:'list'};
+  for (const key in state) if(choices.some(x=>x.dataset[key]===params.get(key))) state[key]=params.get(key);
+  const {plan,kind,view} = state;
+  for(const btn of choices){
+    const k = Object.keys(btn.dataset)[0];
+    btn.setAttribute('aria-pressed',String(btn.dataset[k]===state[k]));
+    btn.onclick = ()=>{ location.hash = new URLSearchParams({...state,[k]:btn.dataset[k]}) };
+  }
+  el('overview').href='overview.html?plan='+plan;
+  el('text').textContent=descriptions[Number(plan)-1];
+  const file='0'+plan+'-'+kind+'-'+view+'.png';
+  el('original').href=file;
+  el('shot').src=file;
+  el('shot').alt='方案 0'+plan+' · '+(kind==='slab'?'大板':'成品现货')+'定价'+(view==='list'?'日志列表':'操作详情');
+  document.title=el('shot').alt;
+  el('live').href='preview.html?'+new URLSearchParams(state);
+  el('parts').href='preview.html?'+new URLSearchParams({...state,kind:'accessory'});
+  document.onkeydown = e=>{
+    if (e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      location.hash=new URLSearchParams({...state,plan:String((Number(plan)+(e.key==='ArrowLeft'?3:5))%5+1)});
+    }
+  };
+}
+window.onhashchange=show;
+show();
+</script>
+</body>
+</html>

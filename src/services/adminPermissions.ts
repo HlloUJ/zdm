@@ -286,6 +286,9 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   if (!prefix) return isSuperAdmin(user) || user.permissions.includes('all');
   if (!isFunctionAllowedForAudience(prefix, getUserFunctionAudience(user))) return false;
   if (isSuperAdmin(user) || user.permissions.includes('all')) return true;
+  if (/^supply-chain\.(finished-stock|accessory|slab)-pricing$/.test(prefix)) {
+    return hasAnyPermission(user, ['all', 'pending', 'priced'].map(tab => prefix + '.' + tab + '.view'));
+  }
   if (supervisedProductPages.has(prefix))
     return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);
   if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');

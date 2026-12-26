@@ -188,7 +188,8 @@ export const productPricing: FunctionModule = {
       return {
         value: prefix + '.menu', label, direct: false,
         pages: [{
-          label: label + '页', value: prefix, actions: [],
+          label: label + '页', value: prefix,
+          actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],
           tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({
             label: tab, value: prefix + '.' + status,
             actions: [

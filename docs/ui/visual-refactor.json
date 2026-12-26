@@ -25761,6 +25761,30 @@
           "after": "      name: 'supplierSupplyTypeManagement',\n      component: () => import('@/pages/supplier/supply-type/index.vue'),\n    },\n    {\n      path: '/supply-chain/finished-stock-pricing',\n      name: 'finishedStockPricing',\n      component: () => import('@/pages/finished-stock/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.finished-stock-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/accessory-pricing',\n      name: 'accessoryPricing',\n      component: () => import('@/modules/accessory/routes').then((m) => m.AccessoryManagement),\n      meta: { permissionPrefix: 'supply-chain.accessory-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/slab-pricing',\n      name: 'slabPricing',\n      component: () => import('@/pages/slab/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.slab-pricing', pricing: true },\n    },\n    {\n      path: '/supply-chain/store-level-coefficient',\n      name: 'supplyLevelCoefficients',\n      component: () => import('@/pages/store-level/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.product-pricing.store-level-coefficient', pricing: true },\n    },\n    {\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "import { createRouter, createWebHistory } from 'vue-router';\n\nimport { getLoginUser, isLoggingOut } from '@/services/auth';\n",
+          "after": "import { createRouter, createWebHistory } from 'vue-router';\nimport { withPricingLogs } from '@/components/pricing-logs/providePricingLogs';\n\nimport { getLoginUser, isLoggingOut } from '@/services/auth';\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
+        },
+        {
+          "before": "      path: '/supply-chain/finished-stock-pricing',\n      name: 'finishedStockPricing',\n      component: () => import('@/pages/finished-stock/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.finished-stock-pricing', pricing: true },\n    },\n",
+          "after": "      path: '/supply-chain/finished-stock-pricing',\n      name: 'finishedStockPricing',\n      component: () => import('@/pages/finished-stock/management/index.vue').then(m => withPricingLogs(m.default, 'finished-products')),\n      meta: { permissionPrefix: 'supply-chain.finished-stock-pricing', pricing: true },\n    },\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
+        },
+        {
+          "before": "      path: '/supply-chain/accessory-pricing',\n      name: 'accessoryPricing',\n      component: () => import('@/modules/accessory/routes').then((m) => m.AccessoryManagement),\n      meta: { permissionPrefix: 'supply-chain.accessory-pricing', pricing: true },\n    },\n",
+          "after": "      path: '/supply-chain/accessory-pricing',\n      name: 'accessoryPricing',\n      component: () => import('@/modules/accessory/routes').then(m => withPricingLogs(m.AccessoryManagement, 'accessory-products')),\n      meta: { permissionPrefix: 'supply-chain.accessory-pricing', pricing: true },\n    },\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
+        },
+        {
+          "before": "      path: '/supply-chain/slab-pricing',\n      name: 'slabPricing',\n      component: () => import('@/pages/slab/management/index.vue'),\n      meta: { permissionPrefix: 'supply-chain.slab-pricing', pricing: true },\n    },\n",
+          "after": "      path: '/supply-chain/slab-pricing',\n      name: 'slabPricing',\n      component: () => import('@/pages/slab/management/index.vue').then(m => withPricingLogs(m.default, 'slabs')),\n      meta: { permissionPrefix: 'supply-chain.slab-pricing', pricing: true },\n    },\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
         }
       ]
     },
@@ -25938,6 +25962,12 @@
           "after": "ng[]> = {\n  ...Object.fromEntries([...supervisedProductPages].map((page) => [page + '.view', [page + '.selling.view']])),\n  'admin.t",
           "task": "069",
           "reason": "运营商品查看沿用已上架授权，操作日志可单独授权"
+        },
+        {
+          "before": "  if (!isFunctionAllowedForAudience(prefix, getUserFunctionAudience(user))) return false;\n  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (supervisedProductPages.has(prefix))\n    return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);\n",
+          "after": "  if (!isFunctionAllowedForAudience(prefix, getUserFunctionAudience(user))) return false;\n  if (isSuperAdmin(user) || user.permissions.includes('all')) return true;\n  if (/^supply-chain\\.(finished-stock|accessory|slab)-pricing$/.test(prefix)) {\n    return hasAnyPermission(user, ['all', 'pending', 'priced'].map(tab => prefix + '.' + tab + '.view'));\n  }\n  if (supervisedProductPages.has(prefix))\n    return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
         }
       ]
     },
@@ -27256,6 +27286,12 @@
           "after": "            ['toggle-status', '停用/启用'],\n            ['delete', '删除'],\n          ].map(([action, label]) => ({ label, value: `supply-chain.supplier-supply-type-management.${action}` })),\n        },\n      ],\n    },\n  ],\n};\n\nexport const productPricing: FunctionModule = {\n  label: '商品定价',\n  value: 'supply-chain.product-pricing',\n  audiences: ['supply-chain'],\n  menus: [\n    ...[\n      ['finished-stock-pricing', '成品现货定价'],\n      ['accessory-pricing', '配件定价'],\n      ['slab-pricing', '大板定价'],\n    ].map(([key, label]) => {\n      const prefix = 'supply-chain.' + key;\n      return {\n        value: prefix + '.menu', label, direct: false,\n        pages: [{\n          label: label + '页', value: prefix, actions: [],\n          tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({\n            label: tab, value: prefix + '.' + status,\n            actions: [\n              ...(key === 'slab-pricing' ? [{ label: '批量定价', value: prefix + '.' + status + '.batch-price' }] : []),\n              { label: '定价', value: prefix + '.' + status + '.price' },\n            ],\n          })),\n        }],\n      };\n    }),\n    ...[['store-level-coefficient', '门店级别价格系数', 'edit', '编辑'], ['guide-price-setting', '指导价设置', 'save', '保存']]\n      .map(([key, label, action, button]) => {\n        const prefix = 'supply-chain.product-pricing.' + key;\n        return {\n          label, value: prefix + '.menu', direct: false,\n          pages: [{ label: label + '页', value: prefix, tabs: [], actions: [{ label: button, value: prefix + '.' + action }] }],\n        };\n      }),\n  ],\n};\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "        value: prefix + '.menu', label, direct: false,\n        pages: [{\n          label: label + '页', value: prefix, actions: [],\n          tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({\n            label: tab, value: prefix + '.' + status,\n",
+          "after": "        value: prefix + '.menu', label, direct: false,\n        pages: [{\n          label: label + '页', value: prefix,\n          actions: [{ label: '操作日志', value: prefix + '.operation-log.view' }],\n          tabs: [['all', '全部'], ['pending', '待定价'], ['priced', '已定价']].map(([status, tab]) => ({\n            label: tab, value: prefix + '.' + status,\n",
+          "task": "075",
+          "reason": "三类定价页独立授权操作日志，沿用定价查看权限及原有定价页面"
         }
       ]
     },

@@ -199,6 +199,7 @@ public class AccessoryOperationLogService extends ServiceImpl<AccessoryOperation
     String nextStatus = after == null ? null : (String) after.get("状态");
     String type = forcedType == null ? operationType(before, after, previousStatus, nextStatus, changes) : forcedType;
     if (before != null && after != null) { retainChangedVariants(before, after, changes, includeStock); }
+    if ("PRICE_UPDATE".equals(type)) CatalogPriceChanges.indexVariants(json, changes);
     if (before != null && after != null && after.get("字段顺序") != null
         && List.of("商品属性", "销售规格", "指导价", "层级价格", "规格维度").stream().anyMatch(changes::containsKey)) {
       changes.put("字段顺序", Map.of("before", after.get("字段顺序"), "after", after.get("字段顺序")));

@@ -352,13 +352,14 @@ onUnmounted(() => {
               <t-radio-button value="all">全部大板 {{ hits.length }}</t-radio-button>
               <t-radio-button value="missing">缺价大板 {{ missingRows.length }}</t-radio-button>
             </t-radio-group>
-            <template #auxiliary>
+            <template #auxiliary="{ pageAction }">
               <span class="unsaved" aria-live="polite">{{ dirty.length ? dirty.length + ' 片大板未保存' : '' }}</span>
               <t-button v-if="selected.length" key="batch-price" :disabled="busy || saving"
                 :theme="buttonTheme('edit')" @click="openBatch">批量定价（{{ selected.length }}）</t-button>
               <t-button v-if="products.some(canEdit)" key="save" :loading="operations.indicator('save')" :disabled="busy || saving" :theme="buttonTheme('save')" @click="save">
                 <template #icon><SaveIcon /></template>保存
               </t-button>
+              <component :is="pageAction" v-if="pageAction" />
               <t-button key="screen" class="toggle-screen" shape="square" variant="text"
                 :theme="buttonTheme(fullscreen ? 'exit-fullscreen' : 'fullscreen')"
                 :title="fullscreen ? '退出全屏' : '全屏显示'" :aria-label="fullscreen ? '退出全屏' : '全屏显示'" @click="toggle">
