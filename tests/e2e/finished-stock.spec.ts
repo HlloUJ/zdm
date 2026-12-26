@@ -1,4 +1,5 @@
 import { waitForOpenedDialog } from './dialog-confirmation';
+import { beforeCostEntry } from './pricing-editor-fixture';
 import { registerOperationsSpecChangeCase } from './operations-spec-change-cases';
 import { registerPublishedSpecEditTests } from './published-spec-edit-cases';
 import { fileURLToPath } from 'node:url';
@@ -1028,7 +1029,7 @@ test('edits prices in a specification table and preserves product details on sav
     })),
   };
   let saves = 0;
-  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [beforeCostEntry(product)] } }));
   await page.route('**/api/admin/finished-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [{ id: 1, name: '一级价格' }] } }),
   );
@@ -1050,7 +1051,7 @@ test('edits prices in a specification table and preserves product details on sav
     await route.fulfill({ json: { code: 0, data: product } });
   });
   await page.goto('/supply-chain/finished-stock-pricing');
-  await page.getByText('定价', { exact: true }).click();
+  await page.getByText('补录成本价', { exact: true }).click();
   const editor = page.locator('.form-shell');
   const navigation = page.getByRole('navigation', { name: '商品信息分区导航' });
   await expect(navigation.getByRole('link')).toHaveText(['图文描述', '基础信息', '销售信息']);
@@ -1132,7 +1133,8 @@ test('edits prices in a specification table and preserves product details on sav
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
   expect(product.guidePrices[1].price).toBe(20);
-  await page.getByText('定价', { exact: true }).click();
+  await page.goto('/supply-chain/finished-stock-pricing');
+  await page.getByText('补录成本价', { exact: true }).click();
   await expect(visibleRows.nth(1).getByPlaceholder('请输入成本价')).toHaveValue('10.00');
   await visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }).click();
   await waitForOpenedDialog(priceDialog);
@@ -1145,7 +1147,7 @@ test('edits prices in a specification table and preserves product details on sav
   await editor.getByRole('button', { name: '取消', exact: true }).click();
   await expect(editor).not.toBeVisible();
   expect(saves).toBe(1);
-  await page.getByText('定价', { exact: true }).click();
+  await page.getByText('补录成本价', { exact: true }).click();
   await expect(
     visibleRows.nth(3).getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true }),
   ).toBeVisible();
@@ -1831,7 +1833,7 @@ for (const coefficient of [1.8, 0, undefined]) {
       ],
     };
     await page.route('**/api/admin/finished-products/pricing', (route) =>
-      route.fulfill({ json: { code: 0, data: [product] } }),
+      route.fulfill({ json: { code: 0, data: [beforeCostEntry(product)] } }),
     );
     await page.route('**/api/admin/finished-products/price-level-options', (route) =>
       route.fulfill({
@@ -1873,14 +1875,14 @@ for (const coefficient of [1.8, 0, undefined]) {
       return route.fulfill({ json: { code: 0, data: { ...product, ...payload } } });
     });
     await page.goto('/supply-chain/finished-stock-pricing');
-    await page.getByText('定价', { exact: true }).click();
+    await page.getByText('补录成本价', { exact: true }).click();
     const editor = page.locator('.form-shell');
     await expect(editor.locator('.spec-table-block thead')).not.toContainText('4级合伙人');
     await expect(editor.locator('.spec-table-block tbody tr')).toHaveCount(3);
     await editor.getByRole('button', { name: '取消', exact: true }).click();
     await expect(editor).not.toBeVisible();
     levelEnabled = true;
-    await page.getByText('定价', { exact: true }).click();
+    await page.getByText('补录成本价', { exact: true }).click();
     const firstLevel = editor.locator('.spec-table-block tbody tr').nth(0).locator('td').nth(3);
     const missingLevel = editor.locator('.spec-table-block tbody tr').nth(1).locator('td').nth(3);
     const zeroCostLevel = editor.locator('.spec-table-block tbody tr').nth(2).locator('td').nth(3);
@@ -1905,7 +1907,7 @@ for (const coefficient of [1.8, 0, undefined]) {
         })),
       );
     }
-    await page.getByText('定价', { exact: true }).click();
+    await page.getByText('补录成本价', { exact: true }).click();
     await expect(firstLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
     await expect(firstLevel.getByPlaceholder('请输入系数', { exact: true })).toHaveValue('1.60');
     await expect(firstLevel.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true })).toBeVisible();
@@ -1921,6 +1923,16 @@ for (const coefficient of [1.8, 0, undefined]) {
       await expect(missingLevel.getByText('请输入价格', { exact: true })).toHaveCount(1);
       await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
       expect(saves).toHaveLength(0);
+
+      // A single completed level is enough, even with another empty SKU.
+      await missingLevel.getByPlaceholder('请输入价格', { exact: true }).fill('3000');
+      await missingLevel.getByPlaceholder('请输入价格', { exact: true }).blur();
+      await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+      await expect(editor).not.toBeVisible();
+      expect(saves).toHaveLength(1);
+      expect(saves[0]).toMatchObject({ guidePrices: [], markupPrices: [
+        { skuId: 902, storeLevelId: 4, price: 3000, priceCoefficient: 1.5, priceSource: 'manual' },
+      ] });
       return;
     }
     await expect(missingLevel.getByPlaceholder('请输入价格', { exact: true })).toHaveValue(
@@ -3025,10 +3037,10 @@ test('supply pricing batch drawer uses native footer and cancel keeps specificat
     guidePrices: [],
     markupPrices: [],
   };
-  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [beforeCostEntry(product)] } }));
   await page.route('**/api/admin/finished-products/pricing/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
   await page.goto('/supply-chain/finished-stock-pricing');
-  await page.getByText('定价', { exact: true }).first().click();
+  await page.getByText('补录成本价', { exact: true }).first().click();
   await page.getByRole('button', { name: '批量填写', exact: true }).click();
   const inputs = page.locator('.spec-table-block tbody input');
   const valuesBefore = await inputs.evaluateAll((items) => items.map((input) => (input as HTMLInputElement).value));
@@ -3153,11 +3165,11 @@ test('supply pricing retains readonly specifications without creation or editing
   await page.route('**/api/admin/finished-products/price-level-options', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   );
-  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route('**/api/admin/finished-products/pricing', (route) => route.fulfill({ json: { code: 0, data: [beforeCostEntry(product)] } }));
   await page.route('**/api/admin/finished-products/pricing/1', (route) => route.fulfill({ json: { code: 0, data: product } }));
   await page.goto('/supply-chain/finished-stock-pricing');
   await expect(page.getByRole('button', { name: '发布商品', exact: true })).toHaveCount(0);
-  await page.getByText('定价', { exact: true }).first().click();
+  await page.getByText('补录成本价', { exact: true }).first().click();
   await expect(page.locator('.form-shell')).toBeVisible();
   await expect(page.getByRole('button', { name: '创建规格', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '编辑规格', exact: true })).toHaveCount(0);

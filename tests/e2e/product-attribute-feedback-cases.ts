@@ -1,4 +1,5 @@
 import { expectOversellColumnFits, expectSpecTableFillsContainer, priceTableGeometry, expectPriceTableStable } from './price-table-feedback';
+import { beforeCostEntry } from './pricing-editor-fixture';
 import { checkNumericEditingRecovery } from './decimal-editing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { productWarehouseUrl } from './product-test-navigation';
@@ -109,7 +110,7 @@ async function openEditor(
     Object.assign(product, { attributeDisplayOrder: { product: ['1'], sales: ['attribute_3', 'attribute_2'] } });
   }
   const writes: Record<string, unknown>[] = [];
-  await page.route(`**/api/admin/${endpoint}`, (route) => route.fulfill({ json: { code: 0, data: [product] } }));
+  await page.route(`**/api/admin/${endpoint}`, (route) => route.fulfill({ json: { code: 0, data: [pricing ? beforeCostEntry(product) : product] } }));
   await page.route(new RegExp(`/api/admin/${endpoint}/95(?:/edit)?$`), (route) => {
     const body = route.request().method() === 'GET' ? {} : route.request().postDataJSON();
     if (route.request().method() !== 'GET') writes.push(body);
@@ -151,7 +152,7 @@ async function openEditor(
   }
   const module = resource === 'finished-products' ? 'finished-stock-management' : 'accessory-management';
   await page.goto(productWarehouseUrl(`/supply-chain/${pricing ? module.replace('-management', '-pricing') : module}`));
-  await page.getByText(pricing ? '定价' : '编辑', { exact: true }).first().click();
+  await page.getByText(pricing ? '补录成本价' : '编辑', { exact: true }).first().click();
   await expect(page.locator('.form-shell')).toBeVisible();
   return { table: page.locator('.spec-table-block'), writes, product };
 }

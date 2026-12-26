@@ -4,6 +4,21 @@
     <div class="admin-shell">
       <AdminSideMenu />
       <main class="page zdm-admin-responsive-page" :class="{ 'page--form': formPageVisible }">
+        <PricingSheet
+          v-if="hasPricingSheet"
+          :products="dataItems"
+          :levels="productPriceLevels"
+          :guide-rate="guidePriceSettingCoefficient"
+          :labels="detailAttributeNames"
+          :loading="contentLoading || preparation.indicator.value"
+          :hidden="formPageVisible"
+          :can-view="canViewSheetProduct"
+          :can-edit="canEditSheetProduct"
+          :save-product="pricingApi.save"
+          @saved="upsertStockItem"
+          @price="openProductEditor"
+        />
+        <template v-if="!hasPricingSheet || formPageVisible">
         <div v-if="formPageVisible" ref="formAnchorSlot" :style="{ height: `${formAnchorHeight}px` }">
           <AdminSectionCard class="form-anchor-card" :style="formAnchorStyle">
             <nav ref="formAnchorNav" class="form-anchor-nav" aria-label="商品信息分区导航">
@@ -426,6 +441,7 @@
             </AdminSectionCard>
           </section>
         </template>
+        </template>
       </main>
     </div>
 
@@ -641,6 +657,8 @@
 <script setup lang="ts">
 import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
+import PricingSheet from '../pricing/PricingSheet.vue';
+import { partialBatchPrices } from '../pricing/sheet-data';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import SpecThumbnail from '../shared/SpecThumbnail.vue';
 import { hasPendingCatalogSpecChanges } from '@/services/catalogSpecChanges';
@@ -805,6 +823,12 @@ const loading = ref(false);
 const saving = ref(false);
 const selectedKeys = ref<number[]>([]);
 const formPageVisible = ref(false);
+const hasPricingSheet = computed(() => pricing && finishedTabs.value.length > 0);
+// The sheet combines the authorised pricing tabs. View and write must come from the same tab.
+const sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>
+  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));
+const canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);
+const canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);
 const activeFormSection = ref<FormSectionKey>('description');
 const formAnchorNav = ref<HTMLElement>();
 const formAnchorSlot = ref<HTMLElement>();
@@ -1218,14 +1242,16 @@ const loadInventoryData = async (current?: () => boolean) => {
   if (!canViewList.value) return;
   loading.value = true;
   try {
-    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([
+    const [options, products, markupResult, guideSetting, bindings, levels] = await Promise.all([
       listFinishedProductFormOptions(),
       pricing ? pricingApi.list() : listFinishedProducts(),
       pricing ? listFinishedMarkupConfigurationOptions() : Promise.resolve([]),
       pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),
       listFinishedProductTemplateAttributes(),
+      pricing ? listFinishedProductPriceLevelOptions() : Promise.resolve([]),
     ]);
     if (generation !== inventoryLoadGeneration || (current && !current())) return;
+    if (pricing) enabledPriceLevels.value = levels;
     productCategories.value = options.categories;
     productAttributes.value = options.attributes;
     categoryAttributeBindings.value = bindings;
@@ -1242,6 +1268,15 @@ const loadInventoryData = async (current?: () => boolean) => {
     if (generation === inventoryLoadGeneration) loading.value = false;
   }
 };
+watch(getLoginUser, () => {
+  if (!pricing) return;
+  dataItems.value = [];
+  enabledPriceLevels.value = [];
+  markupConfigurations.value = [];
+  guidePriceSettingCoefficient.value = undefined;
+  if (formPageVisible.value) closeFormPage();
+  void loadInventoryData();
+});
 const categoryFilterVisible = ref(false);
 const currentFilter = computed(() => filters[activeTab.value]);
 const handleCategoryFilterChange = (value: unknown) => {
@@ -1867,17 +1902,36 @@ const submitProductForm = async () => {
     : specRows.value;
   const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];
   const removalOnly = removals.length > 0 && !rows.length;
-  submitAttempted.value = !removalOnly;
-  const issues = removalOnly ? [] : validateProductForm(rows);
+  // The existing per-product batch editor can leave other SKU/level pairs empty, too.
+  const partial = pricing && rows.some(row => !isOperationsSpecPriceComplete(row, priceLevelIds));
+  const edited = partial ? rows.filter(changedPrice) : rows;
+  const validPair = (rate: string, amount: string, source?: string) =>
+    (!amount && (!rate || source === 'auto')) || (isValidSpecPriceNumber(rate) && isValidSpecPriceNumber(amount));
+  const validPartial = partial && edited.length > 0 && edited.every(row =>
+    isValidSpecPriceNumber(row.cost) && validPair(row.guideCoefficient, row.guide, row.guidePriceSource)
+    && priceLevelIds.every(id => {
+      const pair = row.markupPrices[id];
+      return validPair(pair.coefficient, pair.price, pair.priceSource);
+    }));
+  submitAttempted.value = !removalOnly && !validPartial;
+  const issues = removalOnly || validPartial ? [] : validateProductForm(rows);
   if (issues.length) return rejectProductForm(issues);
   saving.value = true;
   const reportFieldError = priceFeedback.begin();
   try {
+    const changes = partial
+      ? partialBatchPrices(editingProduct.value, edited, buildOperationsPricePayload(edited))
+      : undefined;
+    if (changes && !removalOnly && !changes.guidePrices?.length && !changes.markupPrices?.length) {
+      adminFeedback.info('没有需要保存的修改');
+      return;
+    }
     upsertStockItem(await pricingApi.save(editingProduct.value.id, {
       ...buildOperationsPricePayload(rows),
       expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),
       expectedSpecRevision: editingProduct.value.specRevision,
       removedSkuIds: removals,
+      ...changes,
     }));
     resetRemovedSpecs();
     formPageVisible.value = false;

@@ -2186,6 +2186,51 @@
         "change → change": "form",
         "keydown → toggle": "form"
       }
+    },
+    "src/pages/finished-stock/pricing/PricingSheet.vue": {
+      "script": "80bd1b33cb7abaa1433ef896f44228897ac3fe6c73724472963b2821a4f78552",
+      "actions": {
+        "click → detail = row": "view",
+        "click → openBatch(row)": "form",
+        "click → preview = { url: picture(row), title: row.sku.specImage?.url ? '规格图片' : '商品首图' }": "view",
+        "click → save": "@perItem",
+        "click → toggle": "view",
+        "close → detail = undefined": "view",
+        "focusin → highlightCell($event.target)": "view",
+        "focusout → highlightCell($event.relatedTarget)": "view",
+        "keydown → highlightCell($event.target)": "view",
+        "leave → restoreBlank(row, level.key)": "form",
+        "move → move": "view",
+        "pointerleave → followPointer()": "view",
+        "pointermove → followPointer": "view",
+        "pointerover → followPointer": "view",
+        "preview → preview = $event": "view",
+        "scroll-x → syncHeader": "view",
+        "toggle → togglePrice(row, level.key, level.priceCoefficient)": "form",
+        "update:visible → v => { if (!v) preview = undefined }": "view",
+        "write → edit(row, level.key, field, $event)": "form"
+      }
+    },
+    "src/pages/finished-stock/pricing/SheetCell.vue": {
+      "script": "4bf3e552ebcfed155cd1e1f42d2c286839e37e24156bb312632019164ff99b5c",
+      "actions": {
+        "blur → finish": "form",
+        "focus → start": "form",
+        "input → input": "form",
+        "keydown → key": "form",
+        "mousedown → point": "form"
+      }
+    },
+    "src/pages/finished-stock/pricing/SheetDetailFields.vue": {
+      "script": "4c701d6e835313122b9d72420452e3a5b8f9ee24a81a2f9cf95de44ff084af1f",
+      "actions": {}
+    },
+    "src/pages/finished-stock/pricing/SheetProductDetail.vue": {
+      "script": "8d4dffac1caf39f4d1880b8ce969197ac42c219243be3fec96c8baa0567ea1e4",
+      "actions": {
+        "click → $emit('preview', photo)": "view",
+        "preview → preview": "view"
+      }
     }
   },
   "dependencies": {
@@ -2301,6 +2346,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfService.java": "c7d5d995dce9912fec3ad1fa74210d98139a38236dda770f70d28787c0ba98e7",
     "src/pages/finished-stock/shared/finishedStockActions.ts": "776a594105c7b35730e7fa3373797a92da20a607c4e15410de710db3abd97998",
     "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "f4b9d2d95ca39dfa51c4ede881fff7aa03480ce1ca47670e78f8a2cd93b79651",
+    "src/pages/finished-stock/pricing/sheet-data.ts": "6c817b4d2288351c553376a064fa107d3fd35fb13e433b89316527da153a328e",
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "87e4b594eacd53ec4a814722588fdfbaa3edc2eb0b31853c984def364a02729f",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "41ff389e21093b4c958cf1f534610006621a6599cc227fa646d4be54dcf046b8"
@@ -3086,22 +3132,8 @@
           "stage": "before-migrations",
           "task": "004",
           "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "    status: nextItem.status,\n  };\n};\nconst loadInventoryData = async () => {\n  if (!finishedTabs.value.length) return;\n  loading.value = true;\n  try {\n",
-          "after": "    status: nextItem.status,\n  };\n};\nlet inventoryLoadGeneration = 0;\nconst loadInventoryData = async (current?: () => boolean) => {\n  const generation = ++inventoryLoadGeneration;\n  if (!finishedTabs.value.length) return;\n  loading.value = true;\n  try {\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "      getFinishedGuidePriceSetting(),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n    categoryAttributeBindings.value = bindings;\n",
-          "after": "      getFinishedGuidePriceSetting(),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n    categoryAttributeBindings.value = bindings;\n"
-        },
-        {
-          "stage": "before-migrations",
-          "task": "004",
-          "reason": "按已确认的操作校验与反馈整改方案接入本页登记的操作",
-          "before": "    dataItems.value = products.map(toStockItem);\n    selectedKeys.value = [];\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : `${commodity.shortLabel}库存加载失败`);\n  } finally {\n    loading.value = false;\n  }\n};\nconst categoryFilterVisible = ref(false);\n",
-          "after": "    dataItems.value = products.map(toStockItem);\n    selectedKeys.value = [];\n  } catch (error) {\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    if (current) throw error;\n    adminFeedback.error(error instanceof Error ? error.message : `${commodity.shortLabel}库存加载失败`);\n  } finally {\n    if (generation === inventoryLoadGeneration) loading.value = false;\n  }\n};\nconst categoryFilterVisible = ref(false);\n"
+          "before": "    status: nextItem.status,\n  };\n};\nconst loadInventoryData = async () => {\n  if (!finishedTabs.value.length) return;\n  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      listFinishedProducts(),\n      listFinishedMarkupConfigurationOptions(),\n      getFinishedGuidePriceSetting(),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n    categoryAttributeBindings.value = bindings;\n    productSuppliers.value = options.suppliers;\n    markupConfigurations.value = markupResult;\n    guidePriceSettingCoefficient.value = guideSetting?.priceCoefficient;\n    dataItems.value = products.map(toStockItem);\n    selectedKeys.value = [];\n  } catch (error) {\n    adminFeedback.error(error instanceof Error ? error.message : `${commodity.shortLabel}库存加载失败`);\n  } finally {\n    loading.value = false;\n  }\n};\nconst categoryFilterVisible = ref(false);\n",
+          "after": "    status: nextItem.status,\n  };\n};\nlet inventoryLoadGeneration = 0;\nconst loadInventoryData = async (current?: () => boolean) => {\n  const generation = ++inventoryLoadGeneration;\n  if (!finishedTabs.value.length) return;\n  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      listFinishedProducts(),\n      listFinishedMarkupConfigurationOptions(),\n      getFinishedGuidePriceSetting(),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n    categoryAttributeBindings.value = bindings;\n    productSuppliers.value = options.suppliers;\n    markupConfigurations.value = markupResult;\n    guidePriceSettingCoefficient.value = guideSetting?.priceCoefficient;\n    dataItems.value = products.map(toStockItem);\n    selectedKeys.value = [];\n  } catch (error) {\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    if (current) throw error;\n    adminFeedback.error(error instanceof Error ? error.message : `${commodity.shortLabel}库存加载失败`);\n  } finally {\n    if (generation === inventoryLoadGeneration) loading.value = false;\n  }\n};\nconst categoryFilterVisible = ref(false);\n"
         },
         {
           "stage": "before-migrations",
@@ -3172,20 +3204,12 @@
           "after": "    adminFeedback.error(error instanceof Error ? error.message : '操作失败');\n  } finally {\n    closeReasonDialog();\n    saving.value = false;\n  }\n"
         },
         {
-          "before": "});\nconst openProductEditor = async (row: StockItem) => {\n  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n",
-          "after": "});\nconst openProductEditor = async (row: StockItem) => {\n  const request = preparation.start();\n  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n"
+          "before": "});\nconst openProductEditor = async (row: StockItem) => {\n  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    openFormPage(toStockItem(latest));\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n  }\n};\nconst openProductDetail = async (row: StockItem) => {\n  try {\n    const [latest, levels] = await Promise.all([\n",
+          "after": "});\nconst openProductEditor = async (row: StockItem) => {\n  const request = preparation.start();\n  try {\n    await refreshPriceConfigurations();\n    const latest = await getFinishedProductDetail(row.id);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    openFormPage(toStockItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n  } finally {\n    request.finish();\n  }\n};\nconst detailRequest = useContentRequest();\nconst detailIndicator = detailRequest.indicator;\nconst openProductDetail = async (row: StockItem) => {\n  const request = detailRequest.start();\n  try {\n    const [latest, levels] = await Promise.all([\n"
         },
         {
-          "before": "    openFormPage(toStockItem(latest));\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n  }\n};\nconst openProductDetail = async (row: StockItem) => {\n  try {\n    const [latest, levels] = await Promise.all([\n",
-          "after": "    openFormPage(toStockItem(latest));\n  } catch (error) {\n    if (!request.current()) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品资料加载失败'));\n  } finally {\n    request.finish();\n  }\n};\nconst detailRequest = useContentRequest();\nconst detailIndicator = detailRequest.indicator;\nconst openProductDetail = async (row: StockItem) => {\n  const request = detailRequest.start();\n  try {\n    const [latest, levels] = await Promise.all([\n"
-        },
-        {
-          "before": "      listFinishedProductPriceLevelOptions(),\n    ]);\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n",
-          "after": "      listFinishedProductPriceLevelOptions(),\n    ]);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n"
-        },
-        {
-          "before": "    detailDialogVisible.value = true;\n  } catch {\n    adminFeedback.error('商品详情加载失败，请重试');\n  }\n};\nconst closeDetailDialog = () => {\n  detailDialogVisible.value = false;\n  detailProduct.value = null;\n",
-          "after": "    detailDialogVisible.value = true;\n  } catch {\n    if (request.current()) adminFeedback.error('商品详情加载失败，请重试');\n  } finally {\n    request.finish();\n  }\n};\nconst closeDetailDialog = () => {\n  detailRequest.cancel();\n  detailDialogVisible.value = false;\n  detailProduct.value = null;\n"
+          "before": "      listFinishedProductPriceLevelOptions(),\n    ]);\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    if (levels) enabledPriceLevels.value = levels;\n    detailProduct.value = toStockItem(latest);\n    {\n      detailProduct.value.createdAt = formatDateTime(latest.createdAt);\n    }\n    detailDialogVisible.value = true;\n  } catch {\n    adminFeedback.error('商品详情加载失败，请重试');\n  }\n};\nconst closeDetailDialog = () => {\n  detailDialogVisible.value = false;\n  detailProduct.value = null;\n",
+          "after": "      listFinishedProductPriceLevelOptions(),\n    ]);\n    if (!request.current()) return;\n    if (!latest) {\n      adminFeedback.error('商品不存在，请刷新列表');\n      return;\n    }\n    if (levels) enabledPriceLevels.value = levels;\n    detailProduct.value = toStockItem(latest);\n    {\n      detailProduct.value.createdAt = formatDateTime(latest.createdAt);\n    }\n    detailDialogVisible.value = true;\n  } catch {\n    if (request.current()) adminFeedback.error('商品详情加载失败，请重试');\n  } finally {\n    request.finish();\n  }\n};\nconst closeDetailDialog = () => {\n  detailRequest.cancel();\n  detailDialogVisible.value = false;\n  detailProduct.value = null;\n"
         },
         {
           "before": "  const selectedCount = selectedKeys.value.length;\n  const recycleCount = dataItems.value.filter((item) => item.status === 'recycle').length;\n  saving.value = true;\n  try {\n",
@@ -3254,16 +3278,8 @@
           "after": "\n<script setup lang=\"ts\">\nimport { useBoundServerFields, useServerFields } from '@/utils/serverFieldValidation';\nimport { useContentRequest } from '@/composables/useContentRequest';\nimport { useDialogLoading } from '@/composables/useDialogLoading';\n"
         },
         {
-          "before": "  });\n};\nconst submitProductForm = async () => {\n  if (!editingProduct.value) return;\n",
-          "after": "  });\n};\nconst priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () => Object.fromEntries(\n  specRows.value.flatMap(row => {\n    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n        [`${prefix}.markupPrices.${id}.priceCoefficient`, price.coefficient], [`${prefix}.markupPrices.${id}.price`, price.price],\n      ]),\n    ];\n  }),\n));\nconst submitProductForm = async () => {\n  if (!editingProduct.value) return;\n"
-        },
-        {
-          "before": "  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));\n",
-          "after": "  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));\n"
-        },
-        {
-          "before": "    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));\n  } finally {\n",
-          "after": "    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));\n  } finally {\n"
+          "before": "  });\n};\nconst submitProductForm = async () => {\n  if (!editingProduct.value) return;\n  submitAttempted.value = true;\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));\n    formPageVisible.value = false;\n    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));\n  } finally {\n",
+          "after": "  });\n};\nconst priceFeedback = useBoundServerFields(formPageVisible, productFormRoot, () => Object.fromEntries(\n  specRows.value.flatMap(row => {\n    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n        [`${prefix}.markupPrices.${id}.priceCoefficient`, price.coefficient], [`${prefix}.markupPrices.${id}.price`, price.price],\n      ]),\n    ];\n  }),\n));\nconst submitProductForm = async () => {\n  if (!editingProduct.value) return;\n  submitAttempted.value = true;\n  const issues = validateProductForm();\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, buildOperationsPricePayload()));\n    formPageVisible.value = false;\n    adminFeedback.actionSuccess({ action: '修改' });\n  } catch (error) {\n    if (await reportFieldError(error)) return;\n    adminFeedback.error(getSafeErrorMessage(error, '商品价格保存失败'));\n  } finally {\n"
         },
         {
           "before": "  reasonDialogVisible.value = false;\n};\nconst submitReason = async () => {\n  if (!reasonForm.reason) {\n",
@@ -3923,12 +3939,8 @@
           "after": "const operationLogsVisible = ref(false);\nconst canViewOperationLogs = computed(() =>\n  !pricing && hasPermission(getLoginUser(), `${productPermissionPrefix.value}.operation-log.view`),\n);\nconst openPriceDrawer = () => {\n"
         },
         {
-          "before": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.sourceConfigurationId = undefined;\n                }\n",
-          "after": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.exactCoefficient = undefined;\n                  editor.sourceConfigurationId = undefined;\n                }\n"
-        },
-        {
-          "before": "                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = (Number(input.price) / cost).toFixed(2);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = (cost * Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n",
-          "after": "                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n"
+          "before": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.sourceConfigurationId = undefined;\n                }\n                if (input.coefficient) editor.coefficient = input.coefficient;\n                if (input.price) {\n                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = (Number(input.price) / cost).toFixed(2);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = (cost * Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n",
+          "after": "                if (input.coefficient || input.price) {\n                  editor.priceSource = 'manual';\n                  editor.exactCoefficient = undefined;\n                  editor.sourceConfigurationId = undefined;\n                }\n                if (input.coefficient) editor.coefficient = input.coefficient;\n                if (input.price) {\n                  editor.price = input.price;\n                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n"
         },
         {
           "before": "  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await updateFinishedProduct(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.operationsSpecRevision,\n      removedSkuIds: removals,\n    }));\n",
@@ -3975,12 +3987,8 @@
           "after": "  return names.length ? names.join(' / ') : '未分类';\n};\n\nconst formatPriceRange = (guidePrice?: number) => {\n"
         },
         {
-          "before": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n",
-          "after": "    categoryId: record.categoryId,\n    category: categoryPathById(record.categoryId),\n"
-        },
-        {
-          "before": "    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
-          "after": "    stock: record.totalStock ?? 0,\n    publisherType,\n"
+          "before": "    categoryId: record.categoryId,\n    supplierId: record.supplierId,\n    category: categoryPathById(record.categoryId),\n    stock: record.totalStock ?? 0,\n    supplier: record.supplierName ?? supplierNameById(record.supplierId),\n    publisherType,\n",
+          "after": "    categoryId: record.categoryId,\n    category: categoryPathById(record.categoryId),\n    stock: record.totalStock ?? 0,\n    publisherType,\n"
         },
         {
           "before": "    publisherType,\n    isExternalSupplier: Boolean(record.supplierId),\n    guidePrice: record.guidePrice,\n",
@@ -4051,16 +4059,48 @@
           "after": "                const original = row.markupPrices[level.id];\n                const input = batchMarkupPrices.value[level.id];\n                const cost = decimalNumber(row.cost);\n                const editor = { ...original };\n                if (input.coefficient || input.price) {\n"
         },
         {
-          "before": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n",
-          "after": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if (input.coefficient && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n"
-        },
-        {
-          "before": "              }),\n            ),\n            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
-          "after": "              }),\n            ),\n            ...batchGuideFields(row, { ...batchFillForm, cost: '' }),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n"
+          "before": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if ((batchFillForm.cost || input.coefficient) && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n              }),\n            ),\n            cost: batchFillForm.cost || row.cost,\n            ...batchGuideFields(row, batchFillForm),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n",
+          "after": "                  if (!input.coefficient && cost !== null && cost > 0)\n                    editor.coefficient = supplyRate(Number(input.price), cost);\n                } else if (input.coefficient && cost !== null && editor.coefficient) {\n                  editor.price = guideAmount(cost, Number(editor.coefficient)).toFixed(2);\n                }\n                return [level.id, editor];\n              }),\n            ),\n            ...batchGuideFields(row, { ...batchFillForm, cost: '' }),\n            quantity: batchFillForm.quantity ?? row.quantity,\n          }\n"
         },
         {
           "before": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n",
           "after": "    const prefix = `skus.${row.skuId}`;\n    return [\n      [`${prefix}.costPrice`, row.cost],\n      [`${prefix}.guide.priceCoefficient`, row.guideCoefficient], [`${prefix}.guide.price`, row.guide],\n      ...Object.entries(row.markupPrices).flatMap(([id, price]) => [\n"
+        },
+        {
+          "before": "      <AdminSideMenu />\n      <main class=\"page zdm-admin-responsive-page\" :class=\"{ 'page--form': formPageVisible }\">\n        <div v-if=\"formPageVisible\" ref=\"formAnchorSlot\" :style=\"{ height: `${formAnchorHeight}px` }\">\n          <AdminSectionCard class=\"form-anchor-card\" :style=\"formAnchorStyle\">\n",
+          "after": "      <AdminSideMenu />\n      <main class=\"page zdm-admin-responsive-page\" :class=\"{ 'page--form': formPageVisible }\">\n        <PricingSheet\n          v-if=\"hasPricingSheet\"\n          :products=\"dataItems\"\n          :levels=\"productPriceLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :labels=\"detailAttributeNames\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :hidden=\"formPageVisible\"\n          :can-view=\"canViewSheetProduct\"\n          :can-edit=\"canEditSheetProduct\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertStockItem\"\n          @price=\"openProductEditor\"\n        />\n        <template v-if=\"!hasPricingSheet || formPageVisible\">\n        <div v-if=\"formPageVisible\" ref=\"formAnchorSlot\" :style=\"{ height: `${formAnchorHeight}px` }\">\n          <AdminSectionCard class=\"form-anchor-card\" :style=\"formAnchorStyle\">\n"
+        },
+        {
+          "before": "          </section>\n        </template>\n      </main>\n    </div>\n",
+          "after": "          </section>\n        </template>\n        </template>\n      </main>\n    </div>\n"
+        },
+        {
+          "before": "import { guideAmount } from '@/utils/guidePrice';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\n",
+          "after": "import { guideAmount } from '@/utils/guidePrice';\nimport PricingSheet from '../pricing/PricingSheet.vue';\nimport { partialBatchPrices } from '../pricing/sheet-data';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\nimport SpecThumbnail from '../shared/SpecThumbnail.vue';\n"
+        },
+        {
+          "before": "const selectedKeys = ref<number[]>([]);\nconst formPageVisible = ref(false);\nconst activeFormSection = ref<FormSectionKey>('description');\nconst formAnchorNav = ref<HTMLElement>();\n",
+          "after": "const selectedKeys = ref<number[]>([]);\nconst formPageVisible = ref(false);\nconst hasPricingSheet = computed(() => pricing && finishedTabs.value.length > 0);\n// The sheet combines the authorised pricing tabs. View and write must come from the same tab.\nconst sheetAccess = (row: StockItem, edit: boolean) => pricingTabs.some(({ value }) =>\n  inPricingTab(row, value) && canPrice('view', value) && (!edit || canPrice('price', value)));\nconst canViewSheetProduct = (row: StockItem) => sheetAccess(row, false);\nconst canEditSheetProduct = (row: StockItem) => sheetAccess(row, true);\nconst activeFormSection = ref<FormSectionKey>('description');\nconst formAnchorNav = ref<HTMLElement>();\n"
+        },
+        {
+          "before": "  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings] = await Promise.all([\n      listFinishedProductFormOptions(),\n      pricing ? pricingApi.list() : listFinishedProducts(),\n",
+          "after": "  loading.value = true;\n  try {\n    const [options, products, markupResult, guideSetting, bindings, levels] = await Promise.all([\n      listFinishedProductFormOptions(),\n      pricing ? pricingApi.list() : listFinishedProducts(),\n"
+        },
+        {
+          "before": "      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),\n      listFinishedProductTemplateAttributes(),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n",
+          "after": "      pricing ? getFinishedGuidePriceSetting() : Promise.resolve(undefined),\n      listFinishedProductTemplateAttributes(),\n      pricing ? listFinishedProductPriceLevelOptions() : Promise.resolve([]),\n    ]);\n    if (generation !== inventoryLoadGeneration || (current && !current())) return;\n    if (pricing) enabledPriceLevels.value = levels;\n    productCategories.value = options.categories;\n    productAttributes.value = options.attributes;\n"
+        },
+        {
+          "before": "  }\n};\nconst categoryFilterVisible = ref(false);\nconst currentFilter = computed(() => filters[activeTab.value]);\n",
+          "after": "  }\n};\nwatch(getLoginUser, () => {\n  if (!pricing) return;\n  dataItems.value = [];\n  enabledPriceLevels.value = [];\n  markupConfigurations.value = [];\n  guidePriceSettingCoefficient.value = undefined;\n  if (formPageVisible.value) closeFormPage();\n  void loadInventoryData();\n});\nconst categoryFilterVisible = ref(false);\nconst currentFilter = computed(() => filters[activeTab.value]);\n"
+        },
+        {
+          "before": "  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];\n  const removalOnly = removals.length > 0 && !rows.length;\n  submitAttempted.value = !removalOnly;\n  const issues = removalOnly ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n",
+          "after": "  const rows = [...activeRows, ...editableArchivedRows.value.filter(changedPrice)];\n  const removalOnly = removals.length > 0 && !rows.length;\n  // The existing per-product batch editor can leave other SKU/level pairs empty, too.\n  const partial = pricing && rows.some(row => !isOperationsSpecPriceComplete(row, priceLevelIds));\n  const edited = partial ? rows.filter(changedPrice) : rows;\n  const validPair = (rate: string, amount: string, source?: string) =>\n    (!amount && (!rate || source === 'auto')) || (isValidSpecPriceNumber(rate) && isValidSpecPriceNumber(amount));\n  const validPartial = partial && edited.length > 0 && edited.every(row =>\n    isValidSpecPriceNumber(row.cost) && validPair(row.guideCoefficient, row.guide, row.guidePriceSource)\n    && priceLevelIds.every(id => {\n      const pair = row.markupPrices[id];\n      return validPair(pair.coefficient, pair.price, pair.priceSource);\n    }));\n  submitAttempted.value = !removalOnly && !validPartial;\n  const issues = removalOnly || validPartial ? [] : validateProductForm(rows);\n  if (issues.length) return rejectProductForm(issues);\n  saving.value = true;\n  const reportFieldError = priceFeedback.begin();\n  try {\n    const changes = partial\n      ? partialBatchPrices(editingProduct.value, edited, buildOperationsPricePayload(edited))\n      : undefined;\n    if (changes && !removalOnly && !changes.guidePrices?.length && !changes.markupPrices?.length) {\n      adminFeedback.info('没有需要保存的修改');\n      return;\n    }\n    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n"
+        },
+        {
+          "before": "      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n    }));\n    resetRemovedSpecs();\n",
+          "after": "      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n      ...changes,\n    }));\n    resetRemovedSpecs();\n"
         },
         {
           "before": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
@@ -12781,6 +12821,176 @@
     }
   },
   "concurrentRevisions": [
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "ce8cc2dcca6b6ab93d2028a3775de24bae51a4295c4e6fbbd82012d3eef337e6",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "d487ee42f08f569d7805bdea57b6ceb05302d13538ccd9ca090e18f904add953",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchCostChange": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCostChange(row, $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "price → openProductEditor": "form",
+            "remove → stageRemoval(row.skuId)": "form",
+            "saved → upsertStockItem": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductPriceService.java",
+      "sha256": "9ccf147287d5a78366ae9c23768e471d7621cd7ba7b5f76e002bece23f0d9fb2",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
+      "sha256": "647d6e668964f51ee369ff7845e09ed2c0c9dd77491831be4d6086daa3798273",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductPriceService.java",
+      "sha256": "7481af4b5f6b9480b7844a012c6b291411fab3f9900b2a6ab392e7b5518c6782",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
+      "sha256": "834d79868b53c2d5918395e6f418c4ee7e1078b54488542f87c6804b95e63753",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "a6becf91397514f052a55f7b9d3205cce4e835511714e31b845185b2ea92f4bc",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "fd6bc52b3a9661304762c8c0f473dc3dcbcda8d8d192062b6d58e4b485ac7f83",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchCostChange": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCostChange(row, $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "price → openProductEditor": "form",
+            "remove → stageRemoval(row.skuId)": "form",
+            "saved → upsertStockItem": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/FinishedProductService.java",
+      "sha256": "bb92ec933b3f1f3c029c91592c3cb93a68b3cbe5a1f02d40580283f67d29062f",
+      "pages": {},
+      "beforeChanges": {}
+    },
+    {
+      "source": "backend/src/main/java/com/zdm/platform/inventory/AccessoryProductService.java",
+      "sha256": "405b62d7e0300fdf83b235c168e445f3a604f6cd941f4d86472bc0dc4652aed5",
+      "pages": {},
+      "beforeChanges": {}
+    },
     {
       "revision": "e5af48e60affee0aaad4ed097f4f20a659880950",
       "source": "src/pages/order/prototype/SalesOrderList.vue",
