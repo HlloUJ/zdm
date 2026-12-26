@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 
 const dir=new URL('./review/',import.meta.url)
-const url=new URL('index.html',dir).href
+const url=new URL('flows.html',dir).href
 const browser=await chromium.launch({headless:true})
 const context=await browser.newContext({viewport:{width:1600,height:1000},deviceScaleFactor:1,locale:'zh-CN',reducedMotion:'reduce'})
 const errors=[], shots=[]

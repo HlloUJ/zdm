@@ -1,8 +1,25 @@
 # 074 · 商品库存简版
 
-[打开交互原型](review/index.html)　[查看 10 张操作效果图](review/gallery.html)
+[打开当前库存列表](review/index.html)　[全部](review/list-all.png)　[成品现货](review/list-finished.png)　[配件](review/list-parts.png)
 
-这是供应链端的独立离线设计预览。单独打开 index.html 即可操作，图集与 PNG 请放在同一目录。页面使用模拟数据，刷新或点击「重置体验」会还原库存和记录。顶栏、侧栏沿用后台导航外观，仅供展示。
+本轮只调整库存列表。每行对应一个销售规格，展示商品信息、销售规格、库存合计和操作。表头和内容均左对齐，合计只显示常规字重的数字。列表取消展开、分货主数量和变更货主入口。「详情」暂时禁用，列表确认后再设计详情页。
+
+「全部、成品现货、配件」是同一张库存表的三种查看方式，默认选择全部。这是本轮展示建议。可以结合关键词查找商品，点击入库或出库后仍按所选规格、货主和仓库计算数量。没有将不同规格的数量相加，也没有引入成品与配件之间的自动扣减。
+
+当前列表使用 StockList.vue，复用前版的商品、出入库表单、示例数据和导航。使用项目锁定的依赖在任务工作树根目录运行以下命令。核对结果见 [list-render.json](review/list-render.json)。
+
+```sh
+node design-previews/supply-inventory/simple/build.mjs
+node design-previews/supply-inventory/simple/render-list.mjs
+```
+
+## 上一版完整流程存档
+
+[打开旧版交互原型](review/flows.html)　[查看旧版 10 张操作效果图](review/gallery.html)
+
+以下为 9e760134 的旧版说明。
+
+这是供应链端的独立离线设计预览。单独打开 flows.html 即可操作，图集与 PNG 请放在同一目录。页面使用模拟数据，刷新或点击「重置体验」会还原库存和记录。顶栏、侧栏沿用后台导航外观，仅供展示。
 
 ## 用一张餐桌试完三个操作
 
@@ -20,18 +37,18 @@
 | 出库后 | 15 | 20 | 35 |
 | 变更货主后 | 20 | 15 | 35 |
 
-## 本轮设计取舍
+## 上一版设计取舍
 
 - 按规格列出成品现货和配件，包括零库存规格。展开后按仓库查看每位货主的实物数量。每次操作都在一张表单内预览和保存，变动记录放在对应规格下。
 - 为减少选择，示例为每个规格关联一家供应商。货主和存放仓库独立选择。变更货主时自动带出另一方，保留原仓库。示例数量按整件计，出库和变更均受所选货主在该仓的实物数量限制。
 - 这版只演示实物库存。门店、采购、调拨、盘点、订单锁定、配货和单据管理均未纳入。商品资料、上架规则、正式仓库、权限和真实数据均未改动。旧稿在上级目录和 integrated 目录中保留。
 
-## 复现
+## 复现上一版流程
 
 在管理后台任务工作树根目录使用项目锁文件对应的依赖以及 Playwright Chromium。
 
 ```sh
-node design-previews/supply-inventory/simple/build.mjs
+node design-previews/supply-inventory/simple/build.mjs --flows
 node design-previews/supply-inventory/simple/render.mjs
 ```
 

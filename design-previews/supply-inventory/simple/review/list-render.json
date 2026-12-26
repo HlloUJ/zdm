@@ -1,0 +1,32 @@
+{
+  "browser": "151.0.7922.34",
+  "viewport": [
+    1758,
+    866
+  ],
+  "otherViewports": [
+    [
+      1600,
+      1000
+    ],
+    [
+      1366,
+      768
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      960,
+      800
+    ]
+  ],
+  "dpr": 1,
+  "locale": "zh-CN",
+  "shots": [
+    "list-all",
+    "list-finished",
+    "list-parts"
+  ]
+}
