@@ -1332,7 +1332,7 @@
       }
     },
     "src/pages/slab/pricing/PricingSheet.vue": {
-      "script": "c147f4227a50f7a8777d3043bb67ef12da1b1d988c39669e5fe14d820014e815",
+      "script": "a3d9bc4e28a8e9fac3d135006c199dbf907dde0ca8a8c4693c6488217e6bf80c",
       "actions": {
         "change → (checked: boolean) => select([row.product.id], checked)": "view",
         "change → (checked: boolean) => select(pageIds, checked)": "view",
@@ -1345,7 +1345,6 @@
         "focusin → highlightCell($event.target)": "view",
         "focusout → highlightCell($event.relatedTarget)": "view",
         "keydown → highlightCell($event.target)": "view",
-        "leave → restoreBlank(row, 'guide')": "form",
         "leave → restoreBlank(row, level.key)": "form",
         "move → move": "view",
         "pointerleave → followPointer()": "view",
@@ -1353,10 +1352,8 @@
         "pointerover → followPointer": "view",
         "preview → preview = $event": "view",
         "scroll-x → syncHeader": "view",
-        "toggle → togglePrice(row, 'guide', guideRate)": "form",
         "toggle → togglePrice(row, level.key, level.priceCoefficient)": "form",
         "update:visible → v => { if (!v) preview = undefined }": "view",
-        "write → edit(row, 'guide', 'amount', $event)": "form",
         "write → edit(row, level.key, input.field, $event)": "form"
       }
     },

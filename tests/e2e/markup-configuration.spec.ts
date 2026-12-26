@@ -462,7 +462,7 @@ test('大板隐藏已删除级别历史价格，启用级别缺失价格不预�
     await expect(row.getByLabel('901 ' + level + '，门店拿货价')).toBeEmpty();
   }
   // 未保存的价格保持空白，确认跟随后才使用当前配置。
-  await row.locator('.price-pair').first().getByRole('button').click();
+  await row.locator('[data-price="level_1"]').getByRole('button').click();
   await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
   await expect(row.getByLabel('901 1级，系数')).toHaveText('1.20');
   await expect(row.getByLabel('901 1级，门店拿货价')).toHaveText('120.00');
@@ -545,7 +545,7 @@ test('大板缺少中间级别价格时仍按门店级别顺序展示', async ({
   const board = page.locator('.sheet-board');
   const row = board.getByRole('row', { name: /缺失中间级别价格大板/ });
   await expect(board.getByRole('columnheader').filter({ hasText: /^[123]级$/ })).toHaveText(['1级', '2级', '3级']);
-  await expect(row.locator('.price-pair')).toHaveCount(3);
+  await expect(row.locator('[data-price^="level_"]')).toHaveCount(3);
   await expect(row.getByLabel('902 1级，门店拿货价')).toHaveText('110.00');
   await expect(row.getByLabel('902 2级，门店拿货价')).toBeEmpty();
   await expect(row.getByLabel('902 3级，门店拿货价')).toHaveText('130.00');

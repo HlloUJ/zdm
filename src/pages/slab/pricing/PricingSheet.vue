@@ -116,8 +116,14 @@ watch([current, query, mode, pageSize], () => {
   sheetFrame.value?.querySelector('.t-table__content')?.scrollTo(0, 0);
   if (fullscreen.value) board.value?.scrollTo({ top: 0 });
 }, { flush: 'post' });
-const inputs = [{ field: 'rate', label: '系数' }, { field: 'amount', label: '门店拿货价' }] as const;
-const fieldCount = computed(() => 1 + tiers.value.length * inputs.length);
+const priceFields = (amount: string) => [{ field: 'rate', label: '系数' }, { field: 'amount', label: amount }] as const;
+const guideFields = priceFields('金额');
+const tierFields = priceFields('门店拿货价');
+const priceColumns = computed(() => [
+  { key: 'guide', name: '指导价', inputs: guideFields, priceCoefficient: props.guideRate, available: props.guideRate != null },
+  ...tiers.value.map(tier => ({ ...tier, inputs: tierFields, available: canFollow(tier) })),
+]);
+const fieldCount = computed(() => priceColumns.value.length * guideFields.length);
 const dirty = computed(() => rows.value.filter(row => writable(row) &&
   Object.keys(row.prices).some(key => changed(row, key))));
 const batchIds = computed(() => rows.value.filter(r => props.canBatch(r.product)).map(r => r.product.id));
@@ -202,7 +208,7 @@ async function revealError() {
   }
   await nextTick();
   const row = visible.value.findIndex(r => String(r.product.id) === id);
-  const column = key === 'guide' ? 0 : 1 + 2 * tiers.value.findIndex(level => level.key === key);
+  const column = priceColumns.value.findIndex(level => level.key === key) * guideFields.length;
   await move(row, column);
 }
 // Keep one highlight across the body and affixed header without rerendering the price editors.
@@ -284,11 +290,11 @@ const referenceColumns = [
   { colKey: 'photo', title: 'photoTitle', align: 'center', fixed: 'left' },
   { colKey: 'product', title: '大板名称 / 商品ID', fixed: 'left' },
   { colKey: 'slab', title: '大板编号 / 尺寸', fixed: 'left' },
-  { colKey: 'reference', title: '成本/指导价', align: 'center' },
+  { colKey: 'cost', title: '成本价', align: 'center' },
 ].map(col => ({ ...col, className: 'sheet-text sheet-reference' }));
 const columns = computed(() => [
   ...referenceColumns,
-  ...tiers.value.map(level => ({ colKey: level.key, title: level.name, align: 'center', className: 'sheet-text' })),
+  ...priceColumns.value.map(level => ({ colKey: level.key, title: level.name, align: 'center', className: 'sheet-text' })),
   { colKey: 'actions', title: '操作', align: 'center', fixed: 'right', className: 'sheet-text', width: 56, attrs: { style: { minWidth: '56px' } } },
 ]);
 
@@ -405,34 +411,20 @@ onUnmounted(() => {
                   <span>{{ dimensions(row.product) }} · {{ area(row.product) }}</span>
                 </div>
               </template>
-              <template #reference="{ row, rowIndex }">
-                <div class="number">
-                  <div class="cost-line">
-                    <span>成：</span>
-                    <span v-if="row.cost != null" class="cost-value">{{ display(row.cost) }}</span>
-                    <span v-else class="cost-missing" title="成本价未填写">未填写</span>
-                  </div>
-                  <span>指：</span>
-                  <SheetCell :key="row.product.id + '-guide'" class="guide-value"
-                    :row="firstRow + rowIndex" :column="0" :columns="fieldCount" :rows="visible.length"
-                    hint="指导价" :label="row.product.id + ' 指导价'" :value="row.prices.guide.amount"
-                    :dirty="changed(row, 'guide')" :readonly="locked(row)" :error="errorFor(row, 'guide')"
-                    @write="edit(row, 'guide', 'amount', $event)" @leave="restoreBlank(row, 'guide')" @move="move" />
-                  <PriceSourceToggle :source="row.prices.guide.source" :available="guideRate != null" :readonly="locked(row)"
-                    @toggle="togglePrice(row, 'guide', guideRate)" />
-                  <span v-if="errorFor(row, 'guide')" class="sheet-error" role="alert">{{ errorFor(row, 'guide') }}</span>
-                </div>
+              <template #cost="{ row }">
+                <span v-if="row.cost != null" class="cost-value">{{ display(row.cost) }}</span>
+                <span v-else class="cost-missing" title="成本价未填写">未填写</span>
               </template>
-              <template v-for="(level, index) in tiers" :key="level.key" #[level.key]="{ row, rowIndex }">
-                <div class="price-pair">
-                  <SheetCell v-for="(input, offset) in inputs" :key="row.product.id + level.key + input.field"
-                    :row="firstRow + rowIndex" :column="1 + index * inputs.length + offset"
+              <template v-for="(level, index) in priceColumns" :key="level.key" #[level.key]="{ row, rowIndex }">
+                <div class="price-pair" :data-price="level.key">
+                  <SheetCell v-for="(input, offset) in level.inputs" :key="row.product.id + level.key + input.field"
+                    :row="firstRow + rowIndex" :column="index * level.inputs.length + offset"
                     :columns="fieldCount" :rows="visible.length"
                     :hint="input.label" :value="row.prices[level.key][input.field]"
                     :label="row.product.id + ' ' + level.name + '，' + input.label"
                     :dirty="changed(row, level.key)" :readonly="locked(row)" :error="errorFor(row, level.key)"
                     @write="edit(row, level.key, input.field, $event)" @leave="restoreBlank(row, level.key)" @move="move" />
-                  <PriceSourceToggle :source="row.prices[level.key].source" :readonly="locked(row)" :available="canFollow(level)"
+                  <PriceSourceToggle :source="row.prices[level.key].source" :readonly="locked(row)" :available="level.available"
                     @toggle="togglePrice(row, level.key, level.priceCoefficient)" />
                   <span v-if="errorFor(row, level.key)" class="sheet-error" role="alert">{{ errorFor(row, level.key) }}</span>
                 </div>
@@ -533,26 +525,8 @@ onUnmounted(() => {
 .grid-box :deep(.sheet-text) { font: var(--td-font-body-small); white-space: nowrap; }
 .grid-box :deep(.sheet-reference) { color: var(--td-text-color-secondary); }
 .grid-box .identity strong { font: var(--td-font-mark-small); color: var(--td-text-color-primary); }
-.number {
-  display: grid;
-  grid-template-columns: 2em 84px 22px;
-  align-items: center;
-  column-gap: var(--td-comp-margin-xs);
-  width: max-content;
-  margin-inline: auto;
-}
-.cost-line {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-.cost-line > :last-child { text-align: right; padding-right: var(--td-comp-paddingLR-s); }
+.cost-value { display: inline-block; min-width: 6em; text-align: right; }
 .cost-missing { color: var(--td-error-color); }
-.number .guide-value {
-  height: var(--td-comp-size-xs);
-  padding-block: calc((var(--td-comp-size-xs) - var(--td-line-height-body-small)) / 2);
-}
-.number .guide-value:not(.dirty):not(:focus) { color: var(--td-text-color-secondary); }
 .price-pair {
   display: grid;
   grid-template-columns: 61px 92px 22px;

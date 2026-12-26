@@ -88,11 +88,12 @@ function sheet(page: Page) {
   const row = board.getByRole('row', { name: /四级价格大板/ });
   return {
     board, row,
-    guide: row.getByLabel('99601 指导价'),
-    guideSource: row.locator('.number .price-source-badge'),
+    guide: row.getByLabel('99601 指导价，金额'),
+    guideRate: row.getByLabel('99601 指导价，系数'),
+    guideSource: row.locator('[data-price="guide"] .price-source-badge'),
     rate: row.getByLabel('99601 4级合伙人，系数'),
     amount: row.getByLabel('99601 4级合伙人，门店拿货价'),
-    levelSource: row.locator('.price-pair .price-source-badge'),
+    levelSource: row.locator('[data-price="level_4"] .price-source-badge'),
     save: board.getByRole('button', { name: '保存', exact: true }),
   };
 }
@@ -229,11 +230,11 @@ test('无成本大板不开放旧编辑器，零成本仍可按系数保存零�
   const state = await setup(page, 'enabled');
   Object.assign(state.product, { sourceStatus: 'warehouse', costPrice: null, guidePrice: null, guidePriceCoefficient: 2 });
   await page.reload();
-  const { row, guide, rate, amount, save } = sheet(page);
+  const { row, guideRate, guide, rate, amount, save } = sheet(page);
   await expect(row.locator('.cost-missing')).toHaveText('未填写');
   await expect(row.getByText('定价', { exact: true })).toHaveCount(0);
   await expect(row.locator('[contenteditable="plaintext-only"], input:not([type="checkbox"])')).toHaveCount(0);
-  for (const field of [guide, rate, amount]) await expect(field).toHaveAttribute('aria-readonly', 'true');
+  for (const field of [guideRate, guide, rate, amount]) await expect(field).toHaveAttribute('aria-readonly', 'true');
   expect(state.saves).toHaveLength(0);
   state.product.costPrice = 0;
   await page.reload();
@@ -299,7 +300,7 @@ test('停用门店级别不展示历史价格且保存不提交停用级别', as
   }], false);
   const { board, row, guide, save } = sheet(page);
   await expect(board).not.toContainText('4级合伙人');
-  await expect(row.locator('.price-pair')).toHaveCount(0);
+  await expect(row.locator('[data-price^="level_"]')).toHaveCount(0);
   await guide.fill('2100');
   await save.click();
   await expect.poll(() => state.saves.length).toBe(1);
@@ -313,12 +314,14 @@ test('历史大板指导价保留手工价，确认恢复跟随后重新计算�
     route.fulfill({ json: { code: 0, data: { priceCoefficient: 2 } } }),
   );
   await page.reload();
-  const { guide, guideSource, save } = sheet(page);
+  const { guide, guideRate, guideSource, save } = sheet(page);
+  await expect(guideRate).toHaveText('6.00');
   await expect(guide).toHaveText('2,700.00');
   await expect(guideSource).toHaveText('手');
   await guideSource.click();
   await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
   await expect(guide).toHaveText('900.00');
+  await expect(guideRate).toHaveText('2.00');
   await save.click();
   await expect.poll(() => state.saves.length).toBe(1);
   expect(state.saves[0]).toMatchObject({ guidePriceSource: 'auto', guidePriceCoefficient: 2, guidePrice: 900 });
@@ -327,6 +330,7 @@ test('历史大板指导价保留手工价，确认恢复跟随后重新计算�
   await expect(guideSource).toHaveText('跟');
   await guide.fill('1350');
   await guide.blur();
+  await expect(guideRate).toHaveText('3.00');
   await expect(guideSource).toHaveText('手');
   await save.click();
   await expect.poll(() => state.saves.length).toBe(2);
@@ -340,11 +344,12 @@ test('手填金额优先于反算系数，改另一栏及刷新后不覆盖', as
   }]);
   state.product.costPrice = 1300;
   await page.reload();
-  const { row, guide, rate, amount, save } = sheet(page);
+  const { row, guideRate, guide, rate, amount, save } = sheet(page);
   for (const cell of [guide, amount]) {
     await cell.fill('1500');
     await cell.blur();
   }
+  await expect(guideRate).toHaveText('1.15');
   await expect(rate).toHaveText('1.15');
   await expect(row).not.toContainText('约');
   await save.click();
@@ -356,6 +361,7 @@ test('手填金额优先于反算系数，改另一栏及刷新后不覆盖', as
   Object.assign(state.product, state.saves[0]);
   await page.reload();
   for (const cell of [guide, amount]) await expect(cell).toHaveText('1,500.00');
+  await expect(guideRate).toHaveText('1.15');
   await expect(rate).toHaveText('1.15');
   await expect(row).not.toContainText('约');
   await rate.fill('1.20');
@@ -373,7 +379,7 @@ test('大板指导价和门店级别价反算系数舍入为零时仍显示保�
   const state = await setup(page, 'enabled');
   Object.assign(state.product, { costPrice: 2000, guidePriceCoefficient: 3, guidePrice: 6000 });
   await page.reload();
-  const { row, board, guide, rate, amount, save } = sheet(page);
+  const { row, board, guideRate, guide, rate, amount, save } = sheet(page);
   await guide.fill('2');
   await guide.blur();
   await save.click();
@@ -398,17 +404,18 @@ test('大板指导价和门店级别价反算系数舍入为零时仍显示保�
   expect(batches).toEqual([{ cost: 2000, mode: 'amount', guide: 2, levels: { 4: 2 } }]);
   await page.reload();
   for (const cell of [guide, amount]) await expect(cell).toHaveText('2.00');
+  await expect(guideRate).toHaveText('0.00');
   await expect(rate).toHaveText('0.00');
   await expect(row).not.toContainText('约');
 });
 
 test('大板价格与系数删除末位后可继续输入小数', async ({ page }) => {
   await setup(page, 'enabled');
-  const { guide, rate, amount } = sheet(page);
+  const { guideRate, guide, rate, amount } = sheet(page);
   // Playwright sends VK_DELETE (46) even for Shift+NumpadDecimal. Use Num Lock's VK_DECIMAL for Chromium.
   const keyboard = await page.context().newCDPSession(page);
   const decimal = { code: 'NumpadDecimal', key: '.', windowsVirtualKeyCode: 110, location: 3, isKeypad: true };
-  for (const cell of [guide, rate, amount]) {
+  for (const cell of [guideRate, guide, rate, amount]) {
     for (const key of ['.', 'NumpadDecimal']) {
       await cell.fill('52');
       await cell.press('End');

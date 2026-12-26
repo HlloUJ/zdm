@@ -598,8 +598,9 @@ test('restores the saved manual slab guide price independently of the current co
   await page.goto('/supply-chain/slab-pricing');
   const slabRow = page.getByRole('row', { name: /宝格丽黑大板/ });
   await expect(slabRow.locator('.cost-value')).toHaveText('2,000.00');
-  await expect(slabRow.getByLabel('32 指导价')).toHaveText('100.00');
-  await expect(slabRow.locator('.number .price-source-badge')).toHaveText('手');
+  await expect(slabRow.getByLabel('32 指导价，金额')).toHaveText('100.00');
+  await expect(slabRow.getByLabel('32 指导价，系数')).toHaveText('0.05');
+  await expect(slabRow.locator('[data-price="guide"] .price-source-badge')).toHaveText('手');
 });
 
 test('shows only assigned slab tabs and operations', async ({ page }) => {

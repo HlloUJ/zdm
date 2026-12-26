@@ -59,11 +59,11 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   }
   await query.clear();
   await board.getByText('缺价大板 1').click();
-  const amount = board.locator('[data-row="0"][data-field="2"]');
+  const amount = board.getByLabel('1102 A级门店，门店拿货价');
   await amount.fill('2730');
   await amount.press('Tab');
-  await expect(board.locator('[data-row="0"][data-field="3"]')).toBeFocused();
-  await expect(board.locator('[data-row="0"][data-field="1"]')).toHaveText('1.40');
+  await expect(board.locator('[data-row="0"][data-field="4"]')).toBeFocused();
+  await expect(board.locator('[data-row="0"][data-field="2"]')).toHaveText('1.40');
   await board.getByLabel('查看商品详情 1102').click();
   const drawer = page.locator('.t-drawer--open');
   await expect(drawer).toContainText('商品详情');
@@ -82,7 +82,7 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   await expect(header).toContainText('操作');
   await expect(header).toHaveCSS('border-inline-end-width', '0px');
   await query.fill('1101');
-  await board.locator('[data-field="0"]').fill('4095');
+  await board.getByLabel('1101 指导价，金额').fill('4095');
   await query.clear();
   await page.keyboard.press('Escape');
   await expect(board).not.toHaveClass(/expanded/);
@@ -101,12 +101,47 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   expect(writes.map(write => write.id)).toEqual([1102, 1101, 1101]);
 });
 
+test('成本价单列只读，指导价和门店价按系数、金额、来源排列，允许单独保存指导价', async ({ page }) => {
+  const writes = await setup(page);
+  const board = page.locator('.sheet-board');
+  await expect(board.locator('thead th').filter({ hasText: /^(成本价|指导价|A级门店|B级门店)$/ }))
+    .toHaveText(['成本价', '指导价', 'A级门店', 'B级门店']);
+  const row = board.getByRole('row', { name: /罗马洞石/ });
+  const cost = row.getByRole('cell', { name: '1,950.00', exact: true });
+  await expect(cost).toHaveCount(1);
+  await expect(cost.locator('input, button, [contenteditable]')).toHaveCount(0);
+  await expect(row).not.toContainText(/成[：:]|指[：:]/);
+  const group = row.locator('[data-price="guide"]');
+  const rate = group.getByLabel('1102 指导价，系数');
+  const amount = group.getByLabel('1102 指导价，金额');
+  await expect(group.getByRole('textbox')).toHaveCount(2);
+  await expect(group.getByRole('button')).toHaveText('手');
+  await rate.fill('2.10');
+  await rate.press('Tab');
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveText('4095.00');
+  await amount.fill('4290');
+  await amount.press('Tab');
+  await expect(row.getByLabel('1102 A级门店，系数')).toBeFocused();
+  await expect(rate).toHaveText('2.20');
+  await expect(amount).toHaveText('4,290.00');
+  await board.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(board.locator('.unsaved')).toBeEmpty();
+  expect(writes).toEqual([{ id: 1102, body: {
+    costPrice: 1950, guidePriceCoefficient: 2.2, guidePrice: 4290, guidePriceSource: 'manual',
+  } }]);
+  await expect(board.getByText('缺价大板 1')).toBeVisible();
+  await page.reload();
+  await expect(rate).toHaveText('2.20');
+  await expect(amount).toHaveText('4,290.00');
+});
+
 test('可定价大板的名称和商品 ID 只展示信息，悬浮或点击均不打开编辑页', async ({ page }) => {
   const writes = await setup(page);
   const board = page.locator('.sheet-board');
   const product = board.locator('[data-product="1102"]');
   const id = product.getByText('商品ID 1102', { exact: true });
-  await expect(board.getByLabel('1102 指导价')).toBeEditable();
+  await expect(board.getByLabel('1102 指导价，金额')).toBeEditable();
   for (const field of [product.getByText('罗马洞石', { exact: true }), id]) {
     await field.hover();
     await expect(product.locator('a, button, [role="button"], [tabindex]')).toHaveCount(0);
@@ -141,8 +176,10 @@ test('缺少指导价时只提交已填门店级别，不重写原有跟随价',
 test('同一范围同时具有查看和定价权限才能修改，批量权限独立', async ({ page }) => {
   await setup(page, ['pending.view', 'priced.view', 'pending.price'].map(grant => 'supply-chain.slab-pricing.' + grant));
   const rows = page.locator('.sheet-board tbody tr');
-  await expect(rows.first().locator('.guide-value')).toHaveAttribute('aria-readonly', 'false');
-  await expect(rows.last().locator('.guide-value')).toHaveAttribute('aria-readonly', 'true');
+  for (const label of ['指导价，系数', '指导价，金额']) {
+    await expect(rows.first().getByLabel(label)).toHaveAttribute('aria-readonly', 'false');
+    await expect(rows.last().getByLabel(label)).toHaveAttribute('aria-readonly', 'true');
+  }
   await expect(rows.last().locator('.price-source-badge').first()).toBeDisabled();
   await expect(rows.last().getByText('定价', { exact: true })).toHaveCount(0);
   await expect(page.locator('.sheet-board .t-checkbox')).toHaveCount(0);
@@ -150,8 +187,8 @@ test('同一范围同时具有查看和定价权限才能修改，批量权限�
 
 test('跨页录入再返回原单元格保留草稿，留空恢复原价', async ({ page }) => {
   const writes = await setup(page, ['all'], 11);
-  const last = page.locator('[data-row="9"][data-field="0"]');
-  const next = page.locator('[data-row="10"][data-field="0"]');
+  const last = page.locator('[data-row="9"][data-field="1"]');
+  const next = page.locator('[data-row="10"][data-field="1"]');
   await last.fill('4800');
   await last.press('Enter');
   await expect(next).toBeFocused();
