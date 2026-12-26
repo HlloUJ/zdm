@@ -17,11 +17,12 @@ export type Preview = {
 export type Change = Preview & { time: string; note: string; by: string }
 export type Sku = {
   id: string; name: string; spec: string; unit: string; kind: string; image: string
+  productId?: string; specId?: string
   supplier: string; warehouses: string[]; bins: Bin[]; history: Change[]
 }
 const stone = '福建石材厂'
 const metal = '泉州五金厂'
-function sku(id:string, name:string, spec:string, unit:string, image:string, supplier:string,
+export function sku(id:string, name:string, spec:string, unit:string, image:string, supplier:string,
   [home, stored, supplied]:number[]):Sku {
   const warehouses = ['装点猫中心仓', supplier + '仓库']
   // An owner may keep goods in either warehouse, including a new combination created on receipt.

@@ -1,8 +1,8 @@
 {
   "browser": "151.0.7922.34",
   "viewport": [
-    1758,
-    866
+    1745,
+    860
   ],
   "otherViewports": [
     [
@@ -26,6 +26,7 @@
   "locale": "zh-CN",
   "shots": [
     "list-finished",
-    "list-parts"
+    "list-parts",
+    "list-narrow"
   ]
 }

@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { AdminListPage, adminFeedback } from '@/components/foundation'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
 import AdminTopNav from './AdminTopNav.vue'
 import AdminSideMenu from './AdminSideMenu.vue'
+import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import ActionForm from './ActionForm.vue'
-import { examples, count, type Sku, type Change } from './model'
+import { listExamples } from './listData'
+import { count, type Sku, type Change } from './model'
 import { pageFor } from './inventoryPages'
 
-const products = ref(examples())
+const products = ref(listExamples())
 const page = shallowRef(pageFor(window.location.hash))
-const searches = ref({ '#finished': '', '#parts': '' })
+const newView = () => ({ draft: {} as FilterValues, applied: {} as FilterValues, current: 1, pageSize: 10 })
+const views = reactive({ '#finished': newView(), '#parts': newView() })
+const view = computed(() => views[page.value.path])
+const filters: ListFilter[] = [
+  { key: 'product', label: '商品', searchScope: '商品名称/ID' },
+  { key: 'spec', label: '规格', searchScope: '规格名称/ID' },
+]
 const modal = shallowRef<{ p: Sku; action: '入库' | '出库' } | null>(null)
 const resetting = ref(false)
 function navigate() {
@@ -23,10 +31,27 @@ window.addEventListener('hashchange', navigate)
 onBeforeUnmount(() => window.removeEventListener('hashchange', navigate))
 
 const rows = computed(() => {
-  const q = searches.value[page.value.path].trim().toLowerCase()
+  const { product, spec } = view.value.applied
+  const match = (field: string | number | undefined, name: string, id: string) => {
+    const q = String(field ?? '').trim().toLowerCase()
+    return !q || name.toLowerCase().includes(q) || id.includes(q)
+  }
   return products.value.filter(p => p.kind === page.value.kind
-    && [p.name, p.spec, p.id, p.kind].join(' ').toLowerCase().includes(q))
+    && match(product, p.name, p.productId) && match(spec, p.spec, p.specId))
 })
+function search() {
+  view.value.applied = { ...view.value.draft }
+  view.value.current = 1
+}
+function clearQuery() {
+  view.value.draft = {}
+  search()
+}
+function changePage(info: {current: number; pageSize: number}) {
+  const state = view.value
+  state.current = info.pageSize === state.pageSize ? info.current : 1
+  state.pageSize = info.pageSize
+}
 const columns = [
   { colKey: 'product', title: '商品信息', width: '32%' },
   { colKey: 'spec', title: '销售规格', width: '28%' },
@@ -34,15 +59,20 @@ const columns = [
   { colKey: 'operation', title: '操作', width: '23%' },
 ].map(col => ({ ...col, align: 'left' as const }))
 const table = computed(() => ({
-  data: rows.value, columns, rowKey: 'id', tableLayout: 'fixed' as const, hover: true,
+  data: rows.value, columns, rowKey: 'specId', tableLayout: 'fixed' as const, hover: true,
+  // Reserve the query and pager area. Align the initial viewport with a complete row.
+  maxHeight: 'var(--stock-view-height)',
+  pagination: { current: view.value.current, pageSize: view.value.pageSize,
+    pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
 function finished(p: Sku, change: Change) {
   modal.value = null
   adminFeedback.success(p.name + change.action + '成功，库存合计 ' + count(p))
 }
 function reset() {
-  products.value = examples()
-  searches.value = { '#finished': '', '#parts': '' }
+  products.value = listExamples()
+  views['#finished'] = newView()
+  views['#parts'] = newView()
   resetting.value = false
   window.scrollTo({ top: 0 })
 }
@@ -54,26 +84,15 @@ function reset() {
     <div class="admin-shell">
       <AdminSideMenu :active-menu="page.path" />
       <main class="page zdm-admin-responsive-page stock-page">
-        <AdminListPage :table-props="table">
-          <template #topContent>
-            <div class="stock-tools">
-              <div class="list-filters">
-                <h1>{{page.label}}</h1>
-                <div class="stock-lookup">
-                  <t-input v-model="searches[page.path]" placeholder="请输入商品名称、规格、编号或类型" aria-label="搜索商品" clearable>
-                    <template #prefix-icon><t-icon name="search" /></template>
-                  </t-input>
-                </div>
-              </div>
-              <div class="sample-tools">
-                <span>模拟数据</span>
-                <t-link href="#" theme="default" @click.prevent="resetting=true">
-                  <template #prefix-icon><t-icon name="refresh" /></template>重置体验
-                </t-link>
-              </div>
+        <AdminListPage :key="page.path" v-model:filter-values="view.draft" :filters="filters" :table-props="table"
+          @search="search" @reset="clearQuery" @page-change="changePage">
+          <template #product="{row}"><Product :p="row" /></template>
+          <template #spec="{row}">
+            <div>{{row.spec}}</div>
+            <div class="sku-code stock-id" :data-spec-id="row.specId">
+              规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
             </div>
           </template>
-          <template #product="{row}"><Product :p="row" /></template>
           <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
           <template #operation="{row}">
             <div class="list-actions" :data-actions="row.id">
@@ -86,10 +105,16 @@ function reset() {
           </template>
           <template #empty>
             <t-empty description="没有找到对应商品">
-              <template #action><t-link theme="primary" href="#" @click.prevent="searches[page.path]=''">清空搜索</t-link></template>
+              <template #action><t-link theme="primary" href="#" @click.prevent="clearQuery">清空查询条件</t-link></template>
             </t-empty>
           </template>
         </AdminListPage>
+        <div class="sample-tools">
+          <span>模拟数据</span>
+          <t-link href="#" theme="default" @click.prevent="resetting=true">
+            <template #prefix-icon><t-icon name="refresh" /></template>重置体验
+          </t-link>
+        </div>
       </main>
     </div>
   </div>
@@ -100,18 +125,29 @@ function reset() {
 </template>
 
 <style scoped>
-.list-filters, .list-actions {
+.stock-page { --stock-view-height: max(265px, calc(100vh - 337px)); }
+@supports (height: round(down, 10px, 1px)) {
+  /* The native header is 47px. Narrow rows use another line for each ID. */
+  .stock-page {
+    --row-height: 73px;
+    --reserved-height: 384px;
+    --stock-view-height: calc(47px + round(down, max(219px, 100vh - var(--reserved-height)), var(--row-height)));
+  }
+  @media (max-width: 1100px) {
+    .stock-page { --row-height: 89px; }
+  }
+  @media (max-width: 991px) {
+    .stock-page { --reserved-height: 466px; }
+  }
+}
+.list-actions {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: var(--td-comp-margin-l);
 }
-.list-filters { flex-wrap: wrap; gap: var(--td-comp-margin-xxl); }
-.list-filters h1 { color: var(--td-text-color-primary); font: var(--td-font-title-large); }
-.stock-lookup { width: 300px; max-width: 100%; }
+.sample-tools { justify-content: flex-end; margin-top: var(--td-comp-margin-l); }
 @media (max-width: 1210px) {
-  .list-filters { gap: var(--td-comp-margin-l); }
-  .stock-lookup { width: 270px; }
   .list-actions { gap: var(--td-comp-margin-s); }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import type {Sku} from './model'
 defineProps<{p:Sku; details?:boolean; compact?:boolean}>()
 </script>
@@ -7,7 +8,11 @@ defineProps<{p:Sku; details?:boolean; compact?:boolean}>()
     <img :src="p.image" :alt="p.name" draggable="false">
     <div>
       <strong>{{p.name}}</strong>
-      <div class="sku-code">{{compact?p.spec:(details ? p.spec : p.kind)+' · '+p.id}}</div>
+      <div v-if="p.productId && !details" class="sku-code stock-id" :data-product-id="p.productId">
+        商品ID：<span class="stock-id-value">{{p.productId}}<ProductIdCopy kind="商品" :value="p.productId" /></span>
+      </div>
+      <div v-else-if="p.specId && details" class="sku-code">{{p.spec}} · 规格ID：{{p.specId}}</div>
+      <div v-else class="sku-code">{{compact?p.spec:(details ? p.spec : p.kind)+' · '+p.id}}</div>
     </div>
   </div>
 </template>
