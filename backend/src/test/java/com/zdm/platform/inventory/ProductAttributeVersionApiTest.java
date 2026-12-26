@@ -230,8 +230,11 @@ class ProductAttributeVersionApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.templateRevision").value(2))
         .andExpect(jsonPath("$.data.attributeTemplateSnapshot[0].attributeId").value(53))
         .andExpect(jsonPath("$.data.attributes[0].attributeName").value("历史数字"));
-    identity("admin");jdbc.update("UPDATE "+scope+"_products SET operations_deleted=FALSE WHERE id=?",id);
-    mvc.perform(get(endpoint(scope)+"/{id}",id)).andExpect(status().isOk()).andExpect(jsonPath("$.data.templateVersionId").value(99011));
+    jdbc.update("UPDATE " + scope + "_products SET source_status='selling', operations_deleted=FALSE WHERE id=?", id);
+    identity("admin");
+    mvc.perform(get(endpoint(scope) + "/{id}", id)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.effectiveStatus").value("selling"))
+        .andExpect(jsonPath("$.data.templateVersionId").value(99011));
   }
   @ParameterizedTest @ValueSource(strings={"finished","accessory"})
   void requiresAccessiblePublishedCategoryVersionAndExactRevision(String scope) throws Exception {

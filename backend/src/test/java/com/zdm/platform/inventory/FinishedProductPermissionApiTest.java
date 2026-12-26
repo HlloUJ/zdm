@@ -67,14 +67,14 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
   @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
   @Test void listQueriesDoNotGrowWithProductCount() {
-    identity("all", "warehouse.view");
-    jdbc.update("INSERT INTO finished_products (id,name,status,created_by_account_id) VALUES (99001,'商品一','warehouse',1)");
+    identity("all", "selling.view");
+    jdbc.update("INSERT INTO finished_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES (99001,'商品一','warehouse','selling',3,1)");
     long beforeSingle = selectCount();
     assertThat(products.listWithDetails()).extracting(FinishedProduct::getId).contains(99001L);
     long singleQueries = selectCount() - beforeSingle;
 
-    jdbc.update("INSERT INTO finished_products (id,name,status,created_by_account_id) VALUES "
-        + "(99002,'商品二','warehouse',1),(99003,'商品三','warehouse',1)");
+    jdbc.update("INSERT INTO finished_products (id,name,status,source_status,total_stock,created_by_account_id) VALUES "
+        + "(99002,'商品二','warehouse','selling',3,1),(99003,'商品三','warehouse','selling',3,1)");
     sqlSession.clearCache();
     long beforeThree = selectCount();
     assertThat(products.listWithDetails()).extracting(FinishedProduct::getId).contains(99001L, 99002L, 99003L);
@@ -151,7 +151,10 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     identity("all", "operation-log.view");
     mvc.perform(get("/api/admin/finished-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     identity("all", "warehouse.view", "selling.view");
-    mvc.perform(get("/api/admin/finished-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(3));
+    mvc.perform(get("/api/admin/finished-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
+        .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.containsInAnyOrder(99002,99003)));
+    identity("all", "warehouse.view", "sold-out.view", "all.view");
+    mvc.perform(get("/api/admin/finished-products")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
   }
 
   @Test void scopedUpdatesPersistOnlyAllowedFieldsAndKeepAccurateLogs() throws Exception {
@@ -185,7 +188,9 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
     String storedDetail = jdbc.queryForObject("SELECT detail FROM finished_products WHERE id=?", String.class, id);
     assertThat(storedDetail).contains("media:" + image, "media:" + video).doesNotContain("/api/open/media/");
     var mediaReferences = jdbc.queryForList("SELECT field_key,media_id FROM media_references WHERE business_domain='FINISHED_PRODUCT' AND business_id=? ORDER BY field_key", id);
-    ObjectNode request = (ObjectNode) operationRecord(id);
+    assertThat(operationRecord(id)).isNull();
+    fullIdentity("supply-chain");
+    ObjectNode request = (ObjectNode) data(mvc.perform(get("/api/admin/finished-products/pricing/{id}", id)));
     request.put("name", "夹带名称").put("detail", "<p>夹带详情</p>").put("totalStock", 999);
     ((ObjectNode) request.path("variants").get(0)).put("stock", 999);
     ((ObjectNode) request.path("guidePrices").get(0)).put("priceCoefficient", 3).put("price", 30).put("priceSource", "manual");
@@ -287,6 +292,12 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
       identity("all", state[1] + ".view");
       mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isForbidden());
       identity("all",state[1]+".detail",state[1]+".view");
+      if (!"selling".equals(state[0])) {
+        mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isForbidden());
+        fullIdentity("admin");
+        mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isForbidden());
+        continue;
+      }
       JsonNode detail = data(mvc.perform(get("/api/admin/finished-products/{id}", id)));
       assertThat(detail.path("id").asLong()).isEqualTo(id);
       assertThat(detail.path("variants").size()).isEqualTo(1);
@@ -294,22 +305,22 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
       identity("all", "warehouse.view", "selling.detail");
       mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isForbidden());
     }
-    jdbc.update("UPDATE finished_products SET status='warehouse', source_status='warehouse' WHERE id=?", id);
+    jdbc.update("UPDATE finished_products SET status='warehouse', source_status='selling' WHERE id=?", id);
     sqlSession.clearCache();
-    identity("self", "warehouse.view", "warehouse.detail");
+    identity("self", "selling.view", "selling.detail");
     mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isOk())
         .andExpect(jsonPath("$.data.sourceUnavailable").value(false));
     jdbc.update("UPDATE finished_products SET source_status='purged' WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isBadRequest());
-    jdbc.update("UPDATE finished_products SET source_status='warehouse',created_by_account_id=2 WHERE id=?", id);
+    jdbc.update("UPDATE finished_products SET source_status='selling',created_by_account_id=2 WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isBadRequest());
     for (String client : List.of("supply-chain", "store", "supplier")) {
       fullIdentity(client);
       mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isForbidden());
     }
-    identity("all", "warehouse.view", "warehouse.detail");
+    identity("all", "selling.view", "selling.detail");
     jdbc.update("UPDATE finished_products SET operations_deleted=1 WHERE id=?", id);
     sqlSession.clearCache();
     mvc.perform(get("/api/admin/finished-products/{id}", id)).andExpect(status().isOk());
@@ -1200,11 +1211,13 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
   @Test void sourcePublicationAndCostStayVisibleAcrossSupervisionAndRepublication() throws Exception {
     var product = sourceFixture("平台发布","warehouse");
     long id = product.path("id").asLong(), sku = product.path("variants").get(0).path("id").asLong();
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     sourceStatus(id,"selling");
     assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("selling");
     sourceStatus(id,"offShelf");
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     updateCostOutsideEditor(id,sku,30);
     sourceStatus(id,"recycle"); sourceStatus(id,"warehouse");
     sourceStatus(id,"selling");
@@ -1242,7 +1255,8 @@ class FinishedProductPermissionApiTest extends SpringContainerTestSupport {
   @Test void importedProductsAlwaysEnterSourceWarehouseEvenWhenRequestAsksToPublish() throws Exception {
     ObjectNode created=sourceFixture("接口获取","selling");long id=created.path("id").asLong();
     assertThat(created.path("sourceStatus").asText()).isEqualTo("warehouse");
-    assertThat(operationRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
+    assertThat(operationRecord(id)).isNull();
+    assertThat(sourceRecord(id).path("effectiveStatus").asText()).isEqualTo("warehouse");
     sourceStatus(id,"selling");assertThat(operationRecord(id)).isNotNull();
   }
   @Test void soldOutEditingPreservesStatusStockAndOmittedSwitch() throws Exception {
