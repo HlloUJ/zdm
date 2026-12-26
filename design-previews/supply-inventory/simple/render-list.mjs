@@ -179,11 +179,205 @@ async function layout(label){
   }
   assert.equal(await el('.stock-page tbody [aria-expanded],.stock-page [data-stock],.stock-page .stock-breakdown').count(),0)
   assert.equal(await el('.stock-page').getByText('变更货主',{exact:true}).count(),0)
-  assert.equal(await el('[data-actions] .t-is-disabled').filter({hasText:'详情'}).count(),n)
+  assert.equal(await el('[data-actions] .t-is-disabled').filter({hasText:'详情'}).count(),0)
+  assert.equal(await el('[data-actions] a[data-detail][href]').filter({hasText:'详情'}).count(),n)
   assert.ok((await el('[data-total]').evaluateAll(els=>els.map(e=>e.dataset.total))).every(id=>id[0]===(label===finished?'C':'P')))
 }
+const stockView=(kind,spec,view)=>url+'#'+kind+'/'+spec+'/'+view
+const firstId='299661244026', partId='299663455306'
+const details=el('.detail-record')
+async function showDetail(kind,id,mode) {
+  await page.goto(stockView(kind,id,mode))
+  await el('[data-design="'+mode+'"][data-spec="'+id+'"]').waitFor()
+  await settle()
+}
+async function detailShot(name) {
+  await settle()
+  const viewport=page.viewportSize()
+  const height=await page.evaluate(()=>document.querySelector('.t-drawer')?innerHeight:document.documentElement.scrollHeight)
+  await page.setViewportSize({width:viewport.width,height})
+  await settle()
+  await page.waitForFunction(()=>!document.querySelector('.t-message,.t-dialog'))
+  await page.evaluate(()=>window.scrollTo(0,0))
+  await page.screenshot({path:fileURLToPath(new URL(name+'.png',dir)),animations:'disabled'})
+  shotSizes[name]=[viewport.width,height]
+  shots.push(name)
+  console.log(name,height,await details.locator('[data-order]').count())
+  await page.setViewportSize(viewport)
+  await settle()
+}
+
+const assertSums=async (totals,expected=totals[1])=>{
+  const summary=await details.locator('[data-balance]').allInnerTexts()
+  assert.deepEqual(summary.map(Number),totals)
+  const quantities=await details.locator('[data-order-qty]').allInnerTexts()
+  assert.equal(quantities.reduce((n,q)=>n+Number(q),0),expected)
+  const orders=await details.locator('[data-order]').evaluateAll(els=>els.map(e=>e.dataset.order))
+  assert.equal(new Set(orders).size,quantities.length)
+  for (const number of orders) assert.match(number,/^XS\d{13}$/)
+}
+async function checkView() {
+  const stats=await details.evaluate(d=>{
+    const pane=d.closest('.stock-detail-page,.t-drawer__body')
+    const area=pane.getBoundingClientRect()
+    const panel=d.querySelector('.detail-site-panel')
+    return {
+      overflow:d.scrollWidth-d.clientWidth,
+      tableOver:[...d.querySelectorAll('.t-table__content')].map(t=>t.scrollWidth-t.clientWidth),
+      panel:panel ? panel.scrollHeight-panel.clientHeight : 0,
+      clip:[...d.querySelectorAll('td,.detail-site-name,.detail-number,.contact-number')].some(e=>e.clientWidth && e.scrollWidth>e.clientWidth+1),
+      within:area.x>=-1 && area.right<=window.innerWidth+1,
+    }
+  })
+  const mode=await details.getAttribute('data-design')
+  console.log('view',page.viewportSize().width,mode,JSON.stringify(stats))
+  assert.ok(stats.within)
+  assert.equal(stats.overflow,0)
+  assert.equal(stats.panel,0)
+  assert.equal(stats.clip,false)
+  assert.ok(await details.locator('[data-responsible]').count()>0)
+  assert.ok(await details.locator('[data-phone]').count()>0)
+  assert.ok(stats.tableOver.every(n=>n===0))
+}
+async function changeView(n) {
+  await el('[data-design-switch]').click()
+  await el('.t-select__list:visible').getByText(new RegExp('^0'+n)).click()
+  await el('[data-design="'+n+'"]').waitFor()
+  await settle()
+}
+async function reviewDetails(){
+  await page.setViewportSize({width:1745,height:860})
+  for (let mode=1;mode<=5;mode++){
+    await showDetail('finished',firstId,mode)
+    await detailShot('detail-0'+mode)
+    await checkView()
+    await assertSums([35,5,30],mode===3?2:5)
+  }
+  await showDetail('parts',partId,1)
+  await detailShot('detail-parts')
+  await assertSums([80,12,68])
+  await showDetail('finished',firstId,1)
+  const siteButton=details.getByRole('button',{name:'查看福建石材厂仓库地址'})
+  await siteButton.click()
+  const address=el('[data-address]:visible')
+  await address.getByText(/南安市/).waitFor()
+  await settle()
+  await page.screenshot({path:fileURLToPath(new URL('detail-address.png',dir)),animations:'disabled'})
+  shots.push('detail-address')
+  shotSizes['detail-address']=[1745,860]
+  await address.getByText('复制地址').click()
+  const copied=()=>page.evaluate(()=>window.lastId)
+  assert.equal(await copied(),'福建省泉州市南安市水头镇海禾石材园 6 号库')
+  await details.locator('.detail-title').click()
+  await address.waitFor({state:'hidden'})
+  await details.locator('[data-filter="2"]').click()
+  await assertSums([35,5,30],1)
+  assert.match(await details.locator('[data-scope]').innerText(),/福建石材厂仓库 · 装点猫/)
+  assert.equal(await details.locator('[data-responsible]').innerText(),'林晓岚')
+  await details.getByRole('button',{name:'复制林晓岚的电话'}).click()
+  assert.equal(await copied(),'10000007653')
+  await details.getByRole('button',{name:/复制订单号/}).click()
+  const one=await copied()
+  assert.equal(one,await details.locator('[data-order]').getAttribute('data-order'))
+  await details.getByText('全部订单',{exact:true}).click()
+  await assertSums([35,5,30])
+  await changeView(3)
+  await details.getByText('福建石材厂仓库',{exact:true}).click()
+  await assertSums([35,5,30],3)
+  assert.equal(await details.locator('[data-location]').getAttribute('data-location'),'福建石材厂仓库')
+  await changeView(4)
+  await details.getByRole('button',{name:'复制陈雨晴的核对信息'}).click()
+  const msg=await copied()
+  assert.ok(msg.includes('岩板圆餐桌')&&msg.includes(firstId)&&msg.includes('装点猫中心仓')&&msg.includes('福建石材厂仓库'))
+  assert.equal(msg.match(/XS\d{13}/g).length,2)
+  assert.ok(!msg.includes(one))
+  await changeView(5)
+  await details.getByRole('button',{name:'查看装点猫中心仓地址'}).click()
+  await address.getByText(/晋江市/).waitFor()
+  await details.locator('.detail-title').click()
+  await changeView(1)
+  console.log('OK: warehouse scopes, staff group, drawer, copy and selector')
+
+  await showDetail('finished','299655204765',1)
+  await assertSums([8,8,0])
+  assert.ok(await details.locator('[data-balance="available"]').evaluate(e=>e.classList.contains('detail-zero')))
+  await showDetail('parts','299657865353',1)
+  await assertSums([14,0,14])
+  await details.getByText('暂无锁定订单',{exact:true}).waitFor()
+  await showDetail('parts','299660235181',1)
+  await assertSums([3,1,2])
+  assert.equal(await details.locator('[data-phone]').innerText(),'暂未登记')
+  await showDetail('parts','299660235178',1)
+  await assertSums([0,0,0])
+  await details.getByText(/暂无库存/).waitFor()
+  await showDetail('parts',partId,2)
+  await assertSums([80,12,68])
+  assert.equal(await details.locator('[data-grouped="site"] [data-position]').count(),2)
+  await showDetail('parts','299657865352',2)
+  await assertSums([24,4,20])
+  await showDetail('parts','299657865353',2)
+  await assertSums([14,0,14])
+  // P200453 has two owners at the same site and no holds for either owner.
+  assert.equal(await details.locator('[data-location]').count(),1)
+  assert.deepEqual(await details.locator('[data-grouped] [data-position]').allInnerTexts(),['装点猫','泉州五金厂'])
+  assert.equal(await details.getByText('暂无锁定订单',{exact:true}).count(),2)
+  await ready()
+  await open('出库')
+  await source(1)
+  await fill(2)
+  await submit()
+  await el('[data-detail="'+firstId+'"]').click()
+  await details.waitFor()
+  await assertSums([33,5,28])
+  await click('.detail-page-nav','返回列表')
+  await balances(first,[33,5,28])
+  await toPage(2)
+  await el('[data-detail="299652854489"]').click()
+  await details.waitFor()
+  await assertSums([12,3,9])
+  await changeView(2)
+  await click('.detail-page-nav','返回列表')
+  await el('[data-detail="299652854489"]').waitFor()
+  await rowCount(2)
+  await menu(parts)
+  await search('299660235178')
+  await rowCount(1)
+  await open('入库','P200378')
+  await choose('装点猫','泉州五金厂仓库')
+  await fill(7)
+  await submit()
+  await el('[data-detail="299660235178"]').click()
+  await details.waitFor()
+  await assertSums([7,0,7])
+  assert.ok((await details.innerText()).includes('泉州五金厂仓库'))
+  await changeView(5)
+  await page.keyboard.press('Escape')
+  await details.waitFor({state:'hidden'})
+  await rowCount(1)
+  assert.equal(await product.inputValue(),'299660235178')
+  await number('P200378',7)
+  await page.goForward()
+  await details.waitFor()
+  await page.goBack()
+  await details.waitFor({state:'hidden'})
+  console.log('OK: held/empty/no phone, return and list state, receipt')
+  // Restore the same fixture used in the wide captures after the stock-change checks.
+  await page.reload()
+  for(const width of [1366,1280,960]){
+    await page.setViewportSize({width,height:800})
+    for(let mode=1;mode<=5;mode++){
+      await showDetail('finished',firstId,mode)
+      await checkView()
+      await assertSums([35,5,30],mode===3?2:5)
+      if(mode===1&&width===960)await detailShot('detail-narrow')
+    }
+  }
+  assert.deepEqual(errors,[])
+  console.log('OK: inventory detail scenarios')
+}
+
 const sizes=[[1600,1000],[1366,768],[1280,720],[1120,800],[960,800]]
-try{
+async function reviewLists(){
   await ready()
   await shot('list-finished')
   await balances(first,[35,5,30])
@@ -327,6 +521,16 @@ try{
   await el('[data-stock="'+first+'"]').waitFor()
   assert.ok(page.url().endsWith('flows.html'))
   assert.deepEqual(errors,[])
-  await writeFile(new URL('list-render.json',dir),JSON.stringify({browser:browser.version(),viewport:[1745,860],otherViewports:sizes,dpr:1,shotSizes,locale:'zh-CN',shots},null,2)+'\n')
   console.log('OK: native list, page scroll, fixed header, warning on zero only, unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
+}
+
+try {
+  const detailsOnly=process.argv.includes('--details')
+  if(!detailsOnly) await reviewLists()
+  await reviewDetails()
+  if(!detailsOnly) {
+    const report={browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
+      detailViewports:[[1745,860],[1366,800],[1280,800],[960,800]],dpr:1,shotSizes,locale:'zh-CN',shots}
+    await writeFile(new URL('list-render.json',dir),JSON.stringify(report,null,2)+'\n')
+  }
 } finally {await browser.close()}

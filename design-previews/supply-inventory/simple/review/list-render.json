@@ -26,6 +26,24 @@
       800
     ]
   ],
+  "detailViewports": [
+    [
+      1745,
+      860
+    ],
+    [
+      1366,
+      800
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      960,
+      800
+    ]
+  ],
   "dpr": 1,
   "shotSizes": {
     "list-finished": [
@@ -39,12 +57,52 @@
     "list-narrow": [
       960,
       1379
+    ],
+    "detail-01": [
+      1745,
+      860
+    ],
+    "detail-02": [
+      1745,
+      860
+    ],
+    "detail-03": [
+      1745,
+      860
+    ],
+    "detail-04": [
+      1745,
+      867
+    ],
+    "detail-05": [
+      1745,
+      860
+    ],
+    "detail-parts": [
+      1745,
+      860
+    ],
+    "detail-address": [
+      1745,
+      860
+    ],
+    "detail-narrow": [
+      960,
+      917
     ]
   },
   "locale": "zh-CN",
   "shots": [
     "list-finished",
     "list-parts",
-    "list-narrow"
+    "list-narrow",
+    "detail-01",
+    "detail-02",
+    "detail-03",
+    "detail-04",
+    "detail-05",
+    "detail-parts",
+    "detail-address",
+    "detail-narrow"
   ]
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { Text as TText, type PrimaryTableCol } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { AdminListPage, adminFeedback, type FilterValues, type ListFilter } from '@/components/foundation'
@@ -8,12 +8,33 @@ import AdminSideMenu from './AdminSideMenu.vue'
 import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import ActionForm from './ActionForm.vue'
+import StockDetail from './StockDetail.vue'
+import { designs } from './detail'
 import { listExamples } from './listData'
 import { available, count, locked, type Sku, type Change } from './model'
 import { pageFor } from './inventoryPages'
 
 const products = ref(listExamples())
-const page = shallowRef(pageFor(window.location.hash))
+const hash = ref(window.location.hash)
+const page = computed(() => pageFor(hash.value.split('/')[0]))
+const spec = computed(() => hash.value.split('/')[1])
+const detailProduct = computed(() => products.value.find(p=>p.specId===spec.value && p.kind===page.value.kind))
+const design = ref(1)
+function readDesign() {
+  const candidate=Number(hash.value.split('/')[2])
+  if (designs.some(d=>d.value===candidate)) design.value=candidate
+}
+readDesign()
+const detailHref=(p:Sku,mode=design.value)=>[page.value.path,p.specId,mode].join('/')
+let returnToList=false
+let listOffset=0
+function changeDesign(mode:number) {
+  if (detailProduct.value) window.location.replace(detailHref(detailProduct.value,mode))
+}
+function closeDetail() {
+  if (returnToList) window.history.back()
+  else window.location.replace(page.value.path)
+}
 const newView = () => ({ draft: {} as FilterValues, applied: {} as FilterValues, current: 1, pageSize: 10 })
 const views = reactive({ '#finished': newView(), '#parts': newView() })
 const view = computed(() => views[page.value.path])
@@ -23,10 +44,28 @@ const filters: ListFilter[] = [
 const modal = shallowRef<{ p: Sku; action: '入库' | '出库' } | null>(null)
 const resetting = ref(false)
 function navigate() {
-  page.value = pageFor(window.location.hash)
-  modal.value = null
-  resetting.value = false
-  window.scrollTo({ top: 0 })
+  const previous=detailProduct.value
+  const oldPath=page.value.path
+  const oldDesign=design.value
+  hash.value=window.location.hash
+  const current=detailProduct.value
+  readDesign()
+  modal.value=null
+  resetting.value=false
+  if (current && !previous) {
+    returnToList=oldPath===page.value.path
+    listOffset=window.scrollY
+  }
+  const returning=previous && !current && returnToList && oldPath===page.value.path
+  if (!current) returnToList=false
+  nextTick(()=>{
+    if (returning) {
+      window.scrollTo(0,listOffset)
+      document.querySelector<HTMLElement>('[data-detail="'+previous.specId+'"]')?.focus({preventScroll:true})
+    } else if (current && design.value===5) {
+      if (oldDesign!==5 && previous) window.scrollTo(0,listOffset)
+    } else window.scrollTo(0,0)
+  })
 }
 window.addEventListener('hashchange', navigate)
 onBeforeUnmount(() => window.removeEventListener('hashchange', navigate))
@@ -92,41 +131,43 @@ function reset() {
     <div class="admin-shell">
       <AdminSideMenu :active-menu="page.path" />
       <main class="page zdm-admin-responsive-page stock-page">
-        <AdminListPage :key="page.path" v-model:filter-values="view.draft" :filters="filters" :table-props="table"
-          @search="search" @reset="clearQuery" @page-change="changePage">
-          <template #product="{row}"><Product :p="row" /></template>
-          <template #spec="{row}">
-            <div class="spec-name">{{row.spec}}</div>
-            <div class="sku-code stock-id" :data-spec-id="row.specId">
-              规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
-            </div>
-          </template>
-          <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
-          <template #locked="{row}"><span :data-locked="row.id">{{locked(row)}}</span></template>
-          <template #available="{row}">
-            <TText :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
-          </template>
-          <template #operation="{row}">
-            <t-space :data-actions="row.id">
-              <t-tooltip content="列表确定后再设计详情页">
-                <span><t-link :theme="buttonTheme('view')" disabled>详情</t-link></span>
-              </t-tooltip>
-              <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
-              <t-link :theme="buttonTheme('edit')" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
-            </t-space>
-          </template>
-          <template #empty>
-            <t-empty description="没有找到对应商品">
-              <template #action><t-link theme="primary" href="#" @click.prevent="clearQuery">清空查询条件</t-link></template>
-            </t-empty>
-          </template>
-        </AdminListPage>
-        <div class="sample-tools">
-          <span>模拟数据</span>
-          <t-link href="#" theme="default" @click.prevent="resetting=true">
-            <template #prefix-icon><t-icon name="refresh" /></template>重置体验
-          </t-link>
-        </div>
+        <template v-if="!detailProduct || design===5">
+          <AdminListPage :key="page.path" v-model:filter-values="view.draft" :filters="filters" :table-props="table"
+            @search="search" @reset="clearQuery" @page-change="changePage">
+            <template #product="{row}"><Product :p="row" /></template>
+            <template #spec="{row}">
+              <div class="spec-name">{{row.spec}}</div>
+              <div class="sku-code stock-id" :data-spec-id="row.specId">
+                规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
+              </div>
+            </template>
+            <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
+            <template #locked="{row}"><span :data-locked="row.id">{{locked(row)}}</span></template>
+            <template #available="{row}">
+              <TText :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+            </template>
+            <template #operation="{row}">
+              <t-space :data-actions="row.id">
+                <t-link :theme="buttonTheme('view')" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
+                <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
+                <t-link :theme="buttonTheme('edit')" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
+              </t-space>
+            </template>
+            <template #empty>
+              <t-empty description="没有找到对应商品">
+                <template #action><t-link theme="primary" href="#" @click.prevent="clearQuery">清空查询条件</t-link></template>
+              </t-empty>
+            </template>
+          </AdminListPage>
+          <div class="sample-tools">
+            <span>模拟数据</span>
+            <t-link href="#" theme="default" @click.prevent="resetting=true">
+              <template #prefix-icon><t-icon name="refresh" /></template>重置体验
+            </t-link>
+          </div>
+        </template>
+        <StockDetail v-if="detailProduct" :narrow="compact" :product="detailProduct" :design="design" :back="page.path"
+          @close="closeDetail" @change="changeDesign"/>
       </main>
     </div>
   </div>
