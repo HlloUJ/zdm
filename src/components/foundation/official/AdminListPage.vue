@@ -156,7 +156,7 @@
     </AdminListToolbar>
     <t-table
       v-bind="selectableTableProps"
-      @page-change="emit('pageChange', $event)"
+      @page-change="handlePageChange"
       @select-change="emit('selectChange', $event)"
     >
       <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope ?? {}" /></template>
@@ -169,6 +169,7 @@ import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import AdminListToolbar from '../AdminListToolbar.vue';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
 import { computed } from 'vue';
+import { normalizePageChange } from '../pageChange';
 import { useListBatchSelection } from '../useListBatchSelection';
 import type { PageInfo, TableProps } from 'tdesign-vue-next';
 import type { FilterValues, ListAction, ListFilter, ListTab } from './types';
@@ -233,6 +234,9 @@ const selectableTableProps = computed<TableProps>(() => ({
     : props.tableProps.columns,
   ...(managesBatchSelection.value && !hasBatchActions.value ? { selectedRowKeys: [] } : {}),
 }));
+function handlePageChange(info: PageInfo) {
+  emit('pageChange', normalizePageChange(info, props.tableProps.pagination?.pageSize));
+}
 function setFilter(key: string, value: unknown) {
   const scalar = typeof value === 'string' || typeof value === 'number' ? value : undefined;
   emit('update:filterValues', { ...props.filterValues, [key]: scalar });

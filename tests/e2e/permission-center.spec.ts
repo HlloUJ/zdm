@@ -1119,27 +1119,16 @@ test('opens role permission configuration dialog', async ({ page }) => {
     '删除',
   ]);
   await roleModuleList.getByText('商品管理', { exact: true }).click();
-  await expect(roleMatrix.locator('tbody tr')).toHaveCount(25);
-  const finishedRows = roleMatrix.locator('tbody tr');
-  await expect(finishedRows.first()).toContainText('成品现货管理页');
-  const expectedFinishedActions = [
-    ['操作日志'],
-    ['查看'],
-    ['查看', '详情'],
-    ['查看', '详情', '下架'],
-    ['查看', '详情'],
-  ];
-  for (const [index, labels] of expectedFinishedActions.entries()) {
-    await expect(finishedRows.nth(index).locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
-  }
-  await expect(finishedRows.nth(5)).toContainText('配件管理页');
-  for (const [index, labels] of expectedFinishedActions.entries()) {
-    await expect(finishedRows.nth(index + 5).locator('.permission-action-grid .t-checkbox')).toHaveText(labels);
+  const productRows = roleMatrix.locator('tbody tr');
+  await expect(productRows).toHaveCount(13);
+  for (const [index, name] of ['成品现货管理页', '配件管理页', '大板管理页'].entries()) {
+    const row = productRows.nth(index);
+    await expect(row).toContainText(name);
+    await expect(row.locator('.permission-tab-cell')).toHaveText('—');
+    await expect(row.locator('.permission-action-grid .t-checkbox')).toHaveText(['查看', '详情', '下架', '操作日志']);
   }
   await expect(roleMatrix.locator('tbody .permission-menu-cell')).toHaveText(adminProductSecondMenuLabels);
   await expect(roleMatrix.locator('tbody .permission-third-menu-cell')).toHaveText(adminProductThirdMenuLabels);
-  const slabGlobalPermissionRow = roleMatrix.locator('tbody tr').filter({ hasText: '页面全局' }).last();
-  await expect(slabGlobalPermissionRow.locator('.permission-action-grid .t-checkbox')).toHaveText(['操作日志']);
   await expect(roleMatrix.getByText('操作日志', { exact: true })).toHaveCount(3);
   await expect(roleMatrix.getByText('商品分类管理', { exact: true })).toBeVisible();
   await expect(roleMatrix.getByText('商品分类管理页', { exact: true })).toBeVisible();

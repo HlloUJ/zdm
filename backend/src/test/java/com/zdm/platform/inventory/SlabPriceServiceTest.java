@@ -59,6 +59,41 @@ class SlabPriceServiceTest {
   }
 
   @Test
+  void savesPositiveManualPriceWhenItsCoefficientRoundsToZero() {
+    SlabPriceMapper mapper = Mockito.mock(SlabPriceMapper.class);
+    StoreLevelPricingDirectory levelDirectory = Mockito.mock(StoreLevelPricingDirectory.class);
+    when(mapper.selectList(any())).thenReturn(List.of());
+    when(levelDirectory.listOperationalPricingLevels())
+        .thenReturn(List.of(new StoreLevelPricingDirectory.Level(7L, "社区合作店", 1)));
+    SlabPrice requested = price(7L, "0.00", "2000.00", "2.00");
+    requested.setPriceSource("manual");
+
+    createService(mapper, levelDirectory).replacePrices(10L, List.of(requested));
+
+    ArgumentCaptor<SlabPrice> captor = ArgumentCaptor.forClass(SlabPrice.class);
+    verify(mapper).insert(captor.capture());
+    assertThat(captor.getValue().getPriceSource()).isEqualTo("manual");
+    assertThat(captor.getValue().getPriceCoefficient()).isEqualByComparingTo("0.00");
+    assertThat(captor.getValue().getPrice()).isEqualByComparingTo("2.00");
+  }
+
+  @Test
+  void rejectsZeroCoefficientWhenReverseCalculationRoundsUp() {
+    SlabPriceMapper mapper = Mockito.mock(SlabPriceMapper.class);
+    StoreLevelPricingDirectory levelDirectory = Mockito.mock(StoreLevelPricingDirectory.class);
+    when(mapper.selectList(any())).thenReturn(List.of());
+    when(levelDirectory.listOperationalPricingLevels())
+        .thenReturn(List.of(new StoreLevelPricingDirectory.Level(7L, "社区合作店", 1)));
+    SlabPrice requested = price(7L, "0.00", "2000.00", "10.00");
+    requested.setPriceSource("manual");
+
+    assertThatThrownBy(() -> createService(mapper, levelDirectory).replacePrices(10L, List.of(requested)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("价格必须等于成本价按价格系数计算后的结果");
+    verify(mapper, Mockito.never()).insert(any(SlabPrice.class));
+  }
+
+  @Test
   void rejectsUnconfiguredManualZeroCoefficient() {
     SlabPriceMapper mapper = Mockito.mock(SlabPriceMapper.class);
     StoreLevelPricingDirectory levelDirectory = Mockito.mock(StoreLevelPricingDirectory.class);

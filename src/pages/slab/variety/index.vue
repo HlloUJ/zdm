@@ -82,15 +82,12 @@
             </template>
           </t-table>
 
-          <div class="zdm-admin-pagination">
-            <t-pagination
-              v-model:current="pagination.current"
-              v-model:page-size="pagination.pageSize"
-              :total="totalCount"
-              :page-size-options="pageSizeOptions"
-              @change="handlePaginationChange"
-            />
-          </div>
+          <AdminPagination
+            v-model:current="pagination.current"
+            v-model:page-size="pagination.pageSize"
+            :total="totalCount"
+            :page-size-options="pageSizeOptions"
+          />
         </section>
       </main>
     </div>
@@ -145,8 +142,8 @@ import { formConfirmation, dialogButtonProps } from '@/components/foundation/act
 import { buttonTheme, buttonFunctionFor, cancelButtonProps } from '@/components/foundation/actions/buttonFunctions';
 import { rejectFormSubmission } from '@/utils/submitValidation';
 import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';
-import { adminFeedback, AdminConfirmDialog } from '@/components/foundation';
-import type { FormInstanceFunctions, FormRule, PageInfo, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
+import { adminFeedback, AdminConfirmDialog, AdminPagination } from '@/components/foundation';
+import type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import { getLoginUser } from '@/services/auth';
@@ -331,11 +328,6 @@ const handleReset = () => {
   searchForm.status = '';
   pagination.pageSize = 10;
   handleSearch();
-};
-
-const handlePaginationChange = (pageInfo: PageInfo) => {
-  pagination.current = pageInfo.current;
-  pagination.pageSize = pageInfo.pageSize;
 };
 
 const openCreateDialog = () => {
