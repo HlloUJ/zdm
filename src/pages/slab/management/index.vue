@@ -329,7 +329,6 @@
                   <span>指导价</span>
                   <SpecPriceInput
                     v-model="productForm.guideRatio"
-                    :approximate="approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)"
                     :server-error="productErrors.field('guidePriceCoefficient').tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -357,7 +356,6 @@
                   <span>{{ item.label }}</span>
                   <SpecPriceInput
                     v-model="productForm.markupPrices[item.id].ratio"
-                    :approximate="approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)"
                     :server-error="productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -837,7 +835,7 @@ import { useDelayedLoading } from '@/composables/useDelayedLoading';
 import { OperationBlockedError } from '@/services/http';
 import { useOperationPreflight, requireCondition } from '@/composables/useOperationPreflight';
 import { useListBatchSelection } from '@/components/foundation';
-import { approximateRate, supplyRate } from '@/utils/supplyPrice';
+import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount, buildSlabPriceUpdate } from '../shared/slabGuidePrice';
 import { deleteProductsBatch } from '@/services/productBatchDelete';
 import { canBatchDelete } from '@/services/productBatchPermissions';

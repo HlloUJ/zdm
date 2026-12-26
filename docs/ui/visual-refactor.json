@@ -4573,6 +4573,18 @@
           "after": "  submitted: boolean;\n  optional?: boolean;\n  approximate?: boolean;\n  disabled?: boolean;\n  formLayout?: boolean;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "    :model-value=\"modelValue\"\n    v-bind=\"approximate ? { label: '约' } : {}\"\n",
+          "after": "    :model-value=\"modelValue\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "  optional?: boolean;\n  approximate?: boolean;\n  disabled?: boolean;\n",
+          "after": "  optional?: boolean;\n  disabled?: boolean;\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -7411,6 +7423,12 @@
           "after": "    productForm.totalStock = row.stock;\n    productForm.shelfNow = row.status === 'selling' ? 'now' : 'later';\n"
         },
         {
+          "before": "                            v-model=\"row.guideCoefficient\"\n                            :approximate=\"approximateRate(row.cost, row.guideCoefficient, row.guide)\"\n",
+          "after": "                            v-model=\"row.guideCoefficient\"\n",
+          "task": "068",
+          "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
           "before": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span>{{ formatReadonlyPrice(row.cost) }}</span>\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
           "after": "                      </template>\n                      <template #cost=\"{ row }\">\n                        <span v-if=\"row.removedSpec\">{{ formatReadonlyPrice(row.cost) }}</span>\n                        <SpecPriceInput\n                          v-else\n                          v-model=\"row.cost\"\n                          label=\"成本价\"\n                          placeholder=\"请输入成本价\"\n                          :submitted=\"submitAttempted\"\n                          :server-error=\"priceFeedback.field(`skus.${row.skuId}.costPrice`).tips\"\n                          @change=\"handleSpecCostChange(row, $event)\"\n                        />\n                        <InlineRemovedSpecAction v-if=\"row.removedSpec && !row.removedSpec.handled\" :disabled=\"saving\" @remove=\"stageRemoval(row.skuId)\" />\n                      </template>\n",
           "task": "066",
@@ -7487,6 +7505,18 @@
           "after": "    upsertStockItem(await pricingApi.save(editingProduct.value.id, {\n      ...buildOperationsPricePayload(rows),\n      expectedCosts: Object.fromEntries(editingProduct.value.variants.map((v) => [v.id, v.costPrice ?? null])),\n      expectedSpecRevision: editingProduct.value.specRevision,\n      removedSkuIds: removals,\n",
           "task": "066",
           "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n                              :approximate=\"approximateRate(row.cost, row.markupPrices[configuration.id].coefficient, row.markupPrices[configuration.id].price)\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ]
     },
@@ -20357,6 +20387,12 @@
           "after": "  }\n  if (!isValidSalesNumber(row.price.cost, 0) || !isValidSalesNumber(row.price.guide, 0)) {\n"
         },
         {
+          "before": "                    v-model=\"productForm.guideRatio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.guideRatio, productForm.guidePrice)\"\n",
+          "after": "                    v-model=\"productForm.guideRatio\"\n",
+          "task": "068",
+          "reason": "指导价系数只显示两位小数，不加“约”字，保留门店级别价格原有提示"
+        },
+        {
           "before": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <span>{{\n                    productForm.cost ? formatRatio(toNumber(productForm.cost)) : '-'\n                  }}</span>\n                  <span />\n                </div>\n",
           "after": "                  <span>成本价（基准）</span>\n                  <span>—</span>\n                  <SpecPriceInput\n                    v-model=\"productForm.cost\"\n                    label=\"成本价\"\n                    placeholder=\"请输入成本价\"\n                    :submitted=\"productPriceSubmitted\"\n                    :server-error=\"productErrors.field('costPrice').tips\"\n                    @change=\"handleCostChange\"\n                  />\n                  <span />\n                </div>\n",
           "task": "066",
@@ -20397,6 +20433,18 @@
           "after": "  saving.value = true;\n  try {\n    upsertSlabItem(await pricingApi.save(editingItem.id, {\n      ...payload,\n      expectedCosts: { [editingItem.id]: editingItem.price.cost === '' ? null : Number(editingItem.price.cost) },\n    }));\n    closeProductDialog();\n    adminFeedback.actionSuccess({ action: '修改', target: editingItem.name });\n",
           "task": "066",
           "reason": "066 供应链商品成本价移至商品定价，建档统一入仓，保留数量及超卖规则"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n                    :approximate=\"approximateRate(productForm.cost, productForm.markupPrices[item.id].ratio, productForm.markupPrices[item.id].price)\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
+          "task": "068",
+          "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
         }
       ],
       "approvedPlaceholderPatches": [

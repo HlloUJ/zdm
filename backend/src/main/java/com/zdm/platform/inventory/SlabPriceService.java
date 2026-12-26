@@ -155,7 +155,8 @@ public class SlabPriceService {
         existing == null ? null : existing.getPriceCoefficient(), existing == null ? null : existing.getPrice())) {
       throw new FieldValidationException(tier + "price", "价格必须等于成本价按价格系数计算后的结果");
     }
-    if (coefficient.signum() == 0 && !"auto".equals(normalized.getPriceSource())) {
+    // A positive manual amount can pass the reverse calculation above with a rounded rate of 0.00.
+    if (coefficient.signum() == 0 && value.signum() == 0 && !"auto".equals(normalized.getPriceSource())) {
       throw FieldValidationException.withHint(tier + "priceCoefficient", "价格系数必须大于0，成本价和价格不能为空且不能小于0", "价格系数必须大于0");
     }
     return normalized;
