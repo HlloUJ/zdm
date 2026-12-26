@@ -1,0 +1,21 @@
+{
+  "engine": "Chromium 151.0.7922.34",
+  "viewport": [
+    1600,
+    1000
+  ],
+  "pixelRatio": 1,
+  "zoom": 1,
+  "locale": "zh-CN",
+  "cases": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05"
+  ],
+  "otherWidths": [
+    1366,
+    960
+  ]
+}
