@@ -9,7 +9,7 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import ActionForm from './ActionForm.vue'
 import StockDetail from './StockDetail.vue'
-import { designs } from './detail'
+import type { Section } from './detailState'
 import { listExamples } from './listData'
 import { available, count, locked, type Sku, type Change } from './model'
 import { pageFor } from './inventoryPages'
@@ -19,17 +19,13 @@ const hash = ref(window.location.hash)
 const page = computed(() => pageFor(hash.value.split('/')[0]))
 const spec = computed(() => hash.value.split('/')[1])
 const detailProduct = computed(() => products.value.find(p=>p.specId===spec.value && p.kind===page.value.kind))
-const design = ref(1)
-function readDesign() {
-  const candidate=Number(hash.value.split('/')[2])
-  if (designs.some(d=>d.value===candidate)) design.value=candidate
-}
-readDesign()
-const detailHref=(p:Sku,mode=design.value)=>[page.value.path,p.specId,mode].join('/')
+// The last segment also accepts existing bookmarks with a layout number before the section.
+const section = computed(() => hash.value.split('/').at(-1))
+const detailHref = (p:Sku, current:Section='locations') => [page.value.path,p.specId,current].join('/')
 let returnToList=false
 let listOffset=0
-function changeDesign(mode:number,section:string) {
-  if (detailProduct.value) window.location.replace(detailHref(detailProduct.value,mode)+'/'+section)
+function changeSection(current:Section) {
+  if (detailProduct.value) window.location.replace(detailHref(detailProduct.value,current))
 }
 function closeDetail() {
   if (returnToList) window.history.back()
@@ -46,10 +42,8 @@ const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
   const oldPath=page.value.path
-  const oldDesign=design.value
   hash.value=window.location.hash
   const current=detailProduct.value
-  readDesign()
   modal.value=null
   resetting.value=false
   if (current && !previous) {
@@ -62,8 +56,6 @@ function navigate() {
     if (returning) {
       window.scrollTo(0,listOffset)
       document.querySelector<HTMLElement>('[data-detail="'+previous.specId+'"]')?.focus({preventScroll:true})
-    } else if (current && design.value===5) {
-      if (oldDesign!==5 && previous) window.scrollTo(0,listOffset)
     } else window.scrollTo(0,0)
   })
 }
@@ -131,7 +123,7 @@ function reset() {
     <div class="admin-shell">
       <AdminSideMenu :active-menu="page.path" />
       <main class="page zdm-admin-responsive-page stock-page">
-        <template v-if="!detailProduct || design===5">
+        <template v-if="!detailProduct">
           <AdminListPage :key="page.path" v-model:filter-values="view.draft" :filters="filters" :table-props="table"
             @search="search" @reset="clearQuery" @page-change="changePage">
             <template #product="{row}"><Product :p="row" /></template>
@@ -166,8 +158,8 @@ function reset() {
             </t-link>
           </div>
         </template>
-        <StockDetail v-if="detailProduct" :key="detailProduct.specId" :section="hash.split('/')[3]" :narrow="compact" :product="detailProduct" :design="design" :back="page.path"
-          @close="closeDetail" @change="changeDesign"/>
+        <StockDetail v-if="detailProduct" :key="detailProduct.specId" :section="section" :product="detailProduct" :back="page.path"
+          @close="closeDetail" @change="changeSection"/>
       </main>
     </div>
   </div>

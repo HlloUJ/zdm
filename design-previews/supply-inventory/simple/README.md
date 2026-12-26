@@ -1,4 +1,6 @@
-# 074 · 商品库存简版
+# 074 · 商品库存列表与详情
+
+当前仍在调整。以原库存列表和 01「顶部导航」详情为同一套设计稿，成品现货与配件共用。后续只维护本页的 [index.html](review/index.html) 和对应展示源码。
 
 [打开菜单预览](review/index.html)　[成品现货库存管理效果图](review/list-finished.png)　[配件库存管理效果图](review/list-parts.png)　[窄屏效果图](review/list-narrow.png)
 
@@ -14,31 +16,28 @@
 
 两项菜单分别保留输入内容、已应用的条件、当前页码和每页条数。「重置」只清空当前列表的查询条件并回到第一页。入库和出库按所选规格、货主和仓库计算数量。切换菜单保留本次操作，刷新或点击列表下方「重置体验」还原两边的示例数据。其他业务菜单只用于展示。
 
-## 库存详情方案
+## 详情入口
 
-[五版对照与大图浏览](review/details.html)　[成品现货详情](review/index.html#finished/299661244026/1/locations)　[配件锁定订单](review/index.html#parts/299663455306/1/orders)
+| 选择规格 | 库存分布 | 锁定订单 | 库存变动记录 |
+| --- | --- | --- | --- |
+| 成品现货 · 岩板圆餐桌 | [查货主和位置](review/index.html#finished/299661244026/locations) | [查锁定的 3 笔订单](review/index.html#finished/299661244026/orders) | [查入库、出库及货主变更](review/index.html#finished/299661244026/history) |
+| 配件 · 岩板餐桌底座 | [查货主和位置](review/index.html#parts/299663455306/locations) | [试用 12 笔订单的分页](review/index.html#parts/299663455306/orders) | [按日期和货主查记录](review/index.html#parts/299663455306/history) |
 
-五版均包含五类信息。商品和库存概况常驻，另三个入口一次只展示所选明细。右上角方案下拉框只供比较，保留当前销售规格和正在查看的明细。「返回列表」或关闭侧栏后继续原列表的查询和分页。
+从任意一行点「详情」默认查看库存分布。顶部固定商品、库存概况和三个明细入口。切换明细后点「返回列表」，保留进入前的筛选、分页和所在行。直接打开详情链接时，返回所属的成品现货或配件列表。
 
-| 方案 | 使用方式 | 库存分布 | 锁定订单 | 库存变动记录 |
-| --- | --- | --- | --- | --- |
-| 01 顶部导航 | 横向导航，表格可用宽度最大，适合跨仓对照。 | [体验](review/index.html#finished/299661244026/1/locations) | [体验](review/index.html#finished/299661244026/1/orders) | [体验](review/index.html#finished/299661244026/1/history) |
-| 02 左侧摘要 | 推荐。左侧一直显示商品、数量和导航，右侧首屏能放下更多记录。窄屏时摘要移到顶部。 | [体验](review/index.html#finished/299661244026/2/locations) | [体验](review/index.html#finished/299661244026/2/orders) | [体验](review/index.html#finished/299661244026/2/history) |
-| 03 按仓联查 | 选仓后，三个明细沿用同一仓库，切换仓库时重回第一页。上方保留全部仓库合计。 | [体验](review/index.html#finished/299661244026/3/locations) | [体验](review/index.html#finished/299661244026/3/orders) | [体验](review/index.html#finished/299661244026/3/history) |
-| 04 按负责人联系 | 右侧按负责人汇总当前规格的锁定，点击姓名查订单，支持复制该负责人名下的核对信息。 | [体验](review/index.html#finished/299661244026/4/locations) | [体验](review/index.html#finished/299661244026/4/orders) | [体验](review/index.html#finished/299661244026/4/history) |
-| 05 侧栏速查 | 列表保留在侧栏后，按 Esc 或关闭侧栏即可查看其他规格。可用宽度较小。 | [体验](review/index.html#finished/299661244026/5/locations) | [体验](review/index.html#finished/299661244026/5/orders) | [体验](review/index.html#finished/299661244026/5/history) |
+[库存分布效果图](review/detail-01.png)　[锁定订单效果图](review/detail-01-orders.png)　[变动记录效果图](review/detail-01-history.png)　[配件示例](review/detail-parts.png)
 
-### 五类信息与体验路径
+## 五类信息与体验路径
 
 1. 商品信息。缩略图、名称、销售规格和两个可复制的 ID，用于核对当前规格。
 2. 库存概况。常驻数字为全部仓库合计，分别显示总库存、锁定库存和可售库存。可售为零时使用警告色。
-3. 库存分布。仓库下按货主分行，点「地址」[查看并复制地址](review/detail-address.png)。选择某一行的「查看订单」或「变动记录」，自动按该仓库和货主筛选目标明细。[按仓联查示例](review/detail-warehouse.png)
+3. 库存分布。仓库下按货主分行，点「地址」[查看并复制地址](review/detail-address.png)。选择某一行的「查看订单」或「变动记录」，自动按该仓库和货主筛选目标明细。
 4. 锁定订单。按订单号或负责人查找，查看锁定数量、仓库、货主、订单负责人和电话。手机号和订单号均可复制。负责人电话未登记时显示「暂未登记」。[窄屏示例](review/detail-narrow.png)
 5. 库存变动记录。按变动时间从新到旧展示入库、出库和货主变更，可按日期、类型、仓库、货主查询。每笔列出数量、货主库存前后值、本仓合计、操作人和备注。筛选任一方都能找到货主变更记录。第一款餐桌示例中，福建石材厂从 22 变为 20，装点猫从 3 变为 5，整仓仍为 25。
 
-三个明细各自保留查询条件、页码和每页条数，默认每页 5 条，支持 10 条或 20 条。打开[配件订单](review/index.html#parts/299663455306/1/orders)，共 12 笔，中心仓锁定 4，泉州五金厂仓库锁定 8。翻到第 2 页，切到「库存变动记录」选择「近7天」后查询，再回来可继续看第 2 页。
+三个明细各自保留查询条件、页码和每页条数，默认每页 5 条，支持 10 条或 20 条。打开[配件订单](review/index.html#parts/299663455306/orders)，共 12 笔，中心仓锁定 4，泉州五金厂仓库锁定 8。翻到第 2 页，切到「库存变动记录」选择「近7天」后查询，再回来可继续看第 2 页。
 
-从列表为同一规格模拟入库或出库后，新记录会出现在变动记录顶部。货主变更仅演示历史记录。该版保持已定列表和操作入口不变。[全部锁定](review/index.html#finished/299655204765/1/orders)、[有货但无锁定](review/index.html#parts/299657865353/1/orders)、[没有库存](review/index.html#parts/299660235178/1/locations)和[未登记电话](review/index.html#parts/299660235181/1/orders)可分别体验。
+从列表为同一规格模拟入库或出库后，新记录会出现在变动记录顶部。货主变更仅演示历史记录。该版保持已定列表和操作入口不变。[全部锁定](review/index.html#finished/299655204765/orders)、[有货但无锁定](review/index.html#parts/299657865353/orders)、[没有库存](review/index.html#parts/299660235178/locations)和[未登记电话](review/index.html#parts/299660235181/orders)可分别体验。
 
 所有商品、库存、仓库地址、订单、联系人和电话均为本地示例。复制只把所选内容写到剪贴板，不拨号或发送消息。预览没有接入真实服务。变动数据保存在当前页面，刷新或重置体验会恢复示例数据。
 
@@ -50,6 +49,12 @@
 node design-previews/supply-inventory/simple/build.mjs
 node design-previews/supply-inventory/simple/render-list.mjs
 ```
+
+## 选版留档
+
+原始 01 方案来自提交 `940d686c182edfb03470d042e6181be48903d363`。保留[选版时的离线成品](review/archive/940d686c/index.html#finished/299661244026/1/locations)、[原对照图](review/archive/940d686c/details.html)与[渲染参数](review/archive/940d686c/list-render.json)。旧稿仅供追溯。当前入口兼容带旧方案编号的书签，始终显示顶部导航版。日常构建和出图只更新当前稿，跳过存档。
+
+原提交下本目录的 Vue 组件、样式、模拟数据、构建和渲染脚本与上述存档对应，依赖版本见同一提交的仓库根目录 package-lock.json。共用 src/components/foundation、项目导航模板、src/styles、TDesign 组件、图标与系统字体，图片来自 design-previews/selection-grid/assets。预览内已打包所需素材。普通桌面视口为 1745 × 860 CSS 像素，设备像素比 1，缩放 100%。完整页面截图按内容高度延伸，其他视口与实际尺寸在对应的渲染清单内。
 
 ## 上一版完整流程存档
 

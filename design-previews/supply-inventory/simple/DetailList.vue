@@ -8,7 +8,7 @@ const props=defineProps<{
   data: Record<string,unknown>[]; columns:PrimaryTableCol[]; rowKey:string; filters:ListFilter[]
   compact?:boolean; empty:string; span?: (args:{rowIndex:number;col:{colKey?:string}})=>{rowspan?:number}
 }>()
-const { panel, apply, reset, scope, sharedSite, linked, changeSite, panelWidth } = useWorkspace()
+const { panel, apply, reset, scope, panelWidth } = useWorkspace()
 const filtered=computed(()=>Object.values(scope.value).some(Boolean))
 // At narrow widths, use Table's bottomContent slot for the native small pager.
 const smallPager=computed(()=>panelWidth.value<=736)
@@ -27,10 +27,6 @@ const table=computed(()=>{
   }
 })
 const top=ref<HTMLElement>()
-function resetAll() {
-  if (linked.value && sharedSite.value) changeSite('')
-  reset()
-}
 function changePage({current,pageSize}:{current:number;pageSize:number}) {
   const view=panel.value
   view.current=view.pageSize===pageSize ? current : 1
@@ -51,7 +47,7 @@ function changePage({current,pageSize}:{current:number;pageSize:number}) {
       </template>
       <template #empty>
         <t-empty :description="filtered?'没有符合条件的记录':empty">
-          <template v-if="filtered" #action><t-link theme="primary" href="#" @click.prevent="resetAll">清空查询条件</t-link></template>
+          <template v-if="filtered" #action><t-link theme="primary" href="#" @click.prevent="reset">清空查询条件</t-link></template>
         </t-empty>
       </template>
     </AdminListPage>

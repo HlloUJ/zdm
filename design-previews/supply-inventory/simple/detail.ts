@@ -1,20 +1,11 @@
 import { available, count, locked, unheld, type Sku } from './model'
 
-export const designs = [
-  { value: 1, label: '01　顶部导航' },
-  { value: 2, label: '02　左侧摘要' },
-  { value: 3, label: '03　按仓联查' },
-  { value: 4, label: '04　按负责人联系' },
-  { value: 5, label: '05　侧栏速查' },
-]
-
 export type Balance = { total: number; locked: number; available: number }
-export type Position = Balance & { key: string; warehouse: string; owner: string; address: string }
+export type Position = Balance & { key: string; warehouse: string; owner: string }
 export type Staff = { name: string; phone: string }
 export type Hold = { number: string; position: Position; responsible: Staff; quantity: number }
-export type Site = Balance & { name: string; positions: Position[]; orders: Hold[] }
 export type Detail = {
-  product: Sku; balance: Balance; positions: Position[]; orders: Hold[]; sites: Site[]
+  product: Sku; balance: Balance; positions: Position[]; orders: Hold[]
 }
 
 // These local fixtures describe warehouses and order owners only. No customer data.
@@ -30,7 +21,6 @@ const staff: Staff[] = [
   { name: '林晓岚', phone: '10000007653' },
 ]
 export const phoneText = (phone: string) => phone.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1 $2 $3')
-export const sumHeld = (orders: Hold[]) => orders.reduce((sum, o) => sum + o.quantity, 0)
 
 export function describe(p: Sku): Detail {
   const positions: Position[] = []
@@ -40,7 +30,7 @@ export function describe(p: Sku): Detail {
     if (!bin.quantity) return
     const { warehouse, owner } = bin
     const held = bin.locked ?? 0
-    const position = { key: String(index), warehouse, owner, address: addresses[warehouse],
+    const position = { key: String(index), warehouse, owner,
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return
@@ -55,20 +45,6 @@ export function describe(p: Sku): Detail {
       orders.push({ number, quantity, position, responsible })
     })
   })
-  const sites = p.warehouses.map(name => {
-    const bins = positions.filter(row => row.warehouse === name)
-    const siteOrders = orders.filter(row => row.position.warehouse === name)
-    const total = bins.reduce((sum, row) => sum + row.total, 0)
-    const held = sumHeld(siteOrders)
-    return { name, positions: bins, orders: siteOrders, total, locked: held, available: total - held }
-  }).filter(site => site.total > 0)
   return { product: p, balance: { total: count(p), locked: locked(p), available: available(p) },
-    positions, orders, sites }
-}
-
-export function contactText(p: Sku, person: Staff, orders: Hold[]) {
-  return [person.name + '，您好，请帮忙核对以下订单锁定的库存。',
-    p.name + '（' + p.spec + '），规格ID ' + p.specId,
-    ...orders.map(o => o.number + '，' + o.position.warehouse + '，货主' + o.position.owner + '，锁定 ' + o.quantity),
-  ].join('\n')
+    positions, orders }
 }

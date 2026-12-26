@@ -7,7 +7,7 @@ import { useWorkspace, selectField } from './detailState'
 import { displayTime } from './ledger'
 
 const props=defineProps<{compact:boolean;narrow:boolean}>()
-const {info,panel,matches,scope,filters,linked}=useWorkspace()
+const {info,panel,matches,scope,filters}=useWorkspace()
 const fields=computed(()=>[
   {key:'period',label:'变动时间'},
   selectField('type','变动类型',['入库','出库','货主变更']),
@@ -19,7 +19,7 @@ const recent=(days:number)=>{
   start.setDate(start.getDate()-days+1)
   return [start,new Date()]
 }
-const dateFormat=computed(()=>props.narrow || linked.value ? 'MM/DD' : props.compact ? 'YY/MM/DD' : 'YYYY-MM-DD')
+const dateFormat=computed(()=>props.narrow ? 'MM/DD' : props.compact ? 'YY/MM/DD' : 'YYYY-MM-DD')
 const presets={'今天':recent(1),'近7天':recent(7),'近30天':recent(30)}
 const rows=computed(()=>{
   const [from,to]=String(scope.value.period || '').split('|')

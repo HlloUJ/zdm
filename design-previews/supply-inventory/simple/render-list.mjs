@@ -183,19 +183,19 @@ async function layout(label){
   assert.equal(await el('[data-actions] a[data-detail][href]').filter({hasText:'详情'}).count(),n)
   assert.ok((await el('[data-total]').evaluateAll(els=>els.map(e=>e.dataset.total))).every(id=>id[0]===(label===finished?'C':'P')))
 }
-const stockView=(kind,spec,view,section)=>url+'#'+[kind,spec,view,section].join('/')
+const stockView=(kind,spec,section)=>url+'#'+[kind,spec,section].join('/')
 const firstId='299661244026', partId='299663455306'
 const details=el('.detail-record')
 const panel=details.locator('.detail-panel')
 const areas=['locations','orders','history']
-const defaultShots=['','locations','history','locations','orders','history']
+const detailImages={locations:'detail-01',orders:'detail-01-orders',history:'detail-01-history'}
 const copied=()=>page.evaluate(()=>window.lastId)
 const dataRows=selector=>panel.locator(selector).allInnerTexts()
 const panelPage=n=>click('.detail-panel .t-pagination__pager',String(n))
 const action=label=>click('.detail-panel .zdm-standard-query',label)
-async function showDetail(kind,id,mode,section='locations') {
-  await page.goto(stockView(kind,id,mode,section))
-  await el('[data-design="'+mode+'"][data-spec="'+id+'"] [data-current="'+section+'"]').waitFor()
+async function showDetail(kind,id,section='locations') {
+  await page.goto(stockView(kind,id,section))
+  await el('[data-spec="'+id+'"] [data-current="'+section+'"]').waitFor()
   await settle()
 }
 async function switchTo(section) {
@@ -206,7 +206,7 @@ async function switchTo(section) {
 async function detailShot(name) {
   await settle()
   const viewport=page.viewportSize()
-  const height=await page.evaluate(()=>document.querySelector('.t-drawer')?innerHeight:document.documentElement.scrollHeight)
+  const height=await page.evaluate(()=>document.documentElement.scrollHeight)
   await page.setViewportSize({width:viewport.width,height})
   await page.waitForFunction(()=>!document.querySelector('.t-message,.t-dialog'))
   await page.evaluate(()=>window.scrollTo(0,0))
@@ -228,7 +228,7 @@ async function checkOrders(expected){
   assert.equal((await dataRows('[data-phone]')).length,qty.length)
   for (const number of orders) assert.match(number,/^XS\d{13}$/)
 }
-async function checkView(mode,section) {
+async function checkView(section) {
   const stats=await details.evaluate(d=>{
     const table=d.querySelector('.t-table__content')
     const panel=d.querySelector('.detail-panel')
@@ -251,7 +251,7 @@ async function checkView(mode,section) {
       clip:[...d.querySelectorAll('.detail-panel td, .detail-panel .detail-number, .contact-number')].some(e=>e.scrollWidth>e.clientWidth+1),
     }
   })
-  const context=JSON.stringify([page.viewportSize().width,mode,section,stats])
+  const context=JSON.stringify([page.viewportSize().width,section,stats])
   assert.ok(stats.nav===3 && stats.fields===3 && stats.product.includes(firstId) &&
     stats.product.includes('299661241826'),context)
   assert.ok(!stats.overlap && !stats.overflow && !stats.clip,context)
@@ -271,33 +271,37 @@ async function checkView(mode,section) {
     assert.ok((await transfer.innerText()).includes('福建石材厂')&&(await transfer.innerText()).includes('装点猫'))
   }
 }
-async function changeView(n) {
-  await el('[data-design-switch]').click()
-  await el('.t-select__list:visible').getByText(new RegExp('^0'+n)).click()
-  await el('[data-design="'+n+'"]').waitFor()
-  await settle()
-}
-
-async function renderModes(width,height,capture) {
+async function renderDetail(width,height,capture) {
   await page.setViewportSize({width,height})
-  for (let mode=1;mode<=5;mode++){
-    await showDetail('finished',firstId,mode)
-    for(const section of areas){
-      if(section!=='locations') await switchTo(section)
-      await page.waitForFunction(()=>document.querySelector('.detail-panel tbody tr'))
-      await page.waitForTimeout(95)
-      await checkView(mode,section)
-      if(capture)await detailShot('detail-0'+mode+(section===defaultShots[mode]?'':'-'+section))
-      if(width===960 && mode===1 && section==='orders')await detailShot('detail-narrow')
-    }
-    if(capture)console.log('OK: layout '+mode+' all three panels')
+  await showDetail('finished',firstId)
+  for (const section of areas) {
+    if (section!=='locations') await switchTo(section)
+    await page.waitForFunction(()=>document.querySelector('.detail-panel tbody tr'))
+    await checkView(section)
+    assert.equal(await el('[data-design-switch],.t-drawer,.warehouse-panel,.contact-panel').count(),0)
+    assert.equal(page.url(),stockView('finished',firstId,section))
+    if (capture) await detailShot(detailImages[section])
+    if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
-  console.log('OK: desktop layout and data',width)
+  console.log('OK: selected top navigation and three panels',width)
+}
+async function listToDetail(kind,id,sku) {
+  const link=el('[data-detail="'+id+'"]')
+  assert.equal(await link.getAttribute('href'),'#'+kind+'/'+id+'/locations')
+  await link.click()
+  await details.locator('[data-current="locations"]').waitFor()
+  assert.equal(await details.getAttribute('data-spec'),id)
+  assert.ok((await details.innerText()).includes(sku))
+  await switchTo('orders')
+  await switchTo('history')
+  await click('.detail-page-nav','返回列表')
+  await link.waitFor()
+  await page.waitForFunction(id=>document.activeElement?.getAttribute('data-detail')===id,id)
 }
 async function reviewDetails(){
   await ready()
-  await renderModes(1745,860,true)
-  await showDetail('parts',partId,1,'orders')
+  await renderDetail(1745,860,true)
+  await showDetail('parts',partId,'orders')
   await assertSums([80,12,68])
   await detailShot('detail-parts')
   const allOrders=[]
@@ -344,7 +348,7 @@ async function reviewDetails(){
   await action('重置')
   await panel.getByText(/共\s*12\s*条数据/).waitFor()
   console.log('OK: independent pages, queries, period, type, sticky switch from 20 rows')
-  await showDetail('finished',firstId,1)
+  await showDetail('finished',firstId)
   const siteButton=details.getByRole('button',{name:'查看福建石材厂仓库地址'})
   await siteButton.click()
   const address=el('[data-address]:visible')
@@ -375,58 +379,51 @@ async function reviewDetails(){
   assert.equal(await panel.locator('input[placeholder="请选择仓库"]').inputValue(),'福建石材厂仓库')
   await action('重置')
   await panel.getByText(/共\s*29\s*条数据/).waitFor()
-  await changeView(3)
-  await el('[data-warehouse="福建石材厂仓库"]').click()
+  await panel.locator('input[placeholder="请选择仓库"]').click()
+  await el('.t-select__list:visible').getByText('福建石材厂仓库',{exact:true}).click()
+  await action('查询')
   await panel.getByText(/共\s*18\s*条数据/).waitFor()
   await switchTo('locations')
-  assert.deepEqual(await dataRows('[data-position-total]'),['5','20'])
-  await detailShot('detail-warehouse')
+  assert.deepEqual(await dataRows('[data-position-total]'),['10','5','20'])
   await switchTo('orders')
-  await checkOrders(3)
-  await el('[data-warehouse="全部仓库"]').click()
-  await changeView(4)
   await checkOrders(5)
-  await details.getByRole('button',{name:'复制陈雨晴的核对信息'}).click()
-  const msg=await copied()
-  assert.ok(msg.includes('岩板圆餐桌')&&msg.includes(firstId)&&msg.includes('装点猫中心仓')&&msg.includes('福建石材厂仓库'))
-  assert.equal(msg.match(/XS\d{13}/g).length,2)
-  assert.ok(!msg.includes(one))
-  await details.locator('[data-person-link="陈雨晴"]').click()
+  await orderInput.fill('陈雨晴')
+  await action('查询')
   await panel.getByText(/共\s*2\s*条数据/).waitFor()
   await checkOrders(4)
-  await changeView(5)
+  await switchTo('history')
+  await panel.getByText(/共\s*18\s*条数据/).waitFor()
+  await switchTo('orders')
+  assert.equal(await orderInput.inputValue(),'陈雨晴')
   await checkOrders(4)
   await switchTo('locations')
   await details.getByRole('button',{name:'查看装点猫中心仓地址'}).click()
   await address.getByText(/晋江市/).waitFor()
   await details.locator('.detail-title').click()
-  await changeView(1)
-  await switchTo('orders')
-  await checkOrders(4)
-  console.log('OK: warehouse scopes, both sides of owner change, staff, drawer, copy, selector')
+  console.log('OK: warehouse, both sides of owner change, staff filters, phone and address copy')
 
-  await showDetail('finished','299655204765',1,'orders')
+  await showDetail('finished','299655204765','orders')
   await assertSums([8,8,0])
   await checkOrders(8)
   assert.ok(await details.locator('[data-balance="available"]').evaluate(e=>e.classList.contains('detail-zero')))
-  await showDetail('parts','299657865353',1,'orders')
+  await showDetail('parts','299657865353','orders')
   await assertSums([14,0,14])
   await details.getByText(/暂无锁定订单/).waitFor()
-  await showDetail('parts','299660235181',1,'orders')
+  await showDetail('parts','299660235181','orders')
   await assertSums([3,1,2])
   assert.equal(await details.locator('[data-phone]').innerText(),'暂未登记')
-  await showDetail('parts','299660235178',1)
+  await showDetail('parts','299660235178')
   await assertSums([0,0,0])
   await details.getByText(/暂无库存$/).waitFor()
   await switchTo('history')
   await details.getByText(/暂无库存变动记录/).waitFor()
-  await showDetail('parts',partId,2)
+  await showDetail('parts',partId)
   await assertSums([80,12,68])
   assert.equal(await panel.locator('[data-position]').count(),2)
-  await showDetail('parts','299657865352',2,'orders')
+  await showDetail('parts','299657865352','orders')
   await assertSums([24,4,20])
   await checkOrders(4)
-  await showDetail('parts','299657865353',2)
+  await showDetail('parts','299657865353')
   await assertSums([14,0,14])
   assert.deepEqual(await dataRows('[data-position]'),['装点猫','泉州五金厂'])
   await ready()
@@ -446,7 +443,7 @@ async function reviewDetails(){
   await el('[data-detail="299652854489"]').click()
   await details.waitFor()
   await assertSums([12,3,9])
-  await changeView(2)
+  await switchTo('orders')
   await click('.detail-page-nav','返回列表')
   await el('[data-detail="299652854489"]').waitFor()
   await rowCount(2)
@@ -464,15 +461,14 @@ async function reviewDetails(){
   await switchTo('history')
   assert.deepEqual(await dataRows('[data-type]'),['入库'])
   assert.deepEqual(await dataRows('[data-delta]'),['+7'])
-  await changeView(5)
-  await page.keyboard.press('Escape')
+  await click('.detail-page-nav','返回列表')
   await details.waitFor({state:'hidden'})
   await rowCount(1)
   assert.equal(await product.inputValue(),'299660235178')
   console.log('OK: held, empty, missing phone, list state, receipt and issue in history')
   await page.reload()
-  for (const width of [1366,1280,960]) await renderModes(width,800,false)
-  await showDetail('finished',firstId,1,'history')
+  for (const width of [1366,1280,960]) await renderDetail(width,800,false)
+  await showDetail('finished',firstId,'history')
   const controls=await panel.locator('.t-pagination').evaluate(e=>[...e.children].map(c=>{
     const box=c.getBoundingClientRect()
     return [box.left,box.right,box.top+box.height/2]
@@ -492,21 +488,30 @@ async function reviewDetails(){
   assert.deepEqual(errors,[])
   console.log('OK: inventory detail scenarios')
   await page.setViewportSize({width:1745,height:860})
+  // Previous gallery and bookmarked links should still reach the single working preview.
   await page.goto(new URL('details.html',dir).href)
-  await settle()
-  assert.equal(await el('.thumb img').count(),15)
-  assert.ok(await el('.thumb img').evaluateAll(images=>images.every(img=>img.complete && img.naturalWidth>0)))
-  const destinations=await el('figcaption a').evaluateAll(anchors=>anchors.map(a=>a.href))
-  assert.deepEqual(destinations,[1,2,3,4,5].flatMap(n=>areas.map(section=>stockView('finished',firstId,n,section))))
-  await el('.thumb').nth(4).click()
-  await el('dialog[open]').waitFor()
-  await page.keyboard.press('ArrowRight')
-  assert.equal(await el('#zoom-title').innerText(),'02 左侧摘要 · 库存变动记录')
-  await el('#try').click()
-  await el('[data-design="2"] [data-current="history"]').waitFor()
-  await assertSums([35,5,30])
+  await el('[data-detail="'+firstId+'"]').waitFor()
+  assert.equal(page.url(),url)
+  await search('299661241826')
+  await rowCount(2)
+  await listToDetail('finished',firstId,'岩板圆餐桌')
+  await rowCount(2)
+  assert.equal(await product.inputValue(),'299661241826')
+  await menu(parts)
+  await listToDetail('parts',partId,'岩板餐桌底座')
+  await rowCount(10)
+  await menu(finished)
+  await rowCount(2)
+  await page.goto(url+'#finished/'+firstId+'/1/locations')
+  await details.locator('[data-current="locations"]').waitFor()
+  await switchTo('history')
+  assert.equal(page.url(),stockView('finished',firstId,'history'))
+  await page.goto(url+'#parts/'+partId+'/5/orders')
+  await details.locator('[data-current="orders"]').waitFor()
+  await assertSums([80,12,68])
+  assert.equal(await el('[data-design-switch],.t-drawer').count(),0)
   assert.deepEqual(errors,[])
-  console.log('OK: 15 matching screenshots and direct detail links')
+  console.log('OK: one preview, both menus, list state, focus, direct and legacy links')
 }
 const sizes=[[1600,1000],[1366,768],[1280,720],[1120,800],[960,800]]
 async function reviewLists(){
@@ -648,12 +653,8 @@ async function reviewLists(){
     await click(dialog,'取消')
     await number(leg,0)
   }
-  await page.goto(new URL('gallery.html',dir).href)
-  await el('.entry').click()
-  await el('[data-stock="'+first+'"]').waitFor()
-  assert.ok(page.url().endsWith('flows.html'))
   assert.deepEqual(errors,[])
-  console.log('OK: native list, page scroll, fixed header, warning on zero only, unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero, reset and former preview')
+  console.log('OK: native list, page scroll, fixed header, warning on zero only, unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero and reset')
 }
 
 try {
@@ -661,7 +662,7 @@ try {
   if(!detailsOnly) await reviewLists()
   await reviewDetails()
   if(!detailsOnly) {
-    const report={browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
+    const report={layout:'01',entry:'index.html',browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
       detailViewports:[[1745,860],[1366,800],[1280,800],[960,800]],dpr:1,shotSizes,locale:'zh-CN',shots}
     await writeFile(new URL('list-render.json',dir),JSON.stringify(report,null,2)+'\n')
   }
