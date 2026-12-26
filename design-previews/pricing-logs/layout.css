@@ -1,0 +1,83 @@
+.base-search, .identity, .price-arrow, .legend, .change-section-title, .context, .pair-line, .choice, .wide-pair {
+  display:flex;
+  align-items:center;
+}
+.base-search { gap:var(--td-comp-margin-xl); flex-wrap:wrap; }
+.base-search > :first-child { width:310px; }
+.log-body, .pricing-detail, .comparison {
+  font-variant-numeric:tabular-nums;
+  min-width:0;
+  color:var(--td-text-color-primary);
+}
+.log-body { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--td-comp-margin-xxl); }
+.identity { gap:var(--td-comp-margin-m); min-height:48px; }
+.primary { color:var(--td-text-color-primary); font:var(--td-font-mark-medium); }
+.meta, .pair-line small, .legend, .coefficient {
+  color:var(--td-text-color-secondary); font:var(--td-font-body-small);
+}
+.meta { display:block; margin-top:2px; }
+.muted, .summary, .unit-cost { color:var(--td-text-color-secondary); }
+.price-arrow { gap:var(--td-comp-margin-s); }
+.price-arrow svg, .wide-pair > svg { color:var(--td-text-color-placeholder); }
+.accent { color:var(--td-brand-color); font:var(--td-font-mark-medium); }
+.pricing-detail { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--td-comp-margin-xxl); }
+.context {
+  gap:var(--td-comp-margin-xxl) 5%;
+  padding-bottom:var(--td-comp-paddingTB-l);
+  border-bottom:1px solid var(--td-component-stroke);
+  flex-wrap:wrap;
+}
+.context-title { margin-inline-end:auto; --picture:52px; }
+.product-title, .change-section-title h3 { font:var(--td-font-title-medium); }
+.context .meta { margin-block:0 4px; }
+.context-title .meta { margin-block:4px 0; }
+.change-section-title {
+  flex-wrap:wrap;
+  gap:var(--td-comp-margin-m);
+  margin-bottom:var(--td-comp-margin-l);
+}
+.legend { margin-left:auto; flex-wrap:wrap; gap:var(--td-comp-margin-m); }
+.change-section-title > :last-child { margin-left:0; }
+.comparison { overflow:auto; }
+.amount-set {
+  display:inline-grid; align-items:center;
+  grid-template-columns: 3.2ch minmax(8.25ch,auto) 22px;
+  column-gap:var(--td-comp-margin-s);
+  padding:6px;
+  min-height:36px;
+  text-align:right;
+  vertical-align:middle;
+  border-radius:var(--td-radius-default);
+  font-variant-numeric:tabular-nums;
+}
+.amount { color:var(--td-text-color-primary); font:var(--td-font-body-medium); }
+.amount-set.changed { background:var(--td-brand-color-light); }
+.amount-set .coefficient.accent { font:var(--td-font-mark-small); color:var(--td-brand-color); }
+.amount-set .amount.accent { font:var(--td-font-mark-medium); color:var(--td-brand-color); }
+.two-lines { display:grid; justify-items:center; align-items:center; gap:4px; grid-auto-rows:36px; }
+.unchanged { display:grid; min-height:76px; place-items:center; }
+.pivot-values { display:grid; gap:2px; justify-content:center; }
+.pair-line { gap:var(--td-comp-margin-m); min-height:36px; justify-content:space-between; }
+.wide-pair { display:flex; justify-content:center; gap:var(--td-comp-margin-xxl); }
+.split-view { display:grid; grid-template-columns:254px minmax(0,1fr); gap:var(--td-comp-margin-xxl); }
+.price-table { min-width:0; }
+.choice-panel { border-right:1px solid var(--td-component-stroke); padding-right:var(--td-comp-paddingLR-l); }
+.choice-panel > p { font:var(--td-font-mark-medium); padding-block:var(--td-comp-paddingTB-s); }
+.choice {
+  width:100%; text-align:left; justify-content:space-between; background:none; border:0;
+  padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-m); color:var(--td-text-color-primary);
+  cursor:pointer; border-radius:var(--td-radius-default);
+}
+.choice:hover { background:var(--td-bg-color-container-hover); }
+.choice[aria-pressed="true"] { background:var(--td-brand-color-light); color:var(--td-brand-color); }
+.choice[aria-pressed="true"] .primary { color:var(--td-brand-color); }
+.unit-cost { padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-m); }
+@media (max-width:1024px) {
+  .split-view { grid-template-columns:minmax(0,1fr); }
+  .choice-panel { display:flex; align-items:center; gap:var(--td-comp-margin-s); border:0; flex-wrap:wrap; }
+  .choice { width:auto; }
+  .legend { margin-left:0; }
+  .context { gap:var(--td-comp-margin-l); }
+  .change-section-title > .legend { order:1; flex-basis:100%; }
+  .change-section-title > :last-child { margin-left:auto; }
+}
