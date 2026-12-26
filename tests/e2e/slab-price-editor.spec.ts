@@ -1,6 +1,5 @@
 import { productWarehouseUrl } from './product-test-navigation';
 import { checkPriceTierLogs } from './price-tier-logs';
-import { checkDecimalEditing } from './decimal-editing';
 import { expect, test, type Page } from '@playwright/test';
 import type { SlabPayload, SlabPrice, SlabRecord } from '../../src/services/slabs';
 import type { SlabMarkupConfigurationRecord } from '../../src/services/slabMarkupConfigurations';
@@ -84,11 +83,18 @@ async function setup(
   return state;
 }
 
-async function openEditor(page: Page) {
-  await page.getByRole('main').locator('.table-actions').getByText('定价', { exact: true }).click();
-  const editor = page.locator('.slab-publish-page');
-  await expect(editor).toBeVisible();
-  return { editor, level: editor.locator('.price-editor__row').filter({ hasText: '4级合伙人' }) };
+function sheet(page: Page) {
+  const board = page.locator('.sheet-board');
+  const row = board.getByRole('row', { name: /四级价格大板/ });
+  return {
+    board, row,
+    guide: row.getByLabel('99601 指导价'),
+    guideSource: row.locator('.number .price-source-badge'),
+    rate: row.getByLabel('99601 4级合伙人，系数'),
+    amount: row.getByLabel('99601 4级合伙人，门店拿货价'),
+    levelSource: row.locator('.price-pair .price-source-badge'),
+    save: board.getByRole('button', { name: '保存', exact: true }),
+  };
 }
 
 for (const canViewPrice of [true, false]) {
@@ -154,281 +160,280 @@ for (const canViewPrice of [true, false]) {
 }
 
 for (const status of ['enabled', 'disabled', undefined] as const) {
-  test(`缺失四级价格默认跟随：${status ?? 'unconfigured'} 不在编辑器中预计算`, async ({ page }) => {
+  test(`缺失四级价格不预计算，允许手动填写并保留配置切换：${status ?? 'unconfigured'}`, async ({ page }) => {
     const state = await setup(page, status);
-    const { editor, level } = await openEditor(page);
-    await expect(level.getByPlaceholder('请输入系数', { exact: true })).toHaveValue(status !== undefined ? '1.40' : '');
-    await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('');
-    await expect(
-      level.getByRole('button', {
-        name: '跟随配置，点击切换手工价格',
-        exact: true,
-      }),
-    ).toBeVisible();
-    const rowHeight = await level.evaluate((element) => element.getBoundingClientRect().height);
-    const assertCentered = async () => {
-      const offsets = await level.evaluate((element) => {
-        const row = element.getBoundingClientRect();
-        return [...element.querySelectorAll('.t-input, button')].map((control) => {
-          const box = control.getBoundingClientRect();
-          return Math.abs(box.y + box.height / 2 - (row.y + row.height / 2));
-        });
-      });
-      offsets.forEach((offset) => expect(offset).toBeLessThan(1));
-    };
-    await assertCentered();
-    const costRow = editor.locator('.price-editor__row').filter({ hasText: '成本价' });
-    await expect(costRow.getByPlaceholder('请输入成本价')).toHaveValue('1000.00');
-    await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-    await expect(page.locator('.zdm-admin-feedback')).toHaveText('表单校验未通过，请检查标红字段');
-    expect(await level.evaluate((element) => element.getBoundingClientRect().height)).toBe(rowHeight);
-    await assertCentered();
-    await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
-    expect(state.saves).toHaveLength(0);
-    if (status !== 'enabled') {
-      await level.getByRole('button').click();
-      const confirm = page.locator('.t-dialog:visible');
+    const { row, rate, amount, levelSource, save } = sheet(page);
+    await expect(row.locator('.cost-value')).toHaveText('1,000.00');
+    await expect(rate).toBeEmpty();
+    await expect(amount).toBeEmpty();
+    await expect(levelSource).toHaveText('手');
+    await levelSource.click();
+    const confirm = page.locator('.t-dialog:visible');
+    if (!status) {
+      await expect(page.getByText('暂无有效价格配置，无法切换为跟随配置', { exact: true })).toBeVisible();
+      await expect(rate).toBeEmpty();
+    } else {
+      await expect(confirm).toContainText('是否更改价格跟随价格配置浮动？');
+      await confirm.getByRole('button', { name: '确认更改价格浮动方式' }).click();
+      await expect(rate).toHaveText('1.40');
+      await expect(amount).toHaveText('1,400.00');
+      await expect(levelSource).toHaveText('跟');
+      await levelSource.click();
       await expect(confirm).toContainText('是否切换为手工价格？');
       await confirm.getByRole('button', { name: /确认/ }).click();
-      await level.getByRole('button', { name: '手工价格，点击切换跟随配置' }).click();
-      if (status === undefined) {
-        await expect(page.getByText('暂无有效价格配置，无法切换为跟随配置', { exact: true })).toBeVisible();
-      } else {
-        await expect(confirm).toContainText('是否更改价格跟随价格配置浮动？');
-        await confirm.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
-        await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1400.00');
-        await expect(level.getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true })).toBeVisible();
-      }
-      await expect(page.locator('.t-dialog:visible')).toHaveCount(0);
+      await expect(levelSource).toHaveText('手');
     }
-    await level.getByPlaceholder('请输入系数', { exact: true }).fill('1.60');
-    await level.getByPlaceholder('请输入系数', { exact: true }).blur();
-    await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
-    await expect(level.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true })).toBeVisible();
-    await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-    await expect(editor).not.toBeVisible();
-    expect(state.saves).toHaveLength(1);
-    expect(state.saves[0].markupPrices).toEqual([
-      expect.objectContaining({
-        storeLevelId: 4,
-        priceCoefficient: 1.6,
-        costPrice: 1000,
-        price: 1600,
-        priceSource: 'manual',
-      }),
-    ]);
-    expect(state.saves[0].markupPrices![0].sourceConfigurationId).toBeUndefined();
+    await expect(confirm).toHaveCount(0);
+    const height = await row.evaluate(el => el.getBoundingClientRect().height);
+    await rate.fill('0');
+    await rate.blur();
+    await save.click();
+    await expect(row).toContainText('价格系数必须大于0');
+    await expect(rate).toHaveAttribute('aria-invalid', 'true');
+    expect(state.saves).toHaveLength(0);
+    await rate.fill('1.60');
+    await rate.blur();
+    await expect(amount).toHaveText('1,600.00');
+    await expect(levelSource).toHaveText('手');
+    await expect(rate).toHaveAttribute('aria-invalid', 'false');
+    expect(await row.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+    await save.click();
+    await expect.poll(() => state.saves.length).toBe(1);
+    expect(state.saves[0]).toEqual({
+      costPrice: 1000,
+      markupPrices: [{ storeLevelId: 4, priceCoefficient: 1.6, costPrice: 1000, price: 1600, priceSource: 'manual' }],
+    });
   });
 }
 
 for (const source of ['auto', 'manual'] as const) {
   test(`已有四级 ${source} 价格在配置停用后仍按保存值回显`, async ({ page }) => {
-    const state = await setup(page, 'disabled', [
-      {
-        storeLevelId: 4,
-        storeLevelName: '4级合伙人',
-        priceCoefficient: 1.6,
-        costPrice: 1000,
-        price: 1600,
-        priceSource: source,
-        sourceConfigurationId: source === 'auto' ? 84 : undefined,
-      },
-    ]);
-    const { level } = await openEditor(page);
-    await expect(level.getByPlaceholder('请输入系数', { exact: true })).toHaveValue('1.60');
-    await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
-    await level.getByPlaceholder('请输入价格', { exact: true }).focus();
-    await level.getByPlaceholder('请输入价格', { exact: true }).blur();
-    await expect(
-      level.getByRole('button', {
-        name: source === 'auto' ? '跟随配置，点击切换手工价格' : '手工价格，点击切换跟随配置',
-        exact: true,
-      }),
-    ).toBeVisible();
+    const state = await setup(page, 'disabled', [{
+      storeLevelId: 4, storeLevelName: '4级合伙人', priceCoefficient: 1.6,
+      costPrice: 1000, price: 1600, priceSource: source,
+      sourceConfigurationId: source === 'auto' ? 84 : undefined,
+    }]);
+    const { rate, amount, levelSource } = sheet(page);
+    await expect(rate).toHaveText('1.60');
+    await expect(amount).toHaveText('1,600.00');
+    await amount.focus();
+    await amount.blur();
+    await expect(levelSource).toHaveAccessibleName(
+      source === 'auto' ? '跟随配置，点击切换手工价格' : '手工价格，点击切换跟随配置',
+    );
     expect(state.saves).toHaveLength(0);
   });
 }
 
-test('大板定价从空成本开始，填写零成本联动指导价和级别价格，保存后仍在仓库中', async ({ page }) => {
+test('无成本大板不开放旧编辑器，零成本仍可按系数保存零价', async ({ page }) => {
   const state = await setup(page, 'enabled');
   Object.assign(state.product, { sourceStatus: 'warehouse', costPrice: null, guidePrice: null, guidePriceCoefficient: 2 });
-  const { editor, level } = await openEditor(page);
-  const cost = editor.getByPlaceholder('请输入成本价');
-  await expect(cost).toHaveValue('');
-  await checkDecimalEditing(cost);
-  await cost.fill('0');
-  await cost.blur();
-  await expect(level.getByPlaceholder('请输入价格')).toHaveValue('0.00');
-  await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+  await page.reload();
+  const { row, guide, rate, amount, save } = sheet(page);
+  await expect(row.locator('.cost-missing')).toHaveText('未填写');
+  await expect(row.getByText('定价', { exact: true })).toHaveCount(0);
+  await expect(row.locator('[contenteditable="plaintext-only"], input:not([type="checkbox"])')).toHaveCount(0);
+  for (const field of [guide, rate, amount]) await expect(field).toHaveAttribute('aria-readonly', 'true');
+  expect(state.saves).toHaveLength(0);
+  state.product.costPrice = 0;
+  await page.reload();
+  await expect(row.locator('.cost-value')).toHaveText('0.00');
+  await guide.fill('0');
+  await rate.fill('1.4');
+  await rate.blur();
+  await expect(amount).toHaveText('0.00');
+  await save.click();
   await expect.poll(() => state.saves.length).toBe(1);
-  expect(state.saves[0]).toMatchObject({
-    status: 'warehouse', expectedCosts: { [state.product.id]: null }, costPrice: 0, guidePrice: 0,
-    markupPrices: [{ storeLevelId: 4, costPrice: 0, price: 0 }],
+  expect(state.saves[0]).toEqual({
+    costPrice: 0, guidePrice: 0, guidePriceCoefficient: 0, guidePriceSource: 'manual',
+    markupPrices: [{ storeLevelId: 4, costPrice: 0, price: 0, priceCoefficient: 1.4, priceSource: 'manual' }],
   });
 });
 
-test('打开商品编辑页刷新配置和价格，已保存的零成本零售价正常回显', async ({ page }) => {
+test('刷新配置和价格，已保存的零成本零售价正常回显', async ({ page }) => {
   const state = await setup(page, 'enabled');
   state.configurations = [];
   state.product.costPrice = 0;
   state.product.guidePrice = 0;
-  state.product.markupPrices = [
-    {
-      storeLevelId: 4,
-      storeLevelName: '4级合伙人',
-      priceCoefficient: 1.4,
-      costPrice: 0,
-      price: 0,
-      priceSource: 'manual',
-    },
-  ];
-  const { editor, level } = await openEditor(page);
-  const costRow = editor.locator('.price-editor__row').filter({ hasText: '成本价' });
-  await expect(costRow.getByPlaceholder('请输入成本价')).toHaveValue('0.00');
-  await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('0.00');
-  await level.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
+  state.product.markupPrices = [{
+    storeLevelId: 4, storeLevelName: '4级合伙人', priceCoefficient: 1.4, costPrice: 0, price: 0, priceSource: 'manual',
+  }];
+  await page.reload();
+  const { row, guide, amount, rate, levelSource } = sheet(page);
+  for (const cell of [row.locator('.cost-value'), guide, amount]) await expect(cell).toHaveText('0.00');
+  await expect(rate).toHaveText('1.40');
+  await levelSource.click();
   await expect(page.getByText('暂无有效价格配置，无法切换为跟随配置', { exact: true })).toBeVisible();
   expect(state.saves).toHaveLength(0);
 });
 
 test('恢复跟随需确认，确认后按当前启用系数计算并保存自动来源', async ({ page }) => {
-  const state = await setup(page, 'enabled', [
-    {
-      storeLevelId: 4,
-      storeLevelName: '4级合伙人',
-      priceCoefficient: 1.6,
-      costPrice: 1000,
-      price: 1600,
-      priceSource: 'manual',
-    },
-  ]);
-  const { editor, level } = await openEditor(page);
-  await level.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
+  const state = await setup(page, 'enabled', [{
+    storeLevelId: 4, storeLevelName: '4级合伙人', priceCoefficient: 1.6, costPrice: 1000, price: 1600, priceSource: 'manual',
+  }]);
+  const { levelSource, amount, rate, save } = sheet(page);
+  await levelSource.click();
   const dialog = page.locator('.t-dialog:visible');
   await expect(dialog).toContainText('是否更改价格跟随价格配置浮动？');
-  await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
+  await expect(amount).toHaveText('1,600.00');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
-  await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
-  await level.getByRole('button', { name: '手工价格，点击切换跟随配置', exact: true }).click();
+  await expect(amount).toHaveText('1,600.00');
+  await expect(levelSource).toHaveText('手');
+  await levelSource.click();
   await dialog.getByRole('button', { name: '确认更改价格浮动方式', exact: true }).click();
-  await expect(level.getByPlaceholder('请输入系数', { exact: true })).toHaveValue('1.40');
-  await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1400.00');
-  await expect(level.getByRole('button', { name: '跟随配置，点击切换手工价格', exact: true })).toBeVisible();
-  await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-  await expect(editor).not.toBeVisible();
-  expect(state.saves).toHaveLength(1);
-  expect(state.saves[0].markupPrices).toEqual([
-    expect.objectContaining({
-      storeLevelId: 4,
-      priceCoefficient: 1.4,
-      price: 1400,
-      priceSource: 'auto',
-      sourceConfigurationId: 84,
-    }),
-  ]);
+  await expect(rate).toHaveText('1.40');
+  await expect(amount).toHaveText('1,400.00');
+  await expect(levelSource).toHaveText('跟');
+  await save.click();
+  await expect.poll(() => state.saves.length).toBe(1);
+  expect(state.saves[0]).toEqual({
+    costPrice: 1000, markupPrices: [{
+      costPrice: 1000, storeLevelId: 4, priceCoefficient: 1.4, price: 1400, priceSource: 'auto', sourceConfigurationId: 84,
+    }],
+  });
 });
 
 test('停用门店级别不展示历史价格且保存不提交停用级别', async ({ page }) => {
-  const state = await setup(
-    page,
-    'enabled',
-    [
-      {
-        storeLevelId: 4,
-        priceCoefficient: 1.4,
-        costPrice: 1000,
-        price: 1400,
-        priceSource: 'auto',
-        sourceConfigurationId: 84,
-      },
-    ],
-    false,
-  );
-  const { editor, level } = await openEditor(page);
-  await expect(level).toHaveCount(0);
-  await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
-  await expect(editor).toHaveCount(0);
-  expect(state.saves).toHaveLength(1);
-  expect(state.saves[0].markupPrices).toEqual([]);
+  const state = await setup(page, 'enabled', [{
+    storeLevelId: 4, priceCoefficient: 1.4, costPrice: 1000, price: 1400, priceSource: 'auto', sourceConfigurationId: 84,
+  }], false);
+  const { board, row, guide, save } = sheet(page);
+  await expect(board).not.toContainText('4级合伙人');
+  await expect(row.locator('.price-pair')).toHaveCount(0);
+  await guide.fill('2100');
+  await save.click();
+  await expect.poll(() => state.saves.length).toBe(1);
+  expect(state.saves[0]).toEqual({ costPrice: 1000, guidePrice: 2100, guidePriceCoefficient: 2.1, guidePriceSource: 'manual' });
 });
 
-test('历史大板指导价保留手工价，确认恢复跟随后重新计算并保存，再改系数转为手工', async ({ page }) => {
+test('历史大板指导价保留手工价，确认恢复跟随后重新计算并保存，再改金额转为手工', async ({ page }) => {
   const state = await setup(page, 'enabled', [], false);
   Object.assign(state.product, { costPrice: 450, guidePriceCoefficient: 6, guidePrice: 2700, guidePriceSource: 'manual' });
   await page.route('**/api/admin/slab-guide-price-setting', route =>
     route.fulfill({ json: { code: 0, data: { priceCoefficient: 2 } } }),
   );
   await page.reload();
-  const { editor } = await openEditor(page);
-  const guide = editor.locator('.price-editor__row').filter({ hasText: '指导价' });
-  const ratio = guide.getByPlaceholder('请输入系数');
-  const price = guide.getByPlaceholder('请输入价格');
-  await expect(ratio).toHaveValue('6.00');
-  await expect(price).toHaveValue('2700.00');
-  await guide.getByRole('button', { name: '手工价格，点击切换跟随配置' }).click();
+  const { guide, guideSource, save } = sheet(page);
+  await expect(guide).toHaveText('2,700.00');
+  await expect(guideSource).toHaveText('手');
+  await guideSource.click();
   await page.locator('.t-dialog:visible').getByRole('button', { name: /确认/ }).click();
-  await expect(ratio).toHaveValue('2.00');
-  await expect(price).toHaveValue('900.00');
-  const save = editor.getByRole('button', { name: '确认保存' });
+  await expect(guide).toHaveText('900.00');
   await save.click();
-  await expect(editor).not.toBeVisible();
+  await expect.poll(() => state.saves.length).toBe(1);
   expect(state.saves[0]).toMatchObject({ guidePriceSource: 'auto', guidePriceCoefficient: 2, guidePrice: 900 });
   Object.assign(state.product, state.saves[0]);
-  await openEditor(page);
-  await expect(guide.getByRole('button')).toHaveText('跟');
-  await ratio.fill('3');
-  await ratio.blur();
-  await expect(guide.getByRole('button')).toHaveText('手');
+  await page.reload();
+  await expect(guideSource).toHaveText('跟');
+  await guide.fill('1350');
+  await guide.blur();
+  await expect(guideSource).toHaveText('手');
   await save.click();
-  await expect(editor).not.toBeVisible();
+  await expect.poll(() => state.saves.length).toBe(2);
   expect(state.saves[1]).toMatchObject({ guidePriceSource: 'manual', guidePriceCoefficient: 3, guidePrice: 1350 });
 });
 
-test('大板手填金额优先于反算系数，改另一栏及重新打开不覆盖', async ({page}) => {
+test('手填金额优先于反算系数，改另一栏及刷新后不覆盖', async ({ page }) => {
   const state = await setup(page, 'enabled', [{
-    storeLevelId:4, storeLevelName:'4级合伙人', priceSource:'manual',
-    costPrice:1300, price:1560, priceCoefficient:1.2,
+    storeLevelId: 4, storeLevelName: '4级合伙人', priceSource: 'manual',
+    costPrice: 1300, price: 1560, priceCoefficient: 1.2,
   }]);
   state.product.costPrice = 1300;
-  const {editor,level} = await openEditor(page);
-  const guide = editor.locator('.price-editor__row').filter({hasText:'指导价'});
-  for (const row of [guide,level]) {
-    await row.getByPlaceholder('请输入价格',{exact:true}).fill('1500');
-    await row.getByPlaceholder('请输入价格',{exact:true}).blur();
-    await expect(row.getByPlaceholder('请输入系数',{exact:true})).toHaveValue('1.15');
-    await expect(row.getByText('约',{exact:true})).toBeVisible();
+  await page.reload();
+  const { row, guide, rate, amount, save } = sheet(page);
+  for (const cell of [guide, amount]) {
+    await cell.fill('1500');
+    await cell.blur();
   }
-  const save = editor.getByRole('button',{name:'确认保存',exact:true});
+  await expect(rate).toHaveText('1.15');
+  await expect(row).not.toContainText('约');
   await save.click();
-  await expect(editor).toBeHidden();
+  await expect.poll(() => state.saves.length).toBe(1);
   expect(state.saves[0]).toMatchObject({
-    guidePrice:1500, guidePriceCoefficient:1.15, guidePriceSource:'manual',
-    markupPrices:[{price:1500,priceCoefficient:1.15,priceSource:'manual'}],
+    guidePrice: 1500, guidePriceCoefficient: 1.15, guidePriceSource: 'manual',
+    markupPrices: [{ price: 1500, priceCoefficient: 1.15, priceSource: 'manual' }],
   });
-  Object.assign(state.product,state.saves[0]);
-  await openEditor(page);
-  await expect(level.getByPlaceholder('请输入价格',{exact:true})).toHaveValue('1500.00');
-  await expect(level.getByText('约',{exact:true})).toBeVisible();
-  await guide.getByPlaceholder('请输入系数',{exact:true}).fill('1.20');
-  await guide.getByPlaceholder('请输入系数',{exact:true}).fill('1.15');
-  await expect(guide.getByPlaceholder('请输入价格',{exact:true})).toHaveValue('1495.00');
-  await expect(guide.getByText('约',{exact:true})).toHaveCount(0);
+  Object.assign(state.product, state.saves[0]);
+  await page.reload();
+  for (const cell of [guide, amount]) await expect(cell).toHaveText('1,500.00');
+  await expect(rate).toHaveText('1.15');
+  await expect(row).not.toContainText('约');
+  await rate.fill('1.20');
+  await rate.fill('1.15');
+  await rate.blur();
+  await expect(amount).toHaveText('1,495.00');
+  await expect(guide).toHaveText('1,500.00');
   await save.click();
-  await expect(editor).toBeHidden();
-  expect(state.saves[1]).toMatchObject({guidePrice:1495,markupPrices:[{price:1500,priceCoefficient:1.15}]});
+  await expect.poll(() => state.saves.length).toBe(2);
+  expect(state.saves[1]).not.toHaveProperty('guidePrice');
+  expect(state.saves[1].markupPrices).toEqual([expect.objectContaining({ price: 1495, priceCoefficient: 1.15 })]);
+});
+
+test('大板指导价和门店级别价反算系数舍入为零时仍显示保存的手填金额', async ({ page }) => {
+  const state = await setup(page, 'enabled');
+  Object.assign(state.product, { costPrice: 2000, guidePriceCoefficient: 3, guidePrice: 6000 });
+  await page.reload();
+  const { row, board, guide, rate, amount, save } = sheet(page);
+  await guide.fill('2');
+  await guide.blur();
+  await save.click();
+  await expect.poll(() => state.saves.length).toBe(1);
+  expect(state.saves[0]).toEqual({ costPrice: 2000, guidePrice: 2, guidePriceCoefficient: 0, guidePriceSource: 'manual' });
+  // 批量统一金额按原金额提交，服务端按各片成本计算系数。
+  const batches: unknown[] = [];
+  await page.route('**/api/admin/slabs/pricing/99601/batch', route => {
+    batches.push(route.request().postDataJSON());
+    Object.assign(state.product, state.saves[0], {
+      markupPrices: [{ storeLevelId: 4, costPrice: 2000, price: 2, priceCoefficient: 0, priceSource: 'manual' }],
+    });
+    return route.fulfill({ json: { code: 0, data: state.product } });
+  });
+  await board.locator('thead .t-checkbox__input').first().click();
+  await board.getByRole('button', { name: /批量定价/ }).click();
+  const dialog = page.locator('.t-dialog:visible').filter({ hasText: '批量定价' });
+  await dialog.getByPlaceholder('请输入指导价金额').fill('2');
+  await dialog.getByPlaceholder('请输入4级合伙人合作价金额').fill('2');
+  await dialog.getByRole('button', { name: '确认批量保存价格' }).click();
+  await expect(page.getByText('批量定价成功', { exact: true })).toBeVisible();
+  expect(batches).toEqual([{ cost: 2000, mode: 'amount', guide: 2, levels: { 4: 2 } }]);
+  await page.reload();
+  for (const cell of [guide, amount]) await expect(cell).toHaveText('2.00');
+  await expect(rate).toHaveText('0.00');
+  await expect(row).not.toContainText('约');
 });
 
 test('大板价格与系数删除末位后可继续输入小数', async ({ page }) => {
   await setup(page, 'enabled');
-  const { editor, level } = await openEditor(page);
-  const guide = editor.locator('.price-editor__row').filter({ hasText: '指导价' });
-  for (const row of [guide, level]) {
-    await checkDecimalEditing(row.getByPlaceholder('请输入系数', { exact: true }));
-    await checkDecimalEditing(row.getByPlaceholder('请输入价格', { exact: true }));
+  const { guide, rate, amount } = sheet(page);
+  // Playwright sends VK_DELETE (46) even for Shift+NumpadDecimal. Use Num Lock's VK_DECIMAL for Chromium.
+  const keyboard = await page.context().newCDPSession(page);
+  const decimal = { code: 'NumpadDecimal', key: '.', windowsVirtualKeyCode: 110, location: 3, isKeypad: true };
+  for (const cell of [guide, rate, amount]) {
+    for (const key of ['.', 'NumpadDecimal']) {
+      await cell.fill('52');
+      await cell.press('End');
+      await cell.press('Backspace');
+      await expect(cell).toHaveText('5');
+      if (key === '.') await cell.press(key);
+      else {
+        await keyboard.send('Input.dispatchKeyEvent', { ...decimal, type: 'keyDown', text: '.' });
+        await keyboard.send('Input.dispatchKeyEvent', { ...decimal, type: 'keyUp' });
+      }
+      await expect(cell, key).toHaveText('5.');
+      await cell.press('2');
+      await expect(cell).toHaveText('5.2');
+      await cell.blur();
+      await expect(cell).toHaveText('5.20');
+      await cell.fill('0.50');
+      await cell.press('End');
+      await cell.press('1');
+      await expect(cell).toHaveText('0.50');
+    }
   }
+  await keyboard.detach();
 });
 
-test('供应链大板定价的只读信息使用无必填星号表格，保留价格编辑和原数据提交', async ({ page }) => {
+test('大板详情只读且无必填星号，回到表格仅提交修改的价格', async ({ page }) => {
   const state = await setup(page, 'enabled');
   Object.assign(state.product, {
     varietyId: 11,
@@ -471,43 +476,30 @@ test('供应链大板定价的只读信息使用无必填星号表格，保留�
     }),
   );
   await page.reload();
-  const { editor, level } = await openEditor(page);
-  const base = editor.locator('#slab-product-base');
-  await expect(base.locator('input, select, textarea')).toHaveCount(0);
-  for (const text of ['只读品种', '只读产地', '只读纹理', '只读色系', 'A（只读等级）', '3.60 ㎡']) {
+  const { board, rate, amount, save } = sheet(page);
+  await board.getByLabel('查看商品详情 99601').click();
+  const drawer = page.locator('.t-drawer--open');
+  const base = drawer.locator('[data-group="basic"]');
+  await expect(drawer.locator('input, select, textarea, [contenteditable="true"]')).toHaveCount(0);
+  for (const text of ['只读品种', '只读产地', '只读纹理', '只读色系', 'A（只读等级）', '0 mm', '0 × 10 mm']) {
     await expect(base.getByText(text, { exact: true })).toBeVisible();
   }
-  await expect(base.locator('table')).toHaveCount(3);
-  await expect(base.getByText('0', { exact: true })).toHaveCount(2);
-  await expect(base.getByText('*', { exact: true })).toHaveCount(0);
-  await expect(editor.locator('#slab-product-images .admin-media-upload__required')).toHaveCount(0);
-  const sales = editor.locator('#slab-product-sales');
-  await expect(sales.locator('.t-descriptions')).toHaveCount(1);
-  await expect(sales.locator('.t-descriptions')).not.toContainText('库存');
-  await expect(sales.locator('.t-descriptions__label')).toHaveText(['荒料编号', '大板编号']);
-  await expect(sales.locator('.t-descriptions input')).toHaveCount(0);
-  await expect(sales.locator('.t-descriptions').getByText('*', { exact: true })).toHaveCount(0);
-  await expect(sales.locator('.price-required-star')).toHaveCount(2);
-  for (const field of ['supplier', 'stock', 'blockNo', 'sku']) {
-    await expect(sales.locator(`.t-form-item__${field} input`)).toHaveCount(0);
-  }
-  await expect(sales.getByText('只读供应商', { exact: true })).toHaveCount(0);
-  await expect(sales.getByText('HL-008', { exact: true })).toBeVisible();
-  await expect(sales.getByText('READONLY-SLAB', { exact: true })).toBeVisible();
-  await expect(level.getByPlaceholder('请输入系数', { exact: true })).toBeEditable();
-  await level.getByPlaceholder('请输入系数', { exact: true }).fill('1.60');
-  await level.getByPlaceholder('请输入系数', { exact: true }).blur();
-  await expect(level.getByPlaceholder('请输入价格', { exact: true })).toHaveValue('1600.00');
-  await editor.getByRole('button', { name: /^确认(?:新增|保存)$/, exact: true }).click();
+  await expect(drawer.locator('.size-summary')).toContainText('3.60 ㎡');
+  await expect(drawer.getByText('*', { exact: true })).toHaveCount(0);
+  await expect(drawer).not.toContainText(/库存|只读供应商|指导价|拿货价/);
+  await expect(drawer.locator('[data-group="sales"]')).toContainText('HL-008');
+  await expect(drawer.locator('.detail-ids')).toContainText('大板编号 READONLY-SLAB');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(rate).toBeEditable();
+  await rate.fill('1.60');
+  await rate.blur();
+  await expect(amount).toHaveText('1,600.00');
+  await save.click();
   await expect.poll(() => state.saves.length).toBe(1);
-  expect(Object.keys(state.saves[0]).sort()).toEqual(
-    ['name', 'serialNo', 'status', 'costPrice', 'expectedCosts', 'guidePrice', 'guidePriceCoefficient', 'guidePriceSource', 'markupPrices'].sort(),
-  );
-  expect(state.saves[0]).toMatchObject({
-    serialNo: 'READONLY-SLAB',
-    expectedCosts: { [state.product.id]: 1000 },
+  expect(state.saves[0]).toEqual({
     costPrice: 1000,
-    markupPrices: [{ storeLevelId: 4, priceCoefficient: 1.6, costPrice: 1000, price: 1600 }],
+    markupPrices: [{ storeLevelId: 4, priceCoefficient: 1.6, costPrice: 1000, price: 1600, priceSource: 'manual' }],
   });
 });
 

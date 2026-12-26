@@ -553,7 +553,7 @@ test('shows recycled slab prices without allowing edits', async ({ page }) => {
   await expect(recycleRow.getByText('价格', { exact: true })).toHaveCount(0);
 });
 
-test('restores the guide price coefficient from the slab independent price', async ({ page }) => {
+test('restores the saved manual slab guide price independently of the current configuration', async ({ page }) => {
   await page.route('**/api/admin/slab-markup-configurations/options', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
@@ -594,40 +594,12 @@ test('restores the guide price coefficient from the slab independent price', asy
     });
   });
 
-  await page.route('**/api/admin/slabs/pricing/32', (route) =>
-    route.fulfill({
-      json: {
-        code: 0,
-        data: {
-          id: 32,
-          varietyId: 1,
-          name: '宝格丽黑大板',
-          serialNo: 'SLAB-E2E-032',
-          warehouse: '云浮仓',
-          publisherType: '平台发布',
-          lengthMm: 3200,
-          widthMm: 1800,
-          thicknessMm: 18,
-          costPrice: 2000,
-          guidePrice: 100,
-          guidePriceCoefficient: 0.05,
-          markupPrices: [],
-          status: 'warehouse',
-          createdAt: '2026-08-24T16:06:28',
-        },
-      },
-    }),
-  );
-
   await setMockBusinessClient(page, 'supply-chain');
   await page.goto('/supply-chain/slab-pricing');
   const slabRow = page.getByRole('row', { name: /宝格丽黑大板/ });
-  await slabRow.getByText('定价', { exact: true }).click();
-
-  const guideRow = page.locator('.slab-publish-page .price-editor__row').filter({ hasText: '指导价' });
-  const guideInputs = guideRow.getByRole('textbox');
-  await expect(guideInputs.nth(0)).toHaveValue('0.05');
-  await expect(guideInputs.nth(1)).toHaveValue('100.00');
+  await expect(slabRow.locator('.cost-value')).toHaveText('2,000.00');
+  await expect(slabRow.getByLabel('32 指导价')).toHaveText('100.00');
+  await expect(slabRow.locator('.number .price-source-badge')).toHaveText('手');
 });
 
 test('shows only assigned slab tabs and operations', async ({ page }) => {

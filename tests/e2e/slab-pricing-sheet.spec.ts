@@ -78,6 +78,9 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   await board.getByText('全部大板 2').click();
   await board.getByRole('button', { name: '全屏显示' }).click();
   await expect(board).toHaveClass(/expanded/);
+  const header = board.locator('.t-table__affixed-header-elm');
+  await expect(header).toContainText('操作');
+  await expect(header).toHaveCSS('border-inline-end-width', '0px');
   await query.fill('1101');
   await board.locator('[data-field="0"]').fill('4095');
   await query.clear();
@@ -98,15 +101,34 @@ test('按大板编号检索，缺价筛选和商品详情保留草稿，部分�
   expect(writes.map(write => write.id)).toEqual([1102, 1101, 1101]);
 });
 
-test('单片定价缺少指导价时只提交已填门店级别，不重写原有跟随价', async ({ page }) => {
+test('可定价大板的名称和商品 ID 只展示信息，悬浮或点击均不打开编辑页', async ({ page }) => {
   const writes = await setup(page);
-  await page.locator('.sheet-board tbody tr').first().getByText('定价', { exact: true }).click();
-  const form = page.locator('.slab-publish-page');
-  const level = form.locator('.price-editor__row').filter({ hasText: 'A级门店' });
-  await level.getByPlaceholder('请输入系数', { exact: true }).fill('1.40');
-  await level.getByPlaceholder('请输入系数', { exact: true }).blur();
-  await form.getByRole('button', { name: '确认保存', exact: true }).click();
-  await expect(form).not.toBeVisible();
+  const board = page.locator('.sheet-board');
+  const product = board.locator('[data-product="1102"]');
+  const id = product.getByText('商品ID 1102', { exact: true });
+  await expect(board.getByLabel('1102 指导价')).toBeEditable();
+  for (const field of [product.getByText('罗马洞石', { exact: true }), id]) {
+    await field.hover();
+    await expect(product.locator('a, button, [role="button"], [tabindex]')).toHaveCount(0);
+    await expect(board.getByText('定价', { exact: true })).toHaveCount(0);
+    await field.click();
+    await expect(board).toBeVisible();
+    await expect(page.locator('.slab-publish-page, .t-drawer--open')).toHaveCount(0);
+  }
+  await board.getByLabel('查看商品详情 1102').click();
+  await expect(page.locator('.t-drawer--open')).toContainText('罗马洞石');
+  expect(writes).toHaveLength(0);
+});
+
+test('缺少指导价时只提交已填门店级别，不重写原有跟随价', async ({ page }) => {
+  const writes = await setup(page);
+  const board = page.locator('.sheet-board');
+  const rate = board.getByLabel('1102 A级门店，系数');
+  await rate.fill('1.40');
+  await rate.blur();
+  await expect(board.getByLabel('1102 A级门店，门店拿货价')).toHaveText('2,730.00');
+  await board.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(board.locator('.unsaved')).toBeEmpty();
   expect(writes).toHaveLength(1);
   expect(writes[0].body).not.toHaveProperty('guidePrice');
   expect(writes[0].body).not.toHaveProperty('guidePriceCoefficient');
@@ -122,7 +144,7 @@ test('同一范围同时具有查看和定价权限才能修改，批量权限�
   await expect(rows.first().locator('.guide-value')).toHaveAttribute('aria-readonly', 'false');
   await expect(rows.last().locator('.guide-value')).toHaveAttribute('aria-readonly', 'true');
   await expect(rows.last().locator('.price-source-badge').first()).toBeDisabled();
-  await expect(rows.last().locator('.product-pricing')).toHaveCount(0);
+  await expect(rows.last().getByText('定价', { exact: true })).toHaveCount(0);
   await expect(page.locator('.sheet-board .t-checkbox')).toHaveCount(0);
 });
 

@@ -12,7 +12,6 @@
           :products="tableData"
           :levels="sheetLevels"
           :guide-rate="guidePriceSettingCoefficient"
-          :hidden="productDialogVisible"
           :loading="contentLoading || preparation.indicator.value"
           :busy="loading || saving || preparation.pending.value || batchPriceVisible"
           :can-view="canViewSlab"
@@ -20,7 +19,6 @@
           :can-batch="canBatchSlab"
           :save-product="pricingApi.save"
           @saved="upsertSlabItem"
-          @price="openProductEditor"
           @batch="handleBatchAction('batchPrice')"
         />
         <AdminListLayout v-if="!pricing" v-show="!productDialogVisible" class="slab-list-layout">

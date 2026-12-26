@@ -1332,13 +1332,12 @@
       }
     },
     "src/pages/slab/pricing/PricingSheet.vue": {
-      "script": "f786e935fb4fc6b70249c4fdf83816830273317bbbaaaa6289074e087a429213",
+      "script": "c147f4227a50f7a8777d3043bb67ef12da1b1d988c39669e5fe14d820014e815",
       "actions": {
         "change → (checked: boolean) => select([row.product.id], checked)": "view",
         "change → (checked: boolean) => select(pageIds, checked)": "view",
         "click → detail = row": "view",
         "click → openBatch": "form",
-        "click → openEditor(row)": "form",
         "click → preview = photo(row.product)": "view",
         "click → save": "@perItem",
         "click → toggle": "view",
@@ -9232,7 +9231,7 @@
         },
         {
           "before": "\n      <main class=\"page\">\n        <AdminListLayout v-show=\"!isProductFormPage\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n",
-          "after": "\n      <main class=\"page\" :class=\"{ 'zdm-admin-responsive-page': pricing }\">\n        <PricingSheet\n          v-if=\"pricing && slabTabs.length\"\n          v-model:selected=\"selectedKeys\"\n          :products=\"tableData\"\n          :levels=\"sheetLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :hidden=\"productDialogVisible\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :busy=\"loading || saving || preparation.pending.value || batchPriceVisible\"\n          :can-view=\"canViewSlab\"\n          :can-edit=\"canEditSlab\"\n          :can-batch=\"canBatchSlab\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertSlabItem\"\n          @price=\"openProductEditor\"\n          @batch=\"handleBatchAction('batchPrice')\"\n        />\n        <AdminListLayout v-if=\"!pricing\" v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n"
+          "after": "\n      <main class=\"page\" :class=\"{ 'zdm-admin-responsive-page': pricing }\">\n        <PricingSheet\n          v-if=\"pricing && slabTabs.length\"\n          v-model:selected=\"selectedKeys\"\n          :products=\"tableData\"\n          :levels=\"sheetLevels\"\n          :guide-rate=\"guidePriceSettingCoefficient\"\n          :loading=\"contentLoading || preparation.indicator.value\"\n          :busy=\"loading || saving || preparation.pending.value || batchPriceVisible\"\n          :can-view=\"canViewSlab\"\n          :can-edit=\"canEditSlab\"\n          :can-batch=\"canBatchSlab\"\n          :save-product=\"pricingApi.save\"\n          @saved=\"upsertSlabItem\"\n          @batch=\"handleBatchAction('batchPrice')\"\n        />\n        <AdminListLayout v-if=\"!pricing\" v-show=\"!productDialogVisible\" class=\"slab-list-layout\">\n          <template #toolbar>\n            <div class=\"list-controls\">\n"
         },
         {
           "before": "                  :theme=\"buttonTheme(buttonFunctionFor('stock', button.action))\"\n                  :class=\"button.className\"\n                  :disabled=\"saving || (!['publish', 'clearRecycle'].includes(button.action) && !selectedKeys.length)\"\n                  @click=\"handleBatchAction(button.action)\"\n                >\n",
@@ -14771,7 +14770,7 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "a3bac007a9d07939ffe9b0f2cd4afbfa560b535656dc7467052d57ce49c6f38e",
+      "sha256": "bd6bea36f9092754ab8b7a15f593699a381046e2fe3a9e0cce1beaf111b66d6e",
       "pages": {
         "src/pages/slab/management/index.vue": {
           "script": "4987d3ab26bf92fb9de784527caa9453550748771d4cbf82c43af19ea7ae9386",
@@ -14824,7 +14823,6 @@
             "toggle → toggleGuidePriceSource": "form",
             "toggle → toggleProductPriceSource(item.id)": "view",
             "batch → handleBatchAction('batchPrice')": "form",
-            "price → openProductEditor": "form",
             "saved → upsertSlabItem": "view"
           }
         }
@@ -14835,7 +14833,7 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "792130c201ba17595cfe8925aa67d52d73808312185f773bcb311e9d2d18a142",
+      "sha256": "01c0e4c5350eba0a922ce64c9ac9a9bc100f25530c563ff55f74fc17d9754de6",
       "pages": {
         "src/pages/slab/management/index.vue": {
           "script": "117f0617594d631fe2da2b6278c261190337291c47d0f62a50af449eb904c78d",
@@ -14888,7 +14886,6 @@
             "toggle → toggleGuidePriceSource": "form",
             "toggle → toggleProductPriceSource(item.id)": "view",
             "batch → handleBatchAction('batchPrice')": "form",
-            "price → openProductEditor": "form",
             "saved → upsertSlabItem": "view"
           }
         }
@@ -14899,7 +14896,7 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "ca9eb23b859ef5b660bb2bb562599ac8ad37c9281f44171b81b2a6ca395c1180",
+      "sha256": "2551d5133586a73305fa374b9a3d78087149efba84973dcc431ce858ed4c730d",
       "pages": {
         "src/pages/slab/management/index.vue": {
           "script": "f35d95676cf042fe120d65ce0c00d61f5707df662665dbc321f90582e682eefa",
@@ -14949,7 +14946,6 @@
             "toggle → toggleGuidePriceSource": "form",
             "toggle → toggleProductPriceSource(item.id)": "view",
             "batch → handleBatchAction('batchPrice')": "form",
-            "price → openProductEditor": "form",
             "saved → upsertSlabItem": "view"
           }
         }
@@ -14960,7 +14956,7 @@
     },
     {
       "source": "src/pages/slab/management/index.vue",
-      "sha256": "892db3a7bd2b25065ae6ecb96037d200eddf91bb8f07b92f6cba1b71d536f1d7",
+      "sha256": "2f962c3a7a33e5445f433d81637357f92885d30c9211eb1e5839969a80217f01",
       "pages": {
         "src/pages/slab/management/index.vue": {
           "script": "6ec3689bf24256bb5fcf654a0de28ca345acfc192f0b0f5ee9cc2911713eb27a",
@@ -15010,7 +15006,6 @@
             "toggle → toggleGuidePriceSource": "form",
             "toggle → toggleProductPriceSource(item.id)": "view",
             "batch → handleBatchAction('batchPrice')": "form",
-            "price → openProductEditor": "form",
             "saved → upsertSlabItem": "view"
           }
         }

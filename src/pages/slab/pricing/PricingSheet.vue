@@ -30,14 +30,12 @@ const props = defineProps<{
   canBatch: (product: SlabItem) => boolean;
   busy: boolean;
   loading: boolean;
-  hidden: boolean;
   canEdit: (product: SlabItem) => boolean;
   canView: (product: SlabItem) => boolean;
   saveProduct: (id: number, changes: unknown) => Promise<SlabRecord>;
 }>();
 const emit = defineEmits<{
   saved: [product: SlabRecord];
-  price: [product: SlabItem];
   batch: [];
   'update:selected': [ids: number[]];
 }>();
@@ -69,15 +67,6 @@ function togglePrice(row: SheetRow, key: string, rate?: number) {
   if (locked(row)) return;
   delete errors.value[keyOf(row, key)];
   toggleSource(row, key, rate);
-}
-function openEditor(row: SheetRow) {
-  if (saving.value || props.busy || !props.canEdit(row.product)) return;
-  if (dirty.value.some(r => r.product.id === row.product.id)) {
-    adminFeedback.warning('请先保存该大板的价格修改');
-    return;
-  }
-  fullscreen.value = false;
-  emit('price', row.product);
 }
 // Replace the saved slab only. Rows on other pages retain their drafts, including failed saves.
 watch([() => props.products.slice(), tiers], ([products, levels], [, previousLevels]) => {
@@ -242,7 +231,7 @@ function followPointer(event?: PointerEvent) {
   highlightCell(hovered ?? editor);
 }
 watch([fullscreen, pageRows], () => highlightCell());
-watch([() => props.hidden, () => props.loading, pageRows], measure, { flush: 'post' });
+watch([() => props.loading, pageRows], measure, { flush: 'post' });
 
 // Arrow-key navigation can scroll the table while the pointer is outside it.
 function syncHeader({ e }: { e: Event }) {
@@ -278,7 +267,7 @@ async function move(row: number, column: number) {
 }
 
 function measure() {
-  if (!sheetFrame.value || props.hidden) return;
+  if (!sheetFrame.value) return;
   if (fullscreen.value) {
     toolbarHeight.value = board.value?.querySelector('.zdm-admin-list-layout__toolbar')?.getBoundingClientRect().height ?? 0;
     return;
@@ -343,7 +332,7 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body" :disabled="!fullscreen">
-    <div ref="board" v-show="!hidden" class="sheet-board" data-slab-look="07" :class="{ expanded: fullscreen, 'admin-layout': fullscreen }" aria-label="大板定价">
+    <div ref="board" class="sheet-board" data-slab-look="07" :class="{ expanded: fullscreen, 'admin-layout': fullscreen }" aria-label="大板定价">
       <AdminListLayout class="sheet-layout">
         <template #toolbar>
           <AdminListToolbar has-actions has-auxiliary>
@@ -407,12 +396,7 @@ onUnmounted(() => {
               <template #product="{ row }">
                 <div class="identity" :data-product="row.product.id">
                   <div :title="row.product.name">{{ row.product.name }}</div>
-                  <span>商品ID {{ row.product.id }}
-                    <span v-if="canEdit(row.product)" class="table-actions product-pricing">
-                      <t-link size="small" :theme="buttonTheme('edit')" hover="color" title="打开单片定价"
-                        :disabled="saving || busy" @click="openEditor(row)">定价</t-link>
-                    </span>
-                  </span>
+                  <span>商品ID {{ row.product.id }}</span>
                 </div>
               </template>
               <template #slab="{ row }">
@@ -505,7 +489,6 @@ onUnmounted(() => {
 .sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm-wrap) { overflow: visible; }
 .sheet-board.expanded .grid-box :deep(.t-table__affixed-header-elm) {
   box-sizing: content-box;
-  border-inline-end: 1px solid var(--td-component-border);
   scrollbar-width: none;
 }
 .sheet-board.expanded, .grid-box :deep(.t-table__content) { scrollbar-width: none; }
@@ -535,9 +518,8 @@ onUnmounted(() => {
   border-radius: var(--td-radius-small);
   background: var(--td-bg-color-container);
 }
-.product-pricing { display: inline-flex; margin-inline-start: var(--td-comp-margin-xs); }
 @media (hover: hover) {
-  .grid-box :deep(tr:not(:hover):not(:focus-within)) :is(.product-pricing, .row-select:not(.picked)) { opacity: 0; }
+  .grid-box :deep(tr:not(:hover):not(:focus-within)) .row-select:not(.picked) { opacity: 0; }
 }
 .thumb:disabled { cursor: default; }
 .thumb { display: block; width: 44px; height: 44px; border: none; padding: 0;
