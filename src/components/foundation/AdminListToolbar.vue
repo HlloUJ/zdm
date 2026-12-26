@@ -10,8 +10,7 @@
       <span v-if="showSelection" class="selection-info">已选 {{ selectedCount }} 项</span>
     </t-space>
     <t-space v-if="hasAuxiliary || pageAction" class="zdm-admin-list-toolbar__auxiliary" size="small" align="center">
-      <component :is="pageAction" v-if="pageAction" />
-      <slot name="auxiliary" />
+      <slot name="auxiliary" :page-action="pageAction" />
     </t-space>
   </t-row>
 </template>

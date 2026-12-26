@@ -9,12 +9,10 @@ const modules = [
 ] as const;
 
 async function prepare(page: Page, module: string, resource: string, canRead: boolean) {
-  if (resource === 'accessory-products') {
-    await installAccessoryMocks(page);
-    await page.route('**/api/admin/accessory-products/attribute-template-options', route =>
+  await (resource === 'accessory-products' ? installAccessoryMocks : installAdminApiMocks)(page);
+  if (resource !== 'slabs') {
+    await page.route('**/api/admin/' + resource + '/attribute-template-options', route =>
       route.fulfill({ json: { code: 0, data: [] } }));
-  } else {
-    await installAdminApiMocks(page);
   }
   const prefix = 'supply-chain.' + module + '-pricing';
   const grants = [prefix + '.all.view', prefix + '.all.price'];
@@ -98,6 +96,31 @@ for (const [module, resource, title] of modules) {
     await expect(table.locator('tbody tr')).toHaveCount(rows.length);
     await expect(keyword).toHaveValue('');
     expect(errors).toEqual([]);
+  });
+
+  test(title + '普通和全屏模式中保存、操作日志、全屏开关依次排列', async ({ page }) => {
+    const path = await prepare(page, module, resource, true);
+    const item = {
+      id: 190047, name: '洞石白', status: 'warehouse', pricingStatus: 'pending', costPrice: 10,
+      serialNo: 'YDJ-788', markupPrices: [], guidePrices: [], attributes: [],
+      variants: [{ id: 701, variantLabel: '小号', displayMode: 'single', costPrice: 10, stock: 1 }],
+    };
+    await page.route('**/api/admin/' + resource + '/pricing', route =>
+      route.fulfill({ json: { code: 0, data: [item] } }));
+    await page.goto(path);
+    const actions = page.locator('.sheet-board .zdm-admin-list-toolbar__auxiliary');
+    const buttons = actions.getByRole('button');
+    for (const toggle of ['全屏显示', '退出全屏']) {
+      const screen = actions.getByRole('button', { name: toggle, exact: true });
+      await expect(screen).toBeVisible();
+      await expect(buttons).toHaveText(['保存', '操作日志', '']);
+      const [save, logs, expand] = await buttons.evaluateAll(elements =>
+        elements.map(el => el.getBoundingClientRect().x));
+      expect(save).toBeLessThan(logs);
+      expect(logs).toBeLessThan(expand);
+      await screen.click();
+    }
+    await expect(actions.getByRole('button', { name: '全屏显示' })).toBeVisible();
   });
 
   test(title + '仅有定价权限时不加载日志', async ({page}) => {
