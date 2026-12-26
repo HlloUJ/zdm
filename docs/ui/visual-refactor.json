@@ -1083,7 +1083,30 @@
     "src/components/foundation/AdminPagination.vue": {
       "script": "e815a92ed8e911cd62d8873835d5a1faf4232b32873c48ec6d857c8e08da59bd",
       "template": "21ca24ad865c79598b8a1aee932936160bd006d0b1ae8b8e3b605fd6ba92c95a",
-      "approvedPlaceholderPatches": []
+      "approvedPlaceholderPatches": [],
+      "approvedBusinessPatches": [
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "按新旧每页条数统一更新页码与 change 事件，保留自定义选项标签",
+          "before": "<script setup lang=\"ts\">\nimport type { PageInfo } from 'tdesign-vue-next';\n\nwithDefaults(\n  defineProps<{\n",
+          "after": "<script setup lang=\"ts\">\nimport type { PageInfo, PaginationProps } from 'tdesign-vue-next';\nimport { normalizePageChange } from './pageChange';\n\nconst props = withDefaults(\n  defineProps<{\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "按新旧每页条数统一更新页码与 change 事件，保留自定义选项标签",
+          "before": "    total: number;\n    pageSizeOptions?: number[];\n  }>(),\n",
+          "after": "    total: number;\n    pageSizeOptions?: PaginationProps['pageSizeOptions'];\n  }>(),\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "按新旧每页条数统一更新页码与 change 事件，保留自定义选项标签",
+          "before": "\nconst handleChange = (pageInfo: PageInfo) => {\n  emit('update:current', pageInfo.current);\n",
+          "after": "\nconst handleChange = (info: PageInfo) => {\n  const pageInfo = normalizePageChange(info, props.pageSize);\n  emit('update:current', pageInfo.current);\n"
+        }
+      ]
     },
     "src/components/foundation/AdminPaginationBar.vue": {
       "script": "63045a5a3430bc17bedebe6585ec9974cdd02b64c2305519b82d903d4d9d7a32",
@@ -1344,6 +1367,27 @@
           "reason": "2026-10-15 user accepted the supply-chain slab query layout as the mandatory global standard for future modules; share its exact styling and make the standard the new list default, retaining explicit legacy layouts and all existing business events.",
           "before": "{ filterLayout: 'inline', tabs:",
           "after": "{ filterLayout: 'adaptive-grid', tabs:"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "表格内置分页在每页条数改变时向列表发送第一页",
+          "before": "      v-bind=\"selectableTableProps\"\n      @page-change=\"emit('pageChange', $event)\"\n      @select-change=\"emit('selectChange', $event)\"\n",
+          "after": "      v-bind=\"selectableTableProps\"\n      @page-change=\"handlePageChange\"\n      @select-change=\"emit('selectChange', $event)\"\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "表格内置分页在每页条数改变时向列表发送第一页",
+          "before": "import { computed } from 'vue';\nimport { useListBatchSelection } from '../useListBatchSelection';\n",
+          "after": "import { computed } from 'vue';\nimport { normalizePageChange } from '../pageChange';\nimport { useListBatchSelection } from '../useListBatchSelection';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "表格内置分页在每页条数改变时向列表发送第一页",
+          "before": "}));\nfunction setFilter(key: string, value: unknown) {\n",
+          "after": "}));\nfunction handlePageChange(info: PageInfo) {\n  emit('pageChange', normalizePageChange(info, props.tableProps.pagination?.pageSize));\n}\nfunction setFilter(key: string, value: unknown) {\n"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -23546,6 +23590,27 @@
           "after": "const listRequest = useContentRequest();\nconst loading = listRequest.pending;\nconst varietyPermissionPrefix = 'supply-chain.product-data-center.slab-variety';\nconst loginUser = computed(() => getLoginUser());\nconst canCreateVariety = computed(() => hasPermission(loginUser.value, `${varietyPermissionPrefix}.create`));\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "品种列表使用公共分页组件，保留原有条数文案",
+          "before": "\n          <div class=\"zdm-admin-pagination\">\n            <t-pagination\n              v-model:current=\"pagination.current\"\n              v-model:page-size=\"pagination.pageSize\"\n              :total=\"totalCount\"\n              :page-size-options=\"pageSizeOptions\"\n              @change=\"handlePaginationChange\"\n            />\n          </div>\n        </section>\n",
+          "after": "\n          <AdminPagination\n            v-model:current=\"pagination.current\"\n            v-model:page-size=\"pagination.pageSize\"\n            :total=\"totalCount\"\n            :page-size-options=\"pageSizeOptions\"\n          />\n        </section>\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "品种列表使用公共分页组件，保留原有条数文案",
+          "before": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport { adminFeedback, AdminConfirmDialog } from '@/components/foundation';\nimport type { FormInstanceFunctions, FormRule, PageInfo, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n",
+          "after": "import AdminListToolbar from '@/components/foundation/AdminListToolbar.vue';\nimport { adminFeedback, AdminConfirmDialog, AdminPagination } from '@/components/foundation';\nimport type { FormInstanceFunctions, FormRule, PrimaryTableCol, TableRowData } from 'tdesign-vue-next';\nimport AdminSideMenu from '@/components/AdminSideMenu.vue';\n"
+        },
+        {
+          "stage": "before-migrations",
+          "task": "073",
+          "reason": "品种列表使用公共分页组件，保留原有条数文案",
+          "before": "\nconst handlePaginationChange = (pageInfo: PageInfo) => {\n  pagination.current = pageInfo.current;\n  pagination.pageSize = pageInfo.pageSize;\n};\n\nconst openCreateDialog = () => {\n",
+          "after": "\nconst openCreateDialog = () => {\n"
         }
       ]
     },
