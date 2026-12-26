@@ -66,7 +66,21 @@ final class CatalogPricing {
     return result;
   }
 
+  static String visiblePricingIds(String kind, boolean priced) {
+    // Apply the same progress calculation as the corresponding limited pricing tab.
+    String products = "slab".equals(kind) ? "slab_inventory" : kind + "_products";
+    String stock = "slab".equals(kind) ? "stock" : "total_stock";
+    return "SELECT status_rows.product_id FROM (" + readinessQuery(kind, false, false) + ") status_rows"
+        + " JOIN " + products + " catalog ON catalog.id=status_rows.product_id"
+        + " WHERE catalog.source_status IN ('selling','warehouse') AND COALESCE(catalog." + stock + ",1)<>0"
+        + " GROUP BY status_rows.product_id HAVING MIN(COALESCE(status_rows.ready,0))=" + (priced ? "1" : "0");
+  }
+
   private static String readinessQuery(String kind, boolean explain) {
+    return readinessQuery(kind, explain, true);
+  }
+
+  private static String readinessQuery(String kind, boolean explain, boolean byId) {
     if (!List.of("finished", "accessory", "slab").contains(kind)) throw new IllegalArgumentException("商品类型不正确");
     boolean slab = kind.equals("slab");
     String product = slab ? "v.id" : "v." + kind + "_product_id";
@@ -81,7 +95,7 @@ final class CatalogPricing {
         )
         """.formatted(slab ? "slab_prices" : kind + "_product_prices", match);
     String variants = " FROM " + (slab ? "slab_inventory" : kind + "_product_variants") + " v WHERE "
-        + product + " IN (:ids)" + (slab ? "" : " AND v.spec_deleted=FALSE");
+        + (byId ? product + " IN (:ids)" : "1=1") + (slab ? "" : " AND v.spec_deleted=FALSE");
     if (!explain) {
       return "SELECT " + product + " AS product_id,v.id AS item_id,(v.cost_price>=0 AND " + guide
           + " AND EXISTS(SELECT 1 FROM store_levels) AND NOT EXISTS(SELECT 1 " + missingLevels

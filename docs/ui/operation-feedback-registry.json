@@ -365,8 +365,28 @@
       "script": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "actions": {}
     },
+    "src/components/pricing-logs/ItemDetail.vue": {
+      "script": "0f770258c380eb48a9b0ac31f0e4d997a9c5ed7ac604be73ec3899a627e5f5c9",
+      "actions": {}
+    },
+    "src/components/pricing-logs/LogSubject.vue": {
+      "script": "8d6d465a4299f5cdb50e5fd6d43e784a331bd1cb32fa07531df2ac482580a5ff",
+      "actions": {}
+    },
+    "src/components/pricing-logs/PricingLogs.vue": {
+      "script": "421a63d76ac9a4cb629bd9d3a2c53c1405d489a48fc9fc6f3814e11d93c35a23",
+      "actions": {
+        "change → changePage": "view",
+        "click → drawer = true": "view",
+        "click → openDetail(row)": "view",
+        "click → query": "query",
+        "click → reset": "query",
+        "confirm → detailVisible=false": "view",
+        "enter → query": "query"
+      }
+    },
     "src/components/foundation/AdminListToolbar.vue": {
-      "script": "1db3e33fcadfbd254ce73177a4cd22b40678fb7d0ec0b1228dc64870dabe3077",
+      "script": "42ff98e6ab65164a80c82836122fe38d951d5d2b9022f52e77811f26fdbd36d3",
       "actions": {}
     },
     "src/components/foundation/AdminMediaUpload.vue": {
@@ -2237,7 +2257,10 @@
     "src/composables/useOperationPreflight.ts": "12de93cda33177aee7b390d8359c9705d34070c1c2dacb9126f57d1a6862623a",
     "src/modules/accessory/routes.ts": "65f3669d222a2414d5cb8504146f15b32aa83a4f97f9068f7b947a0158afaacf",
     "src/pages/order/prototype/model.ts": "a49801aa5b247f7a78527d63e6614394856fab70cedfc9ded27cc24885d7e60e",
-    "src/router/index.ts": "354bf42142ad532a1b057113761b0984951e817082031118ca1e233aad82dc97",
+    "src/components/foundation/listToolbarAction.ts": "f961db8f5f7ff5718266b4cd311086df6b820074ab56b0eab7750dccfa9de8a0",
+    "src/components/pricing-logs/providePricingLogs.ts": "6bef5ced8d4732b0475936c1f87da650b0b5ec72533f2ce4034c031d84d2cd8d",
+    "src/services/catalogPricingLogs.ts": "c896dd7fba31296ccaed740bab657cd49d5b389d1e778abea3a5ebc39bce8d6d",
+    "src/router/index.ts": "4656668f53b3e2ce967a60e512cfb1f1a5f3239d35561acf269f24fcabc364ff",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "beabc9bc534081d469b0cdb38b46c04b81b0b4e725c85cb54de78a9532c8478d",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
