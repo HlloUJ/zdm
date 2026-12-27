@@ -86,7 +86,7 @@
     ],
     "detail-639": [
       639,
-      1179
+      1242
     ],
     "detail-01": [
       1745,
@@ -126,7 +126,7 @@
     ],
     "distribution-narrow": [
       960,
-      800
+      820
     ],
     "receipt": [
       1745,
@@ -162,11 +162,11 @@
     ],
     "distribution-mixed": [
       1745,
-      1065
+      1197
     ],
     "distribution-composition": [
       1745,
-      1076
+      1188
     ],
     "parts-receipt": [
       1745,
@@ -190,7 +190,7 @@
     ],
     "distribution-transfer": [
       1745,
-      860
+      886
     ],
     "transfer-manual": [
       1184,

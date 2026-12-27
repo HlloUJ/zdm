@@ -37,18 +37,3 @@ export function distribution(positions:Position[]){
   return [overall,...groups]
 }
 export type LocationSummary=ReturnType<typeof distribution>[number]
-
-// Page whole sites first. Contact information and subtotals are for display only.
-export function displayRows(sites:SiteBalance[]) {
-  return sites.flatMap(site=>{
-    const grouped=site.rows.length>1
-    const header={key:'site-'+site.warehouse,kind:'main',site}
-    // A single balance is also the site's total. Only multiple balances need a footer.
-    const lines=site.rows.map(position=>({
-      key:'item-'+position.key,kind:'line',site,position,quantity:position,isPart:grouped,
-    }))
-    if (!grouped) return [header,...lines]
-    const subtotal={key:'subtotal-'+site.warehouse,kind:'subtotal',site,quantity:site}
-    return [header,...lines,subtotal]
-  })
-}

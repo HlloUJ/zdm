@@ -11,11 +11,11 @@ const tenantType=computed(()=>lookup(props.position.providerKey)?.tenantType)
 <template>
   <div class="purchase-info" :data-purchase="position.key">
     <PurchaseStatus :type="position.stockType"/>
-    <span v-if="position.provider" class="detail-secondary"> · {{position.provider}}<span v-if="tenantType">（{{tenantType}}）</span></span>
+    <span v-if="position.provider" class="detail-secondary"> · <span class="provider">{{position.provider}}</span><span v-if="tenantType">（{{tenantType}}）</span></span>
   </div>
 </template>
 
 <style scoped>
 .purchase-info { overflow-wrap:anywhere; }
-[data-part-of] { padding-inline-start:var(--td-comp-paddingLR-l); }
+[data-part-of] .provider { display:inline-block; max-width:100%; }
 </style>

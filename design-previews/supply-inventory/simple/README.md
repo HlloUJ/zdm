@@ -44,7 +44,7 @@
 
 1. 商品信息提供图片、名称、销售规格和两项可复制的 ID。
 2. 库存概况显示总库存、锁定库存、可售库存，下方按「已购买」「未购买」列出各自数量。
-3. [库存分布](review/detail-01.png)左侧显示总体和三类存放位置的汇总，右侧按存储地点、总库存、锁定库存、可售库存和操作排列。地点名称后用次级字体显示[完整地址](review/detail-address.png)、联系人和联系方式。长地址自动换行，窄屏下联系人和联系方式另起一行。
+3. [库存分布](review/detail-01.png)左侧显示总体和三类存放位置的汇总，右侧每个存储地点一张卡片，按单列排列。卡片上方显示地点名称、[完整地址](review/detail-address.png)、联系人和联系方式。地址和联系信息用次级字体，窄屏下自动换行。
 4. [锁定订单](review/detail-01-orders.png)显示锁定数量、位置、库存类型、订单号、负责人及电话。可以按订单号或负责人查询，复制订单号和电话。[窄屏示例](review/detail-narrow.png)
 5. [库存变动记录](review/detail-01-history.png)按时间倒序，显示位置、类型、变动量、变动前后数量、位置合计、操作人及备注。支持按时间、变动类型、位置、库存类型查询。选择非装点猫自有后可按供货方进一步筛选。两种库存类型均能查到涉及自己的变更。
 
@@ -52,23 +52,25 @@
 
 ## 库存分布
 
+[单地点卡片版](review/detail-01.png)　[上一版表格对照图](review/detail-01-table.png)（保留自 28e2a9c9，两个版本均为岩板圆餐桌的初始库存）
+
 [成品现货详情](review/index.html#finished/299661244026/locations)　[配件详情](review/index.html#parts/299663455306/locations)　[总体汇总](review/distribution-summary.png)　[供应商明细](review/distribution-supplier.png)　[配件分布](review/distribution-parts.png)　[多家单位](review/distribution-mixed.png)　[窄屏分布](review/distribution-narrow.png)
 
 - 打开一个规格时默认选中「总体汇总」，右侧列出该规格的全部明细。点击左侧「装点猫仓库」「装点猫门店」或「供应商」，右侧只显示这类地点的库存。没有库存的分类也保留，数量显示为 0。
 - 左侧每项显示总库存、存放地数和明细数。悬停可查看锁定库存和可售库存。各项按全部页面统计，同一地点、购买状态和供货方的重复入库合并为一条明细。地点合计行不计入明细数。
-- 岩板圆餐桌共有 3 处存放地、4 条明细。顶部概况、地点明细和调拨弹框共用购买状态标识，绿色圆勾表示已购买，蓝色虚线空圆表示未购买。福建石材厂仓库分别列出已购买 5、未购买 20。下方只显示三个汇总数字，依次为总库存 25、锁定库存 3、可售库存 22。若有[多家供货方存放在同一地点](review/distribution-composition.png)，各方的库存、锁定和可售数量也会分别列出。每个地点下方按明细展示购买状态、供货方、库存数字和调拨入口。只有一条明细时不重复显示汇总。
-- [调拨后多个地点的明细](review/distribution-transfer.png)按存储地点分组。所有地点默认白底，三列数量右对齐，调拨操作与各自的明细同行。多条明细下方用一条连续的短虚线横跨三列数量，线下的汇总数字放大加粗。不同地点之间沿用实线。
+- 岩板圆餐桌共有 3 处存放地、4 条明细。顶部概况、地点明细和调拨弹框共用购买状态标识，绿色圆勾表示已购买，蓝色虚线空圆表示未购买。福建石材厂仓库分别列出已购买 5、未购买 20。下方只显示三个汇总数字，依次为总库存 25、锁定库存 3、可售库存 22。若有[多家供货方存放在同一地点](review/distribution-composition.png)，各方的库存、锁定和可售数量也会分别列出。每张卡的下半部分按明细展示购买状态、供货方、总库存、锁定库存、可售库存和调拨入口。只有一条明细时直接显示库存数字，不重复显示汇总。
+- [调拨后多个地点的明细](review/distribution-transfer.png)按存储地点分卡展示。卡片默认白底，三列数量右对齐，调拨操作与各自的明细同行。同一地点有多条明细时，卡片底部用一条连续的短虚线横跨三列数量，线下的汇总数字放大加粗。
 - 操作列只提供「调拨」，悬停时文字变色。每条明细对应一个入口，同一地点有多条明细时，地点名称行和合计行不显示操作。点击后直接带入该条明细的地点、购买状态、供货方和可调拨数量。可调拨数取该条明细的未锁定数量，全部锁定时入口置灰。
 - 福建石材厂仓库的已购买库存锁定 1 张，最多可调拨 4 张。未购买库存锁定 2 张，最多可调拨 18 张。点击未购买明细右侧的「调拨」，在[调拨库存](review/transfer-preview.png)中选「装点猫仓库」和「装点猫中心仓」。调入地点沿用入库选项，可选择还没有该规格库存的仓库、门店、供应商或租户。选择「其他」可[填写省市区及详细地址](review/transfer-manual.png)。调入地点不能与调出地点相同。
 - 数量框只接受正整数，右侧显示只读的可调拨数。输入数量后表单高度保持不变。填 19 后点「确认调拨」可查看[超量提示](review/transfer-invalid.png)。改填 3 后点「确认调拨」，进入[二次确认](review/transfer-confirm.png)。取消会回到原表单，保留所选地点和数量。点击「确认调拨」后，福建石材厂仓库由 25 张变为 22 张，装点猫中心仓由 8 张变为 11 张。总库存仍为 35 张，购买状态、供货方和订单锁定不变。在「库存变动记录」筛选「调拨」可以分别查看两个地点的扣减与增加。
-- 每个存储地点只显示一次地址和联系信息。鼠标移到地点名称、地址、联系信息、购买明细或汇总数字时，[同一地点整行变灰](review/distribution-hover.png)，移开即恢复。联系人取自该地点的模拟资料，与供货方、订单负责人无关。联系人和联系方式缺失时，对应字段显示「-」。通过上方的「锁定订单」和「库存变动记录」查看或筛选对应数据，返回库存分布时保留分类、页码和每页条数。
+- 每个存储地点只显示一次地址和联系信息。鼠标移到地点名称、地址、联系信息、购买明细或汇总数字时，[当前地点整张卡变灰](review/distribution-hover.png)，移开即恢复。联系人取自该地点的模拟资料，与供货方、订单负责人无关。联系人和联系方式缺失时，对应字段显示「-」。通过上方的「锁定订单」和「库存变动记录」查看或筛选对应数据，返回库存分布时保留分类、页码和每页条数。
 - 存放地决定归类，供货方与存放单位可以不同。按入库弹框的选项，租户下的存放地点归入「供应商」，明细注明租户类型。入库数量累计到对应地点和供货方，逐笔数量和备注在「变动记录」里查看。
 
 所有商品、库存、地址、订单、联系人和电话均为本地示例。复制只把所选内容写到剪贴板。未接入真实服务或持久化数据。
 
 ## 预览源码与复现
 
-列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 使用 AdminListPage 展示各地点的库存，SiteComposition.vue 展示同一地点的购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 管理地点卡片和分页，LocationCard.vue 使用 TDesign Card 展示单个地点的库存，LocationAddress.vue 和 SiteComposition.vue 分别展示地点资料和购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 
