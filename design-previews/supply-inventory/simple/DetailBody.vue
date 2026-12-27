@@ -11,7 +11,7 @@ import { stockTypes, count } from './stock'
 import PurchaseStatus from './PurchaseStatus.vue'
 import './detail.css'
 
-const {info,active,show,panelWidth:width}=useWorkspace()
+const {info,active,show,stacked,panelWidth:width}=useWorkspace()
 const p=computed(()=>info.value.product)
 const icons={locations:BuildingIcon,orders:LockOnIcon,history:HistoryIcon}
 const panel=ref<HTMLElement>()
@@ -35,7 +35,7 @@ function switchArea(value:unknown) { show(value as Section) }
 </script>
 
 <template>
-  <div class="detail-record" :data-spec="p.specId"
+  <div class="detail-record" :class="{'detail-stacked':stacked}" :data-spec="p.specId"
     :style="{'--stock-header':headerHeight+'px'}">
     <div ref="header" class="detail-head" data-overview>
       <div class="detail-identity">
@@ -68,8 +68,9 @@ function switchArea(value:unknown) { show(value as Section) }
             <template v-if="width>=744" #icon><component :is="icons[item.key]"/></template>
             {{item.label}}
           </t-menu-item>
-          <template #operations><slot name="actions"/></template>
+          <template v-if="!stacked" #operations><slot name="actions"/></template>
         </THeadMenu>
+        <div v-if="stacked" class="detail-toolbar"><slot name="actions"/></div>
       </nav>
     </div>
     <div class="detail-workarea">

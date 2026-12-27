@@ -13,7 +13,7 @@ import { distribution, displayRows, purchaseLabel, type LocationScope } from './
 import type { Position } from './detail'
 
 defineProps<{compact:boolean; narrow:boolean}>()
-const { info, selectedLocation, panel, panelWidth } = useWorkspace()
+const { info, selectedLocation, panel, panelWidth, stacked } = useWorkspace()
 const groups=computed(()=>distribution(info.value.positions))
 const selected=computed(()=>groups.value.find(group=>group.name===selectedLocation.value)!)
 const page=computed(()=>{
@@ -43,13 +43,17 @@ function turnPage({current,pageSize}:PageInfo){
   revealDetails()
 }
 const side=computed(()=>Math.max(178,Math.min(252,Math.round(panelWidth.value*0.23))))
-const room=computed(()=>panelWidth.value-side.value-16-64)
+const room=computed(()=>stacked.value
+  ? panelWidth.value-(panelWidth.value<=570?32:64)
+  : panelWidth.value-side.value-16-64)
 const compact=computed(()=>room.value<715)
 const columns=computed<PrimaryTableCol[]>(()=>{
   const small=compact.value
   const tiny=room.value<539
+  // The four compact numeric and action columns occupy 60 + 48 + 48 + 52 px.
+  const tinySite=stacked.value ? Math.max(114,Math.min(222,room.value-208)) : 222
   return [
-    {colKey:'warehouse',title:'存储地点',width:tiny?222:small?264:372},
+    {colKey:'warehouse',title:'存储地点',width:tiny?tinySite:small?264:372},
     {colKey:'total',title:'总库存',width:small?60:80},
     {colKey:'locked',title:tiny?'锁定':'锁定库存',width:tiny?48:small?74:94},
     {colKey:'available',title:tiny?'可售':'可售库存',width:tiny?48:small?74:94},
@@ -66,7 +70,8 @@ const table=computed<TableProps>(()=>({
   rowAttributes:({row})=>row.kind==='subtotal'
     ? {'data-subtotal-of':row.site.warehouse,'aria-label':row.site.warehouse+'库存汇总'} : {},
   rowspanAndColspan:({row,col})=>!row.quantity && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
-  rowClassName:({row})=>'site-'+row.kind+(row.site.warehouse===hoveredSite.value?' site-hover':''),
+  rowClassName:({row})=>'site-'+row.kind+(row.site.rows.length>1?' site-group':'')+
+    (row.site.warehouse===hoveredSite.value?' site-hover':''),
   size:compact.value?'small' as const:'medium' as const,
 }))
 </script>
@@ -97,7 +102,7 @@ const table=computed<TableProps>(()=>({
         </template>
         <template #available="{row}">
           <span v-if="row.kind==='line'" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
-          <TText v-else data-site-sale :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
+          <TText v-else data-site-sale :strong="row.kind==='subtotal'" :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
         </template>
         <template #operation="{row}">
           <t-link v-if="row.position" :theme="buttonTheme('preview')" hover="color" href="#"
@@ -128,19 +133,29 @@ const table=computed<TableProps>(()=>({
   gap:var(--detail-gap);
   font-variant-numeric:tabular-nums;
 }
+.detail-stacked .distribution { grid-template-columns:minmax(0,1fr); }
 #location-details { min-width:0; container-type:inline-size; }
 #location-details :deep(.zdm-official-list-page) { min-height:100%; box-sizing:border-box; }
 @container (max-width:570px) {
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
+.distribution :deep(tr.site-group) { background-color:var(--td-bg-color-secondarycontainer); }
 .distribution :deep(tr.site-hover) { background-color:var(--td-bg-color-container-hover); }
+.distribution :deep(tr.site-group.site-hover) { background-color:var(--td-bg-color-secondarycontainer-hover); }
 .distribution :deep(.site-main > td) { padding-block-end:0; border-bottom-color:transparent; }
 .distribution :deep(.site-info > td) { padding-block-start:var(--td-comp-paddingTB-xs); }
 .distribution :deep(.site-info:has(+ .site-line) > td) {
   padding-block-end:var(--td-comp-paddingTB-s);
   border-bottom-color:transparent;
 }
-.distribution :deep(.site-subtotal > td) { padding-block:var(--td-comp-paddingTB-m); }
+.distribution :deep(.site-subtotal > td) {
+  padding-block:var(--td-comp-paddingTB-s) var(--td-comp-paddingTB-l);
+  font:var(--td-font-mark-medium);
+}
+.distribution :deep(.site-subtotal + .site-main > td) { padding-block-start:var(--td-comp-paddingTB-l); }
+.distribution :deep(.site-line:has(+ .site-subtotal) > td:not(:first-child,:last-child)) {
+  border-bottom-style:dashed;
+}
 .distribution :deep(.site-line > td) {
   padding-block:var(--td-comp-paddingTB-s);
   color:var(--td-text-color-secondary);

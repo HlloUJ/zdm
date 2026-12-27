@@ -20,6 +20,7 @@
 .detail-head { z-index:6; top:var(--detail-top); }
 .detail-identity { padding:var(--td-comp-paddingTB-xxl) var(--td-comp-paddingLR-xxl); }
 .detail-product { gap:var(--td-comp-margin-l); min-width:0; }
+.detail-product > div { min-width:0; overflow-wrap:anywhere; }
 .detail-product [data-back-to-list], .detail-product img { flex-shrink:0; }
 .detail-product img { display:block; object-fit:cover; border-radius:var(--td-radius-default); }
 .detail-title { flex-wrap:wrap; gap:var(--td-comp-margin-s) var(--td-comp-margin-l); }
@@ -60,6 +61,21 @@
 @media(max-width:1100px) {
   .detail-ids { flex-direction:column; align-items:flex-start; margin-top:var(--td-comp-margin-xs); gap:0; }
   .detail-title { gap:var(--td-comp-margin-xs) var(--td-comp-margin-s); }
+}
+/* When the sidebar leaves too little room, keep the same reading and keyboard order. */
+.detail-stacked .detail-identity {
+  flex-direction:column; align-items:stretch;
+  padding-inline:var(--td-comp-paddingLR-l);
+}
+.detail-stacked .detail-product img { width:var(--td-comp-size-xxxl); height:var(--td-comp-size-xxxl); }
+.detail-stacked .detail-balance, .detail-stacked .detail-split {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--td-comp-margin-s);
+}
+.detail-stacked .detail-balance > div { min-width:0; overflow-wrap:anywhere; }
+.detail-stacked .detail-split > span { flex-wrap:wrap; row-gap:0; }
+.detail-toolbar { padding:0 var(--td-comp-paddingLR-l) var(--td-comp-paddingTB-l); }
+.detail-toolbar [data-detail-actions] {
+  display:flex; flex-wrap:wrap; justify-content:flex-end; padding-inline-end:0;
 }
 @media(max-height:705px) {
   .detail-identity { padding-block:var(--td-comp-paddingTB-m); }

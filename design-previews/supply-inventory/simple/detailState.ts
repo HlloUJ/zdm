@@ -28,6 +28,8 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const panelFor=(section:Section)=>section==='locations' ? locations[selectedLocation.value] : panels[section]
   const panel=computed(()=>panelFor(active.value))
   const panelWidth = ref(1100)
+  // Both the header controls and the two-column distribution need this much content width.
+  const stacked = computed(()=>panelWidth.value<664)
   const filters = computed(()=>[
     selectField('warehouse','存放位置',props.product.warehouses),
     selectField('stockType','库存类型',[...stockTypes]),
@@ -59,7 +61,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   function reset() {
     apply({})
   }
-  return { active, info, panel, filters, scope, matches, apply, reset, show, panelWidth, selectedLocation }
+  return { active, info, panel, filters, scope, matches, apply, reset, show, panelWidth, stacked, selectedLocation }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!

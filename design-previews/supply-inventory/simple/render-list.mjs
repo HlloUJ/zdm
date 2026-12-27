@@ -392,6 +392,20 @@ async function checkParts(name,expected) {
   assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale],[data-transfer]').count(),0)
   assert.equal(await panel.locator('.site-line [data-transfer="'+name+'"]').count(),parts.length)
   const subtotal=panel.locator('tbody tr[data-subtotal-of="'+name+'"]')
+  const separator=await subtotal.evaluate(row=>{
+    const last=row.previousElementSibling
+    const group=[last,row]
+    return {
+      edges:[...last.cells].map(cell=>getComputedStyle(cell).borderBottomStyle),
+      grouped:group.every(tr=>tr.classList.contains('site-group')) &&
+        getComputedStyle(last).backgroundColor===getComputedStyle(row).backgroundColor,
+      emphasis:[1,2,3].every(i=>{
+        const value=row.cells[i].querySelector('strong')??row.cells[i].firstElementChild
+        return Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(last.cells[i]).fontWeight)
+      }),
+    }
+  })
+  assert.deepEqual(separator,{edges:['solid','dashed','dashed','dashed','solid'],grouped:true,emphasis:true})
   assert.equal(await subtotal.locator('td').first().innerText(),'')
   assert.equal(await subtotal.locator('[data-transfer]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))
@@ -497,6 +511,51 @@ async function checkView(section) {
     assert.match(await transfer.locator('[data-site-flow]').innerText(),/25\s*不变/)
     assert.ok((await transfer.innerText()).includes('福建石材厂')&&(await transfer.innerText()).includes('装点猫'))
   }
+}
+async function reviewNarrowDetail() {
+  await page.setViewportSize({width:639,height:860})
+  await showDetail('finished',firstId)
+  await page.reload()
+  for (const width of [639,768,943,944,960,1184,1745]) {
+    await page.setViewportSize({width,height:860})
+    await settle()
+    if(width===639) await detailShot('detail-639')
+    const view=await details.evaluate(root=>{
+      const box=selector=>root.querySelector(selector).getBoundingClientRect()
+      const product=box('.detail-product'), totals=box('.detail-balances'), head=box('[data-overview]')
+      const sheet=box('#location-details'), summary=box('.location-totals')
+      const bar=box('[data-detail-actions]'), last=box('[data-section="history"]')
+      const targets=root.querySelectorAll('[data-back-to-list],.detail-product img,.detail-title > *,'+
+        '.detail-ids > span,.detail-split > span,[data-balance],[data-section],[data-detail-actions] button')
+      const clipped=[...targets].filter(el=>{
+        const r=el.getBoundingClientRect()
+        return r.left<head.left-1 || r.right>head.right+1 || r.bottom>head.bottom+1 ||
+          r.top<head.top-1 || r.width===0 || el.scrollWidth>el.clientWidth+1
+      }).map(el=>el.innerText||el.tagName)
+      const table=root.querySelector('#location-details .t-table__content')
+      return {
+        clipped,
+        separate:product.right<=totals.left || product.bottom<=totals.top,
+        actions:last.right<=bar.left || last.bottom<=bar.top,
+        stacked:product.bottom<=totals.top && last.bottom<=bar.top && summary.bottom<=sheet.top,
+        tableOverflow:table.scrollWidth-table.clientWidth,
+      }
+    })
+    assert.deepEqual(view,{clipped:[],separate:true,actions:true,stacked:width<944,tableOverflow:0},JSON.stringify({width,view}))
+    await assertSums([35,5,30])
+    assert.deepEqual(await summaryLabels(),['已购买 15','未购买 20'])
+    if (width===639) {
+      await chooseScope('供应商')
+      await checkParts('福建石材厂仓库',[['已购买',5,1,4],['未购买 · 福建石材厂',20,2,18]])
+      await chooseScope('总体汇总')
+      for(const section of ['orders','history','locations']) await switchTo(section)
+      await detailAction('入库')
+      await click(dialog,'取消')
+      await el(dialog).waitFor({state:'hidden'})
+    }
+  }
+  assert.deepEqual(errors,[])
+  console.log('OK: product, inventory, tabs, actions, summary and table fit from 639px to desktop')
 }
 async function renderDetail(width,height,capture) {
   await page.setViewportSize({width,height})
@@ -1226,6 +1285,12 @@ async function reviewTransferFlow() {
   await checkParts(target,[['已购买',8,2,6],['未购买 · 福建石材厂',3,0,3]])
   await checkParts(source,[['已购买',5,1,4],['未购买 · 福建石材厂',17,2,15]])
   assert.deepEqual(await dataRows('[data-site-total]'),['11','2','22'])
+  await page.setViewportSize({width:1745,height:860})
+  await detailShot('distribution-transfer')
+  assert.ok(await panel.locator('.site-subtotal + .site-main').evaluate(row=>
+    getComputedStyle(row).backgroundColor!==getComputedStyle(row.previousElementSibling).backgroundColor),
+    'the next location must start on its own background')
+  await page.setViewportSize({width:1184,height:860})
   await switchTo('orders')
   await checkOrders(5)
   assert.deepEqual(await dataRows('[data-order]'),heldOrders)
@@ -1533,22 +1598,25 @@ async function reviewReceipts(){
 }
 
 try {
+  const narrowOnly=process.argv.includes('--narrow')
   const transfersOnly=process.argv.includes('--transfers')
   const detailsOnly=process.argv.includes('--details')
   const operationsOnly=process.argv.includes('--operations')
-  if(!detailsOnly&&!operationsOnly&&!transfersOnly) await reviewLists()
-  if(!operationsOnly&&!transfersOnly) {
+  const full=!narrowOnly&&!detailsOnly&&!operationsOnly&&!transfersOnly
+  if(full) await reviewLists()
+  if(full||detailsOnly||narrowOnly) await reviewNarrowDetail()
+  if(full||detailsOnly) {
     await reviewDetails()
     await reviewDistribution()
   }
-  if(!detailsOnly&&!transfersOnly) {
+  if(full||operationsOnly) {
     await reviewOperations()
     await reviewReceipts()
   }
-  if(!detailsOnly&&!operationsOnly) await reviewTransferFlow()
-  if(!detailsOnly&&!operationsOnly&&!transfersOnly) {
+  if(full||transfersOnly) await reviewTransferFlow()
+  if(full) {
     const report={layout:'01',entry:'index.html',browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
-      detailViewports:[[1745,860],[1425,860],[1366,800],[1280,800],[1184,860],[960,800]],dpr:1,shotSizes,locale:'zh-CN',shots}
+      detailViewports:[[1745,860],[1425,860],[1366,800],[1280,800],[1184,860],[960,800],[944,860],[943,860],[768,860],[639,860]],dpr:1,shotSizes,locale:'zh-CN',shots}
     await writeFile(new URL('list-render.json',dir),JSON.stringify(report,null,2)+'\n')
   }
 } finally {await browser.close()}

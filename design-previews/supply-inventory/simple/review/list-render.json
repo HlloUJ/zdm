@@ -52,6 +52,22 @@
     [
       960,
       800
+    ],
+    [
+      944,
+      860
+    ],
+    [
+      943,
+      860
+    ],
+    [
+      768,
+      860
+    ],
+    [
+      639,
+      860
     ]
   ],
   "dpr": 1,
@@ -67,6 +83,10 @@
     "list-narrow": [
       960,
       1379
+    ],
+    "detail-639": [
+      639,
+      1184
     ],
     "detail-01": [
       1745,
@@ -142,11 +162,11 @@
     ],
     "distribution-mixed": [
       1745,
-      1054
+      1058
     ],
     "distribution-composition": [
       1745,
-      1106
+      1114
     ],
     "parts-receipt": [
       1745,
@@ -168,6 +188,10 @@
       1184,
       860
     ],
+    "distribution-transfer": [
+      1745,
+      910
+    ],
     "transfer-manual": [
       1184,
       860
@@ -178,6 +202,7 @@
     "list-finished",
     "list-parts",
     "list-narrow",
+    "detail-639",
     "detail-01",
     "distribution-hover",
     "detail-01-orders",
@@ -203,6 +228,7 @@
     "transfer-preview",
     "transfer-confirm",
     "transfer-invalid",
+    "distribution-transfer",
     "transfer-manual"
   ]
 }

@@ -55,6 +55,14 @@ const icons={总体汇总:LayersIcon,装点猫仓库:StoreIcon,装点猫门店:S
 @container (max-width:190px) {
   .location-choice { padding-inline:var(--td-comp-paddingLR-s); column-gap:var(--td-comp-margin-s); }
 }
+.detail-stacked .location-totals {
+  position:static; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--td-comp-margin-xs); padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s);
+}
+.detail-stacked .location-choice {
+  margin-top:0; padding:var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-s);
+  column-gap:var(--td-comp-margin-s);
+}
 @media(max-height:650px) {
   .location-totals { position:static; }
 }
