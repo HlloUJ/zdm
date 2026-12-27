@@ -329,6 +329,9 @@ async function checkView(section) {
   await assertSums([35,5,30])
   if(section==='locations'){
     await checkScope('总体汇总')
+    assert.equal(await panel.locator('.location-totals > :first-child[data-summary]').count(),1)
+    assert.equal(await panel.locator('.location-totals .summary-heading').count(),0)
+    assert.equal(await panel.locator('.site-line .site-branch:visible').count(),2)
     const rail=await panel.locator('.location-totals').boundingBox()
     const right=await panel.locator('#location-details').boundingBox()
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')

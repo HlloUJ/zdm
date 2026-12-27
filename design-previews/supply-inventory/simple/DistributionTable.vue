@@ -64,11 +64,14 @@ const table=computed<TableProps>(()=>({
 
 <template>
   <div class="detail-list distribution" ref="container" :style="{'--summary-width':side+'px'}">
-    <DistributionSummary :items="groups" :selected="selectedLocation" :compact="compact" @select="choose"/>
+    <DistributionSummary :items="groups" :selected="selectedLocation" @select="choose"/>
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
-          <SiteComposition v-if="row.position" :position="row.position" :data-part-of="row.site.warehouse"/>
+          <template v-if="row.position">
+            <span class="site-branch" aria-hidden="true"/>
+            <SiteComposition :position="row.position" :data-part-of="row.site.warehouse"/>
+          </template>
           <div v-else class="location-identity" :data-site="row.site.warehouse">
             <div class="detail-site-name">
               <span>{{row.site.warehouse}}</span>
@@ -97,10 +100,10 @@ const table=computed<TableProps>(()=>({
         </template>
         <template #action="{row}">
           <t-space :direction="stackLinks?'vertical':'horizontal'" :size="stackLinks?'small':'medium'">
-            <t-link :theme="buttonTheme('view')" :size="row.position?'small':'medium'" :disabled="!row.quantity.locked" href="#"
+            <t-link :theme="buttonTheme('view')" :disabled="!row.quantity.locked" href="#"
               :data-site-orders="row.position?undefined:row.site.warehouse" :data-filter="row.position?.key"
               @click.prevent="inspect(row,'orders')">查看订单</t-link>
-            <t-link :theme="buttonTheme('view')" :size="row.position?'small':'medium'" href="#"
+            <t-link :theme="buttonTheme('view')" href="#"
               :data-site-history="row.position?undefined:row.site.warehouse" :data-ledger="row.position?.key"
               @click.prevent="inspect(row,'history')">变动记录</t-link>
           </t-space>
@@ -132,12 +135,32 @@ const table=computed<TableProps>(()=>({
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
 .distribution :deep(.site-line > td) {
-  font:var(--td-font-body-small); font-variant-numeric:tabular-nums;
-  padding-block:var(--td-comp-paddingTB-s); background:var(--td-bg-color-secondarycontainer);
+  padding-block:var(--td-comp-paddingTB-s);
+  color:var(--td-text-color-secondary);
+  font-variant-numeric:tabular-nums;
 }
+.distribution :deep(.site-line > td:first-child) { position:relative; }
+.distribution :deep(.site-subtotal > td),
 .distribution :deep(.site-line:has(+ .site-line) > td) { border-bottom-color:transparent; }
-.distribution :deep(.site-subtotal > td) { border-bottom-color:transparent; }
-[data-part-of] { padding-inline-start:var(--td-comp-paddingLR-l); }
+[data-part-of] {
+  color:var(--td-text-color-primary);
+  padding-inline-start:var(--td-comp-paddingLR-xxl);
+}
+/* Connect the per-provider balances to the site name, including wrapped labels. */
+.site-branch {
+  position:absolute; inset-block:0; margin-inline-start:var(--td-comp-margin-s);
+  width:var(--td-comp-size-xxxs); pointer-events:none;
+}
+.site-branch::before {
+  content:''; position:absolute; inset:-1px 0 50%;
+  border-inline-start:1px solid var(--td-component-border);
+  border-bottom:1px solid var(--td-component-border);
+  border-end-start-radius:var(--td-radius-medium);
+}
+.distribution :deep(.site-line:has(+ .site-line) .site-branch::after) {
+  content:''; position:absolute; inset-block:0 -1px;
+  border-inline-start:1px solid var(--td-component-border);
+}
 .location-identity { display:flex; flex-direction:column; align-items:flex-start; gap:var(--td-comp-margin-xs); }
 .detail-site-name { gap:var(--td-comp-margin-xs); overflow-wrap:anywhere; }
 .manual-address { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
