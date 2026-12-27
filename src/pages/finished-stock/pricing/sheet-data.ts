@@ -22,8 +22,8 @@ export type SheetRow = {
   saved: Prices;
 };
 export const canFollow = (level: Level) => !!level.configurationId && level.priceCoefficient != null;
-export const picture = ({ product, sku }: SheetRow) =>
-  sku.specImage?.url || product.mainImageUrls?.[0] || product.image;
+export const productCover = (product: StockItem) => product.mainImageUrls?.[0] || product.image;
+export const picture = ({ product, sku }: SheetRow) => sku.specImage?.url || productCover(product);
 const formatter = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const display = (v: number | string) => v === '' ? '' : formatter.format(Number(v));
 

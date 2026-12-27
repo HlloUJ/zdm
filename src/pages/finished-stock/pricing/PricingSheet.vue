@@ -18,7 +18,7 @@ import { useCommodityModule } from '@/composables/useCommodityModule';
 import defaultImage from '@/pages/store-services/default-image.png';
 import SheetProductDetail from './SheetProductDetail.vue';
 import {
-  sheetRows, missing, display, picture, canFollow, toggleSource, fill, restoreBlank,
+  sheetRows, missing, display, productCover, canFollow, toggleSource, fill, restoreBlank,
   changed, issue, priceChanges, type Level, type SheetRow,
 } from './sheet-data';
 import './sheet.css';
@@ -358,9 +358,9 @@ onUnmounted(() => {
               empty="没有符合条件的规格">
               <template #photo="{ row }">
                 <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
-                  :disabled="!picture(row)" :data-source="row.sku.specImage?.url ? 'spec' : 'product'"
-                  @click="preview = { url: picture(row), title: row.sku.specImage?.url ? '规格图片' : '商品首图' }">
-                  <img :src="picture(row) || defaultImage" :alt="row.product.name" />
+                  :disabled="!productCover(row.product)" data-source="product"
+                  @click="preview = { url: productCover(row.product), title: '封面图' }">
+                  <img :src="productCover(row.product) || defaultImage" :alt="row.product.name" />
                 </button>
               </template>
               <template #product="{ row }">

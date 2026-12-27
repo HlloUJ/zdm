@@ -2188,11 +2188,11 @@
       }
     },
     "src/pages/finished-stock/pricing/PricingSheet.vue": {
-      "script": "80bd1b33cb7abaa1433ef896f44228897ac3fe6c73724472963b2821a4f78552",
+      "script": "50befc9bb935a710950ac14727ed57e807f1c0f70711751fdd20a594b38ba812",
       "actions": {
         "click → detail = row": "view",
         "click → openBatch(row)": "form",
-        "click → preview = { url: picture(row), title: row.sku.specImage?.url ? '规格图片' : '商品首图' }": "view",
+        "click → preview = { url: productCover(row.product), title: '封面图' }": "view",
         "click → save": "@perItem",
         "click → toggle": "view",
         "close → detail = undefined": "view",
@@ -2346,7 +2346,7 @@
     "backend/src/main/java/com/zdm/platform/inventory/ProductAllBatchShelfService.java": "c7d5d995dce9912fec3ad1fa74210d98139a38236dda770f70d28787c0ba98e7",
     "src/pages/finished-stock/shared/finishedStockActions.ts": "776a594105c7b35730e7fa3373797a92da20a607c4e15410de710db3abd97998",
     "src/pages/finished-stock/shared/finishedStockFormValidation.ts": "f4b9d2d95ca39dfa51c4ede881fff7aa03480ce1ca47670e78f8a2cd93b79651",
-    "src/pages/finished-stock/pricing/sheet-data.ts": "6c817b4d2288351c553376a064fa107d3fd35fb13e433b89316527da153a328e",
+    "src/pages/finished-stock/pricing/sheet-data.ts": "65ba6a966be78a742367034d7852b34cf65315fe04065108c35c8385ff655e84",
     "src/pages/finished-stock/shared/finishedStockPayload.ts": "87e4b594eacd53ec4a814722588fdfbaa3edc2eb0b31853c984def364a02729f",
     "src/pages/finished-stock/shared/finishedStockSpecRows.ts": "d76ddf54b025943bcf83f29354f1e630fde2a3449d8fa56199b49c437bb9a42c",
     "backend/src/main/java/com/zdm/platform/inventory/SupplyAvailability.java": "41ff389e21093b4c958cf1f534610006621a6599cc227fa646d4be54dcf046b8"
