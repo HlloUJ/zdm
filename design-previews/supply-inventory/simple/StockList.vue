@@ -14,7 +14,7 @@ import { saveReceipt } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import { listExamples } from './listData'
-import { available, breakdown, count, locked, operations, type Sku, type Change, type Operation } from './stock'
+import { available, breakdown, count, locked, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
 
 const products = ref(listExamples())
@@ -96,7 +96,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   { colKey: 'total', title: '总库存', width: compact.value ? 62 : 74 },
   { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 89 },
   { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 89 },
-  { colKey: 'operation', title: '操作', width: compact.value ? 132 : 248, fixed: 'right' },
+  { colKey: 'operation', title: '操作', width: compact.value ? 96 : 104, fixed: 'right' },
 ])
 const table = computed(() => ({
   data: rows.value, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
@@ -163,8 +163,7 @@ function reset() {
             <template #operation="{row}">
               <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
                 <t-link :theme="buttonTheme('view')" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
-                <t-link v-for="op in operations" :key="op" :theme="buttonTheme('edit')" href="#"
-                  :disabled="op!=='入库'&&!available(row)" @click.prevent="openOperation(row,op)">{{op}}</t-link>
+                <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="openOperation(row,'入库')">入库</t-link>
               </t-space>
             </template>
             <template #empty>

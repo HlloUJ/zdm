@@ -41,9 +41,13 @@ async function shot(name) {
   console.log(name)
 }
 const first='C100826',dialog=':is(.stock-dialog,.receipt-dialog):visible'
-const open=async (action,id=first)=>{
-  await click('[data-actions="'+id+'"]',action)
-  await el(dialog).waitFor()
+const openReceipt=async (id=first)=>{
+  await click('[data-actions="'+id+'"]','入库')
+  await el('.receipt-dialog:visible').waitFor()
+}
+const openDetail=async (id=first)=>{
+  await click('[data-actions="'+id+'"]','详情')
+  await details.locator('[data-current="locations"]').waitFor()
 }
 const submit=async()=>{
   await click(dialog,'确认保存')
@@ -192,22 +196,20 @@ async function layout(label){
     values:[...cell.closest('tr').querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>span.innerText),
     colors:[...cell.closest('tr').querySelectorAll('[data-total],[data-locked],[data-available]')].map(span=>getComputedStyle(span).color),
     warning:cell.closest('tr').querySelector('[data-available]').classList.contains('t-typography--warning'),
-    disabled:[...cell.querySelectorAll('a')].find(link=>link.textContent.trim()==='出库').classList.contains('t-is-disabled')
+    actions:[...cell.querySelectorAll('a,button')].map(link=>link.textContent.trim())
   })))
-  for(const {values,disabled,colors,warning} of stockRows) {
+  for(const {values,actions,colors,warning} of stockRows) {
     assert.ok(values.every(n=>/^\d+$/.test(n)))
     const [total,locked,available]=values.map(Number)
     assert.equal(total,locked+available)
-    assert.equal(disabled,available===0)
+    assert.deepEqual(actions,['详情','入库'])
     assert.equal(warning,available===0)
     assert.equal(colors[0],colors[1])
     assert.equal(colors[2]!==colors[0],available===0)
   }
   assert.equal(await el('.stock-page tbody [aria-expanded],.stock-page [data-stock],.stock-page .stock-breakdown').count(),0)
   assert.equal(await el('.stock-page').getByText('变更货主',{exact:true}).count(),0)
-  assert.equal(await el('[data-actions]').getByText('库存类型变更',{exact:true}).count(),n)
-  assert.deepEqual(await el('[data-actions]').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('a')].slice(-2).every(a=>a.classList.contains('t-is-disabled')))),stockRows.map(row=>row.disabled))
-  assert.equal(await el('[data-actions] .t-is-disabled').filter({hasText:'详情'}).count(),0)
+  assert.equal(await el('[data-actions] .t-is-disabled').count(),0)
   assert.equal(await el('[data-actions] a[data-detail][href]').filter({hasText:'详情'}).count(),n)
   assert.ok((await el('[data-total]').evaluateAll(els=>els.map(e=>e.dataset.total))).every(id=>id[0]===(label===finished?'C':'P')))
 }
@@ -246,6 +248,10 @@ async function detailShot(name) {
 const assertSums=async totals=>{
   assert.deepEqual((await details.locator('[data-balance]').allInnerTexts()).map(Number),totals)
   assert.equal(totals[0],totals[1]+totals[2])
+  for (const name of ['入库','出库','库存类型变更']) {
+    const button=el('[data-detail-actions]').getByRole('button',{name,exact:true})
+    assert.equal(await button.isDisabled(),name!=='入库' && totals[2]===0)
+  }
 }
 async function checkOrders(expected){
   const qty=await dataRows('[data-order-qty]')
@@ -457,12 +463,11 @@ async function reviewDetails(){
   await assertSums([14,0,14])
   assert.deepEqual(await dataRows('[data-position]'),['装点猫自有','非装点猫自有'])
   await ready()
-  await open('出库')
+  await openDetail()
+  await detailAction('出库')
   await source(1)
   await fill(2)
   await submit()
-  await el('[data-detail="'+firstId+'"]').click()
-  await details.waitFor()
   await assertSums([33,5,28])
   await switchTo('history')
   assert.equal((await dataRows('[data-type]'))[0],'出库')
@@ -480,7 +485,7 @@ async function reviewDetails(){
   await menu(parts)
   await search('299660235178')
   await rowCount(1)
-  await open('入库','P200378')
+  await openReceipt('P200378')
   await buyAt('供应商','泉州五金厂仓库','泉州五金厂')
   await fill(7)
   await submit()
@@ -557,14 +562,17 @@ async function reviewLists(){
   await layout(parts)
   await menu(finished)
   const held='C100865'
-  await open('入库',held)
+  await openReceipt(held)
   await buyAt('装点猫仓库','装点猫中心仓')
   await fill(3)
   await submit()
   await balances(held,[11,8,3])
-  await open('出库',held)
+  await openDetail(held)
+  await detailAction('出库')
   await fill(3)
   await submit()
+  await assertSums([8,8,0])
+  await click('.detail-page-nav','返回列表')
   await balances(held,[8,8,0])
   await menu(parts)
   for(const [type,id] of [['商品','299663452406'],['规格','299663455306']]){
@@ -622,7 +630,7 @@ async function reviewLists(){
   await rowCount(1)
   await number(leg,0)
   assert.equal(await el('[data-total]').count(),1)
-  await open('入库',leg)
+  await openReceipt(leg)
   await buyAt('供应商','泉州五金厂仓库','泉州五金厂')
   await fill(5)
   await submit()
@@ -632,13 +640,15 @@ async function reviewLists(){
   assert.equal(await product.inputValue(),'')
   await search('圆餐桌')
   assert.equal(await el('[data-total]').count(),2)
-  await open('出库')
+  await openDetail()
+  await detailAction('出库')
   await source(1)
   await fill(5)
   await el(dialog).getByText(/已锁定 1 张，本次最多可出库 4 张，请减少数量/).waitFor()
   assert.ok(await el(dialog).getByRole('button',{name:'确认保存'}).isDisabled())
   await fill(2)
   await submit()
+  await click('.detail-page-nav','返回列表')
   await balances(first,[33,5,28])
   await page.goBack()
   await selected(parts)
@@ -679,7 +689,7 @@ async function reviewLists(){
     await menu(parts)
     await settle()
     await layout(parts)
-    await open('入库',leg)
+    await openReceipt(leg)
     await click(dialog,'取消')
     await number(leg,0)
   }
@@ -724,7 +734,7 @@ async function reviewOperations(){
     await page.mouse.move(3,3)
     await hint.waitFor({state:'hidden'})
   }
-  await open('入库')
+  await openReceipt()
   await beginReceipt('未购买')
   await el('#purchase-warning').waitFor()
   await click('[data-place]','供应商')
@@ -797,23 +807,27 @@ async function reviewOperations(){
 
   await menu(parts)
   await balances(zeroPart,[0,0,0])
-  await open('入库',zeroPart)
+  await openReceipt(zeroPart)
   await buyAt('装点猫门店',store)
   await fill(7)
   await submit()
   await balances(zeroPart,[7,0,7])
-  await open(update,zeroPart)
+  await openDetail(zeroPart)
+  await detailAction(update)
   assert.equal(await el(dialog+' [data-target]').innerText(),external)
   await selectPartner(partner)
   await fill(4)
   await preview([[7,3],[0,4]])
   await click(dialog,'取消')
-  await balances(zeroPart,[7,0,7])
-  await open(update,zeroPart)
+  await assertSums([7,0,7])
+  await split([7,0])
+  await detailAction(update)
   await selectPartner(partner)
   await fill(4)
   await dialogShot('parts-change')
   await submit()
+  await assertSums([7,0,7])
+  await click('.detail-page-nav','返回列表')
   await balances(zeroPart,[7,0,7])
   await el('[data-detail="'+zeroPartId+'"]').click()
   await details.locator('[data-current="locations"]').waitFor()
