@@ -37,7 +37,7 @@ async function prepare(page: Page, readonly = false, logKinds: string[] = []) {
     const records = [101,102,103].map((id,i) => ({
       id, productId: slab ? id : 71, label: '款式' + i, name: '首图样例', serialNo: 'A-' + id,
       lengthMm: 3200, widthMm: 1600, thicknessMm: 18, specImage: { url: '/api/open/media/variant' },
-      costPrice: i === 0 ? changed.get(kind) ?? null : i === 1 ? 0 : 99, revision: 4,
+      costPrice: i === 0 ? changed.get(kind) ?? null : i === 1 ? 0 : 1000, revision: 4,
       modifiedBy: i === 0 && changed.has(kind) ? '采购甲' : null,
     })).filter(r => String(r.id).includes(url.searchParams.get('keyword') || ''));
     const missing = records.filter(r => r.costPrice == null);
@@ -243,12 +243,23 @@ test('三类成本价输入框宽度与商品定价金额框一致，普通和�
   await page.goto('/supply-chain/finished-stock-cost');
   const main = page.getByRole('main');
   const cells = main.locator('.cost-grid .cost-cell .sheet-value');
+  const expectCentered = async () => {
+    await expect(cells).toHaveText(['', '0.00', '1,000.00']);
+    const boxes = await cells.evaluateAll(items => items.map(item => {
+      const style = getComputedStyle(item);
+      return [style.height, style.paddingTop, style.lineHeight, style.paddingBottom];
+    }));
+    for (const box of boxes) expect(box).toEqual(['32px', '6px', '20px', '6px']);
+    await expect(cells.last()).toHaveCSS('text-align', 'right');
+  };
   for (const [i, product] of products.entries()) {
     if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
     await expect(cells.first()).toHaveCSS('width', '92px');
+    await expectCentered();
     await expect(cells.nth(1)).toHaveCSS('width', '92px');
     await main.getByRole('button', { name: '全屏显示' }).click();
     await expect(cells.first()).toHaveCSS('width', '79px');
+    await expectCentered();
     await expect(cells.nth(1)).toHaveCSS('width', '79px');
     await page.setViewportSize({ width: 1880, height: 860 });
     await expect(cells.nth(1)).toHaveCSS('width', '92px');
