@@ -1,0 +1,22 @@
+{
+  "id": "purchase-cost-01",
+  "source": "ccef00eaa5a058479f30a77e66ac69e3a95d55cd design-previews/cost-management",
+  "routes": [
+    "/supply-chain/finished-stock-cost",
+    "/supply-chain/accessory-cost",
+    "/supply-chain/slab-cost"
+  ],
+  "scope": "src/pages/purchase-cost",
+  "components": [
+    "AdminListLayout",
+    "AdminListToolbar",
+    "AdminPagination",
+    "TDesign Table",
+    "SheetCell"
+  ],
+  "layout": [
+    "采用 01 逐行明细。成品现货和配件每个规格一行，大板每片一行。各行只用商品首图。",
+    "即时搜索、全部与未填写、保存和全屏共用工具栏。按回车、Tab 或上下键移动，保存当前品类修改的成本。"
+  ],
+  "limits": "采购管理下独立三级入口。只维护装点猫采购成本，保留已定售价和既有定价入口。"
+}

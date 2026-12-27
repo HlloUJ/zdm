@@ -9,7 +9,7 @@ import {
   storePriceConfiguration,
   storeCustomerManagement,
 } from './functionCatalogStoreData';
-import { productPricing, supplyChainProducts, supplyWarehouseModule, supplyTypeModule } from './functionCatalogSupplyData';
+import { productPricing, purchasing, supplyChainProducts, supplyWarehouseModule, supplyTypeModule } from './functionCatalogSupplyData';
 import { expandLegacyScopedPermission } from './functionPermissionCompatibility';
 
 export type TerminalType = 'store' | 'supplier' | 'supply-chain';
@@ -168,6 +168,7 @@ const navigationModuleOrder = [
   'store.price-configuration',
   'admin.product-data-center',
   'supply-chain.products',
+  'supply-chain.purchasing',
   'supply-chain.product-pricing',
   'supply-chain.warehouse-management',
   'supply-chain.supplier-supply-type-management',
@@ -235,6 +236,7 @@ export const fullFunctionCatalog = withDefaultViewPermissions(
           storePriceConfiguration,
           ...verifiedFunctionCatalog,
           supplyChainProducts,
+          purchasing,
           productPricing,
           supplyWarehouseModule,
           supplyTypeModule,

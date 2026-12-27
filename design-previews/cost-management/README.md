@@ -4,6 +4,10 @@
 
 对照页可以按品类查看原图，点击「试填」会打开对应设计。交互预览中可用顶部的方案按钮切换布局，左侧菜单切换品类。「单独查看」打开该方案的初始画面。离线打开不需要运行后台。
 
+## 选定版本
+
+三类商品均采用 `ccef00ea` 中的 01 逐行明细，见下表原图。正式页面复用同一版布局，列表统一取所属商品的第一张主图。采购只更新成本，已定指导价、门店级别价格、系数和定价来源不变。实际接入见 [项目扩展](../../docs/ui/purchase-cost-extension.json) 和 [成本价管理页](../../src/pages/purchase-cost/index.vue)。
+
 ## 选版
 
 | 方案 | 适用场景与取舍 | 成品现货 | 配件 | 大板 |
@@ -33,7 +37,7 @@
 
 - [CostPage.vue](CostPage.vue) 负责页面、切换与模拟保存，[CostBoard.vue](CostBoard.vue) 负责五版布局，[CostInput.vue](CostInput.vue) 直接复用项目金额组件，[layout.css](layout.css) 负责局部排布，[sample.ts](sample.ts) 提供数据。
 - 项目基线为 `103fe6b6`。依赖锁定信息见 [package-lock.json](../../package-lock.json)。本次使用 Node 24.18.0、Vue 3.5.39、TDesign Vue Next 1.20.2、Vite 8.1.2、Playwright 1.62.0。
-- 使用 [管理后台公共组件](../../src/components/)、[公共样式](../../src/styles/index.css)、[SheetCell](../../src/pages/finished-stock/pricing/SheetCell.vue) 和 [定价表格样式](../../src/pages/finished-stock/pricing/sheet.css)。沿用项目字体、TDesign 图标和项目已有的 [商品图](../selection-grid/assets/)、[配件图](../bundle-home/assets/accessory-catalog.jpg)、[石材图](../pricing-logs/assets/stone-atlas.png)。导航脚本和离线模板见 [build.mjs](build.mjs)。
+- 使用 [管理后台列表布局](../../src/components/foundation/AdminListLayout.vue)、[公共样式](../../src/styles/index.css)、[SheetCell](../../src/pages/finished-stock/pricing/SheetCell.vue) 和 [定价表格样式](../../src/pages/finished-stock/pricing/sheet.css)。沿用项目字体、TDesign 图标和项目已有的 [商品图](../selection-grid/assets/14.jpg)、[配件图](../bundle-home/assets/accessory-catalog.jpg)、[石材图](../pricing-logs/assets/stone-atlas.png)。导航脚本和离线模板见 [build.mjs](build.mjs)。
 - 原图使用 macOS 上的无头 Chromium 151.0.7922.34，中文，1560 × 960 CSS 像素，100% 缩放，DPR 1。默认展开采购菜单，全部数据，第 1 页，未搜索，未编辑。可在文件名后加 `?raw&plan=2&kind=slab` 等参数直达。另附 [预览工具条](review/chooser.png) 和 [1024 像素宽示例](review/narrow.png)。
 - 各版复用相同数据，按独立入口出图。检查三类菜单、五版金额输入、键盘移动、未填写与零元、草稿、筛选、模拟保存、重新加载、全屏，以及 1560、1280、1024、900 四档宽度。对照页检查全部 15 组图和链接。
 

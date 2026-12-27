@@ -264,7 +264,7 @@
       "actions": {}
     },
     "src/components/AdminSideMenu.vue": {
-      "script": "c1b0fa35bd6bdaab2d9ef8e05cd87c36564d35895a42261c8e2831a7e11dc72a",
+      "script": "5128a74ce7442c3a6eb7bd97d5191430dc89a4ff3250b2112a0e296f7dd64315",
       "actions": {
         "change → handleMenuChange": "view",
         "click → handleSideNavClick": "view",
@@ -2231,6 +2231,43 @@
         "click → $emit('preview', photo)": "view",
         "preview → preview": "view"
       }
+    },
+    "src/pages/purchase-cost/CostBoard.vue": {
+      "script": "6e6db43a74c3e09be6051556c2445f9e8dc4f71d70003f97c2df99ea5d4c2b5b",
+      "actions": {
+        "move → focus": "view",
+        "write → (item,value) => emit('write',item,value)": "form"
+      }
+    },
+    "src/pages/purchase-cost/CostInput.vue": {
+      "script": "e01682c8ff7c8c9bbf5b0469ed0c563a5d90d57e8f7273068b3b7a5e2a225543",
+      "actions": {
+        "leave → leave": "form",
+        "move → emit('move', $event)": "view",
+        "write → emit('write', item, $event)": "form"
+      }
+    },
+    "src/pages/purchase-cost/Photo.vue": {
+      "script": "e1b0a7a3f4acd37a326e9309d8352e0e6ea4e00f0efbcd0c7ad41a9b459c7b32",
+      "actions": {
+        "error → fallback": "view"
+      }
+    },
+    "src/pages/purchase-cost/RecordName.vue": {
+      "script": "6e004d6d41a67a3f85c5e664cd8a4582067519252a99176a3f0da9283250609c",
+      "actions": {}
+    },
+    "src/pages/purchase-cost/SpecName.vue": {
+      "script": "a5849a9cbe5bfa4d66b482ad351f9aab550745a0b60903b701401efef3932443",
+      "actions": {}
+    },
+    "src/pages/purchase-cost/index.vue": {
+      "script": "7c51fdda2e4b0c72e9839407755afefd67aecc0f53d0d20c06203d3e8966a4f2",
+      "actions": {
+        "click → save": "@transaction",
+        "click → screen = !screen": "view",
+        "write → fill": "form"
+      }
     }
   },
   "dependencies": {
@@ -2305,7 +2342,7 @@
     "src/components/foundation/listToolbarAction.ts": "f961db8f5f7ff5718266b4cd311086df6b820074ab56b0eab7750dccfa9de8a0",
     "src/components/pricing-logs/providePricingLogs.ts": "6bef5ced8d4732b0475936c1f87da650b0b5ec72533f2ce4034c031d84d2cd8d",
     "src/services/catalogPricingLogs.ts": "c896dd7fba31296ccaed740bab657cd49d5b389d1e778abea3a5ebc39bce8d6d",
-    "src/router/index.ts": "4656668f53b3e2ce967a60e512cfb1f1a5f3239d35561acf269f24fcabc364ff",
+    "src/router/index.ts": "4b0cc580a60c9d9424c3410d858aec8f0b98958e3c47c0765adfcd432d12d9f0",
     "src/services/accessoryMarkupConfigurations.ts": "a06cb7cf4f7e652a1e59d668054d52f80fb3c5c5466f68f0965a54e4e991cace",
     "src/services/accessoryProducts.ts": "beabc9bc534081d469b0cdb38b46c04b81b0b4e725c85cb54de78a9532c8478d",
     "src/services/finishedMarkupConfigurations.ts": "3d370a6342211b898d24ab0c825a44e79f81727b83dde8bbb26364643be5bc3a",
@@ -12757,7 +12794,7 @@
     },
     "src/components/AdminSideMenu.vue": {
       "baseSha256": "760c0ce1e70992c012f5d849dc17f69220e616d075c8352f1321a9fab74ec0dd",
-      "patchCount": 5,
+      "patchCount": 6,
       "patches": [
         {
           "before": "  '/finished-stock-attribute',\n  '/accessory-attribute',\n  '/slab-variety',\n  '/slab-origin',\n",
@@ -12778,6 +12815,10 @@
         {
           "before": "    if (route.path === '/finished-stock-craft') requiredExpandedMenus.push('finished-stock-base-data');\n    if (\n      route.path === '/slab-variety' ||\n      route.path === '/slab-origin' ||\n      route.path === '/slab-texture' ||\n      route.path === '/slab-color' ||\n      route.path === '/slab-grade'\n    ) {\n      requiredExpandedMenus.push('slab-base-data-management');\n    }\n    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n",
           "after": "    if (permissionManagementPaths.has(route.path)) requiredExpandedMenus.push('permission-management');\n\n"
+        },
+        {
+          "before": "",
+          "after": "    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');\n"
         }
       ]
     },
