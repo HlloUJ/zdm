@@ -3,10 +3,10 @@ import { provide } from 'vue'
 import { ArrowLeftIcon } from 'tdesign-icons-vue-next'
 import DetailBody from './DetailBody.vue'
 import { createWorkspace, workspaceKey, type Section } from './detailState'
-import type { Sku } from './model'
+import { available, operations, type Operation, type Sku } from './stock'
 
 const props=defineProps<{product:Sku;section?:string;back:string}>()
-const emit=defineEmits<{close:[]; change:[section:Section]}>()
+const emit=defineEmits<{close:[]; change:[section:Section]; operate:[p:Sku, action:Operation]}>()
 provide(workspaceKey, createWorkspace(props,section=>emit('change',section)))
 </script>
 
@@ -20,7 +20,12 @@ provide(workspaceKey, createWorkspace(props,section=>emit('change',section)))
         <t-divider layout="vertical"/>
         <h1>库存详情</h1>
       </div>
-      <span class="detail-sample">模拟数据</span>
+      <t-space align="center" data-detail-actions size="small">
+        <span class="detail-sample">模拟数据</span>
+        <t-button v-for="op in operations" :key="op" :theme="op==='入库'?'primary':'default'"
+          :variant="op==='入库'?'base':'outline'" :disabled="op!=='入库'&&!available(product)"
+          @click="emit('operate',product,op)">{{op}}</t-button>
+      </t-space>
     </header>
     <DetailBody/>
   </div>

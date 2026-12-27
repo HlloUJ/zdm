@@ -7,11 +7,11 @@ import AdminTopNav from './AdminTopNav.vue'
 import AdminSideMenu from './AdminSideMenu.vue'
 import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
-import ActionForm from './ActionForm.vue'
+import StockOperation from './StockOperation.vue'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import { listExamples } from './listData'
-import { available, count, locked, type Sku, type Change } from './model'
+import { available, breakdown, count, locked, operations, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
 
 const products = ref(listExamples())
@@ -37,7 +37,7 @@ const view = computed(() => views[page.value.path])
 const filters: ListFilter[] = [
   { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
-const modal = shallowRef<{ p: Sku; action: '入库' | '出库' } | null>(null)
+const modal = shallowRef<{ p: Sku; action: Operation } | null>(null)
 const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
@@ -88,12 +88,12 @@ narrow.addEventListener('change', resize)
 onBeforeUnmount(() => narrow.removeEventListener('change', resize))
 
 const columns = computed<PrimaryTableCol[]>(() => [
-  { colKey: 'product', title: '商品信息', width: compact.value ? 156 : 252 },
-  { colKey: 'spec', title: '销售规格', width: compact.value ? 120 : 200 },
-  { colKey: 'total', title: '总库存', width: compact.value ? 62 : 100 },
-  { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 108 },
-  { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 108 },
-  { colKey: 'operation', title: '操作', width: compact.value ? 132 : 160, fixed: 'right' },
+  { colKey: 'product', title: '商品信息', width: compact.value ? 156 : 244 },
+  { colKey: 'spec', title: '销售规格', width: compact.value ? 120 : 184 },
+  { colKey: 'total', title: '总库存', width: compact.value ? 62 : 74 },
+  { colKey: 'locked', title: '锁定库存', width: compact.value ? 73 : 89 },
+  { colKey: 'available', title: '可售库存', width: compact.value ? 73 : 89 },
+  { colKey: 'operation', title: '操作', width: compact.value ? 132 : 248, fixed: 'right' },
 ])
 const table = computed(() => ({
   data: rows.value, columns: columns.value, size: compact.value ? 'small' as const : 'medium' as const,
@@ -104,6 +104,9 @@ const table = computed(() => ({
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
+function openOperation(p:Sku,action:Operation) {
+  if (action==='入库' || available(p)) modal.value={p,action}
+}
 function finished(p: Sku, change: Change) {
   modal.value = null
   adminFeedback.success(p.name + change.action + '成功，总库存 ' + count(p) + '，可售库存 ' + available(p))
@@ -133,16 +136,26 @@ function reset() {
                 规格ID：<span class="stock-id-value">{{row.specId}}<ProductIdCopy kind="规格" :value="row.specId" /></span>
               </div>
             </template>
-            <template #total="{row}"><span :data-total="row.id">{{count(row)}}</span></template>
-            <template #locked="{row}"><span :data-locked="row.id">{{locked(row)}}</span></template>
+            <template #total="{row}">
+              <t-tooltip :content="breakdown(row,'total')">
+                <span class="stock-figure" :data-total="row.id">{{count(row)}}</span>
+              </t-tooltip>
+            </template>
+            <template #locked="{row}">
+              <t-tooltip :content="breakdown(row,'locked')">
+                <span class="stock-figure" :data-locked="row.id">{{locked(row)}}</span>
+              </t-tooltip>
+            </template>
             <template #available="{row}">
-              <TText :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+              <t-tooltip :content="breakdown(row,'available')">
+                <TText class="stock-figure" :theme="available(row) === 0 ? 'warning' : undefined" :data-available="row.id">{{available(row)}}</TText>
+              </t-tooltip>
             </template>
             <template #operation="{row}">
-              <t-space :data-actions="row.id">
+              <t-space :data-actions="row.id" :break-line="compact" class="list-actions">
                 <t-link :theme="buttonTheme('view')" :href="detailHref(row)" :data-detail="row.specId">详情</t-link>
-                <t-link :theme="buttonTheme('edit')" href="#" @click.prevent="modal={p:row,action:'入库'}">入库</t-link>
-                <t-link :theme="buttonTheme('edit')" href="#" :disabled="!available(row)" @click.prevent="modal={p:row,action:'出库'}">出库</t-link>
+                <t-link v-for="op in operations" :key="op" :theme="buttonTheme('edit')" href="#"
+                  :disabled="op!=='入库'&&!available(row)" @click.prevent="openOperation(row,op)">{{op}}</t-link>
               </t-space>
             </template>
             <template #empty>
@@ -159,17 +172,19 @@ function reset() {
           </div>
         </template>
         <StockDetail v-if="detailProduct" :key="detailProduct.specId" :section="section" :product="detailProduct" :back="page.path"
-          @close="closeDetail" @change="changeSection"/>
+          @close="closeDetail" @change="changeSection" @operate="openOperation"/>
       </main>
     </div>
   </div>
-  <ActionForm v-if="modal" v-bind="modal" @close="modal=null" @done="finished" />
+  <StockOperation v-if="modal" v-bind="modal" @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。
   </t-dialog>
 </template>
 
 <style scoped>
+.stock-page .list-actions { row-gap:var(--td-comp-margin-xs); white-space:nowrap; }
+.stock-figure { cursor:help; }
 .spec-name { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .sample-tools { justify-content: flex-end; margin-top: var(--td-comp-margin-l); }
 </style>

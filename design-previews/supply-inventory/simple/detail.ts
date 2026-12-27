@@ -1,7 +1,7 @@
-import { available, count, locked, unheld, type Sku } from './model'
+import { available, count, locked, unheld, positions as stockPositions, type Bin, type Sku } from './stock'
 
 export type Balance = { total: number; locked: number; available: number }
-export type Position = Balance & { key: string; warehouse: string; owner: string }
+export type Position = Balance & Pick<Bin, 'warehouse'|'stockType'|'provider'> & { key: string }
 export type Staff = { name: string; phone: string }
 export type Hold = { number: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
@@ -10,6 +10,7 @@ export type Detail = {
 
 // These local fixtures describe warehouses and order owners only. No customer data.
 export const addresses: Record<string, string> = {
+  '泉州旗舰店': '福建省泉州市丰泽区东湖街道云锦家居广场 1 层 102 室',
   '装点猫中心仓': '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
   '福建石材厂仓库': '福建省泉州市南安市水头镇海禾石材园 6 号库',
   '泉州五金厂仓库': '福建省泉州市丰泽区东海街道启星工业园 3 栋',
@@ -26,11 +27,10 @@ export function describe(p: Sku): Detail {
   const positions: Position[] = []
   const orders: Hold[] = []
   // A bin has a stable index even if a different bin is received into or emptied.
-  p.bins.forEach((bin,index) => {
-    if (!bin.quantity) return
-    const { warehouse, owner } = bin
-    const held = bin.locked ?? 0
-    const position = { key: String(index), warehouse, owner,
+  stockPositions(p).forEach(bin => {
+    const index = p.bins.indexOf(bin)
+    const { warehouse, stockType, provider, locked:held } = bin
+    const position = { key: String(index), warehouse, stockType, provider,
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return

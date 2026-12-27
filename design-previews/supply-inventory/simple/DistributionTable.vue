@@ -7,11 +7,11 @@ import DetailList from './DetailList.vue'
 import { useWorkspace } from './detailState'
 
 const props=defineProps<{compact:boolean; narrow:boolean}>()
-const { info, matches, filters, lookUp } = useWorkspace()
+const { info, matches, filters, lookUp, panel } = useWorkspace()
 const rows = computed(()=>info.value.positions.filter(matches))
 const columns = computed<PrimaryTableCol[]>(() => [
-  {colKey:'warehouse',title:'存放仓库',width:props.narrow?125:222},
-  {colKey:'owner',title:'货主',width:props.narrow?95:148},
+  {colKey:'warehouse',title:'存放位置',width:props.narrow?119:212},
+  {colKey:'stockType',title:'库存类型',width:props.narrow?114:192},
   {colKey:'total',title:'总库存',width:props.compact?68:110},
   {colKey:'locked',title:'锁定库存',width:props.compact?78:115},
   {colKey:'available',title:'可售库存',width:props.compact?78:115},
@@ -19,9 +19,11 @@ const columns = computed<PrimaryTableCol[]>(() => [
 ])
 function span({rowIndex,col}:{rowIndex:number;col:{colKey?:string}}) {
   if(col.colKey!=='warehouse') return {}
-  const row=rows.value[rowIndex]
-  if (rows.value[rowIndex-1]?.warehouse===row.warehouse) return {}
-  return {rowspan:rows.value.filter(b=>b.warehouse===row.warehouse).length}
+  const {current,pageSize}=panel.value
+  const page=rows.value.slice((current-1)*pageSize,current*pageSize)
+  const row=page[rowIndex]
+  if (!row || page[rowIndex-1]?.warehouse===row.warehouse) return {}
+  return {rowspan:page.filter(b=>b.warehouse===row.warehouse).length}
 }
 </script>
 
@@ -31,7 +33,10 @@ function span({rowIndex,col}:{rowIndex:number;col:{colKey?:string}}) {
     <template #warehouse="{row}">
       <div class="detail-site-name"><span>{{row.warehouse}}</span><LocationAddress :position="row"/></div>
     </template>
-    <template #owner="{row}"><span :data-position="row.key">{{row.owner}}</span></template>
+    <template #stockType="{row}">
+      <span :data-position="row.key">{{row.stockType}}</span>
+      <div class="detail-secondary" v-if="row.provider">{{row.provider}}</div>
+    </template>
     <template #total="{row}"><span data-position-total>{{row.total}}</span></template>
     <template #locked="{row}"><span data-position-locked>{{row.locked}}</span></template>
     <template #available="{row}"><TText data-position-sale :theme="row.available===0?'warning':undefined">{{row.available}}</TText></template>

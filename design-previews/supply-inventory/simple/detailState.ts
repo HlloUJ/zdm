@@ -1,7 +1,7 @@
-import { computed, inject, reactive, ref, type InjectionKey } from 'vue'
+import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
 import { describe, type Position } from './detail'
-import type { Sku } from './model'
+import { external, stockTypes, type Sku, type Bin, type Change } from './stock'
 
 export const sections = [
   {key:'locations',label:'库存分布'},
@@ -24,15 +24,21 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const panel = computed(()=>panels[active.value])
   const panelWidth = ref(1100)
   const filters = computed(()=>[
-    selectField('warehouse','仓库',props.product.warehouses),
-    selectField('owner','货主',[...new Set(props.product.bins.map(b=>b.owner))]),
+    selectField('warehouse','存放位置',props.product.warehouses),
+    selectField('stockType','库存类型',[...stockTypes]),
+    ...(panel.value.draft.stockType===external ? [selectField('provider','供货方',props.product.providers)] : []),
   ])
   const scope = computed(()=>panel.value.applied)
-  const matches = (where:{warehouse:string;owner:string;nextOwner?:string}) => {
-    const { warehouse,owner } = scope.value
-    return (!warehouse || warehouse===where.warehouse) &&
-      (!owner || owner===where.owner || owner===where.nextOwner)
+  function matches(where:Pick<Bin,'warehouse'|'stockType'|'provider'>|Change) {
+    const { warehouse,stockType,provider } = scope.value
+    if (warehouse && warehouse!==where.warehouse) return false
+    const sides='changes' in where ? where.changes : [where]
+    return sides.some(side=>(!stockType || stockType===side.stockType) &&
+      (stockType!==external || !provider || provider===side.provider))
   }
+  watch(()=>panel.value.draft.stockType, value=>{
+    if (value!==external) delete panel.value.draft.provider
+  })
   function apply(draft=panel.value.draft,to=active.value) {
     const state=panels[to]
     state.draft={...draft}
@@ -40,9 +46,15 @@ export function createWorkspace(props:{product:Sku;section?:string},
     state.current=1
   }
   function lookUp(position:Position,to:'orders'|'history') {
-    apply({warehouse:position.warehouse,owner:position.owner},to)
+    const {warehouse,stockType,provider}=position
+    apply({warehouse,stockType,provider},to)
     show(to)
   }
+  watch(()=>props.product.history.length,()=>{
+    // A confirmed operation should be visible even after a previous day or site filter.
+    apply({},'history')
+    apply({},'locations')
+  })
   function reset() {
     apply({})
   }

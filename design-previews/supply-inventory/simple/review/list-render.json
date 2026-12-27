@@ -70,11 +70,11 @@
     ],
     "detail-01-history": [
       1745,
-      999
+      1013
     ],
     "detail-parts": [
       1745,
-      860
+      873
     ],
     "detail-address": [
       1745,
@@ -82,7 +82,35 @@
     ],
     "detail-narrow": [
       960,
-      849
+      875
+    ],
+    "receipt": [
+      1745,
+      860
+    ],
+    "change-type": [
+      1745,
+      860
+    ],
+    "change-compact": [
+      1280,
+      720
+    ],
+    "issue": [
+      1745,
+      860
+    ],
+    "flow-ledger": [
+      1745,
+      1013
+    ],
+    "parts-change": [
+      1745,
+      860
+    ],
+    "parts-store": [
+      1745,
+      860
     ]
   },
   "locale": "zh-CN",
@@ -95,6 +123,13 @@
     "detail-01-history",
     "detail-parts",
     "detail-address",
-    "detail-narrow"
+    "detail-narrow",
+    "receipt",
+    "change-type",
+    "change-compact",
+    "issue",
+    "flow-ledger",
+    "parts-change",
+    "parts-store"
   ]
 }

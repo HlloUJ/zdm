@@ -29,6 +29,9 @@
 .detail-ids { flex-wrap:wrap; margin-top:var(--td-comp-margin-s); gap:var(--td-comp-margin-xs) var(--td-comp-margin-l); }
 .detail-ids > span, .contact-number, .detail-number, .balance-flow { white-space:nowrap; }
 .detail-muted { color:var(--td-text-color-secondary); }
+.detail-split { display:flex; gap:var(--td-comp-margin-xl); margin-top:var(--td-comp-margin-s);
+  font:var(--td-font-body-small); color:var(--td-text-color-secondary); }
+.detail-split [data-split] { color:var(--td-text-color-primary); }
 .detail-balance { margin:0; gap:var(--td-comp-margin-xxl); }
 .detail-balance > div { min-width:96px; }
 .detail-balance dt { font:var(--td-font-body-medium); color:var(--td-text-color-secondary); }

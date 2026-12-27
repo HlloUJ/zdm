@@ -7,6 +7,7 @@ import DistributionTable from './DistributionTable.vue'
 import HeldOrders from './HeldOrders.vue'
 import MovementTable from './MovementTable.vue'
 import { sections, useWorkspace, type Section } from './detailState'
+import { stockTypes, count } from './stock'
 import './detail.css'
 
 const {info,active,show,panelWidth:width}=useWorkspace()
@@ -47,11 +48,16 @@ function switchArea(value:unknown) { show(value as Section) }
             </div>
           </div>
         </div>
-        <dl class="detail-balance">
-          <div><dt>总库存</dt><dd data-balance="total">{{info.balance.total}}</dd></div>
-          <div><dt>锁定库存</dt><dd data-balance="held">{{info.balance.locked}}</dd></div>
-          <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':!info.balance.available}">{{info.balance.available}}</dd></div>
-        </dl>
+        <div class="detail-balances">
+          <dl class="detail-balance">
+            <div><dt>总库存</dt><dd data-balance="total">{{info.balance.total}}</dd></div>
+            <div><dt>锁定库存</dt><dd data-balance="held">{{info.balance.locked}}</dd></div>
+            <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':!info.balance.available}">{{info.balance.available}}</dd></div>
+          </dl>
+          <div class="detail-split">
+            <span v-for="type in stockTypes" :key="type">{{type}} <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
+          </div>
+        </div>
       </div>
       <nav aria-label="库存详情导航" class="detail-nav">
         <THeadMenu :value="active" @change="switchArea">

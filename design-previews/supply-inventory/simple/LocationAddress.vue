@@ -15,7 +15,7 @@ defineProps<{ position: {warehouse:string} }>()
       <t-space direction="vertical" size="small" class="address-content" data-address>
         <strong>{{position.warehouse}}</strong>
         <div>{{addresses[position.warehouse] || '暂未登记地址'}}</div>
-        <DetailCopy v-if="addresses[position.warehouse]" label="复制仓库地址" text="复制地址" :value="addresses[position.warehouse]" />
+        <DetailCopy v-if="addresses[position.warehouse]" label="复制存放地址" text="复制地址" :value="addresses[position.warehouse]" />
       </t-space>
     </template>
   </t-popup>
