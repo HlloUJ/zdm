@@ -452,12 +452,16 @@ async function checkView(section) {
       const label=node.getBoundingClientRect()
       if (box.width<12 || Math.abs(box.top+box.height/2-label.top-label.height/2)>1)
         throw Error('purchase icon must be visible and aligned with its label')
-      return [node.innerText,getComputedStyle(icon).color,icon.querySelector('path').getAttribute('d'),getComputedStyle(node).backgroundColor]
+      const stroke=icon.querySelector('circle[stroke],path[stroke]')
+      return [node.innerText,getComputedStyle(icon).color,stroke.localName,getComputedStyle(node).backgroundColor,
+        getComputedStyle(stroke).strokeDasharray]
     }))
     const [purchased,reserved]=markers
     assert.deepEqual(markers,[purchased,reserved,purchased,purchased,purchased,reserved])
     assert.notEqual(purchased[1],reserved[1])
-    assert.notEqual(purchased[2],reserved[2])
+    assert.deepEqual([purchased[2],reserved[2]],['path','circle'])
+    assert.equal(purchased[4],'none')
+    assert.notEqual(reserved[4],'none')
     assert.ok(markers.every(marker=>marker[3]==='rgba(0, 0, 0, 0)'))
     assert.deepEqual([purchased[0],reserved[0]],['已购买','未购买'])
     const rail=await panel.locator('.location-totals').boundingBox()
