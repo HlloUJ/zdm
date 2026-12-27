@@ -31,6 +31,7 @@
                 >
                   <DecimalInput
                     v-model="guideForm.priceCoefficient"
+                    :paste-rule="pricePaste.guideSetting"
                     class="guide-coefficient-input"
                     large-number
                     :disabled="!canEditGuide || !ready || guideSaving"
@@ -62,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricePaste } from '@/utils/pricePaste';
 import { useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { ChevronRightIcon } from 'tdesign-icons-vue-next';
 import { useDelayedLoading } from '@/composables/useDelayedLoading';

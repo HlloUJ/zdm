@@ -334,7 +334,7 @@
                         <span v-if="row.removedSpec">{{ formatReadonlyPrice(row.cost) }}</span>
                         <SpecPriceInput
                           v-else
-                          v-model="row.cost"
+                          v-model="row.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                           label="成本价"
                           placeholder="请输入成本价"
                           :submitted="submitAttempted"
@@ -355,7 +355,7 @@
                           </div>
                           <div v-else class="price-pair with-source">
                             <SpecPriceInput
-                              v-model="row.markupPrices[configuration.id].coefficient"
+                              v-model="row.markupPrices[configuration.id].coefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.priceCoefficient`).tips"
                               placeholder="请输入系数"
                               label="系数"
@@ -364,7 +364,7 @@
                               @commit="markSpecPriceManual(row, configuration.id)"
                             />
                             <SpecPriceInput
-                              v-model="row.markupPrices[configuration.id].price"
+                              v-model="row.markupPrices[configuration.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.markupPrices.${configuration.id}.price`).tips"
                               placeholder="请输入价格"
                               label="价格"
@@ -389,7 +389,7 @@
                         </div>
                         <div v-else class="price-pair with-source">
                           <SpecPriceInput
-                            v-model="row.guideCoefficient"
+                            v-model="row.guideCoefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.priceCoefficient`).tips"
                             placeholder="请输入系数"
                             label="系数"
@@ -398,7 +398,7 @@
                             @commit="markGuidePriceManual(row)"
                           />
                           <SpecPriceInput
-                            v-model="row.guide"
+                            v-model="row.guide" :paste-rule="pricing ? pricePaste.amount : undefined"
                               :server-error="priceFeedback.field(`skus.${row.skuId}.guide.price`).tips"
                             placeholder="请输入价格"
                             label="价格"
@@ -498,7 +498,7 @@
           <div class="batch-field-grid">
             <t-form-item label="成本价">
               <SpecPriceInput
-                v-model="batchFillForm.cost"
+                v-model="batchFillForm.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                 form-layout
                 placeholder="请输入成本价"
                 label="成本价"
@@ -510,7 +510,7 @@
             <t-form-item label="指导价">
               <div class="price-pair wide">
                 <SpecPriceInput
-                  v-model="batchFillForm.guideCoefficient"
+                  v-model="batchFillForm.guideCoefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                   form-layout
                   placeholder="请输入系数"
                   label="系数"
@@ -519,7 +519,7 @@
                   @change="handleBatchCoefficientChange('guideCoefficient', 'guide', $event)"
                 />
                 <SpecPriceInput
-                  v-model="batchFillForm.guide"
+                  v-model="batchFillForm.guide" :paste-rule="pricing ? pricePaste.amount : undefined"
                   form-layout
                   placeholder="请输入价格"
                   label="价格"
@@ -536,7 +536,7 @@
             >
               <div class="price-pair wide">
                 <SpecPriceInput
-                  v-model="batchMarkupPrices[configuration.id].coefficient"
+                  v-model="batchMarkupPrices[configuration.id].coefficient" :paste-rule="pricing ? pricePaste.rate : undefined"
                   form-layout
                   placeholder="请输入系数"
                   label="系数"
@@ -545,7 +545,7 @@
                   @change="handleBatchMarkupChange(configuration.id, 'coefficient', $event)"
                 />
                 <SpecPriceInput
-                  v-model="batchMarkupPrices[configuration.id].price"
+                  v-model="batchMarkupPrices[configuration.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                   form-layout
                   placeholder="请输入价格"
                   label="价格"
@@ -655,6 +655,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricePaste } from '@/utils/pricePaste';
 import { supplyRate } from '@/utils/supplyPrice';
 import { guideAmount } from '@/utils/guidePrice';
 import PricingSheet from '../pricing/PricingSheet.vue';
