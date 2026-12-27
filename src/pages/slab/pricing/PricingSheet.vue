@@ -58,6 +58,12 @@ operations.onInvalidate(() => {
 });
 const keyOf = (row: SheetRow, key: string) => row.product.id + '/' + key;
 const errorFor = (row: SheetRow, key: string) => errors.value[keyOf(row, key)];
+function canPaste(row: SheetRow, key: string, field: 'amount' | 'rate', value: string) {
+  // Check the paired amount/rate without changing the live source, draft or errors.
+  const trial = { ...row, prices: { ...row.prices } };
+  fill(trial, key, field, value);
+  return !issue(trial, key);
+}
 function edit(row: SheetRow, key: string, field: 'amount' | 'rate', value: string) {
   if (locked(row)) return;
   delete errors.value[keyOf(row, key)];
@@ -424,6 +430,7 @@ onUnmounted(() => {
                     :hint="input.label" :value="row.prices[level.key][input.field]"
                     :label="row.product.id + ' ' + level.name + '，' + input.label"
                     :dirty="changed(row, level.key)" :readonly="locked(row)" :error="errorFor(row, level.key)"
+                    :accept-paste="value => canPaste(row, level.key, input.field, value)"
                     @write="edit(row, level.key, input.field, $event)" @leave="restoreBlank(row, level.key)" @move="move" />
                   <PriceSourceToggle :source="row.prices[level.key].source" :readonly="locked(row)" :available="level.available"
                     @toggle="togglePrice(row, level.key, level.priceCoefficient)" />

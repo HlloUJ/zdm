@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pastePrice } from './price-paste';
 import { installAdminApiMocks as finished } from './admin-api-mocks';
 import { installAdminApiMocks as accessory } from './accessory-api-mocks';
 
@@ -71,6 +72,32 @@ for (const kind of ['finished', 'accessory'] as const) {
     await expect(page.getByText('全部规格 4')).toBeVisible();
     return writes;
   }
+  test(module + ' 定价粘贴先去空格再校验，无效输入不更改系数及关联金额', async ({ page }) => {
+    const writes = await open(page);
+    const sheet = page.locator('.sheet-board');
+    const rate = sheet.locator('[data-row="0"][data-field="2"]');
+    const amount = sheet.locator('[data-row="0"][data-field="3"]');
+    await rate.focus();
+    expect(await pastePrice(rate, ' 1 .　2 5 ')).toBe(true);
+    await expect(rate).toHaveText('1.25');
+    await expect(amount).toHaveText('1,625.00');
+    await rate.selectText();
+    await rate.press('Space');
+    for (const text of ['1 000', '0.1 23', '　', '1x2']) {
+      expect(await pastePrice(rate, text)).toBe(true);
+      expect(await rate.textContent()).toBe('1.25');
+    }
+    await amount.focus();
+    expect(await pastePrice(amount, '1 300 000')).toBe(true);
+    await expect(amount).toHaveText('1625.00');
+    expect(await pastePrice(amount, '2 6 0 0')).toBe(true);
+    await expect(rate).toHaveText('2.00');
+    await sheet.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(sheet.locator('.unsaved')).toBeEmpty();
+    expect(writes).toMatchObject([{ id: 12, body: { markupPrices: [
+      { skuId: 122, storeLevelId: 1, price: 2600, priceCoefficient: 2, priceSource: 'manual' },
+    ] } }]);
+  });
   test(module + ' pricing sheet previews the product cover and keeps SKU photos in details', async ({ page }) => {
     await open(page);
     const sheet = page.locator('.sheet-board');

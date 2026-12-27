@@ -283,7 +283,7 @@
       }
     },
     "src/components/DecimalInput.vue": {
-      "script": "435a352b9d57a532b4598278202ebfbbf4e9f3e41228710720b6bf40da73e290",
+      "script": "c89af79f97f5bac67847571308e14a5a18824e69a2776ef20e9c764ba91cbb75",
       "actions": {
         "beforeinput → handleBeforeInput": "form",
         "blur → handleBlur": "form",
@@ -1140,7 +1140,7 @@
       }
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
-      "script": "2f5a0027bac4ea3c34111803a2f87c853e4680721f2320499d7438d9b03a620b",
+      "script": "13e91b764d42b1bab0ee26afc88d808e5f71fd3d3727ab8c6060f02e554a0128",
       "actions": {
         "change → handleGuideCoefficientChange": "view",
         "click → activeType = tab.value": "view",
@@ -1352,7 +1352,7 @@
       }
     },
     "src/pages/slab/pricing/PricingSheet.vue": {
-      "script": "a3d9bc4e28a8e9fac3d135006c199dbf907dde0ca8a8c4693c6488217e6bf80c",
+      "script": "1e5289af1683293c7d6fb6027bbc475c2ea9c5c9a8ee5ce37b9d17e923b77c12",
       "actions": {
         "change → (checked: boolean) => select([row.product.id], checked)": "view",
         "change → (checked: boolean) => select(pageIds, checked)": "view",
@@ -1378,13 +1378,15 @@
       }
     },
     "src/pages/slab/pricing/SheetCell.vue": {
-      "script": "4bf3e552ebcfed155cd1e1f42d2c286839e37e24156bb312632019164ff99b5c",
+      "script": "807de8c88cc4a31da991be1c84ab8d92ec5642d9e6c531599d60aa77545486c2",
       "actions": {
+        "beforeinput → beforeInput": "form",
         "blur → finish": "form",
         "focus → start": "form",
         "input → input": "form",
         "keydown → key": "form",
-        "mousedown → point": "form"
+        "mousedown → point": "form",
+        "paste → paste": "form"
       }
     },
     "src/pages/slab/pricing/SheetDetailFields.vue": {
@@ -1564,7 +1566,7 @@
       }
     },
     "src/pages/store-level/management/index.vue": {
-      "script": "eaa1826ce0891974434b3ee14ee3aa68a8496f9e3a02354c0a0d52e7070ea871",
+      "script": "cf1f6d1a3847bc6fd9177f277e2c6bb37d2aa4dbb1ed009f67167cdbf7503ea8",
       "actions": {
         "cancel → closeForm": "view",
         "cancel → confirmVisible = false": "view",
@@ -2188,7 +2190,7 @@
       }
     },
     "src/pages/finished-stock/pricing/PricingSheet.vue": {
-      "script": "50befc9bb935a710950ac14727ed57e807f1c0f70711751fdd20a594b38ba812",
+      "script": "efc3fc4a288fbd5cba1496db5d75f17e3c02381fab6ef79aff7e536afcfc86f5",
       "actions": {
         "click → detail = row": "view",
         "click → openBatch(row)": "form",
@@ -2212,13 +2214,15 @@
       }
     },
     "src/pages/finished-stock/pricing/SheetCell.vue": {
-      "script": "4bf3e552ebcfed155cd1e1f42d2c286839e37e24156bb312632019164ff99b5c",
+      "script": "807de8c88cc4a31da991be1c84ab8d92ec5642d9e6c531599d60aa77545486c2",
       "actions": {
+        "beforeinput → beforeInput": "form",
         "blur → finish": "form",
         "focus → start": "form",
         "input → input": "form",
         "keydown → key": "form",
-        "mousedown → point": "form"
+        "mousedown → point": "form",
+        "paste → paste": "form"
       }
     },
     "src/pages/finished-stock/pricing/SheetDetailFields.vue": {
@@ -3091,7 +3095,7 @@
     },
     "src/pages/finished-stock/management/index.vue": {
       "baseSha256": "eb08f195b1aa64cd889f68d480b68817e39177546244f73af819fb3cb89e4a34",
-      "patchCount": 218,
+      "patchCount": 229,
       "patches": [
         {
           "stage": "before-migrations",
@@ -4113,6 +4117,50 @@
         {
           "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
           "after": "import { supplyRate } from '@/utils/supplyPrice';\n"
+        },
+        {
+          "before": "                          v-model=\"row.cost\"\n",
+          "after": "                          v-model=\"row.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].coefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].price\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                            v-model=\"row.guideCoefficient\"\n",
+          "after": "                            v-model=\"row.guideCoefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n"
+        },
+        {
+          "before": "                            v-model=\"row.guide\"\n",
+          "after": "                            v-model=\"row.guide\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                v-model=\"batchFillForm.cost\"\n",
+          "after": "                v-model=\"batchFillForm.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                  v-model=\"batchFillForm.guideCoefficient\"\n",
+          "after": "                  v-model=\"batchFillForm.guideCoefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n"
+        },
+        {
+          "before": "                  v-model=\"batchFillForm.guide\"\n",
+          "after": "                  v-model=\"batchFillForm.guide\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                  v-model=\"batchMarkupPrices[configuration.id].coefficient\"\n",
+          "after": "                  v-model=\"batchMarkupPrices[configuration.id].coefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n"
+        },
+        {
+          "before": "                  v-model=\"batchMarkupPrices[configuration.id].price\"\n",
+          "after": "                  v-model=\"batchMarkupPrices[configuration.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { supplyRate } from '@/utils/supplyPrice';\n"
         }
       ]
     },
@@ -8852,7 +8900,7 @@
     },
     "src/pages/slab/management/index.vue": {
       "baseSha256": "191459ad149f78ebaa6c495a2617ce9c60c105742ee3f70125c032c438d3c29b",
-      "patchCount": 211,
+      "patchCount": 218,
       "patches": [
         {
           "stage": "before-migrations",
@@ -9744,6 +9792,34 @@
         {
           "before": "import { approximateRate, supplyRate } from '@/utils/supplyPrice';\n",
           "after": "import { supplyRate } from '@/utils/supplyPrice';\n"
+        },
+        {
+          "before": "                    v-model=\"productForm.cost\"\n",
+          "after": "                    v-model=\"productForm.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                    v-model=\"productForm.guideRatio\"\n",
+          "after": "                    v-model=\"productForm.guideRatio\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n"
+        },
+        {
+          "before": "                    v-model=\"productForm.guidePrice\"\n",
+          "after": "                    v-model=\"productForm.guidePrice\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].ratio\" :paste-rule=\"pricing ? pricePaste.positiveRate : undefined\"\n"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].price\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n"
+        },
+        {
+          "before": "          <DecimalInput v-model=\"batchDraft[field.key]\" plain :decimal-places=\"2\"\n            :placeholder=\"'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')\" />\n",
+          "after": "          <DecimalInput v-model=\"batchDraft[field.key]\" plain :decimal-places=\"2\"\n            :paste-rule=\"batchMode === 'amount'\n              ? (field.key === 'guide' ? pricePaste.amount : pricePaste.positiveAmount)\n              : (field.key === 'guide' ? pricePaste.rate : pricePaste.positiveRate)\"\n            :placeholder=\"'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')\" />\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n"
         }
       ]
     },
@@ -10937,7 +11013,7 @@
     },
     "src/pages/store-level/management/index.vue": {
       "baseSha256": "b408a34878795a50a654e754fdce53f6dca7f7fc40c568b50288cc1dd1cb53eb",
-      "patchCount": 62,
+      "patchCount": 64,
       "patches": [
         {
           "stage": "before-migrations",
@@ -11236,6 +11312,14 @@
         {
           "before": "  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
           "after": "  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value && pricing) await updateStoreLevelCoefficients(editingId.value, payload);\n    else if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n"
+        },
+        {
+          "before": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n",
+          "after": "          <DecimalInput v-model=\"formData[item.key]\" :paste-rule=\"pricePaste.rate\" plain :decimal-places=\"2\"\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
         }
       ]
     },
@@ -12728,7 +12812,7 @@
     },
     "src/pages/product/markup-configuration/GuidePriceSettings.vue": {
       "baseSha256": "287798aa4ab0f1596f7fd02608e077e336e591f1856e01b963422c4957c4f73f",
-      "patchCount": 3,
+      "patchCount": 5,
       "patches": [
         {
           "stage": "before-migrations",
@@ -12742,6 +12826,14 @@
         {
           "before": "  { label: '大板指导价', value: 'slab' },\n] as const;\nconst prefix = 'admin.product-data-center.markup-configuration';\nconst loginUser = computed(() => getLoginUser());\nconst activeType = ref<PriceConfigurationTab>('finished');\n",
           "after": "  { label: '大板指导价', value: 'slab' },\n] as const;\nconst prefix = 'supply-chain.product-pricing.guide-price-setting';\nconst loginUser = computed(() => getLoginUser());\nconst activeType = ref<PriceConfigurationTab>('finished');\n"
+        },
+        {
+          "before": "                    v-model=\"guideForm.priceCoefficient\"\n                    class=\"guide-coefficient-input\"\n",
+          "after": "                    v-model=\"guideForm.priceCoefficient\"\n                    :paste-rule=\"pricePaste.guideSetting\"\n                    class=\"guide-coefficient-input\"\n"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n"
         }
       ]
     },
@@ -18641,6 +18733,133 @@
       },
       "beforeChanges": {
         "src/pages/slab/management/index.vue": "0ba3f8af5187b20b1a199c4d658e4296f276bf4c29038b969468affebd07d863"
+      }
+    },
+    {
+      "source": "src/pages/finished-stock/management/index.vue",
+      "sha256": "05261d6c184815da3a5e1cb27658e00e1a708d7926091e44e03538eae5709c70",
+      "pages": {
+        "src/pages/finished-stock/management/index.vue": {
+          "script": "359d9c10f54e31052372852368cdc4b3a6a4d6c64cd2e08b96aa6f2beb8fe671",
+          "actions": {
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → activeTab = String($event) as StockTab; handleTabChange();": "view",
+            "change → clearBatchFilterField(filter.field)": "query",
+            "change → handleBatchCoefficientChange('guideCoefficient', 'guide', $event)": "view",
+            "change → handleBatchCostChange": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'coefficient', $event)": "view",
+            "change → handleBatchMarkupChange(configuration.id, 'price', $event)": "view",
+            "change → handleBatchPriceChange('guide', 'guideCoefficient', $event)": "view",
+            "change → handleCategoryFilterChange": "query",
+            "change → handleMarkupCoefficientChange(row, configuration.id, $event)": "view",
+            "change → handleMarkupPriceChange(row, configuration.id, $event)": "view",
+            "change → handleSpecCoefficientChange(row, 'guideCoefficient', 'guide', $event)": "view",
+            "change → handleSpecCostChange(row, $event)": "view",
+            "change → handleSpecPriceChange(row, 'guide', 'guideCoefficient', $event)": "view",
+            "change → toggleBatchFilterValue(filter.field, value)": "query",
+            "change → toggleCurrentPage": "form",
+            "change → updateManagementListFilter('keyword', String($event || ''))": "query",
+            "clear → currentFilter.category = ''": "view",
+            "click → closeFormPage": "view",
+            "click → closePriceDrawer": "view",
+            "click → handleBatchAction(action.id as BatchAction)": "@productToolbar",
+            "click → handleManagementRowButton(action.id, row)": "@stockRow",
+            "click → handleReset()": "query",
+            "click → handleSearch()": "query",
+            "click → openImagePreview(row)": "view",
+            "click → openPriceDrawer": "view",
+            "click → operationLogsVisible = true": "view",
+            "click → savePriceDrawer": "form",
+            "click → scrollToFormSection(section.key)": "view",
+            "click → submitProductForm()": "form",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDialog": "view",
+            "close → closeImagePreview": "view",
+            "close → closePriceDrawer": "view",
+            "close → closeReasonDialog": "view",
+            "commit → markGuidePriceManual(row)": "form",
+            "commit → markSpecPriceManual(row, configuration.id)": "form",
+            "confirm → handleConfirm": "@productConfirm",
+            "confirm → submitReasonOnce": "@reason",
+            "enter → handleSearch()": "query",
+            "popup-visible-change → categoryFilterVisible = $event": "view",
+            "preview → openProductMediaPreview": "view",
+            "price → openProductEditor": "form",
+            "remove → stageRemoval(row.skuId)": "form",
+            "saved → upsertStockItem": "form",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource(row)": "form",
+            "toggle → toggleSpecPriceSource(row, configuration.id)": "form",
+            "update:current → currentPagination.current = $event": "query",
+            "update:page-size → currentPagination.pageSize = $event": "query"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/finished-stock/management/index.vue": "e95769aa6c1f1307848792864a2fc49dbaaf94a78913be7f65f84a81a1de18d9"
+      }
+    },
+    {
+      "source": "src/pages/slab/management/index.vue",
+      "sha256": "b0fc437975e4f4f199c75fd9160a680eb57aba15c28f9f2b843ef0f00b1d293d",
+      "pages": {
+        "src/pages/slab/management/index.vue": {
+          "script": "3ef50f8834fb1742d006210e505c9a0db18e1bbaa2ebd522bf8f5096ed9cec9f",
+          "actions": {
+            "cancel → batchPriceVisible = false": "view",
+            "cancel → closeConfirmDialog": "view",
+            "cancel → closeReasonDialog": "view",
+            "change → (checked: boolean) => toggleRow(row.id, checked)": "view",
+            "change → clearBatchPrices": "form",
+            "change → handleCostChange": "view",
+            "change → handleGuidePriceChange": "view",
+            "change → handleGuideRatioChange": "view",
+            "change → handlePartnerPriceChange(item.id)": "view",
+            "change → handlePartnerRatioChange(item.id)": "view",
+            "change → handleTabChange": "view",
+            "change → toggleCurrentPage": "form",
+            "click → handleBatchAction(button.action)": "@slabToolbar",
+            "click → handleReset": "query",
+            "click → handleRowAction(action.action, row)": "@stockRow",
+            "click → handleSearch": "query",
+            "click → openMediaPreview(media)": "view",
+            "click → openOperationLogDrawer": "view",
+            "click → openTableImage(row)": "view",
+            "click → row.afterMedia && openOperationLogMediaPreview(row.afterMedia, row.field)": "view",
+            "close → (id) => delete shelfErrors[id]": "view",
+            "close → closeConfirmDialog": "view",
+            "close → closeDetailDrawer": "view",
+            "close → closeProductDialog": "view",
+            "close → closeReasonDialog": "view",
+            "close → uploadPreviewDialogVisible = false": "form",
+            "commit → markProductPriceManual(item.id)": "form",
+            "commit → productForm.guidePriceSource = 'manual'": "form",
+            "confirm → handleConfirmSubmit": "@slabConfirm",
+            "confirm → handleProductSubmit": "form",
+            "confirm → handleReasonSubmitOnce": "@slabReason",
+            "confirm → saveBatchPrice": "@perItem",
+            "enter → handleSearch": "query",
+            "filter-change → updateOperationLogFilter": "query",
+            "keydown → openTableImage(row)": "view",
+            "open-detail → openOperationLogDetailById": "view",
+            "page-change → changeOperationLogPage": "query",
+            "preview → openOperationLogMediaPreview( { ...$event, mediaType: $event.mediaType === 'video' ? 'video' : 'image' }, `${row.field} - ${side.label}`, )": "view",
+            "preview → openUploadPreview(item)": "view",
+            "reset → handleOperationLogReset": "query",
+            "search → handleOperationLogSearch": "query",
+            "sort-change → onTimeSortChange": "query",
+            "toggle → toggleGuidePriceSource": "form",
+            "toggle → toggleProductPriceSource(item.id)": "view",
+            "batch → handleBatchAction('batchPrice')": "form",
+            "saved → upsertSlabItem": "view"
+          }
+        }
+      },
+      "beforeChanges": {
+        "src/pages/slab/management/index.vue": "27ddb8d0e658963339022f06927f8d67bf82a98c2a6d559859b43abd8f62c345"
       }
     }
   ]
