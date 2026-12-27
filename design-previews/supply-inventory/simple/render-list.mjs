@@ -399,9 +399,12 @@ async function checkParts(name,expected) {
     const group=[last,row]
     return {
       edges:[...row.cells].map(cell=>{
-        const rule=getComputedStyle(cell,'::before')
-        return rule.borderTopStyle==='dashed' && parseFloat(rule.borderTopWidth)>0 &&
-          parseFloat(rule.width)>0 && parseFloat(rule.width)<cell.clientWidth
+        const rule=getComputedStyle(cell)
+        return rule.borderTopStyle==='dashed' && parseFloat(rule.borderTopWidth)>0
+      }),
+      connected:[1,2].every(i=>{
+        const left=row.cells[i].getBoundingClientRect(),right=row.cells[i+1].getBoundingClientRect()
+        return left.right===right.left && left.top===right.top
       }),
       aligned:group.every(tr=>[1,2,3].every(i=>getComputedStyle(tr.cells[i]).textAlign==='right') &&
         getComputedStyle(tr.cells[4]).textAlign==='center'),
@@ -414,7 +417,7 @@ async function checkParts(name,expected) {
       }),
     }
   })
-  assert.deepEqual(separator,{edges:[false,true,true,true,false],aligned:true,grouped:true,emphasis:true})
+  assert.deepEqual(separator,{edges:[false,true,true,true,false],connected:true,aligned:true,grouped:true,emphasis:true})
   assert.equal(await subtotal.locator('td').first().innerText(),'')
   assert.equal(await subtotal.locator('[data-transfer]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))

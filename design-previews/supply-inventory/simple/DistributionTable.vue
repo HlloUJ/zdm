@@ -152,17 +152,12 @@ const table=computed<TableProps>(()=>({
   border-bottom-color:transparent;
 }
 .distribution :deep(.site-subtotal > td) {
-  padding-block:0 var(--td-comp-paddingTB-l);
+  padding-block:var(--td-comp-paddingTB-s) var(--td-comp-paddingTB-l);
   font:var(--td-font-title-medium);
   font-variant-numeric:tabular-nums;
 }
 .distribution :deep(.site-subtotal [data-site-sale]) { font:inherit; }
-.distribution :deep(.site-subtotal > td:not(:first-child,:last-child)::before) {
-  content:'';
-  display:block;
-  width:min(100%,3.5em);
-  margin-inline-start:auto;
-  margin-block-end:var(--td-comp-margin-s);
+.distribution :deep(.site-subtotal > td:not(:first-child,:last-child)) {
   border-top:1px dashed var(--td-component-border);
 }
 .distribution :deep(.site-subtotal + .site-main > td) { padding-block-start:var(--td-comp-paddingTB-l); }
