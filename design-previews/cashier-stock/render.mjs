@@ -33,8 +33,8 @@ try {
     await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations === 1).map(a => a.finished));
   });
   await page.mouse.move(2, 2);
-  const shot = await page.screenshot({ animations: 'disabled', path: fileURLToPath(new URL('review/02.png', import.meta.url)) });
-  console.log('02.png', shot.length, 'bytes', page.viewportSize(), browser.version());
+  const shot = await page.screenshot({ animations: 'disabled', path: fileURLToPath(new URL('review/03.png', import.meta.url)) });
+  console.log('03.png', shot.length, 'bytes', page.viewportSize(), browser.version());
 
   async function checkTooltip(id, text, capture) {
     const target = line(id).locator('.stock-hint__trigger');
@@ -42,9 +42,23 @@ try {
     const tip = page.locator('.cashier-stock-tooltip .stock-hint__detail:visible');
     await tip.waitFor();
     assert.equal(await tip.textContent(), text);
-    assert.equal(await tip.locator('span').evaluateAll(parts => parts.every(part =>
-      part.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(part).lineHeight))), true,
-    '气泡每行应保留完整语义');
+    const cursors = await target.evaluate(el => [el, el.querySelector('.t-icon'), el.querySelector('span')]
+      .map(node => getComputedStyle(node).cursor));
+    assert.deepEqual(cursors, ['default', 'default', 'default'], '提示文字与图标应显示普通箭头');
+    const metrics = await tip.evaluate(el => {
+      const style = getComputedStyle(el);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rows = Array.from(range.getClientRects()).map(rect => rect.width);
+      return { size: style.fontSize, leading: style.lineHeight, width: el.getBoundingClientRect().width, rows };
+    });
+    assert.equal(metrics.size, '12px');
+    assert.equal(metrics.leading, '20px');
+    assert.equal(metrics.rows.length, text === blockedTip ? 1 : 2);
+    for (const rowWidth of metrics.rows.slice(0, -1)) {
+      assert.ok(metrics.width - rowWidth < parseFloat(metrics.size) + 1, '非末行不应提前换行');
+    }
+    if (capture) console.log(capture, metrics);
     await tip.evaluate(async node => {
       await Promise.all(node.closest('.cashier-stock-tooltip').getAnimations({ subtree: true })
         .filter(a => a.effect?.getTiming().iterations === 1).map(a => a.finished));
@@ -61,7 +75,7 @@ try {
       const y = Math.floor(row.y - 2);
       const height = Math.ceil(popup.y + popup.height - y + 22);
       await page.screenshot({ animations: 'disabled',
-        path: fileURLToPath(new URL('review/02-' + capture + '.png', import.meta.url)),
+        path: fileURLToPath(new URL('review/03-' + capture + '.png', import.meta.url)),
         clip: { x, y, width: Math.ceil(row.width + 20), height } });
     }
     await page.mouse.move(2, 2);
@@ -177,7 +191,7 @@ try {
     await checkLayout();
   }
   assert.deepEqual(errors, []);
-  console.log('已核对两类规格、删除隐藏、零库存、拖放和键盘、达限锁定、超卖增减、可售数只读、缺货优先级、三种下方气泡的文案与位置、四个视口及离线运行。');
+  console.log('已核对两类规格、删除隐藏、零库存、拖放和键盘、达限锁定、超卖增减、可售数只读、缺货优先级、三种下方气泡的文案、位置、次级字体、自然换行及箭头光标、四个视口及离线运行。');
 } finally {
   await browser.close();
 }

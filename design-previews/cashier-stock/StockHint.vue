@@ -7,10 +7,10 @@
       destroy-on-close
     >
       <template #content>
-        <span class="stock-hint__detail"><span v-for="part in hint.detail" :key="part">{{ part }}</span></span>
+        <span class="stock-hint__detail">{{ hint.detail }}</span>
       </template>
       <span
-        class="stock-hint__trigger" tabindex="0" :aria-label="hint.label + '，' + hint.detail.join('')"
+        class="stock-hint__trigger" tabindex="0" :aria-label="hint.label + '，' + hint.detail"
         @focus="visible = true" @blur="visible = false" @keydown.esc.stop="visible = false"
       >
         <component :is="hint.icon" aria-hidden="true" />
@@ -26,8 +26,8 @@ import { ErrorCircleIcon, InfoCircleIcon, TimeIcon } from 'tdesign-icons-vue-nex
 
 const props = defineProps<{ quantity: number; stock: number | null; allowOversell?: boolean }>();
 const visible = ref(false);
-const oversellDetail = ['该商品允许超卖，但超出部分需要采购，', '可能影响发货时效，请与客户确认后下单！'];
-const missingDetail = ['该商品允许超卖，但目前无货，', '供应链正在抓紧采购，可能影响发货时效，', '请与客户确认后下单！'];
+const oversellDetail = '该商品允许超卖，但超出部分需要采购，可能影响发货时效，请与客户确认后下单！';
+const missingDetail = '该商品允许超卖，但目前无货，供应链正在抓紧采购，可能影响发货时效，请与客户确认后下单！';
 
 const hint = computed(() => {
   const { quantity, stock, allowOversell } = props;
@@ -38,7 +38,7 @@ const hint = computed(() => {
   if (quantity === stock) {
     return {
       label: '已达可售数', icon: InfoCircleIcon, warning: false,
-      detail: allowOversell ? oversellDetail : ['该商品不允许超卖'],
+      detail: allowOversell ? oversellDetail : '该商品不允许超卖',
     };
   }
   return allowOversell
@@ -58,13 +58,15 @@ const hint = computed(() => {
   display: flex;
   gap: var(--td-comp-margin-xs);
   align-items: center;
-  cursor: help;
+  cursor: default;
 }
 .stock-hint .t-icon { flex: none; width: 1.16em; height: 1.16em; }
 .stock-hint--warning { color: var(--td-warning-color-7); }
 .stock-hint__detail {
-  display: grid;
-  max-inline-size: min(20em, 100vw - 4rem);
-  text-wrap: balance;
+  display: block;
+  max-inline-size: min(24em, 100vw - 4rem);
+  font: var(--td-font-body-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>
