@@ -185,11 +185,11 @@ function reset() {
       </main>
     </div>
   </div>
-  <ReceiptDialog v-if="modal?.action==='入库'" :product="modal.p" :total="count(modal.p)"
+  <ReceiptDialog v-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
     @save="receive" @close="modal=null" />
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :issue-source="modal.issueSource"
     @close="modal=null" @done="finished" />
-  <t-dialog v-model:visible="resetting" placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
+  <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。
   </t-dialog>
 </template>

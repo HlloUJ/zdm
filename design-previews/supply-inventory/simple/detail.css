@@ -46,7 +46,7 @@
   .detail-panel[data-current="history"] { --zdm-query-column-cap:4; }
 }
 .detail-panel, .detail-list { scroll-margin-top:calc(var(--detail-top) + var(--stock-header) + var(--detail-gap)); }
-.contact-number, .detail-number, .balance-flow { gap:var(--td-comp-margin-xs); }
+.balance-flow { gap:var(--td-comp-margin-xs); }
 .detail-site-name { flex-wrap:wrap; gap:var(--td-comp-margin-s); }
 .change-pair { display:grid; row-gap:var(--td-comp-margin-xs); }
 .balance-flow svg { color:var(--td-text-color-secondary); }

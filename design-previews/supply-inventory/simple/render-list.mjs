@@ -271,6 +271,11 @@ async function checkOrders(expected){
   assert.equal(new Set(orders).size,qty.length)
   assert.equal((await dataRows('[data-responsible]')).length,qty.length)
   assert.equal((await dataRows('[data-phone]')).length,qty.length)
+  assert.equal(await panel.locator('[data-phone] button,[data-phone] .copy-icon-button').count(),0)
+  assert.equal(await panel.locator('[data-order] button.copy-icon-button[title="复制订单号"]').count(),qty.length)
+  assert.equal(await panel.locator('[data-purchase-status] svg[aria-hidden="true"]').count(),qty.length)
+  assert.equal(await panel.getByPlaceholder('请选择发货地点',{exact:true}).count(),1)
+  assert.equal(await panel.locator('.t-form-item__stockType,.t-form-item__provider').count(),0)
   for (const number of orders) assert.match(number,/^XS\d{13}$/)
 }
 const scopeNames=['装点猫仓库','装点猫门店','供应商']
@@ -285,7 +290,9 @@ async function chooseScope(name){
 }
 async function filterStockTab(section,warehouse,stockType,provider) {
   await switchTo(section)
-  for(const [label,value] of [['存放位置',warehouse],['库存类型',stockType],['供货方',provider]]) {
+  const fields=section==='orders' ? [['发货地点',warehouse]]
+    : [['存放位置',warehouse],['库存类型',stockType],['供货方',provider]]
+  for(const [label,value] of fields) {
     if(!value) continue
     await panel.locator('input[placeholder="请选择'+label+'"]').click()
     await el('.t-select__list:visible').getByText(value,{exact:true}).click()
@@ -548,8 +555,16 @@ async function checkView(section) {
     assert.deepEqual((await dataRows('[data-purchase]')).map(t=>t.trim().replace(/\s+/g,' ')),['已购买','已购买','已购买','未购买 · 福建石材厂'])
     await checkParts('福建石材厂仓库',[['已购买',5,1,4],['未购买 · 福建石材厂',20,2,18]])
     assert.deepEqual(await details.locator('[data-split]').allInnerTexts(),['15','20'])
-  } else if (section==='orders') await checkOrders(5)
-  else {
+  } else if (section==='orders') {
+    await checkOrders(5)
+    const headings=(await dataRows('thead th')).join(' ')
+    assert.match(headings,/发货地点.*装点猫购买/)
+    assert.doesNotMatch(headings,/存放位置|库存类型/)
+    assert.deepEqual(await dataRows('[data-purchase-status]'),['已购买','已购买','未购买'])
+    assert.equal(await panel.locator('[data-purchase-status] .purchased').count(),2)
+    assert.equal(await panel.locator('[data-purchase-status] .reserved').count(),1)
+    assert.ok((await panel.locator('tbody tr').last().innerText()).includes('福建石材厂'))
+  } else {
     assert.deepEqual(await dataRows('[data-type]'),['库存类型变更','出库','库存类型变更','入库','出库'])
     const transfer=panel.locator('tbody tr').first()
     assert.deepEqual(await transfer.locator('[data-delta]').allInnerTexts(),['-2','+2'])
@@ -703,12 +718,16 @@ async function reviewDetails(){
   console.log('OK: independent pages, queries, period, type, sticky switch from 20 rows')
   await showDetail('finished',firstId)
   assert.equal(await panel.locator('[data-site-info="福建石材厂仓库"] [data-address]').innerText(),'福建省泉州市南安市水头镇海禾石材园 6 号库')
-  await filterStockTab('orders','福建石材厂仓库','装点猫自有')
+  await filterStockTab('orders','福建石材厂仓库')
   await assertSums([35,5,30])
+  await checkOrders(3)
+  assert.deepEqual(await dataRows('[data-purchase-status]'),['已购买','未购买'])
+  await orderInput.fill('林晓岚')
+  await action('查询')
   await checkOrders(1)
   assert.equal(await panel.locator('[data-responsible]').innerText(),'林晓岚')
-  await panel.getByRole('button',{name:'复制林晓岚的电话'}).click()
-  assert.equal(await copied(),'10000007653')
+  assert.equal(await panel.locator('[data-phone]').innerText(),'100 0000 7653')
+  assert.equal(await panel.getByRole('button',{name:/复制.*电话/}).count(),0)
   await details.getByRole('button',{name:/复制订单号/}).click()
   const one=await copied()
   assert.equal(one,await panel.locator('[data-order]').getAttribute('data-order'))
@@ -741,7 +760,7 @@ async function reviewDetails(){
   await checkOrders(4)
   await switchTo('locations')
   assert.match(await panel.locator('[data-address]').first().innerText(),/晋江市/)
-  console.log('OK: warehouse, both sides of stock type change, staff filters, order phone copy and site information')
+  console.log('OK: warehouse, both sides of stock type change, staff filters, order number copy, plain phone and dispatch location')
 
   await showDetail('finished','299655204765','orders')
   await assertSums([8,8,0])
@@ -986,6 +1005,9 @@ async function reviewLists(){
   await rowCount(0)
   await resetQuery()
   await click('.sample-tools','重置体验')
+  await dismissOverlay(el('.t-dialog:visible'))
+  await balances(leg,[5,0,5])
+  await click('.sample-tools','重置体验')
   await click('.t-dialog:visible','确认重置')
   await balances(leg,[0,0,0])
   await layout(parts)
@@ -1010,9 +1032,17 @@ async function reviewLists(){
   console.log('OK: native list, page scroll, fixed header, warning on zero only, unified search, total, held, available, issue limits, product and spec IDs, pagination and page sizes, headings, all rows, numeric values, two menus, history navigation, separate searches, inbound, outbound, preservation, zero and reset')
 }
 
-async function dialogShot(name,selector=dialog,withMessage=false){
+async function dismissOverlay(modal) {
+  await modal.waitFor()
   await settle()
-  if (!withMessage) await page.waitForFunction(()=>!document.querySelector('.t-message'))
+  const {x,y,height}=await modal.boundingBox()
+  assert.ok(x>0)
+  await page.mouse.click(x/2,y+height/2)
+  await modal.waitFor({state:'hidden'})
+}
+async function dialogShot(name,selector=dialog){
+  await settle()
+  await page.waitForFunction(()=>!document.querySelector('.t-message'))
   const viewport=page.viewportSize()
   const bounds=await el(selector).boundingBox()
   assert.ok(bounds.y>=0 && bounds.y+bounds.height<=viewport.height)
@@ -1277,7 +1307,9 @@ async function checkTransfer(from,to,choice,limit,amount,capture=false) {
     await confirmTransfer(amount)
     await transferConfirm.getByText(remark,{exact:true}).waitFor()
     await dialogShot('transfer-confirm','.zdm-admin-confirm-dialog:visible')
-    await cancelTransferConfirmation()
+    await dismissOverlay(transferConfirm)
+    await modal.waitFor()
+    assert.equal(await el('.t-dialog:visible').count(),1)
     assert.equal(await note.inputValue(),remark)
     assert.equal(await modal.locator('[data-site] input').inputValue(),to)
     assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),String(amount))
@@ -1286,6 +1318,56 @@ async function checkTransfer(from,to,choice,limit,amount,capture=false) {
   await click(dialog,'取消')
   await modal.waitFor({state:'hidden'})
   assert.deepEqual(await dataRows('[data-site-total]'),before)
+}
+
+async function checkTransferOverflow(value) {
+  const row=transferForm.locator('.t-form-item__quantity')
+  await row.getByText('超过可调拨数量',{exact:true}).waitFor()
+  assert.equal(await transferForm.locator('.t-form__item.t-is-error').count(),1)
+  assert.equal(await transferForm.locator('.t-form-item__quantity.t-is-error').count(),1)
+  assert.equal(await row.locator('input').inputValue(),String(value))
+  assert.ok(await transferButton.isDisabled())
+  assert.equal(await transferConfirm.count(),0)
+  assert.equal(await el('.t-message:visible').count(),0)
+}
+
+async function reviewInventoryOverlays() {
+  await page.setViewportSize({width:1745,height:860})
+  await ready()
+  await openReceipt()
+  await buyAt('装点猫仓库','装点猫中心仓')
+  await fill(2)
+  await dismissOverlay(el(dialog))
+  await balances(first,[35,5,30])
+  await openDetail()
+  await detailAction('库存类型变更')
+  await dismissOverlay(el(dialog))
+  await panel.locator('[data-issue="装点猫中心仓"]').click()
+  await fill(1)
+  await dismissOverlay(el(dialog))
+  await panel.locator('[data-transfer="装点猫中心仓"]').click()
+  await transferForm.waitFor()
+  const initialHeight=await checkTransferLayout()
+  assert.equal(await transferForm.locator('#transfer-limit').innerText(),'/6（可调拨数）')
+  await fill(7)
+  await checkTransferOverflow(7)
+  assert.equal(await checkTransferLayout(),initialHeight)
+  await dialogShot('transfer-invalid')
+  await fill(6)
+  assert.ok(await transferButton.isEnabled())
+  assert.equal(await transferForm.locator('.t-is-error').count(),0)
+  assert.equal(await checkTransferLayout(),initialHeight)
+  await fill(7)
+  await checkTransferOverflow(7)
+  await fill('')
+  assert.ok(await transferButton.isEnabled())
+  assert.equal(await transferForm.locator('.t-is-error').count(),0)
+  await dismissOverlay(transferForm)
+  assert.equal(await el('.t-dialog:visible,.t-message:visible').count(),0)
+  assert.deepEqual(await dataRows('[data-site-total]'),['8','2','25'])
+  await assertSums([35,5,30])
+  await split([15,20])
+  console.log('OK: inventory overlays cancel without saving, immediate limit feedback before place selection, correction and clearing')
 }
 
 async function reviewTransferFlow() {
@@ -1345,18 +1427,10 @@ async function reviewTransferFlow() {
   const remark='中心仓补货'
   await note.fill(remark)
   await fill(19)
-  await transferButton.click()
-  await toast.waitFor()
-  assert.equal(await toast.count(),1)
-  await modal.locator('.t-form-item__quantity').getByText('超过可调拨数量',{exact:true}).waitFor()
-  assert.equal(await modal.locator('.t-form-item__quantity.t-is-error').count(),1)
-  assert.equal(await transferConfirm.count(),0)
-  assert.equal(await input.inputValue(),'19')
+  await checkTransferOverflow(19)
   assert.deepEqual(await dataRows('[data-site-total]'),['8','2','25'])
-  await dialogShot('transfer-invalid',dialog,true)
-  // The 4-second validation toast can outlive the confirmation and overlap the stock view.
-  await toast.waitFor({state:'hidden',timeout:6000})
   await fill(3)
+  assert.ok(await transferButton.isEnabled())
   assert.equal(await modal.locator('.t-form__item.t-is-error').count(),0)
   await confirmTransfer(3)
   const review=await transferConfirm.innerText()
@@ -1547,8 +1621,11 @@ async function reviewDistribution(){
   await settle()
   await checkView('locations')
   await detailShot('distribution-summary')
-  await filterStockTab('orders','福建石材厂仓库','非装点猫自有','福建石材厂')
+  await filterStockTab('orders','福建石材厂仓库')
+  await panel.getByPlaceholder('请输入订单号/负责人').fill('陈雨晴')
+  await action('查询')
   await checkOrders(2)
+  assert.deepEqual(await dataRows('[data-purchase-status]'),['未购买'])
   await action('重置')
   await switchTo('locations')
   await chooseScope('供应商')
@@ -1802,7 +1879,10 @@ try {
     await reviewOperations()
     await reviewReceipts()
   }
-  if(full||transfersOnly) await reviewTransferFlow()
+  if(full||transfersOnly) {
+    await reviewInventoryOverlays()
+    await reviewTransferFlow()
+  }
   if(full) {
     const report={layout:'01',entry:'index.html',browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
       detailViewports:[[1745,860],[1425,860],[1366,800],[1280,800],[1184,860],[960,800],[944,860],[943,860],[768,860],[639,860]],dpr:1,shotSizes,locale:'zh-CN',shots}

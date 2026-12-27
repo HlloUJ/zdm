@@ -36,15 +36,18 @@ const errors=computed(()=>{
     result.quantity='超过可调拨数量'
   return result
 })
+const invalidQuantity=computed(()=>!!draft.quantity && !!errors.value.quantity)
 const result=computed(()=>{
   if (Object.keys(errors.value).length || !destination.value) return
   return transferPreview(props.product,props.source,destination.value,amount.value)
 })
 function feedback(field:keyof typeof draft) {
-  const message=attempted.value && errors.value[field]
+  const show=attempted.value || (field==='quantity' && invalidQuantity.value)
+  const message=show && errors.value[field]
   return fieldFeedback(!!message,message||'')
 }
 function review() {
+  if (invalidQuantity.value) return
   attempted.value=true
   if (!result.value) {
     rejectFormSubmission(form.value)
@@ -73,7 +76,7 @@ async function complete() {
     confirm-function="submit" :confirmation="reviewAction" width="min(684px,94vw)"
     form-layout="custom" dialog-class-name="stock-dialog transfer-preview"
     :dialog-style="{maxHeight:'calc(100vh - 48px)',display:'flex',flexDirection:'column'}"
-    :close-on-overlay-click="false" @close="emit('close')" @confirm="review">
+    :confirm-btn="{disabled:invalidQuantity}" close-on-overlay-click @close="emit('close')" @confirm="review">
     <div class="form-product"><Product :p="product" details/></div>
     <dl class="transfer-source">
       <dt>调出地点</dt>
@@ -123,7 +126,7 @@ async function complete() {
       <TTextarea v-model="draft.note" :maxlength="200" :autosize="{}" placeholder="请输入备注"/>
     </t-form-item>
   </AdminFormDialog>
-  <AdminConfirmDialog v-else visible function="submit" action="调拨" object-type="库存"
+  <AdminConfirmDialog v-else visible close-on-overlay-click function="submit" action="调拨" object-type="库存"
     @close="confirming=false" @cancel="confirming=false" @confirm="complete">
     <div class="transfer-review" data-transfer-review>
       <Product :p="product" details/>

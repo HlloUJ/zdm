@@ -11,7 +11,7 @@ import type { Sku } from '../simple/stock'
 import OrganisationSelect from './OrganisationSelect.vue'
 import { asOptions, blank, lookup, ownSites, places, purchaseStates, type ReceiptDraft, type Receipt } from './locations'
 
-const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>}>()
+const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>;closeOnOverlayClick?:boolean}>()
 const emit=defineEmits<{close:[];save:[receipt:Receipt]}>()
 const draft=reactive<ReceiptDraft>({...blank(),...props.initial})
 const attempted=ref(false)
@@ -91,7 +91,7 @@ function confirm(){
 
 <template>
   <AdminFormDialog :visible="true" header="入库" :data="draft" confirm-function="save"
-    :confirmation="{kind:'form',mode:'edit'}" :close-on-overlay-click="false"
+    :confirmation="{kind:'form',mode:'edit'}" :close-on-overlay-click="props.closeOnOverlayClick"
     :dialog-style="{maxHeight:'calc(100vh - 48px - var(--td-comp-margin-xs))',display:'flex',flexDirection:'column'}"
     width="min(684px, 94vw)" form-layout="custom" :label-width="120"
     dialog-class-name="receipt-dialog" @confirm="confirm" @close="emit('close')">

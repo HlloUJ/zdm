@@ -122,7 +122,7 @@
     ],
     "detail-narrow": [
       960,
-      827
+      800
     ],
     "distribution-summary": [
       1184,
@@ -188,15 +188,15 @@
       1745,
       860
     ],
+    "transfer-invalid": [
+      1745,
+      860
+    ],
     "transfer-preview": [
       1184,
       860
     ],
     "transfer-confirm": [
-      1184,
-      860
-    ],
-    "transfer-invalid": [
       1184,
       860
     ],
@@ -240,9 +240,9 @@
     "distribution-composition",
     "parts-receipt",
     "detail-address",
+    "transfer-invalid",
     "transfer-preview",
     "transfer-confirm",
-    "transfer-invalid",
     "distribution-transfer",
     "transfer-manual"
   ]

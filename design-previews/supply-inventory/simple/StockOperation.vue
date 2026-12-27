@@ -82,7 +82,7 @@ function confirm(){
     :confirmation="confirmation" :confirm-btn="{disabled:!!error && !!fields.quantity}"
     width="min(658px,94vw)" :label-width="96"
     :dialog-style="{maxHeight:conversion?'calc(100vh - 96px)':'calc(100vh - 48px)',display:'flex',flexDirection:'column'}"
-    :close-on-overlay-click="false" dialog-class-name="stock-dialog stock-operation" @confirm="confirm" @close="emit('close')">
+    close-on-overlay-click dialog-class-name="stock-dialog stock-operation" @confirm="confirm" @close="emit('close')">
     <div class="form-product" :class="{'issue-product':!conversion}"><Product :p="p" details/></div>
     <template v-if="issueSource">
       <t-form-item label="存储地点">

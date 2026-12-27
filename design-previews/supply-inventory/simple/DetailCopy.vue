@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { adminFeedback } from '@/components/foundation'
-import { CopyIcon } from 'tdesign-icons-vue-next'
-import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
+import CopyIconButton from '@/components/CopyIconButton.vue'
 
-const props = defineProps<{ value: string; label: string; text?: string }>()
+const props = defineProps<{ value: string; label: string }>()
 async function copy() {
   try {
     await navigator.clipboard.writeText(props.value)
@@ -15,8 +14,5 @@ async function copy() {
 </script>
 
 <template>
-  <t-button :aria-label="label" :title="label" :theme="buttonTheme(text ? 'view' : 'reset')"
-    variant="text" size="small" :shape="text ? 'rectangle' : 'square'" @click.stop="copy">
-    <template #icon><CopyIcon /></template>{{text}}
-  </t-button>
+  <CopyIconButton :aria-label="label+' '+value" :title="label" @click.stop="copy"/>
 </template>
