@@ -3,14 +3,14 @@ import { computed, nextTick, ref } from 'vue'
 import { Cascader as TCascader } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
-import type { Confirmation } from '@/components/foundation/actions/confirmation'
+import { operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { chinaRegionKeys, chinaRegionOptions } from '@/utils/chinaRegions'
 import { fieldFeedback } from '@/utils/formValidation'
 import { rejectFormSubmission } from '@/utils/submitValidation'
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import OrganisationSelect from '../receipt/OrganisationSelect.vue'
 import { places } from '../receipt/locations'
-import { count, type Sku } from './stock'
+import type { Sku } from './stock'
 import type { Position } from './detail'
 import { transferLimit, transferPreview, transferStock } from './transfer'
 import { useTransferLocation } from './transferLocation'
@@ -24,8 +24,7 @@ const {draft,partner,custodian,siteTitle,manual,knownAddress,options,destination
 const form=ref<InstanceType<typeof AdminFormDialog>>()
 const attempted=ref(false)
 const confirming=ref(false)
-// Navigation and operation captions are registered by the offline entry point.
-const reviewAction:Confirmation={kind:'navigation',action:'review-transfer' as Extract<Confirmation,{kind:'navigation'}>['action']}
+const reviewAction=operationConfirmation('调拨')
 const limit=computed(()=>transferLimit(props.product,props.source))
 const amount=computed(()=>Number(draft.quantity))
 const positive=/^[1-9]\d*$/
@@ -77,19 +76,19 @@ async function complete() {
 
 <template>
   <AdminFormDialog v-if="!confirming" ref="form" visible header="调拨库存" :data="draft"
-    confirm-function="next" :confirmation="reviewAction" width="min(684px,94vw)"
-    form-layout="custom" :label-width="100" dialog-class-name="stock-dialog transfer-preview"
+    confirm-function="submit" :confirmation="reviewAction" width="min(684px,94vw)"
+    form-layout="custom" dialog-class-name="stock-dialog transfer-preview"
     :dialog-style="{maxHeight:'calc(100vh - 48px)',display:'flex',flexDirection:'column'}"
     :close-on-overlay-click="false" @close="emit('close')" @confirm="review">
     <div class="form-product"><Product :p="product" details/></div>
-    <t-form-item label="调出地点">
-      <div data-transfer-from>{{source.warehouse}}
+    <dl class="transfer-source">
+      <dt>调出地点</dt>
+      <dd data-transfer-from>{{source.warehouse}}
         <div v-if="source.site==='其他'" class="transfer-address"><LocationIcon/>{{source.address}}</div>
-      </div>
-    </t-form-item>
-    <t-form-item label="调出库存">
-      <div data-transfer-source><SiteComposition :position="source"/></div>
-    </t-form-item>
+      </dd>
+      <dt>调出库存</dt>
+      <dd data-transfer-source><SiteComposition :position="source"/></dd>
+    </dl>
     <t-form-item label="调入地点" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="调入地点" data-place>
         <t-radio v-for="place in places" :key="place" :value="place">{{place}}</t-radio>
@@ -126,19 +125,6 @@ async function complete() {
         </t-input>
       </div>
     </t-form-item>
-    <template #after>
-      <div v-if="result" class="stock-effect" aria-live="polite">
-        <div class="effect-rows">
-          <div class="change-line" v-for="line in result" :key="line.name">
-            <span>{{line.name}}</span>
-            <span class="change-numbers" data-preview>
-              <span>{{line.before}}</span><t-icon name="arrow-right" aria-label="变为"/><strong>{{line.after}}</strong>
-            </span>
-          </div>
-        </div>
-        <div class="effect-site">该规格总库存 {{count(product)}}，数量不变</div>
-      </div>
-    </template>
   </AdminFormDialog>
   <AdminConfirmDialog v-else visible function="submit" action="调拨" object-type="库存"
     @close="confirming=false" @cancel="confirming=false" @confirm="complete">
@@ -155,6 +141,15 @@ async function complete() {
 </template>
 
 <style scoped>
+/* Read-only source details use body lines, aligned with the editable rows. */
+.transfer-source {
+  display:grid; grid-template-columns:100px minmax(0,1fr);
+  row-gap:var(--td-comp-margin-xxl); margin:0 0 var(--td-comp-margin-xxl);
+  color:var(--td-text-color-primary);
+}
+.transfer-source dt { text-align:right; padding-inline-end:var(--td-comp-paddingLR-xl); }
+.transfer-source dt::after { content:':'; margin:0 var(--td-comp-margin-xxs); }
+.transfer-source dd { margin:0; overflow-wrap:anywhere; }
 .transfer-field { width:100%; min-width:0; }
 .transfer-pickers { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--td-comp-margin-m); }
 .transfer-address {

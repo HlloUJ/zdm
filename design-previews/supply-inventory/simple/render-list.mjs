@@ -662,7 +662,7 @@ async function reviewDetails(){
   await checkCounts([0,0],[0,0],[1,2])
   await checkParts('泉州五金厂仓库',[['已购买',10,0,10],['未购买 · 泉州五金厂',4,0,4]])
   await checkSiteHover('泉州五金厂仓库')
-  await checkTransfer('泉州五金厂仓库','装点猫中心仓','已购买',10,[[14,11],[0,3]])
+  await checkTransfer('泉州五金厂仓库','装点猫中心仓','已购买',10,3)
   await ready()
   await openDetail()
   await detailAction('出库')
@@ -1072,8 +1072,28 @@ async function reviewOperations(){
 
 const transferForm=el('.transfer-preview:visible')
 const transferConfirm=el('.zdm-admin-confirm-dialog:visible').filter({has:el('[data-transfer-review]')})
+const transferButton=transferForm.getByRole('button',{name:'确认调拨',exact:true})
+async function checkTransferLayout(manual=false) {
+  assert.equal(await transferForm.locator('.stock-effect,[data-preview]').count(),0)
+  assert.deepEqual(await transferForm.locator('.t-dialog__footer button').allInnerTexts(),['取消','确认调拨'])
+  const metrics=await transferForm.evaluate(modal=>{
+    const rows=[...modal.querySelectorAll('.transfer-source dd, .t-form > .t-form__item')]
+      .map(row=>row.getBoundingClientRect())
+    const left=modal.querySelector('.transfer-pickers').getBoundingClientRect().left
+    return {
+      gaps:rows.slice(1).map((row,i)=>Math.round(row.top-rows[i].bottom)),
+      aligned:rows.slice(0,2).every(row=>Math.abs(row.left-left)<1),
+      sourceLine:rows[0].height,
+      height:modal.getBoundingClientRect().height,
+    }
+  })
+  assert.deepEqual(metrics.gaps,Array(manual?6:4).fill(24))
+  assert.ok(metrics.aligned)
+  assert.equal(metrics.sourceLine,22)
+  return metrics.height
+}
 const confirmTransfer=async()=>{
-  await transferForm.getByRole('button',{name:'确认',exact:true}).click()
+  await transferButton.click()
   await transferConfirm.waitFor()
   assert.equal(await el('.t-dialog:visible').count(),1)
   assert.equal(await transferForm.count(),0)
@@ -1085,7 +1105,7 @@ const cancelTransferConfirmation=async()=>{
   assert.equal(await el('.t-dialog:visible').count(),1)
   assert.equal(await transferConfirm.count(),0)
 }
-async function checkTransfer(from,to,choice,limit,expected,capture=false) {
+async function checkTransfer(from,to,choice,limit,amount,capture=false) {
   const before=await dataRows('[data-site-total]')
   const row=panel.locator('tbody tr').filter({has:el('[data-purchase]').filter({hasText:choice})})
   const entry=row.locator('[data-transfer="'+from+'"]')
@@ -1109,9 +1129,10 @@ async function checkTransfer(from,to,choice,limit,expected,capture=false) {
   assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),'')
   await fill(limit+1)
   assert.equal(await modal.locator('[data-preview]').count(),0)
-  const amount=expected[0][0]-expected[0][1]
+  const height=await checkTransferLayout()
   await fill(amount)
-  await preview(expected)
+  assert.equal(await checkTransferLayout(),height)
+  assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),String(amount))
   if(capture) {
     await dialogShot('transfer-preview')
     await confirmTransfer()
@@ -1120,7 +1141,7 @@ async function checkTransfer(from,to,choice,limit,expected,capture=false) {
     await cancelTransferConfirmation()
     assert.equal(await modal.locator('[data-site] input').inputValue(),to)
     assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),String(amount))
-    await preview(expected)
+    assert.equal(await checkTransferLayout(),height)
   }
   await click(dialog,'取消')
   await modal.waitFor({state:'hidden'})
@@ -1138,9 +1159,10 @@ async function reviewTransferFlow() {
   await switchTo('locations')
   const modal=transferForm
   const input=modal.getByPlaceholder('请输入调拨数量')
-  await checkTransfer(source,target,'未购买 · 福建石材厂',18,[[25,22],[8,11]],true)
+  await checkTransfer(source,target,'未购买 · 福建石材厂',18,3,true)
   await panel.locator('[data-transfer="'+source+'"]').last().click()
   await modal.waitFor()
+  const emptyHeight=await checkTransferLayout()
   assert.equal(await modal.getByText(/填好后可预览|关闭后不保存/).count(),0)
   const suffix=modal.locator('#transfer-limit')
   assert.ok(await suffix.evaluate(e=>{
@@ -1155,10 +1177,11 @@ async function reviewTransferFlow() {
   await input.pressSequentially('10')
   assert.equal(await input.inputValue(),'10')
   await input.fill('')
-  await click(dialog,'确认')
+  await transferButton.click()
   await modal.getByText('请选择调入地点',{exact:true}).waitFor()
   await modal.getByText('请输入调拨数量',{exact:true}).waitFor()
   assert.equal(await modal.locator('.t-form__item.t-is-error').count(),2)
+  assert.equal(await checkTransferLayout(),emptyHeight)
   const toast=el('.t-message:visible').filter({hasText:'表单校验未通过，请检查标红字段'})
   await toast.waitFor()
   assert.equal(await toast.count(),1)
@@ -1174,7 +1197,7 @@ async function reviewTransferFlow() {
   await chooseSite(target)
   await toast.waitFor({state:'hidden',timeout:6000})
   await fill(19)
-  await click(dialog,'确认')
+  await transferButton.click()
   await toast.waitFor()
   assert.equal(await toast.count(),1)
   await modal.getByText(/所选明细最多可调拨 18 张/).waitFor()
@@ -1189,7 +1212,9 @@ async function reviewTransferFlow() {
   const review=await transferConfirm.innerText()
   for (const text of [source,target,'福建石材厂','未购买','3 张']) assert.ok(review.includes(text))
   await cancelTransferConfirmation()
-  await preview([[25,22],[8,11]])
+  await checkTransferLayout()
+  assert.equal(await input.inputValue(),'3')
+  assert.equal(await modal.locator('[data-site] input').inputValue(),target)
   await confirmTransfer()
   await transferConfirm.getByRole('button',{name:'确认调拨',exact:true}).click()
   await transferConfirm.waitFor({state:'hidden'})
@@ -1219,7 +1244,9 @@ async function reviewTransferFlow() {
   await click(dialog+' [data-place]','装点猫门店')
   await chooseSite('泉州旗舰店')
   await fill(3)
-  await preview([[11,8],[2,5]])
+  await checkTransferLayout()
+  assert.equal(await modal.locator('[data-site] input').inputValue(),'泉州旗舰店')
+  assert.equal(await input.inputValue(),'3')
   await click(dialog,'取消')
   await modal.waitFor({state:'hidden'})
   // Wait for the previous form's warning to leave before validating a second form.
@@ -1229,7 +1256,7 @@ async function reviewTransferFlow() {
   await click(dialog+' [data-place]','供应商')
   await selectUnit('organisation','租户','悦居家居')
   await chooseSite('其他')
-  await click(dialog,'确认')
+  await transferButton.click()
   await modal.getByText('请选择省市区',{exact:true}).waitFor()
   await modal.getByText('请输入详细地址',{exact:true}).waitFor()
   await toast.waitFor()
@@ -1238,7 +1265,7 @@ async function reviewTransferFlow() {
   for(const name of ['福建省','福州市','鼓楼区']) await page.getByText(name,{exact:true}).last().click()
   await modal.getByPlaceholder('请输入详细地址').fill('光华路 12 号')
   await fill(2)
-  await preview([[2,0],[0,2]])
+  await checkTransferLayout(true)
   await confirmTransfer()
   assert.match(await transferConfirm.innerText(),/鼓楼区.*光华路 12 号/)
   await cancelTransferConfirmation()
@@ -1249,7 +1276,7 @@ async function reviewTransferFlow() {
   await dialogShot('transfer-manual')
   await page.setViewportSize({width:960,height:670})
   await settle()
-  const primary=await modal.getByRole('button',{name:'确认',exact:true}).boundingBox()
+  const primary=await transferButton.boundingBox()
   assert.ok(primary.y>0 && primary.y+primary.height<=670,'confirmation must remain accessible with a manual address')
   await confirmTransfer()
   await click('.zdm-admin-confirm-dialog:visible','确认调拨')
@@ -1291,8 +1318,8 @@ async function reviewDistribution(){
   assert.deepEqual(await dataRows('[data-site-total]'),['25'])
   assert.match(await panel.locator('[data-address]').innerText(),/南安市/)
   await detailShot('distribution-supplier')
-  await checkTransfer('福建石材厂仓库','装点猫中心仓','已购买',4,[[25,21],[8,12]])
-  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,[[25,22],[8,11]])
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','已购买',4,4)
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,3)
   await checkScope('供应商')
   await assertSums([35,5,30])
   await filterStockTab('orders','福建石材厂仓库')
@@ -1320,7 +1347,7 @@ async function reviewDistribution(){
   assert.deepEqual(await dataRows('[data-site-contact]'),['许志鹏','苏雅婷','李明哲'])
   await checkSiteHover()
   await detailShot('distribution-parts')
-  await checkTransfer('泉州旗舰店','装点猫中心仓','已购买',2,[[2,1],[28,29]])
+  await checkTransfer('泉州旗舰店','装点猫中心仓','已购买',2,1)
   await assertSums([80,12,68])
   await chooseScope('装点猫门店')
   assert.deepEqual(await dataRows('[data-site-total]'),['2'])
@@ -1353,7 +1380,7 @@ async function reviewDistribution(){
   assert.deepEqual(await twins.evaluateAll(nodes=>nodes.map(n=>n.ariaDisabled)),['true','false'])
   await twins.first().click()
   assert.equal(await el('.transfer-preview:visible').count(),0)
-  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,[[21,18],[8,11]])
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,3)
   assert.deepEqual(errors,[])
   console.log('OK: inline purchase details, counts of sites and balances, paired location hover, subtotals below all lines, no search, one transfer per purchase balance, tab filters')
 }
@@ -1451,8 +1478,8 @@ async function reviewReceipts(){
   assert.equal(await storage.locator('[data-site-phone]').innerText(),'100 0004 1294')
   await checkSiteHover('泉州五金厂 · 洛江配件库')
   await detailShot('distribution-composition')
-  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 森木家具（成品现货供应商）',4,[[6,3],[8,11]])
-  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 泉州五金厂',2,[[6,4],[8,10]])
+  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 森木家具（成品现货供应商）',4,3)
+  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 泉州五金厂',2,2)
 
   await showDetail('parts','299660235178')
   await assertSums([0,0,0])
