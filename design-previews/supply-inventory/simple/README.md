@@ -26,7 +26,7 @@
 - [供货方和存放单位可以不同](review/receipt-separate.png)。两者均可选平台外供应商或平台内三类租户。选装点猫仓库或门店可直接选具体地点。其他单位可选现有存放地或门店，也可选「其他」[手填省市区和详细地址](review/parts-receipt.png)。同一单位的不同手填地址分别记录，在库存分布中点「地址」可核对。
 - 只记录装点猫可独立调配的数量。非自有货按对方已专门预留的数量入库。多方仍可同时销售的共享货源不维护数量，不计入总库存、锁定库存或可售库存。
 - 按规格、位置、库存类型和供货方区分余额。可售库存等于总库存减锁定库存。演示允许对同一位置的未锁定数量双向变更类型。出库和类型变更都受所选行的可用数量限制，保留原有订单锁定。
-- 成品现货和配件的列表操作只保留「详情」和「入库」。出库和库存类型变更从详情页右上角进入。可售为零时详情页保留入库，禁用出库与类型变更。取消不改数量。保存后更新列表、详情和变动记录，并让分布和记录回到未筛选的第一页，便于查看刚保存的结果。
+- 成品现货和配件的列表操作只保留「详情」和「入库」。出库和库存类型变更从详情页右上角进入。可售为零时详情页保留入库，禁用出库与类型变更。取消不改数量。保存后更新列表、详情和变动记录，并让分布回到总体汇总的第一页、变动记录回到未筛选的第一页，便于查看刚保存的结果。
 
 ## 列表
 
@@ -42,27 +42,27 @@
 
 1. 商品信息提供图片、名称、销售规格和两项可复制的 ID。
 2. 库存概况显示总库存、锁定库存、可售库存和两种库存的总量。
-3. [库存分布](review/detail-01.png)左侧显示总体和三类存放位置的汇总，右侧展示所选范围的明细。点击「地址」可以[查看并复制地址](review/detail-address.png)。从某行查看订单或变动记录会自动带入该位置、类型及适用的供货方。
+3. [库存分布](review/detail-01.png)左侧显示总体和三类存放位置的汇总，右侧展示所选范围的明细。点击「地址」可以[查看并复制地址](review/detail-address.png)。从具体的购买明细查看订单或变动记录会自动带入该位置、类型及适用的供货方。
 4. [锁定订单](review/detail-01-orders.png)显示锁定数量、位置、库存类型、订单号、负责人及电话。可以按订单号或负责人查询，复制订单号和电话。[窄屏示例](review/detail-narrow.png)
 5. [库存变动记录](review/detail-01-history.png)按时间倒序，显示位置、类型、变动量、变动前后数量、位置合计、操作人及备注。支持按时间、变动类型、位置、库存类型查询。选择非装点猫自有后可按供货方进一步筛选。两种库存类型均能查到涉及自己的变更。
 
-三个明细各自保留查询条件、页码和每页条数。库存分布按类独立翻页，超过 5 条时出现分页，支持每页 5、10 或 20 条。打开[配件锁定订单](review/index.html#parts/299663455306/orders)可试用 [12 笔订单的分页](review/detail-parts.png)。其他场景包括[全部锁定](review/index.html#finished/299655204765/orders)、[有货未锁定](review/index.html#parts/299657865353/orders)和[未登记电话](review/index.html#parts/299660235181/orders)。
+锁定订单和库存变动记录各自保留查询条件、页码和每页条数。库存分布按类独立翻页，超过 5 处存放地时出现分页，支持每页 5、10 或 20 处。同一地点的库存不会拆到两页。打开[配件锁定订单](review/index.html#parts/299663455306/orders)可试用 [12 笔订单的分页](review/detail-parts.png)。其他场景包括[全部锁定](review/index.html#finished/299655204765/orders)、[有货未锁定](review/index.html#parts/299657865353/orders)和[未登记电话](review/index.html#parts/299660235181/orders)。
 
 ## 库存分布
 
 [成品现货详情](review/index.html#finished/299661244026/locations)　[配件详情](review/index.html#parts/299663455306/locations)　[总体汇总](review/distribution-summary.png)　[供应商明细](review/distribution-supplier.png)　[配件分布](review/distribution-parts.png)　[多家单位](review/distribution-mixed.png)　[窄屏分布](review/distribution-narrow.png)
 
 - 打开一个规格时默认选中「总体汇总」，右侧列出该规格的全部明细。点击左侧「装点猫仓库」「装点猫门店」或「供应商」，右侧只显示这类地点的库存。没有库存的分类也保留，数量显示为 0。
-- 左侧每项按存放地汇总总库存、锁定库存和可售库存。岩板圆餐桌的供应商库存有 1 处存放地、2 条明细，分别是已购买 5 和未购买 20，合计 25。
-- 右侧查询和翻页不影响左侧汇总。查询后右侧显示所有匹配明细的「筛选合计」。每个范围单独保留查询条件、页码和每页条数。前往「锁定订单」或「库存变动记录」再返回，也会保留原选择。
-- 存放地决定归类。同一处的已购买、未购买库存分别列示，未购买时按供货方区分。供货方与存放单位可以不同。按入库弹框的选项，租户下的存放地点归入「供应商」，明细注明租户类型。
-- 左侧选择存放位置后，右侧「详细位置」只提供该类地点。购买状态选「未购买」时可再筛选供货方。入库数量累计到对应明细，逐笔数量和备注在该行的「变动记录」里查看。
+- 左侧只显示存放位置和总库存。悬停可查看存放地数量、锁定库存和可售库存。右侧按实际地点列出库存，移除查询区。选择不同分类时，各自保留页码和每页条数。
+- 每处地点占一行。福建石材厂仓库有 25，其中已购买 5、未购买 20。点击[已购买 5 · 未购买 20](review/distribution-composition.png)，可查看两部分的供货方、锁定数量和可售数量。同一地点有多家供货方时，点击供货方数量即可分别查看。
+- 同一处有多条库存时，行尾「查看订单」「变动记录」按整个地点查询。若只想查看其中一部分，点击购买明细中的同名操作。回到库存分布后保留原分类和页码。
+- 存放地决定归类，供货方与存放单位可以不同。按入库弹框的选项，租户下的存放地点归入「供应商」，明细注明租户类型。入库数量累计到对应地点和供货方，逐笔数量和备注在「变动记录」里查看。
 
 所有商品、库存、地址、订单、联系人和电话均为本地示例。复制只把所选内容写到剪贴板。未接入真实服务或持久化数据。
 
 ## 预览源码与复现
 
-列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 使用 AdminListPage 展示所选范围的明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 使用 AdminListPage 展示各地点的库存，SiteComposition.vue 展示同一地点的购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 

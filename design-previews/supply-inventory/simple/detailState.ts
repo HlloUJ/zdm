@@ -22,7 +22,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const info = computed(()=>describe(props.product))
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
   const selectedLocation=ref<LocationScope>(locationScopes[0])
-  // Switching scopes or checking a locked order must not lose a location's filters or page.
+  // Remember each category's page when navigating to a linked order or movement.
   const locations=reactive(Object.fromEntries(locationScopes.map(name=>[name,newPanel()])))
   const panels=reactive({orders:newPanel(),history:newPanel()})
   const panelFor=(section:Section)=>section==='locations' ? locations[selectedLocation.value] : panels[section]
@@ -50,16 +50,16 @@ export function createWorkspace(props:{product:Sku;section?:string},
     state.applied={...draft}
     state.current=1
   }
-  function lookUp(position:Position,to:'orders'|'history') {
-    const {warehouse,stockType,provider}=position
-    apply({warehouse,stockType,provider},to)
+  function lookUp(position:Position|Pick<Position,'warehouse'>,to:'orders'|'history') {
+    const {warehouse}=position
+    apply('stockType' in position ? {warehouse,stockType:position.stockType,provider:position.provider} : {warehouse},to)
     show(to)
   }
   watch(()=>props.product.history.length,()=>{
     // A confirmed operation should be visible even after a previous day or site filter.
     apply({},'history')
     selectedLocation.value=locationScopes[0]
-    for (const group of Object.values(locations)) Object.assign(group,{draft:{},applied:{},current:1})
+    for (const group of Object.values(locations)) group.current=1
   })
   function reset() {
     apply({})
