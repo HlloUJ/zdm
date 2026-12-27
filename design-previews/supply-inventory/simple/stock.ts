@@ -18,7 +18,7 @@ export type Sku = Pick<Sample, 'id'|'name'|'spec'|'unit'|'kind'|'image'> & {
 }
 type Line = Pick<Bin,'stockType'|'provider'> & {before:number; after:number; delta:number}
 type Movement = {
-  action:Operation; warehouse:string; changes:Line[]
+  action:Operation|'调拨'; warehouse:string; changes:Line[]
   siteBefore:number; siteAfter:number; totalBefore:number; totalAfter:number
 }
 export type Change = Movement & { time:string; note:string; by:string }

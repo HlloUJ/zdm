@@ -100,10 +100,6 @@
       1184,
       860
     ],
-    "transfer-preview": [
-      1184,
-      860
-    ],
     "distribution-parts": [
       1184,
       860
@@ -159,6 +155,22 @@
     "detail-address": [
       1745,
       860
+    ],
+    "transfer-preview": [
+      1184,
+      860
+    ],
+    "transfer-confirm": [
+      1184,
+      860
+    ],
+    "transfer-invalid": [
+      1184,
+      860
+    ],
+    "transfer-manual": [
+      1184,
+      860
     ]
   },
   "locale": "zh-CN",
@@ -174,7 +186,6 @@
     "detail-narrow",
     "distribution-summary",
     "distribution-supplier",
-    "transfer-preview",
     "distribution-parts",
     "distribution-narrow",
     "receipt",
@@ -188,6 +199,10 @@
     "distribution-mixed",
     "distribution-composition",
     "parts-receipt",
-    "detail-address"
+    "detail-address",
+    "transfer-preview",
+    "transfer-confirm",
+    "transfer-invalid",
+    "transfer-manual"
   ]
 }

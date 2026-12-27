@@ -11,7 +11,7 @@ const props=defineProps<{compact:boolean;narrow:boolean}>()
 const {info,panel,matches,scope,filters}=useWorkspace()
 const fields=computed(()=>[
   {key:'period',label:'变动时间'},
-  selectField('type','变动类型',[...operations]),
+  selectField('type','变动类型',[...operations,'调拨']),
   ...filters.value,
 ])
 const range=computed(()=>String(panel.value.draft.period || '').split('|').filter(Boolean))

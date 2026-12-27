@@ -3,7 +3,8 @@ import { count, external, own, save, type Sku } from './stock'
 
 // The supply party and the place holding the goods are independent. Reuse the
 // original warehouse names so subsequent receipts join the opening balances.
-function siteName(p:Sku, receipt:Receipt) {
+export type Destination=Pick<Receipt,'place'|'organisation'|'site'|'address'>
+export function siteName(p:Sku, receipt:Destination) {
   const unit=lookup(receipt.organisation)
   const {site,address}=receipt
   if (!unit || site.startsWith(unit.name)) return site
@@ -16,16 +17,11 @@ function siteName(p:Sku, receipt:Receipt) {
   return name
 }
 
-export function saveReceipt(p:Sku, receipt:Receipt) {
-  const {purchase,quantity,site,address,note}=receipt
-  const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
-  if (provider===undefined || !site || !address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
-  if (!Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
-
-  const warehouse=siteName(p,receipt)
-  p.sites[warehouse]={place:receipt.place,organisation:receipt.organisation,site,address}
-  if (provider) p.providerKeys[provider]=receipt.provider
-  // Append only. Existing locked orders and their links use stable bin indices.
+// Append only. Existing locked orders and their links use stable bin indices.
+export function ensureSite(p:Sku, destination:Destination) {
+  const warehouse=siteName(p,destination)
+  const {place,organisation,site,address}=destination
+  p.sites[warehouse]={place,organisation,site,address}
   if (!p.warehouses.includes(warehouse)) {
     p.warehouses.push(warehouse)
     p.bins.push({warehouse,stockType:own,provider:'',quantity:0,locked:0})
@@ -33,6 +29,17 @@ export function saveReceipt(p:Sku, receipt:Receipt) {
       p.bins.push({warehouse,stockType:external,provider:name,quantity:0,locked:0})
     }
   }
+  return warehouse
+}
+
+export function saveReceipt(p:Sku, receipt:Receipt) {
+  const {purchase,quantity,site,address,note}=receipt
+  const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
+  if (provider===undefined || !site || !address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
+  if (!Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
+
+  const warehouse=ensureSite(p,receipt)
+  if (provider) p.providerKeys[provider]=receipt.provider
   if (provider && !p.providers.includes(provider)) {
     p.providers.push(provider)
     for (const place of p.warehouses) {
