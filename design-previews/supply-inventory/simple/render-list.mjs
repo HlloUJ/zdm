@@ -233,13 +233,14 @@ async function switchTo(section) {
   await el('[data-current="'+section+'"]').waitFor()
   await page.waitForFunction(section=>document.querySelector('.detail-panel')?.dataset.current===section,section)
 }
-async function detailShot(name) {
+async function detailShot(name,hoverTarget) {
   await settle()
   const viewport=page.viewportSize()
   const height=await page.evaluate(()=>document.documentElement.scrollHeight)
   await page.setViewportSize({width:viewport.width,height})
   await page.waitForFunction(()=>!document.querySelector('.t-message,.t-dialog'))
   await page.evaluate(()=>window.scrollTo(0,0))
+  if(hoverTarget) await hoverTarget.hover()
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',dir)),animations:'disabled'})
   shotSizes[name]=[viewport.width,height]
   shots.push(name)
@@ -320,6 +321,31 @@ async function checkCounts(...byClass) {
   const overall=byClass.reduce(([sites,rows],[n,m])=>[sites+n,rows+m],[0,0])
   assert.deepEqual(await dataRows('[data-counts]'),[overall,...byClass].map(([n,m])=>n+' 处 · '+m+' 条明细'))
 }
+async function checkSiteHover() {
+  const table=panel.locator('#location-details tbody')
+  const background=()=>table.locator('tr').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).backgroundColor))
+  await page.mouse.move(3,3)
+  const baseline=await background()
+  const first=table.locator('.site-main').first()
+  const info=table.locator('.site-info').first()
+  for (const target of [first.locator('[data-site]'),info.locator('[data-address]'),first.locator('[data-site-total]'),info.locator('[data-site-phone]')]) {
+    await target.hover()
+    await page.waitForFunction(()=>{
+      const main=document.querySelector('#location-details .site-main')
+      const color=getComputedStyle(main).backgroundColor
+      const rgb=color.match(/^rgb\((\d+), (\d+), (\d+)\)$/)
+      return rgb && rgb[1]===rgb[2] && rgb[2]===rgb[3] && Number(rgb[1])<255 &&
+        color===getComputedStyle(main.nextElementSibling).backgroundColor
+    })
+    const colors=await background()
+    assert.notEqual(colors[0],baseline[0])
+    assert.equal(colors[1],colors[0])
+    assert.deepEqual(colors.slice(2),baseline.slice(2),'only the matching location should change')
+  }
+  await page.mouse.move(3,3)
+  await page.waitForFunction(color=>getComputedStyle(document.querySelector('#location-details .site-main')).backgroundColor===color,baseline[0])
+  assert.deepEqual(await background(),baseline)
+}
 async function checkParts(name,expected) {
   const parts=await panel.locator('tbody tr').evaluateAll((rows,name)=>rows.flatMap(row=>{
     const label=row.querySelector('[data-part-of]')
@@ -328,7 +354,13 @@ async function checkParts(name,expected) {
     return [[label.innerText.trim(),...quantities]]
   }),name)
   assert.deepEqual(parts,expected)
-  const totals=await panel.locator('tbody tr').filter({has:el('[data-site="'+name+'"]')}).evaluate(row=>
+  const site=panel.locator('tbody tr').filter({has:el('[data-site="'+name+'"]')})
+  assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale]').count(),0)
+  const subtotal=panel.locator('tbody tr').filter({has:el('[data-subtotal-of="'+name+'"]')})
+  assert.equal(await subtotal.locator('[data-subtotal-of]').innerText(),'小计')
+  assert.equal(await subtotal.evaluate(row=>row.previousElementSibling.querySelector('[data-part-of]')?.dataset.partOf),name)
+  assert.equal(await subtotal.evaluate(row=>row.rowIndex)-await site.evaluate(row=>row.rowIndex),parts.length+2)
+  const totals=await subtotal.evaluate(row=>
     ['total','locked','sale'].map(field=>Number(row.querySelector('[data-site-'+field+']').textContent)))
   assert.deepEqual(totals,[1,2,3].map(i=>parts.reduce((n,p)=>n+p[i],0)))
 }
@@ -371,7 +403,8 @@ async function checkView(section) {
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')
     assert.equal(await panel.locator('input,.filter-actions,.zdm-standard-query,form').count(),0)
     assert.equal(await panel.locator('[data-site]').count(),3)
-    assert.equal(await panel.locator('tbody tr').count(),8)
+    assert.equal(await panel.locator('tbody tr').count(),9)
+    assert.equal(await panel.locator('[data-subtotal-of]').count(),1)
     assert.equal(await panel.locator('button[data-purchase],.purchase-split').count(),0)
     await checkCounts([1,1],[1,1],[1,2])
     await checkSiteColumns()
@@ -409,6 +442,10 @@ async function renderDetail(width,height,capture) {
     assert.equal(await el('[data-design-switch],.t-drawer,.warehouse-panel,.contact-panel').count(),0)
     assert.equal(page.url(),stockView('finished',firstId,section))
     if (capture) await detailShot(detailImages[section])
+    if (capture && section==='locations') {
+      await checkSiteHover()
+      await detailShot('distribution-hover',panel.locator('[data-address]').first())
+    }
     if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
   console.log('OK: selected top navigation and three panels',width)
@@ -994,6 +1031,7 @@ async function reviewDistribution(){
   await checkCounts([1,1],[1,1],[1,1])
   await checkSiteColumns()
   assert.deepEqual(await dataRows('[data-site-contact]'),['许志鹏','苏雅婷','李明哲'])
+  await checkSiteHover()
   await detailShot('distribution-parts')
   await chooseScope('装点猫门店')
   assert.deepEqual(await dataRows('[data-site-total]'),['2'])
@@ -1016,7 +1054,7 @@ async function reviewDistribution(){
   }
   await page.setViewportSize({width:1745,height:860})
   assert.deepEqual(errors,[])
-  console.log('OK: inline purchase details, counts of sites and balances, secondary address and contact lines, no search or actions, tab filters')
+  console.log('OK: inline purchase details, counts of sites and balances, paired location hover, subtotals below all lines, no search or actions, tab filters')
 }
 
 async function reviewGroupPages(){
@@ -1140,8 +1178,9 @@ async function reviewReceipts(){
   assert.ok(addresses[0].endsWith('光华路 12 号') && addresses[1].endsWith(longStreet))
   assert.ok(await panel.locator('[data-address]').last().evaluate(node=>
     node.clientHeight>parseFloat(getComputedStyle(node).lineHeight)), 'long receipt address must wrap')
-  assert.deepEqual(await dataRows('[data-site-contact]'),['暂未登记','暂未登记'])
-  assert.deepEqual(await dataRows('[data-site-phone]'),['暂未登记','暂未登记'])
+  assert.deepEqual(await dataRows('[data-site-contact]'),['-','-'])
+  assert.deepEqual(await dataRows('[data-site-phone]'),['-','-'])
+  await checkSiteHover()
   await detailShot('detail-address')
   await detailAction('库存类型变更')
   await source(0)

@@ -72,6 +72,10 @@
       1745,
       860
     ],
+    "distribution-hover": [
+      1745,
+      860
+    ],
     "detail-01-orders": [
       1745,
       860
@@ -102,7 +106,7 @@
     ],
     "distribution-narrow": [
       960,
-      800
+      835
     ],
     "receipt": [
       1745,
@@ -138,11 +142,11 @@
     ],
     "distribution-mixed": [
       1745,
-      1052
+      1099
     ],
     "distribution-composition": [
       1745,
-      1054
+      1148
     ],
     "parts-receipt": [
       1745,
@@ -159,6 +163,7 @@
     "list-parts",
     "list-narrow",
     "detail-01",
+    "distribution-hover",
     "detail-01-orders",
     "detail-01-history",
     "detail-parts",

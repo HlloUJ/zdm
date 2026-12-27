@@ -50,11 +50,8 @@ const columns=computed<PrimaryTableCol[]>(()=>{
 })
 const table=computed<TableProps>(()=>({
   data:displayRows(page.value),columns:columns.value,rowKey:'key',hover:true,
-  rowspanAndColspan:({row,col})=>row.contact && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
-  rowClassName:({row})=>{
-    if (row.contact) return row.site.rows.length>1?'site-info site-subtotal':'site-info'
-    return row.position?'site-line':'site-main'
-  },
+  rowspanAndColspan:({row,col})=>!row.quantity && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
+  rowClassName:({row})=>'site-'+row.kind,
   size:compact.value?'small' as const:'medium' as const,
 }))
 </script>
@@ -65,7 +62,8 @@ const table=computed<TableProps>(()=>({
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
-          <LocationAddress v-if="row.contact" :position="row.site.first"/>
+          <LocationAddress v-if="row.kind==='info'" :position="row.site.first"/>
+          <span v-else-if="row.kind==='subtotal'" :data-subtotal-of="row.site.warehouse">小计</span>
           <template v-else-if="row.position">
             <span class="site-branch" aria-hidden="true"/>
             <SiteComposition :position="row.position" :data-part-of="row.site.warehouse"/>
@@ -116,16 +114,22 @@ const table=computed<TableProps>(()=>({
 @container (max-width:570px) {
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
+/* The full-width contact line and its preceding site share one hover state. */
+.distribution :deep(.site-main:hover + .site-info),
+.distribution :deep(.site-main:has(+ .site-info:hover)) { background-color:var(--td-bg-color-container-hover); }
 .distribution :deep(.site-main > td) { padding-block-end:0; border-bottom-color:transparent; }
 .distribution :deep(.site-info > td) { padding-block-start:var(--td-comp-paddingTB-xs); }
-.distribution :deep(.site-subtotal > td) { padding-block-end:var(--td-comp-paddingTB-s); }
+.distribution :deep(.site-info:has(+ .site-line) > td) {
+  padding-block-end:var(--td-comp-paddingTB-s);
+  border-bottom-color:transparent;
+}
+.distribution :deep(.site-subtotal > td) { padding-block:var(--td-comp-paddingTB-m); }
 .distribution :deep(.site-line > td) {
   padding-block:var(--td-comp-paddingTB-s);
   color:var(--td-text-color-secondary);
   font-variant-numeric:tabular-nums;
 }
 .distribution :deep(.site-line > td:first-child) { position:relative; }
-.distribution :deep(.site-subtotal > td),
 .distribution :deep(.site-line:has(+ .site-line) > td) { border-bottom-color:transparent; }
 [data-part-of] {
   color:var(--td-text-color-primary);

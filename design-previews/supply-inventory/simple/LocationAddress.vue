@@ -9,8 +9,8 @@ const contact=computed(()=>siteContacts[props.position.warehouse])
 <template>
   <div class="site-address detail-secondary" :data-site-info="position.warehouse">
     <span data-address>{{position.address || '暂未登记地址'}}</span>
-    <span>联系人：<span data-site-contact>{{contact?.name || '暂未登记'}}</span></span>
-    <span>联系方式：<span data-site-phone>{{contact?.phone ? phoneText(contact.phone) : '暂未登记'}}</span></span>
+    <span>联系人：<span data-site-contact>{{contact?.name || '-'}}</span></span>
+    <span>联系方式：<span data-site-phone>{{contact?.phone ? phoneText(contact.phone) : '-'}}</span></span>
   </div>
 </template>
 

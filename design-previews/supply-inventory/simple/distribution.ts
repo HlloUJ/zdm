@@ -38,11 +38,14 @@ export type LocationSummary=ReturnType<typeof distribution>[number]
 // Page whole sites first. Contact information and subtotals are for display only.
 export function displayRows(sites:SiteBalance[]) {
   return sites.flatMap(site=>{
-    const header={key:'site-'+site.warehouse,site,position:null,quantity:site}
-    const lines=site.rows.length>1 ? site.rows.map(position=>({
-      key:'item-'+position.key,site,position,quantity:position,
-    })) : []
-    const contact={key:'contact-'+site.warehouse,site,contact:true}
-    return [header,contact,...lines]
+    const grouped=site.rows.length>1
+    const header={key:'site-'+site.warehouse,kind:'main',site,quantity:grouped?null:site}
+    const contact={key:'contact-'+site.warehouse,kind:'info',site}
+    if (!grouped) return [header,contact]
+    const lines=site.rows.map(position=>({
+      key:'item-'+position.key,kind:'line',site,position,quantity:position,
+    }))
+    const subtotal={key:'subtotal-'+site.warehouse,kind:'subtotal',site,quantity:site}
+    return [header,contact,...lines,subtotal]
   })
 }
