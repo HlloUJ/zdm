@@ -2,13 +2,15 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { Text as TText, type PageInfo, type PrimaryTableCol, type TableProps } from 'tdesign-vue-next'
 import { AdminListPage } from '@/components/foundation'
+import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { lookup } from '../receipt/locations'
 import DistributionSummary from './DistributionSummary.vue'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 import TransferPreview from './TransferPreview.vue'
 import { useWorkspace } from './detailState'
-import { distribution, displayRows, type LocationScope, type SiteBalance } from './distribution'
+import { distribution, displayRows, purchaseLabel, type LocationScope } from './distribution'
+import type { Position } from './detail'
 
 defineProps<{compact:boolean; narrow:boolean}>()
 const { info, selectedLocation, panel, panelWidth } = useWorkspace()
@@ -19,7 +21,10 @@ const page=computed(()=>{
   return selected.value.sites.slice((current-1)*pageSize,current*pageSize)
 })
 const container=ref<HTMLElement>()
-const transfer=shallowRef<SiteBalance>()
+const transfer=shallowRef<Position>()
+function transferLabel(position:Position) {
+  return ['调拨',position.warehouse,purchaseLabel(position.stockType),position.provider].filter(Boolean).join(' · ')
+}
 function revealDetails(){
   nextTick(()=>{
     const el=container.value
@@ -60,11 +65,7 @@ const table=computed<TableProps>(()=>({
   onRowMouseleave:()=>{ hoveredSite.value='' },
   rowAttributes:({row})=>row.kind==='subtotal'
     ? {'data-subtotal-of':row.site.warehouse,'aria-label':row.site.warehouse+'库存汇总'} : {},
-  rowspanAndColspan:({row,col})=>{
-    if (row.quantity || col.colKey!=='warehouse') return {}
-    // The address spans the table. A multi-balance heading leaves room for its one action.
-    return {colspan:columns.value.length-(row.kind==='main'?1:0)}
-  },
+  rowspanAndColspan:({row,col})=>!row.quantity && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
   rowClassName:({row})=>'site-'+row.kind+(row.site.warehouse===hoveredSite.value?' site-hover':''),
   size:compact.value?'small' as const:'medium' as const,
 }))
@@ -77,32 +78,33 @@ const table=computed<TableProps>(()=>({
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
           <LocationAddress v-if="row.kind==='info'" :position="row.site.first"/>
-          <SiteComposition v-else-if="row.position" :position="row.position" :data-part-of="row.site.warehouse"/>
+          <SiteComposition v-else-if="row.kind==='line'" :position="row.position" :data-part-of="row.site.warehouse"/>
           <div v-else-if="row.kind==='main'" class="location-identity" :data-site="row.site.warehouse">
             <div class="detail-site-name">{{row.site.warehouse}}</div>
             <div v-if="lookup(row.site.first.organisation)?.tenantType" class="detail-secondary">
               租户 · {{lookup(row.site.first.organisation)?.tenantType}}
             </div>
-            <SiteComposition v-if="row.site.rows.length===1" :position="row.site.first" class="detail-secondary"/>
+            <SiteComposition v-if="row.position" :position="row.position" class="detail-secondary"/>
           </div>
         </template>
         <template #total="{row}">
-          <span v-if="row.position" data-part-total>{{row.quantity.total}}</span>
+          <span v-if="row.kind==='line'" data-part-total>{{row.quantity.total}}</span>
           <span v-else data-site-total>{{row.quantity.total}}</span>
         </template>
         <template #locked="{row}">
-          <span v-if="row.position" data-part-locked>{{row.quantity.locked}}</span>
+          <span v-if="row.kind==='line'" data-part-locked>{{row.quantity.locked}}</span>
           <span v-else data-site-locked>{{row.quantity.locked}}</span>
         </template>
         <template #available="{row}">
-          <span v-if="row.position" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
+          <span v-if="row.kind==='line'" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
           <TText v-else data-site-sale :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
         </template>
         <template #operation="{row}">
-          <t-link v-if="row.kind==='main'" theme="primary" href="#" :data-transfer="row.site.warehouse"
-            :disabled="!row.site.available" :aria-disabled="!row.site.available" aria-haspopup="dialog"
-            :aria-label="'调拨 · '+row.site.warehouse" :title="!row.site.available?'该地点没有可调拨库存':undefined"
-            @click.prevent="transfer=row.site">调拨</t-link>
+          <t-link v-if="row.position" :theme="buttonTheme('preview')" hover="color" href="#"
+            :data-transfer="row.position.warehouse" :data-source="row.position.key"
+            :disabled="!row.position.available" :aria-disabled="!row.position.available" aria-haspopup="dialog"
+            :aria-label="transferLabel(row.position)" :title="!row.position.available?'该明细没有可调拨库存':undefined"
+            @click.prevent="transfer=row.position">调拨</t-link>
         </template>
         <template v-if="selected.sites.length>5" #bottomContent>
           <div class="detail-pagination" :data-group-page="selectedLocation">
@@ -115,7 +117,7 @@ const table=computed<TableProps>(()=>({
         </template>
       </AdminListPage>
     </div>
-    <TransferPreview v-if="transfer" :product="info.product" :site="transfer" @close="transfer=undefined"/>
+    <TransferPreview v-if="transfer" :product="info.product" :source="transfer" @close="transfer=undefined"/>
   </div>
 </template>
 

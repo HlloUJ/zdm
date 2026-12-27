@@ -8,7 +8,7 @@ import HeldOrders from './HeldOrders.vue'
 import MovementTable from './MovementTable.vue'
 import { sections, useWorkspace, type Section } from './detailState'
 import { stockTypes, count } from './stock'
-import { purchaseLabel } from './distribution'
+import PurchaseStatus from './PurchaseStatus.vue'
 import './detail.css'
 
 const {info,active,show,panelWidth:width}=useWorkspace()
@@ -57,7 +57,7 @@ function switchArea(value:unknown) { show(value as Section) }
             <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':!info.balance.available}">{{info.balance.available}}</dd></div>
           </dl>
           <div class="detail-split">
-            <span v-for="type in stockTypes" :key="type">{{purchaseLabel(type)}} <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
+            <span v-for="type in stockTypes" :key="type"><PurchaseStatus :type="type"/> <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
           </div>
         </div>
       </div>

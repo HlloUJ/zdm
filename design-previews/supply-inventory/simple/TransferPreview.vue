@@ -2,38 +2,33 @@
 import { computed, reactive } from 'vue'
 import { AdminFormDialog } from '@/components/foundation'
 import { count, type Sku } from './stock'
-import { purchaseLabel, type SiteBalance } from './distribution'
+import type { Position } from './detail'
+import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
 
-const props=defineProps<{product:Sku;site:SiteBalance}>()
+const props=defineProps<{product:Sku;source:Position}>()
 const emit=defineEmits<{close:[]}>()
-const fields=reactive<{source?:string;destination?:string;quantity:string}>({
-  source:props.site.rows.length===1?props.site.first.key:undefined,
-  quantity:'',
-})
-const sources=computed(()=>props.site.rows.map(row=>({
-  value:row.key, disabled:!row.available,
-  label:[purchaseLabel(row.stockType),row.provider,'可调拨 '+row.available].filter(Boolean).join(' · '),
-})))
-const source=computed(()=>props.site.rows.find(row=>row.key===fields.source))
-const destinations=computed(()=>props.product.warehouses.filter(name=>name!==props.site.warehouse)
+const fields=reactive<{destination?:string;quantity:string}>({quantity:''})
+const destinations=computed(()=>props.product.warehouses.filter(name=>name!==props.source.warehouse)
   .map(name=>({label:name,value:name})))
 const quantity=computed(()=>Number(fields.quantity))
 const error=computed(()=>{
   if(!fields.quantity) return ''
   if(!/^\d+$/.test(fields.quantity) || !Number.isSafeInteger(quantity.value) || quantity.value<1)
     return '请输入大于 0 的整数'
-  if(source.value && quantity.value>source.value.available)
-    return '所选明细最多可调拨 '+source.value.available+' '+props.product.unit
+  if(quantity.value>props.source.available)
+    return '所选明细最多可调拨 '+props.source.available+' '+props.product.unit
   return ''
 })
 // This preview compares the two site balances without writing a stock movement.
 const result=computed(()=>{
   const to=fields.destination
-  if (!source.value || !to || !quantity.value || error.value) return []
+  if (!to || !quantity.value || error.value) return []
+  const from=props.source.warehouse
+  const siteTotal=count(props.product,bin=>bin.warehouse===from)
   const before=count(props.product,bin=>bin.warehouse===to)
   return [
-    {name:props.site.warehouse,before:props.site.total,after:props.site.total-quantity.value},
+    {name:from,before:siteTotal,after:siteTotal-quantity.value},
     {name:to,before,after:before+quantity.value},
   ]
 })
@@ -46,10 +41,12 @@ const result=computed(()=>{
     :dialog-style="{maxHeight:'calc(100vh - 96px)',display:'flex',flexDirection:'column'}"
     :close-on-overlay-click="false" @close="emit('close')" @confirm="emit('close')">
     <div class="form-product"><Product :p="product" details/></div>
-    <t-form-item label="调出地点"><span data-transfer-from>{{site.warehouse}}</span></t-form-item>
-    <t-form-item label="调出库存" name="source" :required-mark="sources.length>1">
-      <t-select v-if="sources.length>1" v-model="fields.source" :options="sources" placeholder="请选择调出库存"/>
-      <span v-else>{{sources[0].label}}</span>
+    <t-form-item label="调出地点"><span data-transfer-from>{{source.warehouse}}</span></t-form-item>
+    <t-form-item label="调出库存">
+      <t-space align="center" data-transfer-source>
+        <SiteComposition :position="source"/>
+        <span>可调拨 {{source.available}}</span>
+      </t-space>
     </t-form-item>
     <t-form-item label="调入地点" name="destination" required-mark>
       <t-select v-model="fields.destination" :options="destinations" placeholder="请选择调入地点"/>

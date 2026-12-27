@@ -30,6 +30,7 @@
 .detail-muted { color:var(--td-text-color-secondary); }
 .detail-split { display:flex; gap:var(--td-comp-margin-xl); margin-top:var(--td-comp-margin-s);
   font:var(--td-font-body-small); color:var(--td-text-color-secondary); }
+.detail-split > span { display:inline-flex; align-items:center; gap:var(--td-comp-margin-s); }
 .detail-split [data-split] { color:var(--td-text-color-primary); }
 .detail-balance { margin:0; gap:var(--td-comp-margin-xxl); }
 .detail-balance > div { min-width:96px; }

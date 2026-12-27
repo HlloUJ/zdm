@@ -222,6 +222,15 @@ const areas=['locations','orders','history']
 const detailImages={locations:'detail-01',orders:'detail-01-orders',history:'detail-01-history'}
 const copied=()=>page.evaluate(()=>window.lastId)
 const dataRows=selector=>panel.locator(selector).allInnerTexts()
+const summaryLabels=()=>details.locator('.detail-split > span').evaluateAll(items=>items.map(node=>{
+  const label=node.querySelector('[data-purchase-status]')
+  const total=node.querySelector('[data-split]')
+  const tag=label.getBoundingClientRect()
+  const number=total.getBoundingClientRect()
+  if (tag.width<=0 || number.left<tag.right || Math.abs(tag.top+tag.height/2-number.top-number.height/2)>1)
+    throw Error('purchase label and total must share a line')
+  return label.innerText+' '+total.innerText
+}))
 const panelPage=n=>click('.detail-panel .t-pagination__pager',String(n))
 const action=label=>click('.detail-panel .zdm-standard-query',label)
 async function showDetail(kind,id,section='locations') {
@@ -290,9 +299,19 @@ async function checkSiteColumns() {
   assert.equal(await panel.locator('tbody a:not([data-transfer]),tbody button,.t-table__th-address').count(),0)
   const sites=await panel.locator('[data-site]').evaluateAll(nodes=>nodes.map(node=>node.dataset.site))
   assert.deepEqual(await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.map(node=>node.dataset.siteInfo)),sites)
-  assert.deepEqual(await panel.locator('tr.site-main td:last-child [data-transfer]:visible').evaluateAll(nodes=>
-    nodes.map(n=>n.dataset.transfer)),sites)
-  assert.deepEqual(await dataRows('[data-transfer]'),sites.map(()=>'调拨'))
+  const balances=await panel.locator('[data-purchase]').evaluateAll(nodes=>nodes.map(n=>n.dataset.purchase))
+  assert.deepEqual(await panel.locator('tbody td:last-child [data-transfer]:visible').evaluateAll(nodes=>
+    nodes.map(n=>n.dataset.source)),balances)
+  assert.deepEqual(await dataRows('[data-transfer]'),balances.map(()=>'调拨'))
+  assert.ok(await panel.locator('tbody tr').evaluateAll(rows=>rows.every(row=>{
+    const status=row.querySelector('[data-purchase]')
+    const action=row.querySelector('[data-transfer]')
+    if(!status) return !action
+    const sale=Number(row.querySelector('[data-part-sale],[data-site-sale]').textContent)
+    return action?.dataset.source===status.dataset.purchase &&
+      action.dataset.transfer===(status.dataset.partOf||status.closest('[data-site]').dataset.site) &&
+      action.ariaDisabled===String(!sale) && action.hasAttribute('href')===!!sale
+  })),'each transfer must belong to the balance on that row')
   assert.equal(await panel.locator('tr.site-main + tr.site-info td[colspan="5"] [data-address]:visible').count(),sites.length)
   assert.equal(await panel.locator('[data-site-contact]:visible').count(),sites.length)
   assert.equal(await panel.locator('[data-site-phone]:visible').count(),sites.length)
@@ -334,13 +353,16 @@ async function checkSiteHover(name) {
   const main=name?rows.filter({has:el('[data-site="'+name+'"]')}):table.locator('.site-main').first()
   const start=await main.evaluate(tr=>tr.sectionRowIndex)
   const info=rows.nth(start+1)
-  const targets=[main.locator('[data-site]'),info.locator('[data-address]'),info.locator('[data-site-phone]'),main.locator('[data-transfer]')]
+  const targets=[main.locator('[data-site]'),info.locator('[data-address]'),info.locator('[data-site-phone]')]
   const lines=name?await table.locator('[data-part-of="'+name+'"]').all():[]
   const count=name?3+lines.length:2
   if (name) {
     assert.ok(lines.length>1)
     targets.push(...lines,table.locator('tr[data-subtotal-of="'+name+'"] [data-site-total]'))
   } else targets.push(main.locator('[data-site-total]'))
+  const actions=name?table.locator('[data-transfer="'+name+'"]'):main.locator('[data-transfer]')
+  assert.equal(await actions.count(),name?lines.length:1)
+  targets.push(...await actions.all())
   for (const target of targets) {
     await target.hover()
     await page.waitForFunction(({start,count})=>{
@@ -363,13 +385,15 @@ async function checkParts(name,expected) {
     const label=row.querySelector('[data-part-of]')
     if(label?.dataset.partOf!==name) return []
     const quantities=['total','locked','sale'].map(field=>Number(row.querySelector('[data-part-'+field+']').textContent))
-    return [[label.innerText.trim(),...quantities]]
+    return [[label.innerText.trim().replace(/\s+/g,' '),...quantities]]
   }),name)
   assert.deepEqual(parts,expected)
   const site=panel.locator('tbody tr').filter({has:el('[data-site="'+name+'"]')})
-  assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale]').count(),0)
+  assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale],[data-transfer]').count(),0)
+  assert.equal(await panel.locator('.site-line [data-transfer="'+name+'"]').count(),parts.length)
   const subtotal=panel.locator('tbody tr[data-subtotal-of="'+name+'"]')
   assert.equal(await subtotal.locator('td').first().innerText(),'')
+  assert.equal(await subtotal.locator('[data-transfer]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))
   assert.equal(await subtotal.evaluate(row=>row.previousElementSibling.querySelector('[data-part-of]')?.dataset.partOf),name)
   assert.equal(await subtotal.evaluate(row=>row.rowIndex)-await site.evaluate(row=>row.rowIndex),parts.length+2)
@@ -414,7 +438,7 @@ async function checkView(section) {
     stats.product.includes('299661241826'),context)
   assert.ok(stats.back && stats.oneLine && !stats.overlap && !stats.overflow && !stats.clip,context)
   assert.equal(await el('.detail-page-tools,.detail-page-nav').count(),0)
-  assert.deepEqual(await details.locator('.detail-split > span').allInnerTexts(),['已购买 15','未购买 20'])
+  assert.deepEqual(await summaryLabels(),['已购买 15','未购买 20'])
   assert.equal(await details.locator('.detail-panel table tbody').count(),1)
   await assertSums([35,5,30])
   if(section==='locations'){
@@ -422,12 +446,15 @@ async function checkView(section) {
     assert.equal(await panel.locator('.location-totals > :first-child[data-summary]').count(),1)
     assert.equal(await panel.locator('.location-totals .summary-heading').count(),0)
     assert.equal(await panel.locator('.site-line .site-branch').count(),0)
-    const markers=await panel.locator('.site-line [data-part-of]').evaluateAll(nodes=>nodes.map(node=>{
-      const css=getComputedStyle(node,'::before')
-      return [css.content!=='none' && parseFloat(css.width)>0 && css.width===css.height,
-        css.backgroundColor!=='rgba(0, 0, 0, 0)',parseFloat(css.borderLeftWidth)>0]
+    const markers=await details.locator('[data-purchase-status]').evaluateAll(nodes=>nodes.map(node=>{
+      const css=getComputedStyle(node)
+      return [node.innerText,css.color,css.backgroundColor]
     }))
-    assert.deepEqual(markers,[[true,true,false],[true,false,true]])
+    const [purchased,reserved]=markers
+    assert.deepEqual(markers,[purchased,reserved,purchased,purchased,purchased,reserved])
+    assert.notEqual(purchased[1],reserved[1])
+    assert.notEqual(purchased[2],reserved[2])
+    assert.deepEqual([purchased[0],reserved[0]],['已购买','未购买'])
     const rail=await panel.locator('.location-totals').boundingBox()
     const right=await panel.locator('#location-details').boundingBox()
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')
@@ -449,7 +476,7 @@ async function checkView(section) {
     assert.deepEqual(await dataRows('[data-site-total]'),['8','2','25'])
     assert.deepEqual(await dataRows('[data-site-locked]'),['2','0','3'])
     assert.deepEqual(await dataRows('[data-site-sale]'),['6','2','22'])
-    assert.deepEqual((await dataRows('[data-purchase]')).map(t=>t.trim()),['已购买','已购买','已购买','未购买 · 福建石材厂'])
+    assert.deepEqual((await dataRows('[data-purchase]')).map(t=>t.trim().replace(/\s+/g,' ')),['已购买','已购买','已购买','未购买 · 福建石材厂'])
     await checkParts('福建石材厂仓库',[['已购买',5,1,4],['未购买 · 福建石材厂',20,2,18]])
     assert.deepEqual(await details.locator('[data-split]').allInnerTexts(),['15','20'])
   } else if (section==='orders') await checkOrders(5)
@@ -475,7 +502,16 @@ async function renderDetail(width,height,capture) {
     if (capture && section==='locations') {
       await checkSiteHover()
       await checkSiteHover('福建石材厂仓库')
-      await detailShot('distribution-hover',panel.locator('[data-part-of="福建石材厂仓库"]').last())
+      const link=panel.locator('[data-transfer="福建石材厂仓库"]').last()
+      const normal=await link.evaluate(e=>getComputedStyle(e).color)
+      await link.hover()
+      await page.waitForFunction(({key,normal})=>{
+        const e=document.querySelector('[data-transfer][data-source="'+key+'"]')
+        return getComputedStyle(e).color!==normal
+      },{key:await link.getAttribute('data-source'),normal})
+      assert.ok(await link.evaluate(e=>e.classList.contains('t-link--hover-color') &&
+        getComputedStyle(e).textDecorationLine==='none' && getComputedStyle(e,'::after').content==='none'))
+      await detailShot('distribution-hover',link)
     }
     if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
@@ -499,7 +535,7 @@ async function reviewDetails(){
   await renderDetail(1745,860,true)
   await showDetail('parts',partId,'orders')
   await assertSums([80,12,68])
-  assert.deepEqual(await details.locator('.detail-split > span').allInnerTexts(),['已购买 30','未购买 50'])
+  assert.deepEqual(await summaryLabels(),['已购买 30','未购买 50'])
   await detailShot('detail-parts')
   const allOrders=[]
   for(const pageNumber of [1,2,3]){
@@ -617,7 +653,7 @@ async function reviewDetails(){
   await checkCounts([0,0],[0,0],[1,2])
   await checkParts('泉州五金厂仓库',[['已购买',10,0,10],['未购买 · 泉州五金厂',4,0,4]])
   await checkSiteHover('泉州五金厂仓库')
-  await checkTransfer('泉州五金厂仓库','装点猫中心仓','已购买 · 可调拨 10',[[14,11],[0,3]])
+  await checkTransfer('泉州五金厂仓库','装点猫中心仓','已购买',10,[[14,11],[0,3]])
   await ready()
   await openDetail()
   await detailAction('出库')
@@ -1025,25 +1061,27 @@ async function reviewOperations(){
   console.log('OK: empty accessory, store position, separate partner, cancel, both directions, compact picker, reset')
 }
 
-async function checkTransfer(from,to,choice,expected,capture=false) {
+async function checkTransfer(from,to,choice,limit,expected,capture=false) {
   const before=await dataRows('[data-site-total]')
-  const entry=panel.locator('[data-transfer="'+from+'"]')
+  const row=panel.locator('tbody tr').filter({has:el('[data-purchase]').filter({hasText:choice})})
+  const entry=row.locator('[data-transfer="'+from+'"]')
+  const key=await entry.getAttribute('data-source')
   await entry.click()
   const modal=el('.transfer-preview:visible')
   await modal.waitFor()
   assert.equal(await modal.locator('[data-transfer-from]').innerText(),from)
-  const select=modal.getByPlaceholder('请选择调出库存')
-  if (choice) {
-    await select.click()
-    await click('.t-select__list:visible',choice)
-  } else assert.equal(await select.count(),0)
+  assert.equal(await modal.getByPlaceholder('请选择调出库存').count(),0)
+  const source=modal.locator('[data-transfer-source] [data-purchase]')
+  assert.equal(await source.getAttribute('data-purchase'),key)
+  assert.equal((await source.innerText()).trim().replace(/\s+/g,' '),choice)
+  await modal.getByText('可调拨 '+limit,{exact:true}).waitFor()
   await modal.getByPlaceholder('请选择调入地点').click()
   assert.equal(await el('.t-select__list:visible').getByText(from,{exact:true}).count(),0)
   await click('.t-select__list:visible',to)
   await fill(0)
   await modal.getByText('请输入大于 0 的整数').waitFor()
-  await fill(19)
-  await modal.getByText(/最多可调拨/).waitFor()
+  await fill(limit+1)
+  await modal.getByText(new RegExp('最多可调拨 '+limit+' ')).waitFor()
   assert.equal(await modal.locator('[data-preview]').count(),0)
   await fill(expected[0][0]-expected[0][1])
   await preview(expected)
@@ -1080,7 +1118,8 @@ async function reviewDistribution(){
   assert.deepEqual(await dataRows('[data-site-total]'),['25'])
   assert.match(await panel.locator('[data-address]').innerText(),/南安市/)
   await detailShot('distribution-supplier')
-  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂 · 可调拨 18',[[25,22],[8,11]],true)
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','已购买',4,[[25,21],[8,12]])
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,[[25,22],[8,11]],true)
   await checkScope('供应商')
   await assertSums([35,5,30])
   await filterStockTab('orders','福建石材厂仓库')
@@ -1108,7 +1147,7 @@ async function reviewDistribution(){
   assert.deepEqual(await dataRows('[data-site-contact]'),['许志鹏','苏雅婷','李明哲'])
   await checkSiteHover()
   await detailShot('distribution-parts')
-  await checkTransfer('泉州旗舰店','装点猫中心仓',null,[[2,1],[28,29]])
+  await checkTransfer('泉州旗舰店','装点猫中心仓','已购买',2,[[2,1],[28,29]])
   await assertSums([80,12,68])
   await chooseScope('装点猫门店')
   assert.deepEqual(await dataRows('[data-site-total]'),['2'])
@@ -1130,8 +1169,20 @@ async function reviewDistribution(){
     assert.ok(bounds.x>=0 && bounds.x+bounds.width<=960 && bounds.y>=0 && bounds.y+bounds.height<=800)
   }
   await page.setViewportSize({width:1745,height:860})
+  // Only the purchased balance becomes fully locked; the supplier balance stays transferable.
+  await detailAction('出库')
+  await source(1)
+  await fill(4)
+  await submit()
+  await checkParts('福建石材厂仓库',[['已购买',1,1,0],['未购买 · 福建石材厂',20,2,18]])
+  await checkSiteColumns()
+  const twins=panel.locator('[data-transfer="福建石材厂仓库"]')
+  assert.deepEqual(await twins.evaluateAll(nodes=>nodes.map(n=>n.ariaDisabled)),['true','false'])
+  await twins.first().click()
+  assert.equal(await el('.transfer-preview:visible').count(),0)
+  await checkTransfer('福建石材厂仓库','装点猫中心仓','未购买 · 福建石材厂',18,[[21,18],[8,11]])
   assert.deepEqual(errors,[])
-  console.log('OK: inline purchase details, counts of sites and balances, paired location hover, subtotals below all lines, no search, one transfer per location, tab filters')
+  console.log('OK: inline purchase details, counts of sites and balances, paired location hover, subtotals below all lines, no search, one transfer per purchase balance, tab filters')
 }
 
 async function reviewGroupPages(){
@@ -1227,6 +1278,8 @@ async function reviewReceipts(){
   assert.equal(await storage.locator('[data-site-phone]').innerText(),'100 0004 1294')
   await checkSiteHover('泉州五金厂 · 洛江配件库')
   await detailShot('distribution-composition')
+  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 森木家具（成品现货供应商）',4,[[6,3],[8,11]])
+  await checkTransfer('泉州五金厂 · 洛江配件库','装点猫中心仓','未购买 · 泉州五金厂',2,[[6,4],[8,10]])
 
   await showDetail('parts','299660235178')
   await assertSums([0,0,0])
