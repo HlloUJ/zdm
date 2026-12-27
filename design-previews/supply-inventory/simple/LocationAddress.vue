@@ -4,16 +4,17 @@ import { LocationIcon } from 'tdesign-icons-vue-next'
 import { lookup } from '../receipt/locations'
 import { phoneText, siteContacts, type Position } from './detail'
 
-const props=defineProps<{position:Position}>()
+const props=defineProps<{position:Position; forIssue?:boolean}>()
 const contact=computed(()=>siteContacts[props.position.warehouse])
 const tenantType=computed(()=>lookup(props.position.organisation)?.tenantType)
 </script>
 
 <template>
-  <div class="site-address" :data-site-info="position.warehouse">
+  <div class="site-address" :class="{'issue-address':forIssue}" :data-site-info="position.warehouse">
     <div class="location-identity" :data-site="position.warehouse">
       <h2 class="detail-site-name">{{position.warehouse}}</h2>
       <span v-if="tenantType" class="detail-secondary">租户 · {{tenantType}}</span>
+      <span v-else-if="forIssue" class="detail-secondary">{{position.place}}</span>
     </div>
     <span class="address-line detail-secondary"><LocationIcon aria-hidden="true"/><span data-address>{{position.address || '暂未登记地址'}}</span></span>
     <span class="detail-secondary">联系人：<span data-site-contact>{{contact?.name || '-'}}</span></span>
@@ -49,4 +50,11 @@ const tenantType=computed(()=>lookup(props.position.organisation)?.tenantType)
   .site-address { grid-template-columns:fit-content(42%) minmax(0,1fr); }
   .location-identity, .address-line { grid-column:1/-1; }
 }
+.issue-address {
+  width:100%; grid-template-columns:auto minmax(0,1fr);
+  padding-block-start:var(--td-comp-paddingTB-xs);
+}
+.issue-address .location-identity, .issue-address .address-line { grid-column:1/-1; }
+.issue-address .detail-site-name { font:var(--td-font-body-medium); }
+.issue-address>.detail-secondary { padding-block-start:0; }
 </style>

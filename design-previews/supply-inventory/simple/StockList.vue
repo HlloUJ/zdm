@@ -13,6 +13,7 @@ import type { Receipt } from '../receipt/locations'
 import { saveReceipt } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
+import type { Position } from './detail'
 import { listExamples } from './listData'
 import { available, breakdown, count, locked, type Sku, type Change, type Operation } from './stock'
 import { pageFor } from './inventoryPages'
@@ -40,7 +41,7 @@ const view = computed(() => views[page.value.path])
 const filters: ListFilter[] = [
   { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
-const modal = shallowRef<{ p: Sku; action: Operation; sourceKey?: string } | null>(null)
+const modal = shallowRef<{ p: Sku; action: Operation; issueSource?: Position } | null>(null)
 const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
@@ -107,8 +108,8 @@ const table = computed(() => ({
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
-function openOperation(p:Sku,action:Operation,sourceKey?:string) {
-  if (action==='入库' || available(p)) modal.value={p,action,sourceKey}
+function openOperation(p:Sku,action:Operation,issueSource?:Position) {
+  if (action==='入库' || available(p)) modal.value={p,action,issueSource}
 }
 function receive(receipt:Receipt) {
   if (modal.value?.action!=='入库') return
@@ -186,7 +187,7 @@ function reset() {
   </div>
   <ReceiptDialog v-if="modal?.action==='入库'" :product="modal.p" :total="count(modal.p)"
     @save="receive" @close="modal=null" />
-  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :source-key="modal.sourceKey"
+  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :issue-source="modal.issueSource"
     @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。

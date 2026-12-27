@@ -2,14 +2,15 @@
 import { provide } from 'vue'
 import { ArrowLeftIcon } from 'tdesign-icons-vue-next'
 import DetailBody from './DetailBody.vue'
+import type { Position } from './detail'
 import { createWorkspace, workspaceKey, type Section } from './detailState'
 import { available, operations, type Operation, type Sku } from './stock'
 
 const props=defineProps<{product:Sku;section?:string;back:string}>()
-const emit=defineEmits<{close:[]; change:[section:Section]; operate:[p:Sku, action:Operation, sourceKey?:string]}>()
+const emit=defineEmits<{close:[]; change:[section:Section]; operate:[p:Sku, action:Operation, issueSource?:Position]}>()
 provide(workspaceKey, createWorkspace(props,
   section=>emit('change',section),
-  position=>emit('operate',props.product,'出库',position.key),
+  position=>emit('operate',props.product,'出库',position),
 ))
 </script>
 

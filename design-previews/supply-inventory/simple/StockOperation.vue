@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, reactive, ref, watch, watchEffect, onBeforeUnmount } from 'vue'
+import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
+import { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import { external, own, positions, preview, save, unheld,
   type Change, type Operation, type Request, type Sku } from './stock'
+import type { Position } from './detail'
+import { guardQuantity, positiveQuantity } from './positiveQuantity'
+import LocationAddress from './LocationAddress.vue'
+import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
 
-const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; sourceKey?:string}>()
+const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; issueSource?:Position}>()
 const emit=defineEmits<{close:[];done:[p:Sku,change:Change]}>()
 const conversion=props.action==='库存类型变更'
+const confirmation=conversion?formConfirmation('edit'):operationConfirmation('出库')
 const label=conversion?'变更数量':props.action+'数量'
 const limitLabel=conversion?'可变更':'可出库'
 const stock=positions(props.p)
@@ -23,11 +30,20 @@ const choices=stock.map((b,index)=>({
   value:index, disabled:!unheld(b),
   label:[b.warehouse,b.stockType,b.provider,limitLabel+' '+unheld(b)].filter(Boolean).join(' · '),
 }))
-const initialSource=props.sourceKey!==undefined ? props.p.bins[Number(props.sourceKey)] :
-  possible.length===1 ? possible[0] : undefined
 const fields=reactive({provider:'',quantity:'',note:'',
-  index:initialSource ? stock.indexOf(initialSource) : -1})
-const source=computed(()=>stock[fields.index])
+  index:possible.length===1 ? stock.indexOf(possible[0]) : -1})
+// A row points to a stable bin key, independent of the selector's order.
+const source=computed(()=>props.issueSource ? props.p.bins[Number(props.issueSource.key)] : stock[fields.index])
+// TDesign exposes the native field through inputRef. Fallthrough attributes go to its wrapper.
+const issueInput=ref<{inputRef:HTMLInputElement}>()
+watchEffect(()=>{
+  const input=issueInput.value?.inputRef
+  if (!input) return
+  input.inputMode='numeric'
+  input.setAttribute('aria-label',label)
+  if (source.value) input.setAttribute('aria-describedby','issue-limit')
+  else input.removeAttribute('aria-describedby')
+})
 const target=computed(()=>source.value?.stockType===own?external:own)
 const needsProvider=computed(()=>conversion && source.value && target.value===external)
 watch(needsProvider,()=>{fields.provider=''})
@@ -35,7 +51,8 @@ const attempted=ref(false)
 const error=computed(()=>{
   if(!fields.quantity) return attempted.value?controlPlaceholder(label):''
   const n=Number(fields.quantity)
-  if(!/^\d+$/.test(fields.quantity) || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
+  const valid=conversion ? /^\d+$/.test(fields.quantity) : positiveQuantity.test(fields.quantity)
+  if(!valid || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
   const bin=source.value
   if(bin && n>unheld(bin)) {
     const held=bin.locked?'已锁定 '+bin.locked+' '+props.p.unit+'，':''
@@ -60,13 +77,28 @@ function confirm(){
 </script>
 
 <template>
-  <AdminFormDialog :visible="true" :header="action" :data="fields" confirm-function="save"
-    :confirmation="{kind:'form',mode:'edit'}" :confirm-btn="{disabled:!!error && !!fields.quantity}"
+  <AdminFormDialog :visible="true" :header="action" :data="fields" :confirm-function="conversion?'save':'submit'"
+    :confirmation="confirmation" :confirm-btn="{disabled:!!error && !!fields.quantity}"
     width="min(658px,94vw)" :label-width="96"
-    :dialog-style="{maxHeight:'calc(100vh - 96px)',display:'flex',flexDirection:'column'}"
+    :dialog-style="{maxHeight:conversion?'calc(100vh - 96px)':'calc(100vh - 48px)',display:'flex',flexDirection:'column'}"
     :close-on-overlay-click="false" dialog-class-name="stock-dialog stock-operation" @confirm="confirm" @close="emit('close')">
-    <div class="form-product"><Product :p="p" details/></div>
-    <t-form-item v-if="selectSource" label="选择库存" name="index" required-mark
+    <div class="form-product" :class="{'issue-product':!conversion}"><Product :p="p" details/></div>
+    <template v-if="issueSource">
+      <t-form-item label="存储地点">
+        <LocationAddress :position="issueSource" for-issue/>
+      </t-form-item>
+      <t-form-item label="出库库存">
+        <div class="issue-balance" data-issue-source>
+          <SiteComposition :position="issueSource"/>
+          <div class="issue-counts">
+            <span><span class="detail-secondary">总库存</span> {{issueSource.total}}</span>
+            <span><span class="detail-secondary">锁定库存</span> {{issueSource.locked}}</span>
+            <span><span class="detail-secondary">可售库存</span> {{issueSource.available}}</span>
+          </div>
+        </div>
+      </t-form-item>
+    </template>
+    <t-form-item v-else-if="selectSource" label="选择库存" name="index" required-mark
       :status="attempted&&!source?'error':undefined"
       :tips="source?'总库存 '+source.quantity+'，已锁定 '+source.locked+'，'+limitLabel+' '+unheld(source):attempted?'请选择库存':''">
       <t-select class="select-source" :value="fields.index>=0?fields.index:undefined" :options="choices"
@@ -105,11 +137,18 @@ function confirm(){
       </div>
     </t-form-item>
     <t-form-item :label="label" name="quantity" required-mark :status="error?'error':undefined" :tips="error">
-      <t-input v-model="fields.quantity" :suffix="p.unit" :placeholder="controlPlaceholder(label)"
+      <t-input v-if="conversion" v-model="fields.quantity" :suffix="p.unit" :placeholder="controlPlaceholder(label)"
         :status="error?'error':undefined" :aria-label="label" :input-props="{inputmode:'numeric'}" clearable/>
+      <div v-else class="issue-quantity" @input.capture="guardQuantity($event,fields.quantity)">
+        <t-input ref="issueInput" v-model="fields.quantity" :placeholder="controlPlaceholder(label)" clearable
+          :status="error?'error':undefined">
+          <template v-if="source" #suffix><span id="issue-limit" class="detail-secondary">/{{unheld(source)}}（可出库数）</span></template>
+        </t-input>
+      </div>
     </t-form-item>
     <t-form-item label="备注" name="note">
-      <t-input v-model="fields.note" placeholder="请输入备注（选填）" clearable/>
+      <t-input v-if="conversion" v-model="fields.note" placeholder="请输入备注（选填）" clearable/>
+      <TTextarea v-else v-model="fields.note" :maxlength="200" :autosize="{}" placeholder="请输入备注"/>
     </t-form-item>
     <template #after>
       <div v-if="result" class="stock-effect" aria-live="polite">
@@ -132,6 +171,13 @@ function confirm(){
 </template>
 
 <style scoped>
+.issue-balance, .issue-counts {
+  display:flex; align-items:center; flex-wrap:wrap;
+  gap:var(--td-comp-margin-xs) var(--td-comp-margin-xl);
+}
+.issue-balance { width:100%; justify-content:space-between; }
+.issue-counts>span, #issue-limit { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.issue-quantity { width:100%; min-width:0; }
 .target-provider { display:flex; align-items:center; gap:var(--td-comp-margin-l); width:100%; }
 .target-provider strong { white-space:nowrap; }
 .stock-operation .source-grid { grid-template-columns: 28% 30% 14% 14% 14%; }

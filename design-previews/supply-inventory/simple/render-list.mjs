@@ -49,8 +49,8 @@ const openDetail=async (id=first)=>{
   await click('[data-actions="'+id+'"]','详情')
   await details.locator('[data-current="locations"]').waitFor()
 }
-const submit=async()=>{
-  await click(dialog,'确认保存')
+const submit=async(label='确认保存')=>{
+  await click(dialog,label)
   await el(dialog).waitFor({state:'hidden'})
 }
 const fill=n=>el(dialog+' input[placeholder$="数量"]').fill(String(n))
@@ -779,7 +779,7 @@ async function reviewDetails(){
   await detailAction('出库')
   await source(1)
   await fill(2)
-  await submit()
+  await submit('确认出库')
   await assertSums([33,5,28])
   await switchTo('history')
   assert.equal((await dataRows('[data-type]'))[0],'出库')
@@ -882,7 +882,7 @@ async function reviewLists(){
   await openDetail(held)
   await detailAction('出库')
   await fill(3)
-  await submit()
+  await submit('确认出库')
   await assertSums([8,8,0])
   await backToList()
   await balances(held,[8,8,0])
@@ -957,9 +957,10 @@ async function reviewLists(){
   await source(1)
   await fill(5)
   await el(dialog).getByText(/已锁定 1 张，本次最多可出库 4 张，请减少数量/).waitFor()
-  assert.ok(await el(dialog).getByRole('button',{name:'确认保存'}).isDisabled())
+  assert.equal(await el(dialog+' #issue-limit').innerText(),'/4（可出库数）')
+  assert.ok(await el(dialog).getByRole('button',{name:'确认出库'}).isDisabled())
   await fill(2)
-  await submit()
+  await submit('确认出库')
   await backToList()
   await balances(first,[33,5,28])
   await page.goBack()
@@ -1105,9 +1106,9 @@ async function reviewOperations(){
   await source(1)
   await fill(3)
   await preview([[8,5]])
-  await el(dialog+' input[placeholder*="备注"]').fill('工厂仓发货')
+  await el(dialog+' textarea[placeholder="请输入备注"]').fill('工厂仓发货')
   await dialogShot('issue')
-  await submit()
+  await submit('确认出库')
   await assertSums([35,5,30])
   await split([15,20])
   assert.deepEqual((await dataRows('[data-type]')).slice(0,3),['出库',update,'入库'])
@@ -1163,7 +1164,7 @@ async function reviewOperations(){
   await el(dialog+' .select-source').click()
   await el('.t-select__list:visible').getByText(new RegExp(partner)).click()
   await fill(3)
-  await submit()
+  await submit('确认出库')
   await assertSums([4,0,4])
   await split([4,0])
   assert.deepEqual(await dataRows('[data-type]'),['出库',update,update,'入库'])
@@ -1410,6 +1411,90 @@ async function reviewTransferFlow() {
   assert.deepEqual(errors,[])
   console.log('OK: transfer selection, manual location, whole numbers, validation, cancellation, both balances, holds and filtered history')
 }
+async function checkIssueSource(site,composition,counts) {
+  const modal=el(dialog)
+  await modal.getByText('出库',{exact:true}).waitFor()
+  assert.equal(await modal.locator('.source-choice,.select-source,.choose-source,.t-radio-group,.t-select').count(),0)
+  assert.equal(await modal.locator('[data-site]').getAttribute('data-site'),site)
+  for(const name of ['data-address','data-site-phone','data-site-contact']){
+    assert.equal(await modal.locator('['+name+']').innerText(),
+      await panel.locator('[data-card="'+site+'"] ['+name+']').innerText())
+  }
+  const stock=modal.locator('[data-issue-source]')
+  assert.equal((await stock.locator('[data-purchase]').innerText()).trim().replace(/\s+/g,' '),composition)
+  assert.deepEqual(await stock.locator('.issue-counts > span').allInnerTexts(),
+    ['总库存 '+counts[0],'锁定库存 '+counts[1],'可售库存 '+counts[2]])
+  assert.equal(await modal.locator('#issue-limit').innerText(),'/'+counts[2]+'（可出库数）')
+  assert.deepEqual(await modal.locator('.t-dialog__footer button').allInnerTexts(),['取消','确认出库'])
+}
+async function reviewIssue(){
+  await page.setViewportSize({width:1745,height:860})
+  await ready()
+  await openDetail()
+  const modal=el(dialog)
+  await panel.locator('[data-issue="装点猫中心仓"]').click()
+  await checkIssueSource('装点猫中心仓','已购买',[8,2,6])
+  await dialogShot('issue-location')
+  const productLayout=await modal.evaluate(root=>{
+    const text=root.querySelector('.sku-spec-id'),suffix=root.querySelector('#issue-limit')
+    const icon=text.querySelector('button').getBoundingClientRect(), id=text.getBoundingClientRect()
+    const field=suffix.closest('.t-input').querySelector('input')
+    const secondary=getComputedStyle(root.querySelector('.address-line'))
+    const secondaryFont=[secondary.fontSize,secondary.color]
+    const fonts=[text,text.parentElement,suffix].map(n=>[getComputedStyle(n).fontSize,getComputedStyle(n).color])
+    return {center:Math.abs(icon.top+icon.height/2-id.top-id.height/2),secondaryFont,fonts,
+      gap:suffix.getBoundingClientRect().left-field.getBoundingClientRect().right,
+      editable:suffix.isContentEditable,describedBy:field.getAttribute('aria-describedby')}
+  })
+  assert.ok(productLayout.center<1 && productLayout.gap>=-1 && !productLayout.editable,JSON.stringify(productLayout))
+  assert.deepEqual(productLayout.fonts,Array(3).fill(productLayout.secondaryFont))
+  assert.equal(productLayout.describedBy,'issue-limit')
+  assert.equal(await modal.getByRole('textbox',{name:'出库数量'}).getAttribute('inputmode'),'numeric')
+  await modal.getByRole('button',{name:'复制规格 ID '+firstId}).click()
+  assert.equal(await copied(),firstId)
+  const input=modal.getByPlaceholder('请输入出库数量')
+  for (const invalid of ['0','01','-3','0.5','1.5','1e2','abc',' 3 ']){
+    await input.fill(invalid)
+    assert.equal(await input.inputValue(),'',invalid)
+  }
+  await input.pressSequentially('10')
+  assert.equal(await input.inputValue(),'10')
+  assert.ok(await modal.getByRole('button',{name:'确认出库'}).isDisabled())
+  await input.fill('6')
+  await input.fill('6.5')
+  assert.equal(await input.inputValue(),'6')
+  await preview([[8,2]])
+  const note=modal.getByPlaceholder('请输入备注',{exact:true})
+  const count=modal.locator('.t-textarea__limit')
+  assert.equal(await note.getAttribute('maxlength'),'200')
+  assert.equal(await count.textContent(),'0/200')
+  const height=(await note.boundingBox()).height
+  const sample='出库前请核对商品规格和数量。'.repeat(15).slice(0,200)
+  await note.focus()
+  await page.keyboard.insertText(sample+'多余内容')
+  await settle()
+  assert.equal(await note.inputValue(),sample)
+  assert.equal(await count.textContent(),'200/200')
+  assert.ok((await note.boundingBox()).height>height)
+  assert.ok(await modal.evaluate(root=>{
+    const text=root.querySelector('textarea')
+    const area=text.getBoundingClientRect(),count=root.querySelector('.t-textarea__limit').getBoundingClientRect()
+    return text.scrollHeight<=text.clientHeight+1 && count.top>=area.bottom-parseFloat(getComputedStyle(text).paddingBottom) &&
+      count.right<=area.right && count.bottom<=area.bottom && root.querySelector('.t-dialog__footer').getBoundingClientRect().bottom<=innerHeight
+  }))
+  await click(dialog,'取消')
+  await modal.waitFor({state:'hidden'})
+  await assertSums([35,5,30])
+  await panel.locator('[data-issue="福建石材厂仓库"]').last().click()
+  await checkIssueSource('福建石材厂仓库','未购买 · 福建石材厂',[20,2,18])
+  await dialogShot('issue-supplier')
+  await fill(1)
+  await submit('确认出库')
+  await checkParts('福建石材厂仓库',[['已购买',5,1,4],['未购买 · 福建石材厂',19,2,17]])
+  await assertSums([34,5,29])
+  assert.deepEqual(errors,[])
+  console.log('OK: fixed issue location, purchase balance, secondary ID and copy, positive integer and limit, 200-character note, cancellation and issue')
+}
 async function reviewDistribution(){
   const sums=[[35,5,30],[8,2,6],[2,0,2],[25,3,22]]
   await page.setViewportSize({width:1425,height:860})
@@ -1439,10 +1524,7 @@ async function reviewDistribution(){
   assert.match(await panel.locator('[data-address]').innerText(),/南安市/)
   await detailShot('distribution-supplier')
   await panel.locator('[data-issue="福建石材厂仓库"]').last().click()
-  await el(dialog).getByText('出库',{exact:true}).waitFor()
-  const selected=el(dialog+' .source-choice.selected .source-grid')
-  assert.deepEqual(await selected.locator(':scope > span').evaluateAll(cells=>cells.map(cell=>cell.textContent)),
-    ['福建石材厂仓库','非装点猫自有福建石材厂','20','2','18'])
+  await checkIssueSource('福建石材厂仓库','未购买 · 福建石材厂',[20,2,18])
   await click(dialog,'取消')
   await el(dialog).waitFor({state:'hidden'})
   await assertSums([35,5,30])
@@ -1493,7 +1575,7 @@ async function reviewDistribution(){
     'move contacts below the address on narrow screens')
   await detailShot('distribution-narrow')
   await panel.locator('[data-issue="泉州旗舰店"]').click()
-  await el(dialog).getByText('总库存 2，已锁定 0，可出库 2',{exact:true}).waitFor()
+  await checkIssueSource('泉州旗舰店','已购买',[2,0,2])
   await click(dialog,'取消')
   await el(dialog).waitFor({state:'hidden'})
   for (const row of await panel.locator('[data-part-of]').all()){
@@ -1504,9 +1586,9 @@ async function reviewDistribution(){
   // Only the purchased balance becomes fully locked; the supplier balance stays transferable.
   const issues=panel.locator('[data-issue="福建石材厂仓库"]')
   await issues.first().click()
-  await el(dialog+' .source-choice.selected').getByText('装点猫自有',{exact:true}).waitFor()
+  await checkIssueSource('福建石材厂仓库','已购买',[5,1,4])
   await fill(4)
-  await submit()
+  await submit('确认出库')
   await checkParts('福建石材厂仓库',[['已购买',1,1,0],['未购买 · 福建石材厂',20,2,18]])
   await checkSiteColumns()
   const twins=panel.locator('[data-transfer="福建石材厂仓库"]')
@@ -1659,7 +1741,7 @@ async function reviewReceipts(){
   await detailAction('出库')
   await source(1)
   await fill(2)
-  await submit()
+  await submit('确认出库')
   await assertSums([4,0,4])
   await switchTo('history')
   assert.deepEqual(await dataRows('[data-type]'),['出库','库存类型变更','入库','入库','入库'])
@@ -1672,8 +1754,10 @@ try {
   const transfersOnly=process.argv.includes('--transfers')
   const detailsOnly=process.argv.includes('--details')
   const operationsOnly=process.argv.includes('--operations')
-  const full=!narrowOnly&&!detailsOnly&&!operationsOnly&&!transfersOnly
+  const issueOnly=process.argv.includes('--issue')
+  const full=!narrowOnly&&!detailsOnly&&!operationsOnly&&!transfersOnly&&!issueOnly
   if(full) await reviewLists()
+  if(full||issueOnly) await reviewIssue()
   if(full||detailsOnly||narrowOnly) await reviewNarrowDetail()
   if(full||detailsOnly) {
     await reviewDetails()

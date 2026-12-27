@@ -14,6 +14,7 @@ import type { Sku } from './stock'
 import type { Position } from './detail'
 import { transferLimit, transferPreview, transferStock } from './transfer'
 import { useTransferLocation } from './transferLocation'
+import { guardQuantity, positiveQuantity } from './positiveQuantity'
 import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
 
@@ -27,11 +28,10 @@ const confirming=ref(false)
 const reviewAction=operationConfirmation('调拨')
 const limit=computed(()=>transferLimit(props.product,props.source))
 const amount=computed(()=>Number(draft.quantity))
-const positive=/^[1-9]\d*$/
 const errors=computed(()=>{
   const result={...locationErrors.value}
   if (!draft.quantity) result.quantity='请输入调拨数量'
-  else if (!positive.test(draft.quantity)) result.quantity='请输入大于 0 的整数'
+  else if (!positiveQuantity.test(draft.quantity)) result.quantity='请输入大于 0 的整数'
   else if (!Number.isSafeInteger(amount.value) || amount.value>limit.value)
     result.quantity='超过可调拨数量'
   return result
@@ -43,12 +43,6 @@ const result=computed(()=>{
 function feedback(field:keyof typeof draft) {
   const message=attempted.value && errors.value[field]
   return fieldFeedback(!!message,message||'')
-}
-// Reject an invalid edit as a whole. Pasting -2 or 1.5 must never turn into 2 or 15.
-function guardQuantity(event:Event) {
-  const input=event.target
-  if (!(input instanceof HTMLInputElement) || !input.value || positive.test(input.value)) return
-  input.value=draft.quantity
 }
 function review() {
   attempted.value=true
@@ -117,7 +111,7 @@ async function complete() {
       </t-form-item>
     </template>
     <t-form-item label="调拨数量" name="quantity" required-mark v-bind="feedback('quantity')">
-      <div class="transfer-field" @input.capture="guardQuantity">
+      <div class="transfer-field" @input.capture="guardQuantity($event,draft.quantity)">
         <t-input v-model="draft.quantity" placeholder="请输入调拨数量" clearable
           :status="feedback('quantity').status"
           :input-props="{inputmode:'numeric','aria-describedby':'transfer-limit'}">

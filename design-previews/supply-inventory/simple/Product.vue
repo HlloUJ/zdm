@@ -11,7 +11,7 @@ defineProps<{p:Pick<Sku,'id'|'name'|'spec'|'image'|'kind'|'productId'|'specId'>;
       <div v-if="p.productId && !details" class="sku-code stock-id" :data-product-id="p.productId">
         商品ID：<span class="stock-id-value">{{p.productId}}<ProductIdCopy kind="商品" :value="p.productId" /></span>
       </div>
-      <div v-else-if="p.specId && details" class="sku-code">{{p.spec}} · 规格ID：{{p.specId}}<ProductIdCopy kind="规格" :value="p.specId"/></div>
+      <div v-else-if="p.specId && details" class="sku-code">{{p.spec}} · <span class="sku-spec-id">规格ID：{{p.specId}}<ProductIdCopy kind="规格" :value="p.specId"/></span></div>
       <div v-else class="sku-code">{{compact?p.spec:(details ? p.spec : p.kind)+' · '+p.id}}</div>
     </div>
   </div>

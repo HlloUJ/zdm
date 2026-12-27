@@ -84,6 +84,14 @@
       960,
       1379
     ],
+    "issue-location": [
+      1745,
+      860
+    ],
+    "issue-supplier": [
+      1745,
+      860
+    ],
     "detail-639": [
       639,
       1240
@@ -202,6 +210,8 @@
     "list-finished",
     "list-parts",
     "list-narrow",
+    "issue-location",
+    "issue-supplier",
     "detail-639",
     "detail-01",
     "distribution-hover",

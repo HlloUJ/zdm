@@ -60,7 +60,9 @@
 - 左侧每项显示总库存、存放地数和明细数。悬停可查看锁定库存和可售库存。各项按全部页面统计，同一地点、购买状态和供货方的重复入库合并为一条明细。地点合计行不计入明细数。
 - 岩板圆餐桌共有 3 处存放地、4 条明细。顶部概况、地点明细和调拨弹框共用购买状态标识，绿色圆勾表示已购买，蓝色虚线空圆表示未购买。福建石材厂仓库分别列出已购买 5、未购买 20。下方只显示三个汇总数字，依次为总库存 25、锁定库存 3、可售库存 22。若有[多家供货方存放在同一地点](review/distribution-composition.png)，各方的库存、锁定和可售数量也会分别列出。每张卡的下半部分按明细展示购买状态、供货方、总库存、锁定库存、可售库存以及调拨和出库入口。只有一条明细时直接显示库存数字，不重复显示汇总。
 - [调拨后多个地点的明细](review/distribution-transfer.png)按存储地点分卡展示。卡片默认白底，三列数量右对齐，调拨和出库与各自的明细同行。同一地点有多条明细时，卡片底部用一条连续的短虚线横跨三列数量，线下的汇总数字放大加粗。
-- [每条库存明细](review/detail-01.png)右侧按「调拨」「出库」的顺序并排显示两个操作，悬停时文字变色。地点名称行和合计行不显示操作。「调拨」带入该条明细的地点、购买状态、供货方和可调拨数量。「出库」打开原有出库弹框并预选该条明细。两项操作都以该条明细的未锁定数量为限，全部锁定时两个入口均置灰。
+- [每条库存明细](review/detail-01.png)右侧按「调拨」「出库」的顺序并排显示两个操作，悬停时文字变色。地点名称行和合计行不显示操作。「调拨」带入该条明细的地点、购买状态、供货方和可调拨数量。从明细点击「出库」时，地点和库存信息只读。两项操作都以该条明细的未锁定数量为限，全部锁定时两个入口均置灰。
+- 从[装点猫中心仓出库](review/issue-location.png)时，弹框直接展示存储地点、地址、联系人、联系方式和所选库存。地点下有多条库存时，按所选明细核对购买状态、供货方、总库存、锁定库存和可售库存。例如[福建石材厂仓库的未购买明细](review/issue-supplier.png)总库存为 20，已锁定 2，可出库 18。若从[详情顶部出库](review/issue.png)，仍可选择库存来源。
+- 出库数量只接受正整数。选定来源后，数量框右侧显示只读的可出库数。备注可选，自动增高并显示字数，最多 200 个字符。点击「确认出库」扣减所选明细的模拟库存。
 - 福建石材厂仓库的已购买库存锁定 1 张，最多可调拨 4 张。未购买库存锁定 2 张，最多可调拨 18 张。点击未购买明细右侧的「调拨」，在[调拨库存](review/transfer-preview.png)中选「装点猫仓库」和「装点猫中心仓」。调入地点沿用入库选项，可选择还没有该规格库存的仓库、门店、供应商或租户。选择「其他」可[填写省市区及详细地址](review/transfer-manual.png)。调入地点不能与调出地点相同。
 - 数量框只接受正整数，右侧显示只读的可调拨数。输入数量后表单高度保持不变。填 19 后点「确认调拨」可在数量框下方看到[「超过可调拨数量」](review/transfer-invalid.png)。改填 3 后点「确认调拨」，进入[二次确认](review/transfer-confirm.png)。取消会回到原表单，保留所选地点和数量。点击「确认调拨」后，福建石材厂仓库由 25 张变为 22 张，装点猫中心仓由 8 张变为 11 张。总库存仍为 35 张，购买状态、供货方和订单锁定不变。在「库存变动记录」筛选「调拨」可以分别查看两个地点的扣减与增加。
 - 每个存储地点只显示一次地址和联系信息。鼠标移到地点名称、地址、联系信息、购买明细或汇总数字时，卡片保持白底，[仅当前卡片浮现轻微阴影](review/distribution-hover.png)，移开后阴影消失。联系人取自该地点的模拟资料，与供货方、订单负责人无关。联系人和联系方式缺失时，对应字段显示「-」。通过上方的「锁定订单」和「库存变动记录」查看或筛选对应数据，返回库存分布时保留分类、页码和每页条数。
@@ -70,7 +72,7 @@
 
 ## 预览源码与复现
 
-列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 管理地点卡片和分页，LocationCard.vue 使用 TDesign Card 展示单个地点的库存，LocationAddress.vue 和 SiteComposition.vue 分别展示地点资料和购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更使用 StockOperation.vue。出库和调拨共用 positiveQuantity.ts 的正整数输入校验。TransferPreview.vue 使用 transferLocation.ts 中的地点选项，transfer.ts 仅在二次确认后更新模拟库存。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供地点联系人、锁定订单和订单负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，distribution.ts 按存放位置汇总库存。DistributionSummary.vue 展示四项汇总，DistributionTable.vue 管理地点卡片和分页，LocationCard.vue 使用 TDesign Card 展示单个地点的库存，LocationAddress.vue 和 SiteComposition.vue 分别展示地点资料和购买明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 
