@@ -6,7 +6,7 @@ import { external, own, positions, preview, save, unheld,
   type Change, type Operation, type Request, type Sku } from './stock'
 import Product from './Product.vue'
 
-const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>}>()
+const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; sourceKey?:string}>()
 const emit=defineEmits<{close:[];done:[p:Sku,change:Change]}>()
 const conversion=props.action==='库存类型变更'
 const label=conversion?'变更数量':props.action+'数量'
@@ -23,8 +23,10 @@ const choices=stock.map((b,index)=>({
   value:index, disabled:!unheld(b),
   label:[b.warehouse,b.stockType,b.provider,limitLabel+' '+unheld(b)].filter(Boolean).join(' · '),
 }))
+const initialSource=props.sourceKey!==undefined ? props.p.bins[Number(props.sourceKey)] :
+  possible.length===1 ? possible[0] : undefined
 const fields=reactive({provider:'',quantity:'',note:'',
-  index:possible.length===1 ? stock.indexOf(possible[0]) : -1})
+  index:initialSource ? stock.indexOf(initialSource) : -1})
 const source=computed(()=>stock[fields.index])
 const target=computed(()=>source.value?.stockType===own?external:own)
 const needsProvider=computed(()=>conversion && source.value && target.value===external)

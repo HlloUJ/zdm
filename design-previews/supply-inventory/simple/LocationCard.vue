@@ -8,15 +8,15 @@ import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 
 const props=defineProps<{site:SiteBalance}>()
-defineEmits<{transfer:[position:Position]}>()
+defineEmits<{transfer:[position:Position]; issue:[position:Position]}>()
 const multiple=computed(()=>props.site.rows.length>1)
 const measures=[
   {key:'total',field:'total',label:'总库存'},
   {key:'locked',field:'locked',label:'锁定库存'},
   {key:'available',field:'sale',label:'可售库存'},
 ] as const
-function transferLabel(position:Position) {
-  return ['调拨',position.warehouse,purchaseLabel(position.stockType),position.provider].filter(Boolean).join(' · ')
+function actionLabel(action:string,position:Position) {
+  return [action,position.warehouse,purchaseLabel(position.stockType),position.provider].filter(Boolean).join(' · ')
 }
 </script>
 
@@ -42,11 +42,18 @@ function transferLabel(position:Position) {
                 :class="{'detail-zero':m.key==='available' && !position.available}">{{position[m.key]}}</span>
             </td>
             <td>
-              <t-link :theme="buttonTheme('preview')" hover="color" href="#"
-                :data-transfer="site.warehouse" :data-source="position.key"
-                :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
-                :aria-label="transferLabel(position)" :title="!position.available?'该明细没有可调拨库存':undefined"
-                @click.prevent="$emit('transfer',position)">调拨</t-link>
+              <t-space align="center">
+                <t-link :theme="buttonTheme('preview')" hover="color" href="#"
+                  :data-transfer="site.warehouse" :data-source="position.key"
+                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
+                  :aria-label="actionLabel('调拨',position)" :title="!position.available?'该明细没有可调拨库存':undefined"
+                  @click.prevent="$emit('transfer',position)">调拨</t-link>
+                <t-link :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-issue="site.warehouse" :data-source="position.key"
+                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
+                  :aria-label="actionLabel('出库',position)" :title="!position.available?'该明细没有可出库库存':undefined"
+                  @click.prevent="$emit('issue',position)">出库</t-link>
+              </t-space>
             </td>
           </tr>
         </tbody>
@@ -78,10 +85,10 @@ table {
   font-variant-numeric:tabular-nums;
 }
 .measure { width:clamp(110px,16cqi,180px); }
-.action { width:clamp(68px,9cqi,108px); }
+.action { width:clamp(108px,12cqi,144px); }
 td, th { padding:0; vertical-align:middle; text-align:right; }
 td:first-child { text-align:left; padding-inline-end:var(--td-comp-paddingLR-s); }
-td:last-child { text-align:center; }
+td:last-child { text-align:center; white-space:nowrap; }
 .amount .detail-secondary { margin-inline-end:var(--td-comp-margin-s); }
 .site-subtotal .amount, table:not(.site-multiple) .amount {
   font:var(--td-font-title-medium);
@@ -95,8 +102,8 @@ td:last-child { text-align:center; }
 @container (max-width:640px) {
   .site-card :deep(.t-card__body) { padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l); }
   .site-balances { margin-block-start:var(--td-comp-margin-s); padding-block-start:var(--td-comp-paddingTB-s); }
-  .measure { width:clamp(56px,16cqi,96px); }
-  .action { width:clamp(44px,12cqi,70px); }
+  .measure { width:clamp(54px,14cqi,96px); }
+  .action { width:clamp(88px,17cqi,108px); }
   .amount .detail-secondary { display:block; margin-inline-end:0; margin-block-end:var(--td-comp-margin-xs); }
 }
 </style>

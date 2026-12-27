@@ -9,7 +9,7 @@ import { distribution, type LocationScope } from './distribution'
 import type { Position } from './detail'
 
 defineProps<{compact:boolean; narrow:boolean}>()
-const { info, selectedLocation, panel, panelWidth } = useWorkspace()
+const { info, selectedLocation, panel, panelWidth, issue } = useWorkspace()
 const groups=computed(()=>distribution(info.value.positions))
 const selected=computed(()=>groups.value.find(group=>group.name===selectedLocation.value)!)
 const page=computed(()=>{
@@ -42,7 +42,7 @@ const side=computed(()=>Math.max(178,Math.min(252,Math.round(panelWidth.value*0.
   <div class="detail-list distribution" ref="container" :style="{'--summary-width':side+'px'}">
     <DistributionSummary :items="groups" :selected="selectedLocation" @select="choose"/>
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
-      <LocationCard v-for="site in page" :key="site.warehouse" :site="site" @transfer="transfer=$event"/>
+      <LocationCard v-for="site in page" :key="site.warehouse" :site="site" @transfer="transfer=$event" @issue="issue"/>
       <TCard v-if="!page.length" :bordered="false">
         <t-empty :description="selectedLocation==='总体汇总'?'该规格暂无库存':selectedLocation+'暂无库存'"/>
       </TCard>

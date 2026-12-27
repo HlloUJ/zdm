@@ -33,7 +33,7 @@ const errors=computed(()=>{
   if (!draft.quantity) result.quantity='请输入调拨数量'
   else if (!positive.test(draft.quantity)) result.quantity='请输入大于 0 的整数'
   else if (!Number.isSafeInteger(amount.value) || amount.value>limit.value)
-    result.quantity='所选明细最多可调拨 '+limit.value+' '+props.product.unit+'，请减少数量'
+    result.quantity='超过可调拨数量'
   return result
 })
 const result=computed(()=>{
