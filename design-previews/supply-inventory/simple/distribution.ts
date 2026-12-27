@@ -10,8 +10,7 @@ function sum(rows:Balance[]):Balance {
   }),{total:0,locked:0,available:0})
 }
 
-// Keep the original positions for exact order and movement links. A shared address
-// must stay on one page even if it has multiple providers or both purchase states.
+// Keep a site and all its purchase lines together on the same page.
 function bySite(positions:Position[]){
   const sites=new Map<string,Position[]>()
   for(const row of positions){

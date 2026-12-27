@@ -84,10 +84,6 @@
       1745,
       873
     ],
-    "detail-address": [
-      1745,
-      860
-    ],
     "detail-narrow": [
       960,
       875
@@ -142,13 +138,17 @@
     ],
     "distribution-mixed": [
       1745,
-      1134
+      1124
     ],
     "distribution-composition": [
       1745,
-      1043
+      1037
     ],
     "parts-receipt": [
+      1745,
+      860
+    ],
+    "detail-address": [
       1745,
       860
     ]
@@ -162,7 +162,6 @@
     "detail-01-orders",
     "detail-01-history",
     "detail-parts",
-    "detail-address",
     "detail-narrow",
     "distribution-summary",
     "distribution-supplier",
@@ -178,6 +177,7 @@
     "receipt-separate",
     "distribution-mixed",
     "distribution-composition",
-    "parts-receipt"
+    "parts-receipt",
+    "detail-address"
   ]
 }

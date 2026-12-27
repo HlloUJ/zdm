@@ -1,6 +1,6 @@
 import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
-import { describe, type Position } from './detail'
+import { describe } from './detail'
 import { external, stockTypes, type Sku, type Bin, type Change } from './stock'
 import { locationScopes, type LocationScope } from './distribution'
 
@@ -22,7 +22,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const info = computed(()=>describe(props.product))
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
   const selectedLocation=ref<LocationScope>(locationScopes[0])
-  // Remember each category's page when navigating to a linked order or movement.
+  // Preserve the selected page per category when switching tabs.
   const locations=reactive(Object.fromEntries(locationScopes.map(name=>[name,newPanel()])))
   const panels=reactive({orders:newPanel(),history:newPanel()})
   const panelFor=(section:Section)=>section==='locations' ? locations[selectedLocation.value] : panels[section]
@@ -50,11 +50,6 @@ export function createWorkspace(props:{product:Sku;section?:string},
     state.applied={...draft}
     state.current=1
   }
-  function lookUp(position:Position|Pick<Position,'warehouse'>,to:'orders'|'history') {
-    const {warehouse}=position
-    apply('stockType' in position ? {warehouse,stockType:position.stockType,provider:position.provider} : {warehouse},to)
-    show(to)
-  }
   watch(()=>props.product.history.length,()=>{
     // A confirmed operation should be visible even after a previous day or site filter.
     apply({},'history')
@@ -64,7 +59,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   function reset() {
     apply({})
   }
-  return { active, info, panel, filters, scope, matches, apply, reset, show, lookUp, panelWidth, selectedLocation }
+  return { active, info, panel, filters, scope, matches, apply, reset, show, panelWidth, selectedLocation }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!
