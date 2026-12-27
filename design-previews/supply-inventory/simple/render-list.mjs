@@ -309,26 +309,37 @@ async function checkSiteColumns() {
     if(!status) return !action
     const sale=Number(row.querySelector('[data-part-sale],[data-site-sale]').textContent)
     return action?.dataset.source===status.dataset.purchase &&
-      action.dataset.transfer===(status.dataset.partOf||status.closest('[data-site]').dataset.site) &&
+      action.dataset.transfer===status.dataset.partOf &&
       action.ariaDisabled===String(!sale) && action.hasAttribute('href')===!!sale
   })),'each transfer must belong to the balance on that row')
-  assert.equal(await panel.locator('tr.site-main + tr.site-info td[colspan="5"] [data-address]:visible').count(),sites.length)
+  assert.equal(await panel.locator('tr.site-main td[colspan="5"] [data-address]:visible').count(),sites.length)
+  assert.equal(await panel.locator('tr.site-main + tr.site-line [data-purchase]').count(),sites.length)
+  assert.equal(await panel.locator('tr.site-main [data-purchase],tr.site-main [data-transfer]').count(),0)
   assert.equal(await panel.locator('[data-site-contact]:visible').count(),sites.length)
   assert.equal(await panel.locator('[data-site-phone]:visible').count(),sites.length)
+  await checkSiteLayout()
+}
+async function checkSiteLayout() {
   const layout=await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.map(node=>{
-    const site=node.closest('tr').previousElementSibling.querySelector('[data-site]')
+    const site=node.querySelector('[data-site]')
+    const line=node.closest('tr').nextElementSibling
+    const purchase=line.querySelector('[data-purchase]')
     const title=site.querySelector('.detail-site-name').getBoundingClientRect()
     const address=node.querySelector('[data-address]').getBoundingClientRect()
     const reference=getComputedStyle(node.closest('.detail-record').querySelector('.detail-ids'))
     const fields=node.querySelectorAll('[data-address],[data-site-contact],[data-site-phone]')
-    return node.dataset.siteInfo===site.dataset.site && Math.abs(address.left-title.left)<1 && address.top>=title.bottom &&
+    const inline=field=>field.getBoundingClientRect().top<title.bottom
+    return node.dataset.siteInfo===site.dataset.site && address.left>=title.right && address.top<title.bottom &&
+      (innerWidth<1745 || Array.from(fields).every(inline)) &&
+      purchase?.dataset.partOf===site.dataset.site && line.getBoundingClientRect().top>=node.getBoundingClientRect().bottom &&
+      line.cells.length===5 && line.querySelector('[data-transfer]')?.dataset.source===purchase.dataset.purchase &&
       Array.from(fields).every(field=>{
         const style=getComputedStyle(field)
         return field.innerText.trim() && style.fontSize===reference.fontSize && style.color===reference.color &&
           field.scrollWidth<=field.clientWidth+1 && field.scrollHeight<=field.clientHeight+1
       })
   }))
-  assert.ok(layout.every(Boolean),'site information must use secondary text and align below the site name')
+  assert.ok(layout.length && layout.every(Boolean),'address follows the site name, then the balance and transfer share the next row')
 }
 async function checkDistribution(names,sums) {
   assert.deepEqual(await panel.locator('[data-group]').evaluateAll(nodes=>nodes.map(n=>n.dataset.group)),scopeNames)
@@ -354,16 +365,15 @@ async function checkSiteHover(name) {
     'single and multi-line locations must both start without shading')
   const main=name?rows.filter({has:el('[data-site="'+name+'"]')}):table.locator('.site-main').first()
   const start=await main.evaluate(tr=>tr.sectionRowIndex)
-  const info=rows.nth(start+1)
-  const targets=[main.locator('[data-site]'),info.locator('[data-address]'),info.locator('[data-site-phone]')]
-  const lines=name?await table.locator('[data-part-of="'+name+'"]').all():[]
-  const count=name?3+lines.length:2
-  if (name) {
-    assert.ok(lines.length>1)
-    targets.push(...lines,table.locator('tr[data-subtotal-of="'+name+'"] [data-site-total]'))
-  } else targets.push(main.locator('[data-site-total]'))
-  const actions=name?table.locator('[data-transfer="'+name+'"]'):main.locator('[data-transfer]')
-  assert.equal(await actions.count(),name?lines.length:1)
+  const warehouse=await main.locator('[data-site]').getAttribute('data-site')
+  const lines=await table.locator('[data-part-of="'+warehouse+'"]').all()
+  if(name) assert.ok(lines.length>1)
+  else assert.equal(lines.length,1)
+  const count=1+lines.length+(lines.length>1?1:0)
+  const targets=[main.locator('[data-site]'),main.locator('[data-address]'),main.locator('[data-site-contact]'),
+    main.locator('[data-site-phone]'),...lines,rows.nth(start+count-1).locator('[data-site-total]')]
+  const actions=table.locator('[data-transfer="'+warehouse+'"]')
+  assert.equal(await actions.count(),lines.length)
   targets.push(...await actions.all())
   for (const target of targets) {
     await target.hover()
@@ -422,7 +432,7 @@ async function checkParts(name,expected) {
   assert.equal(await subtotal.locator('[data-transfer]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))
   assert.equal(await subtotal.evaluate(row=>row.previousElementSibling.querySelector('[data-part-of]')?.dataset.partOf),name)
-  assert.equal(await subtotal.evaluate(row=>row.rowIndex)-await site.evaluate(row=>row.rowIndex),parts.length+2)
+  assert.equal(await subtotal.evaluate(row=>row.rowIndex)-await site.evaluate(row=>row.rowIndex),parts.length+1)
   const totals=await subtotal.evaluate(row=>
     ['total','locked','sale'].map(field=>Number(row.querySelector('[data-site-'+field+']').textContent)))
   assert.deepEqual(totals,[1,2,3].map(i=>parts.reduce((n,p)=>n+p[i],0)))
@@ -495,7 +505,7 @@ async function checkView(section) {
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')
     assert.equal(await panel.locator('input,.filter-actions,.zdm-standard-query,form').count(),0)
     assert.equal(await panel.locator('[data-site]').count(),3)
-    assert.equal(await panel.locator('tbody tr').count(),9)
+    assert.equal(await panel.locator('tbody tr').count(),8)
     assert.equal(await panel.locator('[data-subtotal-of]').count(),1)
     assert.equal(await panel.locator('button[data-purchase],.purchase-split').count(),0)
     await checkCounts([1,1],[1,1],[1,2])
@@ -531,6 +541,7 @@ async function reviewNarrowDetail() {
   for (const width of [639,768,943,944,960,1184,1745]) {
     await page.setViewportSize({width,height:860})
     await settle()
+    await checkSiteLayout()
     if(width===639) await detailShot('detail-639')
     const view=await details.evaluate(root=>{
       const box=selector=>root.querySelector(selector).getBoundingClientRect()
@@ -1535,8 +1546,8 @@ async function reviewReceipts(){
   await split([15,24])
   await checkDistribution(['装点猫仓库','装点猫门店','供应商'],[[39,5,34],[8,2,6],[2,0,2],[29,3,26]])
   await checkCounts([1,1],[1,1],[2,3])
-  const place=panel.locator('tbody tr').filter({hasText:'洛江配件库'})
-  assert.match(await place.innerText(),/泉州五金厂.*洛江配件库[\s\S]*森木家具/)
+  const place=panel.locator('tr.site-main:has([data-site="泉州五金厂 · 洛江配件库"]) + tr.site-line')
+  assert.match(await place.locator('[data-part-of="泉州五金厂 · 洛江配件库"]').innerText(),/森木家具/)
   const storage=panel.locator('[data-site-info="泉州五金厂 · 洛江配件库"]')
   assert.match(await storage.locator('[data-address]').innerText(),/洛江区双阳街道明辉工业园/)
   assert.equal(await storage.locator('[data-site-contact]').innerText(),'王志强')

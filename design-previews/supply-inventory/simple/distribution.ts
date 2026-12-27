@@ -42,15 +42,13 @@ export type LocationSummary=ReturnType<typeof distribution>[number]
 export function displayRows(sites:SiteBalance[]) {
   return sites.flatMap(site=>{
     const grouped=site.rows.length>1
-    // Only a row that identifies one balance can start a transfer.
-    const header={key:'site-'+site.warehouse,kind:'main',site,quantity:grouped?null:site,
-      position:grouped?undefined:site.first}
-    const contact={key:'contact-'+site.warehouse,kind:'info',site}
-    if (!grouped) return [header,contact]
+    const header={key:'site-'+site.warehouse,kind:'main',site}
+    // A single balance is also the site's total. Only multiple balances need a footer.
     const lines=site.rows.map(position=>({
-      key:'item-'+position.key,kind:'line',site,position,quantity:position,
+      key:'item-'+position.key,kind:'line',site,position,quantity:position,isPart:grouped,
     }))
+    if (!grouped) return [header,...lines]
     const subtotal={key:'subtotal-'+site.warehouse,kind:'subtotal',site,quantity:site}
-    return [header,contact,...lines,subtotal]
+    return [header,...lines,subtotal]
   })
 }

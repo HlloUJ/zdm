@@ -3,7 +3,6 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { Text as TText, type PageInfo, type PrimaryTableCol, type TableProps } from 'tdesign-vue-next'
 import { AdminListPage } from '@/components/foundation'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
-import { lookup } from '../receipt/locations'
 import DistributionSummary from './DistributionSummary.vue'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
@@ -69,7 +68,7 @@ const table=computed<TableProps>(()=>({
   onRowMouseleave:()=>{ hoveredSite.value='' },
   rowAttributes:({row})=>row.kind==='subtotal'
     ? {'data-subtotal-of':row.site.warehouse,'aria-label':row.site.warehouse+'库存汇总'} : {},
-  rowspanAndColspan:({row,col})=>!row.quantity && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
+  rowspanAndColspan:({row,col})=>row.kind==='main' && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
   rowClassName:({row})=>'site-'+row.kind+(row.site.rows.length>1?' site-group':'')+
     (row.site.warehouse===hoveredSite.value?' site-hover':''),
   size:compact.value?'small' as const:'medium' as const,
@@ -82,26 +81,19 @@ const table=computed<TableProps>(()=>({
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
-          <LocationAddress v-if="row.kind==='info'" :position="row.site.first"/>
+          <LocationAddress v-if="row.kind==='main'" :position="row.site.first"/>
           <SiteComposition v-else-if="row.kind==='line'" :position="row.position" :data-part-of="row.site.warehouse"/>
-          <div v-else-if="row.kind==='main'" class="location-identity" :data-site="row.site.warehouse">
-            <div class="detail-site-name">{{row.site.warehouse}}</div>
-            <div v-if="lookup(row.site.first.organisation)?.tenantType" class="detail-secondary">
-              租户 · {{lookup(row.site.first.organisation)?.tenantType}}
-            </div>
-            <SiteComposition v-if="row.position" :position="row.position" class="detail-secondary"/>
-          </div>
         </template>
         <template #total="{row}">
-          <span v-if="row.kind==='line'" data-part-total>{{row.quantity.total}}</span>
+          <span v-if="row.isPart" data-part-total>{{row.quantity.total}}</span>
           <span v-else data-site-total>{{row.quantity.total}}</span>
         </template>
         <template #locked="{row}">
-          <span v-if="row.kind==='line'" data-part-locked>{{row.quantity.locked}}</span>
+          <span v-if="row.isPart" data-part-locked>{{row.quantity.locked}}</span>
           <span v-else data-site-locked>{{row.quantity.locked}}</span>
         </template>
         <template #available="{row}">
-          <span v-if="row.kind==='line'" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
+          <span v-if="row.isPart" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
           <TText v-else data-site-sale :strong="row.kind==='subtotal'" :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
         </template>
         <template #operation="{row}">
@@ -141,13 +133,9 @@ const table=computed<TableProps>(()=>({
 }
 .distribution :deep(tr.site-hover) { background-color:var(--td-bg-color-container-hover); }
 .distribution :deep(.site-main > td) { padding-block-end:0; border-bottom-color:transparent; }
-.distribution :deep(.site-info > td) { padding-block-start:var(--td-comp-paddingTB-xs); }
-.distribution :deep(.site-info:has(+ .site-line) > td) {
+.distribution :deep(.site-line > td) { padding-block-start:var(--td-comp-paddingTB-s); }
+.distribution :deep(.site-line.site-group > td) {
   padding-block-end:var(--td-comp-paddingTB-s);
-  border-bottom-color:transparent;
-}
-.distribution :deep(.site-line > td) {
-  padding-block:var(--td-comp-paddingTB-s);
   color:var(--td-text-color-secondary);
   border-bottom-color:transparent;
 }
@@ -162,6 +150,4 @@ const table=computed<TableProps>(()=>({
 }
 .distribution :deep(.site-subtotal + .site-main > td) { padding-block-start:var(--td-comp-paddingTB-l); }
 [data-part-of] { color:var(--td-text-color-primary); }
-.location-identity { display:flex; align-items:center; flex-wrap:wrap; gap:var(--td-comp-margin-xs) var(--td-comp-margin-m); }
-.detail-site-name { overflow-wrap:anywhere; }
 </style>
