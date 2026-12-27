@@ -11,7 +11,7 @@ import { listExamples } from '../simple/listData'
 import { count, locked, type Sku } from '../simple/stock'
 import ReceiptDialog from './ReceiptDialog.vue'
 import { example, scenarios } from './scenarios'
-import type { Receipt } from './locations'
+import { lookup, type Receipt } from './locations'
 
 const samples=listExamples()
 const menu=ref(pageFor(window.location.hash.split('/')[0]))
@@ -19,6 +19,7 @@ const products=computed(()=>samples.filter(p=>p.kind===menu.value.kind).slice(0,
 const history=ref<(Receipt & {id:string})[]>([])
 const total=(p:Sku)=>count(p)+history.value.reduce((n,entry)=>entry.id===p.id?n+entry.quantity:n,0)
 const latest=computed(()=>history.value.find(entry=>products.value.some(p=>p.id===entry.id)))
+const lastUnit=computed(()=>lookup(latest.value?.organisation??''))
 const lastProduct=computed(()=>products.value.find(p=>p.id===latest.value?.id))
 const selected=ref<Sku>()
 const scenario=ref('')
@@ -89,7 +90,7 @@ const columns:PrimaryTableCol[]=[
             <span>+{{latest.quantity}} {{lastProduct.unit}}</span>
             <span>{{latest.purchase}}</span><span v-if="latest.provider">供货方 · {{latest.provider}}</span>
           </t-space>
-          <div>{{[latest.place,latest.organisation,latest.site].filter(Boolean).join(' / ')}}　{{latest.address}}</div>
+          <div>{{[lastUnit?.kind??latest.place,lastUnit?.name,latest.site].filter(Boolean).join(' / ')}}　{{latest.address}}</div>
           <div v-if="latest.note">备注 · {{latest.note}}</div>
         </div>
       </main>
