@@ -85,6 +85,7 @@
               </div>
               <t-input-number
                 class="cashier-order-line__quantity"
+                :class="{ 'cashier-order-line__quantity--stock': line.spec.stock != null }"
                 data-order-control
                 :value="line.quantity"
                 :min="1"
@@ -95,10 +96,16 @@
                   || (!line.spec.allowOversell && line.quantity === line.spec.stock)
                   || (!!line.issue && !line.issue.available && !line.issue.update)"
                 size="small"
-                align="center"
+                :align="line.spec.stock == null ? 'center' : 'right'"
+                :input-props="{ ariaLabel: line.name + ' ' + line.specification + ' 数量'
+                  + (line.spec.stock == null ? '' : '，可售数 ' + line.spec.stock) }"
                 :aria-label="line.name + ' ' + line.specification + ' 数量'"
                 @change="(value: string | number) => $emit('quantity', line.id, value)"
-              />
+              >
+                <template v-if="line.spec.stock != null" #suffix>
+                  <span class="stock-suffix" aria-hidden="true">/{{ line.spec.stock }}</span>
+                </template>
+              </t-input-number>
             </div>
             <StockHint
               v-if="!line.issue && (line.kind === '成品现货' || line.kind === '配件')"
@@ -187,6 +194,18 @@ function startRowDrag(event: DragEvent, line: OrderLine) {
 </script>
 
 <style scoped>
+.cashier-order-line__pricing .cashier-order-line__quantity--stock {
+  width: calc(2 * (var(--td-comp-size-xs) + var(--td-comp-margin-xs)) + 5rem);
+}
+.stock-suffix {
+  min-inline-size: 4.5ch;
+  margin-inline-start: calc(0px - var(--td-comp-paddingLR-s));
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--td-text-color-secondary);
+  user-select: none;
+}
 .cashier-order-line:has(.stock-hint) { row-gap: var(--td-comp-margin-xs); }
-.cashier-order-line:has(.stock-hint:not(.stock-hint--over)) .cashier-order-line__product { grid-row: 1 / 3; }
+.cashier-order-line:has(.stock-hint) .cashier-order-line__product { grid-row: 1 / 3; }
 </style>

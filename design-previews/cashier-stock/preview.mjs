@@ -24,9 +24,9 @@ if (!css || !js) throw new Error('收银台预览构建缺少资源');
 const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<title>收银台 · 规格与可售数提示 · 设计稿 01</title>
+<title>收银台 · 规格与可售数提示 · 设计稿 02</title>
 <style>${String(css).replace(/<\/style/gi, '<\\/style')}</style></head>
 <body><div id="app"></div><script>${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 await mkdir(resolve(here, 'review'), { recursive: true });
 await writeFile(resolve(here, 'review/index.html'), html);
-console.log('收银台设计稿 01 → review/index.html');
+console.log('收银台设计稿 02 → review/index.html');

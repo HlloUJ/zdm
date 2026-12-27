@@ -16,7 +16,7 @@ const products: (Omit<Product, 'specs'> & { specs: Example[] })[] = [
       spec('c2', ['800 mm', '右盆'], 2100000, 0, false),
       spec('c3', ['800 mm', '中盆'], 2100000, 5, false),
       spec('c4', ['900 mm', '左盆'], 2100000, 1, false),
-      spec('c5', ['900 mm', '右盆'], 2100000, 2, true),
+      spec('c5', ['900 mm', '右盆'], 2100000, 3, true),
       spec('c6', ['900 mm', '中盆'], 2100000, 3, true),
       spec('c7', ['1000 mm', '左盆'], 2100000, 4, false),
       spec('c8', ['1000 mm', '右盆'], 2100000, 5, true),
@@ -50,8 +50,8 @@ export function makeLine(item: Spec) {
 
 export function sampleOrder() {
   const lines = catalog.flatMap(product => product.specs);
-  return (['c4', 'c5', 'f4'] as const).map((id, index) => ({
+  return (['c4', 'c5', 'f4', 'c1'] as const).map(id => ({
     ...makeLine(lines.find(item => item.id === id)!),
-    quantity: index === 0 ? 1 : 2,
+    quantity: id === 'f4' ? 2 : 1,
   }));
 }

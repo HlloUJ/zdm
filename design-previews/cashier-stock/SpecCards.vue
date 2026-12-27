@@ -31,8 +31,8 @@
           {{ spec.cents == null ? '—' : money(spec.cents) }}
         </span>
         <template v-if="spec.stock === 0">
-          <t-tag v-if="spec.allowOversell" class="stock-tag" theme="warning" size="small" variant="light">缺货</t-tag>
-          <span v-else class="stock-unavailable">不可售</span>
+          <span v-if="spec.allowOversell" class="stock-label stock-tag"><TimeIcon aria-hidden="true" />缺货</span>
+          <span v-else class="stock-label stock-unavailable"><LockOnIcon aria-hidden="true" />不可售</span>
         </template>
       </span>
     </li>
@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { CheckIcon, DragMoveIcon, MinusCircleIcon } from 'tdesign-icons-vue-next';
+import { CheckIcon, DragMoveIcon, LockOnIcon, MinusCircleIcon, TimeIcon } from 'tdesign-icons-vue-next';
 import { money, specName, type Spec } from '@/pages/order/sales/cashier/model';
 
 const props = defineProps<{
@@ -68,19 +68,32 @@ function dragHint(spec: Spec) {
 .spec-card--unavailable .cashier-specs__price { color: inherit; }
 .spec-card--unavailable .cashier-specs__image { filter: grayscale(1); opacity: .5; }
 .stock-price {
+  container: stock-price / inline-size;
   min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--td-comp-margin-xs);
   block-size: var(--td-line-height-body-small);
-  padding-inline-start: clamp(0px, 100% - 8.5em, calc(16px + var(--td-comp-margin-xxs)));
+  padding-inline-start: clamp(0px, 100% - 9.5em, calc(16px + var(--td-comp-margin-xxs)));
 }
 .stock-price .cashier-specs__amount {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stock-unavailable { flex: none; color: var(--td-text-color-secondary); }
-.stock-tag.t-tag { flex: none; color: var(--td-warning-color-7); }
+.stock-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--td-comp-margin-xxs);
+  flex: none;
+  white-space: nowrap;
+  font: var(--td-font-mark-small);
+}
+.stock-label .t-icon { width: 1.1em; height: 1.1em; }
+.stock-tag { color: var(--td-warning-color-7); }
+.stock-unavailable { color: var(--td-text-color-secondary); }
+@container stock-price (max-width: 9.25em) {
+  .stock-unavailable .t-icon { display: none; }
+}
 </style>
