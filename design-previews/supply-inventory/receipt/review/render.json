@@ -1,10 +1,26 @@
 {
   "entry": "index.html",
-  "baseline": "49d90bd5",
+  "baseline": "21715c62",
   "browser": "151.0.7922.34",
   "dpr": 1,
   "locale": "zh-CN",
   "shots": {
+    "provider-options": {
+      "width": 1184,
+      "height": 860
+    },
+    "tenant-here": {
+      "width": 1184,
+      "height": 860
+    },
+    "supplier-here": {
+      "width": 1184,
+      "height": 860
+    },
+    "different-provider": {
+      "width": 1184,
+      "height": 860
+    },
     "empty": {
       "width": 1745,
       "height": 860

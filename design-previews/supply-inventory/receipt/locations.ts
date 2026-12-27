@@ -67,5 +67,12 @@ export const siteTitles:Record<Place,string>={
   装点猫仓库:'装点猫仓库',装点猫门店:'装点猫门店',租户:'门店',供应商:'货物存放地',
 }
 export const asOptions=(values:string[])=>values.map(value=>({label:value,value}))
-export const providers=[...Object.keys(locations.供应商),...Object.keys(locations.租户)]
+// Prefix the selection key to distinguish tenants and suppliers with the same name.
+export const providerKey=(kind:'租户'|'供应商',name:string)=>kind+'/'+name
+export const providerOptions=(['供应商','租户'] as const).map(group=>({
+  group,children:Object.keys(locations[group]).map(name=>({
+    value:providerKey(group,name),label:name+'（'+group+'）',content:name,kind:group,
+  })),
+}))
+export const providers=providerOptions.flatMap(group=>group.children)
 export const isPartner=(p:string)=>p==='租户'||p==='供应商'

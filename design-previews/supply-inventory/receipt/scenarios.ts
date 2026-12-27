@@ -1,5 +1,7 @@
-import { type ReceiptDraft } from './locations'
+import { providerKey, type ReceiptDraft } from './locations'
 export const scenarios=[
+  {id:'supplier-here',label:'供应商供货并存放'},
+  {id:'tenant-here',label:'租户供货并存放'},
   {id:'warehouse',label:'装点猫仓库'},
   {id:'store',label:'装点猫门店'},
   {id:'tenant',label:'租户门店'},
@@ -10,8 +12,11 @@ export const scenarios=[
 export function example(key:string,parts:boolean):Partial<ReceiptDraft> {
   const factory=parts?'泉州五金厂':'福建石材厂'
   const own={purchase:'已购买' as const,quantity:parts?6:3}
-  const reserved={purchase:'未购买' as const,provider:factory,quantity:parts?10:5}
+  const reserved={purchase:'未购买' as const,provider:providerKey('供应商',factory),quantity:parts?10:5}
   switch(key) {
+    case 'supplier-here':return {...reserved,place:'供应商',organisation:factory,site:factory+'仓库'}
+    case 'tenant-here':return {...reserved,provider:providerKey('租户','悦居家居'),
+      place:'租户',organisation:'悦居家居',site:'泉州东海店'}
     case 'warehouse':return {...own,place:'装点猫仓库',site:'装点猫中心仓'}
     case 'store':return {...own,place:'装点猫门店',site:'泉州旗舰店'}
     case 'tenant':return {...own,place:'租户',organisation:'悦居家居',site:'泉州东海店'}

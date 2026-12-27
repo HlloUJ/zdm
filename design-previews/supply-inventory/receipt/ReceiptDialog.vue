@@ -8,7 +8,7 @@ import { chinaRegionKeys, chinaRegionOptions, getChinaRegionLabel } from '@/util
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
 import Product from '../simple/Product.vue'
 import type { Sku } from '../simple/stock'
-import { asOptions, blank, isPartner, locations, places, providers, purchaseStates, siteTitles,
+import { asOptions, blank, isPartner, locations, places, providers, providerOptions, purchaseStates, siteTitles,
   type ReceiptDraft, type Receipt } from './locations'
 
 const props=defineProps<{product:Sku;total:number;initial?:Partial<ReceiptDraft>}>()
@@ -23,7 +23,19 @@ onBeforeUnmount(()=>compact.removeEventListener('change',resize))
 const notPurchased=computed(()=>draft.purchase==='未购买')
 const partner=computed(()=>isPartner(draft.place))
 const groups=computed<Record<string, Record<string, string>>>(()=>draft.place?locations[draft.place]:{})
-const organisations=computed(()=>asOptions(Object.keys(groups.value)))
+const provider=computed(()=>notPurchased.value?providers.find(item=>item.value===draft.provider):undefined)
+const providerQuery=ref('')
+const providerOpen=ref(false)
+const visibleProviders=computed(()=>providerOptions.filter(option=>
+  option.children.some(item=>item.label.includes(providerQuery.value))
+))
+const linkedName=computed(()=>provider.value?.kind===draft.place?provider.value.content:'')
+const organisations=computed(()=>{
+  const same=linkedName.value
+  const options=asOptions(Object.keys(groups.value).filter(name=>name!==same))
+  if(same) options.unshift({value:same,label:'同供货方'})
+  return options
+})
 const sites=computed<Record<string,string>>(()=>groups.value[draft.organisation]??{})
 const siteOptions=computed(()=>asOptions([...Object.keys(sites.value),...(partner.value?['其他']:[])]))
 const siteTitle=computed(()=>draft.place?siteTitles[draft.place]:'详细位置')
@@ -31,17 +43,26 @@ const manual=computed(()=>partner.value&&draft.site==='其他')
 const region=computed(()=>manual.value && draft.regionCode ? getChinaRegionLabel(draft.regionCode) : '')
 const knownAddress=computed(()=>sites.value[draft.site]??'')
 const address=computed(()=>manual.value ? region.value+draft.street.trim() : knownAddress.value)
-const providerOptions=asOptions(providers)
 const amount=computed(()=>Number(draft.quantity))
 const validAmount=computed(()=>Number.isSafeInteger(amount.value) && amount.value>0 && Number.isSafeInteger(props.total+amount.value))
 const showAmountError=computed(()=>!validAmount.value && (attempted.value || draft.quantity!==undefined && draft.quantity!==''))
 const siteLocked=computed(()=>!draft.place || (partner.value&&!draft.organisation))
 
-// Keep the provider independent of the organisation at the storage address.
-watch(()=>draft.purchase,()=>{draft.provider=''})
+// Reuse the counterparty only once the operator has chosen the storage category.
+watch(()=>draft.purchase,()=>{
+  draft.provider=''
+  providerOpen.value=false
+  providerQuery.value=''
+})
 watch(()=>draft.place,()=>{
-  draft.organisation=''
+  draft.organisation=linkedName.value
   draft.site=''
+})
+watch(linkedName,(name,previous)=>{
+  // Independently chosen custodians keep their addresses. A linked site must be picked again.
+  if (notPurchased.value && partner.value && (!draft.organisation || draft.organisation===previous)) {
+    draft.organisation=name
+  }
 })
 watch(()=>draft.organisation,()=>{draft.site=''})
 watch(()=>draft.site,()=>{
@@ -50,8 +71,8 @@ watch(()=>draft.site,()=>{
 })
 const errors=computed(()=>{
   const e:Partial<Record<keyof ReceiptDraft,string>>={}
-  if(!draft.purchase) e.purchase='请选择装点猫是否已购买'
-  if(notPurchased.value&&!draft.provider) e.provider='请选择供货方'
+  if(!draft.purchase) e.purchase='请选择购买状态'
+  if(notPurchased.value&&!provider.value) e.provider='请选择供货方'
   if(!draft.place) e.place='请选择存放位置'
   else if(partner.value&&!draft.organisation) e.organisation='请选择'+draft.place
   else if(!manual.value&&!knownAddress.value) e.site='请选择'+siteTitle.value
@@ -70,10 +91,10 @@ function feedback(field:keyof ReceiptDraft,hint=''){
 let saved=false
 function confirm(){
   attempted.value=true
-  const {purchase,provider,place,organisation,site,note}=draft
+  const {purchase,place,organisation,site,note}=draft
   if(saved || Object.keys(errors.value).length || !place || !purchase) return
   saved=true
-  emit('save',{purchase,provider:notPurchased.value?provider:'',place,organisation:partner.value?organisation:'',
+  emit('save',{purchase,provider:provider.value?.label??'',place,organisation:partner.value?organisation:'',
     site,address:address.value,quantity:amount.value,note:note.trim()})
 }
 </script>
@@ -82,8 +103,8 @@ function confirm(){
   <AdminFormDialog :visible="true" header="入库" :data="draft" confirm-function="save"
     :confirmation="{kind:'form',mode:'edit'}" :close-on-overlay-click="false"
     :dialog-style="{maxHeight:'calc(100vh - 96px)',display:'flex',flexDirection:'column'}"
-    width="min(684px, 94vw)" form-layout="custom" :label-width="164"
-    dialog-class-name="stock-dialog receipt-dialog" @confirm="confirm" @close="emit('close')">
+    width="min(684px, 94vw)" form-layout="custom" :label-width="120"
+    dialog-class-name="receipt-dialog" @confirm="confirm" @close="emit('close')">
     <div class="receipt-product">
       <Product :p="product" details/>
       <div class="receipt-total" aria-live="polite">
@@ -99,14 +120,15 @@ function confirm(){
       </div>
     </div>
 
-    <t-form-item label="装点猫是否已购买" name="purchase" required-mark v-bind="feedback('purchase')">
-      <t-radio-group v-model="draft.purchase" aria-label="装点猫是否已购买" data-purchase>
+    <t-form-item label="装点猫购买" name="purchase" required-mark v-bind="feedback('purchase')">
+      <t-radio-group v-model="draft.purchase" aria-label="装点猫购买" data-purchase>
         <t-radio v-for="v in purchaseStates" :key="v" :value="v">{{v}}</t-radio>
       </t-radio-group>
     </t-form-item>
     <t-form-item v-if="notPurchased" label="供货方" name="provider" required-mark
-      v-bind="feedback('provider','仅登记供货方已为装点猫单独预留的数量')">
-      <t-select v-model="draft.provider" :options="providerOptions" filterable clearable placeholder="请选择供货方"/>
+      v-bind="feedback('provider',providerOpen?'':'仅登记供货方已为装点猫单独预留的数量')">
+      <t-select data-provider v-model="draft.provider" v-model:input-value="providerQuery" :options="visibleProviders"
+        filterable clearable placeholder="请选择供货方" @popup-visible-change="providerOpen=$event"/>
     </t-form-item>
     <t-form-item label="存放位置" name="place" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="存放位置" data-place>
@@ -115,8 +137,9 @@ function confirm(){
     </t-form-item>
     <t-form-item label="详细位置" name="site" required-mark v-bind="feedback(errors.organisation?'organisation':'site')">
       <div class="receipt-place">
-        <div class="receipt-pickers">
-          <t-select v-if="partner" :key="draft.place" v-model="draft.organisation" clearable filterable
+        <div class="receipt-pickers" :class="{linked:partner&&linkedName&&draft.organisation===linkedName}">
+          <t-select v-if="partner" :key="draft.place+'-'+linkedName" v-model="draft.organisation" clearable
+            :filterable="!linkedName"
             :options="organisations" :placeholder="controlPlaceholder(draft.place,'select')" data-organisation/>
           <t-select :key="draft.place+'-'+draft.organisation" v-model="draft.site" clearable filterable
             :disabled="siteLocked" :options="siteOptions" data-site
@@ -145,7 +168,7 @@ function confirm(){
         </t-form-item>
       </div>
       <div>
-        <t-form-item label="备注" name="note" :label-width="short&&manual?68:164">
+        <t-form-item label="备注" name="note" :label-width="short&&manual?68:120">
           <t-input v-model="draft.note" clearable placeholder="请输入备注（选填）"/>
         </t-form-item>
       </div>
@@ -170,6 +193,7 @@ function confirm(){
 .receipt-total svg { color:var(--td-text-color-secondary); }
 .receipt-place { width:100%; min-width:0; }
 .receipt-pickers { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--td-comp-margin-m); }
+.receipt-pickers.linked { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
 .receipt-address {
   align-items:baseline; gap:var(--td-comp-margin-xs); margin-top:var(--td-comp-margin-s);
   color:var(--td-text-color-secondary); font:var(--td-font-body-medium); overflow-wrap:anywhere;
