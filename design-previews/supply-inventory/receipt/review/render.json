@@ -1,0 +1,45 @@
+{
+  "entry": "index.html",
+  "baseline": "49d90bd5",
+  "browser": "151.0.7922.34",
+  "dpr": 1,
+  "locale": "zh-CN",
+  "shots": {
+    "empty": {
+      "width": 1745,
+      "height": 860
+    },
+    "required": {
+      "width": 1745,
+      "height": 860
+    },
+    "warehouse": {
+      "width": 1745,
+      "height": 860
+    },
+    "store": {
+      "width": 1745,
+      "height": 860
+    },
+    "tenant": {
+      "width": 1745,
+      "height": 860
+    },
+    "supplier": {
+      "width": 1745,
+      "height": 860
+    },
+    "tenant-other": {
+      "width": 1745,
+      "height": 860
+    },
+    "manual-compact": {
+      "width": 1280,
+      "height": 720
+    },
+    "supplier-other": {
+      "width": 1107,
+      "height": 766
+    }
+  }
+}
