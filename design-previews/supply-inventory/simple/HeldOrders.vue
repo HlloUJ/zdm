@@ -10,14 +10,14 @@ import PurchaseStatus from './PurchaseStatus.vue'
 const props=defineProps<{ compact:boolean; narrow:boolean }>()
 const { info, scope }=useWorkspace()
 const fields=computed(()=>[
-  {key:'order',label:'订单',searchScope:'订单号/负责人'},
+  {key:'order',label:'订单',searchScope:'订单号'},
   selectField('warehouse','发货地点',info.value.product.warehouses),
 ])
 const orders=computed(()=>{
   const query=String(scope.value.order || '').trim().toLowerCase()
   const warehouse=scope.value.warehouse
   return info.value.orders.filter(o=>(!warehouse || o.position.warehouse===warehouse) &&
-    (!query || o.number.toLowerCase().includes(query) || o.responsible.name.includes(query)))
+    o.number.toLowerCase().includes(query))
 })
 const columns=computed<PrimaryTableCol[]>(()=>props.narrow ? [
   {colKey:'number',title:'订单号',width:180},

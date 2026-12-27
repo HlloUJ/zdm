@@ -5,15 +5,14 @@ import { ArrowRightIcon } from 'tdesign-icons-vue-next'
 import DetailList from './DetailList.vue'
 import { useWorkspace, selectField } from './detailState'
 import { displayTime } from './ledger'
-import { operations } from './stock'
+import PurchaseStatus from './PurchaseStatus.vue'
 
 const props=defineProps<{compact:boolean;narrow:boolean}>()
-const {info,panel,matches,scope,filters}=useWorkspace()
-const fields=computed(()=>[
+const {info,panel,scope}=useWorkspace()
+const fields=[
   {key:'period',label:'变动时间'},
-  selectField('type','变动类型',[...operations,'调拨']),
-  ...filters.value,
-])
+  selectField('type','变动类型',['入库','出库','调拨']),
+]
 const range=computed(()=>String(panel.value.draft.period || '').split('|').filter(Boolean))
 const recent=(days:number)=>{
   const start=new Date()
@@ -27,25 +26,27 @@ const rows=computed(()=>{
   return info.value.product.history.flatMap((change,index)=>{
     const type=change.action
     const [day,time]=displayTime(change.time).split(' ')
-    if (!matches(change) || (from && day<from) || (to && day>to) || (scope.value.type && scope.value.type!==type)) return []
+    if ((from && day<from) || (to && day>to) || (scope.value.type && scope.value.type!==type)) return []
     const provider=change.changes.find(part=>part.provider)?.provider
     return [{...change,index,day,time,type,provider,conversion:change.changes.length===2}]
   })
 })
+const notedRows=computed(()=>rows.value.filter(row=>row.note).map(row=>row.index))
 const columns=computed<PrimaryTableCol[]>(()=>[
   {colKey:'when',title:props.narrow?'时间 / 类型':'变动时间',width:props.compact?106:138},
   ...props.narrow?[]:[{colKey:'type',title:'变动类型',width:props.compact?116:140}],
   {colKey:'warehouse',title:props.narrow?'位置 / 合计':'存放位置',width:props.narrow?109:138},
-  {colKey:'party',title:'库存类型',width:props.narrow?106:120},
+  {colKey:'party',title:'装点猫购买',width:props.narrow?106:120},
   {colKey:'delta',title:'变动量',width:props.narrow?66:78},
   {colKey:'balance',title:'变动前后',width:props.narrow?84:106},
   ...props.narrow?[]:[{colKey:'site',title:'位置合计',width:106}],
-  {colKey:'operator',title:'操作人 / 备注',width:props.narrow?109:148},
+  {colKey:'operator',title:'操作人',width:props.narrow?96:106},
 ])
 </script>
 
 <template>
-  <DetailList :data="rows" :filters="fields" :columns="columns" row-key="index" :compact="compact" empty="该规格暂无库存变动记录">
+  <DetailList class="movement-list" :data="rows" :filters="fields" :columns="columns" row-key="index"
+    :expanded-row-keys="notedRows" :compact="compact" empty="该规格暂无库存变动记录">
     <template #filter-period>
       <TDateRangePicker :key="dateFormat" :value="range" value-type="YYYY-MM-DD" :presets="presets" clearable
         :format="dateFormat" :title="range.join(' 至 ')" :placeholder="['开始','结束']"
@@ -68,7 +69,9 @@ const columns=computed<PrimaryTableCol[]>(()=>[
       </div>
     </template>
     <template #party="{row}">
-      <div class="change-pair"><span v-for="part in row.changes" :key="part.stockType">{{part.stockType}}</span></div>
+      <div class="change-pair">
+        <PurchaseStatus v-for="part in row.changes" :key="part.stockType" :type="part.stockType"/>
+      </div>
     </template>
     <template #delta="{row}">
       <div class="change-pair">
@@ -90,8 +93,9 @@ const columns=computed<PrimaryTableCol[]>(()=>[
         <span v-else class="detail-secondary">不变</span>
       </span>
     </template>
-    <template #operator="{row}">
-      <div>{{row.by}}</div><div class="detail-secondary">{{row.note || '—'}}</div>
+    <template #operator="{row}">{{row.by}}</template>
+    <template #expandedRow="{row}">
+      <div class="detail-secondary" :data-change-note="row.index">备注：{{row.note}}</div>
     </template>
   </DetailList>
 </template>

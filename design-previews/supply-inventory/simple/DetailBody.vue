@@ -68,9 +68,9 @@ function switchArea(value:unknown) { show(value as Section) }
             <template v-if="width>=744" #icon><component :is="icons[item.key]"/></template>
             {{item.label}}
           </t-menu-item>
-          <template v-if="!stacked" #operations><slot name="actions"/></template>
+          <template v-if="!stacked && active!=='history'" #operations><slot name="actions"/></template>
         </THeadMenu>
-        <div v-if="stacked" class="detail-toolbar"><slot name="actions"/></div>
+        <div v-if="stacked && active!=='history'" class="detail-toolbar"><slot name="actions"/></div>
       </nav>
     </div>
     <div class="detail-workarea">

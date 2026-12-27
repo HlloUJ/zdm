@@ -1,7 +1,7 @@
 import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
 import { describe, type Position } from './detail'
-import { external, stockTypes, type Sku, type Bin, type Change } from './stock'
+import type { Sku } from './stock'
 import { locationScopes, type LocationScope } from './distribution'
 
 export const sections = [
@@ -30,22 +30,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const panelWidth = ref(1100)
   // Both the header controls and the two-column distribution need this much content width.
   const stacked = computed(()=>panelWidth.value<664)
-  const filters = computed(()=>[
-    selectField('warehouse','存放位置',props.product.warehouses),
-    selectField('stockType','库存类型',[...stockTypes]),
-    ...(panel.value.draft.stockType===external ? [selectField('provider','供货方',props.product.providers)] : []),
-  ])
   const scope = computed(()=>panel.value.applied)
-  function matches(where:Pick<Bin,'warehouse'|'stockType'|'provider'>|Change) {
-    const { warehouse,stockType,provider } = scope.value
-    if (warehouse && warehouse!==where.warehouse) return false
-    const sides='changes' in where ? where.changes : [where]
-    return sides.some(side=>(!stockType || stockType===side.stockType) &&
-      (stockType!==external || !provider || provider===side.provider))
-  }
-  watch(()=>panel.value.draft.stockType, value=>{
-    if (value!==external) delete panel.value.draft.provider
-  })
   function apply(draft=panel.value.draft,to=active.value) {
     const state=panelFor(to)
     state.draft={...draft}
@@ -53,7 +38,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
     state.current=1
   }
   watch(()=>props.product.history.length,()=>{
-    // A confirmed operation should be visible even after a previous day or site filter.
+    // Show confirmed operations even after filtering by date or movement type.
     apply({},'history')
     selectedLocation.value=locationScopes[0]
     for (const group of Object.values(locations)) group.current=1
@@ -61,7 +46,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   function reset() {
     apply({})
   }
-  return { active, info, panel, filters, scope, matches, apply, reset, show, issue, panelWidth, stacked, selectedLocation }
+  return { active, info, panel, scope, apply, reset, show, issue, panelWidth, stacked, selectedLocation }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!

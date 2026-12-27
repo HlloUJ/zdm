@@ -6,7 +6,7 @@ import { useWorkspace } from './detailState'
 
 const props=defineProps<{
   data: Record<string,unknown>[]; columns:PrimaryTableCol[]; rowKey:string; filters:ListFilter[]
-  compact?:boolean; empty:string; span?: (args:{rowIndex:number;col:{colKey?:string}})=>{rowspan?:number}
+  compact?:boolean; empty:string; expandedRowKeys?:(number|string)[]; span?: (args:{rowIndex:number;col:{colKey?:string}})=>{rowspan?:number}
 }>()
 const { panel, apply, reset, scope, panelWidth } = useWorkspace()
 const filtered=computed(()=>Object.values(scope.value).some(Boolean))
@@ -23,6 +23,7 @@ const table=computed(()=>{
     columns:props.columns, rowKey:props.rowKey, hover:true,
     size:props.compact?'small' as const:'medium' as const,
     rowspanAndColspan:props.span,
+    expandIcon:false, expandedRowKeys:props.expandedRowKeys,
     pagination:props.data.length && !smallPager.value ? pager.value : undefined,
   }
 })
