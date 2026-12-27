@@ -40,14 +40,19 @@ export const yuan = (value: number | null) => value == null ? '未记录' : mone
 export const logRate = (value: number | null) =>
   value == null ? '未记录' : Number(value.toFixed(2)) === value ? value.toFixed(2) : String(value);
 
+export function logQuery(filter: PricingLogQuery) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value != null && value !== '') query.set(key, String(value));
+  }
+  return query;
+}
+
 export function catalogPricingLogs(resource: PricingResource) {
   const endpoint = '/admin/pricing-logs/' + resource;
   return {
     list(filter: PricingLogQuery) {
-      const query = new URLSearchParams();
-      for (const [key, value] of Object.entries(filter)) {
-        if (value != null && value !== '') query.set(key, String(value));
-      }
+      const query = logQuery(filter);
       return request<{ records: PricingLogRow[]; total: number; photos?: Record<number, string> }>(endpoint + '?' + query);
     },
     detail(row: PricingLogRow) {

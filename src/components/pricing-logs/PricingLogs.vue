@@ -5,16 +5,18 @@ import type { PrimaryTableCol } from 'tdesign-vue-next';
 import { AdminDialog, AdminPagination, adminFeedback, getSafeErrorMessage } from '@/components/foundation';
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions';
 import { controlPlaceholder } from '@/utils/controlPlaceholder';
-import { catalogPricingLogs, logMinute, pricingModules, type PricingLogRow, type PricingLogDetail, type PricingResource } from '@/services/catalogPricingLogs';
+import { logMinute, type catalogPricingLogs, type PricingLogRow, type PricingLogDetail } from '@/services/catalogPricingLogs';
 import { getLoginUser } from '@/services/auth';
 import LogSubject from './LogSubject.vue';
 import ItemDetail from './ItemDetail.vue';
 
-const props = defineProps<{ resource: PricingResource }>();
+const { title, slab, api, cost = false } = defineProps<{
+  title: string;
+  slab: boolean;
+  api: ReturnType<typeof catalogPricingLogs>;
+  cost?: boolean;
+}>();
 const photos = ref<Record<number, string>>({});
-const api = catalogPricingLogs(props.resource);
-const title = pricingModules[props.resource].title;
-const slab = props.resource === 'slabs';
 const scope = slab ? '大板名称/商品ID/大板编号' : '商品名称/商品ID/规格ID';
 const drawer = ref(false);
 const loading = ref(false);
@@ -61,7 +63,7 @@ async function load() {
     if (current !== listRequest) return;
     rows.value = [];
     total.value = 0;
-    adminFeedback.error(getSafeErrorMessage(error, '定价日志加载失败'));
+    adminFeedback.error(getSafeErrorMessage(error, cost ? '成本价日志加载失败' : '定价日志加载失败'));
   } finally {
     if (current === listRequest) loading.value = false;
   }
@@ -97,6 +99,7 @@ async function openDetail(row: PricingLogRow) {
 watch(drawer, open => open ? reset() : invalidate());
 watch(getLoginUser, () => { drawer.value = false; invalidate(); });
 onBeforeUnmount(invalidate);
+defineExpose({ drawer });
 </script>
 
 <template>
@@ -144,7 +147,7 @@ onBeforeUnmount(invalidate);
   </t-drawer>
   <AdminDialog v-model:visible="detailVisible" attach="body" :header="title+'操作详情'" width="min(840px, 94vw)"
     :confirmation="{kind:'close',text:'关闭'}" confirm-function="close" :cancel-btn="null" @confirm="detailVisible=false">
-    <ItemDetail v-if="selected" :row="selected" :photo="photos[selected.productId]" />
+    <ItemDetail v-if="selected" :row="selected" :cost="cost" :photo="photos[selected.productId]" />
   </AdminDialog>
 </template>
 

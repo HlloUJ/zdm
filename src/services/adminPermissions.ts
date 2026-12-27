@@ -1,3 +1,4 @@
+import { costLinks } from './purchaseCostPages';
 import { canonicalBatchPermission } from './batchActionPermissions';
 import { productAllViewPages, supervisedProductPages } from './productAllView';
 import { canPreviewStoreOrders } from './orderPrototypePreview';
@@ -112,6 +113,16 @@ export const adminMenuEntries: AdminMenuEntry[] = [
         ],
       },
     ],
+  },
+  {
+    label: '采购管理',
+    value: 'purchasing',
+    icon: 'cart',
+    children: [{
+      label: '成本价管理',
+      value: 'purchase-cost',
+      children: costLinks.map(({ label, path, permissionPrefix }) => ({ label, path, permissionPrefix })),
+    }],
   },
   {
     label: '商品定价',
@@ -289,6 +300,7 @@ export function hasMenuPermission(user: LoginUser, prefix?: string) {
   if (/^supply-chain\.(finished-stock|accessory|slab)-pricing$/.test(prefix)) {
     return hasAnyPermission(user, ['all', 'pending', 'priced'].map(tab => prefix + '.' + tab + '.view'));
   }
+  if (costLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');
   if (supervisedProductPages.has(prefix))
     return hasAnyPermission(user, [`${prefix}.view`, `${prefix}.operation-log.view`]);
   if (prefix === 'store.bundle-management') return hasPermission(user, 'store.bundle-management.manage');

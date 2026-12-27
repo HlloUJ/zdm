@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { costLinks } from '@/services/purchaseCostPages';
 import { withPricingLogs } from '@/components/pricing-logs/providePricingLogs';
 
 import { getLoginUser, isLoggingOut } from '@/services/auth';
@@ -25,6 +26,13 @@ const router = createRouter({
       name: 'supplierSupplyTypeManagement',
       component: () => import('@/pages/supplier/supply-type/index.vue'),
     },
+    ...costLinks.map(({ path, kind, permissionPrefix }) => ({
+      path,
+      name: kind + 'PurchaseCost',
+      component: () => import('@/pages/purchase-cost/index.vue'),
+      props: { kind, permissionPrefix },
+      meta: { permissionPrefix, purchaseCost: true },
+    })),
     {
       path: '/supply-chain/finished-stock-pricing',
       name: 'finishedStockPricing',
