@@ -283,16 +283,28 @@ async function filterStockTab(section,warehouse,stockType,provider) {
 }
 async function checkSiteColumns() {
   const headers=await panel.locator('thead').first().locator('th').allInnerTexts()
-  assert.deepEqual(headers.slice(0,3),['存储地点','地址','总库存'])
-  assert.deepEqual(headers.slice(3),page.viewportSize().width===960?['锁定','可售']:['锁定库存','可售库存'])
-  assert.equal(await panel.locator('tbody a, .t-table__th-action, button[aria-label^="查看"]').count(),0)
-  const count=await panel.locator('[data-site]').count()
-  assert.equal(await panel.locator('tbody td:nth-child(2) [data-address]:visible').count(),count)
-  assert.equal(await panel.locator('.site-line [data-address]').count(),0)
-  assert.ok(await panel.locator('.site-address button').evaluateAll(buttons=>buttons.every(button=>
-    button.offsetWidth===button.offsetHeight && button.offsetWidth>0)), 'copy buttons should stay square')
-  assert.ok(await panel.locator('[data-address]').evaluateAll(nodes=>nodes.every(node=>
-    node.innerText.trim() && node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1)))
+  assert.deepEqual(headers.slice(0,2),['存储地点','总库存'])
+  assert.deepEqual(headers.slice(2),page.viewportSize().width===960?['锁定','可售']:['锁定库存','可售库存'])
+  assert.equal(await panel.locator('tbody a, tbody button, .t-table__th-action, .t-table__th-address').count(),0)
+  const sites=await panel.locator('[data-site]').evaluateAll(nodes=>nodes.map(node=>node.dataset.site))
+  assert.deepEqual(await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.map(node=>node.dataset.siteInfo)),sites)
+  assert.equal(await panel.locator('tr.site-main + tr.site-info td[colspan="4"] [data-address]:visible').count(),sites.length)
+  assert.equal(await panel.locator('[data-site-contact]:visible').count(),sites.length)
+  assert.equal(await panel.locator('[data-site-phone]:visible').count(),sites.length)
+  const layout=await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.map(node=>{
+    const site=node.closest('tr').previousElementSibling.querySelector('[data-site]')
+    const title=site.querySelector('.detail-site-name').getBoundingClientRect()
+    const address=node.querySelector('[data-address]').getBoundingClientRect()
+    const reference=getComputedStyle(node.closest('.detail-record').querySelector('.detail-ids'))
+    const fields=node.querySelectorAll('[data-address],[data-site-contact],[data-site-phone]')
+    return node.dataset.siteInfo===site.dataset.site && Math.abs(address.left-title.left)<1 && address.top>=title.bottom &&
+      Array.from(fields).every(field=>{
+        const style=getComputedStyle(field)
+        return field.innerText.trim() && style.fontSize===reference.fontSize && style.color===reference.color &&
+          field.scrollWidth<=field.clientWidth+1 && field.scrollHeight<=field.clientHeight+1
+      })
+  }))
+  assert.ok(layout.every(Boolean),'site information must use secondary text and align below the site name')
 }
 async function checkDistribution(names,sums) {
   assert.deepEqual(await panel.locator('[data-group]').evaluateAll(nodes=>nodes.map(n=>n.dataset.group)),scopeNames)
@@ -359,10 +371,12 @@ async function checkView(section) {
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')
     assert.equal(await panel.locator('input,.filter-actions,.zdm-standard-query,form').count(),0)
     assert.equal(await panel.locator('[data-site]').count(),3)
-    assert.equal(await panel.locator('tbody tr').count(),5)
+    assert.equal(await panel.locator('tbody tr').count(),8)
     assert.equal(await panel.locator('button[data-purchase],.purchase-split').count(),0)
     await checkCounts([1,1],[1,1],[1,2])
     await checkSiteColumns()
+    assert.deepEqual(await dataRows('[data-site-contact]'),['许志鹏','苏雅婷','陈建辉'])
+    assert.deepEqual(await dataRows('[data-site-phone]'),['100 0001 8026','100 0002 5316','100 0003 6518'])
     assert.deepEqual(await dataRows('[data-address]'),[
       '福建省泉州市晋江市内坑镇锦程物流园 2 号库',
       '福建省泉州市丰泽区东湖街道云锦家居广场 1 层 102 室',
@@ -463,8 +477,7 @@ async function reviewDetails(){
   await panel.getByText(/共\s*12\s*条数据/).waitFor()
   console.log('OK: independent pages, queries, period, type, sticky switch from 20 rows')
   await showDetail('finished',firstId)
-  await panel.getByRole('button',{name:'复制福建石材厂仓库地址'}).click()
-  assert.equal(await copied(),'福建省泉州市南安市水头镇海禾石材园 6 号库')
+  assert.equal(await panel.locator('[data-site-info="福建石材厂仓库"] [data-address]').innerText(),'福建省泉州市南安市水头镇海禾石材园 6 号库')
   await filterStockTab('orders','福建石材厂仓库','装点猫自有')
   await assertSums([35,5,30])
   await checkOrders(1)
@@ -503,7 +516,7 @@ async function reviewDetails(){
   await checkOrders(4)
   await switchTo('locations')
   assert.match(await panel.locator('[data-address]').first().innerText(),/晋江市/)
-  console.log('OK: warehouse, both sides of stock type change, staff filters, phone and address copy')
+  console.log('OK: warehouse, both sides of stock type change, staff filters, order phone copy and site information')
 
   await showDetail('finished','299655204765','orders')
   await assertSums([8,8,0])
@@ -980,6 +993,7 @@ async function reviewDistribution(){
   await checkDistribution(scopeNames,[[80,12,68],[28,4,24],[2,0,2],[50,8,42]])
   await checkCounts([1,1],[1,1],[1,1])
   await checkSiteColumns()
+  assert.deepEqual(await dataRows('[data-site-contact]'),['许志鹏','苏雅婷','李明哲'])
   await detailShot('distribution-parts')
   await chooseScope('装点猫门店')
   assert.deepEqual(await dataRows('[data-site-total]'),['2'])
@@ -992,8 +1006,9 @@ async function reviewDistribution(){
   await page.setViewportSize({width:960,height:800})
   await showDetail('finished',firstId)
   await checkView('locations')
-  assert.ok(await panel.locator('[data-address]').first().evaluate(node=>
-    node.clientHeight>parseFloat(getComputedStyle(node).lineHeight)), 'address must wrap on narrow screens')
+  assert.ok(await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.every(node=>
+    node.querySelector('[data-site-contact]').getBoundingClientRect().top>=node.querySelector('[data-address]').getBoundingClientRect().bottom)),
+    'move contacts below the address on narrow screens')
   await detailShot('distribution-narrow')
   for (const row of await panel.locator('[data-part-of]').all()){
     const bounds=await row.boundingBox()
@@ -1001,7 +1016,7 @@ async function reviewDistribution(){
   }
   await page.setViewportSize({width:1745,height:860})
   assert.deepEqual(errors,[])
-  console.log('OK: inline purchase details, counts of sites and balances, addresses in column two, no search or actions, tab filters')
+  console.log('OK: inline purchase details, counts of sites and balances, secondary address and contact lines, no search or actions, tab filters')
 }
 
 async function reviewGroupPages(){
@@ -1069,7 +1084,9 @@ async function reviewReceipts(){
   await checkCounts([1,1],[1,1],[2,3])
   const place=panel.locator('tbody tr').filter({hasText:'洛江配件库'})
   assert.match(await place.innerText(),/泉州五金厂.*洛江配件库[\s\S]*森木家具/)
-  assert.match(await place.locator('[data-address]').innerText(),/洛江区双阳街道明辉工业园/)
+  const storage=panel.locator('[data-site-info="泉州五金厂 · 洛江配件库"]')
+  assert.match(await storage.locator('[data-address]').innerText(),/洛江区双阳街道明辉工业园/)
+  assert.equal(await storage.locator('[data-site-contact]').innerText(),'王志强')
   await filterStockTab('history','泉州五金厂 · 洛江配件库','非装点猫自有','森木家具')
   assert.deepEqual(await dataRows('[data-delta]'),['+4'])
   assert.match(await panel.locator('tbody tr').first().innerText(),/供货方 · 森木家具/)
@@ -1092,6 +1109,7 @@ async function reviewReceipts(){
   await checkParts('泉州五金厂 · 洛江配件库',[
     ['未购买 · 森木家具（成品现货供应商）',4,0,4],['未购买 · 泉州五金厂',2,0,2],
   ])
+  assert.equal(await storage.locator('[data-site-phone]').innerText(),'100 0004 1294')
   await detailShot('distribution-composition')
 
   await showDetail('parts','299660235178')
@@ -1122,9 +1140,9 @@ async function reviewReceipts(){
   assert.ok(addresses[0].endsWith('光华路 12 号') && addresses[1].endsWith(longStreet))
   assert.ok(await panel.locator('[data-address]').last().evaluate(node=>
     node.clientHeight>parseFloat(getComputedStyle(node).lineHeight)), 'long receipt address must wrap')
+  assert.deepEqual(await dataRows('[data-site-contact]'),['暂未登记','暂未登记'])
+  assert.deepEqual(await dataRows('[data-site-phone]'),['暂未登记','暂未登记'])
   await detailShot('detail-address')
-  await panel.getByRole('button',{name:/复制悦居家居.*地址/}).last().click()
-  assert.equal(await copied(),addresses[1])
   await detailAction('库存类型变更')
   await source(0)
   await selectPartner('泉州五金厂')

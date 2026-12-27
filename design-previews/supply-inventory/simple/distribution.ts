@@ -35,13 +35,14 @@ export function distribution(positions:Position[]){
 }
 export type LocationSummary=ReturnType<typeof distribution>[number]
 
-// Page sites first. The header of a mixed site is a subtotal, never a counted position.
+// Page whole sites first. Contact information and subtotals are for display only.
 export function displayRows(sites:SiteBalance[]) {
   return sites.flatMap(site=>{
     const header={key:'site-'+site.warehouse,site,position:null,quantity:site}
     const lines=site.rows.length>1 ? site.rows.map(position=>({
       key:'item-'+position.key,site,position,quantity:position,
     })) : []
-    return [header,...lines]
+    const contact={key:'contact-'+site.warehouse,site,contact:true}
+    return [header,contact,...lines]
   })
 }

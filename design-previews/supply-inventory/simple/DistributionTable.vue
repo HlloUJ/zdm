@@ -42,8 +42,7 @@ const columns=computed<PrimaryTableCol[]>(()=>{
   const small=compact.value
   const tiny=room.value<539
   return [
-    {colKey:'warehouse',title:'存储地点',width:small?148:184},
-    {colKey:'address',title:'地址',width:tiny?146:small?183:260},
+    {colKey:'warehouse',title:'存储地点',width:tiny?238:small?300:426},
     {colKey:'total',title:'总库存',width:small?60:80},
     {colKey:'locked',title:tiny?'锁定':'锁定库存',width:tiny?48:small?74:94},
     {colKey:'available',title:tiny?'可售':'可售库存',width:tiny?48:small?74:94},
@@ -51,9 +50,11 @@ const columns=computed<PrimaryTableCol[]>(()=>{
 })
 const table=computed<TableProps>(()=>({
   data:displayRows(page.value),columns:columns.value,rowKey:'key',hover:true,
-  // The site owns the address. Its purchase lines can use both text columns.
-  rowspanAndColspan:({row,col})=>row.position && col.colKey==='warehouse' ? {colspan:2} : {},
-  rowClassName:({row})=>row.position?'site-line':row.site.rows.length>1?'site-subtotal':'',
+  rowspanAndColspan:({row,col})=>row.contact && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
+  rowClassName:({row})=>{
+    if (row.contact) return row.site.rows.length>1?'site-info site-subtotal':'site-info'
+    return row.position?'site-line':'site-main'
+  },
   size:compact.value?'small' as const:'medium' as const,
 }))
 </script>
@@ -64,7 +65,8 @@ const table=computed<TableProps>(()=>({
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
-          <template v-if="row.position">
+          <LocationAddress v-if="row.contact" :position="row.site.first"/>
+          <template v-else-if="row.position">
             <span class="site-branch" aria-hidden="true"/>
             <SiteComposition :position="row.position" :data-part-of="row.site.warehouse"/>
           </template>
@@ -75,9 +77,6 @@ const table=computed<TableProps>(()=>({
             </div>
             <SiteComposition v-if="row.site.rows.length===1" :position="row.site.first" class="detail-secondary"/>
           </div>
-        </template>
-        <template #address="{row}">
-          <LocationAddress v-if="!row.position" :position="row.site.first"/>
         </template>
         <template #total="{row}">
           <span v-if="row.position" data-part-total>{{row.quantity.total}}</span>
@@ -117,6 +116,9 @@ const table=computed<TableProps>(()=>({
 @container (max-width:570px) {
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
+.distribution :deep(.site-main > td) { padding-block-end:0; border-bottom-color:transparent; }
+.distribution :deep(.site-info > td) { padding-block-start:var(--td-comp-paddingTB-xs); }
+.distribution :deep(.site-subtotal > td) { padding-block-end:var(--td-comp-paddingTB-s); }
 .distribution :deep(.site-line > td) {
   padding-block:var(--td-comp-paddingTB-s);
   color:var(--td-text-color-secondary);
@@ -144,6 +146,6 @@ const table=computed<TableProps>(()=>({
   content:''; position:absolute; inset-block:0 -1px;
   border-inline-start:1px solid var(--td-component-border);
 }
-.location-identity { display:flex; flex-direction:column; align-items:flex-start; gap:var(--td-comp-margin-xs); }
+.location-identity { display:flex; align-items:center; flex-wrap:wrap; gap:var(--td-comp-margin-xs) var(--td-comp-margin-m); }
 .detail-site-name { overflow-wrap:anywhere; }
 </style>
