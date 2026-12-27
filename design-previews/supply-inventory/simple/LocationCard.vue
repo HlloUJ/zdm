@@ -21,7 +21,7 @@ function transferLabel(position:Position) {
 </script>
 
 <template>
-  <TCard class="site-card" :bordered="false" role="article" :aria-label="'存储地点 '+site.warehouse" :data-card="site.warehouse">
+  <TCard class="site-card" :bordered="false" hover-shadow role="article" :aria-label="'存储地点 '+site.warehouse" :data-card="site.warehouse">
     <LocationAddress :position="site.first"/>
     <div class="site-balances">
       <table :aria-label="site.warehouse+'库存明细'" :class="{'site-multiple':multiple}">
@@ -66,7 +66,6 @@ function transferLabel(position:Position) {
 
 <style scoped>
 .site-card { min-width:0; }
-.site-card:hover { background-color:var(--td-bg-color-container-hover); }
 .site-balances {
   margin-block-start:var(--td-comp-margin-m);
   padding-block-start:var(--td-comp-paddingTB-m);

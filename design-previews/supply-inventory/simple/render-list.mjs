@@ -367,10 +367,17 @@ async function checkCounts(...byClass) {
 }
 async function checkSiteHover(name) {
   const cards=panel.locator('#location-details [data-card]')
-  const background=()=>cards.evaluateAll(nodes=>nodes.map(card=>getComputedStyle(card).backgroundColor))
+  const appearance=()=>cards.evaluateAll(async nodes=>{
+    await Promise.all(nodes.flatMap(card=>card.getAnimations().map(animation=>animation.finished)))
+    return nodes.map(card=>{
+      const style=getComputedStyle(card)
+      const {x,y,width,height}=card.getBoundingClientRect()
+      return {background:style.backgroundColor,shadow:style.boxShadow,box:[x+scrollX,y+scrollY,width,height]}
+    })
+  })
   await page.mouse.move(3,3)
-  const baseline=await background()
-  assert.ok(baseline.every(color=>color==='rgb(255, 255, 255)'),'cards start white')
+  const baseline=await appearance()
+  assert.ok(baseline.every(c=>c.background==='rgb(255, 255, 255)' && c.shadow==='none'),'cards start white and flat')
   const card=name?panel.locator('[data-card="'+name+'"]'):cards.first()
   const lines=await card.locator('[data-part-of]').all()
   if(name) assert.ok(lines.length>1)
@@ -383,15 +390,15 @@ async function checkSiteHover(name) {
   const index=await card.evaluate(node=>[...node.parentElement.querySelectorAll('[data-card]')].indexOf(node))
   for (const target of targets) {
     await target.hover()
-    const colors=await background()
-    const rgb=colors[index].match(/^rgb\((\d+), (\d+), (\d+)\)$/)
-    assert.ok(rgb && rgb[1]===rgb[2] && rgb[2]===rgb[3] && Number(rgb[1])<255)
-    assert.deepEqual(colors,baseline.map((c,i)=>i===index?colors[index]:c),'only the matching card should change')
+    const current=await appearance()
+    assert.notEqual(current[index].shadow,'none')
+    assert.deepEqual(current,baseline.map((entry,i)=>i===index?{...entry,shadow:current[i].shadow}:entry),
+      'only the hovered card gains a shadow, backgrounds and positions stay unchanged')
     assert.ok(await card.locator('[data-site-info],table,tr,td').evaluateAll(nodes=>
       nodes.every(node=>getComputedStyle(node).backgroundColor==='rgba(0, 0, 0, 0)')),'the whole card shares the hover')
   }
   await page.mouse.move(3,3)
-  assert.deepEqual(await background(),baseline)
+  assert.deepEqual(await appearance(),baseline)
 }
 async function checkParts(name,expected) {
   const parts=await panel.locator('tbody tr').evaluateAll((rows,name)=>rows.flatMap(row=>{
@@ -607,7 +614,7 @@ async function renderDetail(width,height,capture) {
       },{key:await link.getAttribute('data-source'),normal})
       assert.ok(await link.evaluate(e=>e.classList.contains('t-link--hover-color') &&
         getComputedStyle(e).textDecorationLine==='none' && getComputedStyle(e,'::after').content==='none'))
-      await detailShot('distribution-hover',link)
+      await detailShot('distribution-hover',panel.locator('[data-card="泉州旗舰店"]'))
     }
     if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
