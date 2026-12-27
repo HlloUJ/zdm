@@ -2,11 +2,11 @@
 
 [成品现货](review/index.html#finished)　[配件](review/index.html#parts)　[分别选择供货方和存放单位](review/index.html#finished/separate)
 
-本轮以 074 独立稿 `5bbd7f78` 为基准，统一录入区行距，并将备注换为标准多行输入框。01 和其他方案均保持原样。打开即显示弹框。取消后可从「入库示例」进入预填场景，或在两类商品列表中选「入库」重新填写。
+本轮以 074 独立稿 `c064e827` 为基准。首次打开[普通入库](review/fresh.png)、打开此前分享的 `#finished/manual` 和 `#parts/manual` 链接，或从商品列表再次入库时，「装点猫购买」和「存放位置」都由操作员选择。取消后可在「入库示例」中选择预填场景，下面的场景链接也可直接打开对应示例。01 及其他方案保持原样。
 
 ## 表单布局
 
-[成品现货手填地址](review/index.html#finished/manual) · [配件手填地址](review/index.html#parts/manual) · [效果图](review/manual.png)
+选择「未购买」后显示警告和供货方，存放位置仍留空。[供货方上下间距](review/provider-spacing.png)以表单行边界计算，上下各 24px。选择「供应商」并在具体存放地选择「其他」，即可[手填省市区及地址](review/manual.png)。
 
 表单各行沿用项目标准的 24px 纵向间距。选「其他」后，「详细位置」「省市区」「详细地址」之间的间距与其他行一致。必填提示使用原有预留空间。警告和[自动带出的地址](review/unpaid-warehouse.png)保留次级字号，可切换[成品现货](review/index.html#finished/unpaid-warehouse)和[配件](review/index.html#parts/unpaid-warehouse)查看。
 

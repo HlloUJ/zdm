@@ -95,9 +95,55 @@ async function selectUnit(input,tab,name){
 }
 const note=dialog.locator('textarea[placeholder="请输入备注"]')
 const counter=dialog.locator('.t-textarea__limit')
+async function assertBlank(){
+  for(const group of ['[data-purchase]','[data-place]']){
+    assert.equal(await dialog.locator(group).count(),1)
+    assert.equal(await dialog.locator(group+' input:checked').count(),0)
+    assert.equal(await dialog.locator(group+' .t-is-checked').count(),0)
+  }
+  assert.equal(await dialog.locator('#purchase-warning,[data-provider],[data-organisation],[data-address],[data-region]').count(),0)
+  assert.equal(await dialog.locator('input[placeholder="请先选择存放位置"]').isDisabled(),true)
+}
+async function reviewDefaults(){
+  await page.setViewportSize({width:1184,height:860})
+  for (const [kind,id] of [['finished',table],['parts',parts]]){
+    await open(kind)
+    await assertBlank()
+    await open(kind+'/manual')
+    await assertBlank()
+    if(kind==='finished')await shot('fresh')
+    await choosePurchase('未购买')
+    assert.equal(await who.inputValue(),'')
+    assert.equal(await dialog.locator('[data-place] input:checked').count(),0)
+    await place('供应商')
+    await selectUnit(organisation,'租户','森木家具')
+    assert.equal(await who.inputValue(),'')
+    if(kind==='finished')await shot('provider-spacing')
+    const spacing=await dialog.evaluate(root=>{
+      const rect=selector=>root.querySelector(selector).getBoundingClientRect()
+      const previous=rect('#purchase-warning')
+      const provider=rect('.t-form-item__provider .t-input')
+      const next=rect('.t-form-item__place')
+      const radio=rect('[data-place] .t-radio__input')
+      return {above:provider.top-previous.bottom,below:next.top-provider.bottom,
+        rowHeight:next.height,radioHeight:radio.height,inset:radio.top-next.top}
+    })
+    console.log(kind,'provider spacing',JSON.stringify(spacing))
+    assert.equal(spacing.above,24)
+    assert.equal(spacing.below,24)
+    await cancel()
+    await again(id)
+    await assertBlank()
+  }
+}
 async function reviewNotes(){
   await page.setViewportSize({width:1184,height:860})
   await open('finished/manual')
+  await assertBlank()
+  await choosePurchase('未购买')
+  await selectUnit(who,'供应商','福建石材厂')
+  await place('供应商')
+  await pick('货物存放地','其他')
   await shot('manual')
   const measure=()=>dialog.evaluate(root=>{
     const names=['purchase','provider','place','site','regionCode','street','quantity','note']
@@ -439,10 +485,11 @@ async function scripts(){
   console.log('OK: independent links, screen fit and zero external requests')
 }
 try {
+  await reviewDefaults()
   await reviewNotes()
   await reviewFieldSpacing()
   await reviewProviderChoice()
   await scripts()
-  const report={entry:'index.html',baseline:'5bbd7f78',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
+  const report={entry:'index.html',baseline:'c064e827',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
   await writeFile(new URL('render.json',dir),JSON.stringify(report,null,2)+'\n')
 } finally { await browser.close() }
