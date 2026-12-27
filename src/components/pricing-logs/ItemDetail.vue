@@ -3,7 +3,7 @@ import PriceSourceToggle from '@/pages/finished-stock/management/components/Pric
 import { logMinute, logRate, yuan, type PricingLogDetail } from '@/services/catalogPricingLogs';
 import LogSubject from './LogSubject.vue';
 
-defineProps<{ row: PricingLogDetail; photo?: string }>();
+defineProps<{ row: PricingLogDetail; photo?: string; cost?: boolean }>();
 const sides = ['before', 'after'] as const;
 const columns = [
   { colKey:'field', title:'价格项', minWidth:148 },
@@ -30,13 +30,13 @@ const columns = [
             <div :class="side === 'after' && change.before?.amount !== change.after.amount ? 'accent' : 'primary'">
               {{ yuan(change[side].amount) }}
             </div>
-            <div class="meta source-line">
+            <div v-if="!cost" class="meta source-line">
               <span>系数 {{ logRate(change[side].rate) }}</span>
               <PriceSourceToggle v-if="change[side].source" readonly :available="false" :source="change[side].source" />
               <span v-else>来源未记录</span>
             </div>
           </template>
-          <span v-else class="muted">未定价</span>
+          <span v-else class="muted">{{ cost ? '未填写' : '未定价' }}</span>
         </template>
       </t-table>
     </div>

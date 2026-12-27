@@ -143,6 +143,7 @@ describe('full function catalog', () => {
       'store.price-configuration',
       'admin.product-data-center',
       'supply-chain.products',
+      'supply-chain.purchasing',
       'supply-chain.product-pricing',
       'supply-chain.warehouse-management',
       'supply-chain.supplier-supply-type-management',

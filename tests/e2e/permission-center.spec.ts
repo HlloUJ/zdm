@@ -9,6 +9,17 @@ const categoryCatalogActionLabels = ['查看', '新增一级分类', '新增下�
 const adminProductSecondMenuLabels = ['成品现货管理', '配件管理', '大板管理', '商品公共基础数据'];
 const adminProductThirdMenuLabels = ['—','—','—','商品分类管理','属性库管理','属性值管理','分类属性模板'];
 
+async function expectPurchaseCosts(moduleList: Locator, matrix: Locator) {
+  await moduleList.getByText('采购管理', { exact: true }).click();
+  await expect(matrix.locator('tbody .permission-menu-cell')).toHaveText(['成本价管理']);
+  await expect(matrix.locator('.permission-third-menu-name')).toHaveText([
+    '成品现货成本价管理', '配件成本价管理', '大板成本价管理',
+  ]);
+  await expect(matrix.locator('tbody .permission-action-grid .t-checkbox')).toHaveText([
+    '查看', '保存', '操作日志', '查看', '保存', '操作日志', '查看', '保存', '操作日志',
+  ]);
+}
+
 async function expectSupplyProductMenus(matrix: Locator) {
   await expect(matrix.locator('tbody .permission-menu-cell')).toHaveText([
     '成品现货管理', '配件管理', '大板管理', '基础数据管理',
@@ -1318,8 +1329,9 @@ test('assigns supply-chain selling delete rights separately for finished stock, 
   await page.goto(productWarehouseUrl('/terminal-function-allocation'));
   const main = page.getByRole('main');
   await main.locator('.terminal-tabs').getByText('供应链协同系统', { exact: true }).click();
-  await main.locator('.permission-module-list').getByText('商品管理', { exact: true }).click();
   const matrix = main.locator('.permission-matrix');
+  await expectPurchaseCosts(main.locator('.permission-module-list'), matrix);
+  await main.locator('.permission-module-list').getByText('商品管理', { exact: true }).click();
   await expectSupplyProductMenus(matrix);
   await expect(matrix.getByText('成品现货管理页', { exact: true })).toBeVisible();
   await expect(matrix.getByText('大板管理页', { exact: true })).toBeVisible();
@@ -1509,6 +1521,7 @@ test('supply chain manages its own roles independently of creation source', asyn
   const permissionDialog = page.locator('.t-dialog:visible').filter({hasText:'配置角色权限'});
   const roleModuleList = permissionDialog.locator('.permission-module-list');
   const roleMatrix = permissionDialog.locator('.permission-matrix');
+  await expectPurchaseCosts(roleModuleList, roleMatrix);
   await roleModuleList.getByText('商品定价', {exact:true}).click();
   await expect(roleMatrix.locator('tbody .permission-menu-cell')).toHaveText([
     '成品现货定价','配件定价','大板定价','门店级别价格系数','指导价设置',

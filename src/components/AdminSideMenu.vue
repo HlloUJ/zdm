@@ -177,6 +177,7 @@ watch(
     if (supplyBaseDataPaths.has(route.path)) {
       requiredExpandedMenus.push('supply-chain-products', 'slab-base-data-management');
     }
+    if (route.meta.purchaseCost) requiredExpandedMenus.push('purchasing', 'purchase-cost');
     if (route.path === '/markup-configuration' || route.path === '/supply-chain/store-level-coefficient' ||
         route.meta.pricing) requiredExpandedMenus.push('supply-chain-pricing');
     if (
