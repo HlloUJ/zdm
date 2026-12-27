@@ -1,10 +1,14 @@
 {
   "entry": "index.html",
-  "baseline": "1cb8ae20",
+  "baseline": "eb88c7ae",
   "browser": "151.0.7922.34",
   "dpr": 1,
   "locale": "zh-CN",
   "shots": {
+    "unpaid-warehouse": {
+      "width": 1184,
+      "height": 860
+    },
     "unpaid": {
       "width": 1184,
       "height": 860

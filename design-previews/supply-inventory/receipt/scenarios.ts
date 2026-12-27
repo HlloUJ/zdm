@@ -26,6 +26,7 @@ export function example(key:string,parts:boolean):Partial<ReceiptDraft> {
     case 'tenant-furniture':return {...reserved,provider:furniture,organisation:furniture,site:parts?'晋江配件库':'南安成品仓'}
     case 'tenant-slab':return {...reserved,provider:slab,organisation:slab,site:'水头一号仓'}
     case 'separate':return {...reserved,provider:slab,organisation:store,site:'晋江万达店'}
+    case 'unpaid-warehouse':return {purchase:'未购买',place:'装点猫仓库',site:'装点猫中心仓'}
     case 'warehouse':return {...own,place:'装点猫仓库',site:'装点猫中心仓'}
     case 'store':return {...own,place:'装点猫门店',site:'泉州旗舰店'}
     case 'tenant':return {...own,place:'供应商',organisation:store,site:'泉州东海店'}

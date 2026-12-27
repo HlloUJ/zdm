@@ -93,6 +93,44 @@ async function selectUnit(input,tab,name){
   await tabs.waitFor({state:'hidden'})
   assert.ok((await input.inputValue()).includes(name))
 }
+async function reviewFieldSpacing(){
+  await page.setViewportSize({width:1184,height:860})
+  await open('finished/unpaid-warehouse')
+  await shot('unpaid-warehouse')
+  await validAddress('锦程物流园')
+  const readLayout=()=>dialog.evaluate(root=>{
+    const field=name=>root.querySelector('.t-form-item__'+name).getBoundingClientRect()
+    const text=selector=>{
+      const style=getComputedStyle(root.querySelector(selector))
+      return [style.fontSize,style.lineHeight,style.fontWeight,style.color]
+    }
+    const rowNames=['purchase','provider','place','site','quantity','note']
+    return {
+      tops:rowNames.map(key=>field(key).top),
+      gaps:rowNames.slice(1).map((key,i)=>field(key).top-field(rowNames[i]).bottom),
+      warning:text('#purchase-warning span'),
+      icon:text('#purchase-warning svg'),
+      location:text('[data-address] span'),
+      secondary:text('.sku-code'),
+      feedback:[['provider','place'],['quantity','note']].map(([name,next])=>{
+        const tip=root.querySelector('.t-form-item__'+name+' .t-form-item-tips')
+        return tip ? field(next).top-tip.getBoundingClientRect().bottom : null
+      }),
+    }
+  })
+  const normal=await readLayout()
+  assert.deepEqual(normal.warning.slice(0,3),['12px','20px','400'])
+  assert.deepEqual(normal.location,normal.secondary)
+  assert.deepEqual(normal.gaps,[12,24,12,16,24])
+  assert.notEqual(normal.icon[3],normal.location[3])
+  assert.notEqual(normal.warning[3],normal.location[3])
+  await submit()
+  await dialog.getByText('请选择供货方',{exact:true}).waitFor()
+  const invalid=await readLayout()
+  assert.deepEqual(invalid.tops,normal.tops)
+  assert.ok(invalid.feedback.every(gap=>gap!==null&&gap>=0))
+  console.log('OK: compact spacing, warning, address and stable validation rows',JSON.stringify(normal))
+}
 async function reviewProviderChoice(){
   await page.setViewportSize({width:1184,height:860})
   await open()
@@ -343,8 +381,9 @@ async function scripts(){
   console.log('OK: independent links, screen fit and zero external requests')
 }
 try {
+  await reviewFieldSpacing()
   await reviewProviderChoice()
   await scripts()
-  const report={entry:'index.html',baseline:'1cb8ae20',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
+  const report={entry:'index.html',baseline:'eb88c7ae',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
   await writeFile(new URL('render.json',dir),JSON.stringify(report,null,2)+'\n')
 } finally { await browser.close() }

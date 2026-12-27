@@ -110,7 +110,7 @@ function confirm(){
       </div>
     </div>
 
-    <t-form-item label="装点猫购买" name="purchase" required-mark v-bind="feedback('purchase')">
+    <t-form-item label="装点猫购买" name="purchase" :class="{'receipt-adjacent':notPurchased}" required-mark v-bind="feedback('purchase')">
       <div class="receipt-purchase">
         <t-radio-group v-model="draft.purchase" aria-label="装点猫购买" data-purchase
           :aria-describedby="notPurchased?'purchase-warning':undefined">
@@ -125,12 +125,14 @@ function confirm(){
     <t-form-item v-if="notPurchased" label="供货方" name="provider" required-mark v-bind="feedback('provider')">
       <OrganisationSelect title="供货方" data-provider v-model="draft.provider"/>
     </t-form-item>
-    <t-form-item label="存放位置" name="place" required-mark v-bind="feedback('place')">
+    <t-form-item label="存放位置" name="place" :class="{'receipt-adjacent':draft.place}" required-mark v-bind="feedback('place')">
       <t-radio-group v-model="draft.place" aria-label="存放位置" data-place>
         <t-radio v-for="v in places" :key="v" :value="v">{{v}}</t-radio>
       </t-radio-group>
     </t-form-item>
-    <t-form-item label="详细位置" name="site" required-mark v-bind="feedback(errors.organisation?'organisation':'site')">
+    <t-form-item label="详细位置" name="site" required-mark
+      :class="{'receipt-addressed':knownAddress,'receipt-adjacent':manual}"
+      v-bind="feedback(errors.organisation?'organisation':'site')">
       <div class="receipt-place">
         <div class="receipt-pickers">
           <OrganisationSelect v-if="partner" title="存放单位" data-organisation
@@ -162,7 +164,7 @@ function confirm(){
         </t-form-item>
       </div>
       <div>
-        <t-form-item label="备注" name="note" :label-width="short&&manual?68:120">
+        <t-form-item class="receipt-note" label="备注" name="note" :label-width="short&&manual?68:120">
           <t-input v-model="draft.note" clearable placeholder="请输入备注（选填）"/>
         </t-form-item>
       </div>
@@ -175,8 +177,13 @@ function confirm(){
 .receipt-product {
   justify-content:space-between; gap:var(--td-comp-margin-l);
   border-bottom:1px solid var(--td-component-stroke);
-  padding-bottom:var(--td-comp-paddingTB-xl); margin-bottom:var(--td-comp-margin-xl);
+  padding-bottom:var(--td-comp-paddingTB-xl); margin-bottom:var(--td-comp-margin-m);
 }
+/* Only completed choices can share a tighter gap with dependent fields.
+   Unanswered fields retain the native space for validation feedback. */
+.receipt-adjacent { margin-bottom:var(--td-comp-margin-m); }
+.receipt-addressed { margin-bottom:var(--td-comp-margin-l); }
+.receipt-note { margin-bottom:0; }
 .receipt-end { display:grid; grid-template-columns:minmax(0,1fr); column-gap:var(--td-comp-margin-xxl); }
 .receipt-end.inline { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .total-label { color:var(--td-text-color-secondary); font:var(--td-font-body-small); }
@@ -191,16 +198,17 @@ function confirm(){
 .receipt-purchase [data-purchase] { min-height:var(--td-comp-size-m); align-items:center; }
 .receipt-warning {
   display:flex; align-items:flex-start; gap:var(--td-comp-margin-s); margin-top:var(--td-comp-margin-xs);
-  color:var(--td-warning-color-6); font:var(--td-font-body-medium);
+  color:var(--td-warning-color-6);
 }
+.receipt-warning span { font:var(--td-font-body-small); }
 .receipt-warning svg { flex:none; margin-top:var(--td-comp-margin-xs); color:var(--td-warning-color); }
 .receipt-address {
-  align-items:baseline; gap:var(--td-comp-margin-xs); margin-top:var(--td-comp-margin-s);
-  color:var(--td-text-color-secondary); font:var(--td-font-body-medium); overflow-wrap:anywhere;
+  align-items:baseline; gap:var(--td-comp-margin-xs); margin-top:var(--td-comp-margin-xs);
+  color:var(--td-text-color-secondary); font:var(--td-font-body-small); overflow-wrap:anywhere;
 }
 .receipt-address svg { align-self:flex-start; flex:none; margin-top:var(--td-comp-margin-xs); }
 @media(max-height:818px) {
-  .receipt-product { padding-bottom:var(--td-comp-paddingTB-m); margin-bottom:var(--td-comp-margin-m); }
+  .receipt-product { padding-bottom:var(--td-comp-paddingTB-m); }
 }
 @media(max-height:740px) {
   .receipt-product { padding-bottom:0; border-bottom:0; margin-bottom:var(--td-comp-margin-s); }
