@@ -321,29 +321,37 @@ async function checkCounts(...byClass) {
   const overall=byClass.reduce(([sites,rows],[n,m])=>[sites+n,rows+m],[0,0])
   assert.deepEqual(await dataRows('[data-counts]'),[overall,...byClass].map(([n,m])=>n+' 处 · '+m+' 条明细'))
 }
-async function checkSiteHover() {
+async function checkSiteHover(name) {
   const table=panel.locator('#location-details tbody')
-  const background=()=>table.locator('tr').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).backgroundColor))
+  const rows=table.locator('tr')
+  const background=()=>rows.evaluateAll(nodes=>nodes.map(row=>getComputedStyle(row).backgroundColor))
   await page.mouse.move(3,3)
   const baseline=await background()
-  const first=table.locator('.site-main').first()
-  const info=table.locator('.site-info').first()
-  for (const target of [first.locator('[data-site]'),info.locator('[data-address]'),first.locator('[data-site-total]'),info.locator('[data-site-phone]')]) {
+  const main=name?rows.filter({has:el('[data-site="'+name+'"]')}):table.locator('.site-main').first()
+  const start=await main.evaluate(tr=>tr.sectionRowIndex)
+  const info=rows.nth(start+1)
+  const targets=[main.locator('[data-site]'),info.locator('[data-address]'),info.locator('[data-site-phone]')]
+  const lines=name?await table.locator('[data-part-of="'+name+'"]').all():[]
+  const count=name?3+lines.length:2
+  if (name) {
+    assert.ok(lines.length>1)
+    targets.push(...lines,table.locator('tr[data-subtotal-of="'+name+'"] [data-site-total]'))
+  } else targets.push(main.locator('[data-site-total]'))
+  for (const target of targets) {
     await target.hover()
-    await page.waitForFunction(()=>{
-      const main=document.querySelector('#location-details .site-main')
-      const color=getComputedStyle(main).backgroundColor
+    await page.waitForFunction(({start,count})=>{
+      const group=Array.from(document.querySelectorAll('#location-details tbody tr')).slice(start,start+count)
+      const color=getComputedStyle(group[0]).backgroundColor
       const rgb=color.match(/^rgb\((\d+), (\d+), (\d+)\)$/)
       return rgb && rgb[1]===rgb[2] && rgb[2]===rgb[3] && Number(rgb[1])<255 &&
-        color===getComputedStyle(main.nextElementSibling).backgroundColor
-    })
+        group.every(row=>getComputedStyle(row).backgroundColor===color)
+    },{start,count})
     const colors=await background()
-    assert.notEqual(colors[0],baseline[0])
-    assert.equal(colors[1],colors[0])
-    assert.deepEqual(colors.slice(2),baseline.slice(2),'only the matching location should change')
+    assert.notEqual(colors[start],baseline[start])
+    assert.deepEqual(colors,baseline.map((c,i)=>i>=start&&i<start+count?colors[start]:c),'only the matching location should change')
   }
   await page.mouse.move(3,3)
-  await page.waitForFunction(color=>getComputedStyle(document.querySelector('#location-details .site-main')).backgroundColor===color,baseline[0])
+  await page.waitForFunction(({start,color})=>getComputedStyle(document.querySelectorAll('#location-details tbody tr')[start]).backgroundColor===color,{start,color:baseline[start]})
   assert.deepEqual(await background(),baseline)
 }
 async function checkParts(name,expected) {
@@ -356,8 +364,9 @@ async function checkParts(name,expected) {
   assert.deepEqual(parts,expected)
   const site=panel.locator('tbody tr').filter({has:el('[data-site="'+name+'"]')})
   assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale]').count(),0)
-  const subtotal=panel.locator('tbody tr').filter({has:el('[data-subtotal-of="'+name+'"]')})
-  assert.equal(await subtotal.locator('[data-subtotal-of]').innerText(),'小计')
+  const subtotal=panel.locator('tbody tr[data-subtotal-of="'+name+'"]')
+  assert.equal(await subtotal.locator('td').first().innerText(),'')
+  assert.ok(!(await panel.innerText()).includes('小计'))
   assert.equal(await subtotal.evaluate(row=>row.previousElementSibling.querySelector('[data-part-of]')?.dataset.partOf),name)
   assert.equal(await subtotal.evaluate(row=>row.rowIndex)-await site.evaluate(row=>row.rowIndex),parts.length+2)
   const totals=await subtotal.evaluate(row=>
@@ -397,7 +406,13 @@ async function checkView(section) {
     await checkScope('总体汇总')
     assert.equal(await panel.locator('.location-totals > :first-child[data-summary]').count(),1)
     assert.equal(await panel.locator('.location-totals .summary-heading').count(),0)
-    assert.equal(await panel.locator('.site-line .site-branch:visible').count(),2)
+    assert.equal(await panel.locator('.site-line .site-branch').count(),0)
+    const markers=await panel.locator('.site-line [data-part-of]').evaluateAll(nodes=>nodes.map(node=>{
+      const css=getComputedStyle(node,'::before')
+      return [css.content!=='none' && parseFloat(css.width)>0 && css.width===css.height,
+        css.backgroundColor!=='rgba(0, 0, 0, 0)',parseFloat(css.borderLeftWidth)>0]
+    }))
+    assert.deepEqual(markers,[[true,true,false],[true,false,true]])
     const rail=await panel.locator('.location-totals').boundingBox()
     const right=await panel.locator('#location-details').boundingBox()
     assert.ok(rail.x+rail.width<=right.x && Math.abs(rail.y-right.y)<2,'locations must have two aligned columns')
@@ -444,7 +459,8 @@ async function renderDetail(width,height,capture) {
     if (capture) await detailShot(detailImages[section])
     if (capture && section==='locations') {
       await checkSiteHover()
-      await detailShot('distribution-hover',panel.locator('[data-address]').first())
+      await checkSiteHover('福建石材厂仓库')
+      await detailShot('distribution-hover',panel.locator('[data-part-of="福建石材厂仓库"]').last())
     }
     if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
@@ -581,6 +597,7 @@ async function reviewDetails(){
   assert.deepEqual(await dataRows('[data-site-total]'),['14'])
   await checkCounts([0,0],[0,0],[1,2])
   await checkParts('泉州五金厂仓库',[['已购买',10,0,10],['未购买 · 泉州五金厂',4,0,4]])
+  await checkSiteHover('泉州五金厂仓库')
   await ready()
   await openDetail()
   await detailAction('出库')
@@ -1148,6 +1165,7 @@ async function reviewReceipts(){
     ['未购买 · 森木家具（成品现货供应商）',4,0,4],['未购买 · 泉州五金厂',2,0,2],
   ])
   assert.equal(await storage.locator('[data-site-phone]').innerText(),'100 0004 1294')
+  await checkSiteHover('泉州五金厂 · 洛江配件库')
   await detailShot('distribution-composition')
 
   await showDetail('parts','299660235178')
