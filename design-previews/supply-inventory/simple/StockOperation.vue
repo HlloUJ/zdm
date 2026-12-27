@@ -12,9 +12,9 @@ import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
 
-const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; issueSource?:Position}>()
+const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; fixedSource?:Position}>()
 const emit=defineEmits<{close:[];done:[p:Sku,change:Change]}>()
-const conversion=props.action==='库存类型变更'
+const conversion=props.action==='购买变更'
 const confirmation=conversion?formConfirmation('edit'):operationConfirmation('出库')
 const label=conversion?'变更数量':props.action+'数量'
 const limitLabel=conversion?'可变更':'可出库'
@@ -33,7 +33,7 @@ const choices=stock.map((b,index)=>({
 const fields=reactive({provider:'',quantity:'',note:'',
   index:possible.length===1 ? stock.indexOf(possible[0]) : -1})
 // A row points to a stable bin key, independent of the selector's order.
-const source=computed(()=>props.issueSource ? props.p.bins[Number(props.issueSource.key)] : stock[fields.index])
+const source=computed(()=>props.fixedSource ? props.p.bins[Number(props.fixedSource.key)] : stock[fields.index])
 // TDesign exposes the native field through inputRef. Fallthrough attributes go to its wrapper.
 const issueInput=ref<{inputRef:HTMLInputElement}>()
 watchEffect(()=>{
@@ -84,17 +84,17 @@ function confirm(){
     :dialog-style="{maxHeight:conversion?'calc(100vh - 96px)':'calc(100vh - 48px)',display:'flex',flexDirection:'column'}"
     close-on-overlay-click dialog-class-name="stock-dialog stock-operation" @confirm="confirm" @close="emit('close')">
     <div class="form-product" :class="{'issue-product':!conversion}"><Product :p="p" details/></div>
-    <template v-if="issueSource">
+    <template v-if="fixedSource">
       <t-form-item label="存储地点">
-        <LocationAddress :position="issueSource" for-issue/>
+        <LocationAddress :position="fixedSource" for-issue/>
       </t-form-item>
-      <t-form-item label="出库库存">
-        <div class="issue-balance" data-issue-source>
-          <SiteComposition :position="issueSource"/>
+      <t-form-item :label="conversion?'当前库存':'出库库存'">
+        <div class="issue-balance" :data-issue-source="!conversion?'':undefined" :data-conversion-source="conversion?'':undefined">
+          <SiteComposition :position="fixedSource"/>
           <div class="issue-counts">
-            <span><span class="detail-secondary">总库存</span> {{issueSource.total}}</span>
-            <span><span class="detail-secondary">锁定库存</span> {{issueSource.locked}}</span>
-            <span><span class="detail-secondary">可售库存</span> {{issueSource.available}}</span>
+            <span><span class="detail-secondary">总库存</span> {{fixedSource.total}}</span>
+            <span><span class="detail-secondary">锁定库存</span> {{fixedSource.locked}}</span>
+            <span><span class="detail-secondary">可售库存</span> {{fixedSource.available}}</span>
           </div>
         </div>
       </t-form-item>

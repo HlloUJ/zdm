@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import type { PrimaryTableCol } from 'tdesign-vue-next'
+import type { PrimaryTableCol, TableProps } from 'tdesign-vue-next'
 import { AdminListPage, type ListFilter } from '@/components/foundation'
 import { useWorkspace } from './detailState'
 
+type TableRow=Record<string,unknown>
 const props=defineProps<{
-  data: Record<string,unknown>[]; columns:PrimaryTableCol[]; rowKey:string; filters:ListFilter[]
-  compact?:boolean; empty:string; expandedRowKeys?:(number|string)[]; span?: (args:{rowIndex:number;col:{colKey?:string}})=>{rowspan?:number}
+  data: (TableRow | TableRow[])[]; columns:PrimaryTableCol[]; rowKey:string; filters:ListFilter[]
+  compact?:boolean; empty:string; expandedRowKeys?:(number|string)[]
+  span?:TableProps['rowspanAndColspan']
 }>()
 const { panel, apply, reset, scope, panelWidth } = useWorkspace()
 const filtered=computed(()=>Object.values(scope.value).some(Boolean))
@@ -18,8 +20,8 @@ const pager=computed(()=>({
 const table=computed(()=>{
   const {current,pageSize}=pager.value
   return {
-    // Both pager placements share one slice, including when the panel changes width.
-    data:props.data.slice((current-1)*pageSize,current*pageSize), disableDataPage:true,
+    // Paginate movements before splitting a transfer into its two location rows.
+    data:props.data.slice((current-1)*pageSize,current*pageSize).flat(), disableDataPage:true,
     columns:props.columns, rowKey:props.rowKey, hover:true,
     size:props.compact?'small' as const:'medium' as const,
     rowspanAndColspan:props.span,

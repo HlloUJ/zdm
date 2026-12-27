@@ -45,14 +45,30 @@
 .balance-flow { gap:var(--td-comp-margin-xs); }
 .detail-site-name { flex-wrap:wrap; gap:var(--td-comp-margin-s); }
 .change-pair { display:grid; row-gap:var(--td-comp-margin-xs); }
-/* A movement and its optional full-width note share one divider and hover state. */
+/* Each transfer keeps the two locations aligned under a single time, type and operator. */
+.movement-place { display:flex; align-items:baseline; gap:var(--td-comp-margin-s); }
+.movement-place [data-direction] { flex:none; }
+.movement-meta {
+  display:flex; flex-wrap:wrap; align-items:baseline;
+  gap:var(--td-comp-margin-xs) var(--td-comp-margin-xxl);
+}
+.movement-meta [data-change-note] {
+  min-width:0; padding-inline-start:3em; text-indent:-3em;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.movement-list tr:has([data-direction="调出"]) > td:not([rowspan="2"]),
+.movement-list tr:has([data-direction="调出"]):has(+ tr + .t-table__expanded-row) > td,
 .movement-list tr:has(+ .t-table__expanded-row) > td {
   padding-bottom:var(--td-comp-paddingTB-xs);
   border-bottom:0;
 }
 .movement-list .t-table__row-full-element { padding-top:0; }
 .movement-list .t-size-s .t-table__row-full-element { padding:0 var(--td-comp-paddingLR-s) var(--td-comp-paddingTB-s); }
-.movement-list [data-change-note] { white-space:pre-wrap; overflow-wrap:anywhere; }
+.movement-list tr:has([data-direction="调入"]) > td { padding-top:var(--td-comp-paddingTB-xs); }
+.movement-list tr:has([data-direction="调出"]):hover + tr,
+.movement-list tr:has([data-direction="调出"]):hover + tr + .t-table__expanded-row,
+.movement-list tr:has([data-direction="调出"]):has(+ tr:hover),
+.movement-list tr:has([data-direction="调出"]):has(+ tr + .t-table__expanded-row:hover),
 .movement-list tr:has(+ .t-table__expanded-row:hover),
 .movement-list tr:hover + .t-table__expanded-row { background-color:var(--td-bg-color-container-hover); }
 .balance-flow svg { color:var(--td-text-color-secondary); }

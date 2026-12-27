@@ -1,4 +1,4 @@
-import { count, unheld, type Bin, type Change, type Sku } from './stock'
+import { count, unheld, type Bin, type SiteMovement, type Sku } from './stock'
 import { ensureSite, siteName, type Destination } from './receive'
 import type { Position } from './detail'
 
@@ -29,20 +29,19 @@ export function transferStock(p:Sku, source:Position, target:Destination, amount
   ensureSite(p,target)
   const incoming=p.bins.find(bin=>bin.warehouse===to.name &&
     bin.stockType===outgoing.stockType && bin.provider===outgoing.provider)!
-  // Both site entries share a timestamp. No receipt, change of owner or unlock occurs.
+  // Keep both legs in a single movement, even across page boundaries or simultaneous transfers.
   const total=count(p)
   const time=new Date().toLocaleString('zh-CN',{hour12:false})
-  const remark=note.trim()
-  function entry(bin:Bin,site:typeof from,delta:number,direction:string):Change {
+  function entry(bin:Bin,site:typeof from,delta:number):SiteMovement {
     const {warehouse,stockType,provider,quantity}=bin
-    return {action:'调拨',warehouse,by:'林晓',time,note:remark ? direction+' · '+remark : direction,
-      changes:[{stockType,provider,delta,before:quantity,after:quantity+delta}],
-      siteBefore:site.before,siteAfter:site.after,totalBefore:total,totalAfter:total}
+    return {warehouse,siteBefore:site.before,siteAfter:site.after,
+      changes:[{stockType,provider,delta,before:quantity,after:quantity+delta}]}
   }
-  const debit=entry(outgoing,from,-amount,'调至'+to.name)
-  const credit=entry(incoming,to,amount,'从'+from.name+'调入')
+  const debit=entry(outgoing,from,-amount)
+  const credit=entry(incoming,to,amount)
   outgoing.quantity-=amount
   incoming.quantity+=amount
-  p.history.unshift(debit,credit)
+  p.history.unshift({action:'调拨',from:debit,to:credit,totalBefore:total,totalAfter:total,
+    time,by:'林晓',note:note.trim()})
   return true
 }

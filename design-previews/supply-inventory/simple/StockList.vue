@@ -41,7 +41,7 @@ const view = computed(() => views[page.value.path])
 const filters: ListFilter[] = [
   { key: 'product', label: '商品', searchScope: '商品名称/商品ID/规格ID' },
 ]
-const modal = shallowRef<{ p: Sku; action: Operation; issueSource?: Position } | null>(null)
+const modal = shallowRef<{ p: Sku; action: Operation; fixedSource?: Position } | null>(null)
 const resetting = ref(false)
 function navigate() {
   const previous=detailProduct.value
@@ -108,8 +108,8 @@ const table = computed(() => ({
   pagination: { current: view.value.current, pageSize: view.value.pageSize,
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
-function openOperation(p:Sku,action:Operation,issueSource?:Position) {
-  if (action==='入库' || available(p)) modal.value={p,action,issueSource}
+function openOperation(p:Sku,action:Operation,fixedSource?:Position) {
+  if (action==='入库' || available(p)) modal.value={p,action,fixedSource}
 }
 function receive(receipt:Receipt) {
   if (modal.value?.action!=='入库') return
@@ -187,7 +187,7 @@ function reset() {
   </div>
   <ReceiptDialog v-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
     @save="receive" @close="modal=null" />
-  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :issue-source="modal.issueSource"
+  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :fixed-source="modal.fixedSource"
     @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。

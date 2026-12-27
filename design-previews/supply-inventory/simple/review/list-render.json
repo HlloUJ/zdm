@@ -98,7 +98,7 @@
     ],
     "detail-639": [
       639,
-      1240
+      1360
     ],
     "detail-01": [
       1745,
@@ -114,7 +114,7 @@
     ],
     "detail-01-history": [
       1745,
-      1029
+      1039
     ],
     "detail-parts": [
       1745,
@@ -132,13 +132,17 @@
       1184,
       860
     ],
+    "purchase-change": [
+      1184,
+      860
+    ],
     "distribution-parts": [
       1184,
       860
     ],
     "distribution-narrow": [
       960,
-      820
+      840
     ],
     "receipt": [
       1745,
@@ -158,7 +162,7 @@
     ],
     "flow-ledger": [
       1745,
-      1029
+      1039
     ],
     "parts-change": [
       1745,
@@ -226,6 +230,7 @@
     "detail-narrow",
     "distribution-summary",
     "distribution-supplier",
+    "purchase-change",
     "distribution-parts",
     "distribution-narrow",
     "receipt",

@@ -1,7 +1,7 @@
 import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
 import { describe, type Position } from './detail'
-import type { Sku } from './stock'
+import type { Sku, Operation } from './stock'
 import { locationScopes, type LocationScope } from './distribution'
 
 export const sections = [
@@ -18,7 +18,7 @@ function newPanel() {
   return { draft:{} as FilterValues, applied:{} as FilterValues, current:1, pageSize:5 }
 }
 export function createWorkspace(props:{product:Sku;section?:string},
-  show:(section:Section)=>void, issue:(position:Position)=>void) {
+  show:(section:Section)=>void, operateAt:(action:Exclude<Operation,'入库'>,position:Position)=>void) {
   const info = computed(()=>describe(props.product))
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
   const selectedLocation=ref<LocationScope>(locationScopes[0])
@@ -46,7 +46,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   function reset() {
     apply({})
   }
-  return { active, info, panel, scope, apply, reset, show, issue, panelWidth, stacked, selectedLocation }
+  return { active, info, panel, scope, apply, reset, show, operateAt, panelWidth, stacked, selectedLocation }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!

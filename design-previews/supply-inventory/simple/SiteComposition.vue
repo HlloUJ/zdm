@@ -18,7 +18,7 @@ const tenantType=computed(()=>lookup(props.position.providerKey)?.tenantType)
 <style scoped>
 .purchase-info { overflow-wrap:anywhere; }
 [data-part-of] .provider { display:inline-block; max-width:100%; }
-@container (max-width:460px) {
+@container (max-width:580px) {
   [data-part-of] .detail-secondary { display:block; }
   [data-part-of] .provider-separator { display:none; }
 }

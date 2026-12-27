@@ -8,7 +8,7 @@ import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 
 const props=defineProps<{site:SiteBalance}>()
-defineEmits<{transfer:[position:Position]; issue:[position:Position]}>()
+defineEmits<{transfer:[position:Position]; operate:[action:'出库'|'购买变更',position:Position]}>()
 const multiple=computed(()=>props.site.rows.length>1)
 const measures=[
   {key:'total',field:'total',label:'总库存'},
@@ -52,7 +52,12 @@ function actionLabel(action:string,position:Position) {
                   :data-issue="site.warehouse" :data-source="position.key"
                   :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
                   :aria-label="actionLabel('出库',position)" :title="!position.available?'该明细没有可出库库存':undefined"
-                  @click.prevent="$emit('issue',position)">出库</t-link>
+                  @click.prevent="$emit('operate','出库',position)">出库</t-link>
+                <t-link :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-convert="site.warehouse" :data-source="position.key"
+                  :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
+                  :aria-label="actionLabel('购买变更',position)" :title="!position.available?'该明细没有可变更库存':undefined"
+                  @click.prevent="$emit('operate','购买变更',position)">购买变更</t-link>
               </t-space>
             </td>
           </tr>
@@ -84,8 +89,8 @@ table {
   border-spacing:0;
   font-variant-numeric:tabular-nums;
 }
-.measure { width:clamp(110px,16cqi,180px); }
-.action { width:clamp(108px,12cqi,144px); }
+.measure { width:clamp(100px,16cqi,180px); }
+.action { width:clamp(168px,18cqi,204px); }
 td, th { padding:0; vertical-align:middle; text-align:right; }
 td:first-child { text-align:left; padding-inline-end:var(--td-comp-paddingLR-s); }
 td:last-child { text-align:center; white-space:nowrap; }
@@ -102,8 +107,16 @@ td:last-child { text-align:center; white-space:nowrap; }
 @container (max-width:640px) {
   .site-card :deep(.t-card__body) { padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l); }
   .site-balances { margin-block-start:var(--td-comp-margin-s); padding-block-start:var(--td-comp-paddingTB-s); }
-  .measure { width:clamp(54px,14cqi,96px); }
-  .action { width:clamp(88px,17cqi,108px); }
+  .measure { width:clamp(54px,13cqi,96px); }
   .amount .detail-secondary { display:block; margin-inline-end:0; margin-block-end:var(--td-comp-margin-xs); }
+}
+@container (max-width:460px) {
+  table, thead, tbody, tfoot { display:block; }
+  colgroup, thead th:last-child, tfoot td:last-child { display:none; }
+  tr { display:grid; grid-template-columns:minmax(0,1fr) repeat(3,19%); align-items:center; }
+  .site-line td:last-child { grid-column:1/-1; padding-block-start:var(--td-comp-paddingTB-s); }
+  .site-line td:last-child :deep(.t-space) { display:flex; justify-content:flex-end; }
+  .site-multiple tbody td { padding-bottom:0; }
+  .site-multiple tbody tr { padding-bottom:var(--td-comp-paddingTB-s); }
 }
 </style>

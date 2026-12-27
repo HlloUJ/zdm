@@ -5,7 +5,7 @@ export const own = '装点猫自有'
 export const external = '非装点猫自有'
 export const stockTypes = [own, external] as const
 export type StockType = typeof stockTypes[number]
-export const operations = ['入库', '出库', '库存类型变更'] as const
+export const operations = ['入库', '出库', '购买变更'] as const
 export type Operation = typeof operations[number]
 export type Bin = {
   warehouse:string; stockType:StockType; provider:string; quantity:number; locked:number
@@ -17,11 +17,16 @@ export type Sku = Pick<Sample, 'id'|'name'|'spec'|'unit'|'kind'|'image'> & {
   providerKeys:Record<string,string>
 }
 type Line = Pick<Bin,'stockType'|'provider'> & {before:number; after:number; delta:number}
-type Movement = {
-  action:Operation|'调拨'; warehouse:string; changes:Line[]
-  siteBefore:number; siteAfter:number; totalBefore:number; totalAfter:number
+export type SiteMovement = {
+  warehouse:string; changes:Line[]; siteBefore:number; siteAfter:number
 }
-export type Change = Movement & { time:string; note:string; by:string }
+type Movement = SiteMovement & {
+  action:Operation; totalBefore:number; totalAfter:number
+}
+type Transfer = {
+  action:'调拨'; from:SiteMovement; to:SiteMovement; totalBefore:number; totalAfter:number
+}
+export type Change = (Movement | Transfer) & { time:string; note:string; by:string; orderId?:string }
 
 // Reuse the product photos and opening balances only. Each position has an independent
 // balance for self-owned stock and for each partner's stock under our control.
@@ -76,7 +81,7 @@ export function preview(p:Sku, {action,source,amount,toProvider}:Request):Moveme
     stockType:b.stockType,provider:b.provider,before:b.quantity,after:b.quantity+delta,delta,
   })
   const changes=[line(source,action==='入库'?amount:-amount)]
-  if (action==='库存类型变更') {
+  if (action==='购买变更') {
     const target=p.bins.find(b=>b.warehouse===warehouse && b.stockType!==source.stockType
       && b.provider===(source.stockType===own ? toProvider : ''))
     if (!target) return null
