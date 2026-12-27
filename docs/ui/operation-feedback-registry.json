@@ -2146,6 +2146,14 @@
         "keydown → !$event.repeat && canAddSpec(spec) && $emit('add', spec)": "view"
       }
     },
+    "src/pages/order/sales/cashier/StockHint.vue": {
+      "script": "8d409dd5fde57daffe458f08b11eab223cfabdf3f392b105b01d589342b2c558",
+      "actions": {
+        "blur → visible = false": "view",
+        "focus → visible = true": "view",
+        "keydown → visible = false": "view"
+      }
+    },
     "src/pages/login/SkyLoginScene.vue": {
       "script": "322d8d4a64ea2f728dc2090dcf36490e2b1604614a7033245d59ff8ce5b15e1a",
       "actions": {}
@@ -2231,14 +2239,6 @@
       "actions": {
         "click → $emit('preview', photo)": "view",
         "preview → preview": "view"
-      }
-    },
-    "src/pages/order/sales/cashier/StockHint.vue": {
-      "script": "8d409dd5fde57daffe458f08b11eab223cfabdf3f392b105b01d589342b2c558",
-      "actions": {
-        "blur → visible = false": "view",
-        "focus → visible = true": "view",
-        "keydown → visible = false": "view"
       }
     }
   },
