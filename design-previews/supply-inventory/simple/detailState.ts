@@ -2,7 +2,7 @@ import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
 import { describe, type Position } from './detail'
 import { external, stockTypes, type Sku, type Bin, type Change } from './stock'
-import { places } from '../receipt/locations'
+import { locationScopes, type LocationScope } from './distribution'
 
 export const sections = [
   {key:'locations',label:'库存分布'},
@@ -21,12 +21,12 @@ export function createWorkspace(props:{product:Sku;section?:string},
   show:(section:Section)=>void) {
   const info = computed(()=>describe(props.product))
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
-  const panels = reactive({locations:newPanel(),orders:newPanel(),history:newPanel()})
-  const panel = computed(()=>panels[active.value])
-  // Keep each location class on its own page when visiting orders or movements.
-  const groups = reactive(Object.fromEntries(places.map(place=>[
-    place,{expanded:true,current:1,pageSize:5},
-  ])))
+  const selectedLocation=ref<LocationScope>(locationScopes[0])
+  // Switching scopes or checking a locked order must not lose a location's filters or page.
+  const locations=reactive(Object.fromEntries(locationScopes.map(name=>[name,newPanel()])))
+  const panels=reactive({orders:newPanel(),history:newPanel()})
+  const panelFor=(section:Section)=>section==='locations' ? locations[selectedLocation.value] : panels[section]
+  const panel=computed(()=>panelFor(active.value))
   const panelWidth = ref(1100)
   const filters = computed(()=>[
     selectField('warehouse','存放位置',props.product.warehouses),
@@ -45,16 +45,10 @@ export function createWorkspace(props:{product:Sku;section?:string},
     if (value!==external) delete panel.value.draft.provider
   })
   function apply(draft=panel.value.draft,to=active.value) {
-    const state=panels[to]
+    const state=panelFor(to)
     state.draft={...draft}
     state.applied={...draft}
     state.current=1
-    if (to==='locations') {
-      for (const group of Object.values(groups)) {
-        group.current=1
-        group.expanded=true
-      }
-    }
   }
   function lookUp(position:Position,to:'orders'|'history') {
     const {warehouse,stockType,provider}=position
@@ -64,12 +58,13 @@ export function createWorkspace(props:{product:Sku;section?:string},
   watch(()=>props.product.history.length,()=>{
     // A confirmed operation should be visible even after a previous day or site filter.
     apply({},'history')
-    apply({},'locations')
+    selectedLocation.value=locationScopes[0]
+    for (const group of Object.values(locations)) Object.assign(group,{draft:{},applied:{},current:1})
   })
   function reset() {
     apply({})
   }
-  return { active, info, panel, filters, scope, matches, apply, reset, show, lookUp, panelWidth, groups }
+  return { active, info, panel, filters, scope, matches, apply, reset, show, lookUp, panelWidth, selectedLocation }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!
