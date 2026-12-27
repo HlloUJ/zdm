@@ -88,6 +88,7 @@
                 :class="{ 'cashier-order-line__quantity--stock': line.stock != null }"
                 data-order-control
                 :value="emptyQuantityLine === line ? undefined : line.quantity"
+                placeholder="数量"
                 :min="1"
                 :max="line.quantityLimit"
                 :step="1"

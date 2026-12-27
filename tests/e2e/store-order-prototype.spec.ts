@@ -482,6 +482,8 @@ test('cashier defaults an empty purchase quantity to one only on blur', async ({
   const quantity = row.locator('input');
   await quantity.fill('');
   await expect(quantity).toHaveValue('');
+  await expect(quantity).toHaveAttribute('placeholder', '数量');
+  await expect(row.locator('.stock-suffix')).toHaveText('/1');
   await quantity.press('Tab');
   await expect(quantity).toHaveValue('1');
   await quantity.fill('');
