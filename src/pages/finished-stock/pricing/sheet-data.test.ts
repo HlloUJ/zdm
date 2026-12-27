@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StockItem } from '../shared/finishedStockPageModel';
-import { categoryFields, changed, fill, issue, missing, picture, priceChanges, restoreBlank, sheetRows, toggleSource } from './sheet-data';
+import { categoryFields, changed, fill, issue, missing, picture, priceChanges, productCover, restoreBlank, sheetRows, toggleSource } from './sheet-data';
 
 const levels = [
   { id: 1, key: 'level_1', name: '一级', configurationId: 101, priceCoefficient: 1.5 },
@@ -26,6 +26,16 @@ function item(id: number): StockItem {
   };
 }
 describe('07 supply pricing', () => {
+  it('uses the product cover for every row while keeping SKU photos in details', () => {
+    const product = item(1);
+    const rows = sheetRows([product], levels);
+    expect(rows.map(row => productCover(row.product))).toEqual(['cover', 'cover']);
+    product.image = '';
+    expect(productCover(product)).toBe('');
+    product.mainImageUrls = ['first', 'second'];
+    expect(productCover(product)).toBe('first');
+    expect(rows.map(picture)).toEqual(['sku', 'first']);
+  });
   it('sorts both levels by creation, chooses one photo and excludes only the actual dimensions', () => {
     const rows = sheetRows([item(2), item(1)], levels);
     expect(rows.map(row => row.sku.id)).toEqual([11,12,21,22]);

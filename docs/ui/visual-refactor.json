@@ -7615,6 +7615,72 @@
           "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
           "task": "068",
           "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "                          v-model=\"row.cost\"\n",
+          "after": "                          v-model=\"row.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].coefficient\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].coefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                              v-model=\"row.markupPrices[configuration.id].price\"\n",
+          "after": "                              v-model=\"row.markupPrices[configuration.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                            v-model=\"row.guideCoefficient\"\n",
+          "after": "                            v-model=\"row.guideCoefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                            v-model=\"row.guide\"\n",
+          "after": "                            v-model=\"row.guide\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                v-model=\"batchFillForm.cost\"\n",
+          "after": "                v-model=\"batchFillForm.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                  v-model=\"batchFillForm.guideCoefficient\"\n",
+          "after": "                  v-model=\"batchFillForm.guideCoefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                  v-model=\"batchFillForm.guide\"\n",
+          "after": "                  v-model=\"batchFillForm.guide\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                  v-model=\"batchMarkupPrices[configuration.id].coefficient\"\n",
+          "after": "                  v-model=\"batchMarkupPrices[configuration.id].coefficient\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                  v-model=\"batchMarkupPrices[configuration.id].price\"\n",
+          "after": "                  v-model=\"batchMarkupPrices[configuration.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { supplyRate } from '@/utils/supplyPrice';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { supplyRate } from '@/utils/supplyPrice';\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
         }
       ]
     },
@@ -20543,6 +20609,48 @@
           "after": "import { supplyRate } from '@/utils/supplyPrice';\n",
           "task": "068",
           "reason": "成品、配件和大板的门店级别价格系数与指导价一样不显示“约”，保留两位反推和手填金额"
+        },
+        {
+          "before": "                    v-model=\"productForm.cost\"\n",
+          "after": "                    v-model=\"productForm.cost\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                    v-model=\"productForm.guideRatio\"\n",
+          "after": "                    v-model=\"productForm.guideRatio\" :paste-rule=\"pricing ? pricePaste.rate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                    v-model=\"productForm.guidePrice\"\n",
+          "after": "                    v-model=\"productForm.guidePrice\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].ratio\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].ratio\" :paste-rule=\"pricing ? pricePaste.positiveRate : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "                    v-model=\"productForm.markupPrices[item.id].price\"\n",
+          "after": "                    v-model=\"productForm.markupPrices[item.id].price\" :paste-rule=\"pricing ? pricePaste.amount : undefined\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "          <DecimalInput v-model=\"batchDraft[field.key]\" plain :decimal-places=\"2\"\n            :placeholder=\"'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')\" />\n",
+          "after": "          <DecimalInput v-model=\"batchDraft[field.key]\" plain :decimal-places=\"2\"\n            :paste-rule=\"batchMode === 'amount'\n              ? (field.key === 'guide' ? pricePaste.amount : pricePaste.positiveAmount)\n              : (field.key === 'guide' ? pricePaste.rate : pricePaste.positiveRate)\"\n            :placeholder=\"'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')\" />\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
         }
       ],
       "approvedPlaceholderPatches": [
@@ -24475,6 +24583,18 @@
           "after": "  const reportFieldError = beginSubmitLevelFeedback();\n  try {\n    if (editingId.value && pricing) await updateStoreLevelCoefficients(editingId.value, payload);\n    else if (editingId.value) await updateStoreLevel(editingId.value, payload);\n    else await createStoreLevel(payload);\n    const target = payload.name;\n",
           "task": "064",
           "reason": "064 商品定价移交供应链，运营监督下架，门店按来源商品、规格及本级价格联动"
+        },
+        {
+          "before": "          <DecimalInput v-model=\"formData[item.key]\" plain :decimal-places=\"2\"\n",
+          "after": "          <DecimalInput v-model=\"formData[item.key]\" :paste-rule=\"pricePaste.rate\" plain :decimal-places=\"2\"\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
+        },
+        {
+          "before": "<script setup lang=\"ts\">\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "after": "<script setup lang=\"ts\">\nimport { pricePaste } from '@/utils/pricePaste';\nimport { useServerFieldValidation } from '@/utils/serverFieldValidation';\n",
+          "task": "080",
+          "reason": "商品定价的价格和系数粘贴先去空格，再校验完整值，非法内容保留原值"
         }
       ]
     },

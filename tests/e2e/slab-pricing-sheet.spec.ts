@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pastePrice } from './price-paste';
 import { installAdminApiMocks } from './admin-api-mocks';
 import type { SlabPrice, SlabRecord } from '../../src/services/slabs';
 
@@ -44,6 +45,25 @@ async function setup(page: Page, permissions = ['all'], count = 2) {
   await expect(page.getByText('全部大板 ' + count, { exact: true })).toBeVisible();
   return writes;
 }
+
+test('大板合作价拒绝零系数粘贴并保持跟随，合法粘贴才切换为手工', async ({ page }) => {
+  const writes = await setup(page);
+  const board = page.locator('.sheet-board');
+  const rate = board.getByLabel('1102 B级门店，系数');
+  const amount = board.getByLabel('1102 B级门店，门店拿货价');
+  const source = rate.locator('..').getByRole('button');
+  await rate.focus();
+  for (const text of ['　', '0 . 00', '1 000', '1.234']) {
+    expect(await pastePrice(rate, text)).toBe(true);
+    await expect(source).toHaveText('跟');
+    await expect(amount).toHaveText('2,925.00');
+    await expect(board.locator('.unsaved')).toBeEmpty();
+  }
+  expect(await pastePrice(rate, '1　. 4')).toBe(true);
+  await expect(source).toHaveText('手');
+  await expect(amount).toHaveText('2,730.00');
+  expect(writes).toEqual([]);
+});
 
 test('按大板编号检索，缺价筛选和商品详情保留草稿，部分失败只重试未保存大板', async ({ page }) => {
   const writes = await setup(page);
