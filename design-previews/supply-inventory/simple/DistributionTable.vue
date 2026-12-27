@@ -54,10 +54,10 @@ const columns=computed<PrimaryTableCol[]>(()=>{
   const tinySite=stacked.value ? Math.max(114,Math.min(222,room.value-208)) : 222
   return [
     {colKey:'warehouse',title:'存储地点',width:tiny?tinySite:small?264:372},
-    {colKey:'total',title:'总库存',width:small?60:80},
-    {colKey:'locked',title:tiny?'锁定':'锁定库存',width:tiny?48:small?74:94},
-    {colKey:'available',title:tiny?'可售':'可售库存',width:tiny?48:small?74:94},
-    {colKey:'operation',title:'操作',width:tiny?52:small?64:72},
+    {colKey:'total',title:'总库存',align:'right',width:small?60:80},
+    {colKey:'locked',title:tiny?'锁定':'锁定库存',align:'right',width:tiny?48:small?74:94},
+    {colKey:'available',title:tiny?'可售':'可售库存',align:'right',width:tiny?48:small?74:94},
+    {colKey:'operation',title:'操作',align:'center',width:tiny?52:small?64:72},
   ]
 })
 // A site's name, address, purchase lines and totals share the same hover target.
@@ -139,30 +139,33 @@ const table=computed<TableProps>(()=>({
 @container (max-width:570px) {
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
-.distribution :deep(tr.site-group) { background-color:var(--td-bg-color-secondarycontainer); }
 .distribution :deep(tr.site-hover) { background-color:var(--td-bg-color-container-hover); }
-.distribution :deep(tr.site-group.site-hover) { background-color:var(--td-bg-color-secondarycontainer-hover); }
 .distribution :deep(.site-main > td) { padding-block-end:0; border-bottom-color:transparent; }
 .distribution :deep(.site-info > td) { padding-block-start:var(--td-comp-paddingTB-xs); }
 .distribution :deep(.site-info:has(+ .site-line) > td) {
   padding-block-end:var(--td-comp-paddingTB-s);
   border-bottom-color:transparent;
 }
-.distribution :deep(.site-subtotal > td) {
-  padding-block:var(--td-comp-paddingTB-s) var(--td-comp-paddingTB-l);
-  font:var(--td-font-mark-medium);
-}
-.distribution :deep(.site-subtotal + .site-main > td) { padding-block-start:var(--td-comp-paddingTB-l); }
-.distribution :deep(.site-line:has(+ .site-subtotal) > td:not(:first-child,:last-child)) {
-  border-bottom-style:dashed;
-}
 .distribution :deep(.site-line > td) {
   padding-block:var(--td-comp-paddingTB-s);
   color:var(--td-text-color-secondary);
+  border-bottom-color:transparent;
+}
+.distribution :deep(.site-subtotal > td) {
+  padding-block:0 var(--td-comp-paddingTB-l);
+  font:var(--td-font-title-medium);
   font-variant-numeric:tabular-nums;
 }
-.distribution :deep(.site-line:has(+ .site-line) > td),
-.distribution :deep(.site-line:has(+ .site-subtotal) > td:is(:first-child,:last-child)) { border-bottom-color:transparent; }
+.distribution :deep(.site-subtotal [data-site-sale]) { font:inherit; }
+.distribution :deep(.site-subtotal > td:not(:first-child,:last-child)::before) {
+  content:'';
+  display:block;
+  width:min(100%,3.5em);
+  margin-inline-start:auto;
+  margin-block-end:var(--td-comp-margin-s);
+  border-top:1px dashed var(--td-component-border);
+}
+.distribution :deep(.site-subtotal + .site-main > td) { padding-block-start:var(--td-comp-paddingTB-l); }
 [data-part-of] { color:var(--td-text-color-primary); }
 .location-identity { display:flex; align-items:center; flex-wrap:wrap; gap:var(--td-comp-margin-xs) var(--td-comp-margin-m); }
 .detail-site-name { overflow-wrap:anywhere; }

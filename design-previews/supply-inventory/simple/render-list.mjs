@@ -350,6 +350,8 @@ async function checkSiteHover(name) {
   const background=()=>rows.evaluateAll(nodes=>nodes.map(row=>getComputedStyle(row).backgroundColor))
   await page.mouse.move(3,3)
   const baseline=await background()
+  assert.ok(baseline.every(color=>color==='rgba(0, 0, 0, 0)' || color==='rgb(255, 255, 255)'),
+    'single and multi-line locations must both start without shading')
   const main=name?rows.filter({has:el('[data-site="'+name+'"]')}):table.locator('.site-main').first()
   const start=await main.evaluate(tr=>tr.sectionRowIndex)
   const info=rows.nth(start+1)
@@ -396,16 +398,23 @@ async function checkParts(name,expected) {
     const last=row.previousElementSibling
     const group=[last,row]
     return {
-      edges:[...last.cells].map(cell=>getComputedStyle(cell).borderBottomStyle),
+      edges:[...row.cells].map(cell=>{
+        const rule=getComputedStyle(cell,'::before')
+        return rule.borderTopStyle==='dashed' && parseFloat(rule.borderTopWidth)>0 &&
+          parseFloat(rule.width)>0 && parseFloat(rule.width)<cell.clientWidth
+      }),
+      aligned:group.every(tr=>[1,2,3].every(i=>getComputedStyle(tr.cells[i]).textAlign==='right') &&
+        getComputedStyle(tr.cells[4]).textAlign==='center'),
       grouped:group.every(tr=>tr.classList.contains('site-group')) &&
         getComputedStyle(last).backgroundColor===getComputedStyle(row).backgroundColor,
       emphasis:[1,2,3].every(i=>{
         const value=row.cells[i].querySelector('strong')??row.cells[i].firstElementChild
-        return Number(getComputedStyle(value).fontWeight)>Number(getComputedStyle(last.cells[i]).fontWeight)
+        const sum=getComputedStyle(value),detail=getComputedStyle(last.cells[i])
+        return Number(sum.fontWeight)>Number(detail.fontWeight) && parseFloat(sum.fontSize)>parseFloat(detail.fontSize)
       }),
     }
   })
-  assert.deepEqual(separator,{edges:['solid','dashed','dashed','dashed','solid'],grouped:true,emphasis:true})
+  assert.deepEqual(separator,{edges:[false,true,true,true,false],aligned:true,grouped:true,emphasis:true})
   assert.equal(await subtotal.locator('td').first().innerText(),'')
   assert.equal(await subtotal.locator('[data-transfer]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))
@@ -1266,6 +1275,8 @@ async function reviewTransferFlow() {
   assert.equal(await input.inputValue(),'19')
   assert.deepEqual(await dataRows('[data-site-total]'),['8','2','25'])
   await dialogShot('transfer-invalid',dialog,true)
+  // The 4-second validation toast can outlive the confirmation and overlap the stock view.
+  await toast.waitFor({state:'hidden',timeout:6000})
   await fill(3)
   assert.equal(await modal.locator('.t-form__item.t-is-error').count(),0)
   await confirmTransfer(3)
@@ -1287,9 +1298,15 @@ async function reviewTransferFlow() {
   assert.deepEqual(await dataRows('[data-site-total]'),['11','2','22'])
   await page.setViewportSize({width:1745,height:860})
   await detailShot('distribution-transfer')
-  assert.ok(await panel.locator('.site-subtotal + .site-main').evaluate(row=>
-    getComputedStyle(row).backgroundColor!==getComputedStyle(row.previousElementSibling).backgroundColor),
-    'the next location must start on its own background')
+  assert.ok(await panel.locator('.site-subtotal + .site-main').evaluate(row=>{
+    const subtotal=row.previousElementSibling
+    return getComputedStyle(row).backgroundColor===getComputedStyle(subtotal).backgroundColor &&
+      [...subtotal.cells].every(cell=>{
+        const style=getComputedStyle(cell)
+        return style.borderBottomStyle==='solid' && parseFloat(style.borderBottomWidth)>0 &&
+          style.borderBottomColor!=='rgba(0, 0, 0, 0)'
+      })
+  }),'use a solid divider between locations on the same white background')
   await page.setViewportSize({width:1184,height:860})
   await switchTo('orders')
   await checkOrders(5)
