@@ -70,7 +70,7 @@ async function complete() {
   }
   saved=true
   emit('close')
-  adminFeedback.success(props.product.name+'调拨成功，共 '+amount.value+' '+props.product.unit)
+  adminFeedback.success('调拨成功，调拨数量 '+amount.value)
 }
 </script>
 
@@ -134,7 +134,7 @@ async function complete() {
         <dt>调出地点</dt><dd>{{source.warehouse}}<div class="detail-secondary">{{source.address}}</div></dd>
         <dt>调入地点</dt><dd>{{result?.[1].name}}<div class="detail-secondary">{{destination?.address}}</div></dd>
         <dt>调出库存</dt><dd><SiteComposition :position="source"/></dd>
-        <dt>调拨数量</dt><dd><strong>{{amount}} {{product.unit}}</strong></dd>
+        <dt>调拨数量</dt><dd><strong>{{amount}}</strong></dd>
       </dl>
     </div>
   </AdminConfirmDialog>
