@@ -1,5 +1,4 @@
 import { places } from '../receipt/locations'
-import { own } from './stock'
 import type { Balance, Position } from './detail'
 
 export const locationScopes=['总体汇总',...places] as const
@@ -22,19 +21,28 @@ function bySite(positions:Position[]){
   }
   return [...sites.values()].map(rows=>{
     const first=rows[0]
-    const purchased=sum(rows.filter(row=>row.stockType===own)).total
-    const balance=sum(rows)
-    return {warehouse:first.warehouse,first,rows,...balance,purchased,notPurchased:balance.total-purchased}
+    return {warehouse:first.warehouse,first,rows,...sum(rows)}
   })
 }
 export type SiteBalance=ReturnType<typeof bySite>[number]
 
 export function distribution(positions:Position[]){
   const groups=places.map(name=>{
-    const sites=bySite(positions.filter(row=>row.place===name))
-    return {name,sites,...sum(sites)}
+    const matching=positions.filter(row=>row.place===name)
+    return {name,sites:bySite(matching),entries:matching.length,...sum(matching)}
   })
-  const overall={name:locationScopes[0],sites:groups.flatMap(group=>group.sites),...sum(groups)}
+  const overall={name:locationScopes[0],sites:groups.flatMap(group=>group.sites),entries:positions.length,...sum(groups)}
   return [overall,...groups]
 }
 export type LocationSummary=ReturnType<typeof distribution>[number]
+
+// Page sites first. The header of a mixed site is a subtotal, never a counted position.
+export function displayRows(sites:SiteBalance[]) {
+  return sites.flatMap(site=>{
+    const header={key:'site-'+site.warehouse,site,position:null,quantity:site}
+    const lines=site.rows.length>1 ? site.rows.map(position=>({
+      key:'item-'+position.key,site,position,quantity:position,
+    })) : []
+    return [header,...lines]
+  })
+}

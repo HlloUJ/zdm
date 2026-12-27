@@ -17,6 +17,7 @@ const icons={总体汇总:LayersIcon,装点猫仓库:StoreIcon,装点猫门店:S
       <component :is="icons[item.name]" aria-hidden="true"/>
       <span class="choice-label">{{item.name}}</span>
       <strong data-sum-total>{{item.total}}</strong>
+      <span class="choice-count" data-counts>{{item.sites.length}} 处 · {{item.entries}} 条明细</span>
     </button>
   </nav>
 </template>
@@ -43,10 +44,16 @@ const icons={总体汇总:LayersIcon,装点猫仓库:StoreIcon,装点猫门店:S
 }
 .compact .summary-heading { min-height:var(--td-comp-size-xl); }
 .location-choice {
-  min-height:var(--td-comp-size-xxl); gap:var(--td-comp-margin-m);
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:var(--td-comp-margin-xs) var(--td-comp-margin-m);
+  padding-block:var(--td-comp-paddingTB-m); text-align:left;
   color:var(--td-text-color-primary); font:var(--td-font-body-medium);
   border:0; border-radius:var(--td-radius-default);
   background:transparent; cursor:pointer;
+}
+.choice-count {
+  grid-column:2/-1; font:var(--td-font-body-small);
+  color:var(--td-text-color-secondary); font-variant-numeric:tabular-nums;
 }
 .location-choice svg { font-size:var(--td-comp-size-xxxs); color:var(--td-text-color-secondary); }
 .location-choice strong { font:var(--td-font-title-medium); margin-inline-start:auto; font-variant-numeric:tabular-nums; }
@@ -54,9 +61,9 @@ const icons={总体汇总:LayersIcon,装点猫仓库:StoreIcon,装点猫门店:S
 .location-choice:focus-visible { outline:2px solid var(--td-brand-color); }
 .location-choice[aria-pressed="true"] { color:var(--td-brand-color); background:var(--td-brand-color-light); }
 .location-choice[aria-pressed="true"] .choice-label { font:var(--td-font-mark-medium); }
-.location-choice[aria-pressed="true"] svg { color:inherit; }
+.location-choice[aria-pressed="true"] :is(svg,.choice-count) { color:inherit; }
 @container (max-width:190px) {
-  .summary-heading, .location-choice { padding-inline:var(--td-comp-paddingLR-s); gap:var(--td-comp-margin-s); }
+  .summary-heading, .location-choice { padding-inline:var(--td-comp-paddingLR-s); column-gap:var(--td-comp-margin-s); }
 }
 @media(max-height:650px) {
   .location-totals { position:static; }

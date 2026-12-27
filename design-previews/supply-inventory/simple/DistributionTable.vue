@@ -8,7 +8,7 @@ import DistributionSummary from './DistributionSummary.vue'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 import { useWorkspace } from './detailState'
-import { distribution, type LocationScope, type SiteBalance } from './distribution'
+import { distribution, displayRows, type LocationScope } from './distribution'
 
 defineProps<{compact:boolean; narrow:boolean}>()
 const { info, selectedLocation, panel, panelWidth, lookUp } = useWorkspace()
@@ -36,9 +36,9 @@ function turnPage({current,pageSize}:PageInfo){
   view.pageSize=pageSize
   revealDetails()
 }
-function inspect(site:SiteBalance,to:'orders'|'history'){
-  // The main links cover the whole site. Split entries keep their own links in the popup.
-  lookUp(site.rows.length===1 ? site.first : {warehouse:site.warehouse},to)
+function inspect({site,position}:ReturnType<typeof displayRows>[number],to:'orders'|'history'){
+  const target=position ?? (site.rows.length===1 ? site.first : {warehouse:site.warehouse})
+  lookUp(target,to)
 }
 const side=computed(()=>Math.max(178,Math.min(252,Math.round(panelWidth.value*0.23))))
 const room=computed(()=>panelWidth.value-side.value-16-64)
@@ -56,7 +56,8 @@ const columns=computed<PrimaryTableCol[]>(()=>{
   ]
 })
 const table=computed<TableProps>(()=>({
-  data:page.value,columns:columns.value,rowKey:'warehouse',hover:true,
+  data:displayRows(page.value),columns:columns.value,rowKey:'key',hover:true,
+  rowClassName:({row})=>row.position?'site-line':row.site.rows.length>1?'site-subtotal':'',
   size:compact.value?'small' as const:'medium' as const,
 }))
 </script>
@@ -67,30 +68,40 @@ const table=computed<TableProps>(()=>({
     <div id="location-details" role="region" :aria-label="selectedLocation+'明细'">
       <AdminListPage :key="selectedLocation" :table-props="table">
         <template #warehouse="{row}">
-          <div class="location-identity" :data-site="row.warehouse">
+          <SiteComposition v-if="row.position" :position="row.position" :data-part-of="row.site.warehouse"/>
+          <div v-else class="location-identity" :data-site="row.site.warehouse">
             <div class="detail-site-name">
-              <span>{{row.warehouse}}</span>
-              <LocationAddress :position="row.first"/>
+              <span>{{row.site.warehouse}}</span>
+              <LocationAddress :position="row.site.first"/>
             </div>
-            <div v-if="lookup(row.first.organisation)?.tenantType" class="detail-secondary">
-              租户 · {{lookup(row.first.organisation)?.tenantType}}
+            <div v-if="lookup(row.site.first.organisation)?.tenantType" class="detail-secondary">
+              租户 · {{lookup(row.site.first.organisation)?.tenantType}}
             </div>
-            <div v-if="row.first.site==='其他'" class="detail-secondary manual-address" :title="row.first.address">
-              {{row.first.address}}
+            <div v-if="row.site.first.site==='其他'" class="detail-secondary manual-address" :title="row.site.first.address">
+              {{row.site.first.address}}
             </div>
-            <SiteComposition :site="row"/>
+            <SiteComposition v-if="row.site.rows.length===1" :position="row.site.first" class="detail-secondary"/>
           </div>
         </template>
-        <template #total="{row}"><span data-site-total>{{row.total}}</span></template>
-        <template #locked="{row}"><span data-site-locked>{{row.locked}}</span></template>
+        <template #total="{row}">
+          <span v-if="row.position" data-part-total>{{row.quantity.total}}</span>
+          <span v-else data-site-total>{{row.quantity.total}}</span>
+        </template>
+        <template #locked="{row}">
+          <span v-if="row.position" data-part-locked>{{row.quantity.locked}}</span>
+          <span v-else data-site-locked>{{row.quantity.locked}}</span>
+        </template>
         <template #available="{row}">
-          <TText data-site-sale :theme="row.available===0?'warning':undefined">{{row.available}}</TText>
+          <span v-if="row.position" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
+          <TText v-else data-site-sale :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
         </template>
         <template #action="{row}">
           <t-space :direction="stackLinks?'vertical':'horizontal'" :size="stackLinks?'small':'medium'">
-            <t-link :theme="buttonTheme('view')" :data-site-orders="row.warehouse" :disabled="!row.locked" href="#"
+            <t-link :theme="buttonTheme('view')" :size="row.position?'small':'medium'" :disabled="!row.quantity.locked" href="#"
+              :data-site-orders="row.position?undefined:row.site.warehouse" :data-filter="row.position?.key"
               @click.prevent="inspect(row,'orders')">查看订单</t-link>
-            <t-link :theme="buttonTheme('view')" :data-site-history="row.warehouse" href="#"
+            <t-link :theme="buttonTheme('view')" :size="row.position?'small':'medium'" href="#"
+              :data-site-history="row.position?undefined:row.site.warehouse" :data-ledger="row.position?.key"
               @click.prevent="inspect(row,'history')">变动记录</t-link>
           </t-space>
         </template>
@@ -120,6 +131,13 @@ const table=computed<TableProps>(()=>({
 @container (max-width:570px) {
   #location-details :deep(.zdm-official-list-page) { padding-inline:var(--td-comp-paddingLR-l); }
 }
+.distribution :deep(.site-line > td) {
+  font:var(--td-font-body-small); font-variant-numeric:tabular-nums;
+  padding-block:var(--td-comp-paddingTB-s); background:var(--td-bg-color-secondarycontainer);
+}
+.distribution :deep(.site-line:has(+ .site-line) > td) { border-bottom-color:transparent; }
+.distribution :deep(.site-subtotal > td) { border-bottom-color:transparent; }
+[data-part-of] { padding-inline-start:var(--td-comp-paddingLR-l); }
 .location-identity { display:flex; flex-direction:column; align-items:flex-start; gap:var(--td-comp-margin-xs); }
 .detail-site-name { gap:var(--td-comp-margin-xs); overflow-wrap:anywhere; }
 .manual-address { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
