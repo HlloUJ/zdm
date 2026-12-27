@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { lookup } from '../receipt/locations'
 import { own } from './stock'
+import { purchaseLabel } from './distribution'
 import type { Position } from './detail'
 
 const props=defineProps<{position:Position}>()
@@ -10,7 +11,7 @@ const tenantType=computed(()=>lookup(props.position.providerKey)?.tenantType)
 
 <template>
   <div class="purchase-info" :class="{purchased:position.stockType===own}" :data-purchase="position.key">
-    <span>{{position.stockType===own?'已购买':'未购买'}}</span>
+    <span>{{purchaseLabel(position.stockType)}}</span>
     <span v-if="position.provider" class="detail-secondary"> · {{position.provider}}<span v-if="tenantType">（{{tenantType}}）</span></span>
   </div>
 </template>

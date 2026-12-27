@@ -1,5 +1,8 @@
 import { places } from '../receipt/locations'
 import type { Balance, Position } from './detail'
+import { own, type StockType } from './stock'
+
+export const purchaseLabel=(type:StockType)=>type===own?'已购买':'未购买'
 
 export const locationScopes=['总体汇总',...places] as const
 export type LocationScope=typeof locationScopes[number]

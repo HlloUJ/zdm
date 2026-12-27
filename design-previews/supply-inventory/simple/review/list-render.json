@@ -82,15 +82,15 @@
     ],
     "detail-01-history": [
       1745,
-      1013
+      965
     ],
     "detail-parts": [
       1745,
-      873
+      860
     ],
     "detail-narrow": [
       960,
-      875
+      827
     ],
     "distribution-summary": [
       1184,
@@ -100,13 +100,17 @@
       1184,
       860
     ],
+    "transfer-preview": [
+      1184,
+      860
+    ],
     "distribution-parts": [
       1184,
       860
     ],
     "distribution-narrow": [
       960,
-      835
+      800
     ],
     "receipt": [
       1745,
@@ -126,7 +130,7 @@
     ],
     "flow-ledger": [
       1745,
-      1013
+      965
     ],
     "parts-change": [
       1745,
@@ -142,11 +146,11 @@
     ],
     "distribution-mixed": [
       1745,
-      1099
+      1051
     ],
     "distribution-composition": [
       1745,
-      1148
+      1100
     ],
     "parts-receipt": [
       1745,
@@ -170,6 +174,7 @@
     "detail-narrow",
     "distribution-summary",
     "distribution-supplier",
+    "transfer-preview",
     "distribution-parts",
     "distribution-narrow",
     "receipt",

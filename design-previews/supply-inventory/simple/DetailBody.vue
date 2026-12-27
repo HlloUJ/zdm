@@ -8,6 +8,7 @@ import HeldOrders from './HeldOrders.vue'
 import MovementTable from './MovementTable.vue'
 import { sections, useWorkspace, type Section } from './detailState'
 import { stockTypes, count } from './stock'
+import { purchaseLabel } from './distribution'
 import './detail.css'
 
 const {info,active,show,panelWidth:width}=useWorkspace()
@@ -39,9 +40,10 @@ function switchArea(value:unknown) { show(value as Section) }
     <div ref="header" class="detail-head" data-overview>
       <div class="detail-identity">
         <div class="detail-product">
+          <slot name="back"/>
           <img :src="p.image" :alt="p.name" width="68" height="68" draggable="false"/>
           <div>
-            <div class="detail-title"><strong>{{p.name}}</strong><span>{{p.spec}}</span></div>
+            <div class="detail-title"><h1>{{p.name}}</h1><span>{{p.spec}}</span></div>
             <div class="detail-ids">
               <span>商品ID：{{p.productId}}<ProductIdCopy v-if="p.productId" kind="商品" :value="p.productId"/></span>
               <span>规格ID：{{p.specId}}<ProductIdCopy v-if="p.specId" kind="规格" :value="p.specId"/></span>
@@ -55,7 +57,7 @@ function switchArea(value:unknown) { show(value as Section) }
             <div><dt>可售库存</dt><dd data-balance="available" :class="{'detail-zero':!info.balance.available}">{{info.balance.available}}</dd></div>
           </dl>
           <div class="detail-split">
-            <span v-for="type in stockTypes" :key="type">{{type}} <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
+            <span v-for="type in stockTypes" :key="type">{{purchaseLabel(type)}} <span data-split>{{count(p,b=>b.stockType===type)}}</span></span>
           </div>
         </div>
       </div>
@@ -63,9 +65,10 @@ function switchArea(value:unknown) { show(value as Section) }
         <THeadMenu :value="active" @change="switchArea">
           <t-menu-item v-for="item in sections" :key="item.key" :data-section="item.key" :value="item.key"
             :aria-current="active===item.key?'page':undefined">
-            <template #icon><component :is="icons[item.key]"/></template>
+            <template v-if="width>=744" #icon><component :is="icons[item.key]"/></template>
             {{item.label}}
           </t-menu-item>
+          <template #operations><slot name="actions"/></template>
         </THeadMenu>
       </nav>
     </div>

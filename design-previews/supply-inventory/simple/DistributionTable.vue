@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { Text as TText, type PageInfo, type PrimaryTableCol, type TableProps } from 'tdesign-vue-next'
 import { AdminListPage } from '@/components/foundation'
 import { lookup } from '../receipt/locations'
 import DistributionSummary from './DistributionSummary.vue'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
+import TransferPreview from './TransferPreview.vue'
 import { useWorkspace } from './detailState'
-import { distribution, displayRows, type LocationScope } from './distribution'
+import { distribution, displayRows, type LocationScope, type SiteBalance } from './distribution'
 
 defineProps<{compact:boolean; narrow:boolean}>()
 const { info, selectedLocation, panel, panelWidth } = useWorkspace()
@@ -18,6 +19,7 @@ const page=computed(()=>{
   return selected.value.sites.slice((current-1)*pageSize,current*pageSize)
 })
 const container=ref<HTMLElement>()
+const transfer=shallowRef<SiteBalance>()
 function revealDetails(){
   nextTick(()=>{
     const el=container.value
@@ -42,10 +44,11 @@ const columns=computed<PrimaryTableCol[]>(()=>{
   const small=compact.value
   const tiny=room.value<539
   return [
-    {colKey:'warehouse',title:'存储地点',width:tiny?238:small?300:426},
+    {colKey:'warehouse',title:'存储地点',width:tiny?222:small?264:372},
     {colKey:'total',title:'总库存',width:small?60:80},
     {colKey:'locked',title:tiny?'锁定':'锁定库存',width:tiny?48:small?74:94},
     {colKey:'available',title:tiny?'可售':'可售库存',width:tiny?48:small?74:94},
+    {colKey:'operation',title:'操作',width:tiny?52:small?64:72},
   ]
 })
 // A site's name, address, purchase lines and totals share the same hover target.
@@ -57,7 +60,11 @@ const table=computed<TableProps>(()=>({
   onRowMouseleave:()=>{ hoveredSite.value='' },
   rowAttributes:({row})=>row.kind==='subtotal'
     ? {'data-subtotal-of':row.site.warehouse,'aria-label':row.site.warehouse+'库存汇总'} : {},
-  rowspanAndColspan:({row,col})=>!row.quantity && col.colKey==='warehouse' ? {colspan:columns.value.length} : {},
+  rowspanAndColspan:({row,col})=>{
+    if (row.quantity || col.colKey!=='warehouse') return {}
+    // The address spans the table. A multi-balance heading leaves room for its one action.
+    return {colspan:columns.value.length-(row.kind==='main'?1:0)}
+  },
   rowClassName:({row})=>'site-'+row.kind+(row.site.warehouse===hoveredSite.value?' site-hover':''),
   size:compact.value?'small' as const:'medium' as const,
 }))
@@ -91,6 +98,12 @@ const table=computed<TableProps>(()=>({
           <span v-if="row.position" data-part-sale :class="{'detail-zero':!row.quantity.available}">{{row.quantity.available}}</span>
           <TText v-else data-site-sale :theme="row.quantity.available===0?'warning':undefined">{{row.quantity.available}}</TText>
         </template>
+        <template #operation="{row}">
+          <t-link v-if="row.kind==='main'" theme="primary" href="#" :data-transfer="row.site.warehouse"
+            :disabled="!row.site.available" :aria-disabled="!row.site.available" aria-haspopup="dialog"
+            :aria-label="'调拨 · '+row.site.warehouse" :title="!row.site.available?'该地点没有可调拨库存':undefined"
+            @click.prevent="transfer=row.site">调拨</t-link>
+        </template>
         <template v-if="selected.sites.length>5" #bottomContent>
           <div class="detail-pagination" :data-group-page="selectedLocation">
             <t-pagination size="small" :total="selected.sites.length" :current="panel.current"
@@ -102,6 +115,7 @@ const table=computed<TableProps>(()=>({
         </template>
       </AdminListPage>
     </div>
+    <TransferPreview v-if="transfer" :product="info.product" :site="transfer" @close="transfer=undefined"/>
   </div>
 </template>
 
@@ -131,7 +145,7 @@ const table=computed<TableProps>(()=>({
   font-variant-numeric:tabular-nums;
 }
 .distribution :deep(.site-line:has(+ .site-line) > td),
-.distribution :deep(.site-line:has(+ .site-subtotal) > td:first-child) { border-bottom-color:transparent; }
+.distribution :deep(.site-line:has(+ .site-subtotal) > td:is(:first-child,:last-child)) { border-bottom-color:transparent; }
 [data-part-of] { color:var(--td-text-color-primary); }
 .location-identity { display:flex; align-items:center; flex-wrap:wrap; gap:var(--td-comp-margin-xs) var(--td-comp-margin-m); }
 .detail-site-name { overflow-wrap:anywhere; }

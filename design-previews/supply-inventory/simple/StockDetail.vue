@@ -11,22 +11,24 @@ provide(workspaceKey, createWorkspace(props,section=>emit('change',section)))
 </script>
 
 <template>
-  <div class="stock-detail-page">
-    <header class="detail-page-tools">
-      <div class="detail-page-nav">
-        <t-link theme="default" :href="back" @click.prevent="emit('close')">
-          <template #prefix-icon><ArrowLeftIcon/></template>返回列表
-        </t-link>
-        <t-divider layout="vertical"/>
-        <h1>库存详情</h1>
-      </div>
-      <t-space align="center" data-detail-actions size="small">
-        <span class="detail-sample">模拟数据</span>
-        <t-button v-for="op in operations" :key="op" :theme="op==='入库'?'primary':'default'"
-          :variant="op==='入库'?'base':'outline'" :disabled="op!=='入库'&&!available(product)"
-          @click="emit('operate',product,op)">{{op}}</t-button>
-      </t-space>
-    </header>
-    <DetailBody/>
-  </div>
+  <section class="stock-detail-page" aria-label="库存详情">
+    <DetailBody>
+      <template #back>
+        <t-tooltip content="返回列表" placement="bottom">
+          <t-button variant="text" theme="default" shape="square" :href="back" aria-label="返回列表"
+            data-back-to-list @click.prevent="emit('close')">
+            <template #icon><ArrowLeftIcon/></template>
+          </t-button>
+        </t-tooltip>
+      </template>
+      <template #actions>
+        <t-space align="center" data-detail-actions size="small">
+          <span class="detail-sample">模拟数据</span>
+          <t-button v-for="op in operations" :key="op" :theme="op==='入库'?'primary':'default'"
+            :variant="op==='入库'?'base':'outline'" :disabled="op!=='入库'&&!available(product)"
+            @click="emit('operate',product,op)">{{op}}</t-button>
+        </t-space>
+      </template>
+    </DetailBody>
+  </section>
 </template>
