@@ -32,7 +32,7 @@ const slab = computed(() => props.kind === 'slab');
 const scope = computed(() => slab.value ? '大板名称/商品ID/大板编号/荒料编号' : '商品名称/商品ID/规格ID');
 const unit = computed(() => slab.value ? '大板' : '规格');
 const screen = ref(false);
-const page = ref(1), size = ref(20);
+const page = ref(1), size = ref(10);
 const filter = ref('all'), term = ref('');
 const rows = ref<Item[]>([]);
 const total = ref(0), missing = ref(0);

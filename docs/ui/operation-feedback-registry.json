@@ -2262,7 +2262,7 @@
       "actions": {}
     },
     "src/pages/purchase-cost/index.vue": {
-      "script": "99c48e2a4be63c72268b61e80d8d49407c44e2f04e7f7dc677dca6dd37900c8c",
+      "script": "34730d99d2b1b655c6ce50fb3f344d16618c9d13baee55203c0ebe180e752d50",
       "actions": {
         "click → save": "@transaction",
         "click → screen = !screen": "view",

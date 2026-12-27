@@ -65,6 +65,7 @@ test('01 逐行录入使用商品首图，跨菜单保留草稿，分品类保�
       '成本价（元）','最后修改人','最后修改时间',
     ]);
     await expect(cell).toHaveCount(3);
+    await expect(main.locator('.t-pagination__select input')).toHaveValue('10 条/页');
     await expect(main.getByRole('button', { name: '操作日志' })).toHaveCount(0);
     const grid = main.locator('.cost-grid');
     for (const selector of ['th', '.product-title', '.spec-title', '.meta', '.secondary', '.sheet-value:not(.blank)']) {
@@ -207,4 +208,31 @@ test('成本价保存与日志查看分别授权，未授权品类不发起日�
   await page.locator('.side-nav').getByText('大板成本价管理', {exact:true}).click();
   await expect(main.getByRole('button',{ name: '操作日志' })).toHaveCount(0);
   expect(queries).toBe(0);
+});
+
+test('成本价主列表默认每页 10 条，翻页和切换条数会请求对应记录', async ({ page }) => {
+  await prepare(page);
+  const data = Array.from({ length: 56 }, (_, i) => ({
+    id: i + 1, productId: 71, name: '分页样品', label: '规格' + (i + 1), costPrice: null, revision: 0,
+  }));
+  await page.route('**/api/admin/purchase-costs/finished?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const current = Number(params.get('page')), size = Number(params.get('pageSize'));
+    const records = data.slice((current - 1) * size, current * size);
+    return route.fulfill({ json: { code: 0, data: { records, total: 56, missing: 56, page: current, photos: {} } } });
+  });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const pager = page.locator('main .t-pagination');
+  const rows = page.locator('.cost-grid .spec-title');
+  await expect(pager.locator('.t-pagination__select input')).toHaveValue('10 条/页');
+  await expect(pager.locator('.t-pagination__total')).toHaveText('共 56 条数据');
+  await expect(rows).toHaveText(data.slice(0, 10).map(item => item.label));
+  await pager.locator('.t-pagination__btn-next').click();
+  await expect(rows).toHaveText(data.slice(10, 20).map(item => item.label));
+  await pager.locator('.t-pagination__select').click();
+  const options = page.locator('.t-select-option:visible');
+  await expect(options).toHaveText(['10 条/页', '20 条/页', '50 条/页']);
+  await options.filter({ hasText: '20 条/页' }).click();
+  await expect(pager.locator('.t-pagination__select input')).toHaveValue('20 条/页');
+  await expect(rows).toHaveText(data.slice(0, 20).map(item => item.label));
 });
