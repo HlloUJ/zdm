@@ -24,7 +24,7 @@ try {
   const over = ['已超可售数'];
   const suffix = id => line(id).locator('.stock-suffix');
   const blockedTip = '该商品不允许超卖';
-  const allowedTip = '该商品允许超卖，但超出部分需要采购，可能影响发货时效，请与客户确认后下单！';
+  const allowedTip = '该商品允许超卖，但超出部分需要供应链采购，可能影响发货时效，请与客户确认后下单！';
   const missingTip = '该商品允许超卖，但目前无货，供应链正在抓紧采购，可能影响发货时效，请与客户确认后下单！';
   await line('c1').waitFor();
   await page.evaluate(async () => {
@@ -33,8 +33,8 @@ try {
     await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations === 1).map(a => a.finished));
   });
   await page.mouse.move(2, 2);
-  const shot = await page.screenshot({ animations: 'disabled', path: fileURLToPath(new URL('review/03.png', import.meta.url)) });
-  console.log('03.png', shot.length, 'bytes', page.viewportSize(), browser.version());
+  const shot = await page.screenshot({ animations: 'disabled', path: fileURLToPath(new URL('review/04.png', import.meta.url)) });
+  console.log('04.png', shot.length, 'bytes', page.viewportSize(), browser.version());
 
   async function checkTooltip(id, text, capture) {
     const target = line(id).locator('.stock-hint__trigger');
@@ -75,7 +75,7 @@ try {
       const y = Math.floor(row.y - 2);
       const height = Math.ceil(popup.y + popup.height - y + 22);
       await page.screenshot({ animations: 'disabled',
-        path: fileURLToPath(new URL('review/03-' + capture + '.png', import.meta.url)),
+        path: fileURLToPath(new URL('review/04-' + capture + '.png', import.meta.url)),
         clip: { x, y, width: Math.ceil(row.width + 20), height } });
     }
     await page.mouse.move(2, 2);

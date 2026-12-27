@@ -26,7 +26,7 @@ import { ErrorCircleIcon, InfoCircleIcon, TimeIcon } from 'tdesign-icons-vue-nex
 
 const props = defineProps<{ quantity: number; stock: number | null; allowOversell?: boolean }>();
 const visible = ref(false);
-const oversellDetail = '该商品允许超卖，但超出部分需要采购，可能影响发货时效，请与客户确认后下单！';
+const oversellDetail = '该商品允许超卖，但超出部分需要供应链采购，可能影响发货时效，请与客户确认后下单！';
 const missingDetail = '该商品允许超卖，但目前无货，供应链正在抓紧采购，可能影响发货时效，请与客户确认后下单！';
 
 const hint = computed(() => {
