@@ -447,13 +447,18 @@ async function checkView(section) {
     assert.equal(await panel.locator('.location-totals .summary-heading').count(),0)
     assert.equal(await panel.locator('.site-line .site-branch').count(),0)
     const markers=await details.locator('[data-purchase-status]').evaluateAll(nodes=>nodes.map(node=>{
-      const css=getComputedStyle(node)
-      return [node.innerText,css.color,css.backgroundColor]
+      const icon=node.querySelector('svg[aria-hidden="true"]')
+      const box=icon.getBoundingClientRect()
+      const label=node.getBoundingClientRect()
+      if (box.width<12 || Math.abs(box.top+box.height/2-label.top-label.height/2)>1)
+        throw Error('purchase icon must be visible and aligned with its label')
+      return [node.innerText,getComputedStyle(icon).color,icon.querySelector('path').getAttribute('d'),getComputedStyle(node).backgroundColor]
     }))
     const [purchased,reserved]=markers
     assert.deepEqual(markers,[purchased,reserved,purchased,purchased,purchased,reserved])
     assert.notEqual(purchased[1],reserved[1])
     assert.notEqual(purchased[2],reserved[2])
+    assert.ok(markers.every(marker=>marker[3]==='rgba(0, 0, 0, 0)'))
     assert.deepEqual([purchased[0],reserved[0]],['已购买','未购买'])
     const rail=await panel.locator('.location-totals').boundingBox()
     const right=await panel.locator('#location-details').boundingBox()
