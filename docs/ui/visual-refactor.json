@@ -25998,6 +25998,12 @@
           "after": "  {\n    label: '采购管理',\n    value: 'purchasing',\n    icon: 'cart',\n    children: [{\n      label: '成本价管理',\n      value: 'purchase-cost',\n      children: costLinks.map(({ label, path, permissionPrefix }) => ({ label, path, permissionPrefix })),\n    }],\n  },\n",
           "task": "077",
           "reason": "077 采用 01 逐行明细，采购管理下新增三个成本价入口和独立的查看、保存权限。"
+        },
+        {
+          "before": "",
+          "after": "  if (costLinks.some(link => link.permissionPrefix === prefix)) return hasPermission(user, prefix + '.view');\n",
+          "task": "077",
+          "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
         }
       ]
     },
@@ -27036,6 +27042,18 @@
           "after": "          purchasing,\n",
           "task": "077",
           "reason": "077 采用 01 逐行明细，采购管理下新增三个成本价入口和独立的查看、保存权限。"
+        },
+        {
+          "before": "",
+          "after": "import { costLinks } from './purchaseCostPages';\n",
+          "task": "077",
+          "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
+        },
+        {
+          "before": "export const isViewPermission = (value: string) => value.endsWith('.view');\n",
+          "after": "// A purchase log grant is a page action. It must not replace its parent page's view grant.\nconst purchaseLogActions = new Set(costLinks.map(link => link.permissionPrefix + '.operation-log.view'));\nexport const isViewPermission = (value: string) => value.endsWith('.view') && !purchaseLogActions.has(value);\n",
+          "task": "077",
+          "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
         }
       ]
     },
@@ -27352,6 +27370,12 @@
           "after": "export const purchasing: FunctionModule = {\n  label: '采购管理',\n  value: 'supply-chain.purchasing',\n  audiences: ['supply-chain'],\n  menus: [{\n    label: '成本价管理',\n    value: 'supply-chain.purchase-cost.menu',\n    direct: false,\n    pages: costLinks.map(({ label, permissionPrefix }) => ({\n      label: label + '页', thirdMenuLabel: label, value: permissionPrefix,\n      actions: [{ label: '保存', value: permissionPrefix + '.save' }], tabs: [],\n    })),\n  }],\n};\n\n",
           "task": "077",
           "reason": "077 采用 01 逐行明细，采购管理下新增三个成本价入口和独立的查看、保存权限。"
+        },
+        {
+          "before": "      actions: [{ label: '保存', value: permissionPrefix + '.save' }], tabs: [],\n",
+          "after": "      actions: [\n        { label: '保存', value: permissionPrefix + '.save' },\n        { label: '操作日志', value: permissionPrefix + '.operation-log.view' },\n      ], tabs: [],\n",
+          "task": "077",
+          "reason": "077 三个成本价页分别登记操作日志，查看日志需有对应品类页面查看权限，保留保存权限及商品定价的独立授权。"
         }
       ]
     },

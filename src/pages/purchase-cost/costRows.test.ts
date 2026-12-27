@@ -53,12 +53,18 @@ describe('采购管理 / 成本价管理', () => {
     keys.forEach((key, i) => {
       const prefix = 'supply-chain.' + key;
       const permissions = [prefix + '.view',prefix + '.save'];
+      const logs = prefix + '.operation-log.view';
       expect(module.menus[0].pages[i]).toMatchObject({ label: labels[i] + '页', value: prefix, tabs: [],
-        actions: [{ label: '查看', value: permissions[0] }, { label: '保存', value: permissions[1] }] });
+        actions: [{ label: '查看', value: permissions[0] }, { label: '保存', value: permissions[1] },
+          { label: '操作日志', value: logs }] });
+      expect(normalizeTerminalPermissions('supply-chain', [logs]).sort()).toEqual([permissions[0], logs].sort());
       expect(normalizeTerminalPermissions('supply-chain', [permissions[1]])).toEqual(permissions);
       for (const other of ['store', 'supplier'] as const)
         expect(getFunctionCatalogPermissionValues(terminalFunctionTrees[other])).not.toContain(permissions[0]);
       const buyer = { clientCode: 'supply-chain' as const, id: 1, name: '采购甲', phone: '', roles: [], permissions };
+      expect(hasPermission(buyer, logs)).toBe(false);
+      expect(hasMenuPermission({ ...buyer, permissions: [logs] }, prefix)).toBe(false);
+      expect(hasPermission({ ...buyer, permissions: [permissions[0], logs] }, permissions[1])).toBe(false);
       expect(getFirstAccessiblePath(buyer)).toBe('/supply-chain/' + key);
       expect(hasMenuPermission({ ...buyer, permissions: [permissions[1]] }, prefix)).toBe(false);
       expect(hasMenuPermission({ ...buyer, clientCode: 'admin', permissions: ['all'] }, prefix)).toBe(false);

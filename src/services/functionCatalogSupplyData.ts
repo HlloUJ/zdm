@@ -185,7 +185,10 @@ export const purchasing: FunctionModule = {
     direct: false,
     pages: costLinks.map(({ label, permissionPrefix }) => ({
       label: label + '页', thirdMenuLabel: label, value: permissionPrefix,
-      actions: [{ label: '保存', value: permissionPrefix + '.save' }], tabs: [],
+      actions: [
+        { label: '保存', value: permissionPrefix + '.save' },
+        { label: '操作日志', value: permissionPrefix + '.operation-log.view' },
+      ], tabs: [],
     })),
   }],
 };

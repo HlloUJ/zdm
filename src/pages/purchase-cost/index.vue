@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
+import { computed, defineAsyncComponent, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import { SearchIcon, SaveIcon, Fullscreen1Icon, FullscreenExit1Icon } from 'tdesign-icons-vue-next';
 import AdminTopNav from '@/components/AdminTopNav.vue';
 import AdminSideMenu from '@/components/AdminSideMenu.vue';
@@ -14,16 +14,20 @@ import { getLoginUser } from '@/services/auth';
 import { hasPermission } from '@/services/adminPermissions';
 import { OperationBlockedError, SessionExpiredError } from '@/services/http';
 import { costLinks, type CostKind } from '@/services/purchaseCostPages';
-import { listCosts, saveCosts, type CostEdit } from '@/services/purchaseCosts';
+import { listCosts, purchaseCostLogs, saveCosts, type CostEdit } from '@/services/purchaseCosts';
 import { toRows, writeCost, type Item } from './costRows';
 import CostBoard from './CostBoard.vue';
 import '@/pages/finished-stock/pricing/sheet.css';
 import './layout.css';
 
+const PricingLogs = defineAsyncComponent(() => import('@/components/pricing-logs/PricingLogs.vue'));
+const logPanel = ref<{ drawer: boolean }>();
 const props = defineProps<{ kind: CostKind; permissionPrefix: string }>();
 const title = computed(() => costLinks.find(link => link.kind === props.kind)?.label);
 const canView = computed(() => hasPermission(getLoginUser(), props.permissionPrefix + '.view'));
 const canSave = computed(() => canView.value && hasPermission(getLoginUser(), props.permissionPrefix + '.save'));
+const canViewLogs = computed(() => canView.value && hasPermission(getLoginUser(), props.permissionPrefix + '.operation-log.view'));
+const logApi = computed(() => purchaseCostLogs(props.kind));
 const slab = computed(() => props.kind === 'slab');
 const scope = computed(() => slab.value ? '大板名称/商品ID/大板编号/荒料编号' : '商品名称/商品ID/规格ID');
 const unit = computed(() => slab.value ? '大板' : '规格');
@@ -107,10 +111,10 @@ function save() {
 }
 
 function keys(event: KeyboardEvent) {
-  if (event.key === 'Escape') screen.value = false;
+  if (event.key === 'Escape' && !logPanel.value?.drawer) screen.value = false;
 }
-onMounted(() => window.addEventListener('keydown', keys));
-onUnmounted(() => window.removeEventListener('keydown', keys));
+onMounted(() => window.addEventListener('keydown', keys, true));
+onUnmounted(() => window.removeEventListener('keydown', keys, true));
 </script>
 <template>
   <div class="admin-layout">
@@ -137,6 +141,8 @@ onUnmounted(() => window.removeEventListener('keydown', keys));
                   <t-button v-if="canSave" key="save" aria-label="保存" :theme="buttonTheme('save')" @click="save" :disabled="!changes.size || loading || saving" :loading="operations.indicator('save')">
                     <template #icon><SaveIcon /></template>保存
                   </t-button>
+                  <PricingLogs v-if="canViewLogs && title" :key="kind" ref="logPanel" :title="title"
+                    :slab="slab" :api="logApi" cost />
                   <t-button key="fullscreen" shape="square" variant="text" :theme="buttonTheme(screen ? 'exit-fullscreen':'fullscreen')"
                     :title="screen ? '退出全屏':'全屏显示'" :aria-label="screen ? '退出全屏':'全屏显示'" @click="screen = !screen">
                     <FullscreenExit1Icon v-if="screen" /><Fullscreen1Icon v-else />

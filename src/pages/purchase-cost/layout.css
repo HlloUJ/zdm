@@ -21,11 +21,18 @@
 .cost-board .cost-name { min-width:0; display:flex; align-items:center; gap:var(--air); }
 .cost-board .label-stack { min-width:0; display:grid; gap:var(--td-size-1); align-content:center; }
 .cost-board .label-stack > * { white-space:normal; overflow-wrap:anywhere; text-wrap:pretty; }
-.cost-board .product-title,.cost-board .spec-title { font:var(--td-font-mark-medium); color:var(--td-text-color-primary); }
+.cost-board .product-title { font:var(--td-font-body-medium); color:var(--td-text-color-primary); }
+.cost-board .spec-title { font:var(--td-font-mark-medium); color:var(--td-text-color-primary); }
 .cost-grid .cost-cell.price-pair { width:min(100%,var(--amount-width)); display:grid; grid-template-columns:minmax(0,1fr); }
 .cost-grid .cost-cell .sheet-value { font:var(--td-font-body-medium); font-variant-numeric:tabular-nums; }
 .cost-grid .cost-cell .sheet-value:focus { background:var(--td-bg-color-container); }
 .cost-grid .cost-cell .sheet-value.blank { font:var(--td-font-body-small); }
+.cost-grid .cost-empty,
+.cost-grid .purchase-lines th,
+.cost-grid .purchase-lines td,
+.cost-grid .purchase-lines .product-title,
+.cost-grid .purchase-lines .spec-title,
+.cost-grid .cost-cell .sheet-value { font-size:var(--td-font-size-body-small); }
 .cost-grid .purchase-lines thead { position:sticky; top:0; z-index:1; }
 .cost-grid .purchase-lines .t-table__content, .cost-grid .purchase-lines .t-table__body { overflow:visible; }
 .cost-grid .purchase-lines { min-width:796px; }

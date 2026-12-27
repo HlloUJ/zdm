@@ -116,6 +116,50 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
     mvc.perform(get(API + "slab")).andExpect(status().isForbidden());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  void logEachActualSkuChangeWithSnapshotAndNoSalesFields(String kind) throws Exception {
+    cover();
+    String prefix = "supply-chain." + ("finished".equals(kind) ? "finished-stock" : kind) + "-cost";
+    String url = API + kind, logs = url + "/logs";
+    as("supply-chain", "self", prefix + ".view", prefix + ".save");
+    jdbc.update("INSERT INTO " + kind + "_products(id,name,sku,source_status,status,created_by_account_id,total_stock,main_image_media_id)"
+        + " VALUES(96700,'白色餐桌','purchase-96700','selling','warehouse',1,5,96788)");
+    jdbc.update("INSERT INTO " + kind + "_product_variants(id," + kind + "_product_id,variant_label,stock,cost_price,spec_deleted)"
+        + " VALUES(96701,96700,'小号',1,10,FALSE),(96702,96700,'大号',1,NULL,FALSE),(96703,96700,'不变',1,15,FALSE)");
+    mvc.perform(put(url).contentType("application/json").content("""
+        [{"id":96701,"productId":96700,"previous":10,"costPrice":12.35,"revision":0},
+         {"id":96702,"productId":96700,"previous":null,"costPrice":0,"revision":0},
+         {"id":96703,"productId":96700,"previous":15,"costPrice":15.00,"revision":0}]
+        """)).andExpect(status().isOk()).andExpect(jsonPath("$.data").value(2));
+    mvc.perform(get(logs)).andExpect(status().isForbidden());
+    as("supply-chain","self",prefix + ".view",prefix + ".operation-log.view");
+    jdbc.update("UPDATE " + kind + "_products SET name='改名后' WHERE id=96700");
+    jdbc.update("UPDATE " + kind + "_product_variants SET variant_label='修改后' WHERE id=96701");
+    mvc.perform(get(logs).param("keyword","96700").param("operatorName","采购").param("pageSize","1"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+        .andExpect(jsonPath("$.data.records.length()").value(1)).andExpect(jsonPath("$.data.records[0].skuId").value(96702))
+        .andExpect(jsonPath("$.data.records[0].operatorName").value("采购甲"))
+        .andExpect(jsonPath("$.data.records[0].operatedAt").isNotEmpty())
+        .andExpect(jsonPath("$.data.photos['96700']").value("/api/open/media/cost-first"));
+    mvc.perform(get(logs).param("keyword","白色").param("pageSize","1").param("page","2"))
+        .andExpect(jsonPath("$.data.records[0].name").value("白色餐桌"))
+        .andExpect(jsonPath("$.data.records[0].label").value("小号"));
+    mvc.perform(get(logs).param("keyword","96701"))
+        .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.records[0].skuId").value(96701));
+    mvc.perform(get(logs).param("operatorName","其他人")).andExpect(jsonPath("$.data.total").value(0));
+    long edit = jdbc.queryForObject("SELECT id FROM purchase_cost_logs WHERE sku_id=96701",Long.class);
+    long first = jdbc.queryForObject("SELECT id FROM purchase_cost_logs WHERE sku_id=96702",Long.class);
+    mvc.perform(get(logs + "/" + edit)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.before").value(10)).andExpect(jsonPath("$.data.after").value(12.35))
+        .andExpect(jsonPath("$.data.guidePrice").doesNotExist());
+    mvc.perform(get(logs + "/" + first)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.before").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.data.after").value(0));
+    as("supply-chain","all",SLAB + ".view",SLAB + ".operation-log.view");
+    mvc.perform(get(API + "slab/logs/" + edit)).andExpect(status().isForbidden());
+  }
+
   private void slabs() {
     cover();
     jdbc.update("""
@@ -138,6 +182,7 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
         .andExpect(jsonPath("$.data.photos['96701']").value("/api/open/media/cost-first"));
     mvc.perform(put(API + "slab").contentType("application/json").content(CHANGE)).andExpect(status().isOk());
     mvc.perform(put(API + "slab").contentType("application/json").content(CHANGE)).andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM purchase_cost_logs WHERE product_id=96701", Long.class)).isEqualTo(1);
     assertThat(jdbc.queryForObject("SELECT guide_price FROM slab_inventory WHERE id=96701",BigDecimal.class)).isEqualByComparingTo("30");
     assertThat(jdbc.queryForObject("SELECT price FROM slab_prices WHERE slab_id=96701",BigDecimal.class)).isEqualByComparingTo("20");
     assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_prices WHERE slab_id=96701",BigDecimal.class)).isEqualByComparingTo("31.8");
@@ -145,6 +190,47 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
         .andExpect(status().isBadRequest());
     as("supply-chain","all",SLAB + ".view");
     mvc.perform(get(API + "slab").param("keyword","PC-02")).andExpect(jsonPath("$.data.photos").isEmpty());
+  }
+
+  @Test void slabCostHistoryChecksScopeBoundariesAndLocalDate() throws Exception {
+    slabs();
+    String logs = API + "slab/logs";
+    String read = SLAB + ".operation-log.view";
+    as("supply-chain","all",SLAB + ".view",SLAB + ".save",read);
+    mvc.perform(get(logs)).andExpect(jsonPath("$.data.total").value(0));
+    jdbc.update("UPDATE slab_inventory SET length_mm=3200,width_mm=1600,thickness_mm=18.5 WHERE id=96701");
+    for (String id : List.of("96701","96702")) {
+      mvc.perform(put(API + "slab").contentType("application/json").content(CHANGE.replace("96701",id)))
+          .andExpect(status().isOk());
+    }
+    jdbc.update("UPDATE purchase_cost_logs SET operated_at='2026-12-25 16:00:00' WHERE product_id=96701");
+    jdbc.update("UPDATE purchase_cost_logs SET operated_at='2026-12-26 16:00:00' WHERE product_id=96702");
+    long mine = jdbc.queryForObject("SELECT id FROM purchase_cost_logs WHERE product_id=96701",Long.class);
+    long other = jdbc.queryForObject("SELECT id FROM purchase_cost_logs WHERE product_id=96702",Long.class);
+    mvc.perform(get(logs).param("startDate","2026-12-26").param("endDate","2026-12-26"))
+        .andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.records[0].serialNo").value("PC-01"))
+        .andExpect(jsonPath("$.data.records[0].label").value("3200 × 1600 × 18.5 mm"))
+        .andExpect(jsonPath("$.data.photos['96701']").value("/api/open/media/cost-first"));
+    mvc.perform(get(logs).param("startDate","2026-12-27").param("endDate","2026-12-26"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get(logs).param("keyword","PC-02")).andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.photos").isEmpty());
+    as("supply-chain","self",SLAB + ".view",read);
+    mvc.perform(get(logs).param("createdBy","2")).andExpect(jsonPath("$.data.total").value(1));
+    mvc.perform(get(logs + "/" + other)).andExpect(status().isForbidden());
+    mvc.perform(get(logs + "/" + mine)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.before").value(10)).andExpect(jsonPath("$.data.after").value(31.8));
+    mvc.perform(put(API + "slab").contentType("application/json").content(CHANGE)).andExpect(status().isForbidden());
+    for (String grant : List.of(SLAB + ".view", read, "supply-chain.slab-pricing.operation-log.view")) {
+      as("supply-chain","all",grant);
+      mvc.perform(get(logs)).andExpect(status().isForbidden());
+      mvc.perform(get(logs + "/" + mine)).andExpect(status().isForbidden());
+    }
+    for (String client : List.of("admin","store","supplier")) {
+      as(client,"all","all");
+      mvc.perform(get(logs)).andExpect(status().isForbidden());
+      mvc.perform(get(logs + "/" + mine)).andExpect(status().isForbidden());
+    }
   }
 
   @Test void viewDoesNotGrantSavingAndNeitherGrantsPricing() throws Exception {
@@ -179,6 +265,7 @@ class PurchaseCostsApiTest extends SpringContainerTestSupport {
         """)).andExpect(status().isBadRequest());
     assertThat(jdbc.queryForObject("SELECT cost_price FROM slab_inventory WHERE id=96801", BigDecimal.class)).isEqualByComparingTo("10");
     assertThat(jdbc.queryForObject("SELECT cost_revision FROM slab_inventory WHERE id=96801", Long.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM purchase_cost_logs WHERE product_id IN (96801,96802)", Long.class)).isZero();
   }
 
   @Test void invalidAmountsAndDuplicatesAreRejected() throws Exception {

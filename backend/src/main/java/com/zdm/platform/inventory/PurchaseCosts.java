@@ -36,7 +36,7 @@ public class PurchaseCosts {
   record Page(List<Row> records, long total, long missing, int page, Map<Long, String> photos) {}
   record Edit(Long productId, Long id, BigDecimal previous, Long revision, BigDecimal costPrice) {}
 
-  private enum Kind {
+  enum Kind {
     FINISHED("finished", "finished-stock"), ACCESSORY("accessory", "accessory"), SLAB("slab", "slab");
 
     final String key;
@@ -84,6 +84,12 @@ public class PurchaseCosts {
     return kind;
   }
 
+  Kind authorizeLogs(String resource) {
+    var kind = authorize(resource, false);
+    guard.requirePermission(kind.permission + ".operation-log.view");
+    return kind;
+  }
+
   private String scope(Kind kind, MapSqlParameterSource params) {
     var identity = guard.identity();
     if (DataScope.isAll(identity)) return kind.eligible();
@@ -126,12 +132,16 @@ public class PurchaseCosts {
           rs.getBigDecimal("thickness_mm"), rs.getBigDecimal("cost_price"), rs.getLong("cost_revision"),
           rs.getString("cost_modified_by"), rs.getObject("cost_modified_at", LocalDateTime.class));
     });
+    return new Page(rows, total, pending, current, publicPhotos(covers));
+  }
+
+  Map<Long, String> publicPhotos(Map<Long, Long> covers) {
     var urls = media.publicUrls(covers.values());
     Map<Long, String> photos = new TreeMap<>();
     covers.forEach((id, mediaId) -> {
       if (urls.containsKey(mediaId)) photos.put(id, urls.get(mediaId));
     });
-    return new Page(rows, total, pending, current, photos);
+    return photos;
   }
 
   @Transactional
@@ -153,7 +163,8 @@ public class PurchaseCosts {
       products.computeIfAbsent(edit.productId(), unused -> new java.util.ArrayList<>()).add(edit);
     }
     var params = new MapSqlParameterSource("operator", guard.identity().displayName())
-        .addValue("now", LocalDateTime.now(ZoneOffset.UTC));
+        .addValue("operatorId", guard.identity().accountId())
+        .addValue("kind", kind.key).addValue("now", LocalDateTime.now(ZoneOffset.UTC));
     String eligible = scope(kind, params);
     int changed = 0;
     // Lock products in a stable order, before their SKUs, like publishing and pricing.
@@ -173,10 +184,29 @@ public class PurchaseCosts {
             + " WHERE id=:id AND cost_revision=:revision AND cost_price <=> :previous" + target, params);
         if (written != 1) throw new OperationBlockedException("成本价或规格已变化，请刷新后重试");
         syncCurrentCost(kind, params);
+        appendLog(kind, params);
         changed++;
       }
     }
     return changed;
+  }
+
+  // The conditional update already matched the previous amount and locked this row.
+  // Take the label, owner and actual saved cost from the database, never from the client.
+  private void appendLog(Kind kind, MapSqlParameterSource params) {
+    String item = kind == Kind.SLAB
+        ? "NULL,NULL,p.serial_no,p.length_mm,p.width_mm,p.thickness_mm"
+        : "v.id,v.variant_label,NULL,NULL,NULL,NULL";
+    int written = jdbc.update("""
+        INSERT INTO purchase_cost_logs
+          (product_kind,product_id,product_name,product_created_by_account_id,
+           sku_id,variant_label,serial_no,length_mm,width_mm,thickness_mm,
+           before_cost,after_cost,operator_account_id,operator_name,operated_at)
+        SELECT :kind,p.id,p.name,p.created_by_account_id,%s,
+               :previous,%s.cost_price,:operatorId,:operator,:now
+        """.formatted(item, kind.row()) + kind.from()
+        + " WHERE p.id=:product AND " + kind.row() + ".id=:id", params);
+    if (written != 1) throw new OperationBlockedException("成本价操作日志保存失败，请刷新后重试");
   }
 
   // Readiness compares the current price records' cost copies to the source cost. Move only aligned

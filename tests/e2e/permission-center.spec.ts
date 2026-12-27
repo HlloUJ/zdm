@@ -16,7 +16,7 @@ async function expectPurchaseCosts(moduleList: Locator, matrix: Locator) {
     '成品现货成本价管理', '配件成本价管理', '大板成本价管理',
   ]);
   await expect(matrix.locator('tbody .permission-action-grid .t-checkbox')).toHaveText([
-    '查看', '保存', '查看', '保存', '查看', '保存',
+    '查看', '保存', '操作日志', '查看', '保存', '操作日志', '查看', '保存', '操作日志',
   ]);
 }
 

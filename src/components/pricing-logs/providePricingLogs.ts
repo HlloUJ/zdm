@@ -2,7 +2,7 @@ import { computed, defineAsyncComponent, defineComponent, h, provide, type Compo
 import { listToolbarAction } from '@/components/foundation/listToolbarAction';
 import { hasMenuPermission, hasPermission } from '@/services/adminPermissions';
 import { getLoginUser } from '@/services/auth';
-import { pricingModules, type PricingResource } from '@/services/catalogPricingLogs';
+import { catalogPricingLogs, pricingModules, type PricingResource } from '@/services/catalogPricingLogs';
 
 const PricingLogs = defineAsyncComponent(() => import('./PricingLogs.vue'));
 
@@ -11,8 +11,9 @@ export function withPricingLogs(page: Component, resource: PricingResource) {
   return defineComponent({
     name: 'CatalogPricingPage',
     setup() {
-      const { prefix } = pricingModules[resource];
-      const entry = () => h(PricingLogs, { resource });
+      const { prefix, title } = pricingModules[resource];
+      const api = catalogPricingLogs(resource);
+      const entry = () => h(PricingLogs, { title, slab: resource === 'slabs', api });
       provide(listToolbarAction, computed(() => {
         const user = getLoginUser();
         return hasMenuPermission(user, prefix) && hasPermission(user, prefix + '.operation-log.view')

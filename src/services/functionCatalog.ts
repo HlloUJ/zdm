@@ -1,3 +1,4 @@
+import { costLinks } from './purchaseCostPages';
 import { isProductGlobalAction } from './productGlobalPermissions';
 import { isSupervisionLog, productAllViewPages, supervisedProductPages } from './productAllView';
 import { storeOrderPrototype } from '@/pages/order/prototype/resources';
@@ -82,7 +83,9 @@ const isLegacyReadAction = (action: FunctionAction) =>
   action.value.endsWith('.reset') ||
   action.value.endsWith('.重置');
 
-export const isViewPermission = (value: string) => value.endsWith('.view');
+// A purchase log grant is a page action. It must not replace its parent page's view grant.
+const purchaseLogActions = new Set(costLinks.map(link => link.permissionPrefix + '.operation-log.view'));
+export const isViewPermission = (value: string) => value.endsWith('.view') && !purchaseLogActions.has(value);
 
 const withDefaultViewAction = (scope: string, actions: FunctionAction[]) => scope === 'store.bundle-management' ? actions : [
   { label: '查看', value: supervisedProductPages.has(scope) ? `${scope}.selling.view` : `${scope}.view` },

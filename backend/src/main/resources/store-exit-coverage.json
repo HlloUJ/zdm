@@ -718,6 +718,28 @@
       "disposition": "module",
       "basis": "V1.3第三章混合记录：只处理store-finished/store-accessory对应本门店选品的状态活动，上游与其他门店保留"
     },
+    "purchase_cost_logs": {
+      "columns": [
+        "after_cost",
+        "before_cost",
+        "id",
+        "length_mm",
+        "operated_at",
+        "operator_account_id",
+        "operator_name",
+        "product_created_by_account_id",
+        "product_id",
+        "product_kind",
+        "product_name",
+        "serial_no",
+        "sku_id",
+        "thickness_mm",
+        "variant_label",
+        "width_mm"
+      ],
+      "disposition": "shared",
+      "basis": "V1.3第三章；上游共享商品、公共配置或其他组织主体，不随单店连带删除；账号历史引用另按第四章核验"
+    },
     "role_permissions": {
       "columns": ["created_at", "id", "permission_code", "role_id"],
       "disposition": "module",
@@ -1709,6 +1731,14 @@
       "basis": "V1.3：当前业务归属、维护关系或有效责任；退出范围外的引用保留主体"
     },
     "product_state_activity.operator_account_id": {
+      "kind": "history",
+      "basis": "V1.3：独立历史标识与名称快照，不要求保留登录主体"
+    },
+    "purchase_cost_logs.operator_account_id": {
+      "kind": "history",
+      "basis": "V1.3：独立历史标识与名称快照，不要求保留登录主体"
+    },
+    "purchase_cost_logs.product_created_by_account_id": {
       "kind": "history",
       "basis": "V1.3：独立历史标识与名称快照，不要求保留登录主体"
     },
