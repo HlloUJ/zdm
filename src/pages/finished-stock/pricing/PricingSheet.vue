@@ -18,7 +18,7 @@ import { useCommodityModule } from '@/composables/useCommodityModule';
 import defaultImage from '@/pages/store-services/default-image.png';
 import SheetProductDetail from './SheetProductDetail.vue';
 import {
-  sheetRows, missing, display, picture, canFollow, toggleSource, fill, restoreBlank,
+  sheetRows, missing, display, productCover, canFollow, toggleSource, fill, restoreBlank,
   changed, issue, priceChanges, type Level, type SheetRow,
 } from './sheet-data';
 import './sheet.css';
@@ -55,6 +55,12 @@ operations.onInvalidate(() => {
 });
 const keyOf = (row: SheetRow, key: string) => row.sku.id + '/' + key;
 const errorFor = (row: SheetRow, key: string) => errors.value[keyOf(row, key)];
+function canPaste(row: SheetRow, key: string, field: 'amount' | 'rate', value: string) {
+  // Check the paired amount/rate without changing the live source, draft or errors.
+  const trial = { ...row, prices: { ...row.prices } };
+  fill(trial, key, field, value);
+  return !issue(trial, key);
+}
 function edit(row: SheetRow, key: string, field: 'amount' | 'rate', value: string) {
   if (locked(row)) return;
   delete errors.value[keyOf(row, key)];
@@ -358,9 +364,9 @@ onUnmounted(() => {
               empty="没有符合条件的规格">
               <template #photo="{ row }">
                 <button type="button" class="thumb" :aria-label="'查看图片 ' + row.sku.id"
-                  :disabled="!picture(row)" :data-source="row.sku.specImage?.url ? 'spec' : 'product'"
-                  @click="preview = { url: picture(row), title: row.sku.specImage?.url ? '规格图片' : '商品首图' }">
-                  <img :src="picture(row) || defaultImage" :alt="row.product.name" />
+                  :disabled="!productCover(row.product)" data-source="product"
+                  @click="preview = { url: productCover(row.product), title: '封面图' }">
+                  <img :src="productCover(row.product) || defaultImage" :alt="row.product.name" />
                 </button>
               </template>
               <template #product="{ row }">
@@ -391,6 +397,7 @@ onUnmounted(() => {
                     :hint="field === 'rate' ? '系数' : level.amountHint" :value="row.prices[level.key][field]"
                     :label="row.sku.id + ' ' + level.labels[field]"
                     :dirty="changed(row, level.key)" :readonly="locked(row)" :error="errorFor(row, level.key)"
+                    :accept-paste="value => canPaste(row, level.key, field, value)"
                     @write="edit(row, level.key, field, $event)" @leave="restoreBlank(row, level.key)" @move="move" />
                   <PriceSourceToggle :source="row.prices[level.key].source" :readonly="locked(row)" :available="level.available"
                     @toggle="togglePrice(row, level.key, level.priceCoefficient)" />

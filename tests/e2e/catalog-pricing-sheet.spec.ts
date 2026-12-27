@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pastePrice } from './price-paste';
 import { installAdminApiMocks as finished } from './admin-api-mocks';
 import { installAdminApiMocks as accessory } from './accessory-api-mocks';
 
@@ -14,12 +15,14 @@ for (const kind of ['finished', 'accessory'] as const) {
         roles: ['OPERATOR'], permissions: grants, dataPermission: 'all' }));
     }, permissions);
     await (kind === 'finished' ? finished : accessory)(page);
+    await page.route('**/api/open/media/pricing-*', route => route.fulfill({ path: 'src/pages/store-services/default-image.png' }));
     const ok = (data: unknown) => ({ json: { code: 0, data } });
     const level = { id: 1, name: '一级价格', sortOrder: 1 };
     const products = [11, 12].map(id => ({
       id, name: '商品' + id, status: 'warehouse', pricingStatus: id === 11 ? 'priced' : 'pending',
       createdAt: '2026-11-' + id, specRevision: 6, categoryId: 5, templateVersionId: 1, templateRevision: 0,
       detail: '<p>天然石材纹理略有差异</p>',
+      mainImageUrls: id === 12 ? ['/api/open/media/pricing-cover', '/api/open/media/pricing-other'] : [],
       attributes: [
         { attributeId: 3, attributeName: '商品属性1（共享）', value: '大理石' },
         { attributeId: 4, attributeName: '商品属性2（专属）', value: '镜面抛光' },
@@ -36,6 +39,7 @@ for (const kind of ['finished', 'accessory'] as const) {
       specDimensions: [{ key: 'attribute_1', name: '尺寸', values: ['小', '大'] }],
       variants: [1, 2].map(index => ({
         id: id * 10 + index, variantLabel: '尺寸' + index, costPrice: id * 10 + index === missingCostSku ? undefined : 1300, displayMode: 'layered',
+        specImage: { field: 'attribute_1', mediaId: id * 10 + index, url: '/api/open/media/pricing-spec-' + (id * 10 + index) },
         stock: 5, salesAttributes: { attribute_1: index === 1 ? '小' : '大', attribute_2: '室内', attribute_6: '单盆' },
       })),
       guidePrices: [] as Array<{ skuId: number; price: number }>,
@@ -68,6 +72,50 @@ for (const kind of ['finished', 'accessory'] as const) {
     await expect(page.getByText('全部规格 4')).toBeVisible();
     return writes;
   }
+  test(module + ' 定价粘贴先去空格再校验，无效输入不更改系数及关联金额', async ({ page }) => {
+    const writes = await open(page);
+    const sheet = page.locator('.sheet-board');
+    const rate = sheet.locator('[data-row="0"][data-field="2"]');
+    const amount = sheet.locator('[data-row="0"][data-field="3"]');
+    await rate.focus();
+    expect(await pastePrice(rate, ' 1 .　2 5 ')).toBe(true);
+    await expect(rate).toHaveText('1.25');
+    await expect(amount).toHaveText('1,625.00');
+    await rate.selectText();
+    await rate.press('Space');
+    for (const text of ['1 000', '0.1 23', '　', '1x2']) {
+      expect(await pastePrice(rate, text)).toBe(true);
+      expect(await rate.textContent()).toBe('1.25');
+    }
+    await amount.focus();
+    expect(await pastePrice(amount, '1 300 000')).toBe(true);
+    await expect(amount).toHaveText('1625.00');
+    expect(await pastePrice(amount, '2 6 0 0')).toBe(true);
+    await expect(rate).toHaveText('2.00');
+    await sheet.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(sheet.locator('.unsaved')).toBeEmpty();
+    expect(writes).toMatchObject([{ id: 12, body: { markupPrices: [
+      { skuId: 122, storeLevelId: 1, price: 2600, priceCoefficient: 2, priceSource: 'manual' },
+    ] } }]);
+  });
+  test(module + ' pricing sheet previews the product cover and keeps SKU photos in details', async ({ page }) => {
+    await open(page);
+    const sheet = page.locator('.sheet-board');
+    const thumbnail = (sku: number) => sheet.getByLabel('查看图片 ' + sku, { exact: true });
+    for (const sku of [121, 122]) {
+      await expect(thumbnail(sku).locator('img')).toHaveAttribute('src', '/api/open/media/pricing-cover');
+    }
+    await expect(thumbnail(112)).toBeDisabled();
+    await expect(thumbnail(112).locator('img')).toHaveAttribute('src', /default-image\.png/);
+    await thumbnail(122).click();
+    const preview = page.locator('.zdm-media-preview');
+    await expect(preview.getByText('封面图', { exact: true })).toBeVisible();
+    await expect(preview.locator('img')).toHaveAttribute('src', '/api/open/media/pricing-cover');
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    await sheet.getByLabel('查看商品详情 122').click();
+    await expect(page.locator('.t-drawer--open .product-photo img')).toHaveAttribute('src', '/api/open/media/pricing-spec-122');
+  });
   test(module + ' pricing sheet keeps sparse edits across filters, drawer, fullscreen and retry', async ({ page }) => {
     const writes = await open(page);
     const sheet = page.locator('.sheet-board');

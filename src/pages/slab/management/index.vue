@@ -316,7 +316,7 @@
                   <span>成本价（基准）</span>
                   <span>—</span>
                   <SpecPriceInput
-                    v-model="productForm.cost"
+                    v-model="productForm.cost" :paste-rule="pricing ? pricePaste.amount : undefined"
                     label="成本价"
                     placeholder="请输入成本价"
                     :submitted="productPriceSubmitted"
@@ -328,7 +328,7 @@
                 <div class="price-editor__row">
                   <span>指导价</span>
                   <SpecPriceInput
-                    v-model="productForm.guideRatio"
+                    v-model="productForm.guideRatio" :paste-rule="pricing ? pricePaste.rate : undefined"
                     :server-error="productErrors.field('guidePriceCoefficient').tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -337,7 +337,7 @@
                     @commit="productForm.guidePriceSource = 'manual'"
                   />
                   <SpecPriceInput
-                    v-model="productForm.guidePrice"
+                    v-model="productForm.guidePrice" :paste-rule="pricing ? pricePaste.amount : undefined"
                     :server-error="productErrors.field('guidePrice').tips"
                     label="价格"
                     placeholder="请输入价格"
@@ -355,7 +355,7 @@
                 <div v-for="item in partnerPriceRows" :key="item.id" class="price-editor__row">
                   <span>{{ item.label }}</span>
                   <SpecPriceInput
-                    v-model="productForm.markupPrices[item.id].ratio"
+                    v-model="productForm.markupPrices[item.id].ratio" :paste-rule="pricing ? pricePaste.positiveRate : undefined"
                     :server-error="productErrors.field(`markupPrices.${item.id}.priceCoefficient`).tips"
                     label="系数"
                     placeholder="请输入系数"
@@ -364,7 +364,7 @@
                     @commit="markProductPriceManual(item.id)"
                   />
                   <SpecPriceInput
-                    v-model="productForm.markupPrices[item.id].price"
+                    v-model="productForm.markupPrices[item.id].price" :paste-rule="pricing ? pricePaste.amount : undefined"
                     :server-error="productErrors.field(`markupPrices.${item.id}.price`).tips"
                     label="价格"
                     placeholder="请输入价格"
@@ -754,6 +754,9 @@
         <t-form-item v-for="field in batchFields" :key="field.key" :label="field.label"
           :status="batchErrors[field.key] ? 'error' : undefined" :tips="batchErrors[field.key]">
           <DecimalInput v-model="batchDraft[field.key]" plain :decimal-places="2"
+            :paste-rule="batchMode === 'amount'
+              ? (field.key === 'guide' ? pricePaste.amount : pricePaste.positiveAmount)
+              : (field.key === 'guide' ? pricePaste.rate : pricePaste.positiveRate)"
             :placeholder="'请输入' + field.label + (batchMode === 'amount' ? '金额' : '系数')" />
         </t-form-item>
         <t-form-item label="填写说明">
@@ -826,6 +829,7 @@
 </template>
 
 <script setup lang="ts">
+import { pricePaste } from '@/utils/pricePaste';
 import { pricingColumn, catalogPricing, pricingTabs, pricingScope, inPricingTab } from '@/services/catalogPricing';
 import { useBoundServerFields, useServerFieldValidation } from '@/utils/serverFieldValidation';
 import { useContentRequest } from '@/composables/useContentRequest';

@@ -1,41 +1,22 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { display } from './sheet-data';
-const props = defineProps<{ value: string; label: string; hint: string; column: number; row: number; dirty: boolean; readonly?: boolean; error?: string; columns: number; rows: number }>();
+import { useSheetInput } from '@/pages/finished-stock/pricing/useSheetInput';
+const props = defineProps<{ value: string; label: string; hint: string; column: number; row: number; dirty: boolean; readonly?: boolean; error?: string; columns: number; rows: number; acceptPaste?: (value: string) => boolean }>();
 const emit = defineEmits<{ write: [value: string]; leave: []; move: [r: number, c: number] }>();
 const element = ref<HTMLElement>();
-let lastGood = '';
+const { start, beforeInput, input, paste } = useSheetInput(element, props, value => emit('write', value));
 const paint = () => {
   if (element.value && document.activeElement !== element.value) element.value.textContent = display(props.value);
 };
 onMounted(paint);
 watch(() => props.value, paint);
 
-function start() {
-  if (props.readonly) return;
-  const cell = element.value!;
-  lastGood = props.value;
-  cell.textContent = props.value;
-  const selection = window.getSelection();
-  selection?.selectAllChildren(cell);
-}
 function point(event: MouseEvent) {
   if (!props.readonly && event.button === 0 && document.activeElement !== element.value) {
     event.preventDefault();
     element.value!.focus();
   }
-}
-function input() {
-  if (props.readonly) return;
-  const cell = element.value!;
-  const raw = (cell.textContent ?? '').trim().replace(/,/g, '');
-  if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(raw)) {
-    cell.textContent = lastGood;
-    window.getSelection()?.collapse(cell, cell.childNodes.length);
-    return;
-  }
-  lastGood = raw;
-  emit('write', raw === '.' || !raw ? '' : Number(raw).toFixed(2));
 }
 function finish() {
   emit('leave');
@@ -55,6 +36,10 @@ function atEdge(left: boolean) {
 }
 function key(event: KeyboardEvent) {
   if (props.readonly || event.isComposing) return;
+  if (event.key === ' ' || event.key === '\u3000') {
+    event.preventDefault();
+    return;
+  }
   let dc = 0, dr = 0;
   if (event.key === 'Enter') dr = event.shiftKey ? -1 : 1;
   else if (event.key === 'ArrowUp') dr = -1;
@@ -81,7 +66,7 @@ function key(event: KeyboardEvent) {
   <span ref="element" class="sheet-value" role="textbox" :contenteditable="readonly ? false : 'plaintext-only'" :aria-readonly="readonly" :aria-invalid="!!error" inputmode="decimal"
     :spellcheck="false" :aria-label="label + (value === '' ? '，未填写' : '')" :tabindex="readonly ? -1 : 0" :title="error || display(value)"
     :data-placeholder="hint" :data-field="column" :data-row="row" :class="{ blank: value === '', dirty }"
-    @mousedown="point" @focus="start" @blur="finish" @input="input" @keydown="key" />
+    @mousedown="point" @focus="start" @blur="finish" @beforeinput="beforeInput" @paste="paste" @input="input" @keydown="key" />
 </template>
 
 <style scoped>
