@@ -11,6 +11,7 @@ export type Bin = {
 }
 export type Sku = Pick<Sample, 'id'|'name'|'spec'|'unit'|'kind'|'image'> & {
   productId:string; specId:string; warehouses:string[]; providers:string[]; bins:Bin[]; history:Change[]
+  siteAddresses:Record<string,string>
 }
 type Line = Pick<Bin,'stockType'|'provider'> & {before:number; after:number; delta:number}
 type Movement = {
@@ -39,7 +40,7 @@ export function initialise(sample:Sample & {productId:string;specId:string}, hol
   add(2,'',inStore)
   add(2,supplier)
   warehouses.forEach((_,i)=>add(i,providers[1]))
-  return {id,name,spec,unit,kind,image,productId,specId,warehouses,providers,bins,history:[]}
+  return {id,name,spec,unit,kind,image,productId,specId,warehouses,providers,bins,history:[],siteAddresses:{}}
 }
 export const count = (p:Sku, where:(b:Bin)=>boolean = () => true) =>
   p.bins.reduce((sum,b)=>sum+(where(b)?b.quantity:0),0)

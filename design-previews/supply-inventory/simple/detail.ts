@@ -1,7 +1,7 @@
 import { available, count, locked, unheld, positions as stockPositions, type Bin, type Sku } from './stock'
 
 export type Balance = { total: number; locked: number; available: number }
-export type Position = Balance & Pick<Bin, 'warehouse'|'stockType'|'provider'> & { key: string }
+export type Position = Balance & Pick<Bin, 'warehouse'|'stockType'|'provider'> & { key: string; address: string }
 export type Staff = { name: string; phone: string }
 export type Hold = { number: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
@@ -31,6 +31,7 @@ export function describe(p: Sku): Detail {
     const index = p.bins.indexOf(bin)
     const { warehouse, stockType, provider, locked:held } = bin
     const position = { key: String(index), warehouse, stockType, provider,
+      address: p.siteAddresses[warehouse] || addresses[warehouse] || '',
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return

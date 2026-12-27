@@ -84,7 +84,7 @@ function confirm(){
   const {purchase,place,site,note}=draft
   if(saved || Object.keys(errors.value).length || !place || !purchase) return
   saved=true
-  emit('save',{purchase,provider:provider.value?.label??'',place,organisation:custodian.value?.key??'',
+  emit('save',{purchase,provider:provider.value?.key??'',place,organisation:custodian.value?.key??'',
     site,address:address.value,quantity:amount.value,note:note.trim()})
 }
 </script>
@@ -157,7 +157,7 @@ function confirm(){
     <div class="receipt-end" :class="{inline:short && manual}">
       <div>
         <t-form-item label="入库数量" name="quantity" required-mark v-bind="feedback('quantity')">
-          <DecimalInput v-model="draft.quantity" plain :decimal-places="0" :suffix="product.unit"
+          <DecimalInput v-model="draft.quantity" plain :decimal-places="0"
             :input-props="{inputmode:'numeric'}" clearable placeholder="请输入入库数量"
             :status="showAmountError?'error':undefined"/>
         </t-form-item>

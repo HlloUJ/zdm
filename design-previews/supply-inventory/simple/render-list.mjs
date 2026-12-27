@@ -40,7 +40,7 @@ async function shot(name) {
   shots.push(name)
   console.log(name)
 }
-const first='C100826',dialog='.stock-dialog:visible'
+const first='C100826',dialog=':is(.stock-dialog,.receipt-dialog):visible'
 const open=async (action,id=first)=>{
   await click('[data-actions="'+id+'"]',action)
   await el(dialog).waitFor()
@@ -51,9 +51,35 @@ const submit=async()=>{
 }
 const fill=n=>el(dialog+' input[placeholder$="数量"]').fill(String(n))
 const source=i=>el(dialog+' .source-choice').nth(i).click()
-const choose=async (type,warehouse)=>{
-  await click('.choose-type',type)
-  await click('.choose-site',warehouse)
+const beginReceipt=async state=>{
+  const receipt=el('.receipt-dialog:visible')
+  await receipt.waitFor()
+  assert.equal(await receipt.locator('input:checked,[data-provider],#purchase-warning').count(),0)
+  assert.equal(await receipt.locator('.t-form-item__quantity .t-input').innerText(),'')
+  assert.equal(await receipt.locator('textarea[placeholder="请输入备注"]').count(),1)
+  await click('[data-purchase]',state)
+}
+const selectUnit=async (field,tab,name)=>{
+  const input=el(dialog+' [data-'+field+'] input')
+  await input.click()
+  const tabs=el('[data-directories]:visible').last()
+  await tabs.waitFor()
+  assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['供应商','租户'])
+  if(await tabs.getByRole('tab',{selected:true}).innerText()!==tab)
+    await tabs.getByRole('tab',{name:tab,exact:true}).click()
+  await click('.t-select__list:visible',name)
+  await tabs.waitFor({state:'hidden'})
+  assert.ok((await input.inputValue()).includes(name))
+}
+const chooseSite=async site=>{
+  await el(dialog+' [data-site] input').click()
+  await click('.t-select__list:visible',site)
+}
+const buyAt=async (place,site,unit)=>{
+  await beginReceipt('已购买')
+  await click('[data-place]',place)
+  if(unit) await selectUnit('organisation','供应商',unit)
+  await chooseSite(site)
 }
 
 const finished='成品现货库存管理',parts='配件库存管理'
@@ -455,7 +481,7 @@ async function reviewDetails(){
   await search('299660235178')
   await rowCount(1)
   await open('入库','P200378')
-  await choose('装点猫自有','泉州五金厂仓库')
+  await buyAt('供应商','泉州五金厂仓库','泉州五金厂')
   await fill(7)
   await submit()
   await el('[data-detail="299660235178"]').click()
@@ -532,7 +558,7 @@ async function reviewLists(){
   await menu(finished)
   const held='C100865'
   await open('入库',held)
-  await choose('装点猫自有','装点猫中心仓')
+  await buyAt('装点猫仓库','装点猫中心仓')
   await fill(3)
   await submit()
   await balances(held,[11,8,3])
@@ -597,7 +623,7 @@ async function reviewLists(){
   await number(leg,0)
   assert.equal(await el('[data-total]').count(),1)
   await open('入库',leg)
-  await choose('装点猫自有','泉州五金厂仓库')
+  await buyAt('供应商','泉州五金厂仓库','泉州五金厂')
   await fill(5)
   await submit()
   await balances(leg,[5,0,5])
@@ -699,13 +725,21 @@ async function reviewOperations(){
     await hint.waitFor({state:'hidden'})
   }
   await open('入库')
-  await choose(external,site)
+  await beginReceipt('未购买')
+  await el('#purchase-warning').waitFor()
+  await click('[data-place]','供应商')
   await fill(3)
   await click(dialog,'确认保存')
   await el(dialog).getByText('请选择供货方',{exact:true}).waitFor()
-  await selectPartner(factory)
-  await preview([[20,23]])
-  await el(dialog+' input[placeholder*="备注"]').fill('工厂为装点猫单独预留')
+  await selectUnit('provider','供应商',factory)
+  assert.equal(await el('[data-organisation] input').inputValue(),factory)
+  await chooseSite(site)
+  assert.equal(await el(dialog+' [data-before]').innerText(),'35')
+  assert.equal(await el(dialog+' [data-after]').innerText(),'38')
+  assert.equal(await el(dialog+' .t-form-item__quantity .t-input').innerText(),'')
+  assert.match(await el(dialog+' .receipt-total').innerText(),/张$/)
+  await el(dialog+' textarea').fill('工厂为装点猫单独预留')
+  await el('.receipt-product').click()
   await dialogShot('receipt')
   await submit()
   await balances(first,[38,5,33])
@@ -715,6 +749,7 @@ async function reviewOperations(){
   await panel.locator('[data-ledger="3"]').click()
   await details.locator('[data-current="history"]').waitFor()
   assert.ok((await panel.locator('tbody tr').first().innerText()).includes('工厂为装点猫单独预留'))
+  assert.match(await panel.locator('[data-stock-flow]').first().innerText(),/20\s*23/)
   assert.equal(await panel.locator('input[placeholder="请选择供货方"]').inputValue(),factory)
   await switchTo('locations')
   await detailAction(update)
@@ -763,7 +798,7 @@ async function reviewOperations(){
   await menu(parts)
   await balances(zeroPart,[0,0,0])
   await open('入库',zeroPart)
-  await choose(own,store)
+  await buyAt('装点猫门店',store)
   await fill(7)
   await submit()
   await balances(zeroPart,[7,0,7])
@@ -821,12 +856,84 @@ async function reviewOperations(){
   console.log('OK: empty accessory, store position, separate partner, cancel, both directions, compact picker, reset')
 }
 
+async function reviewReceipts(){
+  await page.setViewportSize({width:1745,height:860})
+  await showDetail('finished',firstId)
+  await detailAction('入库')
+  await beginReceipt('未购买')
+  await selectUnit('provider','租户','森木家具')
+  await click('[data-place]','供应商')
+  assert.equal(await el('[data-organisation] input').inputValue(),'森木家具')
+  await selectUnit('organisation','供应商','泉州五金厂')
+  await chooseSite('洛江配件库')
+  await fill(4)
+  await el('.receipt-product').click()
+  await dialogShot('receipt-separate')
+  await submit()
+  await assertSums([39,5,34])
+  await split([15,24])
+  const place=panel.locator('tbody tr').filter({hasText:'洛江配件库'})
+  assert.match(await place.innerText(),/泉州五金厂.*洛江配件库[\s\S]*森木家具/)
+  await place.getByRole('button',{name:/查看.*地址/}).click()
+  await el('[data-address]:visible').getByText(/洛江区双阳街道明辉工业园/).waitFor()
+  await details.locator('.detail-title').click()
+  await place.locator('[data-ledger]').click()
+  await details.locator('[data-current="history"]').waitFor()
+  assert.deepEqual(await dataRows('[data-delta]'),['+4'])
+  assert.match(await panel.locator('tbody tr').first().innerText(),/供货方 · 森木家具/)
+  await switchTo('orders')
+  await checkOrders(5)
+
+  await showDetail('parts','299660235178')
+  await assertSums([0,0,0])
+  for (const [address,amount] of [['光华路 12 号',2],['光华路 12 号',3],['光华路 20 号',1]]) {
+    await detailAction('入库')
+    await beginReceipt('已购买')
+    await click('[data-place]','供应商')
+    await selectUnit('organisation','租户','悦居家居')
+    await chooseSite('其他')
+    await el(dialog+' input[placeholder="请选择省市区"]').click()
+    for(const name of ['福建省','福州市','鼓楼区']) await page.getByText(name,{exact:true}).last().click()
+    await el(dialog+' input[placeholder="请输入详细地址"]').fill(address)
+    await fill(amount)
+    assert.match(await el(dialog+' .receipt-total').innerText(),/对$/)
+    if(amount===2) await dialogShot('parts-receipt')
+    await submit()
+  }
+  await assertSums([6,0,6])
+  await split([6,0])
+  assert.deepEqual(await dataRows('[data-position-total]'),['5','1'])
+  for(const [index,address] of [[0,'光华路 12 号'],[1,'光华路 20 号']]){
+    await panel.getByRole('button',{name:/查看悦居家居.*地址/}).nth(index).click()
+    await el('[data-address]:visible').getByText(new RegExp(address)).waitFor()
+    await details.locator('.detail-title').click()
+  }
+  await detailAction('库存类型变更')
+  await source(0)
+  await selectPartner('泉州五金厂')
+  await fill(2)
+  await submit()
+  await split([4,2])
+  await detailAction('出库')
+  await source(1)
+  await fill(2)
+  await submit()
+  await assertSums([4,0,4])
+  await switchTo('history')
+  assert.deepEqual(await dataRows('[data-type]'),['出库','库存类型变更','入库','入库','入库'])
+  assert.deepEqual(errors,[])
+  console.log('OK: both detail receipts, separate supplier and location, addresses, repeat receipts, holds, movement and issue')
+}
+
 try {
   const detailsOnly=process.argv.includes('--details')
   const operationsOnly=process.argv.includes('--operations')
   if(!detailsOnly&&!operationsOnly) await reviewLists()
   if(!operationsOnly) await reviewDetails()
-  if(!detailsOnly) await reviewOperations()
+  if(!detailsOnly) {
+    await reviewOperations()
+    await reviewReceipts()
+  }
   if(!detailsOnly&&!operationsOnly) {
     const report={layout:'01',entry:'index.html',browser:browser.version(),viewport:[1745,860],otherViewports:sizes,
       detailViewports:[[1745,860],[1366,800],[1280,800],[960,800]],dpr:1,shotSizes,locale:'zh-CN',shots}

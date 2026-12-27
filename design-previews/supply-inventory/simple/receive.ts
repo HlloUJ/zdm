@@ -1,0 +1,43 @@
+import { lookup, type Receipt } from '../receipt/locations'
+import { count, external, own, save, type Sku } from './stock'
+
+// The supply party and the place holding the goods are independent. Reuse the
+// original warehouse names so subsequent receipts join the opening balances.
+function siteName(p:Sku, receipt:Receipt) {
+  const unit=lookup(receipt.organisation)
+  const {site,address}=receipt
+  if (!unit || site.startsWith(unit.name)) return site
+  const label=unit.name+' · '+site
+  if (site!=='其他') return label
+  let name=label
+  for (let i=2; p.siteAddresses[name] && p.siteAddresses[name]!==address; i++) {
+    name=label+' '+i
+  }
+  return name
+}
+
+export function saveReceipt(p:Sku, receipt:Receipt) {
+  const {purchase,quantity,site,address,note}=receipt
+  const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
+  if (provider===undefined || !site || !address || (receipt.place==='供应商' && !lookup(receipt.organisation))) return
+  if (!Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
+
+  const warehouse=siteName(p,receipt)
+  p.siteAddresses[warehouse]=address
+  // Append only. Existing locked orders and their links use stable bin indices.
+  if (!p.warehouses.includes(warehouse)) {
+    p.warehouses.push(warehouse)
+    p.bins.push({warehouse,stockType:own,provider:'',quantity:0,locked:0})
+    for (const name of p.providers) {
+      p.bins.push({warehouse,stockType:external,provider:name,quantity:0,locked:0})
+    }
+  }
+  if (provider && !p.providers.includes(provider)) {
+    p.providers.push(provider)
+    for (const place of p.warehouses) {
+      p.bins.push({warehouse:place,stockType:external,provider,quantity:0,locked:0})
+    }
+  }
+  const source=p.bins.find(b=>b.warehouse===warehouse && b.provider===provider)!
+  return save(p,{action:'入库',source,amount:quantity},note)
+}

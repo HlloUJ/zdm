@@ -8,6 +8,9 @@ import AdminSideMenu from './AdminSideMenu.vue'
 import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import StockOperation from './StockOperation.vue'
+import ReceiptDialog from '../receipt/ReceiptDialog.vue'
+import type { Receipt } from '../receipt/locations'
+import { saveReceipt } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import { listExamples } from './listData'
@@ -107,6 +110,12 @@ const table = computed(() => ({
 function openOperation(p:Sku,action:Operation) {
   if (action==='入库' || available(p)) modal.value={p,action}
 }
+function receive(receipt:Receipt) {
+  if (modal.value?.action!=='入库') return
+  const {p}=modal.value
+  const change=saveReceipt(p,receipt)
+  if (change) finished(p,change)
+}
 function finished(p: Sku, change: Change) {
   modal.value = null
   adminFeedback.success(p.name + change.action + '成功，总库存 ' + count(p) + '，可售库存 ' + available(p))
@@ -176,7 +185,9 @@ function reset() {
       </main>
     </div>
   </div>
-  <StockOperation v-if="modal" v-bind="modal" @close="modal=null" @done="finished" />
+  <ReceiptDialog v-if="modal?.action==='入库'" :product="modal.p" :total="count(modal.p)"
+    @save="receive" @close="modal=null" />
+  <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">
     将恢复成品现货和配件的示例库存，并清空本次体验的变动记录。
   </t-dialog>

@@ -111,6 +111,14 @@
     "parts-store": [
       1745,
       860
+    ],
+    "receipt-separate": [
+      1745,
+      860
+    ],
+    "parts-receipt": [
+      1745,
+      860
     ]
   },
   "locale": "zh-CN",
@@ -130,6 +138,8 @@
     "issue",
     "flow-ledger",
     "parts-change",
-    "parts-store"
+    "parts-store",
+    "receipt-separate",
+    "parts-receipt"
   ]
 }

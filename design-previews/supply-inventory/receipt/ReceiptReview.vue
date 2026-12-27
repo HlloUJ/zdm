@@ -88,7 +88,7 @@ const columns:PrimaryTableCol[]=[
             <strong>最近一次入库</strong>
             <span>{{lastProduct.name}} · {{lastProduct.spec}}</span>
             <span>+{{latest.quantity}} {{lastProduct.unit}}</span>
-            <span>{{latest.purchase}}</span><span v-if="latest.provider">供货方 · {{latest.provider}}</span>
+            <span>{{latest.purchase}}</span><span v-if="latest.provider">供货方 · {{lookup(latest.provider)?.label}}</span>
           </t-space>
           <div>{{[lastUnit?.kind??latest.place,lastUnit?.name,latest.site].filter(Boolean).join(' / ')}}　{{latest.address}}</div>
           <div v-if="latest.note" class="last-note">备注 · {{latest.note}}</div>

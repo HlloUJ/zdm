@@ -2,7 +2,7 @@
 
 [打开交互预览](review/index.html)　[成品现货库存管理](review/index.html#finished)　[配件库存管理](review/index.html#parts)
 
-本稿在 `58c884ec` 的列表和顶部导航详情上调整。成品现货和配件从「库存管理」下的两个菜单进入，共用同一套操作。每次试用请在同一个页面内切换。刷新页面或点击列表下方的「重置体验」可以还原示例数据。
+01 方案的列表和详情都已接入[入库弹框](../receipt/ReceiptDialog.vue)。成品现货和配件从「库存管理」下的两个菜单进入，共用同一套操作。每次试用请在同一个页面内切换。刷新页面或点击列表下方的「重置体验」可以还原示例数据。
 
 ## 先试一次从入库到出库
 
@@ -11,17 +11,19 @@
 | 操作 | 装点猫自有 | 非装点猫自有 | 总库存 | 锁定库存 | 可售库存 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 初始 | 15 | 20 | 35 | 5 | 30 |
-| [入库](review/receipt.png) · 选非装点猫自有，供货方选福建石材厂，填 3 | 15 | 23 | 38 | 5 | 33 |
+| [入库](review/receipt.png) · 选「未购买」，供货方选福建石材厂，存放位置选「供应商」，详细位置选福建石材厂仓库，填 3 | 15 | 23 | 38 | 5 | 33 |
 | [库存类型变更](review/change-type.png) · 选该厂的非自有库存，转为装点猫自有，填 3 | 18 | 20 | 38 | 5 | 33 |
 | [出库](review/issue.png) · 选该仓的装点猫自有库存，填 3 | 15 | 20 | 35 | 5 | 30 |
 
 切到「库存变动记录」查看[刚才三次操作](review/flow-ledger.png)。每次保存生成一条记录。库存类型变更在一条记录里同时显示两行，原类型扣减，新类型增加。示例里福建石材厂仓库的合计在变更前后都是 28。
 
-也可以试[首次入库的配件](review/index.html#parts/299660235178/locations)。给梯形钢制桌腿在泉州旗舰店入库 7，选装点猫自有。然后把其中 4 [变更为非装点猫自有](review/parts-change.png)，供货方选悦居家居合作店。在[库存分布](review/parts-store.png)可以看到同一门店的两种库存。小窗口下用[下拉框选择现有库存](review/change-compact.png)。
+也可以试[首次入库的配件](review/index.html#parts/299660235178/locations)。给梯形钢制桌腿选「已购买」和「装点猫门店」，在泉州旗舰店入库 7。然后把其中 4 [变更为非装点猫自有](review/parts-change.png)，供货方选悦居家居合作店。在[库存分布](review/parts-store.png)可以看到同一门店的两种库存。小窗口下用[下拉框选择现有库存](review/change-compact.png)。
 
 ## 这版的演示规则
 
-- 库存类型只有「装点猫自有」和「非装点猫自有」。位置单独选择，已买入后放在工厂的货仍为装点猫自有。非自有库存需要指定供货方，可以是工厂或合作门店。
+- 入库时「装点猫购买」和「存放位置」默认留空。数量框只填正整数，右上角显示单位及本次入库前后的总库存。备注选填，最多 200 字。
+- 选「已购买」计入「装点猫自有」，即使货物仍寄存在工厂。选「未购买」计入「非装点猫自有」，需选择供货方。
+- [供货方和存放单位可以不同](review/receipt-separate.png)。两者均可选平台外供应商或平台内三类租户。选装点猫仓库或门店可直接选具体地点。其他单位可选现有存放地或门店，也可选「其他」[手填省市区和详细地址](review/parts-receipt.png)。同一单位的不同手填地址分别记录，在库存分布中点「地址」可核对。
 - 只记录装点猫可独立调配的数量。非自有货按对方已专门预留的数量入库。多方仍可同时销售的共享货源不维护数量，不计入总库存、锁定库存或可售库存。
 - 按规格、位置、库存类型和供货方区分余额。可售库存等于总库存减锁定库存。演示允许对同一位置的未锁定数量双向变更类型。出库和类型变更都受所选行的可用数量限制，保留原有订单锁定。
 - 列表和详情均可入库、出库、变更库存类型。可售为零时保留入库，禁用出库与类型变更。取消不改数量。保存后更新列表、详情和变动记录，并让分布和记录回到未筛选的第一页，便于查看刚保存的结果。
@@ -50,7 +52,7 @@
 
 ## 预览源码与复现
 
-StockList.vue 和 StockDetail.vue 共用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，DistributionTable.vue、HeldOrders.vue、MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，DistributionTable.vue、HeldOrders.vue、MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 

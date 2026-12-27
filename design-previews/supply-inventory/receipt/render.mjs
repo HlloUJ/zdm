@@ -109,6 +109,8 @@ async function reviewDefaults(){
   for (const [kind,id] of [['finished',table],['parts',parts]]){
     await open(kind)
     await assertBlank()
+    assert.equal(await dialog.locator('.t-form-item__quantity .t-input').innerText(),'')
+    assert.ok((await dialog.locator('.receipt-total').innerText()).endsWith(kind==='finished'?'张':'套'))
     await open(kind+'/manual')
     await assertBlank()
     if(kind==='finished')await shot('fresh')
@@ -490,6 +492,6 @@ try {
   await reviewFieldSpacing()
   await reviewProviderChoice()
   await scripts()
-  const report={entry:'index.html',baseline:'c064e827',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
+  const report={entry:'index.html',baseline:'850cf515',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
   await writeFile(new URL('render.json',dir),JSON.stringify(report,null,2)+'\n')
 } finally { await browser.close() }
