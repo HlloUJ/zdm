@@ -387,6 +387,73 @@ test('cashier accepts in-stock store-retained specifications from search and pai
   await expect(cashier.locator('[data-order-total]')).toContainText('19,720.00');
 });
 
+test('cashier keeps stock visible and separates the oversell warning from a missing SKU', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  await installSalesOrdersMock(page, []);
+  const product = {
+    id: 'finished:81', displayId: '81', kind: '成品现货', name: '浴室柜', imageUrl: null,
+    specs: [
+      { id: 'finished:81:1', values: ['左盆'], cents: 1100, stock: 0, allowOversell: false },
+      { id: 'finished:81:2', values: ['中盆'], cents: 1200, stock: 2, allowOversell: false },
+      { id: 'finished:81:3', values: ['右盆'], cents: 1300, stock: 3, allowOversell: true },
+    ],
+  };
+  const pairing = {
+    id: 'accessory:82', displayId: '82', kind: '配件', name: '挂镜', imageUrl: null,
+    specs: [{ id: 'accessory:82:4', values: ['铜色'], cents: 300, stock: 0, allowOversell: true }],
+  };
+  await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
+    route.fulfill({ json: { code: 0, data: { products: [product], pairings: [pairing] } } }));
+  await page.route('**/api/store/sales-orders/cashier/check', route => {
+    expect(route.request().postDataJSON().lines.map((line: { quantity: number }) => line.quantity)).toEqual([2, 4, 1]);
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '收银台', exact: true }).click();
+  const cashier = page.locator('.cashier');
+  const query = cashier.getByPlaceholder('请输入商品名称/ID/服务');
+  await query.fill('浴室柜');
+  await query.press('Enter');
+  await cashier.locator('.catalog-result__product').click();
+  const card = (id: string) => cashier.locator(`[data-catalog-spec="${id}"]`);
+  const row = (id: string) => cashier.locator(`[data-order-spec="${id}"]`);
+  const disabled = card('finished:81:1');
+  await expect(disabled).toContainText('不可售');
+  await expect(disabled).toHaveAttribute('draggable', 'false');
+  await disabled.dispatchEvent('keydown', { key: 'Enter' });
+  await expect(row('finished:81:1')).toHaveCount(0);
+  await card('finished:81:2').press('Enter');
+  const limited = row('finished:81:2');
+  await limited.locator('input').press('ArrowUp');
+  await expect(limited.locator('input')).toBeDisabled();
+  await expect(limited.getByRole('status')).toHaveText('已达可售数');
+  await limited.locator('.stock-hint__trigger').hover();
+  await expect(page.getByText('该商品不允许超卖', { exact: true })).toBeVisible();
+  await card('finished:81:3').press('Enter');
+  const allowed = row('finished:81:3');
+  const quantity = allowed.locator('input');
+  await expect(quantity).toHaveValue('1');
+  await expect(allowed.locator('.stock-suffix')).toHaveText('/3');
+  await expect(allowed.getByRole('status')).toHaveCount(0);
+  await quantity.fill('3');
+  await quantity.press('Enter');
+  await expect(allowed.getByRole('status')).toHaveText('已达可售数');
+  await expect(quantity).toBeEnabled();
+  await quantity.press('ArrowUp');
+  await expect(allowed.getByRole('status')).toHaveText('已超可售数');
+  await allowed.locator('.stock-hint__trigger').hover();
+  await expect(page.getByText('该商品允许超卖，但超出部分需要供应链采购，可能影响发货时效，请与客户确认后下单！')).toBeVisible();
+  await expect(card('accessory:82:4')).toContainText('缺货');
+  await card('accessory:82:4').press('Enter');
+  const missing = row('accessory:82:4');
+  await expect(missing.locator('.stock-suffix')).toHaveText('/0');
+  await expect(missing.getByRole('status')).toHaveText('缺货');
+  await missing.locator('.stock-hint__trigger').hover();
+  await expect(page.getByText('该商品允许超卖，但目前无货，供应链正在抓紧采购，可能影响发货时效，请与客户确认后下单！')).toBeVisible();
+  await cashier.getByRole('button', { name: '下单', exact: true }).click();
+  await expect(cashier.locator('.cashier-checkout')).toBeVisible();
+});
+
 test('sales order viewers without the create permission have no cashier entry', async ({ page }) => {
   await setup(page, 'store', ['store.order-management.sales.pending.view']);
   await installSalesOrdersMock(page, []);

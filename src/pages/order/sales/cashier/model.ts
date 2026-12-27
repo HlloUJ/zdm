@@ -42,6 +42,8 @@ export interface OrderLine extends Omit<ManualEntry, 'pictureUrl'> {
   picture: Picture;
   quantity: number;
   quantityLimit?: number;
+  stock?: number | null;
+  allowOversell?: boolean;
   imageUrl?: string | null;
   specImageUrl?: string | null;
   issue?: {
@@ -74,6 +76,12 @@ export const specName = (spec: Spec) => spec.values.join(' / ');
 export const maxQuantity = (spec: Spec) => spec.cents == null ? 0 : spec.allowOversell ? 2147483647 : spec.stock ?? 1;
 export const defaultQuery = (): Query => ({ keyword: '' });
 
+export function quantityLocked(line: OrderLine) {
+  if (line.fixedQuantity) return true;
+  if (line.issue) return !line.issue.available && !line.issue.update;
+  return !line.allowOversell && line.quantity === line.stock;
+}
+
 export function catalogPicture({ kind, imageUrl, specImageUrl }: Pick<OrderLine, 'kind' | 'imageUrl' | 'specImageUrl'>): Picture {
   const url = specImageUrl || imageUrl;
   if (url) return { url };
@@ -93,6 +101,8 @@ export function catalogOrderLine(product: Product, spec: Spec): OrderLine {
     picture: catalogPicture(source),
     cents: spec.cents,
     quantity: 1,
+    stock: spec.stock,
+    allowOversell: spec.allowOversell,
     quantityLimit: maxQuantity(spec),
     fixedQuantity: spec.stock === null,
   };

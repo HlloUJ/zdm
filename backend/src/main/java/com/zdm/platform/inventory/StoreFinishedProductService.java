@@ -32,8 +32,8 @@ public class StoreFinishedProductService {
       Map<String, String> specGroupIds,
       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
       CatalogSpecImage specImage, boolean allowOversell) {
-    public boolean available() { return (allowOversell || stock != null && stock > 0)
-        && costPrice != null && guidePrice != null && salePrice != null; }
+    boolean priced() { return costPrice != null && guidePrice != null && salePrice != null; }
+    public boolean available() { return (allowOversell || stock != null && stock > 0) && priced(); }
     public SkuPrice {
       specGroupIds = specGroupIds == null ? null : Map.copyOf(specGroupIds);
       salesAttributes = salesAttributes == null ? null
@@ -337,15 +337,21 @@ public class StoreFinishedProductService {
     return names;
   }
 
+  private enum ViewUse { STORE, BUNDLE, CASHIER }
+
   public List<ProductView> list() {
-    return readListings(null, false);
+    return readListings(null, ViewUse.STORE);
   }
 
   public List<ProductView> bundleListings(java.util.Set<Long> productIds) {
-    return readListings(productIds, true);
+    return readListings(productIds, ViewUse.BUNDLE);
   }
 
-  private List<ProductView> readListings(java.util.Set<Long> productIds, boolean forBundle) {
+  List<ProductView> cashierListings(java.util.Set<Long> productIds) {
+    return readListings(productIds, ViewUse.CASHIER);
+  }
+
+  private List<ProductView> readListings(java.util.Set<Long> productIds, ViewUse use) {
     var store = scopes.require();
     if (productIds != null && productIds.isEmpty()) return List.of();
     var args = new java.util.ArrayList<Object>(List.of(store.tenantId(), store.storeId()));
@@ -364,7 +370,7 @@ public class StoreFinishedProductService {
         WHERE listing.tenant_id = ? AND listing.store_id = ?
         """ + idFilter + " ORDER BY listing.created_at DESC, listing.finished_product_id DESC", args.toArray());
     if (listings.isEmpty()) { return List.of(); }
-    return listViews(store, listings, forBundle, false);
+    return listViews(store, listings, use, false);
   }
 
   public ProductView detail(Long id) {
@@ -787,7 +793,7 @@ public class StoreFinishedProductService {
   Map<Long, Map<String, Object>> categoryPriceSnapshots(CityPartnerStoreScope.Store store,
       List<Map<String, Object>> listings) {
     Map<Long, Map<String, Object>> snapshots = new LinkedHashMap<>();
-    for (var view : listViews(store, listings, false, true)) {
+    for (var view : listViews(store, listings, ViewUse.STORE, true)) {
       var snapshot = salesEditSnapshot(view, store.storeLevelId());
       if (view.attributeDisplayOrder() != null) snapshot.put("字段顺序", view.attributeDisplayOrder());
       specChanges.projectEditLog(SPEC_KIND, view.productId(), store.storeId(), snapshot, view.specChanges(), false);
@@ -854,7 +860,7 @@ public class StoreFinishedProductService {
   }
 
   private List<ProductView> listViews(CityPartnerStoreScope.Store store,
-      List<Map<String, Object>> listings, boolean forBundle, boolean includeHistory) {
+      List<Map<String, Object>> listings, ViewUse use, boolean includeHistory) {
     List<Long> productIds = listings.stream()
         .map(listing -> number(listing.get("finished_product_id"))).distinct().toList();
     Map<Long, FinishedProduct> productById = new LinkedHashMap<>();
@@ -882,7 +888,7 @@ public class StoreFinishedProductService {
           product.getCategoryId() == null ? null : categoryNames.get(product.getCategoryId()),
           attributeNames, storeLevelName, pricing,
           listingTasks.getOrDefault(new CatalogSpecChanges.Owner(product.getId(),store.storeId()),List.of()),
-          variant -> skuPrice(store, listing, product, variant, pricing), forBundle);
+          variant -> skuPrice(store, listing, product, variant, pricing), use);
     }).toList();
   }
 
@@ -914,33 +920,39 @@ public class StoreFinishedProductService {
     var pricing = salePrices.context(store.storeId(), List.of(productId));
     return renderView(listing, product, source, categoryName, attributeNames, storeLevelName, pricing,
         specChanges.editorTasks(SPEC_KIND,productId,store.storeId()),
-        variant -> skuPrice(store, listing, product, variant, pricing), forBundle);
+        variant -> skuPrice(store, listing, product, variant, pricing), forBundle ? ViewUse.BUNDLE : ViewUse.STORE);
   }
 
   private ProductView renderView(Map<String, Object> listing, FinishedProduct product,
       Map<String, Object> source, String categoryName, Map<String, String> attributeNames,
       String storeLevelName, StoreFinishedSalePriceService.Context pricing, List<CatalogSpecChanges.Task> tasks,
-      Function<FinishedProductVariant, SkuPrice> priceForVariant, boolean forBundle) {
+      Function<FinishedProductVariant, SkuPrice> priceForVariant, ViewUse use) {
     Long productId = number(listing.get("finished_product_id"));
     String status = (String) listing.get("status");
     String effective = StoreSupply.effective(source, status);
     var variants = Objects.requireNonNullElse(product.getVariants(), List.<FinishedProductVariant>of());
     var dimensions = product.getSpecDimensions();
     Integer totalStock = product.getTotalStock();
-    if (forBundle) {
+    if (use != ViewUse.STORE) {
       variants = CatalogSpecChanges.confirmedStoreVariants(variants, tasks);
       dimensions = CatalogSpecChanges.visibleDimensions(dimensions, variants,
           (dim, values) -> new FinishedSpecDimension(dim.key(), dim.name(), values));
       totalStock = Math.min(stock(source), CatalogSpecChanges.stockOf(variants));
     }
-    List<SkuPrice> prices = variants.stream().map(priceForVariant).filter(sku -> !forBundle || sku.available()).toList();
+    List<SkuPrice> prices = variants.stream().map(priceForVariant)
+        .filter(sku -> use != ViewUse.BUNDLE || sku.available()).toList();
     var pending = CatalogSpecChanges.pricing(tasks);
     boolean ready = prices.stream().anyMatch(sku -> !pending.contains(sku.skuId()) && sku.available());
     boolean blocked = !StoreSupply.listed(source);
     if ("selling".equals(effective) && !ready) effective = "warehouse";
+    if (use == ViewUse.CASHIER && !ready && StoreStockSaleReader.listedAtSource(status, source)
+        && prices.stream().anyMatch(sku -> sku.priced() && !sku.available())) {
+      // Keep an entirely out-of-stock listing visible. No such SKU can pass the order filter.
+      effective = "selling";
+    }
     Map<String, String> versionNames = product.getAttributeTemplateSnapshot() == null ? attributeNames : ProductAttributeVersionService.names(product.getAttributeTemplateSnapshot());
     if (!List.of("warehouse", "selling").contains(effective)) {
-      tasks = forBundle ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
+      tasks = use != ViewUse.STORE ? CatalogSpecChanges.pendingRemovals(tasks) : List.of();
     }
     Long storeCategory = number(listing.get("store_category_id"));
     return new ProductView(productId, (String) listing.get("edit_version"), product.getName(), product.getSku(),

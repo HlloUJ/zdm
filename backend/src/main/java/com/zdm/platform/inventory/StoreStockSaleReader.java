@@ -3,6 +3,7 @@ package com.zdm.platform.inventory;
 import com.zdm.platform.common.StoreStockSaleDirectory;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,11 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
         .filter(item -> item.state() == ListingState.SELLING).map(Listing::product).toList();
   }
 
+  static boolean listedAtSource(String status, Map<String, Object> source) {
+    return "selling".equals(status) && "selling".equals(source.get("source_status"))
+        && !ProductUpstreamState.flag(source.get("supply_sold_out"));
+  }
+
   private static ListingState state(String status, String entry, boolean returned) {
     if ("selling".equals(status) && !returned) return ListingState.SELLING;
     if ("recycle".equals(status)) return ListingState.RECYCLE;
@@ -51,18 +57,18 @@ public class StoreStockSaleReader implements StoreStockSaleDirectory {
   public List<Listing> cashierListings(Kind kind, Set<Long> productIds) {
     if (productIds.isEmpty()) return List.of();
     return switch (kind) {
-      case FINISHED -> finished.bundleListings(productIds).stream()
+      case FINISHED -> finished.cashierListings(productIds).stream()
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               p.skus().stream()
-                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.priced() ? s.salePrice() : null,
                       imageUrl(s.specImage()), s.allowOversell()))
                   .toList()),
               state(p.effectiveStatus(), p.warehouseEntryType(), p.returnedToWarehouse())))
           .toList();
-      case ACCESSORY -> accessories.bundleListings(productIds).stream()
+      case ACCESSORY -> accessories.cashierListings(productIds).stream()
           .map(p -> new Listing(new Product(p.productId(), p.name(), p.storeCategoryName(), p.imageUrl(),
               p.skus().stream()
-                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.salePrice(),
+                  .map(s -> new Sku(s.skuId(), s.label(), s.stock(), s.priced() ? s.salePrice() : null,
                       imageUrl(s.specImage()), s.allowOversell()))
                   .toList()),
               state(p.effectiveStatus(), p.warehouseEntryType(), p.returnedToWarehouse())))

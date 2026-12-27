@@ -2039,12 +2039,13 @@
       }
     },
     "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
-      "script": "d68acd07d1b80e5dcabcfe2a1d7da10ba6c1a377f1c0078fcd0b54f7f8291fc8",
+      "script": "25df3b0e57683d0404e419d3cd883fd2a41bcaaf20b3e98507c14b51f09978b3",
       "actions": {
         "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
         "click → $emit('customize', line.id, !line.customized)": "view",
         "click → $emit('manual-add')": "view",
         "click → $emit('review')": "view",
+        "click → $emit('update', line.id)": "query",
         "dragend → $emit('drag-end')": "view",
         "dragleave → $emit('drag-leave', $event)": "view",
         "dragover → $emit('drag-over', $event)": "view",
@@ -2057,7 +2058,7 @@
       }
     },
     "src/pages/order/sales/cashier/Cashier.vue": {
-      "script": "ae0981b49d38e1428b468a17ca62126c6a4b794498fc54d2989c31cd5516df7c",
+      "script": "aee28f40a074737c129de7fa9b25e2b845a018ca03bdcb525a0862d8027069f8",
       "actions": {
         "add → addManualEntry": "form",
         "add → addSpec": "view",
@@ -2065,6 +2066,7 @@
         "click → applySearch(query)": "query",
         "click → emit('exit')": "view",
         "confirm → confirmOrder": "form",
+        "confirm → returnToCashier": "view",
         "customize → setCustomization": "form",
         "drag-end → clearDrag": "view",
         "drag-leave → leaveDropZone($event, 'selected')": "view",
@@ -2081,7 +2083,6 @@
         "review → startReview": "query",
         "search → applySearch": "query",
         "select → selectSearchProduct": "query",
-        "confirm → returnToCashier": "view",
         "update → updateLine": "query"
       }
     },
@@ -2138,11 +2139,11 @@
       }
     },
     "src/pages/order/sales/cashier/SpecCards.vue": {
-      "script": "ca4d84a050c2b243ed0c80b4bb0fbe10a3e7e111ce49eec2e97eac54ca348269",
+      "script": "c47ad3f1793bbbfc4b2a4b37fc7c55d1052b95f95f5b51ec6d76d20b9fee3fde",
       "actions": {
         "dragend → $emit('drag-end')": "view",
-        "dragstart → $emit('drag-start', $event, spec)": "view",
-        "keydown → addOnEnter($event, spec)": "view"
+        "dragstart → canAddSpec(spec) ? $emit('drag-start', $event, spec) : $event.preventDefault()": "view",
+        "keydown → !$event.repeat && canAddSpec(spec) && $emit('add', spec)": "view"
       }
     },
     "src/pages/login/SkyLoginScene.vue": {
@@ -2231,6 +2232,14 @@
         "click → $emit('preview', photo)": "view",
         "preview → preview": "view"
       }
+    },
+    "src/pages/order/sales/cashier/StockHint.vue": {
+      "script": "8d409dd5fde57daffe458f08b11eab223cfabdf3f392b105b01d589342b2c558",
+      "actions": {
+        "blur → visible = false": "view",
+        "focus → visible = true": "view",
+        "keydown → visible = false": "view"
+      }
     }
   },
   "dependencies": {
@@ -2273,11 +2282,11 @@
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyController.java": "d63876c70ad7e497027d18a98e78b91c67ca05c5414c7515310da4e6a84d9b29",
     "backend/src/main/java/com/zdm/platform/inventory/SlabVarietyService.java": "6f293e82670f1d108cba5661ff30483ebf5057e21121ae3c2bf4954768509b4b",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductController.java": "a7d88f945e35b3f4a8167e11076af8b2e51609967a5fd6be42b2ffc3995123a8",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "6c16e51c9be2b6710b6796b9b7b65b46ccaf702d65b5de6bf4b464926d95ae23",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreAccessoryProductService.java": "887998c4a915fdaccfc960797b8b54cdb828417a20314ccc15e03e82196e2c32",
     "backend/src/main/java/com/zdm/platform/inventory/StoreAccessorySalePriceService.java": "57566d7a64a9bd45e3224ed8bbafd08405b54181c868ce6624f078105dddfbf5",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductController.java": "fe9d95c1daaf5fb90517652debb36d7aa1495736e5133599e2ac0f3450bdf89a",
     "backend/src/main/java/com/zdm/platform/inventory/StoreCategoryEligibility.java": "56e6c605a7cd2199ae8eb3f6cc288a178b85cd0f675039e02cea1f54125ea813",
-    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "2e2cac33d16eb5f059351bff2355ee54ce3f39f6ace3cf7ac4f96c060d11bf72",
+    "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedProductService.java": "b4080f804bcf9507a52c69080fe3363ca6b1b45acad274844c6b3934e03a22a1",
     "backend/src/main/java/com/zdm/platform/inventory/StoreFinishedSalePriceService.java": "2c1c3256ec9a1046e8b3822211ef161b470fda325e40fe472974fa07dd4f9dfb",
     "backend/src/main/java/com/zdm/platform/media/MediaAssetService.java": "d4c7cf86763bb68e7f80a0e20eff410313f3dc801c88d5bf8db1168832ded3fc",
     "backend/src/main/java/com/zdm/platform/payment/StorePaymentNameService.java": "35ac3e9e86a513adce75284a5d12b47652de0d4f77e08360506a6c340dc429cb",
@@ -12783,21 +12792,69 @@
     },
     "src/pages/order/sales/cashier/Cashier.vue": {
       "baseSha256": "2e4e7aa9d5b2372ea9496f0e65d561734b2d5f7c3bf109d2e30be398a90d8817",
-      "patchCount": 1,
+      "patchCount": 7,
       "patches": [
         {
           "before": "        line.specImageUrl = update.specImageUrl;\n        line.picture = catalogPicture(line);\n        line.quantityLimit = update.stock ?? line.quantityLimit;\n      }\n    }\n",
           "after": "        line.specImageUrl = update.specImageUrl;\n        line.picture = catalogPicture(line);\n        line.quantityLimit = update.allowOversell ? 2147483647 : update.stock ?? line.quantityLimit;\n      }\n    }\n"
+        },
+        {
+          "before": "import { checkSalesLines, createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';\nimport {\n  catalogOrderLine, catalogPicture, defaultQuery, maxQuantity, specName,\n  type ManualEntry, type OrderLine, type Product, type Query, type Spec,\n} from './model';",
+          "after": "import { checkSalesLines, createSalesOrder, updateSalesOrder, discardCashierImage, searchCashierCatalog } from './api';\nimport {\n  catalogOrderLine, catalogPicture, defaultQuery, maxQuantity, quantityLocked, specName,\n  type ManualEntry, type OrderLine, type Product, type Query, type Spec,\n} from './model';"
+        },
+        {
+          "before": "  manualOpen.value = true;\n}\nasync function checkSelected(notify = false) {\n  checking.value = true;",
+          "after": "  manualOpen.value = true;\n}\nfunction applyIssue(line: OrderLine, issue: NonNullable<OrderLine['issue']>) {\n  line.issue = issue;\n  if (issue.available != null) {\n    line.stock = issue.available;\n    line.allowOversell = false;\n    line.quantityLimit = Math.max(line.quantity, issue.available);\n  }\n}\n\nasync function checkSelected(notify = false) {\n  checking.value = true;"
+        },
+        {
+          "before": "      const issue = line.specId ? issues[line.specId]\n        : line.manualEntry === false ? { reason: '该商品已彻底删除', available: null, deleted: true } : undefined;\n      if (issue) line.issue = issue;\n      else delete line.issue;\n    }",
+          "after": "      const issue = line.specId ? issues[line.specId]\n        : line.manualEntry === false ? { reason: '该商品已彻底删除', available: null, deleted: true } : undefined;\n      if (issue) applyIssue(line, issue);\n      else delete line.issue;\n    }"
+        },
+        {
+          "before": "    const issue = issues[line.specId];\n    if (issue && (!issue.update || issue.available)) {\n      line.issue = issue;\n      return;\n    }",
+          "after": "    const issue = issues[line.specId];\n    if (issue && (!issue.update || issue.available)) {\n      applyIssue(line, issue);\n      return;\n    }"
+        },
+        {
+          "before": "        line.specImageUrl = update.specImageUrl;\n        line.picture = catalogPicture(line);\n        line.quantityLimit = update.allowOversell ? 2147483647 : update.stock ?? line.quantityLimit;\n      }",
+          "after": "        line.specImageUrl = update.specImageUrl;\n        line.picture = catalogPicture(line);\n        line.stock = update.stock;\n        line.allowOversell = update.allowOversell;\n        line.quantityLimit = update.allowOversell ? 2147483647 : update.stock ?? line.quantityLimit;\n      }"
+        },
+        {
+          "before": "  const line = order.value.find((item) => item.id === id);\n  const amount = Number(value);\n  if (line && !line.fixedQuantity && Number.isSafeInteger(amount) && amount > 0) {\n    if (line.issue && !line.issue.available && !line.issue.update) return;\n    line.quantity = Math.min(amount, line.quantityLimit ?? amount);\n    if (line.issue?.available && line.quantity <= line.issue.available) {",
+          "after": "  const line = order.value.find((item) => item.id === id);\n  const amount = Number(value);\n  if (line && !quantityLocked(line) && Number.isSafeInteger(amount) && amount > 0) {\n    line.quantity = Math.min(amount, line.quantityLimit ?? amount);\n    if (line.issue?.available && line.quantity <= line.issue.available) {"
         }
       ]
     },
     "src/pages/order/sales/cashier/SpecCards.vue": {
       "baseSha256": "9934f65f72995d62ef74862ea99b5bcf3fa6bf4e44805920e4d640346decd46a",
-      "patchCount": 1,
+      "patchCount": 7,
       "patches": [
         {
           "before": "      <span class=\"cashier-specs__price\">\n        <span class=\"number cashier-specs__amount\">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>\n        <span v-if=\"spec.stock === 0\"> 不可售</span>\n      </span>\n    </li>\n",
           "after": "      <span class=\"cashier-specs__price\">\n        <span class=\"number cashier-specs__amount\">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>\n        <span v-if=\"spec.stock === 0 && !spec.allowOversell\"> 不可售</span>\n      </span>\n    </li>\n"
+        },
+        {
+          "before": "      :key=\"spec.id\"\n      class=\"spec-card\"\n      :class=\"{ 'spec-card--in-order': orderSpecIds.has(spec.id) }\"\n      :data-catalog-spec=\"spec.id\"\n      :draggable=\"canAddSpec(spec)\"",
+          "after": "      :key=\"spec.id\"\n      class=\"spec-card\"\n      :class=\"{\n        'spec-card--in-order': orderSpecIds.has(spec.id),\n        'spec-card--unavailable': spec.stock === 0 && !spec.allowOversell,\n      }\"\n      :data-catalog-spec=\"spec.id\"\n      :draggable=\"canAddSpec(spec)\""
+        },
+        {
+          "before": "      :tabindex=\"canAddSpec(spec) ? 0 : undefined\"\n      :title=\"dragHint(spec)\"\n      @dragstart=\"$emit('drag-start', $event, spec)\"\n      @dragend=\"$emit('drag-end')\"\n      @keydown.enter.prevent=\"addOnEnter($event, spec)\"\n    >\n      <img v-if=\"spec.specImageUrl\" class=\"cashier-specs__image\" :src=\"spec.specImageUrl\" alt=\"\" draggable=\"false\" />",
+          "after": "      :tabindex=\"canAddSpec(spec) ? 0 : undefined\"\n      :title=\"dragHint(spec)\"\n      @dragstart=\"canAddSpec(spec) ? $emit('drag-start', $event, spec) : $event.preventDefault()\"\n      @dragend=\"$emit('drag-end')\"\n      @keydown.enter.prevent=\"!$event.repeat && canAddSpec(spec) && $emit('add', spec)\"\n    >\n      <img v-if=\"spec.specImageUrl\" class=\"cashier-specs__image\" :src=\"spec.specImageUrl\" alt=\"\" draggable=\"false\" />"
+        },
+        {
+          "before": "          <CheckIcon v-if=\"orderSpecIds.has(spec.id)\" class=\"cashier-specs__status\" aria-hidden=\"true\" />\n          <DragMoveIcon v-else-if=\"canAddSpec(spec)\" class=\"ds-grip\" aria-hidden=\"true\" />\n        </span>\n        <span class=\"cashier-specs__name\" :title=\"specName(spec)\">{{ specName(spec) }}</span>\n      </span>\n      <span class=\"cashier-specs__price\">\n        <span class=\"number cashier-specs__amount\">{{ spec.cents == null ? '—' : money(spec.cents) }}</span>\n        <span v-if=\"spec.stock === 0 && !spec.allowOversell\"> 不可售</span>\n      </span>\n    </li>",
+          "after": "          <CheckIcon v-if=\"orderSpecIds.has(spec.id)\" class=\"cashier-specs__status\" aria-hidden=\"true\" />\n          <DragMoveIcon v-else-if=\"canAddSpec(spec)\" class=\"ds-grip\" aria-hidden=\"true\" />\n          <MinusCircleIcon v-else-if=\"spec.stock === 0\" aria-hidden=\"true\" />\n        </span>\n        <span class=\"cashier-specs__name\" :title=\"specName(spec)\">{{ specName(spec) }}</span>\n      </span>\n      <span class=\"cashier-specs__price\" :class=\"{ 'stock-price': spec.stock === 0 }\">\n        <span class=\"number cashier-specs__amount\" :title=\"spec.cents == null ? undefined : money(spec.cents)\">\n          {{ spec.cents == null ? '—' : money(spec.cents) }}\n        </span>\n        <template v-if=\"spec.stock === 0\">\n          <span v-if=\"spec.allowOversell\" class=\"stock-label stock-tag\"><TimeIcon aria-hidden=\"true\" />缺货</span>\n          <span v-else class=\"stock-label stock-unavailable\"><LockOnIcon aria-hidden=\"true\" />不可售</span>\n        </template>\n      </span>\n    </li>"
+        },
+        {
+          "before": "\n<script setup lang=\"ts\">\nimport { CheckIcon, DragMoveIcon } from 'tdesign-icons-vue-next';\nimport { money, specName, type Spec } from './model';",
+          "after": "\n<script setup lang=\"ts\">\nimport { CheckIcon, DragMoveIcon, LockOnIcon, MinusCircleIcon, TimeIcon } from 'tdesign-icons-vue-next';\nimport { money, specName, type Spec } from './model';"
+        },
+        {
+          "before": "  orderSpecIds: ReadonlySet<string>;\n}>();\nconst emit = defineEmits<{\n  'drag-start': [event: DragEvent, spec: Spec];\n  'drag-end': [];",
+          "after": "  orderSpecIds: ReadonlySet<string>;\n}>();\ndefineEmits<{\n  'drag-start': [event: DragEvent, spec: Spec];\n  'drag-end': [];"
+        },
+        {
+          "before": "  return props.canAddSpec(spec) ? '拖入已选商品区或按 Enter 加入' : '该规格已不可售';\n}\n\nfunction addOnEnter(event: KeyboardEvent, spec: Spec) {\n  if (!event.repeat && props.canAddSpec(spec)) {\n    emit('add', spec);\n  }\n}\n</script>",
+          "after": "  return props.canAddSpec(spec) ? '拖入已选商品区或按 Enter 加入' : '该规格已不可售';\n}\n</script>\n\n<style scoped>\n.spec-card--unavailable {\n  color: var(--td-text-color-disabled);\n  cursor: not-allowed;\n}\n.spec-card--unavailable .cashier-specs__price { color: inherit; }\n.spec-card--unavailable .cashier-specs__image { filter: grayscale(1); opacity: .5; }\n.stock-price {\n  container: stock-price / inline-size;\n  min-width: 0;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: var(--td-comp-margin-xs);\n  block-size: var(--td-line-height-body-small);\n  padding-inline-start: clamp(0px, 100% - 9.5em, calc(16px + var(--td-comp-margin-xxs)));\n}\n.stock-price .cashier-specs__amount {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.stock-label {\n  display: inline-flex;\n  align-items: center;\n  gap: var(--td-comp-margin-xxs);\n  flex: none;\n  white-space: nowrap;\n  font: var(--td-font-mark-small);\n}\n.stock-label .t-icon { width: 1.1em; height: 1.1em; }\n.stock-tag { color: var(--td-warning-color-7); }\n.stock-unavailable { color: var(--td-text-color-secondary); }\n@container stock-price (max-width: 9.25em) {\n  .stock-unavailable .t-icon { display: none; }\n}\n</style>"
         }
       ]
     },
