@@ -404,6 +404,8 @@ test('cashier keeps stock visible and separates the oversell warning from a miss
   };
   await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
     route.fulfill({ json: { code: 0, data: { products: [product], pairings: [pairing] } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [{ id: '7', name: '原型导购' }] } }));
   await page.route('**/api/store/sales-orders/cashier/check', route => {
     expect(route.request().postDataJSON().lines.map((line: { quantity: number }) => line.quantity)).toEqual([2, 4, 1]);
     return route.fulfill({ json: { code: 0, data: {} } });
@@ -450,6 +452,55 @@ test('cashier keeps stock visible and separates the oversell warning from a miss
   await expect(missing.getByRole('status')).toHaveText('缺货');
   await missing.locator('.stock-hint__trigger').hover();
   await expect(page.getByText('该商品允许超卖，但目前无货，供应链正在抓紧采购，可能影响发货时效，请与客户确认后下单！')).toBeVisible();
+  await cashier.getByRole('button', { name: '下单', exact: true }).click();
+  await expect(cashier.locator('.cashier-checkout')).toBeVisible();
+});
+
+test('cashier defaults an empty purchase quantity to one only on blur', async ({ page }) => {
+  await setup(page, 'store', ['store.order-management.sales.pending.view', 'store.order-management.sales.pending.create']);
+  await installSalesOrdersMock(page, []);
+  const product = {
+    id: 'finished:81', displayId: '81', kind: '成品现货', name: '浴室柜', imageUrl: null,
+    specs: [{ id: 'finished:81:1', values: ['左盆'], cents: 1300, stock: 1, allowOversell: true }],
+  };
+  await page.route('**/api/store/sales-orders/cashier/catalog?**', route =>
+    route.fulfill({ json: { code: 0, data: { products: [product], pairings: [] } } }));
+  await page.route('**/api/store/sales-orders/cashier/owners?**', route =>
+    route.fulfill({ json: { code: 0, data: [{ id: '7', name: '原型导购' }] } }));
+  await page.route('**/api/store/sales-orders/cashier/check', route => {
+    expect(route.request().postDataJSON().lines[0].quantity).toBe(1);
+    return route.fulfill({ json: { code: 0, data: {} } });
+  });
+  await page.goto(salesPage);
+  await page.getByRole('button', { name: '收银台', exact: true }).click();
+  const cashier = page.locator('.cashier');
+  const query = cashier.getByPlaceholder('请输入商品名称/ID/服务');
+  await query.fill('浴室柜');
+  await query.press('Enter');
+  await cashier.locator('[data-catalog-spec="finished:81:1"]').press('Enter');
+  const row = cashier.locator('[data-order-spec="finished:81:1"]');
+  const quantity = row.locator('input');
+  await quantity.fill('');
+  await expect(quantity).toHaveValue('');
+  await quantity.press('Tab');
+  await expect(quantity).toHaveValue('1');
+  await quantity.fill('');
+  await quantity.fill('2');
+  await quantity.blur();
+  await expect(quantity).toHaveValue('2');
+  await expect(row.getByRole('status')).toHaveText('已超可售数');
+  await quantity.fill('');
+  await expect(quantity).toHaveValue('');
+  await expect(row.locator('[data-line-total]')).toContainText('26.00');
+  await query.click();
+  await expect(quantity).toHaveValue('1');
+  await expect(row.locator('.stock-suffix')).toHaveText('/1');
+  await expect(row.getByRole('status')).toHaveText('已达可售数');
+  await expect(row.locator('[data-line-total]')).toContainText('13.00');
+  await expect(cashier.locator('[data-order-total]')).toContainText('13.00');
+  await expect(cashier.getByText('数量合计 1', { exact: true })).toBeVisible();
+  await quantity.fill('2');
+  await quantity.fill('');
   await cashier.getByRole('button', { name: '下单', exact: true }).click();
   await expect(cashier.locator('.cashier-checkout')).toBeVisible();
 });

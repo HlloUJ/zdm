@@ -87,7 +87,7 @@
                 class="cashier-order-line__quantity"
                 :class="{ 'cashier-order-line__quantity--stock': line.stock != null }"
                 data-order-control
-                :value="line.quantity"
+                :value="emptyQuantityLine === line ? undefined : line.quantity"
                 :min="1"
                 :max="line.quantityLimit"
                 :step="1"
@@ -98,7 +98,8 @@
                 :input-props="{ ariaLabel: line.name + ' ' + line.specification + ' 数量'
                   + (line.stock == null ? '' : '，可售数 ' + line.stock) }"
                 :aria-label="line.name + ' ' + line.specification + ' 数量'"
-                @change="(value: string | number) => $emit('quantity', line.id, value)"
+                @change="changeQuantity(line, $event)"
+                @blur="emptyQuantityLine === line && changeQuantity(line, 1)"
               >
                 <template v-if="line.stock != null" #suffix>
                   <span class="stock-suffix" aria-hidden="true">/{{ line.stock }}</span>
@@ -142,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { CheckIcon, DragMoveIcon, FileAddIcon } from 'tdesign-icons-vue-next';
 import type { ConfirmationIssue } from '@/services/storeSalesOrders';
 import { lineProblems } from '../confirmation';
@@ -176,6 +177,17 @@ const emit = defineEmits<{
 const unavailable = computed(() => props.lines.some(line => line.issue));
 const quantity = computed(() => props.lines.reduce((count, line) => count + line.quantity, 0));
 const controlPointerLine = ref<string | null>(null);
+
+// Keep a cleared input separate from the last valid order quantity until blur.
+const emptyQuantityLine = shallowRef<OrderLine>();
+function changeQuantity(line: OrderLine, value: string | number | undefined) {
+  if (value == null || value === '') {
+    emptyQuantityLine.value = line;
+    return;
+  }
+  emptyQuantityLine.value = undefined;
+  emit('quantity', line.id, value);
+}
 
 function startRowPointer(event: PointerEvent, id: string) {
   const target = event.target;

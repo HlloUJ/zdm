@@ -2039,9 +2039,10 @@
       }
     },
     "src/pages/order/sales/cashier/BundleOrderPanel.vue": {
-      "script": "25df3b0e57683d0404e419d3cd883fd2a41bcaaf20b3e98507c14b51f09978b3",
+      "script": "ac6f06cbcde7b9b2c2e20d9365591db01fff558b936b9db0899e54f41d04d77b",
       "actions": {
-        "change → (value: string | number) => $emit('quantity', line.id, value)": "view",
+        "blur → emptyQuantityLine === line && changeQuantity(line, 1)": "view",
+        "change → changeQuantity(line, $event)": "view",
         "click → $emit('customize', line.id, !line.customized)": "view",
         "click → $emit('manual-add')": "view",
         "click → $emit('review')": "view",
