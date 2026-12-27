@@ -236,3 +236,27 @@ test('成本价主列表默认每页 10 条，翻页和切换条数会请求对�
   await expect(pager.locator('.t-pagination__select input')).toHaveValue('20 条/页');
   await expect(rows).toHaveText(data.slice(0, 20).map(item => item.label));
 });
+
+test('三类成本价输入框宽度与商品定价金额框一致，普通和全屏模式按视口切换', async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 1745, height: 860 });
+  await page.goto('/supply-chain/finished-stock-cost');
+  const main = page.getByRole('main');
+  const cells = main.locator('.cost-grid .cost-cell .sheet-value');
+  for (const [i, product] of products.entries()) {
+    if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
+    await expect(cells.first()).toHaveCSS('width', '92px');
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await main.getByRole('button', { name: '全屏显示' }).click();
+    await expect(cells.first()).toHaveCSS('width', '79px');
+    await expect(cells.nth(1)).toHaveCSS('width', '79px');
+    await page.setViewportSize({ width: 1880, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await page.setViewportSize({ width: 1879, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '79px');
+    await main.getByRole('button', { name: '退出全屏' }).click();
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await expect(cells.nth(1)).toHaveCSS('width', '92px');
+    await page.setViewportSize({ width: 1745, height: 860 });
+  }
+});

@@ -10,7 +10,7 @@
   --available:calc(100dvh - 302px);
   --pad:var(--td-comp-paddingLR-l);
   --air:var(--td-comp-margin-l);
-  --amount-width:clamp(136px,12cqi,182px);
+  --amount-width:92px;
   max-height:var(--visible-height,max(380px,var(--available))); overflow:auto; scrollbar-width:thin;
   font:var(--td-font-body-medium); font-variant-numeric:tabular-nums;
   color:var(--td-text-color-primary); scroll-padding-top:var(--td-comp-size-xl);
@@ -40,8 +40,12 @@
 .cost-grid .purchase-lines .cost-cell { margin-inline:auto; }
 .cost-grid .purchase-lines td.sheet-text { height:var(--td-comp-size-xxxl); }
 .cost-grid .purchase-lines tr:focus-within td { background:var(--td-bg-color-container-hover); }
+@media (max-width: 1879px) {
+  .cost-board.expanded .cost-grid { --amount-width:79px; }
+  .cost-board.expanded .cost-cell .sheet-value { padding-inline:var(--td-size-2); }
+}
 @container (max-width: 1140px) {
-  .cost-grid { --air:var(--td-comp-margin-m); --pad:var(--td-comp-paddingLR-m); --amount-width:132px; }
+  .cost-grid { --air:var(--td-comp-margin-m); --pad:var(--td-comp-paddingLR-m); }
 }
 @container (max-width: 1010px) {
   .cost-board .cost-search { width:min(338px,68vw); }
