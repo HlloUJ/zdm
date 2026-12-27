@@ -485,6 +485,76 @@ class StoreSalesOrderApiTest extends SpringContainerTestSupport {
   @ParameterizedTest
   @ValueSource(strings = {"finished", "accessory"})
   @org.springframework.transaction.annotation.Transactional
+  void cashierSeparatesVisibleAndOrderableSpecifications(String type) throws Exception {
+    String key = type + ":960071";
+    jdbc.update("""
+        INSERT INTO %s_products(id,name,total_stock,source_status,status)
+        VALUES(960071,'库存边界测试',2,'selling','selling')
+        """.formatted(type));
+    jdbc.update("""
+        INSERT INTO %s_product_variants(id,%s_product_id,variant_label,stock,cost_price,sku_order,allow_oversell,spec_deleted)
+        VALUES(960072,960071,'无货',0,10,1,FALSE,FALSE),(960073,960071,'缺货',0,10,2,TRUE,FALSE),
+              (960074,960071,'现货',2,10,3,TRUE,FALSE),(960075,960071,'已删',0,10,4,TRUE,TRUE)
+        """.formatted(type,type));
+    jdbc.update("""
+        INSERT INTO store_%s_products(edit_version,tenant_id,store_id,%s_product_id,status,selected_by_account_id)
+        VALUES(UUID(),1,96001,960071,'selling',1)
+        """.formatted(type,type));
+    jdbc.update("""
+        INSERT INTO store_%s_sale_prices(store_id,product_id,sku_id,sale_price,price_mode,updated_by_account_id)
+        VALUES(96001,960071,960072,100,'manual',1),(96001,960071,960073,100,'manual',1),
+              (96001,960071,960074,100,'manual',1)
+        """.formatted(type));
+    com.zdm.platform.inventory.SupplyCatalogFixture.ready(jdbc,type,STORE,960071,960021L);
+    String catalog = BASE + "/cashier/catalog";
+    String specs = "$.data.products[0].specs";
+    mvc.perform(get(catalog).param("context", CONTEXT).param("keyword", "库存边界测试"))
+        .andExpect(status().isOk()).andExpect(jsonPath(specs + ".length()").value(3))
+        .andExpect(jsonPath(specs + "[0].id").value(key + ":960072"))
+        .andExpect(jsonPath(specs + "[0].stock").value(0))
+        .andExpect(jsonPath(specs + "[0].allowOversell").value(false))
+        .andExpect(jsonPath(specs + "[0].cents").value(10000))
+        .andExpect(jsonPath(specs + "[1].stock").value(0))
+        .andExpect(jsonPath(specs + "[1].allowOversell").value(true))
+        .andExpect(jsonPath(specs + "[2].stock").value(2));
+    String line = """
+        {"product":"%s","spec":"%s:960072","quantity":1,"cents":10000}
+        """.formatted(key, key);
+    String blocked = cashierOrder(CONTEXT, line);
+    String check = BASE + "/cashier/check";
+    mvc.perform(post(check).contentType("application/json").content(blocked))
+        .andExpect(jsonPath("$.data['" + key + ":960072'].reason").value("暂无库存"));
+    mvc.perform(post(BASE).contentType("application/json").content(blocked)).andExpect(status().isBadRequest());
+    String allowed = cashierOrder(CONTEXT, line.replace("960072","960073") + "," +
+        line.replace("960072","960074").replace("quantity\":1","quantity\":3"));
+    mvc.perform(post(check).contentType("application/json").content(allowed))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+    mvc.perform(post(BASE).contentType("application/json").content(allowed)).andExpect(status().isOk());
+    long order = jdbc.queryForObject("SELECT id FROM store_sales_orders", Long.class);
+    for (var draft : List.of(editDraft(order), copyDraft(order))) {
+      var lines = draft.path("lines");
+      assertEquals(0, lines.get(0).get("stock").asInt());
+      assertEquals(true, lines.get(0).get("allowOversell").asBoolean());
+      assertEquals(2, lines.get(1).get("stock").asInt());
+      assertEquals(3, lines.get(1).get("quantity").asInt());
+    }
+    jdbc.update("UPDATE " + type + "_product_variants SET stock=0,allow_oversell=FALSE WHERE " + type + "_product_id=960071");
+    jdbc.update("UPDATE " + type + "_products SET total_stock=0 WHERE id=960071");
+    sqlSession.clearCache();
+    mvc.perform(get(catalog).param("context", CONTEXT).param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath(specs + ".length()").value(3))
+        .andExpect(jsonPath(specs + "[1].allowOversell").value(false));
+    mvc.perform(post(check).contentType("application/json").content(allowed))
+        .andExpect(jsonPath("$.data['" + key + ":960073'].available").value(0));
+    jdbc.update("UPDATE " + type + "_products SET supply_sold_out=TRUE WHERE id=960071");
+    sqlSession.clearCache();
+    mvc.perform(get(catalog).param("context", CONTEXT).param("product", key))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.data.products").isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"finished", "accessory"})
+  @org.springframework.transaction.annotation.Transactional
   void cashierKeepsRemovedSpecsOnlyInHistoryAndSellsTheRemainingPricedSpec(String type) throws Exception {
     String context = "1:96001:96001";
     String key = type + ":960031";

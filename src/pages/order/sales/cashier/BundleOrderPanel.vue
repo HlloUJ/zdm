@@ -85,19 +85,34 @@
               </div>
               <t-input-number
                 class="cashier-order-line__quantity"
+                :class="{ 'cashier-order-line__quantity--stock': line.stock != null }"
                 data-order-control
-                :value="line.quantity"
+                :value="emptyQuantityLine === line ? undefined : line.quantity"
+                placeholder="数量"
                 :min="1"
                 :max="line.quantityLimit"
                 :step="1"
                 :decimal-places="0"
-                :disabled="line.fixedQuantity || (!!line.issue && !line.issue.available && !line.issue.update)"
+                :disabled="quantityLocked(line)"
                 size="small"
-                align="center"
+                :align="line.stock == null ? 'center' : 'right'"
+                :input-props="{ ariaLabel: line.name + ' ' + line.specification + ' 数量'
+                  + (line.stock == null ? '' : '，可售数 ' + line.stock) }"
                 :aria-label="line.name + ' ' + line.specification + ' 数量'"
-                @change="(value: string | number) => $emit('quantity', line.id, value)"
-              />
+                @change="changeQuantity(line, $event)"
+                @blur="emptyQuantityLine === line && changeQuantity(line, 1)"
+              >
+                <template v-if="line.stock != null" #suffix>
+                  <span class="stock-suffix" aria-hidden="true">/{{ line.stock }}</span>
+                </template>
+              </t-input-number>
             </div>
+            <StockHint
+              v-if="!line.issue && line.stock != null && (line.kind === '成品现货' || line.kind === '配件')"
+              :quantity="line.quantity"
+              :stock="line.stock"
+              :allow-oversell="line.allowOversell"
+            />
           </li>
         </ul>
         <div v-else class="ds-empty-drop">
@@ -129,12 +144,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { CheckIcon, DragMoveIcon, FileAddIcon } from 'tdesign-icons-vue-next';
 import type { ConfirmationIssue } from '@/services/storeSalesOrders';
 import { lineProblems } from '../confirmation';
 import ProductPicture from './ProductPicture.vue';
-import { money, type OrderLine } from './model';
+import { money, quantityLocked, type OrderLine } from './model';
+import StockHint from './StockHint.vue';
 
 const props = defineProps<{
   editing?: boolean;
@@ -163,6 +179,17 @@ const unavailable = computed(() => props.lines.some(line => line.issue));
 const quantity = computed(() => props.lines.reduce((count, line) => count + line.quantity, 0));
 const controlPointerLine = ref<string | null>(null);
 
+// Keep a cleared input separate from the last valid order quantity until blur.
+const emptyQuantityLine = shallowRef<OrderLine>();
+function changeQuantity(line: OrderLine, value: string | number | undefined) {
+  if (value == null || value === '') {
+    emptyQuantityLine.value = line;
+    return;
+  }
+  emptyQuantityLine.value = undefined;
+  emit('quantity', line.id, value);
+}
+
 function startRowPointer(event: PointerEvent, id: string) {
   const target = event.target;
   const inControl = target instanceof Element && target.closest('[data-order-control]');
@@ -176,3 +203,20 @@ function startRowDrag(event: DragEvent, line: OrderLine) {
   emit('drag-start', event, line);
 }
 </script>
+
+<style scoped>
+.cashier-order-line__pricing .cashier-order-line__quantity--stock {
+  width: calc(2 * (var(--td-comp-size-xs) + var(--td-comp-margin-xs)) + 5rem);
+}
+.stock-suffix {
+  min-inline-size: 4.5ch;
+  margin-inline-start: calc(0px - var(--td-comp-paddingLR-s));
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--td-text-color-secondary);
+  user-select: none;
+}
+.cashier-order-line:has(.stock-hint) { row-gap: var(--td-comp-margin-xs); }
+.cashier-order-line:has(.stock-hint) .cashier-order-line__product { grid-row: 1 / 3; }
+</style>

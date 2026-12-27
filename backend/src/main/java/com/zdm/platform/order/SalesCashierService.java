@@ -66,7 +66,8 @@ public class SalesCashierService {
   record EditOrder(String id, String number, String version, String ownerAccountId, String ownerName, String note,
                    Contact contact, List<EditLine> lines) {}
   record EditLine(String lineId, String product, String spec, String name, String specification, String imageUrl,
-                  long cents, int quantity, boolean customized, boolean manualEntry, String specImageUrl) {}
+                  long cents, int quantity, boolean customized, boolean manualEntry, String specImageUrl,
+                  Integer stock, Boolean allowOversell) {}
   private record Header(String status, String number, LocalDateTime version, long owner, String ownerName, Long customer,
                         String note, Contact contact) {}
   private record SavedLine(long id, Line line, boolean manual, boolean fulfilled) {
@@ -75,9 +76,10 @@ public class SalesCashierService {
       return line.product().value() + (line.sku() == null ? "" : ":" + line.sku());
     }
 
-    EditLine forEdit() {
+    EditLine forEdit(SalesCashierCatalog.SelectedSpec current) {
       return new EditLine(Long.toString(id), line.product() == null ? null : line.product().value(), spec(),
-          line.name(), line.specification(), line.imageUrl(), line.cents(), line.quantity(), line.customized(), manual, null);
+          line.name(), line.specification(), line.imageUrl(), line.cents(), line.quantity(), line.customized(), manual, null,
+          current == null ? null : current.stock(), current == null ? null : current.allowOversell());
     }
   }
 
@@ -327,38 +329,45 @@ public class SalesCashierService {
 
   @Transactional(readOnly = true)
   public EditOrder edit(String context, long orderId) {
-    Header order = header(cashierStore(context), orderId, OrderUse.EDIT, false);
+    CurrentIdentity store = cashierStore(context);
+    Header order = header(store, orderId, OrderUse.EDIT, false);
     return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
         Long.toString(order.owner()), order.ownerName(), order.note(), order.contact(),
-        savedLines(orderId, false).values().stream().map(SavedLine::forEdit).toList());
+        cashierLines(store, orderId, false));
   }
 
   @Transactional(readOnly = true)
   public EditOrder copy(String context, long orderId) {
     CurrentIdentity store = cashierStore(context);
     Header order = header(store, orderId, OrderUse.COPY, false);
-    var saved = savedLines(orderId, false).values();
-    var keys = new LinkedHashSet<ProductKey>();
-    for (var item : saved) {
-      if (item.line().product() != null) keys.add(item.line().product());
-    }
-    var products = catalog.selections(store, keys);
-    var lines = saved.stream().map(item -> {
-      EditLine original = item.forEdit();
-      if (original.product() == null) return original;
-      var product = products.get(original.product());
-      var spec = product == null ? null : product.specs().get(original.spec());
-      if (spec == null) return original;
-      String image = original.product().startsWith("service:") && product.unavailable() != null ? original.imageUrl() : product.imageUrl();
-      return new EditLine(original.lineId(), original.product(), original.spec(), product.name(), spec.description(),
-          image, spec.cents() == null ? original.cents() : spec.cents(), original.quantity(), original.customized(), false,
-          spec.specImageUrl());
-    }).toList();
+    var lines = cashierLines(store, orderId, true);
     boolean ownerValid = (store.employeeId() == null && store.accountId().equals(order.owner()))
         || !jdbc.queryForList(OWNER_QUERY + " AND e.account_id=?", store.clientCode(), store.tenantId(),
             store.storeId(), order.owner()).isEmpty();
     return new EditOrder(Long.toString(orderId), order.number(), order.version().toString(),
         ownerValid ? Long.toString(order.owner()) : "", ownerValid ? order.ownerName() : "", "", order.contact(), lines);
+  }
+
+  private List<EditLine> cashierLines(CurrentIdentity store, long orderId, boolean copy) {
+    var saved = savedLines(orderId, false).values();
+    var keys = new LinkedHashSet<ProductKey>();
+    for (var item : saved) {
+      var key = item.line().product();
+      if (key != null && (copy || item.line().sku() != null)) keys.add(key);
+    }
+    var products = catalog.selections(store, keys);
+    return saved.stream().map(item -> {
+      var key = item.line().product();
+      var product = key == null ? null : products.get(key.value());
+      var spec = product == null ? null : product.specs().get(item.spec());
+      // Editing keeps the sale snapshot. Only the quantity control uses current inventory.
+      var original = item.forEdit(spec != null && spec.stock() != null && product.unavailable() == null ? spec : null);
+      if (!copy || spec == null) return original;
+      String image = original.product().startsWith("service:") && product.unavailable() != null ? original.imageUrl() : product.imageUrl();
+      return new EditLine(original.lineId(), original.product(), original.spec(), product.name(), spec.description(),
+          image, spec.cents() == null ? original.cents() : spec.cents(), original.quantity(), original.customized(), false,
+          spec.specImageUrl(), original.stock(), original.allowOversell());
+    }).toList();
   }
 
   @Transactional(readOnly = true)
@@ -390,7 +399,7 @@ public class SalesCashierService {
     if (spec == null) return new Issue(service ? "服务已删除" : "该规格已删除", null, true, null);
     if (spec.price() == null) return new Issue("未设置销售价");
     if (spec.cents() == null) return new Issue("销售价异常");
-    if (!service && !spec.allowOversell() && (spec.stock() == null || spec.stock() <= 0)) return new Issue("暂无库存");
+    if (!service && !spec.allowOversell() && (spec.stock() == null || spec.stock() <= 0)) return new Issue("暂无库存", 0, false, null);
     Change update = change(line, product.name(), spec.description(), product.imageUrl(), spec.specImageUrl(),
         spec.cents(), spec.stock(), spec.allowOversell());
     if (!service && !spec.allowOversell() && line.quantity() > spec.stock()) {
