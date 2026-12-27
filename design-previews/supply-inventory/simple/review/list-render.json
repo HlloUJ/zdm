@@ -88,6 +88,10 @@
       1745,
       860
     ],
+    "issue-invalid": [
+      1745,
+      860
+    ],
     "issue-supplier": [
       1745,
       860
@@ -211,6 +215,7 @@
     "list-parts",
     "list-narrow",
     "issue-location",
+    "issue-invalid",
     "issue-supplier",
     "detail-639",
     "detail-01",

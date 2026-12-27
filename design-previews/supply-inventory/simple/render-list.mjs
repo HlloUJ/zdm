@@ -956,7 +956,7 @@ async function reviewLists(){
   await detailAction('出库')
   await source(1)
   await fill(5)
-  await el(dialog).getByText(/已锁定 1 张，本次最多可出库 4 张，请减少数量/).waitFor()
+  await el(dialog+' .t-form-item__quantity').getByText('超过可出库数量',{exact:true}).waitFor()
   assert.equal(await el(dialog+' #issue-limit').innerText(),'/4（可出库数）')
   assert.ok(await el(dialog).getByRole('button',{name:'确认出库'}).isDisabled())
   await fill(2)
@@ -1105,7 +1105,7 @@ async function reviewOperations(){
   await detailAction('出库')
   await source(1)
   await fill(3)
-  await preview([[8,5]])
+  assert.equal(await el(dialog).locator('.stock-effect,[data-preview]').count(),0)
   await el(dialog+' textarea[placeholder="请输入备注"]').fill('工厂仓发货')
   await dialogShot('issue')
   await submit('确认出库')
@@ -1182,6 +1182,28 @@ async function reviewOperations(){
   console.log('OK: empty accessory, store position, separate partner, cancel, both directions, compact picker, reset')
 }
 
+async function checkStockNote(modal) {
+  const note=modal.getByPlaceholder('请输入备注',{exact:true})
+  const count=modal.locator('.t-textarea__limit')
+  assert.equal(await note.getAttribute('maxlength'),'200')
+  assert.equal(await count.textContent(),'0/200')
+  const height=(await note.boundingBox()).height
+  const sample='请核对商品规格和库存数量。'.repeat(20).slice(0,200)
+  assert.equal(sample.length,200)
+  await note.focus()
+  await page.keyboard.insertText(sample+'多余内容')
+  await settle()
+  assert.equal(await note.inputValue(),sample)
+  assert.equal(await count.textContent(),'200/200')
+  assert.ok((await note.boundingBox()).height>height)
+  assert.ok(await modal.evaluate(root=>{
+    const text=root.querySelector('textarea')
+    const area=text.getBoundingClientRect(),count=root.querySelector('.t-textarea__limit').getBoundingClientRect()
+    return text.scrollHeight<=text.clientHeight+1 && count.top>=area.bottom-parseFloat(getComputedStyle(text).paddingBottom) &&
+      count.right<=area.right && count.bottom<=area.bottom && root.querySelector('.t-dialog__footer').getBoundingClientRect().bottom<=innerHeight
+  }))
+}
+
 const transferForm=el('.transfer-preview:visible')
 const transferConfirm=el('.zdm-admin-confirm-dialog:visible').filter({has:el('[data-transfer-review]')})
 const transferButton=transferForm.getByRole('button',{name:'确认调拨',exact:true})
@@ -1199,7 +1221,7 @@ async function checkTransferLayout(manual=false) {
       height:modal.getBoundingClientRect().height,
     }
   })
-  assert.deepEqual(metrics.gaps,Array(manual?6:4).fill(24))
+  assert.deepEqual(metrics.gaps,Array(manual?7:5).fill(24))
   assert.ok(metrics.aligned)
   assert.equal(metrics.sourceLine,22)
   return metrics.height
@@ -1248,10 +1270,15 @@ async function checkTransfer(from,to,choice,limit,amount,capture=false) {
   assert.equal(await checkTransferLayout(),height)
   assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),String(amount))
   if(capture) {
+    const note=modal.getByPlaceholder('请输入备注',{exact:true})
+    const remark='请在到货前联系中心仓收货人'
+    await note.fill(remark)
     await dialogShot('transfer-preview')
     await confirmTransfer(amount)
+    await transferConfirm.getByText(remark,{exact:true}).waitFor()
     await dialogShot('transfer-confirm','.zdm-admin-confirm-dialog:visible')
     await cancelTransferConfirmation()
+    assert.equal(await note.inputValue(),remark)
     assert.equal(await modal.locator('[data-site] input').inputValue(),to)
     assert.equal(await modal.getByPlaceholder('请输入调拨数量').inputValue(),String(amount))
     assert.equal(await checkTransferLayout(),height)
@@ -1275,7 +1302,13 @@ async function reviewTransferFlow() {
   await checkTransfer(source,target,'未购买 · 福建石材厂',18,3,true)
   await panel.locator('[data-transfer="'+source+'"]').last().click()
   await modal.waitFor()
+  const note=modal.getByPlaceholder('请输入备注',{exact:true})
+  assert.equal(await note.inputValue(),'')
   const emptyHeight=await checkTransferLayout()
+  await checkStockNote(modal)
+  await note.fill('')
+  await settle()
+  assert.equal(await checkTransferLayout(),emptyHeight)
   assert.equal(await modal.getByText(/填好后可预览|关闭后不保存/).count(),0)
   const suffix=modal.locator('#transfer-limit')
   assert.ok(await suffix.evaluate(e=>{
@@ -1309,6 +1342,8 @@ async function reviewTransferFlow() {
   assert.equal(await modal.locator('[data-address]').count(),0)
   await chooseSite(target)
   await toast.waitFor({state:'hidden',timeout:6000})
+  const remark='中心仓补货'
+  await note.fill(remark)
   await fill(19)
   await transferButton.click()
   await toast.waitFor()
@@ -1325,10 +1360,11 @@ async function reviewTransferFlow() {
   assert.equal(await modal.locator('.t-form__item.t-is-error').count(),0)
   await confirmTransfer(3)
   const review=await transferConfirm.innerText()
-  for (const text of [source,target,'福建石材厂','未购买']) assert.ok(review.includes(text))
+  for (const text of [source,target,'福建石材厂','未购买',remark]) assert.ok(review.includes(text))
   await cancelTransferConfirmation()
   await checkTransferLayout()
   assert.equal(await input.inputValue(),'3')
+  assert.equal(await note.inputValue(),remark)
   assert.equal(await modal.locator('[data-site] input').inputValue(),target)
   await confirmTransfer(3)
   await transferConfirm.getByRole('button',{name:'确认调拨',exact:true}).click()
@@ -1354,6 +1390,9 @@ async function reviewTransferFlow() {
   await action('查询')
   assert.deepEqual(await dataRows('[data-type]'),['调拨','调拨'])
   assert.deepEqual(await dataRows('[data-delta]'),['-3','+3'])
+  for (const direction of ['调至'+target,'从'+source+'调入']) {
+    await panel.getByText(direction+' · '+remark,{exact:true}).waitFor()
+  }
   await action('重置')
   await switchTo('locations')
   await panel.locator('[data-transfer="'+target+'"]').last().click()
@@ -1388,6 +1427,7 @@ async function reviewTransferFlow() {
   await checkTransferLayout(true)
   await confirmTransfer(2)
   assert.match(await transferConfirm.innerText(),/鼓楼区.*光华路 12 号/)
+  assert.equal(await transferConfirm.getByText('备注',{exact:true}).count(),0)
   await cancelTransferConfirmation()
   assert.equal(await modal.getByPlaceholder('请输入详细地址').inputValue(),'光华路 12 号')
   assert.equal(await modal.locator('[data-organisation] input').inputValue(),'悦居家居')
@@ -1434,7 +1474,10 @@ async function reviewIssue(){
   const modal=el(dialog)
   await panel.locator('[data-issue="装点猫中心仓"]').click()
   await checkIssueSource('装点猫中心仓','已购买',[8,2,6])
+  await fill(1)
+  assert.equal(await modal.locator('.stock-effect,[data-preview]').count(),0)
   await dialogShot('issue-location')
+  await fill('')
   const productLayout=await modal.evaluate(root=>{
     const text=root.querySelector('.sku-spec-id'),suffix=root.querySelector('#issue-limit')
     const icon=text.querySelector('button').getBoundingClientRect(), id=text.getBoundingClientRect()
@@ -1459,32 +1502,24 @@ async function reviewIssue(){
   }
   await input.pressSequentially('10')
   assert.equal(await input.inputValue(),'10')
+  await modal.locator('.t-form-item__quantity').getByText('超过可出库数量',{exact:true}).waitFor()
   assert.ok(await modal.getByRole('button',{name:'确认出库'}).isDisabled())
   await input.fill('6')
   await input.fill('6.5')
   assert.equal(await input.inputValue(),'6')
-  await preview([[8,2]])
-  const note=modal.getByPlaceholder('请输入备注',{exact:true})
-  const count=modal.locator('.t-textarea__limit')
-  assert.equal(await note.getAttribute('maxlength'),'200')
-  assert.equal(await count.textContent(),'0/200')
-  const height=(await note.boundingBox()).height
-  const sample='出库前请核对商品规格和数量。'.repeat(15).slice(0,200)
-  await note.focus()
-  await page.keyboard.insertText(sample+'多余内容')
-  await settle()
-  assert.equal(await note.inputValue(),sample)
-  assert.equal(await count.textContent(),'200/200')
-  assert.ok((await note.boundingBox()).height>height)
-  assert.ok(await modal.evaluate(root=>{
-    const text=root.querySelector('textarea')
-    const area=text.getBoundingClientRect(),count=root.querySelector('.t-textarea__limit').getBoundingClientRect()
-    return text.scrollHeight<=text.clientHeight+1 && count.top>=area.bottom-parseFloat(getComputedStyle(text).paddingBottom) &&
-      count.right<=area.right && count.bottom<=area.bottom && root.querySelector('.t-dialog__footer').getBoundingClientRect().bottom<=innerHeight
-  }))
+  assert.equal(await modal.locator('.stock-effect,[data-preview],.t-form-item__quantity.t-is-error').count(),0)
+  await checkStockNote(modal)
   await click(dialog,'取消')
   await modal.waitFor({state:'hidden'})
   await assertSums([35,5,30])
+  await panel.locator('[data-issue="泉州旗舰店"]').click()
+  await checkIssueSource('泉州旗舰店','已购买',[2,0,2])
+  await fill(3)
+  await modal.locator('.t-form-item__quantity').getByText('超过可出库数量',{exact:true}).waitFor()
+  assert.ok(await modal.getByRole('button',{name:'确认出库'}).isDisabled())
+  await dialogShot('issue-invalid')
+  await click(dialog,'取消')
+  await modal.waitFor({state:'hidden'})
   await panel.locator('[data-issue="福建石材厂仓库"]').last().click()
   await checkIssueSource('福建石材厂仓库','未购买 · 福建石材厂',[20,2,18])
   await dialogShot('issue-supplier')

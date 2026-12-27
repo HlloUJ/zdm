@@ -21,7 +21,7 @@ export function transferPreview(p:Sku, source:Position, target:Destination, amou
   return [site(source.warehouse,-amount),site(name,amount)]
 }
 
-export function transferStock(p:Sku, source:Position, target:Destination, amount:number) {
+export function transferStock(p:Sku, source:Position, target:Destination, amount:number, note:string) {
   const preview=transferPreview(p,source,target,amount)
   if (!preview) return false
   const [from,to]=preview
@@ -32,9 +32,10 @@ export function transferStock(p:Sku, source:Position, target:Destination, amount
   // Both site entries share a timestamp. No receipt, change of owner or unlock occurs.
   const total=count(p)
   const time=new Date().toLocaleString('zh-CN',{hour12:false})
-  function entry(bin:Bin,site:typeof from,delta:number,note:string):Change {
+  const remark=note.trim()
+  function entry(bin:Bin,site:typeof from,delta:number,direction:string):Change {
     const {warehouse,stockType,provider,quantity}=bin
-    return {action:'调拨',warehouse,by:'林晓',time,note,
+    return {action:'调拨',warehouse,by:'林晓',time,note:remark ? direction+' · '+remark : direction,
       changes:[{stockType,provider,delta,before:quantity,after:quantity+delta}],
       siteBefore:site.before,siteAfter:site.after,totalBefore:total,totalAfter:total}
   }

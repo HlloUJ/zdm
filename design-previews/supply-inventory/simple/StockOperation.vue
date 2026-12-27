@@ -52,11 +52,12 @@ const error=computed(()=>{
   if(!fields.quantity) return attempted.value?controlPlaceholder(label):''
   const n=Number(fields.quantity)
   const valid=conversion ? /^\d+$/.test(fields.quantity) : positiveQuantity.test(fields.quantity)
-  if(!valid || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
   const bin=source.value
-  if(bin && n>unheld(bin)) {
+  if (!conversion && valid && bin && n>unheld(bin)) return '超过可出库数量'
+  if(!valid || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
+  if(conversion && bin && n>unheld(bin)) {
     const held=bin.locked?'已锁定 '+bin.locked+' '+props.p.unit+'，':''
-    return held+'本次最多'+limitLabel+' '+unheld(bin)+' '+props.p.unit+'，请减少数量'
+    return held+'本次最多可变更 '+unheld(bin)+' '+props.p.unit+'，请减少数量'
   }
   return ''
 })
@@ -64,7 +65,7 @@ const request=computed<Request|null>(()=>{
   if(!source.value || error.value || !fields.quantity || (needsProvider.value&&!fields.provider)) return null
   return {action:props.action,source:source.value,amount:Number(fields.quantity),toProvider:fields.provider}
 })
-const result=computed(()=>request.value && preview(props.p,request.value))
+const conversionPreview=computed(()=>conversion && request.value ? preview(props.p,request.value) : null)
 let saved=false
 function confirm(){
   attempted.value=true
@@ -150,10 +151,10 @@ function confirm(){
       <t-input v-if="conversion" v-model="fields.note" placeholder="请输入备注（选填）" clearable/>
       <TTextarea v-else v-model="fields.note" :maxlength="200" :autosize="{}" placeholder="请输入备注"/>
     </t-form-item>
-    <template #after>
-      <div v-if="result" class="stock-effect" aria-live="polite">
+    <template v-if="conversionPreview" #after>
+      <div class="stock-effect" aria-live="polite">
         <div class="effect-rows">
-          <div class="change-line" v-for="part in result.changes" :key="part.stockType">
+          <div class="change-line" v-for="part in conversionPreview.changes" :key="part.stockType">
             <span>{{part.stockType}}<span class="field-hint" v-if="part.provider"> · {{part.provider}}</span></span>
             <span class="change-numbers" data-preview>
               <span>{{part.before}}</span><t-icon name="arrow-right" aria-label="变为"/><strong>{{part.after}}</strong>
@@ -161,9 +162,8 @@ function confirm(){
           </div>
         </div>
         <div class="effect-site">
-          <span>{{result.warehouse}}</span>
-          <strong v-if="conversion">该规格总库存 {{result.totalAfter}}，数量不变</strong>
-          <span v-else class="change-numbers">该规格总库存<span>{{result.totalBefore}}</span><t-icon name="arrow-right" aria-label="变为"/><strong>{{result.totalAfter}}</strong></span>
+          <span>{{conversionPreview.warehouse}}</span>
+          <strong>该规格总库存 {{conversionPreview.totalAfter}}，数量不变</strong>
         </div>
       </div>
     </template>

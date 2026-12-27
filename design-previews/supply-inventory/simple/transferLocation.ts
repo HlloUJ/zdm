@@ -7,7 +7,7 @@ import type { Sku } from './stock'
 
 // Use the receipt directory, including places that do not yet carry this SKU.
 export function useTransferLocation(product:Sku, source:Position) {
-  const draft=reactive({place:'' as Place|'',organisation:'',site:'',regionCode:'',street:'',quantity:''})
+  const draft=reactive({place:'' as Place|'',organisation:'',site:'',regionCode:'',street:'',quantity:'',note:''})
   const partner=computed(()=>draft.place==='供应商')
   const custodian=computed(()=>partner.value?lookup(draft.organisation):undefined)
   const sites=computed<Record<string,string>>(()=>{

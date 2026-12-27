@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { Cascader as TCascader } from 'tdesign-vue-next'
+import { Cascader as TCascader, Textarea as TTextarea } from 'tdesign-vue-next'
 import { LocationIcon } from 'tdesign-icons-vue-next'
 import { AdminConfirmDialog, AdminFormDialog, adminFeedback } from '@/components/foundation'
 import { operationConfirmation } from '@/components/foundation/actions/confirmation'
@@ -56,7 +56,7 @@ let saved=false
 async function complete() {
   if (saved || !confirming.value) return
   const target=destination.value
-  if (!target || !result.value || !transferStock(props.product,props.source,target,amount.value)) {
+  if (!target || !result.value || !transferStock(props.product,props.source,target,amount.value,draft.note)) {
     confirming.value=false
     await nextTick()
     rejectFormSubmission(form.value)
@@ -119,6 +119,9 @@ async function complete() {
         </t-input>
       </div>
     </t-form-item>
+    <t-form-item label="备注" name="note">
+      <TTextarea v-model="draft.note" :maxlength="200" :autosize="{}" placeholder="请输入备注"/>
+    </t-form-item>
   </AdminFormDialog>
   <AdminConfirmDialog v-else visible function="submit" action="调拨" object-type="库存"
     @close="confirming=false" @cancel="confirming=false" @confirm="complete">
@@ -129,6 +132,9 @@ async function complete() {
         <dt>调入地点</dt><dd>{{result?.[1].name}}<div class="detail-secondary">{{destination?.address}}</div></dd>
         <dt>调出库存</dt><dd><SiteComposition :position="source"/></dd>
         <dt>调拨数量</dt><dd><strong>{{amount}}</strong></dd>
+        <template v-if="draft.note.trim()">
+          <dt>备注</dt><dd>{{draft.note.trim()}}</dd>
+        </template>
       </dl>
     </div>
   </AdminConfirmDialog>
