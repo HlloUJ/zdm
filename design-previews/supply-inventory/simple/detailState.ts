@@ -2,6 +2,7 @@ import { computed, inject, reactive, ref, watch, type InjectionKey } from 'vue'
 import type { FilterValues, ListFilter } from '@/components/foundation'
 import { describe, type Position } from './detail'
 import { external, stockTypes, type Sku, type Bin, type Change } from './stock'
+import { places } from '../receipt/locations'
 
 export const sections = [
   {key:'locations',label:'库存分布'},
@@ -22,6 +23,10 @@ export function createWorkspace(props:{product:Sku;section?:string},
   const active = computed(()=>sections.find(item=>item.key===props.section)?.key ?? 'locations')
   const panels = reactive({locations:newPanel(),orders:newPanel(),history:newPanel()})
   const panel = computed(()=>panels[active.value])
+  // Keep each location class on its own page when visiting orders or movements.
+  const groups = reactive(Object.fromEntries(places.map(place=>[
+    place,{expanded:true,current:1,pageSize:5},
+  ])))
   const panelWidth = ref(1100)
   const filters = computed(()=>[
     selectField('warehouse','存放位置',props.product.warehouses),
@@ -44,6 +49,12 @@ export function createWorkspace(props:{product:Sku;section?:string},
     state.draft={...draft}
     state.applied={...draft}
     state.current=1
+    if (to==='locations') {
+      for (const group of Object.values(groups)) {
+        group.current=1
+        group.expanded=true
+      }
+    }
   }
   function lookUp(position:Position,to:'orders'|'history') {
     const {warehouse,stockType,provider}=position
@@ -58,7 +69,7 @@ export function createWorkspace(props:{product:Sku;section?:string},
   function reset() {
     apply({})
   }
-  return { active, info, panel, filters, scope, matches, apply, reset, show, lookUp, panelWidth }
+  return { active, info, panel, filters, scope, matches, apply, reset, show, lookUp, panelWidth, groups }
 }
 export const workspaceKey:InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('stock-details')
 export const useWorkspace = ()=>inject(workspaceKey)!

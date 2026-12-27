@@ -42,17 +42,26 @@
 
 1. 商品信息提供图片、名称、销售规格和两项可复制的 ID。
 2. 库存概况显示总库存、锁定库存、可售库存和两种库存的总量。
-3. [库存分布](review/detail-01.png)按位置和库存类型分行，非自有货显示供货方。点击「地址」可以[查看并复制地址](review/detail-address.png)。从某行查看订单或变动记录会自动带入该位置、类型及适用的供货方。
+3. [库存分布](review/detail-01.png)展示合计、存放位置分类小计及各处明细。点击「地址」可以[查看并复制地址](review/detail-address.png)。从某行查看订单或变动记录会自动带入该位置、类型及适用的供货方。
 4. [锁定订单](review/detail-01-orders.png)显示锁定数量、位置、库存类型、订单号、负责人及电话。可以按订单号或负责人查询，复制订单号和电话。[窄屏示例](review/detail-narrow.png)
 5. [库存变动记录](review/detail-01-history.png)按时间倒序，显示位置、类型、变动量、变动前后数量、位置合计、操作人及备注。支持按时间、变动类型、位置、库存类型查询。选择非装点猫自有后可按供货方进一步筛选。两种库存类型均能查到涉及自己的变更。
 
-三个明细各自保留查询条件、页码和每页条数，默认每页 5 条，支持 10 条或 20 条。打开[配件锁定订单](review/index.html#parts/299663455306/orders)可试用 [12 笔订单的分页](review/detail-parts.png)。其他场景包括[全部锁定](review/index.html#finished/299655204765/orders)、[有货未锁定](review/index.html#parts/299657865353/orders)和[未登记电话](review/index.html#parts/299660235181/orders)。
+三个明细各自保留查询条件、页码和每页条数。库存分布按类独立翻页，超过 5 条时出现分页，支持每页 5、10 或 20 条。打开[配件锁定订单](review/index.html#parts/299663455306/orders)可试用 [12 笔订单的分页](review/detail-parts.png)。其他场景包括[全部锁定](review/index.html#finished/299655204765/orders)、[有货未锁定](review/index.html#parts/299657865353/orders)和[未登记电话](review/index.html#parts/299660235181/orders)。
+
+## 库存分布
+
+[成品现货详情](review/index.html#finished/299661244026/locations)　[配件详情](review/index.html#parts/299663455306/locations)　[只看汇总](review/distribution-summary.png)　[配件分布](review/distribution-parts.png)　[多家单位](review/distribution-mixed.png)　[窄屏分布](review/distribution-narrow.png)
+
+- 顶部是该规格的全部库存。表内合计及各类小计按当前查询结果统计总库存、锁定库存和可售库存。收起明细或翻页不影响合计。
+- 按入库时的「存放位置」分为装点猫仓库、装点猫门店和供应商。各类默认展开，点击分类名称即可单独收起，点击「全部收起」可直接对比各类库存。只显示有匹配库存的分类。
+- 存放地决定归类。同一处的已购买、未购买库存分别列示，未购买时按供货方区分。供货方与存放单位可以不同。按入库弹框的选项，租户下的存放地点归入「供应商」，明细注明租户类型。
+- 选择存放位置后，详细位置只提供该类地点。购买状态选「未购买」时可再筛选供货方。入库数量累计到对应明细，逐笔数量和备注在该行的「变动记录」里查看。
 
 所有商品、库存、地址、订单、联系人和电话均为本地示例。复制只把所选内容写到剪贴板。未接入真实服务或持久化数据。
 
 ## 预览源码与复现
 
-列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，DistributionTable.vue、HeldOrders.vue、MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
+列表和详情从 StockList.vue 打开同一个入库弹框，receive.ts 将选定的供货方、地点和数量写入本页模拟库存。出库和库存类型变更仍使用 StockOperation.vue。stock.ts 处理预览中的数量及变动，listData.ts 复用 model.ts 里的商品示例，ledger.ts 从零回放变动并核对期末数量。detail.ts 提供锁定订单和负责人。DetailBody.vue 和 detailState.ts 管理详情导航与查询，DistributionTable.vue 使用 AdminListPage 展示 distribution.ts 计算的汇总和分组明细。HeldOrders.vue 和 MovementTable.vue 共用 DetailList.vue。InventorySide.ts 把 inventoryPages.ts 中的两个本地入口接入侧栏。
 
 使用项目已锁定的依赖在任务工作树根目录运行以下命令。查看[离线渲染清单](review/list-render.json)。
 

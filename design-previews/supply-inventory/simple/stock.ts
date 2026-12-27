@@ -1,4 +1,5 @@
 import type { Sku as Sample } from './model'
+import type { Receipt } from '../receipt/locations'
 
 export const own = '装点猫自有'
 export const external = '非装点猫自有'
@@ -9,9 +10,11 @@ export type Operation = typeof operations[number]
 export type Bin = {
   warehouse:string; stockType:StockType; provider:string; quantity:number; locked:number
 }
+export type StorageSite = Pick<Receipt,'place'> & Partial<Pick<Receipt,'organisation'|'site'|'address'>>
 export type Sku = Pick<Sample, 'id'|'name'|'spec'|'unit'|'kind'|'image'> & {
   productId:string; specId:string; warehouses:string[]; providers:string[]; bins:Bin[]; history:Change[]
-  siteAddresses:Record<string,string>
+  sites:Record<string,StorageSite>
+  providerKeys:Record<string,string>
 }
 type Line = Pick<Bin,'stockType'|'provider'> & {before:number; after:number; delta:number}
 type Movement = {
@@ -40,7 +43,13 @@ export function initialise(sample:Sample & {productId:string;specId:string}, hol
   add(2,'',inStore)
   add(2,supplier)
   warehouses.forEach((_,i)=>add(i,providers[1]))
-  return {id,name,spec,unit,kind,image,productId,specId,warehouses,providers,bins,history:[],siteAddresses:{}}
+  // Classify by custody, never by purchase status or the name of the supplier.
+  const sites:Sku['sites']={
+    [warehouses[0]]:{place:'装点猫仓库'},
+    [warehouses[1]]:{place:'供应商'},
+    [warehouses[2]]:{place:'装点猫门店'},
+  }
+  return {id,name,spec,unit,kind,image,productId,specId,warehouses,providers,bins,history:[],sites,providerKeys:{}}
 }
 export const count = (p:Sku, where:(b:Bin)=>boolean = () => true) =>
   p.bins.reduce((sum,b)=>sum+(where(b)?b.quantity:0),0)

@@ -10,7 +10,7 @@ function siteName(p:Sku, receipt:Receipt) {
   const label=unit.name+' · '+site
   if (site!=='其他') return label
   let name=label
-  for (let i=2; p.siteAddresses[name] && p.siteAddresses[name]!==address; i++) {
+  for (let i=2; p.sites[name] && p.sites[name].address!==address; i++) {
     name=label+' '+i
   }
   return name
@@ -23,7 +23,8 @@ export function saveReceipt(p:Sku, receipt:Receipt) {
   if (!Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
 
   const warehouse=siteName(p,receipt)
-  p.siteAddresses[warehouse]=address
+  p.sites[warehouse]={place:receipt.place,organisation:receipt.organisation,site,address}
+  if (provider) p.providerKeys[provider]=receipt.provider
   // Append only. Existing locked orders and their links use stable bin indices.
   if (!p.warehouses.includes(warehouse)) {
     p.warehouses.push(warehouse)

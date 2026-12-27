@@ -1,7 +1,9 @@
-import { available, count, locked, unheld, positions as stockPositions, type Bin, type Sku } from './stock'
+import { available, count, locked, unheld, positions as stockPositions, type Bin, type Sku, type StorageSite } from './stock'
 
 export type Balance = { total: number; locked: number; available: number }
-export type Position = Balance & Pick<Bin, 'warehouse'|'stockType'|'provider'> & { key: string; address: string }
+export type Position = Balance & StorageSite & Pick<Bin, 'warehouse'|'stockType'|'provider'> & {
+  key: string; address: string; providerKey?: string
+}
 export type Staff = { name: string; phone: string }
 export type Hold = { number: string; position: Position; responsible: Staff; quantity: number }
 export type Detail = {
@@ -30,8 +32,9 @@ export function describe(p: Sku): Detail {
   stockPositions(p).forEach(bin => {
     const index = p.bins.indexOf(bin)
     const { warehouse, stockType, provider, locked:held } = bin
-    const position = { key: String(index), warehouse, stockType, provider,
-      address: p.siteAddresses[warehouse] || addresses[warehouse] || '',
+    const location = p.sites[warehouse]
+    const position = { key: String(index), warehouse, stockType, provider, ...location,
+      providerKey: p.providerKeys[provider], address: location.address || addresses[warehouse] || '',
       total: bin.quantity, locked: held, available: unheld(bin) }
     positions.push(position)
     if (!held) return

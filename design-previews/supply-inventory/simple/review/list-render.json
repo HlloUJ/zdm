@@ -62,7 +62,7 @@
     ],
     "detail-01": [
       1745,
-      860
+      908
     ],
     "detail-01-orders": [
       1745,
@@ -78,11 +78,23 @@
     ],
     "detail-address": [
       1745,
-      860
+      908
     ],
     "detail-narrow": [
       960,
       875
+    ],
+    "distribution-summary": [
+      1745,
+      860
+    ],
+    "distribution-parts": [
+      1745,
+      863
+    ],
+    "distribution-narrow": [
+      960,
+      1062
     ],
     "receipt": [
       1745,
@@ -116,6 +128,10 @@
       1745,
       860
     ],
+    "distribution-mixed": [
+      1745,
+      1223
+    ],
     "parts-receipt": [
       1745,
       860
@@ -132,6 +148,9 @@
     "detail-parts",
     "detail-address",
     "detail-narrow",
+    "distribution-summary",
+    "distribution-parts",
+    "distribution-narrow",
     "receipt",
     "change-type",
     "change-compact",
@@ -140,6 +159,7 @@
     "parts-change",
     "parts-store",
     "receipt-separate",
+    "distribution-mixed",
     "parts-receipt"
   ]
 }

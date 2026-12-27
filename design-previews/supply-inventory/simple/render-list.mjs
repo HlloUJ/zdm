@@ -262,6 +262,13 @@ async function checkOrders(expected){
   assert.equal((await dataRows('[data-phone]')).length,qty.length)
   for (const number of orders) assert.match(number,/^XS\d{13}$/)
 }
+async function checkDistribution(names,sums) {
+  assert.deepEqual(await panel.locator('[data-group]').evaluateAll(nodes=>nodes.map(n=>n.dataset.group)),names)
+  for (const [index,key] of ['total','locked','sale'].entries())
+    assert.deepEqual((await dataRows('[data-sum-'+key+']')).map(Number),sums.map(s=>s[index]))
+  for (const [total,held,sale] of sums) assert.equal(total,held+sale)
+  for (const i of [0,1,2]) assert.equal(sums[0][i],sums.slice(1).reduce((sum,s)=>sum+s[i],0))
+}
 async function checkView(section) {
   const stats=await details.evaluate(d=>{
     const table=d.querySelector('.t-table__content')
@@ -292,10 +299,11 @@ async function checkView(section) {
   assert.equal(await details.locator('.detail-panel table tbody').count(),1)
   await assertSums([35,5,30])
   if(section==='locations'){
-    assert.deepEqual(await dataRows('[data-position-total]'),['8','5','20','2'])
-    assert.deepEqual(await dataRows('[data-position-locked]'),['2','1','2','0'])
-    assert.deepEqual(await dataRows('[data-position-sale]'),['6','4','18','2'])
-    assert.deepEqual(await dataRows('[data-position]'),['装点猫自有','装点猫自有','非装点猫自有','装点猫自有'])
+    await checkDistribution(['装点猫仓库','装点猫门店','供应商'],[[35,5,30],[8,2,6],[2,0,2],[25,3,22]])
+    assert.deepEqual(await dataRows('[data-position-total]'),['8','2','5','20'])
+    assert.deepEqual(await dataRows('[data-position-locked]'),['2','0','1','2'])
+    assert.deepEqual(await dataRows('[data-position-sale]'),['6','2','4','18'])
+    assert.deepEqual(await dataRows('[data-position]'),['已购买','已购买','已购买','未购买'])
     assert.deepEqual(await details.locator('[data-split]').allInnerTexts(),['15','20'])
   } else if (section==='orders') await checkOrders(5)
   else {
@@ -420,7 +428,7 @@ async function reviewDetails(){
   await action('查询')
   await panel.getByText(/共\s*18\s*条数据/).waitFor()
   await switchTo('locations')
-  assert.deepEqual(await dataRows('[data-position-total]'),['8','5','20','2'])
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','5','20'])
   await switchTo('orders')
   await checkOrders(5)
   await orderInput.fill('陈雨晴')
@@ -461,7 +469,7 @@ async function reviewDetails(){
   await checkOrders(4)
   await showDetail('parts','299657865353')
   await assertSums([14,0,14])
-  assert.deepEqual(await dataRows('[data-position]'),['装点猫自有','非装点猫自有'])
+  assert.deepEqual(await dataRows('[data-position]'),['已购买','未购买'])
   await ready()
   await openDetail()
   await detailAction('出库')
@@ -779,7 +787,7 @@ async function reviewOperations(){
   await submit()
   await assertSums([38,5,33])
   await split([18,20])
-  assert.deepEqual(await dataRows('[data-position-total]'),['8','8','20','2'])
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','8','20'])
   await switchTo('orders')
   await checkOrders(5)
   await page.setViewportSize({width:1745,height:860})
@@ -870,6 +878,94 @@ async function reviewOperations(){
   console.log('OK: empty accessory, store position, separate partner, cancel, both directions, compact picker, reset')
 }
 
+async function reviewDistribution(){
+  const all=['装点猫仓库','装点猫门店','供应商']
+  const sums=[[35,5,30],[8,2,6],[2,0,2],[25,3,22]]
+  const toggle=panel.locator('[data-toggle-all]')
+  const choose=async(field,name)=>{
+    await panel.locator('input[placeholder="请选择'+field+'"]').click()
+    await click('.t-select__list:visible',name)
+  }
+  await page.setViewportSize({width:1745,height:860})
+  await showDetail('finished',firstId)
+  await toggle.click()
+  await checkDistribution(all,sums)
+  assert.equal(await panel.locator('[data-position]').count(),0)
+  assert.equal(await toggle.innerText(),'全部展开')
+  await detailShot('distribution-summary')
+  await panel.getByRole('button',{name:'展开供应商明细'}).click()
+  assert.deepEqual(await dataRows('[data-position-total]'),['5','20'])
+  await switchTo('orders')
+  await switchTo('locations')
+  await checkDistribution(all,sums)
+  assert.deepEqual(await dataRows('[data-position-total]'),['5','20'])
+  await choose('存放位置','供应商')
+  await choose('详细位置','福建石材厂仓库')
+  await choose('购买状态','未购买')
+  await choose('供货方','福建石材厂')
+  await action('查询')
+  await checkDistribution(['供应商'],[[20,2,18],[20,2,18]])
+  await assertSums([35,5,30])
+  assert.match(await panel.locator('[data-summary]').innerText(),/筛选合计/)
+  assert.deepEqual(await dataRows('[data-position]'),['未购买'])
+  await choose('存放位置','装点猫门店')
+  assert.equal(await panel.locator('input[placeholder="请选择详细位置"]').inputValue(),'')
+  await action('查询')
+  await panel.getByText('没有符合条件的记录').waitFor()
+  await click('.detail-panel','清空查询条件')
+  await checkDistribution(all,sums)
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','5','20'])
+  await choose('购买状态','已购买')
+  await action('查询')
+  await checkDistribution(all,[[15,3,12],[8,2,6],[2,0,2],[5,1,4]])
+  assert.equal(await panel.locator('input[placeholder="请选择供货方"]').count(),0)
+  await action('重置')
+  await showDetail('parts',partId)
+  await checkDistribution(all,[[80,12,68],[28,4,24],[2,0,2],[50,8,42]])
+  await detailShot('distribution-parts')
+  await page.setViewportSize({width:960,height:800})
+  await showDetail('finished',firstId)
+  await checkView('locations')
+  await detailShot('distribution-narrow')
+  await page.setViewportSize({width:1745,height:860})
+  assert.deepEqual(errors,[])
+  console.log('OK: per-location totals, expand/collapse, matching purchase, site and provider, filtered total and reset')
+}
+
+async function reviewGroupPages(){
+  // Two initial supplier balances plus four receipts span two pages.
+  for(const [kind,name,site] of [
+    ['租户','森木家具','南安成品仓'],['租户','悦居家居','晋江万达店'],['租户','南安石业','水头一号仓'],
+  ]){
+    await detailAction('入库')
+    await beginReceipt('已购买')
+    await click('[data-place]','供应商')
+    await selectUnit('organisation',kind,name)
+    await chooseSite(site)
+    await fill(1)
+    await submit()
+  }
+  const checkTotals=()=>checkDistribution(['装点猫仓库','装点猫门店','供应商'],[[42,5,37],[8,2,6],[2,0,2],[32,3,29]])
+  await checkTotals()
+  await assertSums([42,5,37])
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','5','20','4','1','1'])
+  const pager=panel.locator('[data-group-page="供应商"]')
+  await pager.getByText('2',{exact:true}).click()
+  await checkTotals()
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','1'])
+  assert.match(await panel.innerText(),/大板供应商/)
+  await switchTo('history')
+  await switchTo('locations')
+  assert.deepEqual(await dataRows('[data-position-total]'),['8','2','1'])
+  await pager.locator('.t-pagination__select').click()
+  await el('.t-select__list:visible').getByText(/^10\s*条/).click()
+  await checkTotals()
+  assert.equal(await panel.locator('[data-position]').count(),8)
+  for(const type of ['城市合伙人门店','成品现货供应商','大板供应商']) assert.ok((await panel.innerText()).includes(type))
+  await detailShot('distribution-mixed')
+  console.log('OK: distinct companies, all tenant types, supplier paging and subtotals across pages')
+}
+
 async function reviewReceipts(){
   await page.setViewportSize({width:1745,height:860})
   await showDetail('finished',firstId)
@@ -886,6 +982,7 @@ async function reviewReceipts(){
   await submit()
   await assertSums([39,5,34])
   await split([15,24])
+  await checkDistribution(['装点猫仓库','装点猫门店','供应商'],[[39,5,34],[8,2,6],[2,0,2],[29,3,26]])
   const place=panel.locator('tbody tr').filter({hasText:'洛江配件库'})
   assert.match(await place.innerText(),/泉州五金厂.*洛江配件库[\s\S]*森木家具/)
   await place.getByRole('button',{name:/查看.*地址/}).click()
@@ -897,6 +994,8 @@ async function reviewReceipts(){
   assert.match(await panel.locator('tbody tr').first().innerText(),/供货方 · 森木家具/)
   await switchTo('orders')
   await checkOrders(5)
+  await switchTo('locations')
+  await reviewGroupPages()
 
   await showDetail('parts','299660235178')
   await assertSums([0,0,0])
@@ -916,6 +1015,8 @@ async function reviewReceipts(){
   }
   await assertSums([6,0,6])
   await split([6,0])
+  await checkDistribution(['供应商'],[[6,0,6],[6,0,6]])
+  assert.match(await panel.locator('[data-summary]').innerText(),/2 处存放地/)
   assert.deepEqual(await dataRows('[data-position-total]'),['5','1'])
   for(const [index,address] of [[0,'光华路 12 号'],[1,'光华路 20 号']]){
     await panel.getByRole('button',{name:/查看悦居家居.*地址/}).nth(index).click()
@@ -943,7 +1044,10 @@ try {
   const detailsOnly=process.argv.includes('--details')
   const operationsOnly=process.argv.includes('--operations')
   if(!detailsOnly&&!operationsOnly) await reviewLists()
-  if(!operationsOnly) await reviewDetails()
+  if(!operationsOnly) {
+    await reviewDetails()
+    await reviewDistribution()
+  }
   if(!detailsOnly) {
     await reviewOperations()
     await reviewReceipts()
