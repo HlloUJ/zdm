@@ -245,15 +245,17 @@ test('三类成本价输入框宽度与商品定价金额框一致，普通和�
   const cells = main.locator('.cost-grid .cost-cell .sheet-value');
   const expectCentered = async () => {
     await expect(cells).toHaveText(['', '0.00', '1,000.00']);
-    const boxes = await cells.evaluateAll(items => items.map(item => {
-      const style = getComputedStyle(item);
-      return [style.height, style.paddingTop, style.lineHeight, style.paddingBottom];
-    }));
-    for (const box of boxes) expect(box).toEqual(['32px', '6px', '20px', '6px']);
+    for (const cell of [cells.first(), cells.nth(1), cells.last()]) {
+      await expect(cell).toHaveCSS('height', '32px');
+      await expect(cell).toHaveCSS('padding-top', '6px');
+      await expect(cell).toHaveCSS('line-height', '20px');
+      await expect(cell).toHaveCSS('padding-bottom', '6px');
+    }
     await expect(cells.last()).toHaveCSS('text-align', 'right');
   };
   for (const [i, product] of products.entries()) {
     if (i) await page.locator('.side-nav').getByText(product.title, { exact: true }).click();
+    await expect(main.locator('.cost-board')).toHaveAttribute('aria-label', product.title);
     await expect(cells.first()).toHaveCSS('width', '92px');
     await expectCentered();
     await expect(cells.nth(1)).toHaveCSS('width', '92px');
