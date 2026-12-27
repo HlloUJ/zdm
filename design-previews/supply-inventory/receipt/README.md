@@ -2,13 +2,15 @@
 
 [成品现货](review/index.html#finished)　[配件](review/index.html#parts)　[分别选择供货方和存放单位](review/index.html#finished/separate)
 
-本轮以 074 独立稿 `eb88c7ae` 为基准，调整弹框的字号和间距。01 和其他方案均保持原样。打开即显示弹框。取消后可从「入库示例」进入预填场景，或在两类商品列表中选「入库」重新填写。
+本轮以 074 独立稿 `5bbd7f78` 为基准，统一录入区行距，并将备注换为标准多行输入框。01 和其他方案均保持原样。打开即显示弹框。取消后可从「入库示例」进入预填场景，或在两类商品列表中选「入库」重新填写。
 
 ## 表单布局
 
-[查看标注场景](review/index.html#finished/unpaid-warehouse) · [配件同一场景](review/index.html#parts/unpaid-warehouse) · [效果图](review/unpaid-warehouse.png)
+[成品现货手填地址](review/index.html#finished/manual) · [配件手填地址](review/index.html#parts/manual) · [效果图](review/manual.png)
 
-警告正文和自动带出的地址沿用规格行的次级字号，警告保留原文、颜色和图标。只在这份入库弹框内收紧已选项与关联字段之间的空白，保留未填字段的校验提示空间，去掉备注与底部按钮之间多余的一行间隔。调整不影响控件顺序、数量填写及其他操作。
+表单各行沿用项目标准的 24px 纵向间距。选「其他」后，「详细位置」「省市区」「详细地址」之间的间距与其他行一致。必填提示使用原有预留空间。警告和[自动带出的地址](review/unpaid-warehouse.png)保留次级字号，可切换[成品现货](review/index.html#finished/unpaid-warehouse)和[配件](review/index.html#parts/unpaid-warehouse)查看。
+
+备注可留空，使用与仓库管理相同的 TDesign 多行文本框。上限 200 个字符，右下角显示原生计数，输入或删除时高度随内容变化。模拟保存后的最近一次入库保留备注换行。
 
 ## 供货方与存放单位
 

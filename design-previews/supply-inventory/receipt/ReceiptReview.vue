@@ -91,7 +91,7 @@ const columns:PrimaryTableCol[]=[
             <span>{{latest.purchase}}</span><span v-if="latest.provider">供货方 · {{latest.provider}}</span>
           </t-space>
           <div>{{[lastUnit?.kind??latest.place,lastUnit?.name,latest.site].filter(Boolean).join(' / ')}}　{{latest.address}}</div>
-          <div v-if="latest.note">备注 · {{latest.note}}</div>
+          <div v-if="latest.note" class="last-note">备注 · {{latest.note}}</div>
         </div>
       </main>
     </div>
@@ -113,5 +113,6 @@ const columns:PrimaryTableCol[]=[
 .scenarios { margin-bottom:var(--td-comp-margin-l); }
 .scenarios > span { flex:none; }
 .last-receipt { display:grid; gap:var(--td-comp-margin-s); margin-top:var(--td-comp-margin-l); font:var(--td-font-body-medium); }
+.last-note { white-space:pre-wrap; overflow-wrap:anywhere; }
 .last-receipt strong { font:var(--td-font-mark-medium); }
 </style>

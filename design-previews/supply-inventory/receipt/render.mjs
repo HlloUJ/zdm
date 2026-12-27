@@ -93,6 +93,58 @@ async function selectUnit(input,tab,name){
   await tabs.waitFor({state:'hidden'})
   assert.ok((await input.inputValue()).includes(name))
 }
+const note=dialog.locator('textarea[placeholder="请输入备注"]')
+const counter=dialog.locator('.t-textarea__limit')
+async function reviewNotes(){
+  await page.setViewportSize({width:1184,height:860})
+  await open('finished/manual')
+  await shot('manual')
+  const measure=()=>dialog.evaluate(root=>{
+    const names=['purchase','provider','place','site','regionCode','street','quantity','note']
+    const rows=names.map(key=>root.querySelector('.t-form-item__'+key).getBoundingClientRect())
+    return {gaps:rows.slice(1).map((row,i)=>row.top-rows[i].bottom),tops:rows.map(row=>row.top)}
+  })
+  const before=await measure()
+  assert.deepEqual(before.gaps,Array(7).fill(24))
+  await submit()
+  await dialog.getByText('请选择省市区',{exact:true}).waitFor()
+  await dialog.getByText('请输入详细地址',{exact:true}).waitFor()
+  assert.deepEqual(await measure(),before)
+  const lengthSample='货物已由供货方单独预留，待收货时核实数量和外包装。'.repeat(9).slice(0,200)
+  assert.equal(lengthSample.length,200)
+  for(const [route,width,height] of [['finished/supplier-other',1184,860],['parts/tenant-other',1280,720]]){
+    await page.setViewportSize({width,height})
+    await open(route)
+    await settle()
+    assert.equal(await note.getAttribute('maxlength'),'200')
+    assert.equal(await counter.textContent(),'0/200')
+    const startHeight=(await note.boundingBox()).height
+    await note.focus()
+    await page.keyboard.insertText(lengthSample+'多余内容')
+    await note.press('End')
+    await note.press('x')
+    await settle()
+    assert.equal(await note.inputValue(),lengthSample)
+    assert.equal(await counter.textContent(),'200/200')
+    const dimensions=await dialog.evaluate(root=>{
+      const area=root.querySelector('textarea')
+      const a=area.getBoundingClientRect(), c=root.querySelector('.t-textarea__limit').getBoundingClientRect()
+      const body=root.querySelector('.t-dialog__body'), footer=root.querySelector('.t-dialog__footer')
+      return {height:a.height,overflow:area.scrollHeight-area.clientHeight,resize:getComputedStyle(area).resize,
+        countFits:c.top>=a.bottom-parseFloat(getComputedStyle(area).paddingBottom)&&c.bottom<=a.bottom&&c.right<=a.right,
+        footerFits:footer.getBoundingClientRect().bottom<=innerHeight,
+        noHorizontalScroll:body.scrollWidth<=body.clientWidth}
+    })
+    assert.ok(dimensions.height>startHeight && dimensions.overflow<=1 && dimensions.resize==='none'
+      && dimensions.countFits && dimensions.footerFits && dimensions.noHorizontalScroll,JSON.stringify(dimensions))
+    await note.fill('')
+    await settle()
+    assert.equal(await counter.textContent(),'0/200')
+    assert.equal((await note.boundingBox()).height,startHeight)
+    await cancel()
+  }
+  console.log('OK: seven 24px gaps, address feedback, 200-character limit, grow/shrink, count and footer')
+}
 async function reviewFieldSpacing(){
   await page.setViewportSize({width:1184,height:860})
   await open('finished/unpaid-warehouse')
@@ -121,7 +173,7 @@ async function reviewFieldSpacing(){
   const normal=await readLayout()
   assert.deepEqual(normal.warning.slice(0,3),['12px','20px','400'])
   assert.deepEqual(normal.location,normal.secondary)
-  assert.deepEqual(normal.gaps,[12,24,12,16,24])
+  assert.deepEqual(normal.gaps,Array(5).fill(24))
   assert.notEqual(normal.icon[3],normal.location[3])
   assert.notEqual(normal.warning[3],normal.location[3])
   await submit()
@@ -129,7 +181,7 @@ async function reviewFieldSpacing(){
   const invalid=await readLayout()
   assert.deepEqual(invalid.tops,normal.tops)
   assert.ok(invalid.feedback.every(gap=>gap!==null&&gap>=0))
-  console.log('OK: compact spacing, warning, address and stable validation rows',JSON.stringify(normal))
+  console.log('OK: 24px field spacing, warning, address and stable validation rows')
 }
 async function reviewProviderChoice(){
   await page.setViewportSize({width:1184,height:860})
@@ -295,7 +347,9 @@ async function scripts(){
   await selectUnit(organisation,'供应商','福建石材厂')
   await pick('货物存放地','福建石材厂仓库')
   await validAddress('海禾石材园')
-  await dialog.locator('input[placeholder*="备注"]').fill('已买入，暂存厂内')
+  const lines='已买入，暂存厂内。\n发货前请核对桌面尺寸。'
+  await note.fill(lines)
+  assert.equal(await counter.textContent(),lines.length+'/200')
   await dialog.locator('.receipt-product').click()
   await shot('supplier')
   await selectUnit(organisation,'供应商','泉州五金厂')
@@ -309,6 +363,7 @@ async function scripts(){
   await expectTotal(table,38)
   const saved=await el('[data-last]').innerText()
   assert.ok(saved.includes('已购买') && saved.includes('福建石材厂仓库') && saved.includes('海禾石材园'))
+  assert.equal(await el('[data-last] .last-note').innerText(),'备注 · '+lines)
   assert.ok(!saved.includes('光华路') && !saved.includes('供货方'))
   await again(table)
   assert.equal(await dialog.locator('[data-before]').innerText(),'38')
@@ -365,14 +420,17 @@ async function scripts(){
       await settle()
       const stats=await dialog.evaluate(node=>{
         const body=node.querySelector('.t-dialog__body')
-        const controls=[...node.querySelectorAll('input')].filter(e=>e.offsetWidth)
-        return {page:document.documentElement.scrollWidth-innerWidth,body:body.scrollWidth-body.clientWidth,
+        const controls=[...node.querySelectorAll('input, textarea, .t-textarea__limit')].filter(e=>e.offsetWidth)
+        const fields=[...node.querySelectorAll('.t-form__item')].map(e=>e.getBoundingClientRect())
+        const gaps=fields.slice(1).map((r,i)=>r.top===fields[i].top?null:r.top-fields[i].bottom).filter(x=>x!==null)
+        return {gaps,page:document.documentElement.scrollWidth-innerWidth,body:body.scrollWidth-body.clientWidth,
           vertical:body.scrollHeight-body.clientHeight,bounds:controls.every(e=>{
             const r=e.getBoundingClientRect(),b=body.getBoundingClientRect()
             return r.top>=b.top-1 && r.bottom<=b.bottom+1 && r.left>=b.left-1 && r.right<=b.right+1
           })}
       })
-      assert.ok(stats.page<=0&&stats.body<=0&&stats.vertical<=1&&stats.bounds,JSON.stringify({width,sample,stats}))
+      assert.ok(stats.gaps.length>0&&stats.gaps.every(px=>Math.abs(px-24)<0.5),JSON.stringify({width,sample,stats}))
+      assert.ok(stats.page<=0&&stats.body<=0&&stats.vertical===0&&stats.bounds,JSON.stringify({width,sample,stats}))
       assert.equal(await dialog.locator('[data-after]').count(),1)
       assert.equal(await street.count(),sample.endsWith('other')?1:0)
     }
@@ -381,9 +439,10 @@ async function scripts(){
   console.log('OK: independent links, screen fit and zero external requests')
 }
 try {
+  await reviewNotes()
   await reviewFieldSpacing()
   await reviewProviderChoice()
   await scripts()
-  const report={entry:'index.html',baseline:'eb88c7ae',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
+  const report={entry:'index.html',baseline:'5bbd7f78',browser:browser.version(),dpr:1,locale:'zh-CN',shots}
   await writeFile(new URL('render.json',dir),JSON.stringify(report,null,2)+'\n')
 } finally { await browser.close() }
