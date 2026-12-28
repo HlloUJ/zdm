@@ -9,8 +9,7 @@ import ProductIdCopy from '@/components/ProductIdCopy.vue'
 import Product from './Product.vue'
 import StockOperation from './StockOperation.vue'
 import ReceiptDialog from '../receipt/ReceiptDialog.vue'
-import type { Receipt } from '../receipt/locations'
-import { saveReceipt, type LocationReceipt } from './receive'
+import { saveReceipt, saveReceipts, type Inbound } from './receive'
 import StockDetail from './StockDetail.vue'
 import type { Section } from './detailState'
 import type { Position } from './detail'
@@ -112,10 +111,10 @@ function openOperation(p:Sku,action:Operation,fixedSource?:Position) {
   if (action==='盘点' && !fixedSource) return
   if (action==='入库' || action==='盘点' || available(p)) modal.value={p,action,fixedSource}
 }
-function receive(receipt:Receipt | LocationReceipt) {
+function receive(receipt:Inbound | Inbound[]) {
   if (modal.value?.action!=='入库') return
   const {p}=modal.value
-  const change=saveReceipt(p,receipt)
+  const change=Array.isArray(receipt)?saveReceipts(p,receipt):saveReceipt(p,receipt)
   if (change) finished(p,change)
 }
 function finished(p: Sku, change: Change) {
@@ -187,7 +186,7 @@ function reset() {
     </div>
   </div>
   <ReceiptDialog v-if="modal?.action==='入库'" close-on-overlay-click :product="modal.p" :total="count(modal.p)"
-    :fixed-location="modal.fixedSource" @save="receive" @save-at-location="receive" @close="modal=null" />
+    :multiple="!detailProduct" :fixed-location="modal.fixedSource" @save="receive" @save-batch="receive" @save-at-location="receive" @close="modal=null" />
   <StockOperation v-else-if="modal" :action="modal.action" :p="modal.p" :fixed-source="modal.fixedSource"
     @close="modal=null" @done="finished" />
   <t-dialog v-model:visible="resetting" close-on-overlay-click placement="center" header="重置体验" confirm-btn="确认重置" @confirm="reset">

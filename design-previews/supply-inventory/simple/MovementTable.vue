@@ -11,7 +11,7 @@ import PurchaseStatus from './PurchaseStatus.vue'
 const props=defineProps<{compact:boolean;narrow:boolean}>()
 const {info,panel,scope}=useWorkspace()
 const typeTags={
-  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},盘点:{theme:'warning'},购买变更:{color:'#7232d1'},
+  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},盘点:{color:'#006b82'},购买变更:{color:'#7232d1'},
 } satisfies Record<Change['action'],Pick<TagProps,'theme'|'color'>>
 const fields=[
   {key:'period',label:'变动时间'},

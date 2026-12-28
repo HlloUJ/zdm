@@ -84,6 +84,18 @@
       960,
       1379
     ],
+    "receipt-mixed": [
+      1745,
+      860
+    ],
+    "receipt-first": [
+      1745,
+      860
+    ],
+    "receipt-narrow": [
+      639,
+      860
+    ],
     "receipt-location": [
       1745,
       860
@@ -246,6 +258,9 @@
     "list-finished",
     "list-parts",
     "list-narrow",
+    "receipt-mixed",
+    "receipt-first",
+    "receipt-narrow",
     "receipt-location",
     "receipt-location-supplier",
     "stocktake",

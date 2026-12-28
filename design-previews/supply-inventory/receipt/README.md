@@ -2,7 +2,7 @@
 
 [成品现货](review/index.html#finished)　[配件](review/index.html#parts)　[分别选择供货方和存放单位](review/index.html#finished/separate)
 
-[01 库存管理交互稿](../simple/review/index.html#finished)与此页共用同一份入库弹框，可从列表或详情进入。首次打开[普通入库](review/fresh.png)、打开此前分享的 `#finished/manual` 和 `#parts/manual` 链接，或从商品列表再次入库时，「装点猫购买」和「存放位置」都由操作员选择。取消后可在「入库示例」中选择预填场景，下面的场景链接也可直接打开对应示例。
+[01 库存管理交互稿](../simple/review/index.html#finished)与此页共用入库弹框。01 的列表入口支持[已有地点和新增地点一起入库](../simple/review/receipt-mixed.png)，也支持[首次添加多个地点](../simple/review/receipt-first.png)。此页与详情页顶部保留单地点表单。首次打开[普通入库](review/fresh.png)、打开此前分享的 `#finished/manual` 和 `#parts/manual` 链接，或从商品列表再次入库时，「装点猫购买」和「存放位置」都由操作员选择。取消后可在「入库示例」中选择预填场景，下面的场景链接也可直接打开对应示例。
 
 ## 表单布局
 

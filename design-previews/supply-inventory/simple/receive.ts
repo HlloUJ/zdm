@@ -34,7 +34,25 @@ export function ensureSite(p:Sku, destination:Destination) {
 
 export type LocationReceipt=Pick<Receipt,'purchase'|'provider'|'quantity'|'note'> & {warehouse:string}
 
-export function saveReceipt(p:Sku, receipt:Receipt | LocationReceipt) {
+export type Inbound=Receipt | LocationReceipt
+export type Allocation=(Destination | Pick<LocationReceipt,'warehouse'>) & {quantity:number}
+
+// Simulate one confirmation. Only publish the balances and site history once every row succeeds.
+export function saveReceipts(p:Sku, receipts:Inbound[]) {
+  const next:Sku={...p,sites:{...p.sites},warehouses:[...p.warehouses],providers:[...p.providers],
+    providerKeys:{...p.providerKeys},bins:p.bins.map(bin=>({...bin})),history:[...p.history]}
+  const seen=new Set<string>()
+  for(const receipt of receipts) {
+    const change=saveReceipt(next,receipt)
+    if(!change || change.action!=='入库' || seen.has(change.warehouse)) return
+    seen.add(change.warehouse)
+  }
+  if (!seen.size) return
+  Object.assign(p,next)
+  return next.history[0]
+}
+
+export function saveReceipt(p:Sku, receipt:Inbound) {
   const {purchase,quantity,note}=receipt
   const provider=purchase==='未购买'?lookup(receipt.provider)?.name:''
   if (provider===undefined || !Number.isSafeInteger(quantity) || quantity<=0 || !Number.isSafeInteger(count(p)+quantity)) return
