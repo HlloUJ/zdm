@@ -60,8 +60,10 @@
   background:var(--td-bg-color-container);
 }
 /* Each transfer keeps the two locations aligned under a single time, type and operator. */
-.movement-place { display:flex; align-items:baseline; gap:var(--td-comp-margin-s); }
-.movement-place [data-direction] { flex:none; }
+.movement-line { display:flex; align-items:baseline; gap:var(--td-comp-margin-s); }
+.movement-line > .detail-secondary { flex:none; }
+.purchase-flow { display:grid; row-gap:var(--td-comp-margin-s); }
+.purchase-flow .movement-line { align-items:center; }
 .movement-list [data-change-note] {
   min-width:0; padding-inline-start:3em; text-indent:-3em;
   white-space:pre-wrap; overflow-wrap:anywhere;

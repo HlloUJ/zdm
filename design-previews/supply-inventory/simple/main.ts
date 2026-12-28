@@ -4,6 +4,6 @@ import StockList from './StockList.vue'
 import buttons from '@/components/foundation/actions/button-functions.json'
 
 // Register preview actions only in the standalone 01 bundle.
-Object.assign(buttons.confirmationActions, { 调拨: '调拨', 出库: '出库' })
+Object.assign(buttons.confirmationActions, { 调拨: '调拨', 出库: '出库', 盘点: '盘点' })
 
 stockPreview(StockList).use(Pagination).use(Tooltip).use(Descriptions).use(DescriptionsItem).use(Divider).mount('#app')

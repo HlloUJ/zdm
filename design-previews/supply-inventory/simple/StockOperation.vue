@@ -4,10 +4,10 @@ import { Textarea as TTextarea } from 'tdesign-vue-next'
 import { AdminFormDialog } from '@/components/foundation'
 import { formConfirmation, operationConfirmation } from '@/components/foundation/actions/confirmation'
 import { controlPlaceholder } from '@/utils/controlPlaceholder'
-import { external, own, positions, preview, save, unheld,
+import { count, external, own, positions, preview, save, unheld,
   type Change, type Operation, type Request, type Sku } from './stock'
 import type { Position } from './detail'
-import { guardQuantity, positiveQuantity } from './positiveQuantity'
+import { countedQuantity, guardQuantity, positiveQuantity } from './positiveQuantity'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 import Product from './Product.vue'
@@ -15,8 +15,10 @@ import Product from './Product.vue'
 const props=defineProps<{p:Sku; action:Exclude<Operation,'入库'>; fixedSource?:Position}>()
 const emit=defineEmits<{close:[];done:[p:Sku,change:Change]}>()
 const conversion=props.action==='购买变更'
-const confirmation=conversion?formConfirmation('edit'):operationConfirmation('出库')
-const label=conversion?'变更数量':props.action+'数量'
+const stocktake=props.action==='盘点'
+const confirmation=conversion?formConfirmation('edit'):operationConfirmation(props.action)
+const label=conversion?'变更数量':stocktake?'实盘数量':'出库数量'
+const quantityPattern=stocktake?countedQuantity:positiveQuantity
 const limitLabel=conversion?'可变更':'可出库'
 const stock=positions(props.p)
 const possible=stock.filter(bin=>unheld(bin)>0)
@@ -41,7 +43,7 @@ watchEffect(()=>{
   if (!input) return
   input.inputMode='numeric'
   input.setAttribute('aria-label',label)
-  if (source.value) input.setAttribute('aria-describedby','issue-limit')
+  if (source.value) input.setAttribute('aria-describedby',stocktake?'count-difference':'issue-limit')
   else input.removeAttribute('aria-describedby')
 })
 const target=computed(()=>source.value?.stockType===own?external:own)
@@ -51,8 +53,14 @@ const attempted=ref(false)
 const error=computed(()=>{
   if(!fields.quantity) return attempted.value?controlPlaceholder(label):''
   const n=Number(fields.quantity)
-  const valid=conversion ? /^\d+$/.test(fields.quantity) : positiveQuantity.test(fields.quantity)
+  const valid=conversion ? /^\d+$/.test(fields.quantity) : quantityPattern.test(fields.quantity)
   const bin=source.value
+  if (stocktake) {
+    if (!valid || !Number.isSafeInteger(n)) return '请输入非负整数'
+    if (bin && n<bin.locked) return '实盘数量不能小于锁定库存'
+    if (bin && !Number.isSafeInteger(count(props.p)-bin.quantity+n)) return '实盘数量过大'
+    return ''
+  }
   if (!conversion && valid && bin && n>unheld(bin)) return '超过可出库数量'
   if(!valid || !Number.isSafeInteger(n) || n<1) return '请输入大于 0 的整数'
   if(conversion && bin && n>unheld(bin)) {
@@ -60,6 +68,15 @@ const error=computed(()=>{
     return held+'本次最多可变更 '+unheld(bin)+' '+props.p.unit+'，请减少数量'
   }
   return ''
+})
+const countFeedback=computed(()=>{
+  const bin=source.value
+  if (!bin || error.value) return {text:''}
+  if (!fields.quantity) return {text:bin.locked?'含锁定库存':''}
+  const difference=Number(fields.quantity)-bin.quantity
+  if (difference>0) return {text:'盘盈 '+difference,tone:'count-gain'}
+  if (difference<0) return {text:'盘亏 '+(-difference),tone:'count-loss'}
+  return {text:'账实相符'}
 })
 const request=computed<Request|null>(()=>{
   if(!source.value || error.value || !fields.quantity || (needsProvider.value&&!fields.provider)) return null
@@ -88,8 +105,9 @@ function confirm(){
       <t-form-item label="存储地点">
         <LocationAddress :position="fixedSource" for-issue/>
       </t-form-item>
-      <t-form-item :label="conversion?'当前库存':'出库库存'">
-        <div class="issue-balance" :data-issue-source="!conversion?'':undefined" :data-conversion-source="conversion?'':undefined">
+      <t-form-item :label="conversion?'当前库存':stocktake?'账面库存':'出库库存'">
+        <div class="issue-balance" :data-issue-source="action==='出库'?'':undefined"
+          :data-stocktake-source="stocktake?'':undefined" :data-conversion-source="conversion?'':undefined">
           <SiteComposition :position="fixedSource"/>
           <div class="issue-counts">
             <span><span class="detail-secondary">总库存</span> {{fixedSource.total}}</span>
@@ -140,10 +158,14 @@ function confirm(){
     <t-form-item :label="label" name="quantity" required-mark :status="error?'error':undefined" :tips="error">
       <t-input v-if="conversion" v-model="fields.quantity" :suffix="p.unit" :placeholder="controlPlaceholder(label)"
         :status="error?'error':undefined" :aria-label="label" :input-props="{inputmode:'numeric'}" clearable/>
-      <div v-else class="issue-quantity" @input.capture="guardQuantity($event,fields.quantity)">
+      <div v-else class="issue-quantity" @input.capture="guardQuantity($event,fields.quantity,quantityPattern)">
         <t-input ref="issueInput" v-model="fields.quantity" :placeholder="controlPlaceholder(label)" clearable
           :status="error?'error':undefined">
-          <template v-if="source" #suffix><span id="issue-limit" class="detail-secondary">/{{unheld(source)}}（可出库数）</span></template>
+          <template v-if="source" #suffix>
+            <span v-if="stocktake" id="count-difference" class="detail-secondary" aria-live="polite"
+              :class="countFeedback.tone">{{countFeedback.text}}</span>
+            <span v-else id="issue-limit" class="detail-secondary">/{{unheld(source)}}（可出库数）</span>
+          </template>
         </t-input>
       </div>
     </t-form-item>
@@ -176,7 +198,9 @@ function confirm(){
   gap:var(--td-comp-margin-xs) var(--td-comp-margin-xl);
 }
 .issue-balance { width:100%; justify-content:space-between; }
-.issue-counts>span, #issue-limit { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.issue-counts>span, #issue-limit, #count-difference { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.count-gain { color:var(--td-success-color-active); }
+.count-loss { color:var(--td-warning-color-active); }
 .issue-quantity { width:100%; min-width:0; }
 .target-provider { display:flex; align-items:center; gap:var(--td-comp-margin-l); width:100%; }
 .target-provider strong { white-space:nowrap; }

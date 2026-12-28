@@ -25,6 +25,11 @@ export function demoHistory(p: Sku) {
     const adjustment = i===0 ? -replenishment : i===2 ? replenishment-lastChange : i===3 ? lastChange : 0
     record('入库',i,bin.quantity+adjustment,'首次入库')
   })
+  const opening=past.bins[0].quantity
+  if (opening>0) {
+    record('盘点',0,opening+2,'中心仓初盘，盘盈 2')
+    record('盘点',0,opening,'复核发现重复清点，盘亏 2')
+  }
   for (const amount of [3,5,1,4,2]) {
     record('入库',0,amount,'中心仓补货')
     record('出库',0,amount,'订单发货')

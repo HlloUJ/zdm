@@ -109,7 +109,8 @@ const table = computed(() => ({
     pageSizeOptions: [10, 20, 50], total: rows.value.length },
 }))
 function openOperation(p:Sku,action:Operation,fixedSource?:Position) {
-  if (action==='入库' || available(p)) modal.value={p,action,fixedSource}
+  if (action==='盘点' && !fixedSource) return
+  if (action==='入库' || action==='盘点' || available(p)) modal.value={p,action,fixedSource}
 }
 function receive(receipt:Receipt) {
   if (modal.value?.action!=='入库') return

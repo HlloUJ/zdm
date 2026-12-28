@@ -84,6 +84,22 @@
       960,
       1379
     ],
+    "stocktake": [
+      1745,
+      860
+    ],
+    "stocktake-history": [
+      1745,
+      1047
+    ],
+    "stocktake-supplier": [
+      1745,
+      860
+    ],
+    "stocktake-filter": [
+      1745,
+      902
+    ],
     "issue-location": [
       1745,
       860
@@ -114,7 +130,7 @@
     ],
     "detail-01-history": [
       1745,
-      1027
+      1047
     ],
     "detail-history-sticky": [
       1745,
@@ -166,7 +182,7 @@
     ],
     "flow-ledger": [
       1745,
-      1027
+      1047
     ],
     "parts-change": [
       1745,
@@ -222,6 +238,10 @@
     "list-finished",
     "list-parts",
     "list-narrow",
+    "stocktake",
+    "stocktake-history",
+    "stocktake-supplier",
+    "stocktake-filter",
     "issue-location",
     "issue-invalid",
     "issue-supplier",

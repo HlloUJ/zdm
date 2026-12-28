@@ -303,7 +303,7 @@ async function filterMovement(type) {
   await panel.getByPlaceholder('请选择变动类型').click()
   const options=el('.t-select__list:visible .t-select-option')
   await options.first().waitFor()
-  assert.deepEqual(await options.allInnerTexts(),['入库','出库','调拨','购买变更'])
+  assert.deepEqual(await options.allInnerTexts(),['入库','出库','调拨','购买变更','盘点'])
   await click('.t-select__list:visible',type)
   await action('查询')
 }
@@ -346,7 +346,8 @@ async function checkHistoryRows() {
     const conversion=row.querySelector('[data-type]').innerText==='购买变更'
     const purchase=row.querySelector('[data-purchase-flow]')
     const status=[...purchase.querySelectorAll('[data-purchase-status]')]
-    const arrow=purchase.querySelector(':scope > svg')
+    const stages=[...purchase.querySelectorAll('[data-purchase-stage]')]
+    const labels=conversion?['变更前','变更后']:[]
     // The last line before a note has less bottom padding. Check the content area.
     const cell=purchase.closest('td')
     const style=getComputedStyle(cell)
@@ -356,10 +357,15 @@ async function checkHistoryRows() {
       Math.abs(note.getBoundingClientRect().left-time.getBoundingClientRect().left)<1 &&
       cell.rowSpan===pair.length && purchase.scrollWidth<=purchase.clientWidth+1 &&
       row.querySelector('[data-warehouse]').closest('td').cellIndex===cell.cellIndex+1 &&
+      !purchase.querySelector('svg:not([data-purchase-status] svg)') &&
       status.length===(conversion?2:1) && status.every(label=>
-        label.querySelector(label.innerText==='已购买'?'svg.purchased':'svg.reserved') &&
-        Math.abs(center(label)-center(purchase))<2) &&
-      (conversion ? arrow && arrow.previousElementSibling===status[0] && arrow.nextElementSibling===status[1] : !arrow) &&
+        label.querySelector(label.innerText==='已购买'?'svg.purchased':'svg.reserved')) &&
+      stages.length===labels.length && stages.every((stage,i)=>
+        stage.innerText===labels[i] && stage.classList.contains('detail-secondary') &&
+        stage.nextElementSibling===status[i] && Math.abs(center(stage)-center(status[i]))<1 &&
+        stage.getBoundingClientRect().right<status[i].getBoundingClientRect().left) &&
+      (!conversion || (status[0].getBoundingClientRect().bottom<status[1].getBoundingClientRect().top &&
+        Math.abs(status[0].getBoundingClientRect().left-status[1].getBoundingClientRect().left)<1)) &&
       Math.abs(center(purchase)-middle)<2 && (pair.length===1 || !pair[1].querySelector('[data-purchase-flow]')) &&
       pair.every(tr=>{
         const balance=tr.querySelector('[data-stock-flow]')
@@ -371,7 +377,7 @@ async function checkHistoryRows() {
             getComputedStyle(delta).color===getComputedStyle(delta.closest('td')).color
             : after-before===Number(delta.innerText))
       })
-  })),'one purchase cell per movement, with an ordered status change and unsigned quantity for conversions')
+  })),'one purchase cell per movement, with stacked before/after labels and unsigned quantity for conversions')
 }
 async function checkHistoryPin(capture=false) {
   const scroll=async y=>page.evaluate(async y=>{
@@ -418,32 +424,33 @@ async function checkSiteColumns() {
   const labels=await cards.evaluateAll(items=>items.map(card=>
     Array.from(card.querySelectorAll('thead .detail-secondary,td.amount .detail-secondary'),n=>n.innerText)))
   for (const set of labels) assert.deepEqual(set,['总库存','锁定库存','可售库存'])
-  assert.equal(await panel.locator('tbody a:not([data-transfer],[data-issue],[data-convert]),tbody button,.t-table__th-address').count(),0)
+  assert.equal(await panel.locator('tbody a:not([data-transfer],[data-issue],[data-stocktake],[data-convert]),tbody button,.t-table__th-address').count(),0)
   const sites=await panel.locator('[data-site]').evaluateAll(nodes=>nodes.map(node=>node.dataset.site))
   assert.deepEqual(await panel.locator('[data-site-info]').evaluateAll(nodes=>nodes.map(node=>node.dataset.siteInfo)),sites)
   assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.card)),sites)
   assert.equal(sites.length,new Set(sites).size,'only one card per site')
   const balances=await panel.locator('[data-purchase]').evaluateAll(nodes=>nodes.map(n=>n.dataset.purchase))
-  for (const selector of ['[data-transfer]','[data-issue]','[data-convert]']) {
+  for (const selector of ['[data-transfer]','[data-issue]','[data-stocktake]','[data-convert]']) {
     assert.deepEqual(await panel.locator('tbody td:last-child '+selector+':visible').evaluateAll(nodes=>
       nodes.map(n=>n.dataset.source)),balances)
   }
-  assert.deepEqual(await dataRows('[data-transfer],[data-issue],[data-convert]'),balances.flatMap(()=>['调拨','出库','购买变更']))
+  assert.deepEqual(await dataRows('[data-transfer],[data-issue],[data-stocktake],[data-convert]'),balances.flatMap(()=>['调拨','出库','盘点','购买变更']))
   assert.ok(await panel.locator('tbody tr').evaluateAll(rows=>rows.every(row=>{
     const status=row.querySelector('[data-purchase]')
-    const actions=row.querySelectorAll('[data-transfer],[data-issue],[data-convert]')
+    const actions=row.querySelectorAll('[data-transfer],[data-issue],[data-stocktake],[data-convert]')
     if(!status) return !actions.length
     const sale=Number(row.querySelector('[data-part-sale],[data-site-sale]').textContent)
-    return actions.length===3 && Array.from(actions).every(action=>{
-      const site=action.dataset.transfer??action.dataset.issue??action.dataset.convert
+    return actions.length===4 && Array.from(actions).every(action=>{
+      const site=action.dataset.transfer??action.dataset.issue??action.dataset.stocktake??action.dataset.convert
+      const enabled=action.hasAttribute('data-stocktake') || !!sale
       return action.dataset.source===status.dataset.purchase && site===status.dataset.partOf &&
-        site===row.closest('[data-card]').dataset.card && action.ariaDisabled===String(!sale) &&
-        action.hasAttribute('href')===!!sale && action.classList.contains('t-link--hover-color')===!!sale
+        site===row.closest('[data-card]').dataset.card && (action.ariaDisabled??'false')===String(!enabled) &&
+        action.hasAttribute('href')===enabled && action.classList.contains('t-link--hover-color')===enabled
     })
   })),'each action must belong to the balance on its row')
   assert.equal(await cards.locator('[data-site-info] [data-address]:visible').count(),sites.length)
   assert.equal(await cards.locator('tbody .site-line:first-child [data-purchase]').count(),sites.length)
-  assert.equal(await cards.locator('[data-site-info] [data-purchase],[data-site-info] [data-transfer],[data-site-info] [data-issue],[data-site-info] [data-convert]').count(),0)
+  assert.equal(await cards.locator('[data-site-info] [data-purchase],[data-site-info] [data-transfer],[data-site-info] [data-issue],[data-site-info] [data-stocktake],[data-site-info] [data-convert]').count(),0)
   assert.equal(await panel.locator('[data-site-contact]:visible').count(),sites.length)
   assert.equal(await panel.locator('[data-site-phone]:visible').count(),sites.length)
   await checkSiteLayout()
@@ -473,10 +480,11 @@ async function checkSiteLayout() {
         const transfer=row.querySelector('[data-transfer]').getBoundingClientRect()
         const issue=row.querySelector('[data-issue]').getBoundingClientRect()
         const sale=row.querySelector('[data-site-sale],[data-part-sale]').getBoundingClientRect()
+        const stocktake=row.querySelector('[data-stocktake]').getBoundingClientRect()
         const convert=row.querySelector('[data-convert]').getBoundingClientRect()
         return (sale.right<transfer.left || sale.bottom<=transfer.top) && transfer.right<issue.left &&
-          issue.right<convert.left && convert.right<=bounds.right && transfer.top===issue.top && issue.top===convert.top &&
-          transfer.height===issue.height && issue.height===convert.height && issue.height>0
+          issue.right<stocktake.left && stocktake.right<convert.left && convert.right<=bounds.right && issue.height>0 &&
+          [transfer,stocktake,convert].every(box=>box.top===issue.top && box.height===issue.height)
       }) &&
       Array.from(fields).every(field=>{
         const style=getComputedStyle(field)
@@ -501,6 +509,7 @@ async function checkCounts(...byClass) {
   assert.deepEqual(await dataRows('[data-counts]'),[overall,...byClass].map(([n,m])=>n+' 处 · '+m+' 条明细'))
 }
 async function checkSiteHover(name) {
+  await page.emulateMedia({reducedMotion:'no-preference'})
   const cards=panel.locator('#location-details [data-card]')
   const appearance=()=>cards.evaluateAll(async nodes=>{
     await Promise.all(nodes.flatMap(card=>card.getAnimations().map(animation=>animation.finished)))
@@ -519,21 +528,27 @@ async function checkSiteHover(name) {
   else assert.equal(lines.length,1)
   const targets=[card.locator('[data-site]'),card.locator('[data-address]'),card.locator('[data-site-contact]'),
     card.locator('[data-site-phone]'),...lines,card.locator('[data-site-total]')]
-  const actions=card.locator('[data-transfer],[data-issue],[data-convert]')
-  assert.equal(await actions.count(),lines.length*3)
+  const actions=card.locator('[data-transfer],[data-issue],[data-stocktake],[data-convert]')
+  assert.equal(await actions.count(),lines.length*4)
   targets.push(...await actions.all())
   const index=await card.evaluate(node=>[...node.parentElement.querySelectorAll('[data-card]')].indexOf(node))
   for (const target of targets) {
     await target.hover()
     const current=await appearance()
-    assert.notEqual(current[index].shadow,'none')
-    assert.deepEqual(current,baseline.map((entry,i)=>i===index?{...entry,shadow:current[i].shadow}:entry),
-      'only the hovered card gains a shadow, backgrounds and positions stay unchanged')
+    assert.ok(current[index].shadow.includes('rgba(0, 0, 0, 0.07)'),current[index].shadow)
+    const [left,top,width,height]=baseline[index].box
+    assert.deepEqual(current,baseline.map((entry,i)=>i===index?
+      {...entry,shadow:current[i].shadow,box:[left,top-2,width,height]}:entry),
+      'only the hovered card rises 2px, backgrounds and adjacent cards stay unchanged')
     assert.ok(await card.locator('[data-site-info],table,tr,td').evaluateAll(nodes=>
       nodes.every(node=>getComputedStyle(node).backgroundColor==='rgba(0, 0, 0, 0)')),'the whole card shares the hover')
   }
   await page.mouse.move(3,3)
   assert.deepEqual(await appearance(),baseline)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await card.hover()
+  assert.deepEqual((await appearance())[index].box,baseline[index].box,'reduced motion keeps the card stationary')
+  await page.mouse.move(3,3)
 }
 async function checkParts(name,expected) {
   const parts=await panel.locator('tbody tr').evaluateAll((rows,name)=>rows.flatMap(row=>{
@@ -546,7 +561,7 @@ async function checkParts(name,expected) {
   const card=panel.locator('[data-card="'+name+'"]')
   assert.equal(await card.count(),1)
   const site=card.locator('[data-site-info]')
-  assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale],[data-transfer],[data-issue],[data-convert]').count(),0)
+  assert.equal(await site.locator('[data-site-total],[data-site-locked],[data-site-sale],[data-transfer],[data-issue],[data-stocktake],[data-convert]').count(),0)
   assert.equal(await panel.locator('.site-line [data-transfer="'+name+'"]').count(),parts.length)
   const subtotal=card.locator('tfoot tr[data-subtotal-of="'+name+'"]')
   const separator=await subtotal.evaluate(row=>{
@@ -574,7 +589,7 @@ async function checkParts(name,expected) {
   })
   assert.deepEqual(separator,{edges:[false,true,true,true,false],connected:true,aligned:true,grouped:true,emphasis:true})
   assert.equal(await subtotal.locator('td').first().innerText(),'')
-  assert.equal(await subtotal.locator('[data-transfer],[data-issue],[data-convert]').count(),0)
+  assert.equal(await subtotal.locator('[data-transfer],[data-issue],[data-stocktake],[data-convert]').count(),0)
   assert.ok(!(await panel.innerText()).includes('小计'))
   assert.equal(await card.locator('tbody tr').count(),parts.length)
   assert.ok(await subtotal.evaluate(row=>row.getBoundingClientRect().top>=
@@ -785,7 +800,9 @@ async function renderDetail(width,height,capture) {
       },{key:await link.getAttribute('data-source'),normal})
       assert.ok(await link.evaluate(e=>e.classList.contains('t-link--hover-color') &&
         getComputedStyle(e).textDecorationLine==='none' && getComputedStyle(e,'::after').content==='none'))
+      await page.emulateMedia({reducedMotion:'no-preference'})
       await detailShot('distribution-hover',panel.locator('[data-card="泉州旗舰店"]'))
+      await page.emulateMedia({reducedMotion:'reduce'})
     }
     if (width===960 && section==='orders') await detailShot('detail-narrow')
   }
@@ -840,7 +857,7 @@ async function reviewDetails(){
   assert.deepEqual(await dataRows('[data-type]'),['出库','出库'])
   assert.equal(await panel.locator('[data-change-note]').count(),2)
   await action('重置')
-  await panel.getByText(/共\s*30\s*条数据/).waitFor()
+  await panel.getByText(/共\s*32\s*条数据/).waitFor()
   await panel.locator('.t-pagination__select').click()
   await el('.t-select__list:visible').getByText(/^20\s*条/).click()
   await page.waitForFunction(()=>document.querySelectorAll('[data-change]').length===20)
@@ -902,7 +919,7 @@ async function reviewDetails(){
   await switchTo('history')
   await panel.getByText(/共\s*10\s*条数据/).waitFor()
   await action('重置')
-  await panel.getByText(/共\s*31\s*条数据/).waitFor()
+  await panel.getByText(/共\s*33\s*条数据/).waitFor()
   await switchTo('orders')
   assert.equal(await orderInput.inputValue(),orderNumber.slice(-6))
   await checkOrders(1)
@@ -1359,7 +1376,8 @@ async function reviewOperations(){
   await switchTo('history')
   assert.deepEqual(await dataRows('[data-type]'),['出库',update,update,'入库'])
   assert.deepEqual(await dataRows('[data-delta]'),['-3','1','4','+7'])
-  assert.deepEqual(await dataRows('[data-purchase-flow]:has(> svg) [data-purchase-status]'),['未购买','已购买','已购买','未购买'])
+  assert.deepEqual(await dataRows('[data-purchase-stage]'),['变更前','变更后','变更前','变更后'])
+  assert.deepEqual(await dataRows('[data-purchase-stage] + [data-purchase-status]'),['未购买','已购买','已购买','未购买'])
   assert.deepEqual(await siteFlows(),[[7,4],[7,7],[7,7],[0,7]])
   assert.deepEqual(await dataRows('[data-change-note]'),['备注：'+longNote])
   assert.ok(await panel.locator('[data-change-note]').evaluate(e=>
@@ -1693,21 +1711,112 @@ async function reviewTransferFlow() {
   assert.deepEqual(errors,[])
   console.log('OK: transfer selection, manual location, whole numbers, validation, cancellation, both balances, holds and filtered history')
 }
-async function checkIssueSource(site,composition,counts) {
+async function checkIssueSource(site,composition,counts,operation='出库') {
   const modal=el(dialog)
-  await modal.getByText('出库',{exact:true}).waitFor()
+  await modal.getByText(operation,{exact:true}).waitFor()
   assert.equal(await modal.locator('.source-choice,.select-source,.choose-source,.t-radio-group,.t-select').count(),0)
   assert.equal(await modal.locator('[data-site]').getAttribute('data-site'),site)
   for(const name of ['data-address','data-site-phone','data-site-contact']){
     assert.equal(await modal.locator('['+name+']').innerText(),
       await panel.locator('[data-card="'+site+'"] ['+name+']').innerText())
   }
-  const stock=modal.locator('[data-issue-source]')
+  const stock=modal.locator(operation==='盘点'?'[data-stocktake-source]':'[data-issue-source]')
   assert.equal((await stock.locator('[data-purchase]').innerText()).trim().replace(/\s+/g,' '),composition)
   assert.deepEqual(await stock.locator('.issue-counts > span').allInnerTexts(),
     ['总库存 '+counts[0],'锁定库存 '+counts[1],'可售库存 '+counts[2]])
-  assert.equal(await modal.locator('#issue-limit').innerText(),'/'+counts[2]+'（可出库数）')
-  assert.deepEqual(await modal.locator('.t-dialog__footer button').allInnerTexts(),['取消','确认出库'])
+  if(operation==='出库') assert.equal(await modal.locator('#issue-limit').innerText(),'/'+counts[2]+'（可出库数）')
+  else assert.equal(await modal.locator('#issue-limit').count(),0)
+  assert.deepEqual(await modal.locator('.t-dialog__footer button').allInnerTexts(),['取消','确认'+operation])
+}
+async function reviewStocktake(){
+  await page.setViewportSize({width:1745,height:860})
+  await ready()
+  await openDetail()
+  await settle()
+  await checkSiteColumns()
+  await checkSiteHover()
+  const modal=el(dialog)
+  const input=modal.getByPlaceholder('请输入实盘数量')
+  const difference=modal.locator('#count-difference')
+  const button=modal.getByRole('button',{name:'确认盘点'})
+  await panel.locator('[data-stocktake="装点猫中心仓"]').click()
+  await checkIssueSource('装点猫中心仓','已购买',[8,2,6],'盘点')
+  assert.equal(await input.getAttribute('inputmode'),'numeric')
+  assert.equal(await input.getAttribute('aria-describedby'),'count-difference')
+  assert.equal(await difference.innerText(),'含锁定库存')
+  for(const invalid of ['01','-3','1.5','1e2','abc',' 3 ']){
+    await input.fill(invalid)
+    assert.equal(await input.inputValue(),'',invalid)
+  }
+  await input.fill('1')
+  await modal.getByText('实盘数量不能小于锁定库存',{exact:true}).waitFor()
+  assert.ok(await button.isDisabled())
+  await input.fill('8')
+  assert.equal(await difference.innerText(),'账实相符')
+  assert.ok(await button.isEnabled())
+  await checkStockNote(modal)
+  await dismissOverlay(modal)
+  await assertSums([35,5,30])
+  await panel.locator('[data-stocktake="装点猫中心仓"]').click()
+  assert.equal(await input.inputValue(),'')
+  await input.fill('10')
+  assert.equal(await difference.innerText(),'盘盈 2')
+  await modal.locator('textarea').fill('复核货架，发现 2 张餐桌尚未登记')
+  await modal.locator('.issue-product').click()
+  await dialogShot('stocktake')
+  await submit('确认盘点')
+  await assertSums([37,5,32])
+  await switchTo('history')
+  assert.equal((await dataRows('[data-type]'))[0],'盘点')
+  assert.equal((await dataRows('[data-delta]'))[0],'+2')
+  assert.deepEqual((await siteFlows())[0],[8,10])
+  assert.equal((await dataRows('[data-change-note]'))[0],'备注：复核货架，发现 2 张餐桌尚未登记')
+  await detailShot('stocktake-history')
+  await switchTo('locations')
+  await panel.locator('[data-stocktake="福建石材厂仓库"]').last().click()
+  await checkIssueSource('福建石材厂仓库','未购买 · 福建石材厂',[20,2,18],'盘点')
+  await input.fill('18')
+  assert.equal(await difference.innerText(),'盘亏 2')
+  await modal.locator('.issue-product').click()
+  await dialogShot('stocktake-supplier')
+  await submit('确认盘点')
+  await checkParts('福建石材厂仓库',[['已购买',5,1,4],['未购买 · 福建石材厂',18,2,16]])
+  await assertSums([35,5,30])
+  await switchTo('history')
+  await filterMovement('盘点')
+  assert.deepEqual(await dataRows('[data-type]'),Array(4).fill('盘点'))
+  assert.deepEqual(await dataRows('[data-delta]'),['-2','+2','-2','+2'])
+  assert.deepEqual(await siteFlows(),[[25,23],[8,10],[8,6],[6,8]])
+  assert.deepEqual((await dataRows('[data-purchase-status]')).slice(0,2),['未购买','已购买'])
+  await detailShot('stocktake-filter')
+  await switchTo('locations')
+  await page.setViewportSize({width:639,height:860})
+  await settle()
+  await checkSiteColumns()
+  await panel.locator('[data-stocktake="泉州旗舰店"]').click()
+  await input.fill('2')
+  await submit('确认盘点')
+  await assertSums([35,5,30])
+  await switchTo('history')
+  assert.equal((await dataRows('[data-type]'))[0],'盘点')
+  assert.equal((await dataRows('[data-delta]'))[0],'0')
+  assert.deepEqual((await siteFlows())[0],[2,2])
+  await switchTo('locations')
+  await panel.locator('[data-stocktake="泉州旗舰店"]').click()
+  await input.fill('0')
+  assert.equal(await difference.innerText(),'盘亏 2')
+  await submit('确认盘点')
+  await assertSums([33,5,28])
+  await showDetail('finished','299655204765')
+  await assertSums([8,8,0])
+  await panel.locator('[data-stocktake]').first().click()
+  await input.fill('0')
+  assert.ok(await button.isDisabled())
+  await dismissOverlay(modal)
+  await assertSums([8,8,0])
+  await page.reload()
+  assert.deepEqual(errors,[])
+  console.log('OK: stocktake action, hover, locked stock, surplus, shortage, zero, matching count and location totals in filtered history')
 }
 async function reviewIssue(){
   await page.setViewportSize({width:1745,height:860})
@@ -2073,8 +2182,10 @@ try {
   const detailsOnly=process.argv.includes('--details')
   const operationsOnly=process.argv.includes('--operations')
   const issueOnly=process.argv.includes('--issue')
-  const full=!narrowOnly&&!detailsOnly&&!operationsOnly&&!transfersOnly&&!issueOnly
+  const stocktakeOnly=process.argv.includes('--stocktake')
+  const full=!narrowOnly&&!detailsOnly&&!operationsOnly&&!transfersOnly&&!issueOnly&&!stocktakeOnly
   if(full) await reviewLists()
+  if(full||stocktakeOnly) await reviewStocktake()
   if(full||issueOnly) await reviewIssue()
   if(full||detailsOnly||narrowOnly) await reviewNarrowDetail()
   if(full||detailsOnly) {

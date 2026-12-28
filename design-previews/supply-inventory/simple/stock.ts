@@ -6,7 +6,8 @@ export const external = '非装点猫自有'
 export const stockTypes = [own, external] as const
 export type StockType = typeof stockTypes[number]
 export const operations = ['入库', '出库', '购买变更'] as const
-export type Operation = typeof operations[number]
+// Stocktaking is available only on an individual balance, never in the page toolbar.
+export type Operation = typeof operations[number] | '盘点'
 export type Bin = {
   warehouse:string; stockType:StockType; provider:string; quantity:number; locked:number
 }
@@ -74,13 +75,17 @@ export const positions = (p:Sku) =>
 
 export type Request = {action:Operation; source:Bin; amount:number; toProvider?:string}
 export function preview(p:Sku, {action,source,amount,toProvider}:Request):Movement|null {
-  if (!p.bins.includes(source) || !Number.isSafeInteger(amount) || amount<=0) return null
-  if (action!=='入库' && unheld(source)<amount) return null
+  if (!p.bins.includes(source) || !Number.isSafeInteger(amount)) return null
+  if (action==='盘点') {
+    if (amount<source.locked) return null
+  } else if (amount<=0 || (action!=='入库' && unheld(source)<amount)) return null
   const warehouse=source.warehouse
   const line=(b:Bin,delta:number)=>({
     stockType:b.stockType,provider:b.provider,before:b.quantity,after:b.quantity+delta,delta,
   })
-  const changes=[line(source,action==='入库'?amount:-amount)]
+  // A count is the physical quantity of this balance, including its held stock.
+  const difference=action==='盘点' ? amount-source.quantity : action==='入库' ? amount : -amount
+  const changes=[line(source,difference)]
   if (action==='购买变更') {
     const target=p.bins.find(b=>b.warehouse===warehouse && b.stockType!==source.stockType
       && b.provider===(source.stockType===own ? toProvider : ''))

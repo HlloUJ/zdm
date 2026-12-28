@@ -4,11 +4,12 @@ import { Card as TCard } from 'tdesign-vue-next'
 import { buttonTheme } from '@/components/foundation/actions/buttonFunctions'
 import { purchaseLabel, type SiteBalance } from './distribution'
 import type { Position } from './detail'
+import type { Operation } from './stock'
 import LocationAddress from './LocationAddress.vue'
 import SiteComposition from './SiteComposition.vue'
 
 const props=defineProps<{site:SiteBalance}>()
-defineEmits<{transfer:[position:Position]; operate:[action:'出库'|'购买变更',position:Position]}>()
+defineEmits<{transfer:[position:Position]; operate:[action:Exclude<Operation,'入库'>,position:Position]}>()
 const multiple=computed(()=>props.site.rows.length>1)
 const measures=[
   {key:'total',field:'total',label:'总库存'},
@@ -21,7 +22,7 @@ function actionLabel(action:string,position:Position) {
 </script>
 
 <template>
-  <TCard class="site-card" :bordered="false" hover-shadow role="article" :aria-label="'存储地点 '+site.warehouse" :data-card="site.warehouse">
+  <TCard class="site-card" :bordered="false" role="article" :aria-label="'存储地点 '+site.warehouse" :data-card="site.warehouse">
     <LocationAddress :position="site.first"/>
     <div class="site-balances">
       <table :aria-label="site.warehouse+'库存明细'" :class="{'site-multiple':multiple}">
@@ -42,7 +43,7 @@ function actionLabel(action:string,position:Position) {
                 :class="{'detail-zero':m.key==='available' && !position.available}">{{position[m.key]}}</span>
             </td>
             <td>
-              <t-space align="center">
+              <t-space align="center" size="var(--site-action-gap)">
                 <t-link :theme="buttonTheme('preview')" hover="color" href="#"
                   :data-transfer="site.warehouse" :data-source="position.key"
                   :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
@@ -53,6 +54,10 @@ function actionLabel(action:string,position:Position) {
                   :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
                   :aria-label="actionLabel('出库',position)" :title="!position.available?'该明细没有可出库库存':undefined"
                   @click.prevent="$emit('operate','出库',position)">出库</t-link>
+                <t-link :theme="buttonTheme('edit')" hover="color" href="#"
+                  :data-stocktake="site.warehouse" :data-source="position.key"
+                  :aria-label="actionLabel('盘点',position)" aria-haspopup="dialog"
+                  @click.prevent="$emit('operate','盘点',position)">盘点</t-link>
                 <t-link :theme="buttonTheme('edit')" hover="color" href="#"
                   :data-convert="site.warehouse" :data-source="position.key"
                   :disabled="!position.available" :aria-disabled="!position.available" aria-haspopup="dialog"
@@ -77,7 +82,21 @@ function actionLabel(action:string,position:Position) {
 </template>
 
 <style scoped>
-.site-card { min-width:0; }
+.site-card { min-width:0; --site-action-gap:var(--td-comp-margin-l); }
+@media (hover:hover) and (pointer:fine) {
+  .site-card:hover { box-shadow:0 3px 10px rgb(0 0 0 / 7%); }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .site-card { transition-property:box-shadow, transform; }
+  .site-card:hover { transform:translateY(-2px); }
+  /* Keep the original bottom edge inside the pointer target during the lift. */
+  .site-card:hover::after {
+    content:''; position:absolute; inset-inline:0; top:100%; height:2px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .site-card { transition:none; }
+}
 .site-balances {
   margin-block-start:var(--td-comp-margin-m);
   padding-block-start:var(--td-comp-paddingTB-m);
@@ -90,7 +109,7 @@ table {
   font-variant-numeric:tabular-nums;
 }
 .measure { width:clamp(100px,16cqi,180px); }
-.action { width:clamp(168px,18cqi,204px); }
+.action { width:clamp(220px,21cqi,248px); }
 td, th { padding:0; vertical-align:middle; text-align:right; }
 td:first-child { text-align:left; padding-inline-end:var(--td-comp-paddingLR-s); }
 td:last-child { text-align:center; white-space:nowrap; }
@@ -104,11 +123,16 @@ td:last-child { text-align:center; white-space:nowrap; }
   border-top:1px dashed var(--td-component-border);
   padding-block-start:var(--td-comp-paddingTB-s);
 }
-@container (max-width:640px) {
+@container (max-width:704px) {
   .site-card :deep(.t-card__body) { padding:var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l); }
   .site-balances { margin-block-start:var(--td-comp-margin-s); padding-block-start:var(--td-comp-paddingTB-s); }
   .measure { width:clamp(54px,13cqi,96px); }
   .amount .detail-secondary { display:block; margin-inline-end:0; margin-block-end:var(--td-comp-margin-xs); }
+}
+@container (460px < width <= 544px) {
+  .site-card { --site-action-gap:var(--td-comp-margin-s); }
+  .measure { width:12cqi; }
+  .action { width:188px; }
 }
 @container (max-width:460px) {
   table, thead, tbody, tfoot { display:block; }

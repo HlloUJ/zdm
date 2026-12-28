@@ -11,7 +11,7 @@ import PurchaseStatus from './PurchaseStatus.vue'
 const props=defineProps<{compact:boolean;narrow:boolean}>()
 const {info,panel,scope}=useWorkspace()
 const typeTags={
-  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},购买变更:{color:'#7232d1'},
+  入库:{theme:'success'},出库:{theme:'danger'},调拨:{theme:'primary'},购买变更:{color:'#7232d1'},盘点:{theme:'warning'},
 } satisfies Record<Change['action'],Pick<TagProps,'theme'|'color'>>
 const fields=[
   {key:'period',label:'变动时间'},
@@ -73,18 +73,18 @@ const columns=computed<PrimaryTableCol[]>(()=>[
       <TTag variant="light" v-bind="row.tag" data-type>{{row.type}}</TTag>
     </template>
     <template #warehouse="{row}">
-      <div class="movement-place">
+      <div class="movement-line">
         <span v-if="row.direction" class="detail-secondary" :data-direction="row.direction">{{row.direction}}</span>
         <span data-warehouse>{{row.warehouse}}</span>
       </div>
       <div v-if="row.provider" class="detail-secondary">供货方 · {{row.provider}}</div>
     </template>
     <template #party="{row}">
-      <div class="balance-flow" data-purchase-flow>
-        <template v-for="(part,index) in row.changes" :key="part.stockType">
-          <ArrowRightIcon v-if="index" aria-label="变为"/>
+      <div class="purchase-flow" data-purchase-flow>
+        <div v-for="(part,index) in row.changes" :key="part.stockType" class="movement-line">
+          <span v-if="row.type==='购买变更'" class="detail-secondary" data-purchase-stage>{{index===0?'变更前':'变更后'}}</span>
           <PurchaseStatus :type="part.stockType"/>
-        </template>
+        </div>
       </div>
     </template>
     <template #delta="{row}">
